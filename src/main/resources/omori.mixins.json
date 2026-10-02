@@ -4,7 +4,8 @@
   "package": "com.omori.omorimod.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "client.FontMixin"
+    "client.FontMixin",
+    "client.FontStringRenderOutputMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -23,26 +23,45 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xmaxerrs', '100000', '-Xmaxwarns', '0']
 }
 
+sourceSets {
+    // Dev-only harness (never in the jar): drives the game with the omori mod loaded, see src/testmod.
+    testmod
+}
+
 neoForge {
     version = neo_version
-
-    runs {
-        client {
-            client()
-            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
-        }
-        server {
-            server()
-            programArgument '--nogui'
-            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
-        }
-    }
 
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
         }
+        omoritest {
+            sourceSet sourceSets.testmod
+        }
     }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            loadedMods = [mods."${mod_id}"]
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            loadedMods = [mods."${mod_id}"]
+        }
+        // Opens run-test/saves/"New World", runs the omoritest scenario (commands, checks, screenshots) and quits.
+        testClient {
+            client()
+            gameDirectory = project.file('run-test')
+            programArguments.addAll('--quickPlaySingleplayer', 'New World', '--width', '1280', '--height', '960')
+            loadedMods = [mods."${mod_id}", mods.omoritest]
+        }
+    }
+
+    addModdingDependenciesTo(sourceSets.testmod)
 }
 
 sourceSets.main.resources {
@@ -54,6 +73,7 @@ repositories {
 }
 
 dependencies {
+    testmodImplementation sourceSets.main.output
 }
 
 tasks.named('processResources', ProcessResources).configure {

@@ -2,6 +2,7 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
@@ -9,6 +10,7 @@ import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,15 +23,21 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
+import java.util.Set;
+
 /**
- * For omori players the hearts become an OMORI heart bar and the hunger bar becomes the juice bar (hunger itself is
- * disabled server side, see OmoriClassRules). Drawn in sprite pixels, a whole number of screen pixels each.
+ * For omori players the hearts become an OMORI heart bar, the hunger bar becomes the juice bar (hunger itself is
+ * disabled server side, see OmoriClassRules) and the experience bar becomes the OMORI EXP bar with a white level.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class OmoriStatusBars {
 
     private static final ResourceLocation HEART_LAYER = OmoriSprites.rl("heart_bar");
     private static final ResourceLocation JUICE_LAYER = OmoriSprites.rl("juice_bar");
+    private static final ResourceLocation EXP_BAR_LAYER = OmoriSprites.rl("exp_bar");
+    private static final ResourceLocation EXP_LEVEL_LAYER = OmoriSprites.rl("exp_level");
+    private static final Set<ResourceLocation> REPLACED_LAYERS = Set.of(VanillaGuiLayers.PLAYER_HEALTH,
+            VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL);
 
     /** Icon, 2-pixel gap, slot. */
     private static final int ICON_SPACE = 16;
@@ -41,6 +49,10 @@ public final class OmoriStatusBars {
     /** Sprite pixels are at most this many GUI pixels, so the bar stays about as big as the hearts row. */
     private static final double MAX_GUI_PER_SPRITE_PIXEL = 0.72;
 
+    /** exp.png: 182x5 background on top, 182x5 fill below (same size as the vanilla bar). */
+    private static final ResourceLocation EXP = OmoriSprites.rl("textures/exp.png");
+    private static final int EXP_W = 182, EXP_H = 5, EXP_FILL_V = 5;
+
     private OmoriStatusBars() {
     }
 
@@ -49,13 +61,14 @@ public final class OmoriStatusBars {
         // Right after the layers they replace, so armor / air still stack on top through leftHeight / rightHeight.
         event.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, HEART_LAYER, OmoriStatusBars::renderHeart);
         event.registerAbove(VanillaGuiLayers.FOOD_LEVEL, JUICE_LAYER, OmoriStatusBars::renderJuice);
+        event.registerAbove(VanillaGuiLayers.EXPERIENCE_BAR, EXP_BAR_LAYER, OmoriStatusBars::renderExpBar);
+        event.registerAbove(VanillaGuiLayers.EXPERIENCE_LEVEL, EXP_LEVEL_LAYER, OmoriStatusBars::renderExpLevel);
     }
 
-    /** Hides vanilla hearts and hunger for omori players. */
+    /** Hides the vanilla layers replaced above for omori players. */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if ((event.getName().equals(VanillaGuiLayers.PLAYER_HEALTH) || event.getName().equals(VanillaGuiLayers.FOOD_LEVEL))
-                && omoriPlayer() != null) {
+        if (REPLACED_LAYERS.contains(event.getName()) && omoriPlayer() != null) {
             event.setCanceled(true);
         }
     }
@@ -71,52 +84,64 @@ public final class OmoriStatusBars {
     }
 
     /** Same visibility rule as the vanilla hearts/hunger (survival and adventure only). */
-    private static LocalPlayer visibleOmoriPlayer() {
+    private static LocalPlayer survivalOmoriPlayer() {
         Minecraft mc = Minecraft.getInstance();
         return mc.gameMode != null && mc.gameMode.canHurtPlayer() ? omoriPlayer() : null;
     }
 
+    /** Same visibility rule as the vanilla experience bar (hidden while riding something that jumps, e.g. a horse). */
+    private static LocalPlayer expOmoriPlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = omoriPlayer();
+        return player != null && player.jumpableVehicle() == null && mc.gameMode != null && mc.gameMode.hasExperience()
+                ? player : null;
+    }
+
     private static void renderHeart(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        LocalPlayer player = visibleOmoriPlayer();
+        LocalPlayer player = survivalOmoriPlayer();
         if (player == null) {
             return;
         }
         Gui gui = Minecraft.getInstance().gui;
         int current = Mth.ceil(player.getHealth());
         int max = Mth.ceil(player.getMaxHealth());
-        gui.leftHeight += draw(graphics, OmoriSprites.Bar.HEART, gui.leftHeight, false,
+        gui.leftHeight += drawBar(graphics, OmoriSprites.Bar.HEART, gui.leftHeight, false,
                 player.getHealth() / player.getMaxHealth(), current, max);
     }
 
     private static void renderJuice(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        LocalPlayer player = visibleOmoriPlayer();
+        LocalPlayer player = survivalOmoriPlayer();
         if (player == null) {
             return;
         }
         Gui gui = Minecraft.getInstance().gui;
         Juice juice = JuiceUtil.get(player);
-        gui.rightHeight += draw(graphics, OmoriSprites.Bar.JUICE, gui.rightHeight, true,
+        gui.rightHeight += drawBar(graphics, OmoriSprites.Bar.JUICE, gui.rightHeight, true,
                 juice.ratio(), juice.current(), juice.max());
     }
 
-    /** Draws one bar on the row given by leftHeight / rightHeight and returns how much that height must grow. */
-    private static int draw(GuiGraphics graphics, OmoriSprites.Bar bar, int stackHeight, boolean alignRight,
-                            float ratio, int current, int max) {
-        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
-        int pixelScale = Math.max(1, (int) Math.floor(guiScale * MAX_GUI_PER_SPRITE_PIXEL));
-        float scale = (float) (pixelScale / guiScale);
+    /** Sprite pixels -> GUI pixels for the heart / juice bars (see {@link OmoriClientConfig#BAR_GUI_SCALE}). */
+    private static double guiPerSpritePixel(double realGuiScale) {
+        int configured = OmoriClientConfig.BAR_GUI_SCALE.get();
+        double guiScale = configured > 0 ? configured : realGuiScale;
+        return Math.max(1, Math.floor(guiScale * MAX_GUI_PER_SPRITE_PIXEL)) / guiScale;
+    }
 
-        // Work in screen pixels so every sprite pixel lands on whole screen pixels.
-        int centerPx = (int) Math.round(graphics.guiWidth() / 2.0 * guiScale);
-        int edgePx = (int) Math.round(HOTBAR_HALF_W * guiScale);
-        int leftPx = alignRight ? centerPx + edgePx - BAR_W * pixelScale : centerPx - edgePx;
-        int bottomPx = (int) Math.round((graphics.guiHeight() - stackHeight + VANILLA_ROW_H) * guiScale);
-        int topPx = bottomPx - BAR_H * pixelScale;
+    /** Draws one bar on the row given by leftHeight / rightHeight and returns how much that height must grow. */
+    private static int drawBar(GuiGraphics graphics, OmoriSprites.Bar bar, int stackHeight, boolean alignRight,
+                               float ratio, int current, int max) {
+        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        double scale = guiPerSpritePixel(guiScale);
+
+        // Position in whole screen pixels so the bar doesn't shimmer between rows / columns.
+        double center = graphics.guiWidth() / 2.0;
+        double left = alignRight ? center + HOTBAR_HALF_W - BAR_W * scale : center - HOTBAR_HALF_W;
+        double top = graphics.guiHeight() - stackHeight + VANILLA_ROW_H - BAR_H * scale;
 
         PoseStack pose = graphics.pose();
         pose.pushPose();
-        pose.translate(leftPx / guiScale, topPx / guiScale, 0);
-        pose.scale(scale, scale, 1);
+        pose.translate(Math.round(left * guiScale) / guiScale, Math.round(top * guiScale) / guiScale, 0);
+        pose.scale((float) scale, (float) scale, 1);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         OmoriSprites.drawIcon(graphics, bar, 0, 0);
@@ -125,5 +150,39 @@ public final class OmoriStatusBars {
         pose.popPose();
 
         return Math.max(VANILLA_ROW_STEP, Mth.ceil(BAR_H * scale) + 1);
+    }
+
+    /** Same place and fill rule as the vanilla experience bar, with the OMORI sprites. */
+    private static void renderExpBar(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        LocalPlayer player = expOmoriPlayer();
+        if (player == null || player.getXpNeededForNextLevel() <= 0) {
+            return;
+        }
+        int x = graphics.guiWidth() / 2 - HOTBAR_HALF_W;
+        int y = graphics.guiHeight() - 32 + 3;
+        int filled = (int) (player.experienceProgress * (EXP_W + 1));
+        RenderSystem.enableBlend();
+        graphics.blit(EXP, x, y, 0, 0, EXP_W, EXP_H, EXP_W, EXP_H * 2);
+        if (filled > 0) {
+            graphics.blit(EXP, x, y, 0, EXP_FILL_V, Math.min(filled, EXP_W), EXP_H, EXP_W, EXP_H * 2);
+        }
+        RenderSystem.disableBlend();
+    }
+
+    /** The vanilla level number (black outline included), white instead of green. */
+    private static void renderExpLevel(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        LocalPlayer player = expOmoriPlayer();
+        if (player == null || player.experienceLevel <= 0) {
+            return;
+        }
+        Font font = Minecraft.getInstance().font;
+        String level = String.valueOf(player.experienceLevel);
+        int x = (graphics.guiWidth() - font.width(level)) / 2;
+        int y = graphics.guiHeight() - 31 - 4;
+        graphics.drawString(font, level, x + 1, y, 0xFF000000, false);
+        graphics.drawString(font, level, x - 1, y, 0xFF000000, false);
+        graphics.drawString(font, level, x, y + 1, 0xFF000000, false);
+        graphics.drawString(font, level, x, y - 1, 0xFF000000, false);
+        graphics.drawString(font, level, x, y, 0xFFFFFFFF, false);
     }
 }

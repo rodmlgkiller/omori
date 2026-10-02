@@ -8,6 +8,7 @@ public final class OmoriClientConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue SHOW_PORTRAIT;
     public static final ModConfigSpec.IntValue PORTRAIT_PIXEL_SCALE;
+    public static final ModConfigSpec.IntValue BAR_GUI_SCALE;
     public static final ModConfigSpec.BooleanValue USE_OMORI_FONT;
 
     static {
@@ -20,8 +21,14 @@ public final class OmoriClientConfig {
                 .comment("Screen pixels per sprite pixel. It is lowered automatically if the portrait would not fit.")
                 .defineInRange("pixelScale", 2, 1, 8);
         builder.pop();
+        builder.push("bars");
+        BAR_GUI_SCALE = builder
+                .comment("The heart and juice bars are drawn as big (next to the hotbar) as they look at this GUI scale.",
+                        "0 = follow your real GUI scale (always pixel-perfect, but smaller at some scales).")
+                .defineInRange("guiScale", 3, 0, 6);
+        builder.pop();
         USE_OMORI_FONT = builder
-                .comment("Draw all text with the OMORI font while you have the omori class.")
+                .comment("While you have the omori class: draw all text with the OMORI font, in bold and without shadows.")
                 .define("omoriFont", true);
         SPEC = builder.build();
     }

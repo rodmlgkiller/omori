@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="omoritest"
+version="0.0.0"
+displayName="omori test harness"
+description='''Dev-only: drives the game for the omori mod's checks and screenshots.'''
+
+[[dependencies.omoritest]]
+modId="omori"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="CLIENT"

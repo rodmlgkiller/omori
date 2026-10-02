@@ -66,11 +66,11 @@ final class OmoriSprites {
         }
     }
 
-    /** "current/max" in the OMORI font, centered on the slot at (x, y). */
+    /** "current/max" in the OMORI font (no shadow, like in OMORI), centered on the slot at (x, y). */
     static void drawValue(GuiGraphics graphics, int x, int y, int current, int max) {
         Font font = Minecraft.getInstance().font;
         Component text = Component.literal(current + "/" + max).withStyle(style -> style.withFont(OmoriFont.ID));
-        graphics.drawString(font, text, x + (SLOT_W - font.width(text)) / 2, y + TEXT_Y, 0xFFFFFFFF, true);
+        graphics.drawString(font, text, x + (SLOT_W - font.width(text)) / 2, y + TEXT_Y, 0xFFFFFFFF, false);
     }
 
     /** Slot + fill + value. */
