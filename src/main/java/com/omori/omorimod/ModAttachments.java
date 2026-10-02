@@ -1,6 +1,7 @@
-package com.omori.omorimod.classes;
+package com.omori.omorimod;
 
-import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.classes.ClassData;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -34,6 +35,13 @@ public final class ModAttachments {
                             return tag;
                         }
                     })
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:emotion, on any entity. NEUTRAL is not written to disk, so mobs never asked about it carry no extra NBT. */
+    public static final Supplier<AttachmentType<Emotion>> EMOTION = ATTACHMENTS.register("emotion",
+            () -> AttachmentType.builder(() -> Emotion.NEUTRAL)
+                    .serialize(Emotion.CODEC, emotion -> emotion != Emotion.NEUTRAL)
                     .copyOnDeath()
                     .build());
 

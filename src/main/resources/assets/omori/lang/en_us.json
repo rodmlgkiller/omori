@@ -3,5 +3,25 @@
   "message.omori.class.updated": "Your class has been updated to: %s",
   "command.omori.class.error.already_has": "The player already has the class '%s'.",
   "command.omori.class.error.invalid_identifier": "Error: The identifier '%s' does not exist.",
-  "command.omori.class.error.invalid_subclass": "Error: The subclass '%2$s' does not exist for class '%1$s'."
+  "command.omori.class.error.invalid_subclass": "Error: The subclass '%2$s' does not exist for class '%1$s'.",
+
+  "command.omori.emotion.set.single": "%s now feels %s.",
+  "command.omori.emotion.set.multiple": "%s entities now feel %s.",
+  "command.omori.emotion.query": "%s feels %s.",
+  "command.omori.emotion.error.invalid": "Error: The emotion '%s' does not exist.",
+  "command.omori.emotion.error.no_living": "Error: None of the targets can feel emotions.",
+  "message.omori.emotion.updated": "You feel %s!",
+
+  "emotion.omori.neutral": "NEUTRAL",
+  "emotion.omori.happy": "HAPPY",
+  "emotion.omori.ecstatic": "ECSTATIC",
+  "emotion.omori.manic": "MANIC",
+  "emotion.omori.sad": "SAD",
+  "emotion.omori.depressed": "DEPRESSED",
+  "emotion.omori.miserable": "MISERABLE",
+  "emotion.omori.angry": "ANGRY",
+  "emotion.omori.enraged": "ENRAGED",
+  "emotion.omori.furious": "FURIOUS",
+  "emotion.omori.afraid": "AFRAID",
+  "emotion.omori.stressed_out": "STRESSED OUT"
 }

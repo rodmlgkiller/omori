@@ -1,15 +1,17 @@
 package com.omori.omorimod;
 
-import com.omori.omorimod.classes.ModAttachments;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 
 @Mod(OmoriMod.MOD_ID)
 public class OmoriMod {
 
     public static final String MOD_ID = "omori";
 
-    public OmoriMod(IEventBus modBus) {
+    public OmoriMod(IEventBus modBus, ModContainer container) {
         ModAttachments.ATTACHMENTS.register(modBus);
+        container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);
     }
 }

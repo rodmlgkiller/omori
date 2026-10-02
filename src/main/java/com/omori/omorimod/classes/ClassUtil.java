@@ -1,5 +1,6 @@
 package com.omori.omorimod.classes;
 
+import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.network.SyncClassPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
