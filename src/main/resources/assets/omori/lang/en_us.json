@@ -1,0 +1,7 @@
+{
+  "command.omori.class.set.success": "Assigned class %s to player %s.",
+  "message.omori.class.updated": "Your class has been updated to: %s",
+  "command.omori.class.error.already_has": "The player already has the class '%s'.",
+  "command.omori.class.error.invalid_identifier": "Error: The identifier '%s' does not exist.",
+  "command.omori.class.error.invalid_subclass": "Error: The subclass '%2$s' does not exist for class '%1$s'."
+}

@@ -1,0 +1,42 @@
+package com.omori.omorimod.classes;
+
+import com.omori.omorimod.OmoriMod;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import net.neoforged.neoforge.attachment.IAttachmentSerializer;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+import java.util.function.Supplier;
+
+public final class ModAttachments {
+
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, OmoriMod.MOD_ID);
+
+    /** omori:player_class. copyOnDeath so the class survives death (it is always copied when returning from the End). */
+    public static final Supplier<AttachmentType<ClassData>> PLAYER_CLASS = ATTACHMENTS.register("player_class",
+            () -> AttachmentType.builder(holder -> new ClassData())
+                    .serialize(new IAttachmentSerializer<CompoundTag, ClassData>() {
+                        @Override
+                        public ClassData read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider provider) {
+                            ClassData data = new ClassData();
+                            data.loadNBTData(tag);
+                            return data;
+                        }
+
+                        @Override
+                        public CompoundTag write(ClassData data, HolderLookup.Provider provider) {
+                            CompoundTag tag = new CompoundTag();
+                            data.saveNBTData(tag);
+                            return tag;
+                        }
+                    })
+                    .copyOnDeath()
+                    .build());
+
+    private ModAttachments() {
+    }
+}

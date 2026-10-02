@@ -1,0 +1,7 @@
+{
+  "command.omori.class.set.success": "Clase %s asignada al jugador %s.",
+  "message.omori.class.updated": "Tu clase se ha actualizado a: %s",
+  "command.omori.class.error.already_has": "El jugador ya tiene la clase '%s'.",
+  "command.omori.class.error.invalid_identifier": "Error: El identificador '%s' no existe.",
+  "command.omori.class.error.invalid_subclass": "Error: La subclase '%2$s' no existe para la clase '%1$s'."
+}
