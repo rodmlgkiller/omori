@@ -31,16 +31,6 @@ public final class OmoriFont {
         return replacingDefault && Style.DEFAULT_FONT.equals(font);
     }
 
-    /** Text in this font ends up drawn with the OMORI font (asked for explicitly, or replacing the default). */
-    public static boolean isOmori(ResourceLocation font) {
-        return ID.equals(font) || replaces(font);
-    }
-
-    /** OMORI text is always bold: its strokes are too thin at Minecraft's text size otherwise. */
-    public static boolean forceBold(boolean bold, Style style) {
-        return bold || isOmori(style.getFont());
-    }
-
     /** OMORI draws its text without drop shadows, so while the font replaces the default no text gets one. */
     public static boolean dropShadow(boolean dropShadow) {
         return dropShadow && !replacingDefault;

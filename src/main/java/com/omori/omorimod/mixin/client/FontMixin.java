@@ -1,11 +1,8 @@
 package com.omori.omorimod.mixin.client;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.sugar.Local;
 import com.omori.omorimod.client.OmoriFont;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.FontSet;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.Function;
 
-/** OMORI text style (see {@link OmoriFont}): font swap, forced bold and no drop shadow. */
+/** OMORI text style (see {@link OmoriFont}): font swap and no drop shadow. Its weight: {@link com.omori.omorimod.client.OmoriFontWeight}. */
 @Mixin(Font.class)
 public abstract class FontMixin {
 
@@ -30,13 +27,6 @@ public abstract class FontMixin {
         if (OmoriFont.replaces(font)) {
             cir.setReturnValue(fonts.apply(OmoriFont.ID));
         }
-    }
-
-    /** Text width (constructor lambda of the StringSplitter) and the 8x outline used by glowing signs. */
-    @ModifyExpressionValue(method = {"lambda$new$0", "lambda$drawInBatch8xOutline$1"},
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/chat/Style;isBold()Z"))
-    private boolean omori$bold(boolean bold, @Local(argsOnly = true) Style style) {
-        return OmoriFont.forceBold(bold, style);
     }
 
     @ModifyVariable(method = {
