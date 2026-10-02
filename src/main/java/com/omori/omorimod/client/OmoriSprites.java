@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 
 /** Shared OMORI UI sprites (all from combat.png) and helpers, drawn in sprite pixels. */
@@ -21,21 +22,27 @@ final class OmoriSprites {
     static final int FILL_X = 1, FILL_Y = 1;
     private static final int FILL_U = 50, FILL_W = 81, FILL_H = 12;
     private static final int ICON_U = 30, ICON_W = 14;
-    /** Text baseline row inside the slot, so 7-pixel digits sit in the middle of the fill. */
+    /** Text row inside the slot, so the 8-pixel digits sit in the middle of the fill. */
     private static final int TEXT_Y = 3;
+    /** Gap between the end of the numbers and the right end of the slot, as in OMORI. */
+    private static final int TEXT_RIGHT_PADDING = 5;
+    private static final int FULL_BRIGHT = 0xF000F0;
 
     enum Bar {
-        HEART(926, 926, 12),
-        JUICE(945, 944, 14);
+        // Outline = the fill's average colour at half brightness: what OMORI's 50% black text outline looks like on it.
+        HEART(926, 926, 12, 0xFF7B050B),
+        JUICE(945, 944, 14, 0xFF0D5853);
 
         final int fillV;
         final int iconV;
         final int iconH;
+        final int textOutline;
 
-        Bar(int fillV, int iconV, int iconH) {
+        Bar(int fillV, int iconV, int iconH, int textOutline) {
             this.fillV = fillV;
             this.iconV = iconV;
             this.iconH = iconH;
+            this.textOutline = textOutline;
         }
     }
 
@@ -66,11 +73,15 @@ final class OmoriSprites {
         }
     }
 
-    /** "current/max" in the OMORI font (no shadow, like in OMORI), centered on the slot at (x, y). */
-    static void drawValue(GuiGraphics graphics, int x, int y, int current, int max) {
+    /** "current/max" like OMORI draws it: white, OMORI font, dark 1-pixel outline, right-aligned in the slot at (x, y). */
+    static void drawValue(GuiGraphics graphics, Bar bar, int x, int y, int current, int max) {
         Font font = Minecraft.getInstance().font;
-        Component text = Component.literal(current + "/" + max).withStyle(style -> style.withFont(OmoriFont.ID));
-        graphics.drawString(font, text, x + (SLOT_W - font.width(text)) / 2, y + TEXT_Y, 0xFFFFFFFF, false);
+        FormattedCharSequence text = Component.literal(current + "/" + max)
+                .withStyle(style -> style.withFont(OmoriFont.ID)).getVisualOrderText();
+        float textX = x + SLOT_W - TEXT_RIGHT_PADDING - font.width(text);
+        font.drawInBatch8xOutline(text, textX, y + TEXT_Y, 0xFFFFFFFF, bar.textOutline,
+                graphics.pose().last().pose(), graphics.bufferSource(), FULL_BRIGHT);
+        graphics.flush();
     }
 
     /** Slot + fill + value. */
@@ -79,6 +90,6 @@ final class OmoriSprites {
             drawSlot(graphics, x, y);
         }
         drawFill(graphics, bar, x, y, ratio);
-        drawValue(graphics, x, y, current, max);
+        drawValue(graphics, bar, x, y, current, max);
     }
 }

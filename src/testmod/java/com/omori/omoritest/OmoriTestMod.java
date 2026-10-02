@@ -65,6 +65,10 @@ public final class OmoriTestMod {
         step(1, () -> OmoriClientConfig.USE_OMORI_FONT.set(true));
         // Natural regeneration needs 80 ticks at food >= 18: after 200 ticks health must still be 14.
         serverCheck(200, "no natural regeneration", player -> player.getHealth() == 14);
+        // Full bars, to compare with OMORI's own portrait.
+        commands(1, "effect give @s minecraft:instant_health 1 10 true", "juice @s set 20", "emotion @s neutral");
+        step(1, () -> setGuiScale(3));
+        step(15, () -> screenshot("omoritest_gui3_full.png"));
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
             LOGGER.info("[OMORITEST] DONE, {} failure(s)", failures);
