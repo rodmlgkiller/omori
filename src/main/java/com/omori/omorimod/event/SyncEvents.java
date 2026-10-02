@@ -1,9 +1,11 @@
 package com.omori.omorimod.event;
 
+import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SyncClassPayload;
 import com.omori.omorimod.network.SyncEmotionPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,7 +14,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Re-sends class and emotion to clients whenever their copy may be missing or stale. */
+/** Re-sends class, emotion and juice to clients whenever their copy may be missing or stale. */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SyncEvents {
 
@@ -30,6 +32,10 @@ public final class SyncEvents {
     public static void onClone(PlayerEvent.Clone event) {
         // The attachments themselves are copied by NeoForge (copyOnDeath); only the client copy needs refreshing.
         if (event.getEntity() instanceof ServerPlayer player) {
+            if (event.isWasDeath()) {
+                // Like health, juice comes back full after dying (its maximum was kept by copyOnDeath).
+                player.setData(ModAttachments.JUICE, JuiceUtil.get(player).refilled());
+            }
             syncPlayer(player);
         }
     }
@@ -66,5 +72,6 @@ public final class SyncEvents {
     private static void syncPlayer(ServerPlayer player) {
         ClassUtil.sync(player);
         EmotionUtil.sync(player);
+        JuiceUtil.sync(player);
     }
 }

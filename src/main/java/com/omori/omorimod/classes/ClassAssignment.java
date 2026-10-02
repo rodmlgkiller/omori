@@ -38,6 +38,7 @@ public final class ClassAssignment {
         ClassUtil.setIdentifierAndSync(player, requestedIdentifier);
         ClassUtil.setSubclassAndSync(player, subclass);
         assignTeamByClass(player, requestedIdentifier);
+        OmoriClassRules.onClassChanged(player, previousIdentifier, requestedIdentifier);
 
         player.sendSystemMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".class.updated",
                 displayName(requestedIdentifier, subclass)));

@@ -5,14 +5,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.juice.Juice;
+import com.omori.omorimod.juice.JuiceUtil;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,25 +25,25 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
  * Bottom-left OMORI battle portrait for players with the omori class: emotion background, animated face,
- * portrait frame and emotion label. Everything is drawn in sprite pixels and scaled so one sprite pixel is a whole
+ * portrait frame, emotion label and the heart / juice bars. Everything is drawn in sprite pixels and scaled so one sprite pixel is a whole
  * number of screen pixels (see {@link OmoriClientConfig#PORTRAIT_PIXEL_SCALE}).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class EmotionPortraitLayer {
 
-    private static final ResourceLocation LAYER_ID = rl("emotion_portrait");
+    private static final ResourceLocation LAYER_ID = OmoriSprites.rl("emotion_portrait");
 
-    // combat.png (1472x1389): the party portrait frame. Its portrait window is transparent.
-    private static final ResourceLocation COMBAT = rl("textures/combat.png");
-    private static final int COMBAT_W = 1472, COMBAT_H = 1389;
+    // combat.png: the party portrait frame. Its portrait window is transparent.
     private static final int FRAME_U = 22, FRAME_V = 753, FRAME_W = 114, FRAME_H = 164;
     /** Transparent window of the frame where background and face go, relative to the frame. */
     private static final int WINDOW_X = 8, WINDOW_Y = 27, WINDOW_W = 98, WINDOW_H = 90;
     /** Black box at the top of the frame where the emotion name goes. */
     private static final int LABEL_BOX_X = 10, LABEL_BOX_Y = 4, LABEL_BOX_W = 94, LABEL_BOX_H = 19;
+    /** The frame already has the heart / juice slots; these are their top-left corners. */
+    private static final int SLOT_X = 27, HEART_SLOT_Y = 126, JUICE_SLOT_Y = 145;
 
     // emotions.png (679x450): 100x100 backgrounds in a grid, plus the emotion names on black.
-    private static final ResourceLocation EMOTIONS = rl("textures/emotions.png");
+    private static final ResourceLocation EMOTIONS = OmoriSprites.rl("textures/emotions.png");
     private static final int EMOTIONS_W = 679, EMOTIONS_H = 450;
     private static final int[] BG_COLUMN_U = {19, 122, 225, 328, 431};
     private static final int[] BG_ROW_V = {93, 217, 341};
@@ -47,7 +51,7 @@ public final class EmotionPortraitLayer {
     private static final int BG_INSET_U = 1, BG_INSET_V = 5;
 
     // omori.png (966x619): 106x106 faces, 3 animation frames per emotion, 3 emotions per row.
-    private static final ResourceLocation FACES = rl("textures/omori.png");
+    private static final ResourceLocation FACES = OmoriSprites.rl("textures/omori.png");
     private static final int FACES_W = 966, FACES_H = 619;
     private static final int[] FACE_COLUMN_U = {1, 108, 215, 323, 430, 537, 645, 752, 859};
     private static final int FACE_ROW_V0 = 14, FACE_ROW_STRIDE = 121;
@@ -75,7 +79,7 @@ public final class EmotionPortraitLayer {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.options.hideGui || !OmoriClientConfig.SHOW_PORTRAIT.get()
-                || !ClassUtil.hasClass(player, "omori")) {
+                || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             return;
         }
 
@@ -105,17 +109,19 @@ public final class EmotionPortraitLayer {
                 FACE_COLUMN_U[face.group() * FACE_FRAMES + animationFrame] + FACE_INSET_U,
                 FACE_ROW_V0 + FACE_ROW_STRIDE * face.row() + FACE_INSET_V,
                 WINDOW_W, WINDOW_H, FACES_W, FACES_H);
-        graphics.blit(COMBAT, 0, 0, FRAME_U, FRAME_V, FRAME_W, FRAME_H, COMBAT_W, COMBAT_H);
+        graphics.blit(OmoriSprites.COMBAT, 0, 0, FRAME_U, FRAME_V, FRAME_W, FRAME_H, OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
         graphics.blit(EMOTIONS,
                 LABEL_BOX_X + (LABEL_BOX_W - sprites.labelW()) / 2, LABEL_BOX_Y + (LABEL_BOX_H - sprites.labelH()) / 2,
                 sprites.labelU(), sprites.labelV(), sprites.labelW(), sprites.labelH(), EMOTIONS_W, EMOTIONS_H);
 
+        OmoriSprites.drawBar(graphics, OmoriSprites.Bar.HEART, SLOT_X, HEART_SLOT_Y,
+                player.getHealth() / player.getMaxHealth(), Mth.ceil(player.getHealth()), Mth.ceil(player.getMaxHealth()), false);
+        Juice juice = JuiceUtil.get(player);
+        OmoriSprites.drawBar(graphics, OmoriSprites.Bar.JUICE, SLOT_X, JUICE_SLOT_Y,
+                juice.ratio(), juice.current(), juice.max(), false);
+
         RenderSystem.disableBlend();
         pose.popPose();
-    }
-
-    private static ResourceLocation rl(String path) {
-        return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, path);
     }
 
     /** A face in omori.png: group = which of the 3 column groups, row = which of the 5 rows. */

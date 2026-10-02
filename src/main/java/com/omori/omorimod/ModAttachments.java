@@ -1,7 +1,8 @@
 package com.omori.omorimod;
 
-import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.classes.ClassData;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.juice.Juice;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -42,6 +43,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Emotion>> EMOTION = ATTACHMENTS.register("emotion",
             () -> AttachmentType.builder(() -> Emotion.NEUTRAL)
                     .serialize(Emotion.CODEC, emotion -> emotion != Emotion.NEUTRAL)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:juice, players only. Copied on death to keep the maximum; it is refilled on respawn (see SyncEvents). */
+    public static final Supplier<AttachmentType<Juice>> JUICE = ATTACHMENTS.register("juice",
+            () -> AttachmentType.builder(() -> Juice.DEFAULT)
+                    .serialize(Juice.CODEC)
                     .copyOnDeath()
                     .build());
 

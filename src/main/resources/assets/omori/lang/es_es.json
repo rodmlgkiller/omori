@@ -10,7 +10,12 @@
   "command.omori.emotion.query": "%s está %s.",
   "command.omori.emotion.error.invalid": "Error: La emoción '%s' no existe.",
   "command.omori.emotion.error.no_living": "Error: Ninguno de los objetivos puede sentir emociones.",
+  "command.omori.emotion.error.immune": "%s no puede sentirse %s.",
   "message.omori.emotion.updated": "¡Te sientes %s!",
+
+  "command.omori.juice.set.single": "El jugo de %s ahora es %s/%s.",
+  "command.omori.juice.set.multiple": "Jugo cambiado a %s jugadores.",
+  "command.omori.juice.query": "%s tiene %s/%s de jugo.",
 
   "emotion.omori.neutral": "NEUTRAL",
   "emotion.omori.happy": "FELIZ",

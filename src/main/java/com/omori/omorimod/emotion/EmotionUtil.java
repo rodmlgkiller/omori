@@ -1,8 +1,11 @@
 package com.omori.omorimod.emotion;
 
 import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.SyncEmotionPayload;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Read/write access to an entity's emotion. Works on both sides (the client copy is fed by {@link SyncEmotionPayload}). */
@@ -20,9 +23,17 @@ public final class EmotionUtil {
         return get(entity) == emotion;
     }
 
-    /** Server side: sets the emotion and syncs it. Returns true if it changed. */
+    /** OMORI is immune to the AFRAID family (afraid, stressed out). */
+    public static boolean canFeel(Entity entity, Emotion emotion) {
+        return !(emotion.family() == Emotion.AFRAID && entity instanceof Player player && ClassUtil.hasClass(player, OmoriClassRules.OMORI));
+    }
+
+    /**
+     * Server side: sets the emotion and syncs it. Returns true if it changed; an emotion the entity can't feel
+     * (see {@link #canFeel}) is ignored and the current one is kept.
+     */
     public static boolean setAndSync(Entity entity, Emotion emotion) {
-        if (get(entity) == emotion) {
+        if (get(entity) == emotion || !canFeel(entity, emotion)) {
             return false;
         }
         entity.setData(ModAttachments.EMOTION, emotion);

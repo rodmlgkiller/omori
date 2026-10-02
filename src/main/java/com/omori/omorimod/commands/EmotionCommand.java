@@ -64,6 +64,15 @@ public final class EmotionCommand {
             return 0;
         }
 
+        List<LivingEntity> immune = targets.stream().filter(target -> !EmotionUtil.canFeel(target, emotion)).toList();
+        for (LivingEntity target : immune) {
+            source.sendFailure(Component.translatable(KEY + "error.immune", target.getDisplayName(), emotion.displayName()));
+        }
+        targets = targets.stream().filter(target -> !immune.contains(target)).toList();
+        if (targets.isEmpty()) {
+            return 0;
+        }
+
         for (LivingEntity target : targets) {
             if (EmotionUtil.setAndSync(target, emotion) && target instanceof ServerPlayer player) {
                 player.sendSystemMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".emotion.updated",
@@ -71,14 +80,15 @@ public final class EmotionCommand {
             }
         }
 
-        if (targets.size() == 1) {
+        List<LivingEntity> affected = targets;
+        if (affected.size() == 1) {
             source.sendSuccess(() -> Component.translatable(KEY + "set.single",
-                    targets.get(0).getDisplayName(), emotion.displayName()), true);
+                    affected.get(0).getDisplayName(), emotion.displayName()), true);
         } else {
             source.sendSuccess(() -> Component.translatable(KEY + "set.multiple",
-                    targets.size(), emotion.displayName()), true);
+                    affected.size(), emotion.displayName()), true);
         }
-        return targets.size();
+        return affected.size();
     }
 
     private static int query(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
