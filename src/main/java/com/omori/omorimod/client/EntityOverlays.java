@@ -20,8 +20,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 
 /**
- * What an omori player sees over other living entities, as a camera-facing billboard just above the head (below
- * the name tag): an OMORI heart bar with the entity's health, and the damage props of the entity.
+ * Drawn over other living entities, as a camera-facing billboard just above the head (below
+ * the name tag): the entity's damage props (for every player) and, for omori players only, an OMORI heart bar.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class EntityOverlays {
@@ -43,10 +43,13 @@ public final class EntityOverlays {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer me = mc.player;
         LivingEntity entity = event.getEntity();
-        if (me == null || entity == me || !ClassUtil.hasClass(me, OmoriClassRules.OMORI)) {
+        // Your own props: an omori sees them over its portrait; anyone else over itself, in third person.
+        boolean omori = me != null && ClassUtil.hasClass(me, OmoriClassRules.OMORI);
+        if (me == null || (entity == me && (omori || mc.options.getCameraType().isFirstPerson()))) {
             return;
         }
-        boolean bar = showsHealthBar(entity, me);
+        // Health bars are an omori thing; damage props are seen by everyone.
+        boolean bar = omori && showsHealthBar(entity, me);
         boolean popups = DamagePopups.hasPopups(entity.getId());
         if (!bar && !popups) {
             return;

@@ -412,6 +412,7 @@ public final class OmoriTestMod {
                 player.getBoundingBox().inflate(8), husk -> EmotionUtil.get(husk) == Emotion.DEPRESSED).size() == 1);
         // Not omori, but DEPRESSED: half of a 10 hit goes to JUICE (husk: 20 HEART, 20 JUICE -> 15 / 15).
         commands(1, "damage @e[tag=poem,limit=1] 10 minecraft:generic");
+        step(4, () -> screenshot("omoritest_juice_prop_husk.png"));
         serverCheck(5, "a DEPRESSED husk pays half the damage with JUICE", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(8),
                     husk -> husk.getTags().contains("poem"));
@@ -458,13 +459,20 @@ public final class OmoriTestMod {
         commands(1, "kill @e[type=armor_stand,distance=..8]");
         section("juice");
         // Not omori: JUICE = max health (20); eating gives back hunger points + saturation (golden apple 4 + 9.6).
-        commands(1, "item replace entity @s hotbar.0 with minecraft:golden_apple", "juice @s set 2");
+        commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:golden_apple", "juice @s set 2");
         serverCheck(1, "not omori: JUICE max = max health", player -> JuiceUtil.get(player).max() == 20
                 && JuiceUtil.get(player).current() == 2);
         step(1, () -> selectSlot(0));
         step(1, () -> mc.options.keyUse.setDown(true));
         step(50, () -> mc.options.keyUse.setDown(false));
         serverCheck(5, "eating a golden apple: JUICE 2 + 14 = 16", player -> JuiceUtil.get(player).current() == 16);
+        // Not omori, watching: a DEPRESSED husk hit by the environment shows its JUICE prop, but no health bar.
+        commands(1, "tp @s 1000 -60 1000 0 0", "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"watched\"]}");
+        commands(5, "emotion @e[tag=watched] depressed", "damage @e[tag=watched,limit=1] 10 minecraft:generic");
+        step(4, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> screenshot("omoritest_juice_prop_not_omori.png"));
+        commands(1, "kill @e[type=husk,distance=..40]");
         section("end");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {

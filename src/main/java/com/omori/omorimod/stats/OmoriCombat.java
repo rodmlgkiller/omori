@@ -65,7 +65,7 @@ public final class OmoriCombat {
             OmoriStats stats = OmoriStats.current(attacker);
             if (random.nextDouble() * 100 >= stats.hit()) {
                 event.setCanceled(true);
-                Popups.show(attacker, target, Popup.MISS, 0);
+                Popups.showAround(target, Popup.MISS, 0);
                 ModSounds.playAt(target, ModSounds.MISS);
                 return;
             }
@@ -130,40 +130,39 @@ public final class OmoriCombat {
         }
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId()));
         if (target.isInvulnerableTo(attacker.damageSources().playerAttack(attacker))) {
-            Popups.show(attacker, target, Popup.MISS, 0);
+            Popups.showAround(target, Popup.MISS, 0);
             ModSounds.playAt(target, ModSounds.MISS);
         }
     }
 
-    /** The damage actually taken: shown to an omori attacker over the target, and to an omori target over its portrait. */
+    /**
+     * The HP damage actually taken, shown over the entity to everyone around when an omori player is involved: it
+     * hit, or it was hit (an omori sees its own over its portrait).
+     */
     @SubscribeEvent
     public static void onDamageTaken(LivingDamageEvent.Post event) {
         int shown = Popup.displayAmount(event.getNewDamage());
         if (shown <= 0) {
             return; // e.g. all of it went to JUICE, which shows its own prop
         }
+        LivingEntity target = event.getEntity();
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
-        if (attacker != null && attacker != event.getEntity()) {
-            Popups.show(attacker, event.getEntity(), Popup.HP_DAMAGE, shown);
-            if (event.getSource().getDirectEntity() == attacker) {
-                ModSounds.playAt(event.getEntity(), ModSounds.KNIFE_HIT);
-            }
+        if ((attacker != null && attacker != target) || omoriPlayer(target) != null) {
+            Popups.showAround(target, Popup.HP_DAMAGE, shown);
         }
-        if (event.getEntity() instanceof ServerPlayer target) {
-            Popups.show(target, target, Popup.HP_DAMAGE, shown);
+        if (attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker) {
+            ModSounds.playAt(target, ModSounds.KNIFE_HIT);
         }
     }
 
-    /** Healing is shown in green, to omori players watching the healed entity (or over the portrait for themselves). */
+    /** Healing is shown in green over omori players, to everyone around (over the portrait for themselves). */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onHeal(LivingHealEvent event) {
         LivingEntity entity = event.getEntity();
         float healed = Math.min(event.getAmount(), entity.getMaxHealth() - entity.getHealth());
-        if (!event.isCanceled() && healed > 0 && !entity.level().isClientSide()) {
-            Popups.showToWatchers(entity, Popup.HP_HEAL, Popup.displayAmount(healed));
-            if (omoriPlayer(entity) != null) {
-                ModSounds.playAt(entity, ModSounds.HEAL_HEART); // omori never regenerates, so this is never spam
-            }
+        if (!event.isCanceled() && healed > 0 && !entity.level().isClientSide() && omoriPlayer(entity) != null) {
+            Popups.showAround(entity, Popup.HP_HEAL, Popup.displayAmount(healed));
+            ModSounds.playAt(entity, ModSounds.HEAL_HEART); // omori never regenerates, so this is never spam
         }
     }
 

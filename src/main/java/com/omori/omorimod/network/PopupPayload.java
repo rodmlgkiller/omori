@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.function.Consumer;
 
 /**
- * Server -> omori client: show a damage prop over entity {@code entityId} (over the portrait when it is the player
+ * Server -> client: show a damage prop over entity {@code entityId} (over the portrait when it is an omori player
  * itself). The client side registers itself in {@link #clientHandler}, so this class has no client-only references.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)

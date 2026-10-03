@@ -43,7 +43,10 @@ public final class JuiceUtil {
         return Math.max(1, Mth.ceil(entity.getMaxHealth()));
     }
 
-    /** Sets the juice; omori players see the change over their portrait (purple when it drops, orange when it grows). */
+    /**
+     * Sets the juice; the change pops up over the entity for everyone around, purple when it drops and orange when
+     * it grows (an omori player sees its own over its portrait).
+     */
     public static void setAndSync(LivingEntity entity, Juice juice) {
         setAndSync(entity, juice, true);
     }
@@ -52,14 +55,13 @@ public final class JuiceUtil {
     public static void setAndSync(LivingEntity entity, Juice juice, boolean popup) {
         int change = juice.current() - get(entity).current();
         entity.setData(ModAttachments.JUICE, juice);
-        if (!(entity instanceof ServerPlayer player)) {
-            return;
+        if (entity instanceof ServerPlayer player) {
+            sync(player);
         }
-        sync(player);
-        if (popup && change != 0 && isOmori(player)) {
-            Popups.show(player, player, change < 0 ? Popup.JUICE_DAMAGE : Popup.JUICE_HEAL, Math.abs(change));
-            if (change > 0) {
-                ModSounds.playAt(player, ModSounds.HEAL_JUICE);
+        if (popup && change != 0) {
+            Popups.showAround(entity, change < 0 ? Popup.JUICE_DAMAGE : Popup.JUICE_HEAL, Math.abs(change));
+            if (change > 0 && isOmori(entity)) {
+                ModSounds.playAt(entity, ModSounds.HEAL_JUICE);
             }
         }
     }
