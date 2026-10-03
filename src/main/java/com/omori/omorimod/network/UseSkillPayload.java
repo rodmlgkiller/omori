@@ -15,16 +15,22 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** Client -> server: cast this skill on this entity (the caster's own id = on itself). The server checks everything. */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Client -> server: cast this skill on these entities (one target, the caster's own id = on itself, or every foe on
+ * screen for HACK AWAY). The server checks everything.
+ */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record UseSkillPayload(String skillId, int targetId) implements CustomPacketPayload {
+public record UseSkillPayload(String skillId, List<Integer> targetIds) implements CustomPacketPayload {
 
     public static final Type<UseSkillPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "use_skill"));
 
     public static final StreamCodec<FriendlyByteBuf, UseSkillPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, UseSkillPayload::skillId,
-            ByteBufCodecs.VAR_INT, UseSkillPayload::targetId,
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(SkillUtil.MAX_TARGETS)), UseSkillPayload::targetIds,
             UseSkillPayload::new);
 
     @Override
@@ -39,9 +45,15 @@ public record UseSkillPayload(String skillId, int targetId) implements CustomPac
 
     private static void handle(UseSkillPayload payload, IPayloadContext context) {
         Skill skill = Skill.byId(payload.skillId());
-        if (skill != null && context.player() instanceof ServerPlayer caster
-                && caster.level().getEntity(payload.targetId()) instanceof LivingEntity target) {
-            SkillUtil.cast(caster, skill, target);
+        if (skill == null || !(context.player() instanceof ServerPlayer caster)) {
+            return;
         }
+        List<LivingEntity> targets = new ArrayList<>();
+        for (int id : payload.targetIds()) {
+            if (caster.level().getEntity(id) instanceof LivingEntity target) {
+                targets.add(target);
+            }
+        }
+        SkillUtil.cast(caster, skill, targets);
     }
 }

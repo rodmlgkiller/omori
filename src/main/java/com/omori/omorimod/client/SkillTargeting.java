@@ -38,10 +38,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 /**
  * Picking the target of the skill chosen on the wheel. The living entity closest to the middle of the view (within
  * {@link SkillUtil#RANGE} blocks and in sight) gets OMORI's red hand bobbing over its head; left click casts on it,
- * right click casts on yourself (only for skills where that makes sense), Esc goes back to the wheel. Attacking and
+ * right click casts on yourself (only for skills where that makes sense), Esc goes back to the wheel. For HACK AWAY
+ * every living entity on screen gets a hand, and a left click hits them at random. Attacking and
  * using items are blocked meanwhile, so the clicks only pick targets.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
@@ -51,6 +56,8 @@ public final class SkillTargeting {
     private static final String KEY = "menu." + OmoriMod.MOD_ID + ".skills.";
     /** Entities farther than this from the middle of the view can't be picked (degrees). */
     private static final double MAX_ANGLE = 35;
+    /** HACK AWAY: everything within this angle of the middle of the view counts as on screen (degrees). */
+    private static final double ON_SCREEN_ANGLE = 50;
 
     /** combat.png "SELECTION HANDS": the hand pointing down. */
     private static final int HAND_U = 637, HAND_V = 665, HAND_W = 15, HAND_H = 29;
@@ -66,15 +73,15 @@ public final class SkillTargeting {
 
     @Nullable
     private static Skill skill;
-    @Nullable
-    private static LivingEntity target;
+    /** The target (the entity nearest to the middle of the view), or for HACK AWAY every foe on screen. */
+    private static List<LivingEntity> targets = List.of();
 
     private SkillTargeting() {
     }
 
     public static void start(Skill chosen) {
         skill = chosen;
-        target = null;
+        targets = List.of();
     }
 
     public static boolean active() {
@@ -83,12 +90,16 @@ public final class SkillTargeting {
 
     @Nullable
     public static LivingEntity target() {
-        return target;
+        return targets.isEmpty() ? null : targets.get(0);
+    }
+
+    public static List<LivingEntity> targets() {
+        return targets;
     }
 
     private static void stop() {
         skill = null;
-        target = null;
+        targets = List.of();
     }
 
     /** Back to the wheel to choose another skill. */
@@ -108,17 +119,20 @@ public final class SkillTargeting {
             stop();
             return;
         }
-        target = findTarget(player);
+        targets = findTargets(player, skill.multiTarget());
     }
 
-    /** The living entity nearest to the middle of the view, in range and in sight. */
-    @Nullable
-    private static LivingEntity findTarget(LocalPlayer player) {
+    /**
+     * Living entities in range and in sight: the one nearest to the middle of the view, or with {@code all} every
+     * one on screen (nearest first).
+     */
+    private static List<LivingEntity> findTargets(LocalPlayer player, boolean all) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1);
-        double maxCos = Math.cos(Math.toRadians(MAX_ANGLE));
+        double minCos = Math.cos(Math.toRadians(all ? ON_SCREEN_ANGLE : MAX_ANGLE));
+        List<LivingEntity> found = new ArrayList<>();
         LivingEntity best = null;
-        double bestCos = maxCos;
+        double bestCos = minCos;
         for (Entity entity : player.level().getEntities(player, player.getBoundingBox().inflate(SkillUtil.RANGE))) {
             if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
                     || living.isInvisibleTo(player)) {
@@ -130,12 +144,17 @@ public final class SkillTargeting {
                 continue;
             }
             double cos = toEntity.scale(1 / distance).dot(look);
-            if (cos > bestCos && player.hasLineOfSight(living)) {
+            if (cos > (all ? minCos : bestCos) && player.hasLineOfSight(living)) {
+                found.add(living);
                 bestCos = cos;
                 best = living;
             }
         }
-        return best;
+        if (!all) {
+            return best == null ? List.of() : List.of(best);
+        }
+        found.sort(Comparator.comparingDouble(player::distanceToSqr));
+        return List.copyOf(found.subList(0, Math.min(found.size(), SkillUtil.MAX_TARGETS)));
     }
 
     /** While targeting, the attack and use buttons pick the target instead. */
@@ -147,12 +166,13 @@ public final class SkillTargeting {
         event.setCanceled(true);
         event.setSwingHand(false);
         LocalPlayer player = Minecraft.getInstance().player;
-        LivingEntity chosen = event.isAttack() ? target : skill.targetsSelf() ? player : null;
-        if (chosen == null || player == null) {
+        List<LivingEntity> chosen = event.isAttack() ? targets
+                : skill.targetsSelf() && player != null ? List.of(player) : List.of();
+        if (chosen.isEmpty()) {
             SkillWheelScreen.play(ModSounds.MENU_BUZZER.value());
             return;
         }
-        PacketDistributor.sendToServer(new UseSkillPayload(skill.id(), chosen.getId()));
+        PacketDistributor.sendToServer(new UseSkillPayload(skill.id(), chosen.stream().map(Entity::getId).toList()));
         SkillWheelScreen.play(ModSounds.MENU_SELECT.value());
         stop();
     }
@@ -177,7 +197,7 @@ public final class SkillTargeting {
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
         LivingEntity entity = event.getEntity();
-        if (skill == null || entity != target) {
+        if (skill == null || !targets.contains(entity)) {
             return;
         }
         float bob = (Mth.sin((Util.getMillis() % BOB_PERIOD_MS) / (float) BOB_PERIOD_MS * Mth.TWO_PI) + 1) / 2 * BOB;
@@ -216,7 +236,8 @@ public final class SkillTargeting {
             return;
         }
         Component title = SkillWheelScreen.text(Component.translatable(KEY + "casting", skill.displayName(), skill.juiceCost()));
-        Component left = SkillWheelScreen.text(Component.translatable(KEY + (target != null ? "target" : "no_target")));
+        String leftKey = targets.isEmpty() ? "no_target" : skill.multiTarget() ? "target_random" : "target";
+        Component left = SkillWheelScreen.text(Component.translatable(KEY + leftKey));
         Component right = skill.targetsSelf() ? SkillWheelScreen.text(Component.translatable(KEY + "target_self")) : null;
         Component back = SkillWheelScreen.text(Component.translatable(KEY + "back"));
 
@@ -235,7 +256,7 @@ public final class SkillTargeting {
         int lineY = 5;
         SkillWheelScreen.centered(graphics, title, 0, lineY, 0xFFFFFFFF);
         lineY += lineH;
-        drawHint(graphics, x + 8, lineY, 0, left, target != null ? 0xFFFFFFFF : 0xFF6F6F6F);
+        drawHint(graphics, x + 8, lineY, 0, left, !targets.isEmpty() ? 0xFFFFFFFF : 0xFF6F6F6F);
         lineY += lineH;
         if (right != null) {
             drawHint(graphics, x + 8, lineY, 1, right, 0xFFFFFFFF);

@@ -81,6 +81,11 @@ public final class SkillAnimations {
         }
     }
 
+    private static long[] withLast(long[] durations, long lastMs) {
+        durations[durations.length - 1] = lastMs;
+        return durations;
+    }
+
     private static long[] repeat(long ms, int frames) {
         long[] durations = new long[frames];
         Arrays.fill(durations, ms);
@@ -103,6 +108,12 @@ public final class SkillAnimations {
     /** BREAD SLICE's slice of bread (Bread_Slice_(Omori).gif) cropped to the bread. */
     private static final Animation BREAD = new Animation(OmoriSprites.rl("textures/effect/bread_slice.png"),
             115, 112, new long[]{80, 80, 720, 80, 160}, true, 57, 56, 0.6F, 0.25F);
+    /** MOCK: OMORI's red hands wiggling around the target (Mock_(Omori).gif), centered on what they point at. */
+    private static final Animation MOCK = new Animation(OmoriSprites.rl("textures/effect/mock.png"),
+            415, 463, withLast(repeat(80, 23), 160), true, 207, 256, 1.2F, 0.6F);
+    /** HACK AWAY: one of its slashes (Hack_Away_(Omori).gif, first 4 frames), on each foe a hit lands on. */
+    private static final Animation HACK_AWAY_SLASH = new Animation(OmoriSprites.rl("textures/effect/hack_away.png"),
+            203, 246, repeat(80, 4), true, 101, 123, 0.6F, 0.3F);
 
     /** Gap between a caster animation and the head (clear of the health bar), in blocks. */
     private static final float CASTER_GAP = 0.65F;
@@ -143,6 +154,8 @@ public final class SkillAnimations {
             case STAB -> List.of(new Part(STAB, 0));
             // The slash, then the bread appears as it ends (the bread GIF starts with an empty 80 ms frame).
             case BREAD_SLICE -> List.of(new Part(SLASH, 0), new Part(BREAD, 240));
+            case MOCK -> List.of(new Part(MOCK, 0));
+            case HACK_AWAY -> List.of(new Part(HACK_AWAY_SLASH, 0));
         };
     }
 

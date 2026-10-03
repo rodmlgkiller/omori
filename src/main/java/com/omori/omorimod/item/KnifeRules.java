@@ -86,6 +86,12 @@ public final class KnifeRules {
         if (event.getEntity() instanceof ServerPlayer player) {
             if (isOmori(player)) {
                 enforce(player);
+                // Vanilla only adds the new main hand item's modifiers when it isn't empty: switching to an empty
+                // slot drops the knife's (see LivingEntityMixin). Put them back.
+                AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
+                if (attack != null && attack.getModifier(Item.BASE_ATTACK_DAMAGE_ID) == null) {
+                    refreshMainHandModifiers(player);
+                }
             } else {
                 removeKnives(player, -1);
             }

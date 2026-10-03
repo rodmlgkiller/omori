@@ -120,5 +120,13 @@
   "message.omori.pocket.stored": "%s was put in your POCKET.",
   "message.omori.pocket.got": "Got %s!",
   "subtitles.omori.item.munch": "OMORI eats",
-  "subtitles.omori.item.get": "Item obtained"
+  "subtitles.omori.item.get": "Item obtained",
+  "effect.omori.mocked": "Mocked",
+  "skill.omori.mock": "MOCK",
+  "skill.omori.mock.description": "Deals damage. If the foe is ANGRY, greatly reduce its ATTACK.",
+  "skill.omori.hack_away": "HACK AWAY",
+  "skill.omori.hack_away.description": "Attacks 3 times, hitting random foes.",
+  "menu.omori.skills.target_random": "Left click: 3 hits on random targets",
+  "subtitles.omori.skill.mock": "OMORI mocks",
+  "subtitles.omori.skill.hack_away": "OMORI hacks away"
 }

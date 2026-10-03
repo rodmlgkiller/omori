@@ -24,7 +24,11 @@ public enum Skill {
     // The knife animation lasts 1.28 s and strikes after 640 ms.
     STAB("stab", 3, 13, false, 13, 26),
     // The knife slash (320 ms), then the slice of bread (1.12 s): it hits as the bread appears.
-    BREAD_SLICE("bread_slice", 5, 10, false, 7, 29);
+    BREAD_SLICE("bread_slice", 5, 10, false, 7, 29),
+    // The red hands taunt for 1.92 s, then it hits.
+    MOCK("mock", 7, 20, false, 36, 38),
+    // Three slashes 8 ticks apart, each on a random foe in sight (see SkillEffects).
+    HACK_AWAY("hack_away", 10, 30, false, 4, 28);
 
     /** After a skill is over, it can't be used again for 3 seconds. */
     public static final int COOLDOWN_TICKS = 60;
@@ -45,9 +49,17 @@ public enum Skill {
         this.durationTicks = durationTicks;
     }
 
-    /** Whether its animation and sound happen on the target (STAB, BREAD SLICE) rather than on OMORI (SAD POEM). */
+    /**
+     * Whether its animation and sound happen on the target (STAB, BREAD SLICE, MOCK) rather than on OMORI (SAD POEM).
+     * HACK AWAY plays one slash on each foe it hits.
+     */
     public boolean playsOnTarget() {
         return this != SAD_POEM;
+    }
+
+    /** Hits several foes: every living entity in sight is a target, and the skill picks among them (HACK AWAY). */
+    public boolean multiTarget() {
+        return this == HACK_AWAY;
     }
 
     public int durationTicks() {

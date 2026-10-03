@@ -28,6 +28,8 @@ public final class SkillUtil {
 
     /** Farthest target a skill can be cast on (blocks); the client only offers targets closer than this. */
     public static final double RANGE = 24;
+    /** At most this many foes are taken into account by a multi-target skill. */
+    public static final int MAX_TARGETS = 32;
 
     private SkillUtil() {
     }
@@ -57,17 +59,25 @@ public final class SkillUtil {
     }
 
     /**
-     * Casts an equipped skill on {@code target} (the caster itself for self-cast): checks it is allowed, spends the
-     * JUICE, shows the skill's animation to everyone around the caster and the target, and applies the effect when
-     * the animation gets there. Not while another skill is in use, nor during the skill's own cooldown.
+     * Casts an equipped skill on {@code requested} (one target, the caster itself for self-cast, or every foe the
+     * caster saw for multi-target skills): checks it is allowed, spends the JUICE, shows the skill's animation to
+     * everyone around the caster and the target, and applies the effect when the animation gets there. Not while
+     * another skill is in use, nor during the skill's own cooldown.
      */
-    public static boolean cast(ServerPlayer caster, Skill skill, LivingEntity target) {
+    public static boolean cast(ServerPlayer caster, Skill skill, List<LivingEntity> requested) {
         Juice juice = JuiceUtil.get(caster);
-        boolean self = target == caster;
-        if (!get(caster).has(skill) || !learned(caster).contains(skill) || (self && !skill.targetsSelf())
-                || !target.isAlive() || (!self && (caster.distanceTo(target) > RANGE + 2 || !caster.hasLineOfSight(target)))) {
+        if (!get(caster).has(skill) || !learned(caster).contains(skill) || requested.isEmpty()) {
             return false;
         }
+        List<LivingEntity> targets = requested.stream()
+                .filter(target -> target == caster ? skill.targetsSelf() : canReach(caster, target))
+                .distinct()
+                .limit(skill.multiTarget() ? MAX_TARGETS : 1)
+                .toList();
+        if (targets.isEmpty()) {
+            return false;
+        }
+        LivingEntity target = targets.get(0);
         String message = SkillTimers.busyTicks(caster) > 0 ? "busy"
                 : SkillTimers.cooldownTicks(caster, skill) > 0 ? "cooldown"
                 : juice.current() < skill.juiceCost() ? "no_juice"
@@ -78,13 +88,28 @@ public final class SkillUtil {
         }
         JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - skill.juiceCost()));
         SkillTimers.started(caster, skill);
+        if (skill.multiTarget()) {
+            // Each hit shows its own animation on the foe it lands on (see SkillEffects).
+            ModSounds.playAt(caster, ModSounds.forSkill(skill));
+        } else {
+            showAnimation(caster, target, skill);
+            ModSounds.playAt(skill.playsOnTarget() ? target : caster, ModSounds.forSkill(skill));
+        }
+        SkillEffects.schedule(skill, caster, targets);
+        return true;
+    }
+
+    /** Alive, close enough and in sight of the caster. */
+    private static boolean canReach(ServerPlayer caster, LivingEntity target) {
+        return target.isAlive() && caster.distanceTo(target) <= RANGE + 2 && caster.hasLineOfSight(target);
+    }
+
+    /** The skill's animation, to everyone around the caster and the target. */
+    static void showAnimation(ServerPlayer caster, LivingEntity target, Skill skill) {
         SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), skill.id());
         Set<ServerPlayer> viewers = new HashSet<>(viewersOf(caster));
         viewers.addAll(viewersOf(target));
         viewers.forEach(viewer -> PacketDistributor.sendToPlayer(viewer, animation));
-        ModSounds.playAt(skill.playsOnTarget() ? target : caster, ModSounds.forSkill(skill));
-        SkillEffects.schedule(skill, caster, target);
-        return true;
     }
 
     /** Players that can see {@code entity}, and the entity itself if it is a player. */

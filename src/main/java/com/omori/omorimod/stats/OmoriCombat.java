@@ -3,6 +3,7 @@ package com.omori.omorimod.stats;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -85,11 +86,14 @@ public final class OmoriCombat {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
         }
-        if (!omoriInvolved && emotion == 1) {
+        // MOCKED (MOCK on an ANGRY foe): it hits much weaker, whoever it hits.
+        double mocked = source instanceof LivingEntity attackerEntity && attackerEntity.hasEffect(ModEffects.MOCKED)
+                ? ModEffects.MOCKED_DAMAGE_MULTIPLIER : 1;
+        if (!omoriInvolved && emotion == 1 && mocked == 1) {
             return;
         }
         double variance = omoriInvolved ? 1 + (random.nextDouble() * 2 - 1) * VARIANCE : 1;
-        double amount = event.getAmount() * emotion * (critical ? CRIT_MULTIPLIER : 1) * variance;
+        double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;
         event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
                 "incoming damage", target, event.getSource()));
     }

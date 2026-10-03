@@ -120,5 +120,13 @@
   "message.omori.pocket.stored": "%s se ha guardado en tu POCKET.",
   "message.omori.pocket.got": "¡Has conseguido %s!",
   "subtitles.omori.item.munch": "OMORI come",
-  "subtitles.omori.item.get": "Objeto obtenido"
+  "subtitles.omori.item.get": "Objeto obtenido",
+  "effect.omori.mocked": "Burlado",
+  "skill.omori.mock": "MOCK",
+  "skill.omori.mock.description": "Hace daño. Si el enemigo está ANGRY, reduce mucho su ATTACK.",
+  "skill.omori.hack_away": "HACK AWAY",
+  "skill.omori.hack_away.description": "Ataca 3 veces a enemigos al azar.",
+  "menu.omori.skills.target_random": "Clic izquierdo: 3 golpes a objetivos al azar",
+  "subtitles.omori.skill.mock": "OMORI se burla",
+  "subtitles.omori.skill.hack_away": "OMORI ataca sin parar"
 }

@@ -1,13 +1,16 @@
 package com.omori.omoritest;
 
 import com.mojang.logging.LogUtils;
+import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.SkillTargeting;
 import com.omori.omorimod.client.SkillWheelScreen;
 import com.omori.omorimod.network.EquipSkillPayload;
+import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.item.ModItems;
+import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.skill.Skill;
@@ -39,6 +42,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -223,6 +227,8 @@ public final class OmoriTestMod {
         step(30, () -> screenshot("omoritest_gui3_full.png"));
 
         section("knife");
+        // Level 7 (ATK 13), as the stats section leaves it.
+        commands(1, "omoriexp @s level 7");
         // SHINY KNIFE: always in hotbar slot 1, the only one, impossible to move.
         serverCheck(1, "knife in hotbar slot 1, only one", player -> knifeOk(player));
         for (ClickType click : new ClickType[]{ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.THROW, ClickType.PICKUP_ALL}) {
@@ -489,6 +495,11 @@ public final class OmoriTestMod {
         commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 10", "emotion @s neutral", "juice @s set 53", "clear @s",
                 "kill @e[type=husk,distance=..40]",
                 "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"crumb\"],Health:4f}");
+        // The copied world may already have things in the POCKET.
+        step(1, () -> withServerPlayer(player -> {
+            player.setData(ModAttachments.POCKET, PocketData.EMPTY);
+            PocketUtil.sync(player);
+        }));
         step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(2, "bread_slice")));
         serverCheck(5, "BREAD SLICE equipped in slot 3", player -> SkillUtil.get(player).skill(2) == Skill.BREAD_SLICE);
         step(5, () -> mc.gui.getChat().clearMessages(false));
@@ -518,8 +529,9 @@ public final class OmoriTestMod {
                 && player.getInventory().countItem(ModItems.BREAD.get()) == 1);
         // Sneak + use: into the POCKET for good.
         step(100, () -> mc.options.keyShift.setDown(true));
-        step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
-        step(3, () -> mc.options.keyShift.setDown(false));
+        serverCheck(9, "sneaking before storing", Player::isShiftKeyDown);
+        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(6, () -> mc.options.keyShift.setDown(false));
         serverCheck(2, "sneak + use: BREAD put in the POCKET", player -> PocketUtil.get(player).count(PocketItem.BREAD) == 1
                 && player.getInventory().countItem(ModItems.BREAD.get()) == 0);
         // Eaten from the POCKET menu: SNACKS, BREAD, Z.
@@ -537,6 +549,54 @@ public final class OmoriTestMod {
         step(3, () -> screenshot("omoritest_pocket_empty.png"));
         step(1, () -> press(GLFW.GLFW_KEY_X));
         step(1, () -> press(GLFW.GLFW_KEY_X));
+
+        section("mock_hack");
+        // MOCK (level 7, 20 JUICE) on an ANGRY husk: damage, and MOCKED for a minute (it hits 40% weaker).
+        String husk100 = "Health:100f,attributes:[{id:\"minecraft:generic.max_health\",base:100}]";
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 10", "emotion @s neutral", "juice @s set 53", "clear @s",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"mocked\"]," + husk100 + "}",
+                "summon minecraft:husk 1006.5 -60 994.5 {NoAI:1b,Tags:[\"victim\"]," + husk100 + "}",
+                "emotion @e[tag=mocked] angry");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "mock")));
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(1, "hack_away")));
+        serverCheck(5, "MOCK and HACK AWAY equipped", player -> SkillUtil.get(player).skill(0) == Skill.MOCK
+                && SkillUtil.get(player).skill(1) == Skill.HACK_AWAY);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(14, () -> screenshot("omoritest_mock.png"));
+        serverCheck(30, "MOCK on an ANGRY husk: damaged and MOCKED, 20 JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("mocked"));
+            return husks.size() == 1 && husks.get(0).getHealth() < 100 && husks.get(0).hasEffect(ModEffects.MOCKED)
+                    && JuiceUtil.get(player).current() == 33;
+        });
+        // The MOCKED husk hits the other one for 10: 6 is left (husk armor takes a hair more).
+        commands(1, "damage @e[tag=victim,limit=1] 10 minecraft:mob_attack by @e[tag=mocked,limit=1]");
+        serverCheck(3, "a MOCKED attacker deals 40% less (10 -> 6)", player -> {
+            float lost = 100 - huskHealth(player, "victim");
+            return lost > 5.5F && lost < 6.1F;
+        });
+        // HACK AWAY (level 10, 30 JUICE): every husk on screen gets a red hand; 3 hits go to random ones.
+        commands(1, "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 998.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"hack\"]," + husk100 + "}",
+                "summon minecraft:husk 1000.5 -60 1005.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"hack\"]," + husk100 + "}",
+                "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"hack\"]," + husk100 + "}");
+        step(10, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_2));
+        step(5, () -> check("HACK AWAY: the 3 husks on screen are targets", SkillTargeting.targets().size() == 3));
+        step(1, () -> screenshot("omoritest_hack_away_targets.png"));
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(8, () -> screenshot("omoritest_hack_away.png"));
+        serverCheck(30, "HACK AWAY: 3 hits spread over the husks, 30 JUICE spent", player -> {
+            double lost = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("hack")).stream().mapToDouble(husk -> 100 - husk.getHealth()).sum();
+            LOGGER.info("[OMORITEST] HACK AWAY took {} HEART in all", lost);
+            return lost > 30 && lost < 80 && JuiceUtil.get(player).current() == 3;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]");
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
