@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.JuiceUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -54,6 +55,13 @@ public final class OmoriTestMod {
         step(1, () -> command("damage @s 6"));
         serverCheck(20, "hunger pinned at 17 / saturation 0", player ->
                 player.getFoodData().getFoodLevel() == 17 && player.getFoodData().getSaturationLevel() == 0);
+        // OMORI EXP: vanilla points count 1:1, the chart gives the level, level 50 is the cap.
+        commands(1, "omoriexp @s set 0", "xp add @s 60 points");
+        serverCheck(5, "60 vanilla XP -> 60 EXP, level 2", player -> OmoriExp.getTotal(player) == 60 && OmoriExp.getLevel(player) == 2);
+        commands(1, "omoriexp @s set 999999");
+        serverCheck(5, "EXP capped at level 50 (469543)", player -> OmoriExp.getTotal(player) == 469543 && OmoriExp.getLevel(player) == 50);
+        commands(1, "omoriexp @s level 7", "omoriexp @s add 425");
+        serverCheck(5, "level 7 + 425 EXP = 2214 (bar half full)", player -> OmoriExp.getTotal(player) == 2214 && OmoriExp.getLevel(player) == 7);
         commands(1, "say Ñandú ¿qué tal? áéíóú 0123456789 The quick brown fox");
         for (int scale : new int[]{2, 3, 4}) {
             step(1, () -> setGuiScale(scale));

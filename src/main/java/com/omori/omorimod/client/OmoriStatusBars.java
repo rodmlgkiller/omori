@@ -6,6 +6,8 @@ import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.exp.OmoriLevels;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import net.minecraft.client.DeltaTracker;
@@ -27,7 +29,7 @@ import java.util.Set;
 
 /**
  * For omori players the hearts become an OMORI heart bar, the hunger bar becomes the juice bar (hunger itself is
- * disabled server side, see OmoriClassRules) and the experience bar becomes the OMORI EXP bar with a white level.
+ * disabled server side, see OmoriClassRules) and the experience bar becomes the OMORI EXP bar and level.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class OmoriStatusBars {
@@ -152,15 +154,15 @@ public final class OmoriStatusBars {
         return Math.max(VANILLA_ROW_STEP, Mth.ceil(BAR_H * scale) + 1);
     }
 
-    /** Same place and fill rule as the vanilla experience bar, with the OMORI sprites. */
+    /** Same place as the vanilla experience bar, with the OMORI sprites, filled by OMORI EXP (see OmoriLevels). */
     private static void renderExpBar(GuiGraphics graphics, DeltaTracker deltaTracker) {
         LocalPlayer player = expOmoriPlayer();
-        if (player == null || player.getXpNeededForNextLevel() <= 0) {
+        if (player == null) {
             return;
         }
         int x = graphics.guiWidth() / 2 - HOTBAR_HALF_W;
         int y = graphics.guiHeight() - 32 + 3;
-        int filled = (int) (player.experienceProgress * (EXP_W + 1));
+        int filled = (int) (OmoriLevels.progress(OmoriExp.getTotal(player)) * (EXP_W + 1));
         RenderSystem.enableBlend();
         graphics.blit(EXP, x, y, 0, 0, EXP_W, EXP_H, EXP_W, EXP_H * 2);
         if (filled > 0) {
@@ -169,14 +171,14 @@ public final class OmoriStatusBars {
         RenderSystem.disableBlend();
     }
 
-    /** The vanilla level number (black outline included), white instead of green. */
+    /** The OMORI level where vanilla draws its level number (black outline included), white instead of green. */
     private static void renderExpLevel(GuiGraphics graphics, DeltaTracker deltaTracker) {
         LocalPlayer player = expOmoriPlayer();
-        if (player == null || player.experienceLevel <= 0) {
+        if (player == null) {
             return;
         }
         Font font = Minecraft.getInstance().font;
-        String level = String.valueOf(player.experienceLevel);
+        String level = String.valueOf(OmoriExp.getLevel(player));
         int x = (graphics.guiWidth() - font.width(level)) / 2;
         int y = graphics.guiHeight() - 31 - 4;
         graphics.drawString(font, level, x + 1, y, 0xFF000000, false);

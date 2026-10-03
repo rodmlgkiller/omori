@@ -1,5 +1,6 @@
 package com.omori.omorimod;
 
+import com.mojang.serialization.Codec;
 import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
@@ -50,6 +51,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Juice>> JUICE = ATTACHMENTS.register("juice",
             () -> AttachmentType.builder(() -> Juice.DEFAULT)
                     .serialize(Juice.CODEC)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:omori_exp, players only: OMORI EXP total (see OmoriLevels). Kept on death, unlike vanilla experience. */
+    public static final Supplier<AttachmentType<Integer>> OMORI_EXP = ATTACHMENTS.register("omori_exp",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(Codec.INT)
                     .copyOnDeath()
                     .build());
 

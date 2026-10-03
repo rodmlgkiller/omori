@@ -17,6 +17,10 @@
   "command.omori.juice.set.multiple": "Jugo cambiado a %s jugadores.",
   "command.omori.juice.query": "%s tiene %s/%s de jugo.",
 
+  "command.omori.exp.query": "%s: nivel %s, %s de EXP (faltan %s para el siguiente nivel).",
+  "command.omori.exp.set.multiple": "EXP cambiada a %s jugadores.",
+  "message.omori.exp.level_up": "¡%s ha subido al nivel %s!",
+
   "emotion.omori.neutral": "NEUTRAL",
   "emotion.omori.happy": "FELIZ",
   "emotion.omori.ecstatic": "EUFÓRICO",

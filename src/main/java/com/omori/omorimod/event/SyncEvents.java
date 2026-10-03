@@ -5,6 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SyncClassPayload;
 import com.omori.omorimod.network.SyncEmotionPayload;
@@ -14,7 +15,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Re-sends class, emotion and juice to clients whenever their copy may be missing or stale. */
+/** Re-sends class, emotion, juice and OMORI EXP to clients whenever their copy may be missing or stale. */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SyncEvents {
 
@@ -73,5 +74,6 @@ public final class SyncEvents {
         ClassUtil.sync(player);
         EmotionUtil.sync(player);
         JuiceUtil.sync(player);
+        OmoriExp.sync(player);
     }
 }

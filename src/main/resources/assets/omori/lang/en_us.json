@@ -17,6 +17,10 @@
   "command.omori.juice.set.multiple": "Changed the juice of %s players.",
   "command.omori.juice.query": "%s has %s/%s juice.",
 
+  "command.omori.exp.query": "%s: level %s, %s EXP (%s to the next level).",
+  "command.omori.exp.set.multiple": "Changed the EXP of %s players.",
+  "message.omori.exp.level_up": "%s grew to level %s!",
+
   "emotion.omori.neutral": "NEUTRAL",
   "emotion.omori.happy": "HAPPY",
   "emotion.omori.ecstatic": "ECSTATIC",
