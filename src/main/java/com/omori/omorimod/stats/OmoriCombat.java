@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -41,6 +42,9 @@ public final class OmoriCombat {
     private static final float CRIT_MULTIPLIER = 1.5F, CRIT_BONUS = 2;
     /** Vanilla ignores hits while the target is still flashing from the last one (unless they hit harder). */
     private static final int HURT_COOLDOWN_TICKS = 10;
+    private static final int VANILLA_INVULNERABILITY_TICKS = 20;
+    /** An omori hit blocks further damage for at most this share of the attacker's attack cooldown. */
+    private static final float MAX_INVULNERABILITY_SHARE = 0.8F;
 
     private OmoriCombat() {
     }
@@ -65,6 +69,9 @@ public final class OmoriCombat {
                 ModSounds.playAt(target, ModSounds.MISS);
                 return;
             }
+            if (event.getSource().getDirectEntity() == attacker) {
+                event.getContainer().setPostAttackInvulnerabilityTicks(postAttackInvulnerability(attacker));
+            }
             critical = random.nextDouble() * 100 < stats.luck();
             if (critical) {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
@@ -77,6 +84,15 @@ public final class OmoriCombat {
         double amount = event.getAmount() * emotion * (critical ? CRIT_MULTIPLIER : 1) * variance;
         event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
                 "incoming damage", target, event.getSource()));
+    }
+
+    /**
+     * The invulnerability a melee hit of an omori player leaves: at most 80% of its attack cooldown, so a faster
+     * attack speed is never wasted. Vanilla sets 20 ticks but only blocks damage while more than 10 are left.
+     */
+    public static int postAttackInvulnerability(Player attacker) {
+        int blocking = (int) (attacker.getCurrentItemAttackStrengthDelay() * MAX_INVULNERABILITY_SHARE);
+        return HURT_COOLDOWN_TICKS + Math.min(blocking, VANILLA_INVULNERABILITY_TICKS - HURT_COOLDOWN_TICKS);
     }
 
     /** After armor and before absorption: a sad omori player pays part of the HP damage with JUICE, while it lasts. */

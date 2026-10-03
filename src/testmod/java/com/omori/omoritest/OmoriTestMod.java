@@ -97,6 +97,13 @@ public final class OmoriTestMod {
                 OmoriExp.getTotal(player) == 469543 && player.getMaxHealth() == 360 && JuiceUtil.get(player).max() == 250
                         && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 2.4)
                         && near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11));
+        serverCheck(1, "level 50 iframes: 80% of the 8.3 tick cooldown -> blocks 6 ticks (10 + 6)",
+                player -> com.omori.omorimod.stats.OmoriCombat.postAttackInvulnerability(player) == 16);
+        step(1, () -> check("the client moves at level 50's speed too", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11)));
+        commands(1, "emotion @s ecstatic");
+        serverCheck(5, "ECSTATIC at level 50: SPD 150 -> move x1.15", player -> near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.115));
+        step(5, () -> check("the client gets ECSTATIC's movement speed", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.115)));
+        commands(1, "emotion @s neutral");
         // Omori-only armor: no cap on the value, and at most 95% reduction (DEF 77 vs a 10 hit: 0.4 to 0.6 taken).
         commands(1, "attribute @s minecraft:generic.armor base set 100");
         serverCheck(5, "omori armor is not capped at 30 (100 + 77)", player -> near(OmoriArmor.uncappedArmor(player), 177));
@@ -112,6 +119,8 @@ public final class OmoriTestMod {
                 OmoriExp.getLevel(player) == 7 && player.getMaxHealth() == 66 && JuiceUtil.get(player).max() == 41
                         && defense(player) == 11 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.3)
                         && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.38));
+        serverCheck(1, "level 7 iframes: 80% of the 14.5 tick cooldown > vanilla's 10 -> vanilla 20",
+                player -> com.omori.omorimod.stats.OmoriCombat.postAttackInvulnerability(player) == 20);
 
         // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15).
         commands(1, "emotion @s sad");
