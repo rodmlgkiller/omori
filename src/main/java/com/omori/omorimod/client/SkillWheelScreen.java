@@ -19,7 +19,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.Locale;
 
 /**
  * The skill wheel: the 4 equipped skills around the crosshair (slot 1 up, 2 right, 3 down, 4 left). Point at one
@@ -43,6 +46,8 @@ public class SkillWheelScreen extends Screen {
     /** Whether the skill key was released since the wheel opened: holding it, letting go selects. */
     private boolean keyReleased;
     private long warningUntil;
+    /** Message key suffix of the last refusal (see {@link #unusable}). */
+    private String warning = "no_juice";
 
     public SkillWheelScreen() {
         super(Component.translatable(KEY + "wheel"));
@@ -126,13 +131,18 @@ public class SkillWheelScreen extends Screen {
         }
     }
 
-    /** A slot was chosen: on to picking the target, if the skill exists and there's JUICE for it. */
+    /**
+     * A slot was chosen: on to picking the target, if the skill exists, no skill is in use, it isn't cooling down
+     * and there's JUICE for it.
+     */
     public void select(int slot) {
         Skill skill = slots().skill(slot);
         LocalPlayer player = Minecraft.getInstance().player;
-        if (skill == null || JuiceUtil.get(player).current() < skill.juiceCost()) {
+        String problem = skill == null ? "" : unusable(skill, JuiceUtil.get(player));
+        if (problem != null) {
             play(ModSounds.MENU_BUZZER.value());
-            if (skill != null) {
+            if (!problem.isEmpty()) {
+                warning = problem;
                 warningUntil = Util.getMillis() + WARNING_MS;
             }
             return;
@@ -164,10 +174,14 @@ public class SkillWheelScreen extends Screen {
             if (skill == null) {
                 centered(graphics, text(Component.literal("-----")), x + BOX_W / 2, y + 10, GREY);
             } else {
-                boolean affordable = juice.current() >= skill.juiceCost();
-                centered(graphics, text(skill.displayName().copy()), x + BOX_W / 2, y + 3, slot == hovered ? WHITE : 0xFFCFCFCF);
-                centered(graphics, text(Component.translatable(KEY + "cost", skill.juiceCost())), x + BOX_W / 2, y + 16,
-                        affordable ? JUICE_COLOR : RED);
+                long waitMs = Math.max(SkillCooldowns.busyMs(), SkillCooldowns.cooldownMs(skill));
+                boolean ready = waitMs == 0;
+                centered(graphics, text(skill.displayName().copy()), x + BOX_W / 2, y + 3,
+                        !ready ? GREY : slot == hovered ? WHITE : 0xFFCFCFCF);
+                Component second = ready ? Component.translatable(KEY + "cost", skill.juiceCost())
+                        : Component.translatable(KEY + "wait", String.format(Locale.ROOT, "%.1f", waitMs / 1000.0));
+                centered(graphics, text(second.copy()), x + BOX_W / 2, y + 16,
+                        !ready ? GREY : juice.current() >= skill.juiceCost() ? JUICE_COLOR : RED);
             }
             if (slot == hovered) {
                 RenderSystem.enableBlend();
@@ -179,8 +193,20 @@ public class SkillWheelScreen extends Screen {
         Component juiceText = text(Component.translatable(KEY + "juice", juice.current(), juice.max()));
         centered(graphics, juiceText, cx, cy + 70, JUICE_COLOR);
         if (Util.getMillis() < warningUntil) {
-            centered(graphics, text(Component.translatable("message." + OmoriMod.MOD_ID + ".skill.no_juice")), cx, cy + 84, RED);
+            centered(graphics, text(Component.translatable("message." + OmoriMod.MOD_ID + ".skill." + warning)), cx, cy - 82, RED);
         }
+    }
+
+    /** Why the skill can't be cast right now ("busy", "cooldown", "no_juice"), or null if it can. */
+    @Nullable
+    private static String unusable(Skill skill, Juice juice) {
+        if (SkillCooldowns.busyMs() > 0) {
+            return "busy";
+        }
+        if (SkillCooldowns.cooldownMs(skill) > 0) {
+            return "cooldown";
+        }
+        return juice.current() < skill.juiceCost() ? "no_juice" : null;
     }
 
     // ---------------------------------------------------------------- helpers shared with SkillTargeting

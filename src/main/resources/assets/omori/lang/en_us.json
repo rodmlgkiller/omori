@@ -101,5 +101,13 @@
   "skill.omori.sad_poem.description": "Inflicts SAD on a friend or foe.",
   "message.omori.skill.no_juice": "Not enough JUICE!",
   "message.omori.skill.sad_poem.max": "%s can't get any sadder!",
-  "subtitles.omori.skill.sad_poem": "SAD POEM is recited"
+  "subtitles.omori.skill.sad_poem": "SAD POEM is recited",
+  "skill.omori.stab": "STAB",
+  "skill.omori.stab.description": "Always deals a critical hit. Ignores DEFENSE when OMORI is SAD.",
+  "subtitles.omori.skill.stab": "OMORI stabs",
+  "death.attack.omori.skill": "%1$s was struck down by %2$s's skill",
+  "death.attack.omori.skill.item": "%1$s was struck down by %2$s using %3$s",
+  "message.omori.skill.busy": "Another skill is in use!",
+  "message.omori.skill.cooldown": "That skill isn't ready yet!",
+  "menu.omori.skills.wait": "%s s"
 }

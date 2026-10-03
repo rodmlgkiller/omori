@@ -9,6 +9,7 @@ import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.network.SlashPayload;
 import com.omori.omorimod.popup.Popups;
+import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -61,7 +62,11 @@ public final class OmoriCombat {
         double emotion = source != null && source != target
                 ? EmotionCombat.damageMultiplier(EmotionUtil.get(source), EmotionUtil.get(target)) : 1;
         boolean critical = false;
-        if (attacker != null && attacker != target && target.invulnerableTime <= HURT_COOLDOWN_TICKS) {
+        if (attacker != null && attacker != target && event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
+            // Skills like STAB never miss and always deal a critical hit.
+            critical = true;
+            ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
+        } else if (attacker != null && attacker != target && target.invulnerableTime <= HURT_COOLDOWN_TICKS) {
             OmoriStats stats = OmoriStats.current(attacker);
             if (random.nextDouble() * 100 >= stats.hit()) {
                 event.setCanceled(true);
@@ -150,7 +155,8 @@ public final class OmoriCombat {
         if ((attacker != null && attacker != target) || omoriPlayer(target) != null) {
             Popups.showAround(target, Popup.HP_DAMAGE, shown);
         }
-        if (attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker) {
+        if (attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker
+                && !event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
             ModSounds.playAt(target, ModSounds.KNIFE_HIT);
         }
     }

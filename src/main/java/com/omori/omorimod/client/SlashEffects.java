@@ -22,8 +22,8 @@ import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.joml.Matrix4f;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * OMORI's knife slash (the battle "Attack" animation, 4 frames of 80 ms): drawn over the entity that was struck, for
@@ -42,33 +42,39 @@ public final class SlashEffects {
     /** On the struck player's screen: this share of the screen height. */
     private static final float SCREEN_HEIGHT_SHARE = 0.6F;
 
-    /** Entity id -> when its slash started. Only touched on the client main thread. */
-    private static final Map<Integer, Long> ACTIVE = new HashMap<>();
+    /** One slash on one entity. Several can play on the same entity at once (fast hits stack, they don't restart). */
+    private record Slash(int entityId, long start) {
+
+        /** Current frame, or -1 once it is over. */
+        int frame(long now) {
+            long frame = (now - start) / FRAME_MS;
+            return frame < FRAMES ? (int) frame : -1;
+        }
+    }
+
+    /** Only touched on the client main thread. */
+    private static final List<Slash> ACTIVE = new ArrayList<>();
 
     static {
-        SlashPayload.clientHandler = entityId -> ACTIVE.put(entityId, Util.getMillis());
+        SlashPayload.clientHandler = entityId -> ACTIVE.add(new Slash(entityId, Util.getMillis()));
     }
 
     private SlashEffects() {
     }
 
-    /** Current frame of the entity's slash, or -1 if it has none. */
-    private static int frame(int entityId) {
-        Long start = ACTIVE.get(entityId);
-        if (start == null) {
-            return -1;
-        }
-        long frame = (Util.getMillis() - start) / FRAME_MS;
-        return frame < FRAMES ? (int) frame : -1;
-    }
-
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
         LivingEntity entity = event.getEntity();
-        int frame = frame(entity.getId());
-        if (frame < 0) {
-            return;
+        long now = Util.getMillis();
+        for (Slash slash : ACTIVE) {
+            int frame = slash.frame(now);
+            if (slash.entityId == entity.getId() && frame >= 0) {
+                drawInWorld(event, entity, frame);
+            }
         }
+    }
+
+    private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, int frame) {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(0, entity.getBbHeight() * 0.55, 0);
@@ -101,22 +107,25 @@ public final class SlashEffects {
         if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) {
             return;
         }
-        int frame = frame(mc.player.getId());
-        if (frame < 0) {
-            return;
+        long now = Util.getMillis();
+        for (Slash slash : ACTIVE) {
+            int frame = slash.frame(now);
+            if (slash.entityId != mc.player.getId() || frame < 0) {
+                continue;
+            }
+            int height = Math.round(graphics.guiHeight() * SCREEN_HEIGHT_SHARE);
+            int width = Math.round(height * (float) FRAME_W / FRAME_H);
+            int x = (graphics.guiWidth() - width) / 2, y = (graphics.guiHeight() - height) / 2;
+            RenderSystem.enableBlend();
+            graphics.blit(TEXTURE, x, y, width, height, 0, frame * FRAME_H, FRAME_W, FRAME_H, FRAME_W, FRAME_H * FRAMES);
+            RenderSystem.disableBlend();
         }
-        int height = Math.round(graphics.guiHeight() * SCREEN_HEIGHT_SHARE);
-        int width = Math.round(height * (float) FRAME_W / FRAME_H);
-        int x = (graphics.guiWidth() - width) / 2, y = (graphics.guiHeight() - height) / 2;
-        RenderSystem.enableBlend();
-        graphics.blit(TEXTURE, x, y, width, height, 0, frame * FRAME_H, FRAME_W, FRAME_H, FRAME_W, FRAME_H * FRAMES);
-        RenderSystem.disableBlend();
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         long now = Util.getMillis();
-        ACTIVE.values().removeIf(start -> now - start >= FRAME_MS * FRAMES);
+        ACTIVE.removeIf(slash -> slash.frame(now) < 0);
     }
 
     @SubscribeEvent

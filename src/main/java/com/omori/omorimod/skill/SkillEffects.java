@@ -6,6 +6,7 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -75,6 +76,7 @@ public final class SkillEffects {
     private static void apply(Skill skill, ServerPlayer caster, LivingEntity target) {
         switch (skill) {
             case SAD_POEM -> sadPoem(caster, target);
+            case STAB -> stab(caster, target);
         }
     }
 
@@ -94,5 +96,16 @@ public final class SkillEffects {
             return;
         }
         EmotionUtil.setAndSync(target, next);
+    }
+
+    /**
+     * STAB: always a critical hit (see OmoriCombat). When OMORI is sad (SAD, DEPRESSED, MISERABLE) it deals ATTACK x 2
+     * and ignores DEFENSE, here the target's armor; otherwise ATTACK x 1.5 against it. ATTACK is OMORI's attack damage
+     * (knife + ATK/10, with its emotion).
+     */
+    private static void stab(ServerPlayer caster, LivingEntity target) {
+        boolean sad = EmotionUtil.get(caster).family() == Emotion.SAD;
+        float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (sad ? 2 : 1.5F);
+        target.hurt(OmoriDamageTypes.source(caster, sad ? OmoriDamageTypes.SKILL_PIERCING : OmoriDamageTypes.SKILL), damage);
     }
 }

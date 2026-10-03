@@ -12,15 +12,16 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.function.Consumer;
 
-/** Server -> clients around the caster: play this skill's animation on the caster (see client SkillAnimations). */
+/** Server -> clients around the caster and the target: play this skill's animation (see client SkillAnimations). */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record SkillAnimationPayload(int casterId, String skillId) implements CustomPacketPayload {
+public record SkillAnimationPayload(int casterId, int targetId, String skillId) implements CustomPacketPayload {
 
     public static final Type<SkillAnimationPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "skill_animation"));
 
     public static final StreamCodec<FriendlyByteBuf, SkillAnimationPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, SkillAnimationPayload::casterId,
+            ByteBufCodecs.VAR_INT, SkillAnimationPayload::targetId,
             ByteBufCodecs.STRING_UTF8, SkillAnimationPayload::skillId,
             SkillAnimationPayload::new);
 

@@ -11,13 +11,17 @@ import com.omori.omorimod.network.SkillAnimationPayload;
 import com.omori.omorimod.network.SyncSkillsPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Learning, equipping and casting skills. The client copy of the slots (own player only) comes from {@link SyncSkillsPayload}. */
 public final class SkillUtil {
@@ -54,7 +58,8 @@ public final class SkillUtil {
 
     /**
      * Casts an equipped skill on {@code target} (the caster itself for self-cast): checks it is allowed, spends the
-     * JUICE, shows the skill's animation to everyone around the caster and applies the effect when it ends.
+     * JUICE, shows the skill's animation to everyone around the caster and the target, and applies the effect when
+     * the animation gets there. Not while another skill is in use, nor during the skill's own cooldown.
      */
     public static boolean cast(ServerPlayer caster, Skill skill, LivingEntity target) {
         Juice juice = JuiceUtil.get(caster);
@@ -63,15 +68,35 @@ public final class SkillUtil {
                 || !target.isAlive() || (!self && (caster.distanceTo(target) > RANGE + 2 || !caster.hasLineOfSight(target)))) {
             return false;
         }
-        if (juice.current() < skill.juiceCost()) {
-            caster.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".skill.no_juice"), true);
+        String message = SkillTimers.busyTicks(caster) > 0 ? "busy"
+                : SkillTimers.cooldownTicks(caster, skill) > 0 ? "cooldown"
+                : juice.current() < skill.juiceCost() ? "no_juice"
+                : null;
+        if (message != null) {
+            caster.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".skill." + message), true);
             return false;
         }
         JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - skill.juiceCost()));
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(caster, new SkillAnimationPayload(caster.getId(), skill.id()));
-        ModSounds.playAt(caster, ModSounds.forSkill(skill));
+        SkillTimers.started(caster, skill);
+        SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), skill.id());
+        Set<ServerPlayer> viewers = new HashSet<>(viewersOf(caster));
+        viewers.addAll(viewersOf(target));
+        viewers.forEach(viewer -> PacketDistributor.sendToPlayer(viewer, animation));
+        ModSounds.playAt(skill.playsOnTarget() ? target : caster, ModSounds.forSkill(skill));
         SkillEffects.schedule(skill, caster, target);
         return true;
+    }
+
+    /** Players that can see {@code entity}, and the entity itself if it is a player. */
+    private static List<ServerPlayer> viewersOf(LivingEntity entity) {
+        if (!(entity.level() instanceof ServerLevel level)) {
+            return List.of();
+        }
+        List<ServerPlayer> viewers = new ArrayList<>(level.getChunkSource().chunkMap.getPlayers(entity.chunkPosition(), false));
+        if (entity instanceof ServerPlayer player) {
+            viewers.add(player);
+        }
+        return viewers;
     }
 
     public static void sync(ServerPlayer player) {

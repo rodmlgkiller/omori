@@ -6,6 +6,7 @@ import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.SkillTargeting;
 import com.omori.omorimod.client.SkillWheelScreen;
+import com.omori.omorimod.network.EquipSkillPayload;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.emotion.Emotion;
@@ -42,6 +43,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.slf4j.Logger;
 import org.lwjgl.glfw.GLFW;
 
@@ -404,6 +406,15 @@ public final class OmoriTestMod {
                     husk -> husk.getTags().contains("poem"));
             return husks.size() == 1 && EmotionUtil.get(husks.get(0)) == Emotion.SAD && JuiceUtil.get(player).current() == 48;
         });
+        // Right away SAD POEM can't be chosen again: its 3 s cooldown runs once the 2.7 s skill is over.
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(2, () -> check("SAD POEM in its cooldown: the wheel refuses it", mc.screen instanceof SkillWheelScreen
+                && !SkillTargeting.active()));
+        step(1, () -> screenshot("omoritest_skill_cooldown.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_ESCAPE));
+        step(60, () -> {
+        });
         // Again: DEPRESSED.
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
         step(1, () -> press(GLFW.GLFW_KEY_1));
@@ -418,6 +429,8 @@ public final class OmoriTestMod {
                     husk -> husk.getTags().contains("poem"));
             return husks.size() == 1 && Math.abs(husks.get(0).getHealth() - 15) < 0.01F && JuiceUtil.get(husks.get(0)).current() == 15;
         });
+        step(60, () -> {
+        }); // SAD POEM's cooldown
         // On self (right click): OMORI becomes SAD; the book plays over the portrait and over OMORI's head.
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
         step(1, () -> press(GLFW.GLFW_KEY_1));
@@ -427,6 +440,8 @@ public final class OmoriTestMod {
         });
         serverCheck(1, "SAD POEM on self: OMORI is SAD, 15 JUICE spent in all", player ->
                 EmotionUtil.get(player) == Emotion.SAD && JuiceUtil.get(player).current() == 38);
+        step(55, () -> {
+        }); // SAD POEM's cooldown
         // Seen from outside: cast again and look from the front (turned away from the husk, which would block the camera).
         commands(1, "tp @s 1000 -60 1000 180 0");
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
@@ -436,6 +451,33 @@ public final class OmoriTestMod {
         step(12, () -> screenshot("omoritest_skill_self_world.png"));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         serverCheck(60, "SAD POEM on SAD self: DEPRESSED", player -> EmotionUtil.get(player) == Emotion.DEPRESSED);
+        // STAB (level 3, 13 JUICE): never misses, always a critical hit, on a husk with 100 HEART and 30 armor.
+        commands(1, "emotion @s neutral", "tp @s 1000 -60 1000 0 0", "juice @s set 53", "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"stabbed\"],Health:100f,"
+                        + "attributes:[{id:\"minecraft:generic.max_health\",base:100},{id:\"minecraft:generic.armor\",base:30}]}");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(1, "stab")));
+        serverCheck(5, "STAB equipped in slot 2", player -> SkillUtil.get(player).skill(1) == Skill.STAB);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_2));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(13, () -> screenshot("omoritest_stab.png")); // the knife strikes 640 ms in
+        serverCheck(10, "STAB, not sad: ATTACK x1.5, critical, against 30 armor (loses less than 8)", player -> {
+            float lost = 100 - huskHealth(player, "stabbed");
+            return lost > 0 && lost < 8 && JuiceUtil.get(player).current() == 40;
+        });
+        // While SAD, STAB ignores the armor: ATTACK x2, critical.
+        commands(1, "emotion @s sad", "data merge entity @e[tag=stabbed,limit=1] {Health:100f}");
+        step(70, () -> mc.setScreen(new SkillWheelScreen())); // STAB's cooldown
+        step(1, () -> press(GLFW.GLFW_KEY_2));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        // Another skill while STAB is in use: refused.
+        step(2, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(2, () -> check("no other skill while STAB is in use", mc.screen instanceof SkillWheelScreen && !SkillTargeting.active()));
+        step(1, () -> press(GLFW.GLFW_KEY_ESCAPE));
+        serverCheck(20, "STAB while SAD ignores armor (loses more than 15)", player ->
+                100 - huskHealth(player, "stabbed") > 15 && JuiceUtil.get(player).current() == 27);
         commands(1, "emotion @s neutral", "kill @e[type=husk,distance=..40]");
 
         section("knife_reference");
@@ -652,6 +694,13 @@ public final class OmoriTestMod {
         Minecraft mc = Minecraft.getInstance();
         mc.options.guiScale().set(scale);
         mc.resizeDisplay();
+    }
+
+    /** Health of the husk with this tag (-1 if there is none). */
+    private static float huskHealth(ServerPlayer player, String tag) {
+        List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                husk -> husk.getTags().contains(tag));
+        return husks.isEmpty() ? -1 : husks.get(0).getHealth();
     }
 
     /** A key press in the open screen, like the keyboard would send it. */
