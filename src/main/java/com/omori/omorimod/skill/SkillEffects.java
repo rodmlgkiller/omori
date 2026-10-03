@@ -6,14 +6,73 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/** What each skill does, as in OMORI's battles. */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What each skill does, as in OMORI's battles. Like in OMORI, the effect lands when the skill's animation is over
+ * ({@link Skill#effectDelayTicks()}), if the target is still there.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SkillEffects {
+
+    private static final class Pending {
+        final Skill skill;
+        final ServerPlayer caster;
+        final LivingEntity target;
+        int ticksLeft;
+
+        Pending(Skill skill, ServerPlayer caster, LivingEntity target, int ticksLeft) {
+            this.skill = skill;
+            this.caster = caster;
+            this.target = target;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+
+    /** Effects waiting for their animation to end. Only touched on the server thread. */
+    private static final List<Pending> PENDING = new ArrayList<>();
 
     private SkillEffects() {
     }
 
-    static void apply(Skill skill, ServerPlayer caster, LivingEntity target) {
+    static void schedule(Skill skill, ServerPlayer caster, LivingEntity target) {
+        if (skill.effectDelayTicks() <= 0) {
+            apply(skill, caster, target);
+        } else {
+            PENDING.add(new Pending(skill, caster, target, skill.effectDelayTicks()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (PENDING.isEmpty()) {
+            return;
+        }
+        // Copy: an effect may cause another cast.
+        for (Pending pending : List.copyOf(PENDING)) {
+            if (--pending.ticksLeft > 0) {
+                continue;
+            }
+            PENDING.remove(pending);
+            // A target that died, despawned or changed dimension in the meantime is spared.
+            if (pending.target.isAlive() && !pending.target.isRemoved()) {
+                apply(pending.skill, pending.caster, pending.target);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        PENDING.clear();
+    }
+
+    private static void apply(Skill skill, ServerPlayer caster, LivingEntity target) {
         switch (skill) {
             case SAD_POEM -> sadPoem(caster, target);
         }

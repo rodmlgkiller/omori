@@ -54,7 +54,7 @@ public final class SkillUtil {
 
     /**
      * Casts an equipped skill on {@code target} (the caster itself for self-cast): checks it is allowed, spends the
-     * JUICE, applies the effect and shows the skill's animation to everyone around the caster.
+     * JUICE, shows the skill's animation to everyone around the caster and applies the effect when it ends.
      */
     public static boolean cast(ServerPlayer caster, Skill skill, LivingEntity target) {
         Juice juice = JuiceUtil.get(caster);
@@ -70,7 +70,7 @@ public final class SkillUtil {
         JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - skill.juiceCost()));
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(caster, new SkillAnimationPayload(caster.getId(), skill.id()));
         ModSounds.playAt(caster, ModSounds.forSkill(skill));
-        SkillEffects.apply(skill, caster, target);
+        SkillEffects.schedule(skill, caster, target);
         return true;
     }
 

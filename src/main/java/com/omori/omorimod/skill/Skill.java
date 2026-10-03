@@ -13,20 +13,25 @@ import java.util.Arrays;
  * @param unlockLevel  the OMORI level that teaches it (1 = basic skill)
  * @param juiceCost    JUICE spent on every cast
  * @param targetsSelf  whether it makes sense to cast it on yourself (right click while targeting)
+ * @param effectDelayTicks  ticks between the cast (JUICE, animation, sound) and the effect, like OMORI plays the
+ *                          skill's animation before its effect
  */
 public enum Skill {
-    SAD_POEM("sad_poem", 1, 5, true);
+    // The book animation lasts 34 x 80 ms: the target turns sad when it ends, as in OMORI.
+    SAD_POEM("sad_poem", 1, 5, true, 54);
 
     private final String id;
     private final int unlockLevel;
     private final int juiceCost;
     private final boolean targetsSelf;
+    private final int effectDelayTicks;
 
-    Skill(String id, int unlockLevel, int juiceCost, boolean targetsSelf) {
+    Skill(String id, int unlockLevel, int juiceCost, boolean targetsSelf, int effectDelayTicks) {
         this.id = id;
         this.unlockLevel = unlockLevel;
         this.juiceCost = juiceCost;
         this.targetsSelf = targetsSelf;
+        this.effectDelayTicks = effectDelayTicks;
     }
 
     public String id() {
@@ -39,6 +44,10 @@ public enum Skill {
 
     public int juiceCost() {
         return juiceCost;
+    }
+
+    public int effectDelayTicks() {
+        return effectDelayTicks;
     }
 
     public boolean targetsSelf() {

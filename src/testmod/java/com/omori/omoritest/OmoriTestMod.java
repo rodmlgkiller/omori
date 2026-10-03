@@ -398,7 +398,8 @@ public final class OmoriTestMod {
         step(2, () -> check("Esc while targeting: back to the wheel", mc.screen instanceof SkillWheelScreen && !SkillTargeting.active()));
         step(1, () -> press(GLFW.GLFW_KEY_1));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
-        serverCheck(10, "SAD POEM on the husk: SAD, 5 JUICE spent", player -> {
+        // The effect lands when the 2.7 s book animation ends.
+        serverCheck(60, "SAD POEM on the husk: SAD, 5 JUICE spent", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(8),
                     husk -> husk.getTags().contains("poem"));
             return husks.size() == 1 && EmotionUtil.get(husks.get(0)) == Emotion.SAD && JuiceUtil.get(player).current() == 48;
@@ -407,7 +408,7 @@ public final class OmoriTestMod {
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
         step(1, () -> press(GLFW.GLFW_KEY_1));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
-        serverCheck(10, "SAD POEM again: DEPRESSED", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
+        serverCheck(60, "SAD POEM again: DEPRESSED", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
                 player.getBoundingBox().inflate(8), husk -> EmotionUtil.get(husk) == Emotion.DEPRESSED).size() == 1);
         // Not omori, but DEPRESSED: half of a 10 hit goes to JUICE (husk: 20 HEART, 20 JUICE -> 15 / 15).
         commands(1, "damage @e[tag=poem,limit=1] 10 minecraft:generic");
@@ -421,6 +422,8 @@ public final class OmoriTestMod {
         step(1, () -> press(GLFW.GLFW_KEY_1));
         step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         step(15, () -> screenshot("omoritest_skill_self_portrait.png"));
+        step(45, () -> {
+        });
         serverCheck(1, "SAD POEM on self: OMORI is SAD, 15 JUICE spent in all", player ->
                 EmotionUtil.get(player) == Emotion.SAD && JuiceUtil.get(player).current() == 38);
         // Seen from outside: cast again and look from the front (turned away from the husk, which would block the camera).
@@ -431,7 +434,7 @@ public final class OmoriTestMod {
         step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         step(12, () -> screenshot("omoritest_skill_self_world.png"));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-        serverCheck(30, "SAD POEM on SAD self: DEPRESSED", player -> EmotionUtil.get(player) == Emotion.DEPRESSED);
+        serverCheck(60, "SAD POEM on SAD self: DEPRESSED", player -> EmotionUtil.get(player) == Emotion.DEPRESSED);
         commands(1, "emotion @s neutral", "kill @e[type=husk,distance=..40]");
 
         section("knife_reference");
