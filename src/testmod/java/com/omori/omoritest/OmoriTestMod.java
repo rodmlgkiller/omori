@@ -13,6 +13,7 @@ import com.omori.omorimod.stats.OmoriStats;
 import com.omori.omorimod.item.KnifeRules;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.Screenshot;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -244,9 +245,23 @@ public final class OmoriTestMod {
         step(12, () -> screenshot("omoritest_knife_eating.png"));
         step(1, () -> mc.options.keyUse.setDown(false));
 
-        // Dying keeps it, and it never lies on the ground.
+        // Dying for real: a husk with AI kills omori; the death screen must show up and respawning must work.
+        commands(5, "emotion @s neutral", "effect clear @s", "tp @s 1000 -60 1000 0 0",
+                "summon minecraft:husk 1000 -60 1001.5 {PersistenceRequired:1b}", "damage @s 62 minecraft:out_of_world");
+        step(200, () -> logDeath("after the husk attacked"));
+        step(1, () -> check("killed: the death screen is shown", mc.screen instanceof DeathScreen));
+        serverCheck(1, "killed: the server player is dead", ServerPlayer::isDeadOrDying);
+        step(1, () -> {
+            if (mc.screen instanceof DeathScreen) {
+                mc.player.respawn(); // the Respawn button
+            }
+        });
+        serverCheck(30, "respawned with full HEART", player -> !player.isDeadOrDying() && player.getHealth() == player.getMaxHealth());
+        commands(1, "kill @e[type=husk,distance=..20]");
+        // /kill must work the same way.
         commands(5, "kill @s");
-        step(20, () -> mc.player.respawn());
+        step(20, () -> check("/kill: the death screen is shown", mc.screen instanceof DeathScreen));
+        step(1, () -> mc.player.respawn());
         serverCheck(30, "after respawning the knife is back in slot 1, none on the ground", player -> knifeOk(player)
                 && player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(64),
                         item -> KnifeRules.isKnife(item.getItem())).isEmpty());
@@ -357,6 +372,14 @@ public final class OmoriTestMod {
                     mc.gameMode.attack(mc.player, husk);
                     mc.player.swing(InteractionHand.MAIN_HAND);
                 }, () -> LOGGER.info("[OMORITEST] no {} husk to attack", invulnerable ? "invulnerable" : "normal"));
+    }
+
+    private static void logDeath(String when) {
+        Minecraft mc = Minecraft.getInstance();
+        LOGGER.info("[OMORITEST] death {}: client health={} dead={} screen={}", when, mc.player.getHealth(),
+                mc.player.isDeadOrDying(), mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
+        withServerPlayer(player -> LOGGER.info("[OMORITEST] death {}: server health={} dead={} removed={}", when,
+                player.getHealth(), player.isDeadOrDying(), player.isRemoved()));
     }
 
     /** What the first person hand renderer actually holds, to debug the hand display. */

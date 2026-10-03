@@ -75,7 +75,8 @@ public final class OmoriCombat {
         }
         double variance = omoriInvolved ? 1 + (random.nextDouble() * 2 - 1) * VARIANCE : 1;
         double amount = event.getAmount() * emotion * (critical ? CRIT_MULTIPLIER : 1) * variance;
-        event.setAmount((float) (amount + (critical ? CRIT_BONUS : 0)));
+        event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
+                "incoming damage", target, event.getSource()));
     }
 
     /** After armor and before absorption: a sad omori player pays part of the HP damage with JUICE, while it lasts. */
@@ -92,7 +93,8 @@ public final class OmoriCombat {
         float damage = event.getNewDamage();
         // JUICE is whole points: the share is rounded up, and whatever JUICE can't cover stays HP damage.
         int juicePaid = (int) Math.min(juice.current(), Math.ceil(damage * share));
-        event.setNewDamage((float) Math.max(0, damage - Math.min(damage * share, juicePaid)));
+        event.setNewDamage(DamageSanity.check((float) Math.max(0, damage - Math.min(damage * share, juicePaid)), damage,
+                "juice share", player, event.getSource()));
         JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - juicePaid));
     }
 

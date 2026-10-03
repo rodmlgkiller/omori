@@ -41,7 +41,7 @@ public final class OmoriArmor {
             // Breach and the like lower armor effectiveness, as in vanilla.
             reduction = Mth.clamp(EnchantmentHelper.modifyArmorEffectiveness(level, weapon, entity, source, reduction), 0, 1);
         }
-        return damage * (1 - reduction);
+        return DamageSanity.check(damage * (1 - reduction), damage, "omori armor", entity, source);
     }
 
     /** Omori's armor value: AttributeInstance#getValue without the attribute's 0..30 clamp. */
