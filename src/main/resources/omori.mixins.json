@@ -4,11 +4,18 @@
   "package": "com.omori.omorimod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "LivingEntityMixin"
+    "ArmorSlotMixin",
+    "LivingEntityMixin",
+    "PlayerMixin",
+    "SlotMixin"
   ],
   "client": [
     "client.FontMixin",
+    "client.ItemInHandLayerMixin",
+    "client.ItemInHandRendererMixin",
+    "client.LocalPlayerMixin",
     "client.NativeImageMixin",
+    "client.PlayerRendererMixin",
     "client.TrueTypeGlyphProviderDefinitionMixin",
     "client.TrueTypeGlyphProviderMixin"
   ],

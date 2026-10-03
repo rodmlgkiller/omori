@@ -3,6 +3,7 @@ package com.omori.omorimod.classes;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.item.KnifeRules;
 import com.omori.omorimod.stats.OmoriStatsApplier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -58,5 +59,7 @@ public final class OmoriClassRules {
         }
         // Becoming omori starts with full HEART / JUICE; leaving it removes the stat modifiers.
         OmoriStatsApplier.apply(player, isOmori && !wasOmori);
+        // The knife replaces whatever is held for attacks (or stops doing so).
+        KnifeRules.refreshMainHandModifiers(player);
     }
 }

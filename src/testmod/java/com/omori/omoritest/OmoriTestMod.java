@@ -10,15 +10,24 @@ import com.omori.omorimod.network.InvulnerablePayload;
 import com.omori.omorimod.stats.EmotionCombat;
 import com.omori.omorimod.stats.OmoriArmor;
 import com.omori.omorimod.stats.OmoriStats;
+import com.omori.omorimod.item.KnifeRules;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -53,9 +62,13 @@ public final class OmoriTestMod {
     public OmoriTestMod() {
         Minecraft mc = Minecraft.getInstance();
         int startingGuiScale = mc.options.guiScale().get();
+        // The test window must keep running (and the singleplayer server unpaused) when it loses focus.
+        mc.options.pauseOnLostFocus = false;
 
+        // A fixed, empty spot far from whatever the user built in this (superflat) world, so screenshots repeat.
+        commands(1, "tp @s 1000 -60 1000 0 0");
         // Omori players never regenerate, so the saved world may have left Dev nearly dead: heal first.
-        commands(1, "gamemode survival", "time set noon", "weather clear", "effect clear @s", "kill @e[type=husk]",
+        commands(60, "gamemode survival", "time set noon", "weather clear", "effect clear @s", "kill @e[type=husk]",
                 "effect give @s minecraft:instant_health 1 10 true");
         commands(5, "effect clear @s", "omoriexp @s set 0", "class @s none", "class @s omori",
                 "emotion @s happy", "juice @s set 13", "xp set @s 7 levels", "xp set @s 10 points");
@@ -65,7 +78,7 @@ public final class OmoriTestMod {
         serverCheck(10, "omori ignores AFRAID", player -> EmotionUtil.get(player) == Emotion.HAPPY);
 
         // Damage to omori varies by +-20% (armor 6 lowers it a bit more).
-        step(1, () -> command("damage @s 6"));
+        step(1, () -> command("damage @s 6 minecraft:out_of_world"));
         serverCheck(10, "damage 6 -> between 0 and 7.2 taken", player -> {
             recordedHealth = player.getHealth();
             return recordedHealth < 33 && recordedHealth >= 33 - 7.2F;
@@ -78,9 +91,9 @@ public final class OmoriTestMod {
         serverCheck(5, "60 vanilla XP -> level 2: HEART 36, JUICE 25", player -> OmoriExp.getLevel(player) == 2
                 && player.getMaxHealth() == 36 && JuiceUtil.get(player).max() == 25);
         commands(1, "emotion @s neutral", "omoriexp @s set 999999");
-        serverCheck(5, "level 50: HEART 360, JUICE 250, DEF 77, attack speed x2, move x1.1", player ->
+        serverCheck(5, "level 50: HEART 360, JUICE 250, DEF 77, knife attack speed 1.6 x2, move x1.1", player ->
                 OmoriExp.getTotal(player) == 469543 && player.getMaxHealth() == 360 && JuiceUtil.get(player).max() == 250
-                        && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 8)
+                        && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 3.2)
                         && near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11));
         // Omori-only armor: no cap on the value, and at most 95% reduction (DEF 77 vs a 10 hit: 0.4 to 0.6 taken).
         commands(1, "attribute @s minecraft:generic.armor base set 100");
@@ -93,22 +106,22 @@ public final class OmoriTestMod {
             return taken >= 0.4F - 1e-4F && taken <= 0.6F + 1e-4F;
         });
         commands(1, "omoriexp @s level 7", "omoriexp @s add 425");
-        serverCheck(5, "level 7: HEART 66, JUICE 41, DEF 11, attack +1.3, attack speed x1.15", player ->
+        serverCheck(5, "level 7: HEART 66, JUICE 41, DEF 11, knife 5 + ATK 1.3, attack speed 1.6 x1.15", player ->
                 OmoriExp.getLevel(player) == 7 && player.getMaxHealth() == 66 && JuiceUtil.get(player).max() == 41
-                        && defense(player) == 11 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 2.3)
-                        && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 4.6));
+                        && defense(player) == 11 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.3)
+                        && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.84));
 
         // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15).
         commands(1, "emotion @s sad");
-        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 4.48", player ->
-                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 4.48));
+        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.6 x1.12", player ->
+                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.792));
         commands(1, "emotion @s angry");
-        serverCheck(5, "ANGRY: ATK x1.3 -> +1.69, DEF x0.5 = 5.5", player ->
-                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 2.69) && near(defense(player), 5.5));
+        serverCheck(5, "ANGRY: ATK x1.3 -> 5 + 1.69, DEF x0.5 = 5.5", player ->
+                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.69) && near(defense(player), 5.5));
         commands(1, "emotion @s happy");
-        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 4.75, LUCK x2, HIT -10", player -> {
+        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.6 x1.1875, LUCK x2, HIT -10", player -> {
             OmoriStats stats = OmoriStats.current(player);
-            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 4.75) && near(stats.luck(), 10) && near(stats.hit(), 90);
+            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.9) && near(stats.luck(), 10) && near(stats.hit(), 90);
         });
         // MISERABLE: all HP damage goes to JUICE while there is some.
         commands(1, "emotion @s miserable", "juice @s set 41", "effect give @s minecraft:instant_health 1 20 true");
@@ -147,12 +160,12 @@ public final class OmoriTestMod {
 
         // Combat: a husk (doesn't burn at noon) and an invulnerable one, 2.5 blocks ahead.
         // NEUTRAL: HAPPY's -10 HIT would make the hit below a coin toss.
-        commands(1, "emotion @s neutral", "tp @s ~ ~ ~ 0 0", "summon minecraft:husk ~-0.7 ~ ~2.5 {NoAI:1b}",
-                "summon minecraft:husk ~0.9 ~ ~2.5 {NoAI:1b,Invulnerable:1b}");
+        commands(1, "emotion @s neutral", "tp @s 1000 -60 1000 0 0", "summon minecraft:husk 999.3 -60 1002.5 {NoAI:1b}",
+                "summon minecraft:husk 1000.9 -60 1002.5 {NoAI:1b,Invulnerable:1b}");
         step(1, () -> setGuiScale(3));
         step(40, () -> attackHusk(false)); // after InvulnerableSync told us which one is invulnerable
         step(3, () -> attackHusk(true));
-        commands(1, "damage @s 4", "juice @s add -5");
+        commands(1, "damage @s 4 minecraft:out_of_world", "juice @s add -5");
         step(8, () -> screenshot("omoritest_combat_hits.png"));
         serverCheck(1, "husk hurt, invulnerable husk not", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(6));
@@ -168,6 +181,81 @@ public final class OmoriTestMod {
         commands(30, "kill @e[type=husk]", "effect give @s minecraft:instant_health 1 10 true", "juice @s set 41",
                 "emotion @s neutral");
         step(30, () -> screenshot("omoritest_gui3_full.png"));
+
+        // SHINY KNIFE: always in hotbar slot 1, the only one, impossible to move.
+        serverCheck(1, "knife in hotbar slot 1, only one", player -> knifeOk(player));
+        for (ClickType click : new ClickType[]{ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.THROW, ClickType.PICKUP_ALL}) {
+            serverCheck(1, "knife stays after " + click + " on its slot", player -> {
+                player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 0, click, player);
+                return knifeOk(player) && player.inventoryMenu.getCarried().isEmpty();
+            });
+        }
+        serverCheck(1, "knife stays after number keys / F (SWAP) in the inventory", player -> {
+            player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 1, ClickType.SWAP, player); // slot 1 hovered, key 2
+            player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 40, ClickType.SWAP, player); // slot 1 hovered, F
+            player.inventoryMenu.clicked(9, 0, ClickType.SWAP, player); // an inventory slot hovered, key 1
+            return knifeOk(player);
+        });
+        serverCheck(1, "Q / ctrl+Q don't drop it", player -> {
+            player.getInventory().selected = 0;
+            boolean dropped = player.drop(false) || player.drop(true);
+            return !dropped && knifeOk(player);
+        });
+        step(1, () -> check("client Q doesn't remove it", selectSlot(0) && !Minecraft.getInstance().player.drop(false)
+                && KnifeRules.isKnife(Minecraft.getInstance().player.getInventory().getItem(0))));
+        commands(1, "item replace entity @s armor.chest with minecraft:iron_chestplate");
+        serverCheck(3, "armor is taken off", player -> player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                && player.getInventory().contains(new ItemStack(Items.IRON_CHESTPLATE)));
+        commands(1, "item replace entity @s hotbar.1 with minecraft:diamond_sword", "item replace entity @s hotbar.2 with minecraft:bow",
+                "item replace entity @s hotbar.3 with minecraft:apple", "emotion @s neutral");
+        step(1, () -> selectSlot(1));
+        serverCheck(5, "with a sword selected the attack is the knife's (1 + 4 + ATK 1.3)", player ->
+                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.3) && KnifeRules.isKnife(player.getWeaponItem()));
+        step(1, () -> selectSlot(2));
+        serverCheck(5, "bows can't be drawn", player -> {
+            player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+            return !player.isUsingItem();
+        });
+
+        // Looks: knife in the right hand, the selected apple in the (emptied) left one.
+        commands(1, "kill @e[type=item]", "item replace entity @s weapon.offhand with minecraft:air", "tp @s 1000 -60 1000 0 0");
+        step(1, () -> selectSlot(3));
+        step(40, OmoriTestMod::logHands); // let the equip animation finish
+        lookAround("knife_apple");
+        step(1, () -> selectSlot(0));
+        step(40, () -> screenshot("omoritest_knife_selected.png"));
+        lookAround("knife_selected");
+        // Eating: the apple goes to the right hand and the knife disappears meanwhile.
+        step(1, () -> selectSlot(3));
+        step(40, () -> mc.options.keyUse.setDown(true));
+        step(12, () -> screenshot("omoritest_knife_eating.png"));
+        step(1, () -> mc.options.keyUse.setDown(false));
+
+        // Dying keeps it, and it never lies on the ground.
+        commands(5, "kill @s");
+        step(20, () -> mc.player.respawn());
+        serverCheck(30, "after respawning the knife is back in slot 1, none on the ground", player -> knifeOk(player)
+                && player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(64),
+                        item -> KnifeRules.isKnife(item.getItem())).isEmpty());
+
+        // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
+        commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
+                "item replace entity @s weapon.offhand with minecraft:apple", "tp @s 1000 -60 1000 0 0");
+        step(1, () -> selectSlot(0));
+        step(40, () -> {
+        });
+        lookAround("vanilla_sword");
+
+        // Clean reference: armor stands hold the knife (left) and an iron sword (right) with the same arm pose.
+        String arms = "ShowArms:1b,NoGravity:1b,Pose:{RightArm:[-15f,0f,0f]}";
+        commands(1, "item replace entity @s weapon.offhand with minecraft:air", "tp @s 1000 -60 1000 0 12",
+                "summon minecraft:armor_stand 999.2 -60 1004.5 {Rotation:[180f],HandItems:[{id:\"omori:shiny_knife\",count:1},{}]," + arms + "}",
+                "summon minecraft:armor_stand 1000.8 -60 1004.5 {Rotation:[180f],HandItems:[{id:\"minecraft:iron_sword\",count:1},{}]," + arms + "}");
+        step(20, () -> mc.gui.getChat().clearMessages(false));
+        step(2, () -> screenshot("omoritest_stands_front.png"));
+        commands(1, "execute as @e[type=armor_stand,distance=..8] at @s run tp @s ~ ~ ~ 90 0");
+        step(10, () -> screenshot("omoritest_stands_side.png"));
+        commands(1, "kill @e[type=armor_stand,distance=..8]");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
             LOGGER.info("[OMORITEST] DONE, {} failure(s)", failures);
@@ -175,6 +263,18 @@ public final class OmoriTestMod {
         });
 
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
+    }
+
+    /** First person, third person front and back; chat cleared so the hands are easy to see. */
+    private void lookAround(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        step(2, () -> screenshot("omoritest_" + name + "_first_person.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(10, () -> screenshot("omoritest_" + name + "_third_front.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        step(10, () -> screenshot("omoritest_" + name + "_third_back.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
     }
 
     private void step(int waitTicks, Runnable action) {
@@ -193,10 +293,12 @@ public final class OmoriTestMod {
             if (!ok) {
                 failures++;
             }
-            LOGGER.info("[OMORITEST] {} {} (health={}/{}, food={}, emotion={}, juice={}, level={}, armor={})",
+            LOGGER.info("[OMORITEST] {} {} (health={}/{}, food={}, emotion={}, juice={}, level={}, armor={}, attack={}, attackSpeed={}, selected={})",
                     ok ? "PASS" : "FAIL", name, player.getHealth(), player.getMaxHealth(),
                     player.getFoodData().getFoodLevel(), EmotionUtil.get(player), JuiceUtil.get(player),
-                    OmoriExp.getLevel(player), player.getAttributeValue(Attributes.ARMOR));
+                    OmoriExp.getLevel(player), player.getAttributeValue(Attributes.ARMOR),
+                    player.getAttributeValue(Attributes.ATTACK_DAMAGE), player.getAttributeValue(Attributes.ATTACK_SPEED),
+                    player.getMainHandItem());
         }));
     }
 
@@ -244,6 +346,46 @@ public final class OmoriTestMod {
                 }, () -> LOGGER.info("[OMORITEST] no {} husk to attack", invulnerable ? "invulnerable" : "normal"));
     }
 
+    /** What the first person hand renderer actually holds, to debug the hand display. */
+    private static void logHands() {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            var renderer = mc.gameRenderer.itemInHandRenderer;
+            StringBuilder fields = new StringBuilder();
+            for (String name : new String[]{"mainHandItem", "offHandItem", "mainHandHeight", "offHandHeight"}) {
+                var field = renderer.getClass().getDeclaredField(name);
+                field.setAccessible(true);
+                fields.append(name).append('=').append(field.get(renderer)).append(' ');
+            }
+            LOGGER.info("[OMORITEST] hands: real main={} off={} | renderer {}", mc.player.getMainHandItem(),
+                    mc.player.getOffhandItem(), fields);
+        } catch (ReflectiveOperationException e) {
+            LOGGER.info("[OMORITEST] hands: {}", e.toString());
+        }
+    }
+
+    /** The player inventory menu's index for hotbar slot 1. */
+    private static final int HOTBAR_1_MENU_SLOT = 36;
+
+    private static boolean knifeOk(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        int knives = 0;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (KnifeRules.isKnife(inventory.getItem(i))) {
+                knives++;
+            }
+        }
+        return KnifeRules.isKnife(inventory.getItem(0)) && knives == 1;
+    }
+
+    /** Like scrolling to a hotbar slot (the server is told too). */
+    private static boolean selectSlot(int slot) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.player.getInventory().selected = slot;
+        mc.getConnection().send(new ServerboundSetCarriedItemPacket(slot));
+        return true;
+    }
+
     private static double defense(ServerPlayer player) {
         AttributeModifier modifier = player.getAttribute(Attributes.ARMOR).getModifier(DEFENSE);
         return modifier == null ? -1 : modifier.amount();
@@ -272,7 +414,8 @@ public final class OmoriTestMod {
 
     private static void screenshot(String name) {
         Minecraft mc = Minecraft.getInstance();
-        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(),
-                message -> LOGGER.info("[OMORITEST] screenshot {}: {}", name, message.getString()));
+        LOGGER.info("[OMORITEST] screenshot {} (camera {}, at {})", name, mc.options.getCameraType(), mc.player.blockPosition());
+        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), message -> {
+        });
     }
 }

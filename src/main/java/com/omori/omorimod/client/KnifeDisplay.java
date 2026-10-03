@@ -1,0 +1,32 @@
+package com.omori.omorimod.client;
+
+import com.omori.omorimod.item.KnifeRules;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * What an omori player shows in its hands (first and third person): the knife always in the main hand, and the
+ * selected item in the off hand when that one is free. While it eats, drinks or otherwise uses the selected item,
+ * the hands show the real items.
+ */
+public final class KnifeDisplay {
+
+    private KnifeDisplay() {
+    }
+
+    /** @param real what vanilla would show in that hand */
+    public static ItemStack shown(LivingEntity entity, InteractionHand hand, ItemStack real) {
+        if (!(entity instanceof Player player) || !KnifeRules.isOmori(player)
+                || (player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND)) {
+            return real;
+        }
+        if (hand == InteractionHand.MAIN_HAND) {
+            return KnifeRules.knifeOf(player);
+        }
+        ItemStack selected = player.getMainHandItem();
+        ItemStack offHand = player.getOffhandItem();
+        return offHand.isEmpty() && !KnifeRules.isKnife(selected) ? selected : offHand;
+    }
+}

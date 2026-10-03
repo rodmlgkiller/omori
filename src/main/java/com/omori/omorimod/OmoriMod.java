@@ -1,5 +1,6 @@
 package com.omori.omorimod;
 
+import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.stats.OmoriStatsConfig;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -13,6 +14,7 @@ public class OmoriMod {
 
     public OmoriMod(IEventBus modBus, ModContainer container) {
         ModAttachments.ATTACHMENTS.register(modBus);
+        ModItems.ITEMS.register(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, OmoriStatsConfig.SPEC);
     }

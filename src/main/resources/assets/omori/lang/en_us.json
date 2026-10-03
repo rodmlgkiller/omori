@@ -1,4 +1,5 @@
 {
+  "item.omori.shiny_knife": "Shiny Knife",
   "command.omori.class.set.success": "Assigned class %s to player %s.",
   "message.omori.class.updated": "Your class has been updated to: %s",
   "command.omori.class.error.already_has": "The player already has the class '%s'.",

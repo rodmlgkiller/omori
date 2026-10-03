@@ -1,0 +1,33 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "minecraft:item/handheld",
+    "textures": {
+      "layer0": "omori:item/shiny_knife_hand"
+    },
+    "display": {
+      "firstperson_righthand": {"rotation": [0, -90, 35], "translation": [1.5, 2.6, 1.13], "scale": [0.55, 0.55, 0.55]},
+      "firstperson_lefthand": {"rotation": [0, 90, -35], "translation": [1.5, 2.6, 1.13], "scale": [0.55, 0.55, 0.55]}
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "omori:item/shiny_knife"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "omori:item/shiny_knife"
+      }
+    },
+    "ground": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "omori:item/shiny_knife"
+      }
+    }
+  }
+}

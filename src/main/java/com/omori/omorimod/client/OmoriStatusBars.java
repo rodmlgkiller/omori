@@ -73,11 +73,12 @@ public final class OmoriStatusBars {
         }
     }
 
-    /** The local player if it has the omori class and is the one being looked through, else null. */
+    /** The local player if it has the omori class, is the one being looked through and the HUD is on (not F1). */
     private static LocalPlayer omoriPlayer() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || mc.getCameraEntity() != player || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        if (player == null || mc.options.hideGui || mc.getCameraEntity() != player
+                || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             return null;
         }
         return player;

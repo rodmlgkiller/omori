@@ -56,7 +56,7 @@ neoForge {
         testClient {
             client()
             gameDirectory = project.file('run-test')
-            programArguments.addAll('--quickPlaySingleplayer', 'New World', '--width', '1280', '--height', '960')
+            programArguments.addAll('--quickPlaySingleplayer', 'New World', '--width', '1708', '--height', '960')
             loadedMods = [mods."${mod_id}", mods.omoritest]
         }
     }
