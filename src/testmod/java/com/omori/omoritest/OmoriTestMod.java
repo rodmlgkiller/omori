@@ -325,7 +325,7 @@ public final class OmoriTestMod {
 
         // Emotion auras: husks feeling HAPPY, SAD, ANGRY, AFRAID (tier 1) and MANIC, MISERABLE, FURIOUS (tier 3).
         String[] auraEmotions = {"happy", "sad", "angry", "afraid", "manic", "miserable", "furious"};
-        List<String> auraCommands = new ArrayList<>(List.of("tp @s 1000 -60 1000 0 0", "time set noon"));
+        List<String> auraCommands = new ArrayList<>(List.of("kill @e[type=husk,distance=..40]", "tp @s 1000 -60 1000 0 0", "time set noon"));
         for (int i = 0; i < auraEmotions.length; i++) {
             double x = 997.0 + (i % 4) * 2.0 + (i < 4 ? 0 : 1.0), z = i < 4 ? 1005.5 : 1008.5;
             auraCommands.add(String.format(java.util.Locale.ROOT,
@@ -340,6 +340,15 @@ public final class OmoriTestMod {
         step(20, () -> mc.gui.getChat().clearMessages(false));
         step(1, () -> screenshot("omoritest_auras.png"));
         step(3, () -> screenshot("omoritest_auras_2.png"));
+        serverCheck(1, "mobs have JUICE: full, as much as their max health (husk 20)", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(12));
+            return !husks.isEmpty() && husks.stream().allMatch(h -> JuiceUtil.get(h).current() == 20 && JuiceUtil.get(h).max() == 20);
+        });
+        // From above, the auras must stay upright around the husks, not lie on the ground.
+        // Standing on an invisible barrier block, 6 blocks up.
+        commands(1, "setblock 998 -55 1002 minecraft:barrier", "tp @s 998.5 -54 1002.5 facing entity @e[tag=aura1,limit=1] feet");
+        step(15, () -> screenshot("omoritest_auras_above.png"));
+        commands(1, "setblock 998 -55 1002 minecraft:air");
         commands(1, "kill @e[type=husk,distance=..20]", "emotion @s ecstatic", "tp @s 1000 -60 1000 180 10");
         step(10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         step(10, () -> screenshot("omoritest_aura_self.png"));
@@ -365,6 +374,14 @@ public final class OmoriTestMod {
         commands(1, "execute as @e[type=armor_stand,distance=..8] at @s run tp @s ~ ~ ~ 90 0");
         step(10, () -> screenshot("omoritest_stands_side.png"));
         commands(1, "kill @e[type=armor_stand,distance=..8]");
+        // Not omori: JUICE = max health (20); eating gives back hunger points + saturation (golden apple 4 + 9.6).
+        commands(1, "item replace entity @s hotbar.0 with minecraft:golden_apple", "juice @s set 2");
+        serverCheck(1, "not omori: JUICE max = max health", player -> JuiceUtil.get(player).max() == 20
+                && JuiceUtil.get(player).current() == 2);
+        step(1, () -> selectSlot(0));
+        step(1, () -> mc.options.keyUse.setDown(true));
+        step(50, () -> mc.options.keyUse.setDown(false));
+        serverCheck(5, "eating a golden apple: JUICE 2 + 14 = 16", player -> JuiceUtil.get(player).current() == 16);
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
             LOGGER.info("[OMORITEST] DONE, {} failure(s)", failures);

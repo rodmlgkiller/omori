@@ -5,8 +5,10 @@ import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
+import com.omori.omorimod.juice.JuiceUtil;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.attachment.IAttachmentSerializer;
@@ -48,9 +50,12 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
-    /** omori:juice, players only. Copied on death to keep the maximum; it is refilled on respawn (see SyncEvents). */
+    /**
+     * omori:juice, any living entity (see JuiceUtil): starts full, as much as max health. Only created when first
+     * used. Copied on death to keep the maximum; it is refilled on respawn (see SyncEvents).
+     */
     public static final Supplier<AttachmentType<Juice>> JUICE = ATTACHMENTS.register("juice",
-            () -> AttachmentType.builder(() -> Juice.DEFAULT)
+            () -> AttachmentType.builder(holder -> holder instanceof LivingEntity entity ? JuiceUtil.initial(entity) : Juice.DEFAULT)
                     .serialize(Juice.CODEC)
                     .copyOnDeath()
                     .build());

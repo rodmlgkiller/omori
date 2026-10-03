@@ -3,6 +3,7 @@ package com.omori.omorimod.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -30,10 +32,11 @@ import java.util.Map;
  * Emotion auras: pixel flames rising behind every living entity that feels something (not NEUTRAL), coloured with
  * the dithered background of its emotion in emotions.png. Stronger emotions burn taller, more opaque and faster.
  * <p>
- * The flames are a looping animation generated once per emotion: a flame mask (value noise rising through a
- * narrowing column, dithered at its edges like OMORI's backgrounds) where every visible pixel takes the colour of
- * the emotion's background at the same place. The mask is drawn on a billboard just behind the entity, so the
- * entity hides its middle and the flames show around it.
+ * The flames are a looping animation generated once per emotion: a flame mask (value noise rising around an
+ * entity-shaped outline and up above its head, dithered at its edges like OMORI's backgrounds) where every visible
+ * pixel takes the colour of the emotion's background at the same place. The mask is drawn on an upright billboard
+ * just behind the entity (it turns to face the camera only horizontally), so the entity hides its middle and the
+ * flames show around it.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class EmotionAuras {
@@ -85,7 +88,11 @@ public final class EmotionAuras {
         pose.pushPose();
         // Flames start a little below the feet.
         pose.translate(0, -0.1, 0);
-        pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+        // Turns only around the vertical axis to face the camera, never tilting: seen from above, the fire stays
+        // upright around the entity instead of lying flat under it like a shadow.
+        Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                .subtract(entity.getPosition(event.getPartialTick()));
+        pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
         // Just behind the entity (+z faces the camera), so its body hides the middle of the fire.
         pose.translate(0, 0, -entity.getBbWidth() * 0.6F);
         Matrix4f matrix = pose.last().pose();
