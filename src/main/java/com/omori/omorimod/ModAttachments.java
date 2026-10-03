@@ -6,6 +6,7 @@ import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.skill.SkillData;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
@@ -71,6 +72,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<CharmData>> CHARMS = ATTACHMENTS.register("charms",
             () -> AttachmentType.builder(() -> CharmData.EMPTY)
                     .serialize(CharmData.CODEC, data -> !data.equals(CharmData.EMPTY))
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:skills, players only: the 4 skill slots. Kept on death. */
+    public static final Supplier<AttachmentType<SkillData>> SKILLS = ATTACHMENTS.register("skills",
+            () -> AttachmentType.builder(() -> SkillData.EMPTY)
+                    .serialize(SkillData.CODEC, data -> !data.equals(SkillData.EMPTY))
                     .copyOnDeath()
                     .build());
 

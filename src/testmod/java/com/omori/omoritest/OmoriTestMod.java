@@ -4,6 +4,10 @@ import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.client.OmoriMenuScreen;
+import com.omori.omorimod.client.SkillTargeting;
+import com.omori.omorimod.client.SkillWheelScreen;
+import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
@@ -14,6 +18,8 @@ import com.omori.omorimod.stats.OmoriArmor;
 import com.omori.omorimod.stats.OmoriStats;
 import com.omori.omorimod.item.KnifeRules;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.Screenshot;
@@ -83,6 +89,7 @@ public final class OmoriTestMod {
         step(1, () -> command("emotion @s afraid"));
         serverCheck(10, "omori ignores AFRAID", player -> EmotionUtil.get(player) == Emotion.HAPPY);
 
+        section("stats");
         // Damage to omori varies by +-20% (armor 6 lowers it a bit more).
         step(1, () -> command("damage @s 6 minecraft:out_of_world"));
         serverCheck(10, "damage 6 -> between 0 and 7.2 taken", player -> {
@@ -175,6 +182,7 @@ public final class OmoriTestMod {
         recordHealth(1);
         serverCheck(200, "no natural regeneration", player -> player.getHealth() == recordedHealth);
 
+        section("combat");
         // Combat: a husk (doesn't burn at noon) and an invulnerable one, 2.5 blocks ahead.
         // NEUTRAL: HAPPY's -10 HIT would make the hit below a coin toss.
         commands(1, "emotion @s neutral", "tp @s 1000 -60 1000 0 0", "summon minecraft:husk 999.3 -60 1002.5 {NoAI:1b}",
@@ -209,6 +217,7 @@ public final class OmoriTestMod {
                 "emotion @s neutral");
         step(30, () -> screenshot("omoritest_gui3_full.png"));
 
+        section("knife");
         // SHINY KNIFE: always in hotbar slot 1, the only one, impossible to move.
         serverCheck(1, "knife in hotbar slot 1, only one", player -> knifeOk(player));
         for (ClickType click : new ClickType[]{ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.THROW, ClickType.PICKUP_ALL}) {
@@ -258,6 +267,7 @@ public final class OmoriTestMod {
         step(12, () -> screenshot("omoritest_knife_eating.png"));
         step(1, () -> mc.options.keyUse.setDown(false));
 
+        section("death");
         // Dying for real: a husk with AI kills omori; the death screen must show up and respawning must work.
         commands(5, "emotion @s neutral", "effect clear @s", "tp @s 1000 -60 1000 0 0",
                 "summon minecraft:husk 1000 -60 1001.5 {PersistenceRequired:1b}");
@@ -281,6 +291,7 @@ public final class OmoriTestMod {
                 && player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(64),
                         item -> KnifeRules.isKnife(item.getItem())).isEmpty());
 
+        section("menu");
         // CHARMS and the OMORI menu (level 10: HEART 81, JUICE 53).
         commands(5, "omoriexp @s level 10", "emotion @s neutral", "charm @s equip none", "charm @s take all",
                 "charm @s give flower_crown", "charm @s give tulip_hairstick", "charm @s give contract",
@@ -323,6 +334,7 @@ public final class OmoriTestMod {
         serverCheck(5, "no charm: back to HEART 81", player -> player.getMaxHealth() == 81
                 && CharmUtil.get(player).equals(com.omori.omorimod.charm.CharmData.EMPTY));
 
+        section("auras");
         // Emotion auras: husks feeling HAPPY, SAD, ANGRY, AFRAID (tier 1) and MANIC, MISERABLE, FURIOUS (tier 3).
         String[] auraEmotions = {"happy", "sad", "angry", "afraid", "manic", "miserable", "furious"};
         List<String> auraCommands = new ArrayList<>(List.of("kill @e[type=husk,distance=..40]", "tp @s 1000 -60 1000 0 0", "time set noon"));
@@ -356,6 +368,66 @@ public final class OmoriTestMod {
         step(10, () -> screenshot("omoritest_aura_self_first_person.png"));
         commands(1, "emotion @s neutral");
 
+        section("skills");
+        // SAD POEM (level 1, 5 JUICE): equipped from the SKILLS menu, chosen on the wheel, cast on a husk and on self.
+        commands(5, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 10", "emotion @s neutral", "juice @s set 53",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"poem\"]}");
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, OmoriMenuScreen::open);
+        step(2, () -> press(GLFW.GLFW_KEY_RIGHT)); // POCKET
+        step(2, () -> press(GLFW.GLFW_KEY_RIGHT)); // SKILLS
+        step(2, () -> press(GLFW.GLFW_KEY_Z)); // slot 1
+        step(2, () -> press(GLFW.GLFW_KEY_Z)); // REPLACE WITH?: SAD POEM
+        step(3, () -> screenshot("omoritest_skills_menu.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        serverCheck(5, "SAD POEM equipped in slot 1 from the menu", player ->
+                SkillUtil.get(player).skill(0) == Skill.SAD_POEM);
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        // The wheel, then slot 1: targeting mode, the husk straight ahead is the target.
+        step(2, () -> mc.setScreen(new SkillWheelScreen()));
+        step(2, () -> mc.screen.mouseMoved(mc.screen.width / 2.0, mc.screen.height / 2.0 - 50));
+        step(3, () -> screenshot("omoritest_skill_wheel.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(5, () -> check("targeting: the husk ahead is the target", SkillTargeting.active()
+                && SkillTargeting.target() instanceof Husk));
+        step(3, () -> screenshot("omoritest_skill_targeting.png"));
+        // Esc goes back to the wheel instead of pausing.
+        step(1, () -> mc.setScreen(new PauseScreen(true)));
+        step(2, () -> check("Esc while targeting: back to the wheel", mc.screen instanceof SkillWheelScreen && !SkillTargeting.active()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        serverCheck(10, "SAD POEM on the husk: SAD, 5 JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(8),
+                    husk -> husk.getTags().contains("poem"));
+            return husks.size() == 1 && EmotionUtil.get(husks.get(0)) == Emotion.SAD && JuiceUtil.get(player).current() == 48;
+        });
+        // Again: DEPRESSED.
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        serverCheck(10, "SAD POEM again: DEPRESSED", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
+                player.getBoundingBox().inflate(8), husk -> EmotionUtil.get(husk) == Emotion.DEPRESSED).size() == 1);
+        // On self (right click): OMORI becomes SAD; the book plays over the portrait and over OMORI's head.
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(15, () -> screenshot("omoritest_skill_self_portrait.png"));
+        serverCheck(1, "SAD POEM on self: OMORI is SAD, 15 JUICE spent in all", player ->
+                EmotionUtil.get(player) == Emotion.SAD && JuiceUtil.get(player).current() == 38);
+        // Seen from outside: cast again and look from the front (turned away from the husk, which would block the camera).
+        commands(1, "tp @s 1000 -60 1000 180 0");
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(12, () -> screenshot("omoritest_skill_self_world.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(30, "SAD POEM on SAD self: DEPRESSED", player -> EmotionUtil.get(player) == Emotion.DEPRESSED);
+        commands(1, "emotion @s neutral", "kill @e[type=husk,distance=..40]");
+
+        section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
                 "item replace entity @s weapon.offhand with minecraft:apple", "tp @s 1000 -60 1000 0 0");
@@ -374,6 +446,7 @@ public final class OmoriTestMod {
         commands(1, "execute as @e[type=armor_stand,distance=..8] at @s run tp @s ~ ~ ~ 90 0");
         step(10, () -> screenshot("omoritest_stands_side.png"));
         commands(1, "kill @e[type=armor_stand,distance=..8]");
+        section("juice");
         // Not omori: JUICE = max health (20); eating gives back hunger points + saturation (golden apple 4 + 9.6).
         commands(1, "item replace entity @s hotbar.0 with minecraft:golden_apple", "juice @s set 2");
         serverCheck(1, "not omori: JUICE max = max health", player -> JuiceUtil.get(player).max() == 20
@@ -382,6 +455,7 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.keyUse.setDown(true));
         step(50, () -> mc.options.keyUse.setDown(false));
         serverCheck(5, "eating a golden apple: JUICE 2 + 14 = 16", player -> JuiceUtil.get(player).current() == 16);
+        section("end");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
             LOGGER.info("[OMORITEST] DONE, {} failure(s)", failures);
@@ -403,8 +477,24 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
     }
 
+    /** Parts of the scenario asked for with -Psections=a,b (empty = all); "setup" and "end" always run. */
+    private static final java.util.Set<String> SECTIONS = java.util.Arrays.stream(System.getProperty("omoritest.sections", "").split(","))
+            .map(String::trim).filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toSet());
+    private String section = "setup";
+
+    /** The steps added from here on belong to this part of the scenario. */
+    private void section(String name) {
+        section = name;
+    }
+
+    private boolean sectionEnabled() {
+        return SECTIONS.isEmpty() || section.equals("setup") || section.equals("end") || SECTIONS.contains(section);
+    }
+
     private void step(int waitTicks, Runnable action) {
-        steps.add(new Step(waitTicks, action));
+        if (sectionEnabled()) {
+            steps.add(new Step(waitTicks, action));
+        }
     }
 
     private void commands(int waitTicks, String... commands) {

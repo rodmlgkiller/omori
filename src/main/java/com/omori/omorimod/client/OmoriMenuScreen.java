@@ -13,6 +13,10 @@ import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.EquipCharmPayload;
+import com.omori.omorimod.network.EquipSkillPayload;
+import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.skill.SkillData;
+import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.Util;
@@ -70,7 +74,7 @@ public class OmoriMenuScreen extends Screen {
         }
     }
 
-    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, SKILLS, OPTIONS }
+    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, SKILL_SLOTS, SKILL_LIST, OPTIONS }
 
     private enum Option {
         SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE;
@@ -115,6 +119,7 @@ public class OmoriMenuScreen extends Screen {
     private Tab tab = Tab.EQUIP;
     private Focus focus = Focus.TABS;
     private int equipSlot;
+    private int skillSlot;
     private int listIndex;
     private int listScroll;
     private int pocketCategory;
@@ -224,7 +229,21 @@ public class OmoriMenuScreen extends Screen {
                     play(ModSounds.MENU_CURSOR);
                 }
             }
-            case SKILLS -> {
+            case SKILL_SLOTS -> {
+                // 2 x 2 grid: left/right within a row, up/down between rows.
+                int next = dx != 0 ? (skillSlot ^ 1) : (skillSlot ^ 2);
+                if (next != skillSlot) {
+                    skillSlot = next;
+                    cursorMoved();
+                }
+            }
+            case SKILL_LIST -> {
+                int next = listIndex + dx + dy * 2;
+                if (next >= 0 && next < skillEntries().size() && next != listIndex) {
+                    listIndex = next;
+                    scrollToCursor();
+                    cursorMoved();
+                }
             }
         }
     }
@@ -239,13 +258,36 @@ public class OmoriMenuScreen extends Screen {
                 focus = switch (tab) {
                     case EQUIP -> Focus.EQUIP_SLOTS;
                     case POCKET -> Focus.POCKET_CATEGORIES;
-                    case SKILLS -> Focus.SKILLS;
+                    case SKILLS -> Focus.SKILL_SLOTS;
                     default -> Focus.OPTIONS;
                 };
                 if (focus == Focus.EQUIP_SLOTS) {
                     equipSlot = 0;
                 }
+                if (focus == Focus.SKILL_SLOTS) {
+                    skillSlot = 0;
+                }
                 play(ModSounds.MENU_SELECT);
+            }
+            case SKILL_SLOTS -> {
+                if (skillEntries().isEmpty()) {
+                    play(ModSounds.MENU_BUZZER);
+                    return;
+                }
+                focus = Focus.SKILL_LIST;
+                listIndex = 0;
+                listScroll = 0;
+                play(ModSounds.MENU_SELECT);
+            }
+            case SKILL_LIST -> {
+                List<Skill> entries = skillEntries();
+                if (listIndex >= entries.size()) {
+                    return;
+                }
+                Skill chosen = entries.get(listIndex);
+                PacketDistributor.sendToServer(new EquipSkillPayload(skillSlot, chosen == null ? "" : chosen.id()));
+                play(ModSounds.MENU_EQUIP);
+                focus = Focus.SKILL_SLOTS;
             }
             case EQUIP_SLOTS -> {
                 // The SHINY KNIFE is always OMORI's weapon; charms come from the list.
@@ -273,7 +315,7 @@ public class OmoriMenuScreen extends Screen {
                 play(ModSounds.MENU_SELECT);
             }
             // Nothing to use yet.
-            case POCKET_CATEGORIES, SKILLS -> play(ModSounds.MENU_BUZZER);
+            case POCKET_CATEGORIES -> play(ModSounds.MENU_BUZZER);
         }
     }
 
@@ -282,6 +324,7 @@ public class OmoriMenuScreen extends Screen {
         switch (focus) {
             case TABS -> onClose();
             case EQUIP_LIST -> focus = Focus.EQUIP_SLOTS;
+            case SKILL_LIST -> focus = Focus.SKILL_SLOTS;
             default -> focus = Focus.TABS;
         }
     }
@@ -350,7 +393,8 @@ public class OmoriMenuScreen extends Screen {
             case EQUIP_LIST -> listIndex;
             case POCKET_CATEGORIES -> pocketCategory;
             case OPTIONS -> optionIndex;
-            case SKILLS -> 0;
+            case SKILL_SLOTS -> skillSlot;
+            case SKILL_LIST -> listIndex;
         };
     }
 
@@ -361,8 +405,8 @@ public class OmoriMenuScreen extends Screen {
             case EQUIP_LIST -> listIndex = index;
             case POCKET_CATEGORIES -> pocketCategory = index;
             case OPTIONS -> optionIndex = index;
-            case SKILLS -> {
-            }
+            case SKILL_SLOTS -> skillSlot = index;
+            case SKILL_LIST -> listIndex = index;
         }
     }
 
@@ -385,6 +429,15 @@ public class OmoriMenuScreen extends Screen {
         CharmData data = charms();
         List<Charm> entries = new ArrayList<>(data.ownedCharms());
         if (data.equippedCharm() != null) {
+            entries.add(null);
+        }
+        return entries;
+    }
+
+    /** Skills for the chosen slot: the learned ones, then an empty entry (null) to empty the slot. */
+    private List<Skill> skillEntries() {
+        List<Skill> entries = new ArrayList<>(SkillUtil.learned(player()));
+        if (SkillUtil.get(player()).skill(skillSlot) != null) {
             entries.add(null);
         }
         return entries;
@@ -523,7 +576,11 @@ public class OmoriMenuScreen extends Screen {
                 box(graphics, 166, 237, 464, 108);
                 drawText(graphics, text(Component.translatable(KEY + "equip.remove_description")), 178, 252, WHITE);
             }
-            drawReplaceList(graphics);
+            List<Component> labels = new ArrayList<>();
+            for (Charm charm : listEntries()) {
+                labels.add(text(charm == null ? Component.translatable(KEY + "equip.remove") : Component.literal(charm.name())));
+            }
+            drawReplaceList(graphics, labels, Focus.EQUIP_LIST);
         } else if (inside) {
             if (equipSlot == 0) {
                 box(graphics, 166, 237, 464, 108);
@@ -568,21 +625,19 @@ public class OmoriMenuScreen extends Screen {
         drawFitted(graphics, text(Component.literal(charm.effect())), 178, 300, 440, WHITE, false);
     }
 
-    private void drawReplaceList(GuiGraphics graphics) {
+    /** "REPLACE WITH?" in two columns, scrolling; {@code focus} is the list's own focus (for mouse hits). */
+    private void drawReplaceList(GuiGraphics graphics, List<Component> labels, Focus listFocus) {
         box(graphics, 166, 347, 464, 128);
         drawText(graphics, text(Component.translatable(KEY + "equip.replace_with")), 178, 356, WHITE);
-        List<Charm> entries = listEntries();
-        int rows = (entries.size() + 1) / 2;
-        for (int i = listScroll * 2; i < Math.min(entries.size(), (listScroll + LIST_ROWS) * 2); i++) {
+        int rows = (labels.size() + 1) / 2;
+        for (int i = listScroll * 2; i < Math.min(labels.size(), (listScroll + LIST_ROWS) * 2); i++) {
             int row = i / 2 - listScroll, column = i % 2;
             int x = 214 + column * 208, y = 386 + row * 30;
-            Charm charm = entries.get(i);
-            Component label = text(charm == null ? Component.translatable(KEY + "equip.remove") : Component.literal(charm.name()));
-            drawFitted(graphics, label, x, y, 170, WHITE, false);
+            drawFitted(graphics, labels.get(i), x, y, 170, WHITE, false);
             if (i == listIndex) {
                 hand(graphics, x - HAND_W - 6, y + 1, true);
             }
-            hits.add(new Hit(x - 40, y - 6, x + 180, y + 22, Focus.EQUIP_LIST, i));
+            hits.add(new Hit(x - 40, y - 6, x + 180, y + 22, listFocus, i));
         }
         if (listScroll > 0) {
             triangleUp(graphics, 612, 357, 5, WHITE);
@@ -610,10 +665,53 @@ public class OmoriMenuScreen extends Screen {
         box(graphics, 10, 347, 620, 128);
     }
 
+    /** SKILLS: the 4 slots (2 x 2) under the description of the skill the cursor is on, and the learned skills to pick. */
     private void drawSkills(GuiGraphics graphics) {
         drawCharacter(graphics);
-        box(graphics, 166, 237, 464, 238);
-        drawText(graphics, text(Component.translatable(KEY + "skills.empty")), 190, 252, GREY);
+        boolean inside = focus == Focus.SKILL_SLOTS || focus == Focus.SKILL_LIST;
+        SkillData slots = SkillUtil.get(player());
+
+        box(graphics, 166, 237, 464, 108);
+        for (int slot = 0; slot < SkillData.SLOTS; slot++) {
+            int x = 214 + (slot % 2) * 208, y = 258 + (slot / 2) * 40;
+            Skill skill = slots.skill(slot);
+            Component label = text(skill == null ? Component.literal("-----") : skill.displayName().copy());
+            drawFitted(graphics, label, x, y, 170, !inside || slot == skillSlot ? WHITE : GREY, false);
+            if (inside && slot == skillSlot) {
+                hand(graphics, x - HAND_W - 6, y + 1, focus == Focus.SKILL_SLOTS);
+            }
+            hits.add(new Hit(x - 40, y - 8, x + 180, y + 26, Focus.SKILL_SLOTS, slot));
+        }
+        if (SkillUtil.learned(player()).isEmpty()) {
+            drawText(graphics, text(Component.translatable(KEY + "skills.empty")), 190, 352, GREY);
+        }
+
+        Skill described = null;
+        boolean removing = false;
+        if (focus == Focus.SKILL_LIST) {
+            List<Skill> entries = skillEntries();
+            if (listIndex < entries.size()) {
+                described = entries.get(listIndex);
+                removing = described == null;
+            }
+            List<Component> labels = new ArrayList<>();
+            for (Skill skill : entries) {
+                labels.add(text(skill == null ? Component.translatable(KEY + "equip.remove") : skill.displayName().copy()));
+            }
+            drawReplaceList(graphics, labels, Focus.SKILL_LIST);
+        } else if (focus == Focus.SKILL_SLOTS) {
+            described = slots.skill(skillSlot);
+        }
+        if (inside) {
+            box(graphics, 181, 67, 449, 166);
+            if (removing) {
+                drawText(graphics, text(Component.translatable(KEY + "skills.remove_description")), 193, 80, WHITE);
+            } else if (described != null) {
+                drawText(graphics, text(described.displayName().copy()), 193, 78, WHITE, 1.25F);
+                drawFitted(graphics, text(described.description().copy()), 193, 112, 425, WHITE, false);
+                drawText(graphics, text(Component.translatable(KEY + "skills.cost_line", described.juiceCost())), 193, 140, WHITE);
+            }
+        }
     }
 
     private void drawOptions(GuiGraphics graphics) {

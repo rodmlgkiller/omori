@@ -58,6 +58,8 @@ neoForge {
             gameDirectory = project.file('run-test')
             programArguments.addAll('--quickPlaySingleplayer', 'New World', '--width', '1708', '--height', '960')
             loadedMods = [mods."${mod_id}", mods.omoritest]
+            // ./gradlew runTestClient -Psections=skills,menu runs only those parts of the scenario (default: all).
+            systemProperty 'omoritest.sections', (project.findProperty('sections') ?: '').toString()
         }
     }
 

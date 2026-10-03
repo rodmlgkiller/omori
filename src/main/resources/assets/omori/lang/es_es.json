@@ -85,5 +85,20 @@
   "command.omori.charm.take": "Quitado %s a %s jugador(es).",
   "command.omori.charm.equip": "Equipado %s en %s jugador(es).",
   "command.omori.charm.list": "%s lleva: %s. Tiene: %s",
-  "command.omori.charm.error.unknown": "Charm desconocido: '%s'."
+  "command.omori.charm.error.unknown": "Charm desconocido: '%s'.",
+  "menu.omori.skills.wheel": "SKILLS",
+  "menu.omori.skills.cost": "%s JUICE",
+  "menu.omori.skills.juice": "JUICE %s/%s",
+  "menu.omori.skills.casting": "%s (%s JUICE)",
+  "menu.omori.skills.target": "Left click to target",
+  "menu.omori.skills.target_self": "Right click to target self",
+  "skill.omori.sad_poem": "SAD POEM",
+  "key.omori.skills": "Rueda de skills",
+  "menu.omori.skills.no_target": "Ningún objetivo a la vista",
+  "menu.omori.skills.back": "Esc: volver",
+  "menu.omori.skills.remove_description": "Vaciar este hueco.",
+  "menu.omori.skills.cost_line": "Cuesta %s JUICE.",
+  "skill.omori.sad_poem.description": "Inflige SAD a un amigo o enemigo.",
+  "message.omori.skill.no_juice": "¡No tienes suficiente JUICE!",
+  "message.omori.skill.sad_poem.max": "¡%s no puede estar más triste!"
 }

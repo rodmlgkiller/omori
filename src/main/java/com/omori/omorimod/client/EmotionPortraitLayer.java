@@ -112,6 +112,8 @@ public final class EmotionPortraitLayer {
                 FACE_COLUMN_U[face.group() * FACE_FRAMES + animationFrame] + FACE_INSET_U,
                 FACE_ROW_V0 + FACE_ROW_STRIDE * face.row() + FACE_INSET_V,
                 WINDOW_W, WINDOW_H, FACES_W, FACES_H);
+        // A skill being cast (SAD POEM's book...) plays over the face.
+        SkillAnimations.drawOnPortrait(graphics, player.getId(), WINDOW_X, WINDOW_Y, WINDOW_W, WINDOW_H);
         graphics.blit(OmoriSprites.COMBAT, 0, 0, FRAME_U, FRAME_V, FRAME_W, FRAME_H, OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
         graphics.blit(EMOTIONS,
                 LABEL_BOX_X + (LABEL_BOX_W - sprites.labelW()) / 2, LABEL_BOX_Y + (LABEL_BOX_H - sprites.labelH()) / 2,

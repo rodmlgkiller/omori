@@ -1,0 +1,40 @@
+package com.omori.omorimod.network;
+
+import com.omori.omorimod.OmoriMod;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+import java.util.function.Consumer;
+
+/** Server -> clients around the caster: play this skill's animation on the caster (see client SkillAnimations). */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public record SkillAnimationPayload(int casterId, String skillId) implements CustomPacketPayload {
+
+    public static final Type<SkillAnimationPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "skill_animation"));
+
+    public static final StreamCodec<FriendlyByteBuf, SkillAnimationPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, SkillAnimationPayload::casterId,
+            ByteBufCodecs.STRING_UTF8, SkillAnimationPayload::skillId,
+            SkillAnimationPayload::new);
+
+    /** Set by the client code (keeps client classes out of this common class). */
+    public static Consumer<SkillAnimationPayload> clientHandler = payload -> {
+    };
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToClient(TYPE, STREAM_CODEC, (payload, context) -> clientHandler.accept(payload));
+    }
+}

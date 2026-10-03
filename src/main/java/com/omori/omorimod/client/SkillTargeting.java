@@ -1,0 +1,253 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.network.UseSkillPayload;
+import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.skill.SkillUtil;
+import com.omori.omorimod.sound.ModSounds;
+import net.minecraft.Util;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+/**
+ * Picking the target of the skill chosen on the wheel. The living entity closest to the middle of the view (within
+ * {@link SkillUtil#RANGE} blocks and in sight) gets OMORI's red hand bobbing over its head; left click casts on it,
+ * right click casts on yourself (only for skills where that makes sense), Esc goes back to the wheel. Attacking and
+ * using items are blocked meanwhile, so the clicks only pick targets.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class SkillTargeting {
+
+    private static final ResourceLocation LAYER_ID = OmoriSprites.rl("skill_targeting");
+    private static final String KEY = "menu." + OmoriMod.MOD_ID + ".skills.";
+    /** Entities farther than this from the middle of the view can't be picked (degrees). */
+    private static final double MAX_ANGLE = 35;
+
+    /** combat.png "SELECTION HANDS": the hand pointing down. */
+    private static final int HAND_U = 637, HAND_V = 665, HAND_W = 15, HAND_H = 29;
+    /** Hand size over the target (blocks per sprite pixel), gap over the head, bob height and period. */
+    private static final float HAND_SCALE = 1 / 48F, HAND_GAP = 0.75F, BOB = 0.12F;
+    private static final long BOB_PERIOD_MS = 700;
+
+    /** textures/gui/mouse.png: two 11x15 mice, left button lit then right button lit, 1 pixel apart. */
+    private static final ResourceLocation MOUSE = OmoriSprites.rl("textures/gui/mouse.png");
+    private static final int MOUSE_W = 11, MOUSE_H = 15, MOUSE_TEX_W = 23;
+    /** The hint box: scale and distance below the crosshair (GUI units). */
+    private static final float HINTS_SCALE = 0.7F, HINTS_GAP = 14;
+
+    @Nullable
+    private static Skill skill;
+    @Nullable
+    private static LivingEntity target;
+
+    private SkillTargeting() {
+    }
+
+    public static void start(Skill chosen) {
+        skill = chosen;
+        target = null;
+    }
+
+    public static boolean active() {
+        return skill != null;
+    }
+
+    @Nullable
+    public static LivingEntity target() {
+        return target;
+    }
+
+    private static void stop() {
+        skill = null;
+        target = null;
+    }
+
+    /** Back to the wheel to choose another skill. */
+    public static void back() {
+        stop();
+        SkillWheelScreen.play(ModSounds.MENU_CANCEL.value());
+        Minecraft.getInstance().setScreen(new SkillWheelScreen());
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (skill == null) {
+            return;
+        }
+        if (player == null || !player.isAlive() || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+            stop();
+            return;
+        }
+        target = findTarget(player);
+    }
+
+    /** The living entity nearest to the middle of the view, in range and in sight. */
+    @Nullable
+    private static LivingEntity findTarget(LocalPlayer player) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getViewVector(1);
+        double maxCos = Math.cos(Math.toRadians(MAX_ANGLE));
+        LivingEntity best = null;
+        double bestCos = maxCos;
+        for (Entity entity : player.level().getEntities(player, player.getBoundingBox().inflate(SkillUtil.RANGE))) {
+            if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
+                    || living.isInvisibleTo(player)) {
+                continue;
+            }
+            Vec3 toEntity = living.getBoundingBox().getCenter().subtract(eye);
+            double distance = toEntity.length();
+            if (distance > SkillUtil.RANGE || distance < 1e-4) {
+                continue;
+            }
+            double cos = toEntity.scale(1 / distance).dot(look);
+            if (cos > bestCos && player.hasLineOfSight(living)) {
+                bestCos = cos;
+                best = living;
+            }
+        }
+        return best;
+    }
+
+    /** While targeting, the attack and use buttons pick the target instead. */
+    @SubscribeEvent
+    public static void onClick(InputEvent.InteractionKeyMappingTriggered event) {
+        if (skill == null || !(event.isAttack() || event.isUseItem())) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        LocalPlayer player = Minecraft.getInstance().player;
+        LivingEntity chosen = event.isAttack() ? target : skill.targetsSelf() ? player : null;
+        if (chosen == null || player == null) {
+            SkillWheelScreen.play(ModSounds.MENU_BUZZER.value());
+            return;
+        }
+        PacketDistributor.sendToServer(new UseSkillPayload(skill.id(), chosen.getId()));
+        SkillWheelScreen.play(ModSounds.MENU_SELECT.value());
+        stop();
+    }
+
+    /** Esc while targeting: back to the wheel instead of the pause menu. */
+    @SubscribeEvent
+    public static void onScreenOpening(ScreenEvent.Opening event) {
+        if (skill != null && event.getNewScreen() instanceof PauseScreen) {
+            stop();
+            SkillWheelScreen.play(ModSounds.MENU_CANCEL.value());
+            event.setNewScreen(new SkillWheelScreen());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        stop();
+    }
+
+    // ---------------------------------------------------------------- the hand over the target
+
+    @SubscribeEvent
+    public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
+        LivingEntity entity = event.getEntity();
+        if (skill == null || entity != target) {
+            return;
+        }
+        float bob = (Mth.sin((Util.getMillis() % BOB_PERIOD_MS) / (float) BOB_PERIOD_MS * Mth.TWO_PI) + 1) / 2 * BOB;
+        float width = HAND_W * HAND_SCALE, height = HAND_H * HAND_SCALE;
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.translate(0, entity.getBbHeight() + HAND_GAP + bob, 0);
+        Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                .subtract(entity.getPosition(event.getPartialTick()));
+        pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
+        // A bit towards the camera so the entity's own overlays don't cover it.
+        pose.translate(0, 0, entity.getBbWidth() * 0.6F);
+        Matrix4f matrix = pose.last().pose();
+        VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(OmoriSprites.COMBAT));
+        float u0 = HAND_U / (float) OmoriSprites.COMBAT_W, u1 = (HAND_U + HAND_W) / (float) OmoriSprites.COMBAT_W;
+        float v0 = HAND_V / (float) OmoriSprites.COMBAT_H, v1 = (HAND_V + HAND_H) / (float) OmoriSprites.COMBAT_H;
+        int light = SpriteSink.FULL_BRIGHT;
+        consumer.addVertex(matrix, -width / 2, height, 0).setColor(0xFFFFFFFF).setUv(u0, v0).setLight(light);
+        consumer.addVertex(matrix, -width / 2, 0, 0).setColor(0xFFFFFFFF).setUv(u0, v1).setLight(light);
+        consumer.addVertex(matrix, width / 2, 0, 0).setColor(0xFFFFFFFF).setUv(u1, v1).setLight(light);
+        consumer.addVertex(matrix, width / 2, height, 0).setColor(0xFFFFFFFF).setUv(u1, v0).setLight(light);
+        pose.popPose();
+    }
+
+    // ---------------------------------------------------------------- the hints
+
+    @SubscribeEvent
+    public static void registerLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, LAYER_ID, SkillTargeting::renderHints);
+    }
+
+    /** Under the crosshair: the skill, then "[left mouse] Left click to target", "[right mouse] ... self", "Esc". */
+    private static void renderHints(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        Minecraft mc = Minecraft.getInstance();
+        if (skill == null || mc.options.hideGui) {
+            return;
+        }
+        Component title = SkillWheelScreen.text(Component.translatable(KEY + "casting", skill.displayName(), skill.juiceCost()));
+        Component left = SkillWheelScreen.text(Component.translatable(KEY + (target != null ? "target" : "no_target")));
+        Component right = skill.targetsSelf() ? SkillWheelScreen.text(Component.translatable(KEY + "target_self")) : null;
+        Component back = SkillWheelScreen.text(Component.translatable(KEY + "back"));
+
+        int lineH = 16, iconSpace = MOUSE_W + 6;
+        int lines = right == null ? 3 : 4;
+        int textW = Math.max(mc.font.width(title), Math.max(mc.font.width(left) + iconSpace,
+                Math.max(right == null ? 0 : mc.font.width(right) + iconSpace, mc.font.width(back))));
+        int w = textW + 16, h = lines * lineH + 6;
+
+        // A bit smaller than the HUD text, centered just under the crosshair, clear of the bars above the hotbar.
+        graphics.pose().pushPose();
+        graphics.pose().translate(graphics.guiWidth() / 2F, graphics.guiHeight() / 2F + HINTS_GAP, 0);
+        graphics.pose().scale(HINTS_SCALE, HINTS_SCALE, 1);
+        int x = -w / 2;
+        SkillWheelScreen.box(graphics, x, 0, w, h);
+        int lineY = 5;
+        SkillWheelScreen.centered(graphics, title, 0, lineY, 0xFFFFFFFF);
+        lineY += lineH;
+        drawHint(graphics, x + 8, lineY, 0, left, target != null ? 0xFFFFFFFF : 0xFF6F6F6F);
+        lineY += lineH;
+        if (right != null) {
+            drawHint(graphics, x + 8, lineY, 1, right, 0xFFFFFFFF);
+            lineY += lineH;
+        }
+        SkillWheelScreen.centered(graphics, back, 0, lineY, 0xFF9A9A9A);
+        graphics.pose().popPose();
+    }
+
+    private static void drawHint(GuiGraphics graphics, int x, int y, int button, Component text, int color) {
+        RenderSystem.enableBlend();
+        graphics.blit(MOUSE, x, y - 3, button * (MOUSE_W + 1), 0, MOUSE_W, MOUSE_H, MOUSE_TEX_W, MOUSE_H);
+        graphics.drawString(Minecraft.getInstance().font, text, x + MOUSE_W + 6, y, color, false);
+    }
+}
