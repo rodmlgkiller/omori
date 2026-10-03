@@ -100,5 +100,6 @@
   "menu.omori.skills.cost_line": "Cuesta %s JUICE.",
   "skill.omori.sad_poem.description": "Inflige SAD a un amigo o enemigo.",
   "message.omori.skill.no_juice": "¡No tienes suficiente JUICE!",
-  "message.omori.skill.sad_poem.max": "¡%s no puede estar más triste!"
+  "message.omori.skill.sad_poem.max": "¡%s no puede estar más triste!",
+  "subtitles.omori.skill.sad_poem": "Se recita SAD POEM"
 }

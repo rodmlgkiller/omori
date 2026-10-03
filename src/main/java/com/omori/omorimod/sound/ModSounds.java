@@ -2,6 +2,7 @@ package com.omori.omorimod.sound;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.skill.Skill;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -34,6 +35,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_ANGRY_2 = register("emotion.angry_2");
     public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_AFRAID = register("emotion.afraid");
     public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_NEUTRAL = register("emotion.neutral");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_SAD_POEM = register("skill.sad_poem");
     // OMORI menu (played only for the player using it).
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_OPEN = register("menu.open");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_CURSOR = register("menu.cursor");
@@ -60,6 +62,13 @@ public final class ModSounds {
             case ANGRY -> EMOTION_ANGRY;
             case ENRAGED, FURIOUS -> EMOTION_ANGRY_2;
             case AFRAID, STRESSED_OUT -> EMOTION_AFRAID;
+        };
+    }
+
+    /** The sound OMORI plays when the skill is used (heard around the caster). */
+    public static Holder<SoundEvent> forSkill(Skill skill) {
+        return switch (skill) {
+            case SAD_POEM -> SKILL_SAD_POEM;
         };
     }
 

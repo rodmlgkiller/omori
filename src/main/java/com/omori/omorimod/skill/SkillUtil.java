@@ -9,6 +9,7 @@ import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SkillAnimationPayload;
 import com.omori.omorimod.network.SyncSkillsPayload;
+import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -68,6 +69,7 @@ public final class SkillUtil {
         }
         JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - skill.juiceCost()));
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(caster, new SkillAnimationPayload(caster.getId(), skill.id()));
+        ModSounds.playAt(caster, ModSounds.forSkill(skill));
         SkillEffects.apply(skill, caster, target);
         return true;
     }
