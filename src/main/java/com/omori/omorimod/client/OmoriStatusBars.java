@@ -38,8 +38,10 @@ public final class OmoriStatusBars {
     private static final ResourceLocation JUICE_LAYER = OmoriSprites.rl("juice_bar");
     private static final ResourceLocation EXP_BAR_LAYER = OmoriSprites.rl("exp_bar");
     private static final ResourceLocation EXP_LEVEL_LAYER = OmoriSprites.rl("exp_level");
-    private static final Set<ResourceLocation> REPLACED_LAYERS = Set.of(VanillaGuiLayers.PLAYER_HEALTH,
-            VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL);
+    /** Vanilla layers omori players don't see: replaced by the ones above, or (armor) just hidden. */
+    private static final Set<ResourceLocation> HIDDEN_LAYERS = Set.of(VanillaGuiLayers.PLAYER_HEALTH,
+            VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL,
+            VanillaGuiLayers.ARMOR_LEVEL);
 
     private static final int BAR_W = OmoriSprites.BAR_W, BAR_H = OmoriSprites.SLOT_H;
     /** Half the hotbar width: hearts start at center - 91, hunger ends at center + 91. */
@@ -65,10 +67,10 @@ public final class OmoriStatusBars {
         event.registerAbove(VanillaGuiLayers.EXPERIENCE_LEVEL, EXP_LEVEL_LAYER, OmoriStatusBars::renderExpLevel);
     }
 
-    /** Hides the vanilla layers replaced above for omori players. */
+    /** Hides the vanilla hearts, hunger, experience and armor for omori players (their DEFENSE is armor). */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if (REPLACED_LAYERS.contains(event.getName()) && omoriPlayer() != null) {
+        if (HIDDEN_LAYERS.contains(event.getName()) && omoriPlayer() != null) {
             event.setCanceled(true);
         }
     }
