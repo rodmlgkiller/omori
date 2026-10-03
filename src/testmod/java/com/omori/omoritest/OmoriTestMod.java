@@ -23,6 +23,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
@@ -123,6 +124,8 @@ public final class OmoriTestMod {
             OmoriStats stats = OmoriStats.current(player);
             return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.425) && near(stats.luck(), 10) && near(stats.hit(), 90);
         });
+        step(5, () -> check("the client gets HAPPY's attack speed too (attack cooldown)",
+                near(mc.player.getAttributeValue(Attributes.ATTACK_SPEED), 1.425)));
         // MISERABLE: all HP damage goes to JUICE while there is some.
         commands(1, "emotion @s miserable", "juice @s set 41", "effect give @s minecraft:instant_health 1 20 true");
         recordHealth(10);
@@ -161,7 +164,9 @@ public final class OmoriTestMod {
         // Combat: a husk (doesn't burn at noon) and an invulnerable one, 2.5 blocks ahead.
         // NEUTRAL: HAPPY's -10 HIT would make the hit below a coin toss.
         commands(1, "emotion @s neutral", "tp @s 1000 -60 1000 0 0", "summon minecraft:husk 999.3 -60 1002.5 {NoAI:1b}",
-                "summon minecraft:husk 1000.9 -60 1002.5 {NoAI:1b,Invulnerable:1b}");
+                "summon minecraft:husk 1000.9 -60 1002.5 {NoAI:1b,Invulnerable:1b}",
+                // Right next to the struck husk: a sword's sweep would hurt it, the knife must not.
+                "summon minecraft:pig 998.5 -60 1002.5 {NoAI:1b}");
         step(1, () -> setGuiScale(3));
         step(40, () -> attackHusk(false)); // after InvulnerableSync told us which one is invulnerable
         step(2, () -> screenshot("omoritest_slash_world.png")); // OMORI's slash over the husk (100 ms in)
@@ -176,13 +181,17 @@ public final class OmoriTestMod {
             return husks.size() == 2 && husks.stream().anyMatch(h -> !h.isInvulnerable() && h.getHealth() < h.getMaxHealth())
                     && husks.stream().anyMatch(h -> h.isInvulnerable() && h.getHealth() == h.getMaxHealth());
         });
+        serverCheck(1, "single target: the pig next to the husk is not swept", player -> {
+            List<Pig> pigs = player.serverLevel().getEntitiesOfClass(Pig.class, player.getBoundingBox().inflate(6));
+            return pigs.size() == 1 && pigs.get(0).getHealth() == pigs.get(0).getMaxHealth();
+        });
         // Instant damage heals undead: green props over the husk; instant health and juice gain over the portrait.
         commands(1, "effect give @e[type=husk,distance=..6] minecraft:instant_damage 1 0",
                 "effect give @s minecraft:instant_health 1 0 true", "juice @s add 3");
         step(8, () -> screenshot("omoritest_combat_heals.png"));
 
         // Full bars, to compare with OMORI's own portrait.
-        commands(30, "kill @e[type=husk]", "effect give @s minecraft:instant_health 1 10 true", "juice @s set 41",
+        commands(30, "kill @e[type=husk]", "kill @e[type=pig,distance=..10]", "effect give @s minecraft:instant_health 1 10 true", "juice @s set 41",
                 "emotion @s neutral");
         step(30, () -> screenshot("omoritest_gui3_full.png"));
 

@@ -12,10 +12,13 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.Unbreakable;
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.common.ItemAbility;
 
 /**
  * OMORI's SHINY KNIFE: 5 attack damage (like vanilla, the tooltip counts the 1 of the bare hand), 1.2 attack speed,
- * unbreakable. Omori players always have it in the first hotbar slot (see KnifeRules); it can never be dropped.
+ * unbreakable, single target (no sweep). Omori players always have it in the first hotbar slot (see KnifeRules); it
+ * can never be dropped.
  */
 public class ShinyKnifeItem extends SwordItem {
 
@@ -42,5 +45,11 @@ public class ShinyKnifeItem extends SwordItem {
     @Override
     public boolean onDroppedByPlayer(ItemStack item, Player player) {
         return false;
+    }
+
+    /** A knife hits one target: no sword sweep. */
+    @Override
+    public boolean canPerformAction(ItemStack stack, ItemAbility ability) {
+        return ability != ItemAbilities.SWORD_SWEEP && super.canPerformAction(stack, ability);
     }
 }
