@@ -37,6 +37,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_NEUTRAL = register("emotion.neutral");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_SAD_POEM = register("skill.sad_poem");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_STAB = register("skill.stab");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_OPEN = register("menu.open");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_CURSOR = register("menu.cursor");
@@ -71,6 +73,7 @@ public final class ModSounds {
         return switch (skill) {
             case SAD_POEM -> SKILL_SAD_POEM;
             case STAB -> SKILL_STAB;
+            case BREAD_SLICE -> KNIFE_HIT;
         };
     }
 

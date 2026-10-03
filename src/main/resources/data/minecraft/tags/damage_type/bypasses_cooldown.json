@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "omori:skill",
+    "omori:skill_critical",
     "omori:skill_piercing"
   ]
 }

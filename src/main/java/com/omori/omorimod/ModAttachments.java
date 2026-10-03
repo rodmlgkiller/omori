@@ -6,6 +6,7 @@ import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.skill.SkillData;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -79,6 +80,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<SkillData>> SKILLS = ATTACHMENTS.register("skills",
             () -> AttachmentType.builder(() -> SkillData.EMPTY)
                     .serialize(SkillData.CODEC, data -> !data.equals(SkillData.EMPTY))
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:pocket, players only: OMORI's POCKET (snacks and other items put away for good). Kept on death. */
+    public static final Supplier<AttachmentType<PocketData>> POCKET = ATTACHMENTS.register("pocket",
+            () -> AttachmentType.builder(() -> PocketData.EMPTY)
+                    .serialize(PocketData.CODEC, data -> !data.equals(PocketData.EMPTY))
                     .copyOnDeath()
                     .build());
 

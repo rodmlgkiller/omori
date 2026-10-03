@@ -16,6 +16,8 @@
   "emotion.neutral": {"subtitle": "subtitles.omori.emotion.neutral", "sounds": ["omori:emotion/neutral"]},
   "skill.sad_poem": {"subtitle": "subtitles.omori.skill.sad_poem", "sounds": ["omori:skill/sad_poem"]},
   "skill.stab": {"subtitle": "subtitles.omori.skill.stab", "sounds": ["omori:skill/stab"]},
+  "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
+  "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},
   "menu.open": {"sounds": ["omori:menu/open"]},
   "menu.cursor": {"sounds": ["omori:menu/cursor"]},
   "menu.select": {"sounds": ["omori:menu/select"]},

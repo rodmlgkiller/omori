@@ -3,6 +3,8 @@ package com.omori.omorimod.skill;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.pocket.PocketItem;
+import com.omori.omorimod.pocket.PocketUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -77,6 +79,7 @@ public final class SkillEffects {
         switch (skill) {
             case SAD_POEM -> sadPoem(caster, target);
             case STAB -> stab(caster, target);
+            case BREAD_SLICE -> breadSlice(caster, target);
         }
     }
 
@@ -106,6 +109,18 @@ public final class SkillEffects {
     private static void stab(ServerPlayer caster, LivingEntity target) {
         boolean sad = EmotionUtil.get(caster).family() == Emotion.SAD;
         float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (sad ? 2 : 1.5F);
-        target.hurt(OmoriDamageTypes.source(caster, sad ? OmoriDamageTypes.SKILL_PIERCING : OmoriDamageTypes.SKILL), damage);
+        target.hurt(OmoriDamageTypes.source(caster, sad ? OmoriDamageTypes.SKILL_PIERCING : OmoriDamageTypes.SKILL_CRITICAL), damage);
+    }
+
+    /**
+     * BREAD SLICE: ATTACK x 2.5 against the target's DEFENSE (armor); it can be critical by LUCK. A foe it defeats
+     * leaves OMORI a slice of BREAD.
+     */
+    private static void breadSlice(ServerPlayer caster, LivingEntity target) {
+        float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.5F;
+        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        if (target.isDeadOrDying()) {
+            PocketUtil.give(caster, PocketItem.BREAD);
+        }
     }
 }

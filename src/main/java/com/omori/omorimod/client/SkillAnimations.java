@@ -24,7 +24,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -47,9 +46,13 @@ public final class SkillAnimations {
      * A vertical strip of equal-sized frames, each with its own duration (like the GIFs they come from).
      * ({@code anchorX}, {@code anchorY}) is the frame pixel placed on the anchor point: the middle of the target's
      * hitbox (or of the struck player's screen), or the point above the caster's head.
+     *
+     * @param worldSize    on a target: width per block of the target's height (at least 1 block counted); on the
+     *                     caster: width in blocks
+     * @param screenShare  on a struck player's own screen: share of the screen width
      */
     private record Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget,
-                             int anchorX, int anchorY) {
+                             int anchorX, int anchorY, float worldSize, float screenShare) {
 
         int frames() {
             return frameMs.length;
@@ -63,8 +66,11 @@ public final class SkillAnimations {
             return total;
         }
 
-        /** Frame shown {@code elapsed} ms after the start, or -1 once it is over. */
+        /** Frame shown {@code elapsed} ms after the start, or -1 before it starts and once it is over. */
         int frameAt(long elapsed) {
+            if (elapsed < 0) {
+                return -1;
+            }
             for (int frame = 0; frame < frameMs.length; frame++) {
                 elapsed -= frameMs[frame];
                 if (elapsed < 0) {
@@ -83,22 +89,28 @@ public final class SkillAnimations {
 
     /** SAD POEM: OMORI's book (omori.fandom.com, Sad_Poem_(Omori).gif) cropped to the book, 34 frames of 80 ms. */
     private static final Animation SAD_POEM = new Animation(OmoriSprites.rl("textures/effect/sad_poem.png"),
-            100, 54, repeat(80, 34), false, 50, 54);
+            100, 54, repeat(80, 34), false, 50, 54, 1.0F, 0);
     /**
      * STAB: OMORI's knife thrust (Stab_(Omori).gif) cropped to the knife; it strikes on the 5th frame. Anchored on
      * where the blade sinks in (the middle of the end of the visible blade in the impact frames), so it stabs the middle
      * of the target.
      */
     private static final Animation STAB = new Animation(OmoriSprites.rl("textures/effect/stab.png"),
-            257, 96, new long[]{400, 80, 80, 80, 400, 80, 160}, true, 237, 71);
+            257, 96, new long[]{400, 80, 80, 80, 400, 80, 160}, true, 237, 71, 1.3F, 0.5F);
+    /** OMORI's knife slash (the battle "Attack"), as on a melee hit (see SlashEffects). */
+    private static final Animation SLASH = new Animation(OmoriSprites.rl("textures/effect/slash.png"),
+            174, 294, repeat(80, 4), true, 87, 147, 0.9F * 174 / 294, 0.2F);
+    /** BREAD SLICE's slice of bread (Bread_Slice_(Omori).gif) cropped to the bread. */
+    private static final Animation BREAD = new Animation(OmoriSprites.rl("textures/effect/bread_slice.png"),
+            115, 112, new long[]{80, 80, 720, 80, 160}, true, 57, 56, 0.6F, 0.25F);
 
-    /** Width of a caster animation above the head (blocks) and its gap above the head (clear of the health bar). */
-    private static final float CASTER_WIDTH = 1.0F, CASTER_GAP = 0.65F;
-    /** A target animation is this wide compared with the entity's height (at least 1 block tall counted). */
-    private static final float TARGET_WIDTH_PER_HEIGHT = 1.3F;
-    /** On the struck player's own screen: share of the screen width. */
-    private static final float SCREEN_WIDTH_SHARE = 0.5F;
+    /** Gap between a caster animation and the head (clear of the health bar), in blocks. */
+    private static final float CASTER_GAP = 0.65F;
     private static final ResourceLocation LAYER_ID = OmoriSprites.rl("skill_animation");
+
+    /** One animation of a skill, starting {@code delayMs} after the cast. */
+    private record Part(Animation animation, long delayMs) {
+    }
 
     /** An animation playing on an entity (the caster or the target, depending on the animation). */
     private record Playing(Animation animation, int entityId, long start) {
@@ -113,10 +125,11 @@ public final class SkillAnimations {
 
     static {
         SkillAnimationPayload.clientHandler = payload -> {
-            Animation animation = animationOf(Skill.byId(payload.skillId()));
-            if (animation != null) {
-                int on = animation.onTarget ? payload.targetId() : payload.casterId();
-                ACTIVE.add(new Playing(animation, on, Util.getMillis()));
+            Skill skill = Skill.byId(payload.skillId());
+            long now = Util.getMillis();
+            for (Part part : skill == null ? List.<Part>of() : partsOf(skill)) {
+                int on = part.animation.onTarget ? payload.targetId() : payload.casterId();
+                ACTIVE.add(new Playing(part.animation, on, now + part.delayMs));
             }
         };
     }
@@ -124,14 +137,12 @@ public final class SkillAnimations {
     private SkillAnimations() {
     }
 
-    @Nullable
-    private static Animation animationOf(@Nullable Skill skill) {
-        if (skill == null) {
-            return null;
-        }
+    private static List<Part> partsOf(Skill skill) {
         return switch (skill) {
-            case SAD_POEM -> SAD_POEM;
-            case STAB -> STAB;
+            case SAD_POEM -> List.of(new Part(SAD_POEM, 0));
+            case STAB -> List.of(new Part(STAB, 0));
+            // The slash, then the bread appears as it ends (the bread GIF starts with an empty 80 ms frame).
+            case BREAD_SLICE -> List.of(new Part(SLASH, 0), new Part(BREAD, 240));
         };
     }
 
@@ -171,11 +182,11 @@ public final class SkillAnimations {
         if (animation.onTarget) {
             // The anchor (STAB: where the blade sinks in) on the middle of the hitbox, a bit towards the camera so the
             // body doesn't hide it.
-            width = Math.max(1, entity.getBbHeight()) * TARGET_WIDTH_PER_HEIGHT;
+            width = Math.max(1, entity.getBbHeight()) * animation.worldSize;
             anchorY = entity.getBbHeight() / 2;
             towardsCamera = entity.getBbWidth() * 0.7F;
         } else {
-            width = CASTER_WIDTH;
+            width = animation.worldSize;
             anchorY = entity.getBbHeight() + CASTER_GAP;
             towardsCamera = 0;
         }
@@ -222,7 +233,7 @@ public final class SkillAnimations {
             if (playing.entityId != mc.player.getId() || !playing.animation.onTarget || frame < 0) {
                 continue;
             }
-            int width = Math.round(graphics.guiWidth() * SCREEN_WIDTH_SHARE);
+            int width = Math.round(graphics.guiWidth() * playing.animation.screenShare);
             int height = Math.round(width * (float) playing.animation.frameH / playing.animation.frameW);
             // The anchor (where the blade sinks in) on the middle of the screen, where the crosshair is.
             float scale = (float) width / playing.animation.frameW;

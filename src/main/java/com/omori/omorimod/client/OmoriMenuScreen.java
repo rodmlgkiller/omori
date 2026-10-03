@@ -14,6 +14,10 @@ import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.EquipCharmPayload;
 import com.omori.omorimod.network.EquipSkillPayload;
+import com.omori.omorimod.network.UsePocketItemPayload;
+import com.omori.omorimod.pocket.PocketData;
+import com.omori.omorimod.pocket.PocketItem;
+import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillData;
 import com.omori.omorimod.skill.SkillUtil;
@@ -38,6 +42,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * OMORI's menu (TAG, EQUIP, POCKET, SKILLS, OPTIONS), laid out on OMORI's own 640x480 screen and scaled to the window
@@ -74,7 +79,7 @@ public class OmoriMenuScreen extends Screen {
         }
     }
 
-    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, SKILL_SLOTS, SKILL_LIST, OPTIONS }
+    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS }
 
     private enum Option {
         SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE;
@@ -123,6 +128,7 @@ public class OmoriMenuScreen extends Screen {
     private int listIndex;
     private int listScroll;
     private int pocketCategory;
+    private int pocketIndex;
     private int optionIndex;
 
     /** Screen placement: GUI units per OMORI pixel, and where OMORI's (0, 0) is. */
@@ -217,6 +223,13 @@ public class OmoriMenuScreen extends Screen {
             case POCKET_CATEGORIES -> {
                 if (dy != 0) {
                     pocketCategory = Math.floorMod(pocketCategory + dy, POCKET_CATEGORIES.length);
+                    cursorMoved();
+                }
+            }
+            case POCKET_ITEMS -> {
+                int next = pocketIndex + dx + dy * 2;
+                if (next >= 0 && next < pocketItems().size() && next != pocketIndex) {
+                    pocketIndex = next;
                     cursorMoved();
                 }
             }
@@ -315,7 +328,26 @@ public class OmoriMenuScreen extends Screen {
                 play(ModSounds.MENU_SELECT);
             }
             // Nothing to use yet.
-            case POCKET_CATEGORIES -> play(ModSounds.MENU_BUZZER);
+            case POCKET_CATEGORIES -> {
+                if (pocketItems().isEmpty()) {
+                    play(ModSounds.MENU_BUZZER);
+                    return;
+                }
+                focus = Focus.POCKET_ITEMS;
+                pocketIndex = 0;
+                play(ModSounds.MENU_SELECT);
+            }
+            case POCKET_ITEMS -> {
+                List<PocketItem> items = pocketItems();
+                // Snacks are eaten (5 s apart, like from the hand); nothing else can be used yet.
+                if (pocketIndex >= items.size() || items.get(pocketIndex).category() != PocketItem.Category.SNACKS
+                        || PocketUtil.onSnackCooldown(player())) {
+                    play(ModSounds.MENU_BUZZER);
+                    return;
+                }
+                PacketDistributor.sendToServer(new UsePocketItemPayload(items.get(pocketIndex).id()));
+                play(ModSounds.MENU_SELECT);
+            }
         }
     }
 
@@ -325,6 +357,7 @@ public class OmoriMenuScreen extends Screen {
             case TABS -> onClose();
             case EQUIP_LIST -> focus = Focus.EQUIP_SLOTS;
             case SKILL_LIST -> focus = Focus.SKILL_SLOTS;
+            case POCKET_ITEMS -> focus = Focus.POCKET_CATEGORIES;
             default -> focus = Focus.TABS;
         }
     }
@@ -392,6 +425,7 @@ public class OmoriMenuScreen extends Screen {
             case EQUIP_SLOTS -> equipSlot;
             case EQUIP_LIST -> listIndex;
             case POCKET_CATEGORIES -> pocketCategory;
+            case POCKET_ITEMS -> pocketIndex;
             case OPTIONS -> optionIndex;
             case SKILL_SLOTS -> skillSlot;
             case SKILL_LIST -> listIndex;
@@ -404,6 +438,7 @@ public class OmoriMenuScreen extends Screen {
             case EQUIP_SLOTS -> equipSlot = index;
             case EQUIP_LIST -> listIndex = index;
             case POCKET_CATEGORIES -> pocketCategory = index;
+            case POCKET_ITEMS -> pocketIndex = index;
             case OPTIONS -> optionIndex = index;
             case SKILL_SLOTS -> skillSlot = index;
             case SKILL_LIST -> listIndex = index;
@@ -647,22 +682,65 @@ public class OmoriMenuScreen extends Screen {
         }
     }
 
+    /**
+     * POCKET: categories, the items of the chosen one (two columns, with how many there are) and the description of
+     * the item the cursor is on. It holds OMORI's own items (put there from the hand), not the Minecraft inventory.
+     */
     private void drawPocket(GuiGraphics graphics) {
-        boolean inside = focus == Focus.POCKET_CATEGORIES;
+        boolean inCategories = focus == Focus.POCKET_CATEGORIES, inItems = focus == Focus.POCKET_ITEMS;
+        List<PocketItem> items = pocketItems();
+        if (inItems && items.isEmpty()) {
+            // The last one was just eaten.
+            focus = Focus.POCKET_CATEGORIES;
+            inItems = false;
+            inCategories = true;
+        }
+        pocketIndex = Math.min(pocketIndex, Math.max(0, items.size() - 1));
+
         box(graphics, 10, 67, 155, 100);
         for (int i = 0; i < POCKET_CATEGORIES.length; i++) {
             int y = 80 + i * 28;
             drawText(graphics, text(Component.translatable(KEY + "pocket." + POCKET_CATEGORIES[i])), 52, y,
-                    !inside || i == pocketCategory ? WHITE : GREY);
-            if (inside && i == pocketCategory) {
-                hand(graphics, 14, y + 1, true);
+                    !(inCategories || inItems) || i == pocketCategory ? WHITE : GREY);
+            if ((inCategories || inItems) && i == pocketCategory) {
+                hand(graphics, 14, y + 1, inCategories);
             }
             hits.add(new Hit(10, y - 6, 165, y + 22, Focus.POCKET_CATEGORIES, i));
         }
+
         box(graphics, 166, 67, 464, 278);
-        // POCKET holds OMORI's own items (none exist yet), not the Minecraft inventory.
-        drawText(graphics, text(Component.translatable(KEY + "pocket.empty")), 190, 82, GREY);
+        if (items.isEmpty()) {
+            drawText(graphics, text(Component.translatable(KEY + "pocket.empty")), 190, 82, GREY);
+        }
+        PocketData pocket = PocketUtil.get(player());
+        for (int i = 0; i < items.size(); i++) {
+            int x = 214 + (i % 2) * 208, y = 86 + (i / 2) * 30;
+            PocketItem item = items.get(i);
+            drawFitted(graphics, text(item.displayName().copy()), x, y, 130, WHITE, false);
+            drawRight(graphics, text(Component.literal("x" + pocket.count(item))), x + 175, y, WHITE);
+            if (inItems && i == pocketIndex) {
+                hand(graphics, x - HAND_W - 6, y + 1, true);
+            }
+            hits.add(new Hit(x - 40, y - 6, x + 180, y + 22, Focus.POCKET_ITEMS, i));
+        }
+
         box(graphics, 10, 347, 620, 128);
+        if (inItems) {
+            PocketItem item = items.get(pocketIndex);
+            drawText(graphics, text(item.displayName().copy()), 22, 357, WHITE, 1.25F);
+            drawFitted(graphics, text(item.description().copy()), 22, 387, 590, WHITE, false);
+            drawFitted(graphics, text(item.effect().copy()), 22, 410, 590, WHITE, false);
+            // Snacks wait 5 s between bites, from the hand or from here.
+            float cooldown = player().getCooldowns().getCooldownPercent(item.item(), 0);
+            if (cooldown > 0) {
+                String seconds = String.format(Locale.ROOT, "%.1f", cooldown * PocketUtil.SNACK_COOLDOWN_TICKS / 20F);
+                drawRight(graphics, text(Component.translatable(KEY + "skills.wait", seconds)), 612, 357, GREY);
+            }
+        }
+    }
+
+    private List<PocketItem> pocketItems() {
+        return PocketUtil.get(player()).items(PocketItem.Category.values()[pocketCategory]);
     }
 
     /** SKILLS: the 4 slots (2 x 2) under the description of the skill the cursor is on, and the learned skills to pick. */

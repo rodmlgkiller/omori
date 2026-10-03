@@ -109,5 +109,16 @@
   "death.attack.omori.skill.item": "%1$s was struck down by %2$s using %3$s",
   "message.omori.skill.busy": "Another skill is in use!",
   "message.omori.skill.cooldown": "That skill isn't ready yet!",
-  "menu.omori.skills.wait": "%s s"
+  "menu.omori.skills.wait": "%s s",
+  "item.omori.bread": "BREAD",
+  "pocket.omori.bread.description": "A slice of life.",
+  "pocket.omori.bread.effect": "Heals 60 HEART.",
+  "item.omori.snack.hint": "Use: eat it (OMORI). Sneak + use: put it in your POCKET.",
+  "skill.omori.bread_slice": "BREAD SLICE",
+  "skill.omori.bread_slice.description": "If this skill defeats a foe, gain BREAD.",
+  "message.omori.pocket.cooldown": "You can't eat again so soon!",
+  "message.omori.pocket.stored": "%s was put in your POCKET.",
+  "message.omori.pocket.got": "Got %s!",
+  "subtitles.omori.item.munch": "OMORI eats",
+  "subtitles.omori.item.get": "Item obtained"
 }

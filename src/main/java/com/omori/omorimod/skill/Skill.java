@@ -22,7 +22,9 @@ public enum Skill {
     // The book animation lasts 34 x 80 ms: the target turns sad when it ends, as in OMORI.
     SAD_POEM("sad_poem", 1, 5, true, 54, 54),
     // The knife animation lasts 1.28 s and strikes after 640 ms.
-    STAB("stab", 3, 13, false, 13, 26);
+    STAB("stab", 3, 13, false, 13, 26),
+    // The knife slash (320 ms), then the slice of bread (1.12 s): it hits as the bread appears.
+    BREAD_SLICE("bread_slice", 5, 10, false, 7, 29);
 
     /** After a skill is over, it can't be used again for 3 seconds. */
     public static final int COOLDOWN_TICKS = 60;
@@ -43,9 +45,9 @@ public enum Skill {
         this.durationTicks = durationTicks;
     }
 
-    /** Whether its animation and sound happen on the target (STAB) rather than on OMORI (SAD POEM). */
+    /** Whether its animation and sound happen on the target (STAB, BREAD SLICE) rather than on OMORI (SAD POEM). */
     public boolean playsOnTarget() {
-        return this == STAB;
+        return this != SAD_POEM;
     }
 
     public int durationTicks() {

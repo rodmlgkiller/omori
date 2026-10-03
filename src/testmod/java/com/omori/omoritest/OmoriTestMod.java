@@ -7,6 +7,9 @@ import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.SkillTargeting;
 import com.omori.omorimod.client.SkillWheelScreen;
 import com.omori.omorimod.network.EquipSkillPayload;
+import com.omori.omorimod.item.ModItems;
+import com.omori.omorimod.pocket.PocketItem;
+import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.emotion.Emotion;
@@ -480,6 +483,60 @@ public final class OmoriTestMod {
         serverCheck(20, "STAB while SAD ignores armor (loses more than 15)", player ->
                 100 - huskHealth(player, "stabbed") > 15 && JuiceUtil.get(player).current() == 27);
         commands(1, "emotion @s neutral", "kill @e[type=husk,distance=..40]");
+
+        section("bread");
+        // BREAD SLICE (level 5, 10 JUICE): a foe it defeats gives OMORI a BREAD.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 10", "emotion @s neutral", "juice @s set 53", "clear @s",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"crumb\"],Health:4f}");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(2, "bread_slice")));
+        serverCheck(5, "BREAD SLICE equipped in slot 3", player -> SkillUtil.get(player).skill(2) == Skill.BREAD_SLICE);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_3));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(4, () -> screenshot("omoritest_bread_slice_slash.png"));
+        step(6, () -> screenshot("omoritest_bread_slice_bread.png"));
+        serverCheck(10, "BREAD SLICE defeated the husk: one BREAD, 10 JUICE spent", player ->
+                huskHealth(player, "crumb") <= 0 && player.getInventory().countItem(ModItems.BREAD.get()) == 1
+                        && JuiceUtil.get(player).current() == 43);
+        // Eating it: 60 HEART back, then 5 s before any snack again.
+        commands(1, "effect give @s minecraft:instant_health 1 20 true");
+        commands(5, "damage @s 50 minecraft:out_of_world"); // up to 60 with the +-20% variance
+        step(1, () -> selectSlot(mc.player.getInventory().findSlotMatchingItem(new ItemStack(ModItems.BREAD.get()))));
+        recordHealth(3);
+        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(5, "BREAD heals 60 HEART (up to the max) and is gone", player ->
+                Math.abs(player.getHealth() - Math.min(player.getMaxHealth(), recordedHealth + 60)) < 0.01F
+                && player.getInventory().countItem(ModItems.BREAD.get()) == 0 && PocketUtil.onSnackCooldown(player));
+        // Another one right away: refused.
+        commands(1, "give @s omori:bread");
+        step(2, () -> selectSlot(mc.player.getInventory().findSlotMatchingItem(new ItemStack(ModItems.BREAD.get()))));
+        recordHealth(1);
+        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(5, "no snack during the 5 s cooldown", player -> player.getHealth() == recordedHealth
+                && player.getInventory().countItem(ModItems.BREAD.get()) == 1);
+        // Sneak + use: into the POCKET for good.
+        step(100, () -> mc.options.keyShift.setDown(true));
+        step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(3, () -> mc.options.keyShift.setDown(false));
+        serverCheck(2, "sneak + use: BREAD put in the POCKET", player -> PocketUtil.get(player).count(PocketItem.BREAD) == 1
+                && player.getInventory().countItem(ModItems.BREAD.get()) == 0);
+        // Eaten from the POCKET menu: SNACKS, BREAD, Z.
+        commands(1, "damage @s 30 minecraft:out_of_world");
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, OmoriMenuScreen::open);
+        step(2, () -> press(GLFW.GLFW_KEY_RIGHT)); // POCKET
+        step(2, () -> press(GLFW.GLFW_KEY_Z)); // SNACKS
+        step(2, () -> press(GLFW.GLFW_KEY_Z)); // BREAD
+        step(3, () -> screenshot("omoritest_pocket_bread.png"));
+        recordHealth(1);
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        serverCheck(5, "BREAD eaten from the POCKET: 60 HEART (or up to the max)", player ->
+                player.getHealth() - recordedHealth > 29 && PocketUtil.get(player).count(PocketItem.BREAD) == 0);
+        step(3, () -> screenshot("omoritest_pocket_empty.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

@@ -63,9 +63,12 @@ public final class OmoriCombat {
                 ? EmotionCombat.damageMultiplier(EmotionUtil.get(source), EmotionUtil.get(target)) : 1;
         boolean critical = false;
         if (attacker != null && attacker != target && event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
-            // Skills like STAB never miss and always deal a critical hit.
-            critical = true;
-            ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
+            // Skills never miss; some (STAB) are always critical, the others can be by LUCK like any hit.
+            critical = event.getSource().is(OmoriDamageTypes.ALWAYS_CRITICAL)
+                    || random.nextDouble() * 100 < OmoriStats.current(attacker).luck();
+            if (critical) {
+                ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
+            }
         } else if (attacker != null && attacker != target && target.invulnerableTime <= HURT_COOLDOWN_TICKS) {
             OmoriStats stats = OmoriStats.current(attacker);
             if (random.nextDouble() * 100 >= stats.hit()) {

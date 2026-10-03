@@ -109,5 +109,16 @@
   "death.attack.omori.skill.item": "%1$s cayó ante %2$s usando %3$s",
   "message.omori.skill.busy": "¡Ya hay otra habilidad en uso!",
   "message.omori.skill.cooldown": "¡Esa habilidad aún no está lista!",
-  "menu.omori.skills.wait": "%s s"
+  "menu.omori.skills.wait": "%s s",
+  "item.omori.bread": "BREAD",
+  "pocket.omori.bread.description": "Una rebanada de vida.",
+  "pocket.omori.bread.effect": "Cura 60 de HEART.",
+  "item.omori.snack.hint": "Usar: comerlo (OMORI). Agachado + usar: guardarlo en el POCKET.",
+  "skill.omori.bread_slice": "BREAD SLICE",
+  "skill.omori.bread_slice.description": "Si esta habilidad derrota a un enemigo, consigues BREAD.",
+  "message.omori.pocket.cooldown": "¡No puedes volver a comer tan pronto!",
+  "message.omori.pocket.stored": "%s se ha guardado en tu POCKET.",
+  "message.omori.pocket.got": "¡Has conseguido %s!",
+  "subtitles.omori.item.munch": "OMORI come",
+  "subtitles.omori.item.get": "Objeto obtenido"
 }
