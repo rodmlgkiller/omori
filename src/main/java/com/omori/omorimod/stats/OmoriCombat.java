@@ -155,14 +155,22 @@ public final class OmoriCombat {
         }
     }
 
-    /** Healing is shown in green over omori players, to everyone around (over the portrait for themselves). */
+    /**
+     * Healing is shown in green: over omori players to everyone around (over the portrait for themselves), and over
+     * any other entity to the omori players around.
+     */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onHeal(LivingHealEvent event) {
         LivingEntity entity = event.getEntity();
         float healed = Math.min(event.getAmount(), entity.getMaxHealth() - entity.getHealth());
-        if (!event.isCanceled() && healed > 0 && !entity.level().isClientSide() && omoriPlayer(entity) != null) {
+        if (event.isCanceled() || healed <= 0 || entity.level().isClientSide()) {
+            return;
+        }
+        if (omoriPlayer(entity) != null) {
             Popups.showAround(entity, Popup.HP_HEAL, Popup.displayAmount(healed));
             ModSounds.playAt(entity, ModSounds.HEAL_HEART); // omori never regenerates, so this is never spam
+        } else {
+            Popups.showToOmoriAround(entity, Popup.HP_HEAL, Popup.displayAmount(healed));
         }
     }
 
