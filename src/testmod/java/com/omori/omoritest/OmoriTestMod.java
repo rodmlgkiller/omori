@@ -91,9 +91,9 @@ public final class OmoriTestMod {
         serverCheck(5, "60 vanilla XP -> level 2: HEART 36, JUICE 25", player -> OmoriExp.getLevel(player) == 2
                 && player.getMaxHealth() == 36 && JuiceUtil.get(player).max() == 25);
         commands(1, "emotion @s neutral", "omoriexp @s set 999999");
-        serverCheck(5, "level 50: HEART 360, JUICE 250, DEF 77, knife attack speed 1.6 x2, move x1.1", player ->
+        serverCheck(5, "level 50: HEART 360, JUICE 250, DEF 77, knife attack speed 1.2 x2, move x1.1", player ->
                 OmoriExp.getTotal(player) == 469543 && player.getMaxHealth() == 360 && JuiceUtil.get(player).max() == 250
-                        && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 3.2)
+                        && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 2.4)
                         && near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11));
         // Omori-only armor: no cap on the value, and at most 95% reduction (DEF 77 vs a 10 hit: 0.4 to 0.6 taken).
         commands(1, "attribute @s minecraft:generic.armor base set 100");
@@ -106,22 +106,22 @@ public final class OmoriTestMod {
             return taken >= 0.4F - 1e-4F && taken <= 0.6F + 1e-4F;
         });
         commands(1, "omoriexp @s level 7", "omoriexp @s add 425");
-        serverCheck(5, "level 7: HEART 66, JUICE 41, DEF 11, knife 5 + ATK 1.3, attack speed 1.6 x1.15", player ->
+        serverCheck(5, "level 7: HEART 66, JUICE 41, DEF 11, knife 5 + ATK 1.3, attack speed 1.2 x1.15", player ->
                 OmoriExp.getLevel(player) == 7 && player.getMaxHealth() == 66 && JuiceUtil.get(player).max() == 41
                         && defense(player) == 11 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.3)
-                        && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.84));
+                        && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.38));
 
         // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15).
         commands(1, "emotion @s sad");
-        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.6 x1.12", player ->
-                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.792));
+        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.2 x1.12", player ->
+                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.344));
         commands(1, "emotion @s angry");
         serverCheck(5, "ANGRY: ATK x1.3 -> 5 + 1.69, DEF x0.5 = 5.5", player ->
                 near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.69) && near(defense(player), 5.5));
         commands(1, "emotion @s happy");
-        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.6 x1.1875, LUCK x2, HIT -10", player -> {
+        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.2 x1.1875, LUCK x2, HIT -10", player -> {
             OmoriStats stats = OmoriStats.current(player);
-            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.9) && near(stats.luck(), 10) && near(stats.hit(), 90);
+            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.425) && near(stats.luck(), 10) && near(stats.hit(), 90);
         });
         // MISERABLE: all HP damage goes to JUICE while there is some.
         commands(1, "emotion @s miserable", "juice @s set 41", "effect give @s minecraft:instant_health 1 20 true");
@@ -164,7 +164,11 @@ public final class OmoriTestMod {
                 "summon minecraft:husk 1000.9 -60 1002.5 {NoAI:1b,Invulnerable:1b}");
         step(1, () -> setGuiScale(3));
         step(40, () -> attackHusk(false)); // after InvulnerableSync told us which one is invulnerable
+        step(2, () -> screenshot("omoritest_slash_world.png")); // OMORI's slash over the husk (100 ms in)
         step(3, () -> attackHusk(true));
+        // Being struck by an omori player: the slash crosses the struck player's own screen.
+        step(10, () -> com.omori.omorimod.network.SlashPayload.clientHandler.accept(mc.player.getId()));
+        step(2, () -> screenshot("omoritest_slash_screen.png"));
         commands(1, "damage @s 4 minecraft:out_of_world", "juice @s add -5");
         step(8, () -> screenshot("omoritest_combat_hits.png"));
         serverCheck(1, "husk hurt, invulnerable husk not", player -> {

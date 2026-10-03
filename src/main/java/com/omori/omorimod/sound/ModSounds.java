@@ -1,0 +1,63 @@
+package com.omori.omorimod.sound;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.emotion.Emotion;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/**
+ * OMORI's own sound effects (assets/omori/sounds, see sounds.json). They are stereo like in the game, so Minecraft
+ * plays them without direction or distance fading, to the players in range.
+ */
+public final class ModSounds {
+
+    public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, OmoriMod.MOD_ID);
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> KNIFE_HIT = register("battle.knife_hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRITICAL_HIT = register("battle.critical_hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MISS = register("battle.miss");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HURT = register("battle.hurt");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HEAL_HEART = register("battle.heal_heart");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HEAL_JUICE = register("battle.heal_juice");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LEVEL_UP = register("battle.level_up");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_HAPPY = register("emotion.happy");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_HAPPY_2 = register("emotion.happy_2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_SAD = register("emotion.sad");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_SAD_2 = register("emotion.sad_2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_ANGRY = register("emotion.angry");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_ANGRY_2 = register("emotion.angry_2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_AFRAID = register("emotion.afraid");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_NEUTRAL = register("emotion.neutral");
+
+    private ModSounds() {
+    }
+
+    private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, name)));
+    }
+
+    /** The sound OMORI plays when someone starts feeling {@code emotion} (tiers 2 and 3 share the stronger one). */
+    public static Holder<SoundEvent> forEmotion(Emotion emotion) {
+        return switch (emotion) {
+            case NEUTRAL -> EMOTION_NEUTRAL;
+            case HAPPY -> EMOTION_HAPPY;
+            case ECSTATIC, MANIC -> EMOTION_HAPPY_2;
+            case SAD -> EMOTION_SAD;
+            case DEPRESSED, MISERABLE -> EMOTION_SAD_2;
+            case ANGRY -> EMOTION_ANGRY;
+            case ENRAGED, FURIOUS -> EMOTION_ANGRY_2;
+            case AFRAID, STRESSED_OUT -> EMOTION_AFRAID;
+        };
+    }
+
+    /** Server side: everyone near {@code entity} hears it. */
+    public static void playAt(Entity entity, Holder<SoundEvent> sound) {
+        entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), sound, SoundSource.PLAYERS, 1, 1);
+    }
+}

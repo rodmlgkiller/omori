@@ -7,7 +7,9 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.popup.Popup;
+import com.omori.omorimod.network.SlashPayload;
 import com.omori.omorimod.popup.Popups;
+import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +21,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * OMORI combat rules. Following OMORI's formula, damage = (damage x emotion x critical x variance) + critical bonus:
@@ -59,9 +62,13 @@ public final class OmoriCombat {
             if (random.nextDouble() * 100 >= stats.hit()) {
                 event.setCanceled(true);
                 Popups.show(attacker, target, Popup.MISS, 0);
+                ModSounds.playAt(target, ModSounds.MISS);
                 return;
             }
             critical = random.nextDouble() * 100 < stats.luck();
+            if (critical) {
+                ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
+            }
         }
         if (!omoriInvolved && emotion == 1) {
             return;
@@ -89,14 +96,20 @@ public final class OmoriCombat {
         JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - juicePaid));
     }
 
-    /** Hitting something that can't be hurt (invulnerable mob, creative player...) is a MISS too. */
+    /**
+     * Every knife swing at a living entity shows OMORI's slash on it (to everyone watching, and over the screen of a
+     * player that is hit). Hitting something that can't be hurt (invulnerable mob, creative player...) is a MISS.
+     */
     @SubscribeEvent
     public static void onAttack(AttackEntityEvent event) {
         ServerPlayer attacker = omoriPlayer(event.getEntity());
-        Entity target = event.getTarget();
-        if (attacker != null && target instanceof LivingEntity
-                && target.isInvulnerableTo(attacker.damageSources().playerAttack(attacker))) {
+        if (attacker == null || !(event.getTarget() instanceof LivingEntity target)) {
+            return;
+        }
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId()));
+        if (target.isInvulnerableTo(attacker.damageSources().playerAttack(attacker))) {
             Popups.show(attacker, target, Popup.MISS, 0);
+            ModSounds.playAt(target, ModSounds.MISS);
         }
     }
 
@@ -110,6 +123,9 @@ public final class OmoriCombat {
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
         if (attacker != null && attacker != event.getEntity()) {
             Popups.show(attacker, event.getEntity(), Popup.HP_DAMAGE, shown);
+            if (event.getSource().getDirectEntity() == attacker) {
+                ModSounds.playAt(event.getEntity(), ModSounds.KNIFE_HIT);
+            }
         }
         if (event.getEntity() instanceof ServerPlayer target) {
             Popups.show(target, target, Popup.HP_DAMAGE, shown);
@@ -123,6 +139,9 @@ public final class OmoriCombat {
         float healed = Math.min(event.getAmount(), entity.getMaxHealth() - entity.getHealth());
         if (!event.isCanceled() && healed > 0 && !entity.level().isClientSide()) {
             Popups.showToWatchers(entity, Popup.HP_HEAL, Popup.displayAmount(healed));
+            if (omoriPlayer(entity) != null) {
+                ModSounds.playAt(entity, ModSounds.HEAL_HEART); // omori never regenerates, so this is never spam
+            }
         }
     }
 

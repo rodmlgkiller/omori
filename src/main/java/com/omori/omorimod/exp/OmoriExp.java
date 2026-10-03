@@ -5,11 +5,10 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.SyncExpPayload;
+import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStatsApplier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -48,8 +47,7 @@ public final class OmoriExp {
         if (after > before) {
             player.sendSystemMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".exp.level_up",
                     player.getDisplayName(), after));
-            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.75F, 1.0F);
+            ModSounds.playAt(player, ModSounds.LEVEL_UP);
         }
         sync(player);
     }

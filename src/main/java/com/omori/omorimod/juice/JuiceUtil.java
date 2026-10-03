@@ -4,6 +4,7 @@ import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.network.SyncJuicePayload;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.popup.Popups;
+import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -30,6 +31,9 @@ public final class JuiceUtil {
         sync(player);
         if (popup && change != 0) {
             Popups.show(player, player, change < 0 ? Popup.JUICE_DAMAGE : Popup.JUICE_HEAL, Math.abs(change));
+            if (change > 0) {
+                ModSounds.playAt(player, ModSounds.HEAL_JUICE);
+            }
         }
     }
 

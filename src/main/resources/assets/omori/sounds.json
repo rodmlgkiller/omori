@@ -1,0 +1,17 @@
+{
+  "battle.knife_hit": {"subtitle": "subtitles.omori.battle.knife_hit", "sounds": ["omori:battle/knife_hit"]},
+  "battle.critical_hit": {"subtitle": "subtitles.omori.battle.critical_hit", "sounds": ["omori:battle/critical_hit"]},
+  "battle.miss": {"subtitle": "subtitles.omori.battle.miss", "sounds": ["omori:battle/miss"]},
+  "battle.hurt": {"subtitle": "subtitles.omori.battle.hurt", "sounds": ["omori:battle/hurt"]},
+  "battle.heal_heart": {"subtitle": "subtitles.omori.battle.heal_heart", "sounds": ["omori:battle/heal_heart"]},
+  "battle.heal_juice": {"subtitle": "subtitles.omori.battle.heal_juice", "sounds": ["omori:battle/heal_juice"]},
+  "battle.level_up": {"subtitle": "subtitles.omori.battle.level_up", "sounds": ["omori:battle/level_up"]},
+  "emotion.happy": {"subtitle": "subtitles.omori.emotion.happy", "sounds": ["omori:emotion/happy"]},
+  "emotion.happy_2": {"subtitle": "subtitles.omori.emotion.happy", "sounds": ["omori:emotion/happy_2"]},
+  "emotion.sad": {"subtitle": "subtitles.omori.emotion.sad", "sounds": ["omori:emotion/sad"]},
+  "emotion.sad_2": {"subtitle": "subtitles.omori.emotion.sad", "sounds": ["omori:emotion/sad_2"]},
+  "emotion.angry": {"subtitle": "subtitles.omori.emotion.angry", "sounds": ["omori:emotion/angry"]},
+  "emotion.angry_2": {"subtitle": "subtitles.omori.emotion.angry", "sounds": ["omori:emotion/angry_2"]},
+  "emotion.afraid": {"subtitle": "subtitles.omori.emotion.afraid", "sounds": ["omori:emotion/afraid"]},
+  "emotion.neutral": {"subtitle": "subtitles.omori.emotion.neutral", "sounds": ["omori:emotion/neutral"]}
+}

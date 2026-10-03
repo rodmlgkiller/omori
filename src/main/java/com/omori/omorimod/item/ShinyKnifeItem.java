@@ -14,20 +14,20 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.Unbreakable;
 
 /**
- * OMORI's SHINY KNIFE: 5 attack damage (like vanilla, the tooltip counts the 1 of the bare hand), sword attack speed,
+ * OMORI's SHINY KNIFE: 5 attack damage (like vanilla, the tooltip counts the 1 of the bare hand), 1.2 attack speed,
  * unbreakable. Omori players always have it in the first hotbar slot (see KnifeRules); it can never be dropped.
  */
 public class ShinyKnifeItem extends SwordItem {
 
     /** Added to the player's 1 base attack damage: 5 in total. */
     public static final double ATTACK_DAMAGE_BONUS = 4;
-    /** Vanilla sword speed: 4 - 2.4 = 1.6 attacks per second (before OMORI's SPEED). */
-    public static final double ATTACK_SPEED_BONUS = -2.4;
+    /** 4 - 2.8 = 1.2 attacks per second (before OMORI's SPEED). */
+    public static final double ATTACK_SPEED_BONUS = -2.8;
 
     public ShinyKnifeItem() {
         super(Tiers.IRON, new Item.Properties()
                 .stacksTo(1)
-                .rarity(Rarity.RARE)
+                .rarity(Rarity.COMMON) // white name
                 .fireResistant()
                 .component(DataComponents.UNBREAKABLE, new Unbreakable(false))
                 .attributes(ItemAttributeModifiers.builder()
