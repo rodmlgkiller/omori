@@ -115,18 +115,18 @@ public final class OmoriTestMod {
 
         // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15).
         commands(1, "emotion @s sad");
-        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.2 x1.12", player ->
-                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.344));
+        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.2 x1.12 x0.8", player ->
+                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.0752));
         commands(1, "emotion @s angry");
         serverCheck(5, "ANGRY: ATK x1.3 -> 5 + 1.69, DEF x0.5 = 5.5", player ->
                 near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.69) && near(defense(player), 5.5));
         commands(1, "emotion @s happy");
-        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.2 x1.1875, LUCK x2, HIT -10", player -> {
+        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.2 x1.1875 x1.25, LUCK x2, HIT -10", player -> {
             OmoriStats stats = OmoriStats.current(player);
-            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.425) && near(stats.luck(), 10) && near(stats.hit(), 90);
+            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.78125) && near(stats.luck(), 10) && near(stats.hit(), 90);
         });
         step(5, () -> check("the client gets HAPPY's attack speed too (attack cooldown)",
-                near(mc.player.getAttributeValue(Attributes.ATTACK_SPEED), 1.425)));
+                near(mc.player.getAttributeValue(Attributes.ATTACK_SPEED), 1.78125)));
         // MISERABLE: all HP damage goes to JUICE while there is some.
         commands(1, "emotion @s miserable", "juice @s set 41", "effect give @s minecraft:instant_health 1 20 true");
         recordHealth(10);
