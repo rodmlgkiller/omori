@@ -461,8 +461,9 @@ public final class OmoriTestMod {
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
         step(1, () -> press(GLFW.GLFW_KEY_2));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
-        step(13, () -> screenshot("omoritest_stab.png")); // the knife strikes 640 ms in
-        serverCheck(10, "STAB, not sad: ATTACK x1.5, critical, against 30 armor (loses less than 8)", player -> {
+        step(9, () -> screenshot("omoritest_stab.png")); // the knife is coming
+        step(8, () -> screenshot("omoritest_stab_impact.png")); // it strikes 640 ms in: the tip in the middle of the husk
+        serverCheck(6, "STAB, not sad: ATTACK x1.5, critical, against 30 armor (loses less than 8)", player -> {
             float lost = 100 - huskHealth(player, "stabbed");
             return lost > 0 && lost < 8 && JuiceUtil.get(player).current() == 40;
         });

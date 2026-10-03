@@ -43,8 +43,13 @@ import java.util.List;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class SkillAnimations {
 
-    /** A vertical strip of equal-sized frames, each with its own duration (like the GIFs they come from). */
-    private record Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget) {
+    /**
+     * A vertical strip of equal-sized frames, each with its own duration (like the GIFs they come from).
+     * ({@code anchorX}, {@code anchorY}) is the frame pixel placed on the anchor point: the middle of the target's
+     * hitbox (or of the struck player's screen), or the point above the caster's head.
+     */
+    private record Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget,
+                             int anchorX, int anchorY) {
 
         int frames() {
             return frameMs.length;
@@ -78,17 +83,21 @@ public final class SkillAnimations {
 
     /** SAD POEM: OMORI's book (omori.fandom.com, Sad_Poem_(Omori).gif) cropped to the book, 34 frames of 80 ms. */
     private static final Animation SAD_POEM = new Animation(OmoriSprites.rl("textures/effect/sad_poem.png"),
-            100, 54, repeat(80, 34), false);
-    /** STAB: OMORI's knife thrust (Stab_(Omori).gif) cropped to the knife; it strikes on the 5th frame. */
+            100, 54, repeat(80, 34), false, 50, 54);
+    /**
+     * STAB: OMORI's knife thrust (Stab_(Omori).gif) cropped to the knife; it strikes on the 5th frame. Anchored on
+     * where the blade sinks in (the middle of the end of the visible blade in the impact frames), so it stabs the middle
+     * of the target.
+     */
     private static final Animation STAB = new Animation(OmoriSprites.rl("textures/effect/stab.png"),
-            257, 96, new long[]{400, 80, 80, 80, 400, 80, 160}, true);
+            257, 96, new long[]{400, 80, 80, 80, 400, 80, 160}, true, 237, 71);
 
     /** Width of a caster animation above the head (blocks) and its gap above the head (clear of the health bar). */
     private static final float CASTER_WIDTH = 1.0F, CASTER_GAP = 0.65F;
     /** A target animation is this wide compared with the entity's height (at least 1 block tall counted). */
     private static final float TARGET_WIDTH_PER_HEIGHT = 1.3F;
     /** On the struck player's own screen: share of the screen width. */
-    private static final float SCREEN_WIDTH_SHARE = 0.7F;
+    private static final float SCREEN_WIDTH_SHARE = 0.5F;
     private static final ResourceLocation LAYER_ID = OmoriSprites.rl("skill_animation");
 
     /** An animation playing on an entity (the caster or the target, depending on the animation). */
@@ -158,37 +167,41 @@ public final class SkillAnimations {
     }
 
     private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, Animation animation, int frame) {
-        float width, bottom, towardsCamera;
+        float width, anchorY, towardsCamera;
         if (animation.onTarget) {
-            // Across the body, a bit in front of it.
+            // The anchor (STAB: where the blade sinks in) on the middle of the hitbox, a bit towards the camera so the
+            // body doesn't hide it.
             width = Math.max(1, entity.getBbHeight()) * TARGET_WIDTH_PER_HEIGHT;
-            float height = width * animation.frameH / animation.frameW;
-            bottom = entity.getBbHeight() * 0.55F - height / 2;
+            anchorY = entity.getBbHeight() / 2;
             towardsCamera = entity.getBbWidth() * 0.7F;
         } else {
             width = CASTER_WIDTH;
-            bottom = entity.getBbHeight() + CASTER_GAP;
+            anchorY = entity.getBbHeight() + CASTER_GAP;
             towardsCamera = 0;
         }
-        float height = width * animation.frameH / animation.frameW;
+        float scale = width / animation.frameW;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(0, bottom, 0);
-        // Upright: turns around the vertical axis only, towards the camera.
+        Vec3 anchor = new Vec3(0, anchorY, 0);
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
-                .subtract(entity.getPosition(event.getPartialTick()));
+                .subtract(entity.getPosition(event.getPartialTick()).add(anchor));
+        // Moved towards the camera along the line of sight, so on screen the anchor stays exactly on its point.
+        Vec3 placed = anchor.add(toCamera.normalize().scale(towardsCamera));
+        pose.translate(placed.x, placed.y, placed.z);
+        // Upright: turns around the vertical axis only, towards the camera.
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
-        pose.translate(0, 0, towardsCamera);
         Matrix4f matrix = pose.last().pose();
         VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(animation.texture));
-        float x0 = -width / 2, x1 = width / 2;
+        // Frame pixels: x right, y down from the anchor pixel.
+        float x0 = -animation.anchorX * scale, x1 = (animation.frameW - animation.anchorX) * scale;
+        float top = animation.anchorY * scale, bottom = -(animation.frameH - animation.anchorY) * scale;
         float v0 = (float) frame / animation.frames(), v1 = (float) (frame + 1) / animation.frames();
         int light = SpriteSink.FULL_BRIGHT;
         // Texture row 0 is the top of the frame.
-        consumer.addVertex(matrix, x0, height, 0).setColor(0xFFFFFFFF).setUv(0, v0).setLight(light);
-        consumer.addVertex(matrix, x0, 0, 0).setColor(0xFFFFFFFF).setUv(0, v1).setLight(light);
-        consumer.addVertex(matrix, x1, 0, 0).setColor(0xFFFFFFFF).setUv(1, v1).setLight(light);
-        consumer.addVertex(matrix, x1, height, 0).setColor(0xFFFFFFFF).setUv(1, v0).setLight(light);
+        consumer.addVertex(matrix, x0, top, 0).setColor(0xFFFFFFFF).setUv(0, v0).setLight(light);
+        consumer.addVertex(matrix, x0, bottom, 0).setColor(0xFFFFFFFF).setUv(0, v1).setLight(light);
+        consumer.addVertex(matrix, x1, bottom, 0).setColor(0xFFFFFFFF).setUv(1, v1).setLight(light);
+        consumer.addVertex(matrix, x1, top, 0).setColor(0xFFFFFFFF).setUv(1, v0).setLight(light);
         pose.popPose();
     }
 
@@ -211,8 +224,10 @@ public final class SkillAnimations {
             }
             int width = Math.round(graphics.guiWidth() * SCREEN_WIDTH_SHARE);
             int height = Math.round(width * (float) playing.animation.frameH / playing.animation.frameW);
-            blitFrame(graphics, playing.animation, frame, (graphics.guiWidth() - width) / 2,
-                    (graphics.guiHeight() - height) / 2, width, height);
+            // The anchor (where the blade sinks in) on the middle of the screen, where the crosshair is.
+            float scale = (float) width / playing.animation.frameW;
+            blitFrame(graphics, playing.animation, frame, graphics.guiWidth() / 2 - Math.round(playing.animation.anchorX * scale),
+                    graphics.guiHeight() / 2 - Math.round(playing.animation.anchorY * scale), width, height);
         }
     }
 
