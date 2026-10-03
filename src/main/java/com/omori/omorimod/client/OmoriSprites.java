@@ -77,7 +77,7 @@ final class OmoriSprites {
     static void drawValue(GuiGraphics graphics, Bar bar, int x, int y, int current, int max) {
         Font font = Minecraft.getInstance().font;
         FormattedCharSequence text = Component.literal(current + "/" + max)
-                .withStyle(style -> style.withFont(OmoriFont.ID)).getVisualOrderText();
+                .withStyle(style -> style.withFont(OmoriFont.BARS_ID)).getVisualOrderText();
         float textX = x + SLOT_W - TEXT_RIGHT_PADDING - font.width(text);
         font.drawInBatch8xOutline(text, textX, y + TEXT_Y, 0xFFFFFFFF, bar.textOutline,
                 graphics.pose().last().pose(), graphics.bufferSource(), FULL_BRIGHT);
