@@ -2,7 +2,7 @@
   "providers": [
     {
       "type": "ttf",
-      "file": "omori:omori_game.ttf",
+      "file": "omori:omori_game_bars.ttf",
       "size": 16,
       "oversample": 1,
       "shift": [0, 0]

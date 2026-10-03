@@ -6,6 +6,7 @@
   "client": [
     "client.FontMixin",
     "client.NativeImageMixin",
+    "client.TrueTypeGlyphProviderDefinitionMixin",
     "client.TrueTypeGlyphProviderMixin"
   ],
   "injectors": {
