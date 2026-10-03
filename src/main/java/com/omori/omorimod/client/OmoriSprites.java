@@ -1,6 +1,5 @@
 package com.omori.omorimod.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.omori.omorimod.OmoriMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -28,10 +27,6 @@ final class OmoriSprites {
     /** Gap between the end of the numbers and the right end of the slot, as in OMORI. */
     private static final int TEXT_RIGHT_PADDING = 5;
     private static final int FULL_BRIGHT = 0xF000F0;
-    /** Text baseline inside a line (Minecraft puts it 7 units below the top). */
-    private static final float BASELINE = 7;
-    /** omori_game.ttf: "/" is 55 units tall against 43 for the digits. */
-    private static final float SLASH_SCALE = 43f / 55;
 
     enum Bar {
         // Outline = the fill's average colour at half brightness: what OMORI's 50% black text outline looks like on it.
@@ -81,34 +76,12 @@ final class OmoriSprites {
     /** "current/max" like OMORI draws it: white, OMORI font, dark 1-pixel outline, right-aligned in the slot at (x, y). */
     static void drawValue(GuiGraphics graphics, Bar bar, int x, int y, int current, int max) {
         Font font = Minecraft.getInstance().font;
-        FormattedCharSequence currentText = omoriText(String.valueOf(current));
-        FormattedCharSequence slash = omoriText("/");
-        FormattedCharSequence maxText = omoriText(String.valueOf(max));
-
-        float textY = y + TEXT_Y;
-        float maxX = x + SLOT_W - TEXT_RIGHT_PADDING - font.width(maxText);
-        float slashX = maxX - font.width(slash) * SLASH_SCALE;
-        float currentX = slashX - font.width(currentText);
-        drawOutlined(graphics, font, currentText, currentX, textY, bar);
-        drawOutlined(graphics, font, maxText, maxX, textY, bar);
-
-        // The font's "/" sticks out above the digits; OMORI's is as tall as them, so shrink it around the baseline.
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(slashX, textY + BASELINE, 0);
-        pose.scale(SLASH_SCALE, SLASH_SCALE, 1);
-        drawOutlined(graphics, font, slash, 0, -BASELINE, bar);
-        pose.popPose();
-        graphics.flush();
-    }
-
-    private static FormattedCharSequence omoriText(String text) {
-        return Component.literal(text).withStyle(style -> style.withFont(OmoriFont.ID)).getVisualOrderText();
-    }
-
-    private static void drawOutlined(GuiGraphics graphics, Font font, FormattedCharSequence text, float x, float y, Bar bar) {
-        font.drawInBatch8xOutline(text, x, y, 0xFFFFFFFF, bar.textOutline,
+        FormattedCharSequence text = Component.literal(current + "/" + max)
+                .withStyle(style -> style.withFont(OmoriFont.ID)).getVisualOrderText();
+        float textX = x + SLOT_W - TEXT_RIGHT_PADDING - font.width(text);
+        font.drawInBatch8xOutline(text, textX, y + TEXT_Y, 0xFFFFFFFF, bar.textOutline,
                 graphics.pose().last().pose(), graphics.bufferSource(), FULL_BRIGHT);
+        graphics.flush();
     }
 
     /** Slot + fill + value. */

@@ -4,7 +4,7 @@
       "type": "ttf",
       "file": "omori:omori_game.ttf",
       "size": 16,
-      "oversample": 2,
+      "oversample": 1,
       "shift": [0, 0]
     },
     {
