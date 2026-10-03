@@ -5,6 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.SyncExpPayload;
+import com.omori.omorimod.stats.OmoriStatsApplier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -41,6 +42,9 @@ public final class OmoriExp {
         int before = getLevel(player);
         player.setData(ModAttachments.OMORI_EXP, Math.clamp(total, 0, OmoriLevels.maxTotal()));
         int after = getLevel(player);
+        if (after != before) {
+            OmoriStatsApplier.apply(player, false);
+        }
         if (after > before) {
             player.sendSystemMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".exp.level_up",
                     player.getDisplayName(), after));

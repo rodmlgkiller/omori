@@ -41,9 +41,7 @@ public final class OmoriStatusBars {
     private static final Set<ResourceLocation> REPLACED_LAYERS = Set.of(VanillaGuiLayers.PLAYER_HEALTH,
             VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL);
 
-    /** Icon, 2-pixel gap, slot. */
-    private static final int ICON_SPACE = 16;
-    private static final int BAR_W = ICON_SPACE + OmoriSprites.SLOT_W, BAR_H = OmoriSprites.SLOT_H;
+    private static final int BAR_W = OmoriSprites.BAR_W, BAR_H = OmoriSprites.SLOT_H;
     /** Half the hotbar width: hearts start at center - 91, hunger ends at center + 91. */
     private static final int HOTBAR_HALF_W = 91;
     /** Vanilla status rows are 9 tall; our bar's bottom lines up with theirs. */
@@ -146,8 +144,7 @@ public final class OmoriStatusBars {
         pose.scale((float) scale, (float) scale, 1);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        OmoriSprites.drawIcon(graphics, bar, 0, 0);
-        OmoriSprites.drawBar(graphics, bar, ICON_SPACE, 0, ratio, current, max, true);
+        OmoriSprites.drawFullBar(SpriteSink.gui(graphics), bar, 0, 0, ratio, current, max);
         RenderSystem.disableBlend();
         pose.popPose();
 

@@ -61,6 +61,9 @@ public final class EmotionPortraitLayer {
     private static final long FACE_FRAME_MS = 200;
     private static final Face HURT_FACE = new Face(1, 0);
 
+    /** Space between the top of the frame and the player's own damage props. */
+    private static final int POPUP_GAP = 2;
+
     /** Gap to the screen edges, in screen pixels. */
     private static final int MARGIN_PX = 4;
     /** The portrait never takes more than this share of the window height. */
@@ -114,11 +117,15 @@ public final class EmotionPortraitLayer {
                 LABEL_BOX_X + (LABEL_BOX_W - sprites.labelW()) / 2, LABEL_BOX_Y + (LABEL_BOX_H - sprites.labelH()) / 2,
                 sprites.labelU(), sprites.labelV(), sprites.labelW(), sprites.labelH(), EMOTIONS_W, EMOTIONS_H);
 
-        OmoriSprites.drawBar(graphics, OmoriSprites.Bar.HEART, SLOT_X, HEART_SLOT_Y,
+        SpriteSink sink = SpriteSink.gui(graphics);
+        OmoriSprites.drawBar(sink, OmoriSprites.Bar.HEART, SLOT_X, HEART_SLOT_Y,
                 player.getHealth() / player.getMaxHealth(), Mth.ceil(player.getHealth()), Mth.ceil(player.getMaxHealth()), false);
         Juice juice = JuiceUtil.get(player);
-        OmoriSprites.drawBar(graphics, OmoriSprites.Bar.JUICE, SLOT_X, JUICE_SLOT_Y,
+        OmoriSprites.drawBar(sink, OmoriSprites.Bar.JUICE, SLOT_X, JUICE_SLOT_Y,
                 juice.ratio(), juice.current(), juice.max(), false);
+
+        // Damage / heal / juice props on the player itself pop up above the frame.
+        DamagePopups.drawOwn(sink, FRAME_W / 2, -POPUP_GAP);
 
         RenderSystem.disableBlend();
         pose.popPose();

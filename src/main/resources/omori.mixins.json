@@ -3,6 +3,9 @@
   "minVersion": "0.8",
   "package": "com.omori.omorimod.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "RangedAttributeAccessor"
+  ],
   "client": [
     "client.FontMixin",
     "client.NativeImageMixin",

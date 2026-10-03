@@ -1,0 +1,90 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.network.InvulnerablePayload;
+import com.omori.omorimod.stats.InvulnerableSync;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityAttachment;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
+
+/**
+ * What an omori player sees over other living entities, as a camera-facing billboard just above the head (below
+ * the name tag): an OMORI heart bar with the entity's health, and the damage props of the entity.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class EntityOverlays {
+
+    /** World size of one sprite pixel: the 100-pixel bar is one block wide. */
+    private static final float BLOCKS_PER_PIXEL = 0.01F;
+    /** Gap between the name tag point (top of the head) and the bottom of the bar, in blocks. */
+    private static final double LIFT = 0.3;
+    /** Extra lift when the entity shows its name, so the bar sits above the name tag. */
+    private static final double NAME_TAG_LIFT = 0.3;
+    /** Space between the bar and the props above it, in sprite pixels. */
+    private static final int POPUP_GAP = 4;
+
+    private EntityOverlays() {
+    }
+
+    @SubscribeEvent
+    public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer me = mc.player;
+        LivingEntity entity = event.getEntity();
+        if (me == null || entity == me || !ClassUtil.hasClass(me, OmoriClassRules.OMORI)) {
+            return;
+        }
+        boolean bar = showsHealthBar(entity, me);
+        boolean popups = DamagePopups.hasPopups(entity.getId());
+        if (!bar && !popups) {
+            return;
+        }
+
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(event.getPartialTick()));
+        boolean showsName = entity instanceof Player || entity.shouldShowName();
+        pose.translate(0, (nameTag != null ? nameTag.y : entity.getBbHeight()) + LIFT + (showsName ? NAME_TAG_LIFT : 0), 0);
+        pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+        // Like name tags: y down, so sprite rows draw top to bottom. (0, 0) is the bottom centre of the bar.
+        pose.scale(BLOCKS_PER_PIXEL, -BLOCKS_PER_PIXEL, BLOCKS_PER_PIXEL);
+        SpriteSink sink = SpriteSink.world(pose.last().pose(), event.getMultiBufferSource());
+
+        int popupBottom = 0;
+        if (bar) {
+            OmoriSprites.drawFullBar(sink, OmoriSprites.Bar.HEART, -OmoriSprites.BAR_W / 2, -OmoriSprites.SLOT_H,
+                    entity.getHealth() / entity.getMaxHealth(), Mth.ceil(entity.getHealth()), Mth.ceil(entity.getMaxHealth()));
+            popupBottom = -OmoriSprites.SLOT_H - POPUP_GAP;
+        }
+        DamagePopups.drawOn(sink, entity.getId(), 0, popupBottom);
+        pose.popPose();
+    }
+
+    /** Living, visible to us, close enough and able to take damage. */
+    private static boolean showsHealthBar(LivingEntity entity, LocalPlayer me) {
+        return entity.isAlive()
+                && !entity.isInvisibleTo(me)
+                && !(entity instanceof ArmorStand)
+                && entity.distanceToSqr(me) < InvulnerableSync.RANGE * InvulnerableSync.RANGE
+                && !isInvulnerable(entity);
+    }
+
+    private static boolean isInvulnerable(LivingEntity entity) {
+        if (entity instanceof Player player && (player.isCreative() || player.isSpectator())) {
+            return true;
+        }
+        return InvulnerablePayload.CLIENT_INVULNERABLE.contains(entity.getId());
+    }
+}

@@ -3,6 +3,7 @@ package com.omori.omorimod.classes;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.stats.OmoriStatsApplier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -55,5 +56,7 @@ public final class OmoriClassRules {
             player.getFoodData().setFoodLevel(20);
             player.getFoodData().setSaturation(5);
         }
+        // Becoming omori starts with full HEART / JUICE; leaving it removes the stat modifiers.
+        OmoriStatsApplier.apply(player, isOmori && !wasOmori);
     }
 }

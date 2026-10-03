@@ -9,6 +9,7 @@ import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SyncClassPayload;
 import com.omori.omorimod.network.SyncEmotionPayload;
+import com.omori.omorimod.stats.OmoriStatsApplier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -25,6 +26,8 @@ public final class SyncEvents {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            // Re-reads the stats table, which may have changed while the player was away.
+            OmoriStatsApplier.apply(player, false);
             syncPlayer(player);
         }
     }
@@ -37,6 +40,8 @@ public final class SyncEvents {
                 // Like health, juice comes back full after dying (its maximum was kept by copyOnDeath).
                 player.setData(ModAttachments.JUICE, JuiceUtil.get(player).refilled());
             }
+            // The new player entity needs the stat modifiers; after dying it also starts with full HEART.
+            OmoriStatsApplier.apply(player, event.isWasDeath());
             syncPlayer(player);
         }
     }

@@ -1,15 +1,15 @@
 package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.popup.Popup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 
-/** Shared OMORI UI sprites (all from combat.png) and helpers, drawn in sprite pixels. */
+/** Shared OMORI UI sprites (all from combat.png) and helpers, drawn in sprite pixels through a {@link SpriteSink}. */
 final class OmoriSprites {
 
     static final ResourceLocation COMBAT = rl("textures/combat.png");
@@ -22,11 +22,20 @@ final class OmoriSprites {
     static final int FILL_X = 1, FILL_Y = 1;
     private static final int FILL_U = 50, FILL_W = 81, FILL_H = 12;
     private static final int ICON_U = 30, ICON_W = 14;
+    /** Icon, 2-pixel gap, slot: a full bar is this wide. */
+    static final int ICON_SPACE = 16;
+    static final int BAR_W = ICON_SPACE + SLOT_W;
     /** Text row inside the slot, so the 8-pixel digits sit in the middle of the fill. */
     private static final int TEXT_Y = 3;
     /** Gap between the end of the numbers and the right end of the slot, as in OMORI. */
     private static final int TEXT_RIGHT_PADDING = 5;
-    private static final int FULL_BRIGHT = 0xF000F0;
+
+    // Damage props: 4 rows of digits 0-9 (red, green, purple, orange; same order as Popup) and the MISS... text.
+    private static final int[] DIGIT_U = {978, 1012, 1042, 1073, 1104, 1137, 1169, 1202, 1232, 1265};
+    private static final int[] DIGIT_W = {25, 20, 24, 27, 28, 28, 26, 26, 28, 27};
+    private static final int[] DIGIT_ROW_V = {1157, 1205, 1247, 1295};
+    static final int DIGIT_H = 38;
+    private static final int MISS_U = 974, MISS_V = 1346, MISS_W = 62, MISS_H = 19;
 
     enum Bar {
         // Outline = the fill's average colour at half brightness: what OMORI's 50% black text outline looks like on it.
@@ -54,42 +63,65 @@ final class OmoriSprites {
     }
 
     /** Heart / drop icon, vertically centered in a {@link #SLOT_H}-tall row starting at y. */
-    static void drawIcon(GuiGraphics graphics, Bar bar, int x, int y) {
-        graphics.blit(COMBAT, x, y + (SLOT_H - bar.iconH) / 2, ICON_U, bar.iconV, ICON_W, bar.iconH, COMBAT_W, COMBAT_H);
+    static void drawIcon(SpriteSink sink, Bar bar, int x, int y) {
+        sink.sprite(x, y + (SLOT_H - bar.iconH) / 2, ICON_U, bar.iconV, ICON_W, bar.iconH);
     }
 
-    static void drawSlot(GuiGraphics graphics, int x, int y) {
+    static void drawSlot(SpriteSink sink, int x, int y) {
         for (int row = 0; row < SLOT_H; row++) {
             int inset = SLOT_ROW_INSET[row];
-            graphics.fill(x + inset, y + row, x + SLOT_W - inset, y + row + 1, 0xFF000000);
+            sink.fill(x + inset, y + row, x + SLOT_W - inset, y + row + 1, 0xFF000000);
         }
     }
 
     /** Fill of a slot at (x, y), shrinking from the right like in OMORI. */
-    static void drawFill(GuiGraphics graphics, Bar bar, int x, int y, float ratio) {
+    static void drawFill(SpriteSink sink, Bar bar, int x, int y, float ratio) {
         int width = Math.round(FILL_W * Mth.clamp(ratio, 0, 1));
         if (width > 0) {
-            graphics.blit(COMBAT, x + FILL_X, y + FILL_Y, FILL_U, bar.fillV, width, FILL_H, COMBAT_W, COMBAT_H);
+            sink.sprite(x + FILL_X, y + FILL_Y, FILL_U, bar.fillV, width, FILL_H);
         }
     }
 
     /** "current/max" like OMORI draws it: white, OMORI font, dark 1-pixel outline, right-aligned in the slot at (x, y). */
-    static void drawValue(GuiGraphics graphics, Bar bar, int x, int y, int current, int max) {
+    static void drawValue(SpriteSink sink, Bar bar, int x, int y, int current, int max) {
         Font font = Minecraft.getInstance().font;
         FormattedCharSequence text = Component.literal(current + "/" + max)
                 .withStyle(style -> style.withFont(OmoriFont.BARS_ID)).getVisualOrderText();
-        float textX = x + SLOT_W - TEXT_RIGHT_PADDING - font.width(text);
-        font.drawInBatch8xOutline(text, textX, y + TEXT_Y, 0xFFFFFFFF, bar.textOutline,
-                graphics.pose().last().pose(), graphics.bufferSource(), FULL_BRIGHT);
-        graphics.flush();
+        sink.outlinedText(text, x + SLOT_W - TEXT_RIGHT_PADDING - font.width(text), y + TEXT_Y, 0xFFFFFFFF, bar.textOutline);
     }
 
     /** Slot + fill + value. */
-    static void drawBar(GuiGraphics graphics, Bar bar, int x, int y, float ratio, int current, int max, boolean drawSlot) {
+    static void drawBar(SpriteSink sink, Bar bar, int x, int y, float ratio, int current, int max, boolean drawSlot) {
         if (drawSlot) {
-            drawSlot(graphics, x, y);
+            drawSlot(sink, x, y);
         }
-        drawFill(graphics, bar, x, y, ratio);
-        drawValue(graphics, bar, x, y, current, max);
+        drawFill(sink, bar, x, y, ratio);
+        drawValue(sink, bar, x, y, current, max);
+    }
+
+    /** Icon + slot + fill + value, {@link #BAR_W} x {@link #SLOT_H}. */
+    static void drawFullBar(SpriteSink sink, Bar bar, int x, int y, float ratio, int current, int max) {
+        drawIcon(sink, bar, x, y);
+        drawBar(sink, bar, x + ICON_SPACE, y, ratio, current, max, true);
+    }
+
+    /** A damage prop (number in its colour, or MISS...), horizontally centered on centerX, bottom edge at bottomY. */
+    static void drawPopup(SpriteSink sink, Popup popup, int amount, int centerX, int bottomY) {
+        if (popup == Popup.MISS) {
+            sink.sprite(centerX - MISS_W / 2, bottomY - MISS_H, MISS_U, MISS_V, MISS_W, MISS_H);
+            return;
+        }
+        String digits = String.valueOf(Math.max(0, amount));
+        int width = 0;
+        for (char c : digits.toCharArray()) {
+            width += DIGIT_W[c - '0'];
+        }
+        int x = centerX - width / 2;
+        int v = DIGIT_ROW_V[popup.ordinal()];
+        for (char c : digits.toCharArray()) {
+            int digit = c - '0';
+            sink.sprite(x, bottomY - DIGIT_H, DIGIT_U[digit], v, DIGIT_W[digit], DIGIT_H);
+            x += DIGIT_W[digit];
+        }
     }
 }
