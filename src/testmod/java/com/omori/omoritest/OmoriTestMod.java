@@ -101,8 +101,8 @@ public final class OmoriTestMod {
                 player -> com.omori.omorimod.stats.OmoriCombat.postAttackInvulnerability(player) == 16);
         step(1, () -> check("the client moves at level 50's speed too", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11)));
         commands(1, "emotion @s ecstatic");
-        serverCheck(5, "ECSTATIC at level 50: SPD 150 -> move x1.15", player -> near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.115));
-        step(5, () -> check("the client gets ECSTATIC's movement speed", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.115)));
+        serverCheck(5, "ECSTATIC at level 50: SPD 150 -> move x1.15 x1.5", player -> near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.1725));
+        step(5, () -> check("the client gets ECSTATIC's movement speed", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.1725)));
         commands(1, "emotion @s neutral");
         // Omori-only armor: no cap on the value, and at most 95% reduction (DEF 77 vs a 10 hit: 0.4 to 0.6 taken).
         commands(1, "attribute @s minecraft:generic.armor base set 100");

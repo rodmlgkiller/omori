@@ -35,6 +35,8 @@ public final class OmoriStatsApplier {
     private static final ResourceLocation MOVEMENT_SPEED = id("speed_movement");
     /** The emotion multiplies attack speed directly too, on top of its effect through SPEED, so it is felt. */
     private static final ResourceLocation EMOTION_ATTACK_SPEED = id("emotion_attack_speed");
+    /** Same for movement: SPEED/1000 alone is barely noticeable. */
+    private static final ResourceLocation EMOTION_MOVEMENT_SPEED = id("emotion_movement_speed");
 
     private record Modifier(Holder<Attribute> attribute, ResourceLocation id) {
     }
@@ -42,7 +44,7 @@ public final class OmoriStatsApplier {
     private static final List<Modifier> MODIFIERS = List.of(new Modifier(Attributes.MAX_HEALTH, HEART),
             new Modifier(Attributes.ATTACK_DAMAGE, ATTACK), new Modifier(Attributes.ARMOR, DEFENSE),
             new Modifier(Attributes.ATTACK_SPEED, ATTACK_SPEED), new Modifier(Attributes.ATTACK_SPEED, EMOTION_ATTACK_SPEED),
-            new Modifier(Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED));
+            new Modifier(Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED), new Modifier(Attributes.MOVEMENT_SPEED, EMOTION_MOVEMENT_SPEED));
 
     /** Minecraft's base max health; HEART replaces it. */
     private static final double BASE_MAX_HEALTH = 20;
@@ -70,6 +72,8 @@ public final class OmoriStatsApplier {
         set(player, Attributes.ATTACK_SPEED, EMOTION_ATTACK_SPEED,
                 EmotionEffects.of(EmotionUtil.get(player)).speed() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(player, Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED, stats.speed() / 1000.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        set(player, Attributes.MOVEMENT_SPEED, EMOTION_MOVEMENT_SPEED,
+                EmotionEffects.of(EmotionUtil.get(player)).speed() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
         Juice juice = JuiceUtil.get(player);
         if (refill) {
