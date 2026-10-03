@@ -409,6 +409,13 @@ public final class OmoriTestMod {
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         serverCheck(10, "SAD POEM again: DEPRESSED", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
                 player.getBoundingBox().inflate(8), husk -> EmotionUtil.get(husk) == Emotion.DEPRESSED).size() == 1);
+        // Not omori, but DEPRESSED: half of a 10 hit goes to JUICE (husk: 20 HEART, 20 JUICE -> 15 / 15).
+        commands(1, "damage @e[tag=poem,limit=1] 10 minecraft:generic");
+        serverCheck(5, "a DEPRESSED husk pays half the damage with JUICE", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(8),
+                    husk -> husk.getTags().contains("poem"));
+            return husks.size() == 1 && Math.abs(husks.get(0).getHealth() - 15) < 0.01F && JuiceUtil.get(husks.get(0)).current() == 15;
+        });
         // On self (right click): OMORI becomes SAD; the book plays over the portrait and over OMORI's head.
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
         step(1, () -> press(GLFW.GLFW_KEY_1));

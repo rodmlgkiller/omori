@@ -31,7 +31,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *     <li>For damage dealt by an omori player (projectiles included): HIT chance in % to land, otherwise MISS...;
  *     LUCK chance in % of a critical hit (x1.5, then +2).</li>
  *     <li>Damage dealt by or to an omori player varies randomly by -20% to +20%.</li>
- *     <li>SAD / DEPRESSED / MISERABLE omori players take part of their HP damage from JUICE instead.</li>
+ *     <li>Anyone SAD / DEPRESSED / MISERABLE (omori or not) takes part of its HP damage from JUICE instead.</li>
  * </ul>
  * It also sends the damage / heal props the omori players see.
  */
@@ -95,14 +95,18 @@ public final class OmoriCombat {
         return HURT_COOLDOWN_TICKS + Math.min(blocking, VANILLA_INVULNERABILITY_TICKS - HURT_COOLDOWN_TICKS);
     }
 
-    /** After armor and before absorption: a sad omori player pays part of the HP damage with JUICE, while it lasts. */
+    /**
+     * After armor and before absorption: anyone sad (omori or not, mobs too) pays part of the HP damage with JUICE,
+     * while it lasts. Only omori players see it happen.
+     */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamagePre(LivingDamageEvent.Pre event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || omoriPlayer(player) == null || event.getNewDamage() <= 0) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide() || event.getNewDamage() <= 0) {
             return;
         }
-        double share = EmotionEffects.of(EmotionUtil.get(player)).juiceShare();
-        Juice juice = JuiceUtil.get(player);
+        double share = EmotionEffects.of(EmotionUtil.get(entity)).juiceShare();
+        Juice juice = JuiceUtil.get(entity);
         if (share <= 0 || juice.current() <= 0) {
             return;
         }
@@ -110,8 +114,8 @@ public final class OmoriCombat {
         // JUICE is whole points: the share is rounded up, and whatever JUICE can't cover stays HP damage.
         int juicePaid = (int) Math.min(juice.current(), Math.ceil(damage * share));
         event.setNewDamage(DamageSanity.check((float) Math.max(0, damage - Math.min(damage * share, juicePaid)), damage,
-                "juice share", player, event.getSource()));
-        JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - juicePaid));
+                "juice share", entity, event.getSource()));
+        JuiceUtil.setAndSync(entity, juice.withCurrent(juice.current() - juicePaid));
     }
 
     /**

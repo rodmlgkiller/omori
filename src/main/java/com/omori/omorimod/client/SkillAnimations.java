@@ -47,9 +47,6 @@ public final class SkillAnimations {
 
     /** Width of the animation above an entity, in blocks, and its gap above the head (clear of the health bar). */
     private static final float WORLD_WIDTH = 1.0F, WORLD_GAP = 0.65F;
-    /** On the portrait: share of the window width, and space left below it. */
-    private static final float PORTRAIT_WIDTH_SHARE = 0.9F;
-    private static final int PORTRAIT_BOTTOM_MARGIN = 6;
 
     private record Playing(Animation animation, long start) {
     }
@@ -93,10 +90,11 @@ public final class SkillAnimations {
             return;
         }
         Animation animation = playing.animation;
-        int width = Math.round(w * PORTRAIT_WIDTH_SHARE);
+        // Exactly as wide as the face window, standing on its bottom edge.
+        int width = w;
         int height = Math.round(width * (float) animation.frameH / animation.frameW);
         RenderSystem.enableBlend();
-        graphics.blit(animation.texture, x + (w - width) / 2, y + h - PORTRAIT_BOTTOM_MARGIN - height, width, height,
+        graphics.blit(animation.texture, x, y + h - height, width, height,
                 0, frame * animation.frameH, animation.frameW, animation.frameH,
                 animation.frameW, animation.frameH * animation.frames);
     }
