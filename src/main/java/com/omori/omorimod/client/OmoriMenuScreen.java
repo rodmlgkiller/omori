@@ -15,6 +15,7 @@ import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.EquipCharmPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -52,6 +53,9 @@ public class OmoriMenuScreen extends Screen {
     private static final ResourceLocation HAND = OmoriSprites.rl("textures/menu/hand.png");
     private static final ResourceLocation HAND_GREY = OmoriSprites.rl("textures/menu/hand_grey.png");
     private static final int HAND_W = 29, HAND_H = 14, PORTRAIT_SIZE = 106;
+    /** textures/menu/portrait.png: the 3 frames of OMORI's neutral face stacked vertically, 200 ms each. */
+    private static final int PORTRAIT_FRAMES = 3;
+    private static final long PORTRAIT_FRAME_MS = 200;
 
     private static final String KEY = "menu." + OmoriMod.MOD_ID + ".";
 
@@ -438,7 +442,10 @@ public class OmoriMenuScreen extends Screen {
     private void drawCharacter(GuiGraphics graphics) {
         LocalPlayer player = player();
         RenderSystem.enableBlend();
-        graphics.blit(PORTRAIT, 27, 237 - PORTRAIT_SIZE, 0, 0, PORTRAIT_SIZE, PORTRAIT_SIZE, PORTRAIT_SIZE, PORTRAIT_SIZE);
+        // OMORI's neutral face, animated like on the battle portrait.
+        int frame = (int) (Util.getMillis() / PORTRAIT_FRAME_MS % PORTRAIT_FRAMES);
+        graphics.blit(PORTRAIT, 27, 237 - PORTRAIT_SIZE, 0, frame * PORTRAIT_SIZE, PORTRAIT_SIZE, PORTRAIT_SIZE,
+                PORTRAIT_SIZE, PORTRAIT_SIZE * PORTRAIT_FRAMES);
 
         box(graphics, 10, 237, 155, 108);
         // Name plate.

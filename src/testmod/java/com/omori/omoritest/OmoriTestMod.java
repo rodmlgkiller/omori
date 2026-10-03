@@ -260,8 +260,10 @@ public final class OmoriTestMod {
 
         // Dying for real: a husk with AI kills omori; the death screen must show up and respawning must work.
         commands(5, "emotion @s neutral", "effect clear @s", "tp @s 1000 -60 1000 0 0",
-                "summon minecraft:husk 1000 -60 1001.5 {PersistenceRequired:1b}", "damage @s 62 minecraft:out_of_world");
-        step(200, () -> logDeath("after the husk attacked"));
+                "summon minecraft:husk 1000 -60 1001.5 {PersistenceRequired:1b}");
+        // One husk hit must be enough (its AI sometimes stops attacking for a while).
+        step(1, () -> withServerPlayer(player -> player.setHealth(1)));
+        step(300, () -> logDeath("after the husk attacked"));
         step(1, () -> check("killed: the death screen is shown", mc.screen instanceof DeathScreen));
         serverCheck(1, "killed: the server player is dead", ServerPlayer::isDeadOrDying);
         step(1, () -> {
@@ -320,6 +322,30 @@ public final class OmoriTestMod {
         commands(5, "charm @s equip none", "charm @s take all");
         serverCheck(5, "no charm: back to HEART 81", player -> player.getMaxHealth() == 81
                 && CharmUtil.get(player).equals(com.omori.omorimod.charm.CharmData.EMPTY));
+
+        // Emotion auras: husks feeling HAPPY, SAD, ANGRY, AFRAID (tier 1) and MANIC, MISERABLE, FURIOUS (tier 3).
+        String[] auraEmotions = {"happy", "sad", "angry", "afraid", "manic", "miserable", "furious"};
+        List<String> auraCommands = new ArrayList<>(List.of("tp @s 1000 -60 1000 0 0", "time set noon"));
+        for (int i = 0; i < auraEmotions.length; i++) {
+            double x = 997.0 + (i % 4) * 2.0 + (i < 4 ? 0 : 1.0), z = i < 4 ? 1005.5 : 1008.5;
+            auraCommands.add(String.format(java.util.Locale.ROOT,
+                    "summon minecraft:husk %.1f -60 %.1f {NoAI:1b,Rotation:[180f,0f],Tags:[\"aura%d\"]}", x, z, i));
+        }
+        commands(5, auraCommands.toArray(String[]::new));
+        List<String> feel = new ArrayList<>();
+        for (int i = 0; i < auraEmotions.length; i++) {
+            feel.add("emotion @e[tag=aura" + i + "] " + auraEmotions[i]);
+        }
+        commands(10, feel.toArray(String[]::new));
+        step(20, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> screenshot("omoritest_auras.png"));
+        step(3, () -> screenshot("omoritest_auras_2.png"));
+        commands(1, "kill @e[type=husk,distance=..20]", "emotion @s ecstatic", "tp @s 1000 -60 1000 180 10");
+        step(10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(10, () -> screenshot("omoritest_aura_self.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(10, () -> screenshot("omoritest_aura_self_first_person.png"));
+        commands(1, "emotion @s neutral");
 
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",

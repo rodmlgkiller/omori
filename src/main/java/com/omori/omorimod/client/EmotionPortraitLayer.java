@@ -135,6 +135,12 @@ public final class EmotionPortraitLayer {
     private record Face(int group, int row) {
     }
 
+    /** Top-left corner (u, v) in emotions.png of the emotion's 100x100 background. */
+    static int[] backgroundUV(Emotion emotion) {
+        Sprites sprites = Sprites.of(emotion);
+        return new int[]{BG_COLUMN_U[sprites.bgColumn()], BG_ROW_V[sprites.bgRow()]};
+    }
+
     /** Face, background cell (emotions.png grid) and name label rectangle (emotions.png) of one emotion. */
     private record Sprites(Face face, int bgColumn, int bgRow, int labelU, int labelV, int labelW, int labelH) {
 
