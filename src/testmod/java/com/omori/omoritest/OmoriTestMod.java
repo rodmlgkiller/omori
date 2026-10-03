@@ -7,6 +7,9 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.InvulnerablePayload;
+import com.omori.omorimod.stats.EmotionCombat;
+import com.omori.omorimod.stats.OmoriArmor;
+import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.resources.ResourceLocation;
@@ -74,18 +77,59 @@ public final class OmoriTestMod {
         commands(1, "xp add @s 60 points");
         serverCheck(5, "60 vanilla XP -> level 2: HEART 36, JUICE 25", player -> OmoriExp.getLevel(player) == 2
                 && player.getMaxHealth() == 36 && JuiceUtil.get(player).max() == 25);
-        commands(1, "omoriexp @s set 999999");
+        commands(1, "emotion @s neutral", "omoriexp @s set 999999");
         serverCheck(5, "level 50: HEART 360, JUICE 250, DEF 77, attack speed x2, move x1.1", player ->
                 OmoriExp.getTotal(player) == 469543 && player.getMaxHealth() == 360 && JuiceUtil.get(player).max() == 250
                         && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 8)
                         && near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11));
+        // Omori-only armor: no cap on the value, and at most 95% reduction (DEF 77 vs a 10 hit: 0.4 to 0.6 taken).
         commands(1, "attribute @s minecraft:generic.armor base set 100");
-        serverCheck(5, "armor goes past 30 (100 + 77)", player -> near(player.getAttributeValue(Attributes.ARMOR), 177));
-        commands(1, "attribute @s minecraft:generic.armor base set 0", "omoriexp @s level 7", "omoriexp @s add 425");
+        serverCheck(5, "omori armor is not capped at 30 (100 + 77)", player -> near(OmoriArmor.uncappedArmor(player), 177));
+        commands(1, "attribute @s minecraft:generic.armor base set 0", "effect give @s minecraft:instant_health 1 20 true");
+        recordHealth(10);
+        commands(1, "damage @s 10 minecraft:mob_attack");
+        serverCheck(10, "armor stops 95% at most (10 hit -> 0.4..0.6)", player -> {
+            float taken = recordedHealth - player.getHealth();
+            return taken >= 0.4F - 1e-4F && taken <= 0.6F + 1e-4F;
+        });
+        commands(1, "omoriexp @s level 7", "omoriexp @s add 425");
         serverCheck(5, "level 7: HEART 66, JUICE 41, DEF 11, attack +1.3, attack speed x1.15", player ->
                 OmoriExp.getLevel(player) == 7 && player.getMaxHealth() == 66 && JuiceUtil.get(player).max() == 41
                         && defense(player) == 11 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 2.3)
                         && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 4.6));
+
+        // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15).
+        commands(1, "emotion @s sad");
+        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 4.48", player ->
+                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 4.48));
+        commands(1, "emotion @s angry");
+        serverCheck(5, "ANGRY: ATK x1.3 -> +1.69, DEF x0.5 = 5.5", player ->
+                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 2.69) && near(defense(player), 5.5));
+        commands(1, "emotion @s happy");
+        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 4.75, LUCK x2, HIT -10", player -> {
+            OmoriStats stats = OmoriStats.current(player);
+            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 4.75) && near(stats.luck(), 10) && near(stats.hit(), 90);
+        });
+        // MISERABLE: all HP damage goes to JUICE while there is some.
+        commands(1, "emotion @s miserable", "juice @s set 41", "effect give @s minecraft:instant_health 1 20 true");
+        recordHealth(10);
+        commands(1, "damage @s 10 minecraft:mob_attack");
+        serverCheck(10, "MISERABLE: the hit takes JUICE, not HEART", player ->
+                player.getHealth() == recordedHealth && JuiceUtil.get(player).current() < 41);
+        commands(1, "emotion @s sad", "juice @s set 41");
+        recordHealth(5);
+        commands(1, "damage @s 10 minecraft:mob_attack");
+        serverCheck(10, "SAD: the hit takes both HEART and JUICE", player ->
+                player.getHealth() < recordedHealth && JuiceUtil.get(player).current() < 41);
+        step(1, () -> check("emotional advantage table", near(EmotionCombat.damageMultiplier(Emotion.HAPPY, Emotion.ANGRY), 1.5)
+                && near(EmotionCombat.damageMultiplier(Emotion.HAPPY, Emotion.ENRAGED), 2)
+                && near(EmotionCombat.damageMultiplier(Emotion.SAD, Emotion.MANIC), 2.5)
+                && near(EmotionCombat.damageMultiplier(Emotion.ANGRY, Emotion.HAPPY), 0.8)
+                && near(EmotionCombat.damageMultiplier(Emotion.ANGRY, Emotion.MANIC), 0.5)
+                && near(EmotionCombat.damageMultiplier(Emotion.ANGRY, Emotion.FURIOUS), 1)
+                && near(EmotionCombat.damageMultiplier(Emotion.NEUTRAL, Emotion.AFRAID), 1.5)
+                && near(EmotionCombat.damageMultiplier(Emotion.NEUTRAL, Emotion.HAPPY), 1)));
+        commands(1, "emotion @s happy", "juice @s set 13");
 
         commands(1, "say Ñandú ¿qué tal? áéíóú 0123456789 The quick brown fox");
         for (int scale : new int[]{2, 3, 4}) {
@@ -98,14 +142,12 @@ public final class OmoriTestMod {
         step(1, () -> OmoriClientConfig.USE_OMORI_FONT.set(true));
 
         // Natural regeneration needs 80 ticks at food >= 18: health must not move in 200 ticks.
-        serverCheck(1, "record health", player -> {
-            recordedHealth = player.getHealth();
-            return true;
-        });
+        recordHealth(1);
         serverCheck(200, "no natural regeneration", player -> player.getHealth() == recordedHealth);
 
         // Combat: a husk (doesn't burn at noon) and an invulnerable one, 2.5 blocks ahead.
-        commands(1, "tp @s ~ ~ ~ 0 0", "summon minecraft:husk ~-0.7 ~ ~2.5 {NoAI:1b}",
+        // NEUTRAL: HAPPY's -10 HIT would make the hit below a coin toss.
+        commands(1, "emotion @s neutral", "tp @s ~ ~ ~ 0 0", "summon minecraft:husk ~-0.7 ~ ~2.5 {NoAI:1b}",
                 "summon minecraft:husk ~0.9 ~ ~2.5 {NoAI:1b,Invulnerable:1b}");
         step(1, () -> setGuiScale(3));
         step(40, () -> attackHusk(false)); // after InvulnerableSync told us which one is invulnerable
@@ -156,6 +198,21 @@ public final class OmoriTestMod {
                     player.getFoodData().getFoodLevel(), EmotionUtil.get(player), JuiceUtil.get(player),
                     OmoriExp.getLevel(player), player.getAttributeValue(Attributes.ARMOR));
         }));
+    }
+
+    private void recordHealth(int waitTicks) {
+        serverCheck(waitTicks, "record health", player -> {
+            recordedHealth = player.getHealth();
+            return true;
+        });
+    }
+
+    /** A check that needs no world state. */
+    private void check(String name, boolean ok) {
+        if (!ok) {
+            failures++;
+        }
+        LOGGER.info("[OMORITEST] {} {}", ok ? "PASS" : "FAIL", name);
     }
 
     private void onClientTick(ClientTickEvent.Post event) {

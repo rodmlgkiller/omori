@@ -3,7 +3,6 @@ package com.omori.omorimod.stats;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
-import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import net.minecraft.core.Holder;
@@ -21,8 +20,9 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import java.util.List;
 
 /**
- * Turns the omori player's {@link OmoriStats} into attribute modifiers (permanent, so they are saved with the player
- * and its health is restored correctly on login) and its max juice. Other players get the modifiers removed.
+ * Turns the omori player's current {@link OmoriStats} (level + emotion) into attribute modifiers (permanent, so
+ * they are saved with the player and its health is restored correctly on login) and its max juice. Other players
+ * get the modifiers removed.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OmoriStatsApplier {
@@ -56,7 +56,7 @@ public final class OmoriStatsApplier {
             remove(player);
             return;
         }
-        OmoriStats stats = OmoriStats.forLevel(OmoriExp.getLevel(player));
+        OmoriStats stats = OmoriStats.current(player);
         float maxHealthBefore = player.getMaxHealth();
 
         set(player, Attributes.MAX_HEALTH, HEART, stats.heart() - BASE_MAX_HEALTH, AttributeModifier.Operation.ADD_VALUE);

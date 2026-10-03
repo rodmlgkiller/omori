@@ -4,6 +4,8 @@ import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.SyncEmotionPayload;
+import com.omori.omorimod.stats.OmoriStatsApplier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -38,6 +40,10 @@ public final class EmotionUtil {
         }
         entity.setData(ModAttachments.EMOTION, emotion);
         sync(entity);
+        if (entity instanceof ServerPlayer player) {
+            // Emotions change OMORI's stats (see EmotionEffects).
+            OmoriStatsApplier.apply(player, false);
+        }
         return true;
     }
 

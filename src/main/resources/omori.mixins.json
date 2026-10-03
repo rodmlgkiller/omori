@@ -4,7 +4,7 @@
   "package": "com.omori.omorimod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "RangedAttributeAccessor"
+    "LivingEntityMixin"
   ],
   "client": [
     "client.FontMixin",

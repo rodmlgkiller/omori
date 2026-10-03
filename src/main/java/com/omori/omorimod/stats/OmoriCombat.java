@@ -3,7 +3,9 @@ package com.omori.omorimod.stats;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
-import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.juice.Juice;
+import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.popup.Popups;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,12 +21,13 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 
 /**
- * OMORI combat rules, for damage dealt by an omori player (any damage whose source entity is one, projectiles included)
- * and damage taken by one:
+ * OMORI combat rules. Following OMORI's formula, damage = (damage x emotion x critical x variance) + critical bonus:
  * <ul>
- *     <li>HIT: chance in % that an omori attack lands; otherwise it is cancelled and shows MISS...</li>
- *     <li>LUCK: chance in % of a critical hit: damage x 1.5 + 2.</li>
- *     <li>Every such damage varies randomly between -20% and +20%.</li>
+ *     <li>Emotion: emotional advantage between any attacker and target with emotions (see {@link EmotionCombat}).</li>
+ *     <li>For damage dealt by an omori player (projectiles included): HIT chance in % to land, otherwise MISS...;
+ *     LUCK chance in % of a critical hit (x1.5, then +2).</li>
+ *     <li>Damage dealt by or to an omori player varies randomly by -20% to +20%.</li>
+ *     <li>SAD / DEPRESSED / MISERABLE omori players take part of their HP damage from JUICE instead.</li>
  * </ul>
  * It also sends the damage / heal props the omori players see.
  */
@@ -39,31 +42,51 @@ public final class OmoriCombat {
     private OmoriCombat() {
     }
 
-    // Lowest priority: other mods' changes to the base damage come first, then the OMORI rolls.
+    // Lowest priority: other mods' changes to the base damage come first, then the OMORI rules.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
-        ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
-        boolean targetIsOmori = omoriPlayer(target) != null;
-        if (attacker == null && !targetIsOmori) {
-            return;
-        }
+        Entity source = event.getSource().getEntity();
+        ServerPlayer attacker = omoriPlayer(source);
+        boolean omoriInvolved = attacker != null || omoriPlayer(target) != null;
         RandomSource random = target.getRandom();
-        float amount = event.getAmount();
 
+        double emotion = source != null && source != target
+                ? EmotionCombat.damageMultiplier(EmotionUtil.get(source), EmotionUtil.get(target)) : 1;
+        boolean critical = false;
         if (attacker != null && attacker != target && target.invulnerableTime <= HURT_COOLDOWN_TICKS) {
-            OmoriStats stats = OmoriStats.forLevel(OmoriExp.getLevel(attacker));
-            if (random.nextInt(100) >= stats.hit()) {
+            OmoriStats stats = OmoriStats.current(attacker);
+            if (random.nextDouble() * 100 >= stats.hit()) {
                 event.setCanceled(true);
                 Popups.show(attacker, target, Popup.MISS, 0);
                 return;
             }
-            if (random.nextInt(100) < stats.luck()) {
-                amount = amount * CRIT_MULTIPLIER + CRIT_BONUS;
-            }
+            critical = random.nextDouble() * 100 < stats.luck();
         }
-        amount *= 1 + (random.nextFloat() * 2 - 1) * VARIANCE;
-        event.setAmount(amount);
+        if (!omoriInvolved && emotion == 1) {
+            return;
+        }
+        double variance = omoriInvolved ? 1 + (random.nextDouble() * 2 - 1) * VARIANCE : 1;
+        double amount = event.getAmount() * emotion * (critical ? CRIT_MULTIPLIER : 1) * variance;
+        event.setAmount((float) (amount + (critical ? CRIT_BONUS : 0)));
+    }
+
+    /** After armor and before absorption: a sad omori player pays part of the HP damage with JUICE, while it lasts. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDamagePre(LivingDamageEvent.Pre event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || omoriPlayer(player) == null || event.getNewDamage() <= 0) {
+            return;
+        }
+        double share = EmotionEffects.of(EmotionUtil.get(player)).juiceShare();
+        Juice juice = JuiceUtil.get(player);
+        if (share <= 0 || juice.current() <= 0) {
+            return;
+        }
+        float damage = event.getNewDamage();
+        // JUICE is whole points: the share is rounded up, and whatever JUICE can't cover stays HP damage.
+        int juicePaid = (int) Math.min(juice.current(), Math.ceil(damage * share));
+        event.setNewDamage((float) Math.max(0, damage - Math.min(damage * share, juicePaid)));
+        JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - juicePaid));
     }
 
     /** Hitting something that can't be hurt (invulnerable mob, creative player...) is a MISS too. */
@@ -81,6 +104,9 @@ public final class OmoriCombat {
     @SubscribeEvent
     public static void onDamageTaken(LivingDamageEvent.Post event) {
         int shown = Popup.displayAmount(event.getNewDamage());
+        if (shown <= 0) {
+            return; // e.g. all of it went to JUICE, which shows its own prop
+        }
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
         if (attacker != null && attacker != event.getEntity()) {
             Popups.show(attacker, event.getEntity(), Popup.HP_DAMAGE, shown);

@@ -1,0 +1,75 @@
+package com.omori.omorimod.stats;
+
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+
+/**
+ * Armor for omori players only (see LivingEntityMixin): the armor value is not capped at 30, and the vanilla formula
+ * tops out at {@link OmoriStatsConfig#MAX_ARMOR_REDUCTION} (95%) instead of 80%. Everyone else keeps vanilla armor.
+ */
+public final class OmoriArmor {
+
+    /** Vanilla: every effective armor point is 4%. */
+    private static final float REDUCTION_PER_POINT = 1 / 25F;
+
+    private OmoriArmor() {
+    }
+
+    public static boolean applies(LivingEntity entity) {
+        return entity instanceof Player player && ClassUtil.hasClass(player, OmoriClassRules.OMORI);
+    }
+
+    /** Vanilla's CombatRules#getDamageAfterAbsorb with the omori cap and the uncapped armor value. */
+    public static float damageAfterAbsorb(LivingEntity entity, float damage, DamageSource source) {
+        float armor = (float) uncapped(entity.getAttribute(Attributes.ARMOR));
+        float toughness = (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+        float maxPoints = (float) (OmoriStatsConfig.maxArmorReduction() / REDUCTION_PER_POINT);
+        float points = Mth.clamp(armor - damage / (2 + toughness / 4), armor * 0.2F, maxPoints);
+        float reduction = points * REDUCTION_PER_POINT;
+        ItemStack weapon = source.getWeaponItem();
+        if (weapon != null && entity.level() instanceof ServerLevel level) {
+            // Breach and the like lower armor effectiveness, as in vanilla.
+            reduction = Mth.clamp(EnchantmentHelper.modifyArmorEffectiveness(level, weapon, entity, source, reduction), 0, 1);
+        }
+        return damage * (1 - reduction);
+    }
+
+    /** Omori's armor value: AttributeInstance#getValue without the attribute's 0..30 clamp. */
+    public static double uncappedArmor(LivingEntity entity) {
+        return uncapped(entity.getAttribute(Attributes.ARMOR));
+    }
+
+    private static double uncapped(AttributeInstance instance) {
+        if (instance == null) {
+            return 0;
+        }
+        double value = instance.getBaseValue();
+        for (AttributeModifier modifier : instance.getModifiers()) {
+            if (modifier.operation() == AttributeModifier.Operation.ADD_VALUE) {
+                value += modifier.amount();
+            }
+        }
+        double total = value;
+        for (AttributeModifier modifier : instance.getModifiers()) {
+            if (modifier.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) {
+                total += value * modifier.amount();
+            }
+        }
+        for (AttributeModifier modifier : instance.getModifiers()) {
+            if (modifier.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {
+                total *= 1 + modifier.amount();
+            }
+        }
+        return Math.max(0, total);
+    }
+}

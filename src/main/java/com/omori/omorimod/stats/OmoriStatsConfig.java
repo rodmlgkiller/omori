@@ -32,6 +32,7 @@ public final class OmoriStatsConfig {
 
     public static final ModConfigSpec SPEC;
     static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEART, JUICE, ATTACK, DEFENSE, SPEED, LUCK, HIT;
+    private static final ModConfigSpec.DoubleValue MAX_ARMOR_REDUCTION;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -40,15 +41,23 @@ public final class OmoriStatsConfig {
         HEART = list(builder, "heart", "Max health (replaces Minecraft's 20).", DEFAULT_HEART);
         JUICE = list(builder, "juice", "Max juice.", DEFAULT_JUICE);
         ATTACK = list(builder, "attack", "Adds attack / 10 to the attack damage.", DEFAULT_ATTACK);
-        DEFENSE = list(builder, "defense", "Adds this much armor (the 30-armor cap is lifted).", DEFAULT_DEFENSE);
+        DEFENSE = list(builder, "defense", "Adds this much armor (for omori the armor value has no cap).", DEFAULT_DEFENSE);
         SPEED = list(builder, "speed", "Attack speed x (1 + speed / 100), movement speed x (1 + speed / 1000).", DEFAULT_SPEED);
         LUCK = list(builder, "luck", "Critical hit chance in % (critical: damage x 1.5 + 2).", DEFAULT_LUCK);
         HIT = list(builder, "hit", "Chance in % that an attack hits; otherwise it is a MISS.", DEFAULT_HIT);
         builder.pop();
+        MAX_ARMOR_REDUCTION = builder
+                .comment("Highest damage reduction armor can give an omori player (vanilla: 0.8 for everyone).",
+                        "Reached with (this x 25) effective armor points; strong hits still pierce armor as in vanilla.")
+                .defineInRange("armor.maxReduction", 0.95, 0.0, 1.0);
         SPEC = builder.build();
     }
 
     private OmoriStatsConfig() {
+    }
+
+    static double maxArmorReduction() {
+        return SPEC.isLoaded() ? MAX_ARMOR_REDUCTION.get() : MAX_ARMOR_REDUCTION.getDefault();
     }
 
     private static ModConfigSpec.ConfigValue<List<? extends Integer>> list(ModConfigSpec.Builder builder, String name,
