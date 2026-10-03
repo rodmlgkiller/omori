@@ -2,6 +2,8 @@ package com.omori.omorimod.exp;
 
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.charm.Charm;
+import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.SyncExpPayload;
@@ -71,7 +73,10 @@ public final class OmoriExp {
     public static void onVanillaXp(PlayerXpEvent.XpChange event) {
         if (event.getAmount() > 0 && event.getEntity() instanceof ServerPlayer player
                 && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
-            addAndSync(player, event.getAmount() * EXP_PER_VANILLA_POINT);
+            // BOOK, TULIP HAIRSTICK: the wearer gains more EXP.
+            Charm charm = CharmUtil.worn(player);
+            double multiplier = charm == null ? 1 : charm.expMultiplier();
+            addAndSync(player, (int) Math.round(event.getAmount() * EXP_PER_VANILLA_POINT * multiplier));
         }
     }
 }

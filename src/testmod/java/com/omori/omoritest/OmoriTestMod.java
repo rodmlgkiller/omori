@@ -2,6 +2,8 @@ package com.omori.omoritest;
 
 import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriClientConfig;
+import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
@@ -35,6 +37,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +63,7 @@ public final class OmoriTestMod {
     private int countdown = 100; // let the world load first
     private int failures = 0;
     private float recordedHealth;
+    private int recordedExp;
 
     public OmoriTestMod() {
         Minecraft mc = Minecraft.getInstance();
@@ -275,6 +279,48 @@ public final class OmoriTestMod {
                 && player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(64),
                         item -> KnifeRules.isKnife(item.getItem())).isEmpty());
 
+        // CHARMS and the OMORI menu (level 10: HEART 81, JUICE 53).
+        commands(5, "omoriexp @s level 10", "emotion @s neutral", "charm @s equip none", "charm @s take all",
+                "charm @s give flower_crown", "charm @s give tulip_hairstick", "charm @s give contract",
+                "charm @s give gladiolus_hairband", "charm @s equip flower_crown", "effect give @s minecraft:instant_health 1 20 true");
+        serverCheck(5, "FLOWER CROWN: HEART 81 + 100, JUICE 53 + 25", player -> player.getMaxHealth() == 181
+                && JuiceUtil.get(player).max() == 78 && "flower_crown".equals(CharmUtil.get(player).equipped()));
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        step(1, OmoriMenuScreen::open);
+        step(10, () -> check("the menu opens", mc.screen instanceof OmoriMenuScreen));
+        step(1, () -> screenshot("omoritest_menu_tabs.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_Z)); // EQUIP: the cursor goes to WEAPON
+        step(3, () -> screenshot("omoritest_menu_equip_weapon.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_DOWN));
+        step(1, () -> press(GLFW.GLFW_KEY_Z)); // CHARM: REPLACE WITH? (TULIP HAIRSTICK, CONTRACT, GLADIOLUS, REMOVE)
+        step(1, () -> press(GLFW.GLFW_KEY_RIGHT)); // CONTRACT
+        step(3, () -> screenshot("omoritest_menu_equip_list.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        serverCheck(10, "equipped CONTRACT from the menu: HEART 81 x 0.2 = 16, JUICE 53 x 0.2 = 11", player ->
+                "contract".equals(CharmUtil.get(player).equipped()) && player.getMaxHealth() == 16
+                        && JuiceUtil.get(player).max() == 11 && CharmUtil.get(player).owned().contains("flower_crown"));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> press(GLFW.GLFW_KEY_RIGHT));
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        step(3, () -> screenshot("omoritest_menu_pocket.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> press(GLFW.GLFW_KEY_RIGHT));
+        step(3, () -> screenshot("omoritest_menu_skills.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_RIGHT));
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        step(3, () -> screenshot("omoritest_menu_options.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        step(3, () -> check("X closes the menu from the tabs", mc.screen == null));
+        // TULIP HAIRSTICK: 150% more EXP.
+        commands(1, "charm @s equip tulip_hairstick");
+        step(5, () -> recordedExp = OmoriExp.getTotal(mc.player));
+        commands(1, "xp add @s 10 points");
+        step(5, () -> check("TULIP HAIRSTICK: 10 XP -> 25 OMORI EXP", OmoriExp.getTotal(mc.player) - recordedExp == 25));
+        commands(5, "charm @s equip none", "charm @s take all");
+        serverCheck(5, "no charm: back to HEART 81", player -> player.getMaxHealth() == 81
+                && CharmUtil.get(player).equals(com.omori.omorimod.charm.CharmData.EMPTY));
+
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
                 "item replace entity @s weapon.offhand with minecraft:apple", "tp @s 1000 -60 1000 0 0");
@@ -455,6 +501,14 @@ public final class OmoriTestMod {
         Minecraft mc = Minecraft.getInstance();
         mc.options.guiScale().set(scale);
         mc.resizeDisplay();
+    }
+
+    /** A key press in the open screen, like the keyboard would send it. */
+    private static void press(int key) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null) {
+            mc.screen.keyPressed(key, 0, 0);
+        }
     }
 
     private static void screenshot(String name) {

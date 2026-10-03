@@ -1,0 +1,726 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.omori.omorimod.OmoriClientConfig;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.charm.Charm;
+import com.omori.omorimod.charm.CharmData;
+import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.juice.Juice;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.EquipCharmPayload;
+import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * OMORI's menu (TAG, EQUIP, POCKET, SKILLS, OPTIONS), laid out on OMORI's own 640x480 screen and scaled to the window
+ * by whole pixels when it fits. Controlled like OMORI: arrows / WASD move, Z / Enter / Space accept, X / Esc /
+ * Backspace go back; the mouse also works (left click accepts, right click goes back).
+ */
+public class OmoriMenuScreen extends Screen {
+
+    /** OMORI's screen. Everything below is in its pixels. */
+    private static final int W = 640, H = 480;
+    /** Text size relative to the OMORI font's own size in GUI units. */
+    private static final float TEXT_SCALE = 1.4F;
+    private static final int WHITE = 0xFFFFFFFF, BLACK = 0xFF000000, GREY = 0xFF6F6F6F;
+    private static final int LOWER = 0xFFE03C3C, HIGHER = 0xFF7CE97C;
+
+    private static final ResourceLocation PORTRAIT = OmoriSprites.rl("textures/menu/portrait.png");
+    private static final ResourceLocation HAND = OmoriSprites.rl("textures/menu/hand.png");
+    private static final ResourceLocation HAND_GREY = OmoriSprites.rl("textures/menu/hand_grey.png");
+    private static final int HAND_W = 29, HAND_H = 14, PORTRAIT_SIZE = 106;
+
+    private static final String KEY = "menu." + OmoriMod.MOD_ID + ".";
+
+    private enum Tab {
+        TAG(false), EQUIP(true), POCKET(true), SKILLS(true), OPTIONS(true);
+
+        /** TAG needs a party: greyed out, like in OMORI when OMORI is alone. */
+        final boolean enabled;
+
+        Tab(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, SKILLS, OPTIONS }
+
+    private enum Option {
+        SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE;
+
+        String valueText() {
+            return switch (this) {
+                case SHOW_PORTRAIT -> onOff(OmoriClientConfig.SHOW_PORTRAIT.get());
+                case OMORI_FONT -> onOff(OmoriClientConfig.USE_OMORI_FONT.get());
+                case BAR_SIZE -> OmoriClientConfig.BAR_GUI_SCALE.get() == 0
+                        ? Component.translatable(KEY + "option.auto").getString() : "x" + OmoriClientConfig.BAR_GUI_SCALE.get();
+                case PORTRAIT_SIZE -> "x" + OmoriClientConfig.PORTRAIT_PIXEL_SCALE.get();
+            };
+        }
+
+        void change(int direction) {
+            switch (this) {
+                case SHOW_PORTRAIT -> OmoriClientConfig.SHOW_PORTRAIT.set(!OmoriClientConfig.SHOW_PORTRAIT.get());
+                case OMORI_FONT -> OmoriClientConfig.USE_OMORI_FONT.set(!OmoriClientConfig.USE_OMORI_FONT.get());
+                case BAR_SIZE -> cycle(OmoriClientConfig.BAR_GUI_SCALE, 0, 6, direction);
+                case PORTRAIT_SIZE -> cycle(OmoriClientConfig.PORTRAIT_PIXEL_SCALE, 1, 8, direction);
+            }
+            OmoriClientConfig.SPEC.save();
+        }
+
+        private static void cycle(ModConfigSpec.IntValue value, int min, int max, int direction) {
+            int next = value.get() + direction;
+            value.set(next > max ? min : next < min ? max : next);
+        }
+
+        private static String onOff(boolean on) {
+            return Component.translatable(KEY + (on ? "option.on" : "option.off")).getString();
+        }
+    }
+
+    private static final String[] POCKET_CATEGORIES = {"snacks", "toys", "important"};
+    private static final String[] STAT_NAMES = {"heart", "juice", "attack", "defense", "speed", "luck", "hit"};
+
+    // Layout (OMORI pixels).
+    private static final int[] TAB_CENTER_X = {68, 193, 320, 437, 563};
+    private static final int LIST_ROWS = 3;
+
+    private Tab tab = Tab.EQUIP;
+    private Focus focus = Focus.TABS;
+    private int equipSlot;
+    private int listIndex;
+    private int listScroll;
+    private int pocketCategory;
+    private int optionIndex;
+
+    /** Screen placement: GUI units per OMORI pixel, and where OMORI's (0, 0) is. */
+    private float scale = 1;
+    private float originX, originY;
+
+    private record Hit(float x0, float y0, float x1, float y1, Focus focus, int index) {
+    }
+
+    /** Clickable areas of the last frame (OMORI pixels). */
+    private final List<Hit> hits = new ArrayList<>();
+
+    public OmoriMenuScreen() {
+        super(Component.translatable(KEY + "title"));
+    }
+
+    public static void open() {
+        Minecraft.getInstance().setScreen(new OmoriMenuScreen());
+        play(ModSounds.MENU_OPEN);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    protected void init() {
+        // Whole screen pixels per OMORI pixel when the window is big enough (crisp sprites), else just fit it.
+        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        double fit = Math.min(width * guiScale / W, height * guiScale / H);
+        double pixels = fit >= 1 ? Math.floor(fit) : fit;
+        scale = (float) (pixels / guiScale);
+        originX = (width - W * scale) / 2;
+        originY = (height - H * scale) / 2;
+    }
+
+    @Override
+    public void tick() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+            onClose();
+        }
+    }
+
+    // ---------------------------------------------------------------- input
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (OmoriKeys.MENU.matches(key, scanCode)) {
+            play(ModSounds.MENU_CANCEL);
+            onClose();
+            return true;
+        }
+        switch (key) {
+            case GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_W -> move(0, -1);
+            case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_S -> move(0, 1);
+            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A -> move(-1, 0);
+            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_D -> move(1, 0);
+            case GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> confirm();
+            case GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_BACKSPACE -> back();
+            default -> {
+                return super.keyPressed(key, scanCode, modifiers);
+            }
+        }
+        return true;
+    }
+
+    private void move(int dx, int dy) {
+        switch (focus) {
+            case TABS -> {
+                if (dx != 0) {
+                    tab = Tab.values()[Math.floorMod(tab.ordinal() + dx, Tab.values().length)];
+                    cursorMoved();
+                }
+            }
+            case EQUIP_SLOTS -> {
+                if (dy != 0) {
+                    equipSlot = 1 - equipSlot;
+                    cursorMoved();
+                }
+            }
+            case EQUIP_LIST -> {
+                int size = listEntries().size();
+                int next = listIndex + dx + dy * 2;
+                if (next >= 0 && next < size && next != listIndex) {
+                    listIndex = next;
+                    scrollToCursor();
+                    cursorMoved();
+                }
+            }
+            case POCKET_CATEGORIES -> {
+                if (dy != 0) {
+                    pocketCategory = Math.floorMod(pocketCategory + dy, POCKET_CATEGORIES.length);
+                    cursorMoved();
+                }
+            }
+            case OPTIONS -> {
+                if (dy != 0) {
+                    optionIndex = Math.floorMod(optionIndex + dy, Option.values().length);
+                    cursorMoved();
+                } else if (dx != 0) {
+                    Option.values()[optionIndex].change(dx);
+                    play(ModSounds.MENU_CURSOR);
+                }
+            }
+            case SKILLS -> {
+            }
+        }
+    }
+
+    private void confirm() {
+        switch (focus) {
+            case TABS -> {
+                if (!tab.enabled) {
+                    play(ModSounds.MENU_BUZZER);
+                    return;
+                }
+                focus = switch (tab) {
+                    case EQUIP -> Focus.EQUIP_SLOTS;
+                    case POCKET -> Focus.POCKET_CATEGORIES;
+                    case SKILLS -> Focus.SKILLS;
+                    default -> Focus.OPTIONS;
+                };
+                if (focus == Focus.EQUIP_SLOTS) {
+                    equipSlot = 0;
+                }
+                play(ModSounds.MENU_SELECT);
+            }
+            case EQUIP_SLOTS -> {
+                // The SHINY KNIFE is always OMORI's weapon; charms come from the list.
+                if (equipSlot == 0 || listEntries().isEmpty()) {
+                    play(ModSounds.MENU_BUZZER);
+                    return;
+                }
+                focus = Focus.EQUIP_LIST;
+                listIndex = 0;
+                listScroll = 0;
+                play(ModSounds.MENU_SELECT);
+            }
+            case EQUIP_LIST -> {
+                List<Charm> entries = listEntries();
+                if (listIndex >= entries.size()) {
+                    return;
+                }
+                Charm chosen = entries.get(listIndex);
+                PacketDistributor.sendToServer(new EquipCharmPayload(chosen == null ? "" : chosen.id()));
+                play(ModSounds.MENU_EQUIP);
+                focus = Focus.EQUIP_SLOTS;
+            }
+            case OPTIONS -> {
+                Option.values()[optionIndex].change(1);
+                play(ModSounds.MENU_SELECT);
+            }
+            // Nothing to use yet.
+            case POCKET_CATEGORIES, SKILLS -> play(ModSounds.MENU_BUZZER);
+        }
+    }
+
+    private void back() {
+        play(ModSounds.MENU_CANCEL);
+        switch (focus) {
+            case TABS -> onClose();
+            case EQUIP_LIST -> focus = Focus.EQUIP_SLOTS;
+            default -> focus = Focus.TABS;
+        }
+    }
+
+    private void cursorMoved() {
+        play(ModSounds.MENU_CURSOR);
+    }
+
+    private void scrollToCursor() {
+        int row = listIndex / 2;
+        if (row < listScroll) {
+            listScroll = row;
+        } else if (row >= listScroll + LIST_ROWS) {
+            listScroll = row - LIST_ROWS + 1;
+        }
+    }
+
+    @Nullable
+    private Hit hitAt(double mouseX, double mouseY) {
+        float x = (float) ((mouseX - originX) / scale), y = (float) ((mouseY - originY) / scale);
+        for (Hit hit : hits) {
+            if (x >= hit.x0 && x < hit.x1 && y >= hit.y0 && y < hit.y1) {
+                return hit;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        Hit hit = hitAt(mouseX, mouseY);
+        if (hit != null && hit.focus == focus && index(focus) != hit.index) {
+            setIndex(focus, hit.index);
+            cursorMoved();
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            back();
+            return true;
+        }
+        Hit hit = hitAt(mouseX, mouseY);
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hit != null) {
+            focus = hit.focus;
+            setIndex(focus, hit.index);
+            confirm();
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0) {
+            move(0, scrollY > 0 ? -1 : 1);
+        }
+        return true;
+    }
+
+    private int index(Focus of) {
+        return switch (of) {
+            case TABS -> tab.ordinal();
+            case EQUIP_SLOTS -> equipSlot;
+            case EQUIP_LIST -> listIndex;
+            case POCKET_CATEGORIES -> pocketCategory;
+            case OPTIONS -> optionIndex;
+            case SKILLS -> 0;
+        };
+    }
+
+    private void setIndex(Focus of, int index) {
+        switch (of) {
+            case TABS -> tab = Tab.values()[index];
+            case EQUIP_SLOTS -> equipSlot = index;
+            case EQUIP_LIST -> listIndex = index;
+            case POCKET_CATEGORIES -> pocketCategory = index;
+            case OPTIONS -> optionIndex = index;
+            case SKILLS -> {
+            }
+        }
+    }
+
+    private static void play(Holder<SoundEvent> sound) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1));
+    }
+
+    // ---------------------------------------------------------------- data
+
+    private LocalPlayer player() {
+        return Minecraft.getInstance().player;
+    }
+
+    private CharmData charms() {
+        return CharmUtil.get(player());
+    }
+
+    /** "REPLACE WITH?": the owned charms, then an empty entry (null) to take the worn one off. */
+    private List<Charm> listEntries() {
+        CharmData data = charms();
+        List<Charm> entries = new ArrayList<>(data.ownedCharms());
+        if (data.equippedCharm() != null) {
+            entries.add(null);
+        }
+        return entries;
+    }
+
+    private OmoriStats stats(@Nullable Charm charm) {
+        LocalPlayer player = player();
+        return OmoriStats.of(OmoriExp.getLevel(player), charm, EmotionUtil.get(player));
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // Like OMORI: the menu is drawn over the world, which stays visible around the boxes.
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (player() == null) {
+            return;
+        }
+        hits.clear();
+        graphics.pose().pushPose();
+        graphics.pose().translate(originX, originY, 0);
+        graphics.pose().scale(scale, scale, 1);
+
+        drawTabs(graphics);
+        switch (tab) {
+            case TAG -> drawCharacter(graphics);
+            case EQUIP -> drawEquip(graphics);
+            case POCKET -> drawPocket(graphics);
+            case SKILLS -> drawSkills(graphics);
+            case OPTIONS -> drawOptions(graphics);
+        }
+
+        graphics.pose().popPose();
+    }
+
+    private void drawTabs(GuiGraphics graphics) {
+        box(graphics, 10, 11, 620, 54);
+        for (Tab each : Tab.values()) {
+            Component label = text(Component.translatable(KEY + "tab." + each.name().toLowerCase()));
+            int center = TAB_CENTER_X[each.ordinal()];
+            int textW = width(label);
+            drawText(graphics, label, center - textW / 2F, 31, each.enabled ? WHITE : GREY);
+            if (each == tab) {
+                hand(graphics, center - textW / 2F - HAND_W - 6, 32, focus == Focus.TABS);
+            }
+            hits.add(new Hit(center - 60, 11, center + 60, 65, Focus.TABS, each.ordinal()));
+        }
+    }
+
+    /** OMORI's portrait above its status card (name, level, HEART, JUICE). */
+    private void drawCharacter(GuiGraphics graphics) {
+        LocalPlayer player = player();
+        RenderSystem.enableBlend();
+        graphics.blit(PORTRAIT, 27, 237 - PORTRAIT_SIZE, 0, 0, PORTRAIT_SIZE, PORTRAIT_SIZE, PORTRAIT_SIZE, PORTRAIT_SIZE);
+
+        box(graphics, 10, 237, 155, 108);
+        // Name plate.
+        graphics.fill(14, 241, 161, 262, 0xFF9A9A9A);
+        graphics.fill(15, 242, 160, 261, 0xFFE2E2E2);
+        drawText(graphics, text(Component.literal("OMORI")), 22, 244, BLACK);
+        // Level plate: purple to pink, like OMORI's.
+        int barX0 = 14, barX1 = 161;
+        for (int x = barX0; x < barX1; x++) {
+            graphics.fill(x, 264, x + 1, 283, lerpColor(0xFF5B2FD6, 0xFFF59BF5, (x - barX0) / (float) (barX1 - barX0)));
+        }
+        drawText(graphics, text(Component.literal("LVL. " + OmoriExp.getLevel(player))), 22, 266, WHITE);
+
+        // HEART and JUICE as on the battle portrait, a bit bigger to fill the card.
+        SpriteSink sink = SpriteSink.gui(graphics);
+        Juice juice = JuiceUtil.get(player);
+        int health = Mth.ceil(player.getHealth()), maxHealth = Mth.ceil(player.getMaxHealth());
+        drawScaledBar(graphics, sink, OmoriSprites.Bar.HEART, 17, 288, player.getHealth() / player.getMaxHealth(), health, maxHealth);
+        drawScaledBar(graphics, sink, OmoriSprites.Bar.JUICE, 17, 315, juice.ratio(), juice.current(), juice.max());
+    }
+
+    private void drawScaledBar(GuiGraphics graphics, SpriteSink sink, OmoriSprites.Bar bar, int x, int y,
+                               float ratio, int current, int max) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(1.4F, 1.4F, 1);
+        OmoriSprites.drawFullBar(sink, bar, 0, 0, ratio, current, max);
+        graphics.pose().popPose();
+    }
+
+    private void drawEquip(GuiGraphics graphics) {
+        drawCharacter(graphics);
+        CharmData data = charms();
+        Charm worn = data.equippedCharm();
+        boolean inside = focus == Focus.EQUIP_SLOTS || focus == Focus.EQUIP_LIST;
+
+        // Stats, with the change the highlighted charm would make.
+        OmoriStats now = stats(worn);
+        OmoriStats preview = null;
+        Charm highlighted = null;
+        boolean removing = false;
+        if (focus == Focus.EQUIP_LIST) {
+            List<Charm> entries = listEntries();
+            if (listIndex < entries.size()) {
+                highlighted = entries.get(listIndex);
+                removing = highlighted == null;
+                preview = stats(highlighted);
+            }
+        }
+        drawStats(graphics, now, preview);
+
+        // Slots: WEAPON (the SHINY KNIFE, fixed) and CHARM.
+        box(graphics, 10, 347, 155, 31);
+        box(graphics, 10, 376, 155, 35);
+        box(graphics, 10, 409, 155, 31);
+        box(graphics, 10, 438, 155, 37);
+        drawCentered(graphics, text(Component.translatable(KEY + "equip.weapon")), 87, 355, WHITE);
+        drawCentered(graphics, text(Component.translatable(KEY + "equip.charm")), 87, 417, WHITE);
+        Component knife = text(Component.translatable(KEY + "equip.knife"));
+        Component charmName = text(Component.literal(worn == null ? "" : worn.name()));
+        // Right of the hand.
+        drawFitted(graphics, knife, 102, 386, 104, inside && equipSlot == 0 ? WHITE : GREY);
+        drawFitted(graphics, charmName, 102, 449, 104, inside && equipSlot == 1 ? WHITE : GREY);
+        if (inside) {
+            hand(graphics, 14, equipSlot == 0 ? 387 : 450, focus == Focus.EQUIP_SLOTS);
+        }
+        hits.add(new Hit(10, 376, 165, 409, Focus.EQUIP_SLOTS, 0));
+        hits.add(new Hit(10, 438, 165, 475, Focus.EQUIP_SLOTS, 1));
+
+        // Description of what the cursor is on.
+        if (focus == Focus.EQUIP_LIST) {
+            if (!removing) {
+                drawDescription(graphics, highlighted);
+            } else {
+                box(graphics, 166, 237, 464, 108);
+                drawText(graphics, text(Component.translatable(KEY + "equip.remove_description")), 178, 252, WHITE);
+            }
+            drawReplaceList(graphics);
+        } else if (inside) {
+            if (equipSlot == 0) {
+                box(graphics, 166, 237, 464, 108);
+                drawText(graphics, text(Component.translatable(KEY + "equip.knife")), 178, 247, WHITE, 1.25F);
+                drawFitted(graphics, text(Component.translatable(KEY + "equip.knife_description")), 178, 277, 440, WHITE, false);
+                drawFitted(graphics, text(Component.translatable(KEY + "equip.knife_effect")), 178, 300, 440, WHITE, false);
+            } else {
+                drawDescription(graphics, worn);
+            }
+        }
+    }
+
+    private void drawStats(GuiGraphics graphics, OmoriStats now, @Nullable OmoriStats preview) {
+        doubleBox(graphics, 181, 67, 235, 166);
+        double[] current = values(now);
+        double[] next = preview == null ? null : values(preview);
+        for (int i = 0; i < STAT_NAMES.length; i++) {
+            int y = 80 + i * 21;
+            drawText(graphics, text(Component.translatable(KEY + "stat." + STAT_NAMES[i])), 192, y, WHITE);
+            long value = Math.round(current[i]);
+            drawRight(graphics, text(Component.literal(String.valueOf(value))), 342, y, WHITE);
+            if (next != null) {
+                long after = Math.round(next[i]);
+                triangleRight(graphics, 353, y + 3, 4, WHITE);
+                int color = after < value ? LOWER : after > value ? HIGHER : WHITE;
+                drawRight(graphics, text(Component.literal(String.valueOf(after))), 402, y, color);
+            }
+        }
+    }
+
+    private static double[] values(OmoriStats stats) {
+        return new double[]{stats.heart(), stats.juice(), stats.attack(), stats.defense(), stats.speed(), stats.luck(), stats.hit()};
+    }
+
+    private void drawDescription(GuiGraphics graphics, @Nullable Charm charm) {
+        box(graphics, 166, 237, 464, 108);
+        if (charm == null) {
+            return;
+        }
+        drawText(graphics, text(Component.literal(charm.name())), 178, 247, WHITE, 1.25F);
+        drawFitted(graphics, text(Component.literal(charm.description())), 178, 277, 440, WHITE, false);
+        drawFitted(graphics, text(Component.literal(charm.effect())), 178, 300, 440, WHITE, false);
+    }
+
+    private void drawReplaceList(GuiGraphics graphics) {
+        box(graphics, 166, 347, 464, 128);
+        drawText(graphics, text(Component.translatable(KEY + "equip.replace_with")), 178, 356, WHITE);
+        List<Charm> entries = listEntries();
+        int rows = (entries.size() + 1) / 2;
+        for (int i = listScroll * 2; i < Math.min(entries.size(), (listScroll + LIST_ROWS) * 2); i++) {
+            int row = i / 2 - listScroll, column = i % 2;
+            int x = 214 + column * 208, y = 386 + row * 30;
+            Charm charm = entries.get(i);
+            Component label = text(charm == null ? Component.translatable(KEY + "equip.remove") : Component.literal(charm.name()));
+            drawFitted(graphics, label, x, y, 170, WHITE, false);
+            if (i == listIndex) {
+                hand(graphics, x - HAND_W - 6, y + 1, true);
+            }
+            hits.add(new Hit(x - 40, y - 6, x + 180, y + 22, Focus.EQUIP_LIST, i));
+        }
+        if (listScroll > 0) {
+            triangleUp(graphics, 612, 357, 5, WHITE);
+        }
+        if (listScroll + LIST_ROWS < rows) {
+            triangleDown(graphics, 612, 462, 5, WHITE);
+        }
+    }
+
+    private void drawPocket(GuiGraphics graphics) {
+        boolean inside = focus == Focus.POCKET_CATEGORIES;
+        box(graphics, 10, 67, 155, 100);
+        for (int i = 0; i < POCKET_CATEGORIES.length; i++) {
+            int y = 80 + i * 28;
+            drawText(graphics, text(Component.translatable(KEY + "pocket." + POCKET_CATEGORIES[i])), 52, y,
+                    !inside || i == pocketCategory ? WHITE : GREY);
+            if (inside && i == pocketCategory) {
+                hand(graphics, 14, y + 1, true);
+            }
+            hits.add(new Hit(10, y - 6, 165, y + 22, Focus.POCKET_CATEGORIES, i));
+        }
+        box(graphics, 166, 67, 464, 278);
+        // POCKET holds OMORI's own items (none exist yet), not the Minecraft inventory.
+        drawText(graphics, text(Component.translatable(KEY + "pocket.empty")), 190, 82, GREY);
+        box(graphics, 10, 347, 620, 128);
+    }
+
+    private void drawSkills(GuiGraphics graphics) {
+        drawCharacter(graphics);
+        box(graphics, 166, 237, 464, 238);
+        drawText(graphics, text(Component.translatable(KEY + "skills.empty")), 190, 252, GREY);
+    }
+
+    private void drawOptions(GuiGraphics graphics) {
+        boolean inside = focus == Focus.OPTIONS;
+        box(graphics, 10, 67, 620, 408);
+        Option[] options = Option.values();
+        for (int i = 0; i < options.length; i++) {
+            Option option = options[i];
+            int y = 90 + i * 34;
+            boolean selected = inside && i == optionIndex;
+            int color = !inside || selected ? WHITE : GREY;
+            drawText(graphics, text(Component.translatable(KEY + "option." + option.name().toLowerCase())), 60, y, color);
+            drawCentered(graphics, text(Component.literal(option.valueText())), 480, y, color);
+            if (selected) {
+                hand(graphics, 20, y + 1, true);
+                triangleLeft(graphics, 420, y + 2, 5, WHITE);
+                triangleRight(graphics, 536, y + 2, 5, WHITE);
+            }
+            hits.add(new Hit(10, y - 8, 630, y + 24, Focus.OPTIONS, i));
+        }
+    }
+
+    // ---------------------------------------------------------------- primitives
+
+    /** OMORI's window: black with a white border. */
+    private static void box(GuiGraphics graphics, int x, int y, int w, int h) {
+        graphics.fill(x, y, x + w, y + h, WHITE);
+        graphics.fill(x + 2, y + 2, x + w - 2, y + h - 2, BLACK);
+    }
+
+    /** The stats window has a second, thin inner border. */
+    private static void doubleBox(GuiGraphics graphics, int x, int y, int w, int h) {
+        box(graphics, x, y, w, h);
+        graphics.fill(x + 5, y + 5, x + w - 5, y + h - 5, WHITE);
+        graphics.fill(x + 6, y + 6, x + w - 6, y + h - 6, BLACK);
+    }
+
+    private static void hand(GuiGraphics graphics, float x, float y, boolean active) {
+        RenderSystem.enableBlend();
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.blit(active ? HAND : HAND_GREY, 0, 0, 0, 0, HAND_W, HAND_H, HAND_W, HAND_H);
+        graphics.pose().popPose();
+    }
+
+    private static MutableComponent text(MutableComponent component) {
+        return component.withStyle(style -> style.withFont(OmoriFont.MENU_ID));
+    }
+
+    private int width(Component text) {
+        return Math.round(font.width(text) * TEXT_SCALE);
+    }
+
+    private void drawText(GuiGraphics graphics, Component text, float x, float y, int color) {
+        drawText(graphics, text, x, y, color, 1);
+    }
+
+    private void drawText(GuiGraphics graphics, Component text, float x, float y, int color, float size) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(TEXT_SCALE * size, TEXT_SCALE * size, 1);
+        graphics.drawString(font, text, 0, 0, color, false);
+        graphics.pose().popPose();
+    }
+
+    private void drawRight(GuiGraphics graphics, Component text, float right, float y, int color) {
+        drawText(graphics, text, right - width(text), y, color);
+    }
+
+    private void drawCentered(GuiGraphics graphics, Component text, float center, float y, int color) {
+        drawText(graphics, text, center - width(text) / 2F, y, color);
+    }
+
+    /** Centered on {@code x} (or starting there), shrunk if wider than {@code maxWidth}. */
+    private void drawFitted(GuiGraphics graphics, Component text, float x, float y, float maxWidth, int color) {
+        drawFitted(graphics, text, x, y, maxWidth, color, true);
+    }
+
+    private void drawFitted(GuiGraphics graphics, Component text, float x, float y, float maxWidth, int color, boolean centered) {
+        float textWidth = width(text);
+        float size = textWidth > maxWidth ? maxWidth / textWidth : 1;
+        float left = centered ? x - textWidth * size / 2 : x;
+        // Shrunk text stays vertically centered on its row.
+        drawText(graphics, text, left, y + (1 - size) * 5, color, size);
+    }
+
+    private static void triangleRight(GuiGraphics graphics, int x, int y, int half, int color) {
+        for (int i = 0; i < half; i++) {
+            graphics.fill(x + i, y + i, x + i + 1, y + 2 * half - 1 - i, color);
+        }
+    }
+
+    private static void triangleLeft(GuiGraphics graphics, int x, int y, int half, int color) {
+        for (int i = 0; i < half; i++) {
+            graphics.fill(x + half - 1 - i, y + i, x + half - i, y + 2 * half - 1 - i, color);
+        }
+    }
+
+    private static void triangleUp(GuiGraphics graphics, int x, int y, int half, int color) {
+        for (int i = 0; i < half; i++) {
+            graphics.fill(x - i, y + i, x + i + 1, y + i + 1, color);
+        }
+    }
+
+    private static void triangleDown(GuiGraphics graphics, int x, int y, int half, int color) {
+        for (int i = 0; i < half; i++) {
+            graphics.fill(x - i, y + half - 1 - i, x + i + 1, y + half - i, color);
+        }
+    }
+
+    private static int lerpColor(int from, int to, float t) {
+        int r = Math.round(Mth.lerp(t, (from >> 16) & 0xFF, (to >> 16) & 0xFF));
+        int g = Math.round(Mth.lerp(t, (from >> 8) & 0xFF, (to >> 8) & 0xFF));
+        int b = Math.round(Mth.lerp(t, from & 0xFF, to & 0xFF));
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+}

@@ -12,8 +12,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * OMORI's own sound effects (assets/omori/sounds, see sounds.json). They are stereo like in the game, so Minecraft
- * plays them without direction or distance fading, to the players in range.
+ * OMORI's own sound effects (assets/omori/sounds, see sounds.json), converted to mono so Minecraft plays them
+ * from where they happen, fading with distance.
  */
 public final class ModSounds {
 
@@ -34,6 +34,13 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_ANGRY_2 = register("emotion.angry_2");
     public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_AFRAID = register("emotion.afraid");
     public static final DeferredHolder<SoundEvent, SoundEvent> EMOTION_NEUTRAL = register("emotion.neutral");
+    // OMORI menu (played only for the player using it).
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENU_OPEN = register("menu.open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENU_CURSOR = register("menu.cursor");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENU_SELECT = register("menu.select");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENU_CANCEL = register("menu.cancel");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENU_BUZZER = register("menu.buzzer");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENU_EQUIP = register("menu.equip");
 
     private ModSounds() {
     }

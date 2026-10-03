@@ -13,5 +13,11 @@
   "emotion.angry": {"subtitle": "subtitles.omori.emotion.angry", "sounds": ["omori:emotion/angry"]},
   "emotion.angry_2": {"subtitle": "subtitles.omori.emotion.angry", "sounds": ["omori:emotion/angry_2"]},
   "emotion.afraid": {"subtitle": "subtitles.omori.emotion.afraid", "sounds": ["omori:emotion/afraid"]},
-  "emotion.neutral": {"subtitle": "subtitles.omori.emotion.neutral", "sounds": ["omori:emotion/neutral"]}
+  "emotion.neutral": {"subtitle": "subtitles.omori.emotion.neutral", "sounds": ["omori:emotion/neutral"]},
+  "menu.open": {"sounds": ["omori:menu/open"]},
+  "menu.cursor": {"sounds": ["omori:menu/cursor"]},
+  "menu.select": {"sounds": ["omori:menu/select"]},
+  "menu.cancel": {"sounds": ["omori:menu/cancel"]},
+  "menu.buzzer": {"sounds": ["omori:menu/buzzer"]},
+  "menu.equip": {"sounds": ["omori:menu/equip"]}
 }

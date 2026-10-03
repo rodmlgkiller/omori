@@ -22,6 +22,8 @@ public final class OmoriFont {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "omori");
     /** Same font rasterized at 1 pixel per unit: the stronger pixel look of the heart / juice bar numbers. */
     public static final ResourceLocation BARS_ID = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "omori_bars");
+    /** Same font rasterized finer for the OMORI menu, where text is bigger: the thin strokes of P, F... survive. */
+    public static final ResourceLocation MENU_ID = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "omori_menu");
 
     /** Updated once per tick: the font is looked up per glyph, so this must stay a plain field read. */
     private static volatile boolean replacingDefault;

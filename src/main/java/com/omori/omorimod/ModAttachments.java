@@ -1,6 +1,7 @@
 package com.omori.omorimod;
 
 import com.mojang.serialization.Codec;
+import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
@@ -58,6 +59,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Integer>> OMORI_EXP = ATTACHMENTS.register("omori_exp",
             () -> AttachmentType.builder(() -> 0)
                     .serialize(Codec.INT)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:charms, players only: owned CHARMS and the worn one. Kept on death, like all OMORI equipment. */
+    public static final Supplier<AttachmentType<CharmData>> CHARMS = ATTACHMENTS.register("charms",
+            () -> AttachmentType.builder(() -> CharmData.EMPTY)
+                    .serialize(CharmData.CODEC, data -> !data.equals(CharmData.EMPTY))
                     .copyOnDeath()
                     .build());
 
