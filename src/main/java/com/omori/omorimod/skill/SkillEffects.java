@@ -39,6 +39,11 @@ public final class SkillEffects {
     private static final int HACK_AWAY_HITS = 3;
     private static final int[] HACK_AWAY_HIT_START_TICKS = {0, 13, 27};
     private static final int[][] HACK_AWAY_CUT_LANDS_TICKS = {{3, 9}, {3, 9}, {2}};
+    /**
+     * FINAL STRIKE's cuts, in ticks after the cast: OMORI's animation 13 (OmoriSource) plays a knife hit and shakes the
+     * screen on frames 1, 7, 13, 18, 23, 27, 31, 34, 37, 40, 42, 44, 47 and 49 (the big slash), 80 ms each.
+     */
+    private static final int[] FINAL_STRIKE_HIT_TICKS = {2, 11, 21, 29, 37, 43, 50, 54, 59, 64, 67, 70, 75, 78};
     /** LUCKY SLICE throws the foe back this hard (a normal hit is 0.4; knockback resistance still applies). */
     private static final double LUCKY_SLICE_KNOCKBACK = 1.8;
 
@@ -322,20 +327,24 @@ public final class SkillEffects {
 
     /**
      * FINAL STRIKE: every foe in sight takes ATTACK x 3 against DEFENSE (armor) when OMORI is NEUTRAL, x 4 / 5 / 6 at
-     * the 1st / 2nd / 3rd stage of any EMOTION (counted when the big slash lands).
+     * the 1st / 2nd / 3rd stage of any EMOTION, split evenly among the animation's cuts: each cut hits when it is drawn,
+     * with OMORI's knife sound (emotion counted on each cut).
      */
     private static void finalStrike(ServerPlayer caster, List<LivingEntity> targets) {
         for (LivingEntity target : targets) {
             SkillUtil.showAnimation(caster, target, Skill.FINAL_STRIKE);
         }
-        later(Skill.FINAL_STRIKE.effectDelayTicks(), () -> {
-            float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier());
-            for (LivingEntity target : targets) {
-                if (stillThere(target)) {
-                    target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
-                    ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+        for (int hitAt : FINAL_STRIKE_HIT_TICKS) {
+            later(hitAt, () -> {
+                float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier())
+                        / FINAL_STRIKE_HIT_TICKS.length;
+                for (LivingEntity target : targets) {
+                    if (stillThere(target)) {
+                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+                        ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+                    }
                 }
-            }
-        });
+            });
+        }
     }
 }

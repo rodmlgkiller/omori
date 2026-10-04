@@ -24,7 +24,7 @@
   "skill.shun": {"subtitle": "subtitles.omori.skill.shun", "sounds": ["omori:skill/shun"]},
   "skill.stare": {"subtitle": "subtitles.omori.skill.stare", "sounds": ["omori:skill/stare"]},
   "skill.exploit": {"subtitle": "subtitles.omori.skill.exploit", "sounds": ["omori:skill/exploit"]},
-  "skill.final_strike": {"subtitle": "subtitles.omori.skill.final_strike", "sounds": ["omori:skill/final_strike"]},
+  "skill.lucky_slice": {"subtitle": "subtitles.omori.skill.lucky_slice", "sounds": ["omori:skill/lucky_slice"]},
   "battle.stat_down": {"subtitle": "subtitles.omori.battle.stat_down", "sounds": ["omori:battle/stat_down"]},
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
   "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},

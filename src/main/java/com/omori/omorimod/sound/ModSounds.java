@@ -45,7 +45,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_SHUN = register("skill.shun");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_STARE = register("skill.stare");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_EXPLOIT = register("skill.exploit");
-    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_FINAL_STRIKE = register("skill.final_strike");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_LUCKY_SLICE = register("skill.lucky_slice");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAT_DOWN = register("battle.stat_down");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
@@ -87,13 +87,14 @@ public final class ModSounds {
             case MOCK -> SKILL_MOCK;
             case HACK_AWAY -> SKILL_HACK_AWAY;
             case OBSERVE -> SKILL_OBSERVE;
-            case LUCKY_SLICE -> KNIFE_HIT;
+            case LUCKY_SLICE -> SKILL_LUCKY_SLICE;
             case TRICK -> SKILL_TRICK;
             case PAINFUL_TRUTH -> SKILL_PAINFUL_TRUTH;
             case SHUN -> SKILL_SHUN;
             case STARE -> SKILL_STARE;
             case EXPLOIT -> SKILL_EXPLOIT;
-            case FINAL_STRIKE -> SKILL_FINAL_STRIKE;
+            // Not played on cast: each of its hits plays the knife hit (see SkillEffects#finalStrike).
+            case FINAL_STRIKE -> KNIFE_HIT;
         };
     }
 

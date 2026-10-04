@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.client.CameraShake;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.ObservedMarkers;
 import com.omori.omorimod.client.SkillTargeting;
@@ -890,7 +891,7 @@ public final class OmoriTestMod {
                 "kill @e[type=husk,distance=..40]",
                 "summon minecraft:husk 998.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\"]," + husk100 + "}",
                 "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\"]," + husk100 + "}");
-        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "final_strike")));
+        step(60, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "final_strike"))); // a skill used before may still be busy
         serverCheck(5, "FINAL STRIKE learned at level 35 and equipped", player ->
                 SkillUtil.learned(player).contains(Skill.FINAL_STRIKE) && SkillUtil.get(player).skill(0) == Skill.FINAL_STRIKE);
         step(5, () -> mc.gui.getChat().clearMessages(false));
@@ -900,20 +901,29 @@ public final class OmoriTestMod {
         step(1, () -> screenshot("omoritest_final_strike_targets.png"));
         step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         step(30, () -> screenshot("omoritest_final_strike_cuts.png"));
-        serverCheck(30, "FINAL STRIKE: no hit before the big slash", player -> {
+        // 1.5 s in: 4 of the 14 cuts have hit.
+        float[] firstCuts = new float[1];
+        serverCheck(1, "FINAL STRIKE: the first cuts already hit both husks", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
                     husk -> husk.getTags().contains("final"));
-            return husks.size() == 2 && husks.stream().allMatch(husk -> husk.getHealth() == 100);
+            firstCuts[0] = 100 - huskHealth(player, "final");
+            LOGGER.info("[OMORITEST] FINAL STRIKE: after 4 cuts a husk took {}", firstCuts[0]);
+            return husks.size() == 2 && husks.stream().allMatch(husk -> husk.getHealth() < 100);
         });
-        step(18, () -> screenshot("omoritest_final_strike_slash.png"));
-        serverCheck(6, "FINAL STRIKE: both husks hit, 50 JUICE spent", player -> {
+        step(47, () -> screenshot("omoritest_final_strike_slash.png"));
+        serverCheck(6, "FINAL STRIKE: 14 cuts in all (about 3.5 x the first 4), 50 JUICE spent", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
                     husk -> husk.getTags().contains("final"));
             husks.forEach(husk -> LOGGER.info("[OMORITEST] FINAL STRIKE: husk took {}", 100 - husk.getHealth()));
-            return husks.size() == 2 && husks.stream().allMatch(husk -> husk.getHealth() < 100)
-                    && JuiceUtil.get(player).current() == 10;
+            float ratio = (100 - huskHealth(player, "final")) / firstCuts[0];
+            return husks.size() == 2 && ratio > 2.5F && ratio < 4.6F && JuiceUtil.get(player).current() == 10;
         });
         commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral");
+        // A skill's damage shakes a non-omori player's camera.
+        commands(1, "class @s none");
+        commands(5, "damage @s 2 omori:skill");
+        step(2, () -> check("a non-omori player hit by a skill: the camera shakes", CameraShake.shaking()));
+        commands(20, "class @s omori");
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

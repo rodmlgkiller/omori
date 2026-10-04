@@ -42,3 +42,13 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - Hits every living entity in sight (same selection as HACK AWAY's targets), all at once when the big slash lands
   (3.92 s into the 4.32 s GIF). ATTACK x 3 NEUTRAL, x 4 / 5 / 6 at emotion stage 1 / 2 / 3 (any emotion).
 - The GIF plays on each foe. Sound at cast: BA_attack_something_omori (guess) + the knife hit on each foe.
+
+## Revised with OmoriSource (github.com/Escartem/OmoriSource, data/Skills.json + Animations.json)
+- Sounds now follow the original animations (sound + frame, 80 ms per frame):
+  SAD POEM = BA_angsty_song + BA_sad_poem at 480 ms; PAINFUL TRUTH = SAD POEM's book and sound on OMORI + SYS_chalk and
+  SE_bs_record_scratch (800 ms) on the foe; MOCK = BA_expand at 480 ms (was BA_taunt); STARE = SE_evil4 at 1.04 s;
+  stat down = BA_stat_down3 + BA_Stat_Down; LUCKY SLICE = swish + 2 knife hits; FINAL STRIKE = a knife hit per cut.
+- "Greatly reduce" confirmed: TRICK/SHUN/MOCK add the 3rd-tier state directly.
+- FINAL STRIKE: 14 hits, one per cut (frames 1, 7, 13 ... 49), each 1/14 of the total. Armor reduces small hits a bit
+  more than one big hit, so against armor the total is somewhat lower than before.
+- Camera shake: non-omori players hurt by any skill get a short left-right camera swing (2.5 degrees, 0.32 s).

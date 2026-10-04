@@ -35,8 +35,9 @@ public enum Skill {
     LUCKY_SLICE("lucky_slice", 12, 15, false, 2, 8),
     // Red hands point at the foe from all around, a question mark, then it bursts at 1.2 s (2.32 s in all).
     TRICK("trick", 15, 20, false, 24, 47),
-    // A sheet of paper is written on, torn and bursts (1.12 s); it hits as it bursts, at 720 ms.
-    PAINFUL_TRUTH("painful_truth", 19, 10, false, 14, 23),
+    // SAD POEM's book on OMORI (2.7 s) while a sheet of paper is written on and torn on the foe; it hits when the
+    // paper tears, at 800 ms (OmoriSource, animations 5 and 19).
+    PAINFUL_TRUTH("painful_truth", 19, 10, false, 16, 54),
     // Nine red hands close in around the foe and hold it (2.4 s); it hits when the hold ends, at 2.08 s.
     SHUN("shun", 20, 20, false, 42, 48),
     // An eye opens over the foe (2.4 s); the stats go down when it is wide open, at 1.04 s.
@@ -44,7 +45,7 @@ public enum Skill {
     // Plays TRICK, SHUN or MOCK on a HAPPY, SAD or ANGRY foe, a solid hit otherwise; each lands when its own
     // animation gets there (see SkillEffects#exploit). In use as long as the longest of them.
     EXPLOIT("exploit", 30, 30, false, 3, 48),
-    // A flurry of cuts on every foe in sight (4.32 s), ending in one big slash that hits them all at 3.92 s.
+    // A flurry of 14 cuts on every foe in sight (4.32 s), the last one a big slash at 3.92 s: each cut hits.
     FINAL_STRIKE("final_strike", 35, 50, false, 78, 87);
 
     /** Learned some other way than by level (see SkillUtil#grant). */

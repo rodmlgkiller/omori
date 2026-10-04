@@ -219,7 +219,8 @@ public final class SkillAnimations {
             case OBSERVE -> List.of(new Part(OBSERVE, 0));
             case LUCKY_SLICE -> List.of(new Part(LUCKY_SLICE, 0));
             case TRICK -> List.of(new Part(TRICK, 0));
-            case PAINFUL_TRUTH -> List.of(new Part(PAINFUL_TRUTH, 0));
+            // SAD POEM's book over OMORI, and the paper on the foe.
+            case PAINFUL_TRUTH -> List.of(new Part(SAD_POEM, 0), new Part(PAINFUL_TRUTH, 0));
             case SHUN -> List.of(new Part(SHUN, 0));
             case STARE -> List.of(new Part(STARE, 0));
             case FINAL_STRIKE -> List.of(new Part(FINAL_STRIKE, 0));

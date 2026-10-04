@@ -105,12 +105,18 @@ public final class SkillUtil {
         SkillTimers.started(caster, skill);
         if (skill == Skill.EXPLOIT) {
             // Its animation and sound depend on the foe's emotion (see SkillEffects#exploit).
+        } else if (skill.hitsAll()) {
+            // Every hit plays its own sound on the foes (see SkillEffects).
         } else if (skill.multiTarget()) {
             // Each hit shows its own animation on the foe it lands on (see SkillEffects).
             ModSounds.playAt(caster, ModSounds.forSkill(skill));
         } else {
             showAnimation(caster, target, skill);
             ModSounds.playAt(skill.playsOnTarget() ? target : caster, ModSounds.forSkill(skill));
+            if (skill == Skill.PAINFUL_TRUTH) {
+                // SAD POEM's book and its sound on OMORI, while the paper tears on the foe.
+                ModSounds.playAt(caster, ModSounds.SKILL_SAD_POEM);
+            }
         }
         SkillEffects.schedule(skill, caster, targets);
         return true;

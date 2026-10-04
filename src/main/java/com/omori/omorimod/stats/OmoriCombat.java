@@ -10,6 +10,7 @@ import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.network.SlashPayload;
+import com.omori.omorimod.network.ShakePayload;
 import com.omori.omorimod.popup.Popups;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.skill.Interruptions;
@@ -202,6 +203,10 @@ public final class OmoriCombat {
         if (attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker
                 && !event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
             ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+        }
+        // A skill shakes the screen of the (non-omori) player it hurts, as OMORI's skills shake the battle.
+        if (event.getSource().is(OmoriDamageTypes.IS_SKILL) && target instanceof ServerPlayer hurt && omoriPlayer(hurt) == null) {
+            PacketDistributor.sendToPlayer(hurt, ShakePayload.INSTANCE);
         }
     }
 
