@@ -19,6 +19,8 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> SKILL = key("skill");
     public static final ResourceKey<DamageType> SKILL_CRITICAL = key("skill_critical");
     public static final ResourceKey<DamageType> SKILL_PIERCING = key("skill_piercing");
+    /** A skill hit whose armor reduction was already worked out (FINAL STRIKE's cuts share one): armor is skipped. */
+    public static final ResourceKey<DamageType> SKILL_ARMOR_APPLIED = key("skill_armor_applied");
     public static final TagKey<DamageType> IS_SKILL =
             TagKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "skill"));
     /** Skill hits that are always critical ({@link #SKILL_CRITICAL}, {@link #SKILL_PIERCING}: STAB). */

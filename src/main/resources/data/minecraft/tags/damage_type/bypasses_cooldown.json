@@ -3,6 +3,7 @@
   "values": [
     "omori:skill",
     "omori:skill_critical",
-    "omori:skill_piercing"
+    "omori:skill_piercing",
+    "omori:skill_armor_applied"
   ]
 }

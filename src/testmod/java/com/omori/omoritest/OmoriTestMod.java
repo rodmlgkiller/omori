@@ -890,7 +890,10 @@ public final class OmoriTestMod {
         commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 35", "emotion @s happy", "juice @s set 60",
                 "kill @e[type=husk,distance=..40]",
                 "summon minecraft:husk 998.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\"]," + husk100 + "}",
-                "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\"]," + husk100 + "}");
+                // This one wears 12 armor: as one big hit, the whole strike loses only a little to it.
+                "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\",\"armored\"],"
+                        + "Health:100f,attributes:[{id:\"minecraft:generic.max_health\",base:100},"
+                        + "{id:\"minecraft:generic.armor\",base:12}]}");
         step(60, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "final_strike"))); // a skill used before may still be busy
         serverCheck(5, "FINAL STRIKE learned at level 35 and equipped", player ->
                 SkillUtil.learned(player).contains(Skill.FINAL_STRIKE) && SkillUtil.get(player).skill(0) == Skill.FINAL_STRIKE);
@@ -917,6 +920,22 @@ public final class OmoriTestMod {
             husks.forEach(husk -> LOGGER.info("[OMORITEST] FINAL STRIKE: husk took {}", 100 - husk.getHealth()));
             float ratio = (100 - huskHealth(player, "final")) / firstCuts[0];
             return husks.size() == 2 && ratio > 3.0F && ratio < 5.2F && JuiceUtil.get(player).current() == 10;
+        });
+        // Armor 12 against the whole strike (~45): -9.6% (vanilla max(12/5, 12 - 4 x 45/8) / 25), not the -38% each
+        // small cut alone would lose. The plain husk has the husk's natural 2 armor (-1.6%).
+        serverCheck(0, "FINAL STRIKE: armor counted once on the whole strike (armored husk takes ~90% as much)", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("final"));
+            float armored = 0, plain = 0;
+            for (Husk husk : husks) {
+                if (husk.getTags().contains("armored")) {
+                    armored = 100 - husk.getHealth();
+                } else {
+                    plain = 100 - husk.getHealth();
+                }
+            }
+            LOGGER.info("[OMORITEST] FINAL STRIKE: armored took {}, plain took {}", armored, plain);
+            return plain > 0 && armored / plain > 0.78F && armored / plain < 1.05F;
         });
         commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral");
         // A skill's damage shakes a non-omori player's camera.

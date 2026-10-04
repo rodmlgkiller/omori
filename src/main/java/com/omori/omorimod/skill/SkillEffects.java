@@ -8,10 +8,14 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.OmoriArmor;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -340,15 +344,28 @@ public final class SkillEffects {
             // The last cut, the big slash, hits 3 times as hard as the others.
             float weight = cut == FINAL_STRIKE_HIT_TICKS.length - 1 ? FINAL_STRIKE_LAST_CUT : 1;
             later(FINAL_STRIKE_HIT_TICKS[cut], () -> {
-                float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier())
-                        / FINAL_STRIKE_HIT_TICKS.length * weight;
+                float total = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier());
                 for (LivingEntity target : targets) {
                     if (stillThere(target)) {
-                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+                        // Like OMORI ("ATTACK x n - DEFENSE" once): the armor reduces the whole strike once, and each
+                        // cut deals its share of what is left (so small cuts aren't reduced more than one big hit).
+                        float damage = afterArmor(target, total, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL))
+                                / FINAL_STRIKE_HIT_TICKS.length * weight;
+                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage);
                         ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                     }
                 }
             });
         }
+    }
+
+    /** {@code damage} after the target's armor, as a hit of {@code source} would take it (omori players: OmoriArmor). */
+    private static float afterArmor(LivingEntity target, float damage, DamageSource source) {
+        if (source.is(DamageTypeTags.BYPASSES_ARMOR)) {
+            return damage;
+        }
+        return OmoriArmor.applies(target) ? OmoriArmor.damageAfterAbsorb(target, damage, source)
+                : CombatRules.getDamageAfterAbsorb(target, damage, source, target.getArmorValue(),
+                (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
     }
 }

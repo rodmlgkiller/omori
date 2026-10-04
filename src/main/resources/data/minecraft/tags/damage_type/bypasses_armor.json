@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "omori:skill_piercing"
+    "omori:skill_piercing", "omori:skill_armor_applied"
   ]
 }
