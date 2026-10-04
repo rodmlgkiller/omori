@@ -1116,11 +1116,13 @@ public final class OmoriTestMod {
         commands(1, "emotion @s sad");
         serverCheck(2, "PAPER BAG: can't feel SAD", player -> EmotionUtil.get(player) == Emotion.NEUTRAL);
         // ABBI'S EYE: everything within 16 blocks is OBSERVED, not further.
-        commands(1, "kill @e[type=husk,distance=..40]", "charm @s equip abbis_eye",
+        commands(1, "tp @s 1000 -60 1000 0 0", "kill @e[type=husk,distance=..40]", "charm @s equip abbis_eye",
                 "summon minecraft:husk 1000.5 -60 1010.5 {NoAI:1b,Tags:[\"near\"]}",
                 "summon minecraft:husk 1000.5 -60 1022.5 {NoAI:1b,Tags:[\"far\"]}");
         serverCheck(25, "ABBI'S EYE: the husk 10 blocks away is OBSERVED, the one 22 away isn't", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(30));
+            husks.forEach(husk -> LOGGER.info("[OMORITEST] ABBI'S EYE: {} at {} from {}, observed {}", husk.getTags(),
+                    husk.distanceTo(player), player.position(), husk.hasEffect(ModEffects.OBSERVED)));
             return husks.size() == 2 && husks.stream().allMatch(husk ->
                     husk.hasEffect(ModEffects.OBSERVED) == husk.getTags().contains("near"));
         });

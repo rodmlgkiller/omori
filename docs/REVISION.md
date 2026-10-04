@@ -84,7 +84,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 
 ## CHARM effects, battle ENERGY and CLAMS (user decisions in brackets)
 - Combat [enter on hitting / being hit, 10 s of calm ends it]: OmoriBattle. ENERGY 0-10, +1 per hit dealt or taken
-  [as proposed; in OMORI only damage taken counts], shown at the top of the screen in combat [HUD] with OMORI's bar.
+  [as proposed; in OMORI only damage taken counts], shown at the top of the screen in combat [HUD] with OMORI's
+  HEADSPACE meter from textures/combat.png (bar colour per 2 ENERGY, the ENERGY's wavy line scrolling along it; OMORI
+  draws the line as a short sweeping trace, here it scrolls whole so the dotted waves read).
 - Start emotion charms (DAISY, BABY CHICKEN, FLOWER CLIP, HEART STRING, WEDDING RING / HOMEWORK, DEEP POETRY BOOK /
   FINGER, PUNCHING BAG / MAGICAL BEAN random): on entering combat, only if NEUTRAL.
 - ENERGY charms use OMORI's formulas: 5-LEAF CLOVER LUCK E+2, FOX TAIL SPD 3E+5, INNER TUBE DEF E+2, RED RIBBON
