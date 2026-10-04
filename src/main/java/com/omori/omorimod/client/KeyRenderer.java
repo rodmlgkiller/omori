@@ -43,17 +43,22 @@ public class KeyRenderer extends EntityRenderer<KeyEntity> {
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(key.getPosition(partialTick));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
         Matrix4f matrix = pose.last().pose();
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(KeySprites.MAP));
+        // A KEY already picked up (only seen in creative): half transparent.
+        boolean owned = HangmanClient.owned(key);
+        int color = owned ? 0x80FFFFFF : 0xFFFFFFFF;
+        VertexConsumer consumer = buffers.getBuffer(owned ? RenderType.entityTranslucent(KeySprites.MAP)
+                : RenderType.entityCutoutNoCull(KeySprites.MAP));
         float half = SIZE / 2;
-        vertex(consumer, pose, matrix, -half, SIZE, u0, v0, light);
-        vertex(consumer, pose, matrix, -half, 0, u0, v1, light);
-        vertex(consumer, pose, matrix, half, 0, u1, v1, light);
-        vertex(consumer, pose, matrix, half, SIZE, u1, v0, light);
+        vertex(consumer, pose, matrix, -half, SIZE, u0, v0, light, color);
+        vertex(consumer, pose, matrix, -half, 0, u0, v1, light, color);
+        vertex(consumer, pose, matrix, half, 0, u1, v1, light, color);
+        vertex(consumer, pose, matrix, half, SIZE, u1, v0, light, color);
         pose.popPose();
     }
 
-    private static void vertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float y, float u, float v, int light) {
-        consumer.addVertex(matrix, x, y, 0).setColor(0xFFFFFFFF).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+    private static void vertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float y, float u, float v,
+                               int light, int color) {
+        consumer.addVertex(matrix, x, y, 0).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light).setNormal(pose.last(), 0, 1, 0);
     }
 

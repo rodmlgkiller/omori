@@ -1300,9 +1300,12 @@ public final class OmoriTestMod {
         commands(1, "keys @s reset", "class @s none");
         step(5, () -> check("not omori: the KEY is hidden", mc.level.getEntitiesOfClass(KeyEntity.class,
                 mc.player.getBoundingBox().inflate(6)).stream().noneMatch(KeyEntity.clientSees)));
-        commands(1, "class @s omori", "gamemode creative");
-        step(5, () -> mc.level.getEntitiesOfClass(KeyEntity.class, mc.player.getBoundingBox().inflate(6))
-                .forEach(key -> mc.gameMode.attack(mc.player, key)));
+        // Creative: a KEY you already have is seen at half opacity and can be hit away (aiming at it).
+        commands(1, "class @s omori", "keys @s give w", "gamemode creative", "tp @s 1000.5 -60 1000.5 0 35");
+        step(10, () -> check("creative: the owned KEY is seen (half opacity)", mc.level.getEntitiesOfClass(KeyEntity.class,
+                mc.player.getBoundingBox().inflate(6)).stream().allMatch(KeyEntity.clientSees)));
+        step(1, () -> screenshot("omoritest_hangman_creative_owned.png"));
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         serverCheck(5, "creative hit: the KEY is gone", player -> player.serverLevel()
                 .getEntitiesOfClass(KeyEntity.class, player.getBoundingBox().inflate(6)).isEmpty());
         commands(1, "gamemode survival", "keys @s reset", "clear @s omori:key_w");

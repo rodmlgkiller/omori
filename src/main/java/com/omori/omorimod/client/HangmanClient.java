@@ -28,9 +28,19 @@ public final class HangmanClient {
         event.registerEntityRenderer(ModEntities.KEY.get(), KeyRenderer::new);
     }
 
-    /** Only omori players see the KEYS, each one until they have picked it up. */
+    /**
+     * Only omori players see the KEYS, each one until they have picked it up; in creative they still see (half
+     * transparent, see {@link #owned}) and can hit away the ones they have.
+     */
     private static boolean sees(KeyEntity key) {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !Hangman.get(player).has(key.letter());
+        return player != null && ClassUtil.hasClass(player, OmoriClassRules.OMORI)
+                && (!Hangman.get(player).has(key.letter()) || player.isCreative());
+    }
+
+    /** Whether the local player already has this KEY (drawn at half opacity in creative). */
+    static boolean owned(KeyEntity key) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && Hangman.get(player).has(key.letter());
     }
 }

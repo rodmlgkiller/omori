@@ -156,3 +156,4 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - OMORI's forced menu after the last right KEY (new letter fading in and flipping) is not done: it belongs to a story
   event, not to the pickup.
 - /keys <targets> [give|take <letter|all> | pickup <letter> | reset] for testing (pickup plays the scene).
+- [user] In creative, omori players also see the KEYS they already have, at half opacity, and can hit them away.
