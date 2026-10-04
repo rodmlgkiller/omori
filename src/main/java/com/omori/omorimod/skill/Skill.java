@@ -32,7 +32,9 @@ public enum Skill {
     // Not learned by level (SHAWN teaches it in OMORI): see SkillUtil#grant. The eye opens 0.56 s in.
     OBSERVE("observe", Skill.NOT_BY_LEVEL, 0, false, 11, 35),
     // A quick cross cut (400 ms) that strikes on its 2nd frame. "Acts first": see ignoresBusy and SkillEffects.
-    LUCKY_SLICE("lucky_slice", 12, 15, false, 2, 8);
+    LUCKY_SLICE("lucky_slice", 12, 15, false, 2, 8),
+    // Red hands point at the foe from all around, a question mark, then it bursts at 1.2 s (2.32 s in all).
+    TRICK("trick", 15, 20, false, 24, 47);
 
     /** Learned some other way than by level (see SkillUtil#grant). */
     public static final int NOT_BY_LEVEL = -1;

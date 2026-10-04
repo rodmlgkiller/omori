@@ -2,6 +2,7 @@ package com.omori.omorimod.skill;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.pocket.PocketItem;
@@ -110,6 +111,7 @@ public final class SkillEffects {
             case HACK_AWAY -> hackAwayHit(caster, target, 1);
             // No potion particles: omori players see the eye instead (ObservedMarkers).
             case LUCKY_SLICE -> luckySlice(caster, target);
+            case TRICK -> trick(caster, target);
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
         }
@@ -231,5 +233,17 @@ public final class SkillEffects {
         target.knockback(LUCKY_SLICE_KNOCKBACK, caster.getX() - target.getX(), caster.getZ() - target.getZ());
         // Players only move on their client: send them their new motion.
         target.hurtMarked = true;
+    }
+
+    /**
+     * TRICK: ATTACK x 3 against DEFENSE (armor). A HAPPY (or ECSTATIC, MANIC) foe also has its SPEED greatly reduced
+     * (SPEED DOWN straight to -30%, see StatDowns).
+     */
+    private static void trick(ServerPlayer caster, LivingEntity target) {
+        float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3;
+        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        if (stillThere(target) && EmotionUtil.get(target).family() == Emotion.HAPPY) {
+            StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster);
+        }
     }
 }

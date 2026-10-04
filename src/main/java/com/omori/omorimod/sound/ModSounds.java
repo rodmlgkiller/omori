@@ -40,6 +40,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_MOCK = register("skill.mock");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_HACK_AWAY = register("skill.hack_away");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_OBSERVE = register("skill.observe");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_TRICK = register("skill.trick");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STAT_DOWN = register("battle.stat_down");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).
@@ -81,6 +83,7 @@ public final class ModSounds {
             case HACK_AWAY -> SKILL_HACK_AWAY;
             case OBSERVE -> SKILL_OBSERVE;
             case LUCKY_SLICE -> KNIFE_HIT;
+            case TRICK -> SKILL_TRICK;
         };
     }
 

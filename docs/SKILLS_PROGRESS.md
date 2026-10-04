@@ -1,0 +1,19 @@
+# Skills progress (autonomous work log)
+
+Instructions from the user (2026-10-04), while away:
+- Add OMORI's own skills from the original game, in order (by unlock level; special ones such as OBSERVE via `/skill grant`). Only OMORI's skills, no follow-ups.
+- Stat-down effects (ATTACK / DEFENSE / SPEED DOWN): tiers like OMORI (-10%, -20%, -30%, max -30%), each application one tier more. MOCKED applies -30% ATTACK directly.
+- Any open question: decide, and write it in `docs/REVISION.md` (needs the user's review).
+- Test each skill only in its own test section (`scratchpad/runtest.sh <tag> <section>`); opening the Minecraft test client is allowed.
+- One commit per skill (local, no push). Build with JDK 21 (`~/.jdks/ms-21.0.12.1`).
+- Downloading OMORI sprites/GIFs/sounds from the OMORI wiki and the spriters-resource sound pack is allowed.
+
+## Done
+- SAD POEM, STAB, BREAD SLICE, MOCK, HACK AWAY, OBSERVE, LUCKY SLICE
+- Stat-down system (effect/StatDowns, ATTACK/DEFENSE/SPEED DOWN) + MOCKED -30%
+- TRICK (test section "trick")
+
+## Next / in progress
+Order (wiki Template:OMORI_Skills): PAINFUL TRUTH (19), SHUN (20), STARE (25), EXPLOIT (30), FINAL STRIKE (35),
+then granted ones: RED HANDS, VERTIGO, CRIPPLE, SUFFOCATE; then GUARD (basic). Raw GIFs/sounds downloaded to
+scratchpad/omori_assets/new and omori_assets/snd (mono_*.ogg).

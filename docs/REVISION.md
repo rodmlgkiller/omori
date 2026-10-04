@@ -1,0 +1,18 @@
+# Needs review
+
+Decisions taken without the user while adding skills. Each entry: the skill, what was decided, and why.
+
+## Stat downs (ATTACK / DEFENSE / SPEED DOWN) — new effects
+- Tiers like OMORI: -10% / -20% / -30% (max), 1 minute; re-applying raises the tier and restarts the minute.
+- "Greatly reduce" in OMORI's skill texts (TRICK, SHUN, VERTIGO, CRIPPLE, SUFFOCATE) = straight to -30%, the same as
+  your rule for MOCK.
+- ATTACK DOWN: the damage the entity deals. It does NOT stack with MOCKED: the lower of the two applies (never past -30%).
+- DEFENSE DOWN: the entity takes +10/20/30% damage (not an armor reduction, so it also works on mobs without armor).
+- SPEED DOWN: movement speed and attack speed -10/20/30%.
+- Icons: simple coloured down arrows I drew (red / blue / green), not OMORI sprites. Sound: OMORI's BA_Stat_Down.
+- MOCKED is now -30% (was -40%).
+
+## TRICK (level 15, 20 JUICE)
+- ATTACK x 3; a HAPPY/ECSTATIC/MANIC foe gets SPEED DOWN -30%.
+- Animation Trick_(Omori).gif at half size (full size was too tall for one texture); hands drawn at the same pixel size
+  as MOCK's. Damage lands at the burst (1.2 s). Sound: BA_trick.

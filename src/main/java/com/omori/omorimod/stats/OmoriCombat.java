@@ -4,6 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -111,9 +112,14 @@ public final class OmoriCombat {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
         }
-        // MOCKED (MOCK on an ANGRY foe): it hits much weaker, whoever it hits.
-        double mocked = source instanceof LivingEntity attackerEntity && attackerEntity.hasEffect(ModEffects.MOCKED)
-                ? ModEffects.MOCKED_DAMAGE_MULTIPLIER : 1;
+        // ATTACK DOWN / MOCKED (MOCK on an ANGRY foe): it hits weaker, whoever it hits. They don't add up: like OMORI,
+        // ATTACK never goes lower than -30%. DEFENSE DOWN: the target takes more.
+        double mocked = 1;
+        if (source instanceof LivingEntity attackerEntity) {
+            mocked = Math.min(StatDowns.multiplier(attackerEntity, ModEffects.ATTACK_DOWN),
+                    attackerEntity.hasEffect(ModEffects.MOCKED) ? ModEffects.MOCKED_DAMAGE_MULTIPLIER : 1);
+        }
+        mocked *= 2 - StatDowns.multiplier(target, ModEffects.DEFENSE_DOWN);
         if (!omoriInvolved && emotion == 1 && mocked == 1) {
             return;
         }

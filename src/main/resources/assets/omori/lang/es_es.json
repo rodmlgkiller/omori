@@ -138,5 +138,12 @@
   "command.omori.skill.list": "%s conoce: %s",
   "command.omori.skill.error.unknown": "Habilidad desconocida: '%s'.",
   "skill.omori.lucky_slice": "LUCKY SLICE",
-  "skill.omori.lucky_slice.description": "Actúa primero, interrumpe y empuja. Más fuerte si estás HAPPY."
+  "skill.omori.lucky_slice.description": "Actúa primero, interrumpe y empuja. Más fuerte si estás HAPPY.",
+  "effect.omori.attack_down": "Ataque reducido",
+  "effect.omori.defense_down": "Defensa reducida",
+  "effect.omori.speed_down": "Velocidad reducida",
+  "subtitles.omori.battle.stat_down": "Baja una estadística",
+  "skill.omori.trick": "TRICK",
+  "skill.omori.trick.description": "Hace daño. Si el enemigo está HAPPY, reduce mucho su SPEED.",
+  "subtitles.omori.skill.trick": "OMORI hace una jugarreta"
 }

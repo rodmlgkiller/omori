@@ -10,6 +10,7 @@ import com.omori.omorimod.client.SkillTargeting;
 import com.omori.omorimod.client.SkillWheelScreen;
 import com.omori.omorimod.network.EquipSkillPayload;
 import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.pocket.PocketItem;
@@ -552,7 +553,7 @@ public final class OmoriTestMod {
         step(1, () -> press(GLFW.GLFW_KEY_X));
 
         section("mock_hack");
-        // MOCK (level 7, 20 JUICE) on an ANGRY husk: damage, and MOCKED for a minute (it hits 40% weaker).
+        // MOCK (level 7, 20 JUICE) on an ANGRY husk: damage, and MOCKED for a minute (it hits 30% weaker).
         String husk100 = "Health:100f,attributes:[{id:\"minecraft:generic.max_health\",base:100}]";
         commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 10", "emotion @s neutral", "juice @s set 53", "clear @s",
                 "kill @e[type=husk,distance=..40]",
@@ -574,11 +575,11 @@ public final class OmoriTestMod {
             return husks.size() == 1 && husks.get(0).getHealth() < 100 && husks.get(0).hasEffect(ModEffects.MOCKED)
                     && JuiceUtil.get(player).current() == 33;
         });
-        // The MOCKED husk hits the other one for 10: 6 is left (husk armor takes a hair more).
+        // The MOCKED husk hits the other one for 10: 7 is left (husk armor takes a hair more).
         commands(1, "damage @e[tag=victim,limit=1] 10 minecraft:mob_attack by @e[tag=mocked,limit=1]");
-        serverCheck(3, "a MOCKED attacker deals 40% less (10 -> 6)", player -> {
+        serverCheck(3, "a MOCKED attacker deals 30% less (10 -> 7)", player -> {
             float lost = 100 - huskHealth(player, "victim");
-            return lost > 5.5F && lost < 6.1F;
+            return lost > 6.5F && lost < 7.1F;
         });
         // HACK AWAY (level 10, 30 JUICE): every husk on screen gets a red hand; 3 hits go to random ones.
         commands(1, "kill @e[type=husk,distance=..40]",
@@ -734,6 +735,48 @@ public final class OmoriTestMod {
         recordHealth(25);
         commands(1, "damage @s 5 minecraft:mob_attack by @e[tag=lucky,limit=1]");
         serverCheck(2, "a second later its hits land again", player -> player.getHealth() < recordedHealth);
+        commands(1, "kill @e[type=husk,distance=..40]");
+
+        section("trick");
+        // TRICK (level 15, 20 JUICE) on a HAPPY husk: damage, and SPEED DOWN straight to -30%.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 15", "emotion @s neutral", "juice @s set 40",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"tricked\"],"
+                        + "Health:100f,attributes:[{id:\"minecraft:generic.max_health\",base:100}]}",
+                "emotion @e[tag=tricked] happy");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "trick")));
+        serverCheck(5, "TRICK learned at level 15 and equipped", player -> SkillUtil.learned(player).contains(Skill.TRICK)
+                && SkillUtil.get(player).skill(0) == Skill.TRICK);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(8, () -> screenshot("omoritest_trick_hands.png"));
+        step(17, () -> screenshot("omoritest_trick_burst.png"));
+        serverCheck(6, "TRICK on a HAPPY husk: damaged, SPEED DOWN tier 3 (-30% movement), 20 JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("tricked"));
+            if (husks.size() != 1) {
+                return false;
+            }
+            Husk husk = husks.get(0);
+            double speed = husk.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            double base = husk.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            LOGGER.info("[OMORITEST] tricked husk health {} speed {} of {}", husk.getHealth(), speed, base);
+            return husk.getHealth() < 100 && StatDowns.tier(husk, ModEffects.SPEED_DOWN) == 3
+                    && Math.abs(speed - base * 0.7) < 1e-6 && JuiceUtil.get(player).current() == 20;
+        });
+        // Stat downs in tiers: ATTACK DOWN tier 2 hits 20% weaker; DEFENSE DOWN tier 1 takes 10% more.
+        commands(1, "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1006.5 -60 994.5 {NoAI:1b,Tags:[\"weak\"]," + husk100 + "}",
+                "summon minecraft:husk 1008.5 -60 994.5 {NoAI:1b,Tags:[\"soft\"]," + husk100 + "}",
+                "effect give @e[tag=weak] omori:attack_down 60 1", "effect give @e[tag=soft] omori:defense_down 60 0");
+        commands(2, "damage @e[tag=soft,limit=1] 10 minecraft:mob_attack by @e[tag=weak,limit=1]");
+        serverCheck(3, "ATTACK DOWN 2 x DEFENSE DOWN 1: 10 -> 8 x 1.1 = 8.8", player -> {
+            float lost = 100 - huskHealth(player, "soft");
+            LOGGER.info("[OMORITEST] stat downs: lost {}", lost);
+            return lost > 8.3F && lost < 8.9F;
+        });
         commands(1, "kill @e[type=husk,distance=..40]");
 
         section("knife_reference");

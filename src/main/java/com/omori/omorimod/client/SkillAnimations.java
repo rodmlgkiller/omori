@@ -144,6 +144,13 @@ public final class SkillAnimations {
     private static final Animation LUCKY_SLICE = new Animation(OmoriSprites.rl("textures/effect/lucky_slice.png"),
             180, 145, new long[]{80, 80, 80, 160}, true, 95, 82, 0.8F, 0.35F);
 
+    /**
+     * TRICK: red hands pointing at the foe from all around, a question mark and a burst (Trick_(Omori).gif, at half
+     * size), anchored on where they all point. Same pixel size as MOCK's hands.
+     */
+    private static final Animation TRICK = new Animation(OmoriSprites.rl("textures/effect/trick.png"),
+            417, 326, repeat(80, 29), true, 219, 96, 2.4F, 1.2F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -189,6 +196,7 @@ public final class SkillAnimations {
             case MOCK -> List.of(new Part(MOCK, 0));
             case OBSERVE -> List.of(new Part(OBSERVE, 0));
             case LUCKY_SLICE -> List.of(new Part(LUCKY_SLICE, 0));
+            case TRICK -> List.of(new Part(TRICK, 0));
             // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {
                 case 1 -> HACK_AWAY_CUTS_1;

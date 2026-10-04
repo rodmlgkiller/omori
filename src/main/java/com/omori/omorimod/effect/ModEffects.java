@@ -2,8 +2,11 @@ package com.omori.omorimod.effect;
 
 import com.omori.omorimod.OmoriMod;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -26,15 +29,36 @@ public final class ModEffects {
     public static final DeferredHolder<MobEffect, MobEffect> OBSERVED = EFFECTS.register("observed",
             () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x3C3C3C));
 
+    /*
+     * OMORI's stat downs, in tiers like OMORI: amplifier 0, 1, 2 = tier 1, 2, 3 = -10%, -20%, -30% (never lower).
+     * Applied with StatDowns. ATTACK DOWN: the damage it deals (see OmoriCombat); DEFENSE DOWN: more damage taken,
+     * armor or not (see OmoriCombat); SPEED DOWN: movement and attack speed (attribute modifiers, x tier).
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> ATTACK_DOWN = EFFECTS.register("attack_down",
+            () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0xE03C3C));
+    public static final DeferredHolder<MobEffect, MobEffect> DEFENSE_DOWN = EFFECTS.register("defense_down",
+            () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x3C78E0));
+    public static final DeferredHolder<MobEffect, MobEffect> SPEED_DOWN = EFFECTS.register("speed_down",
+            () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x3CC85A)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED, rl("effect.speed_down"),
+                            -StatDowns.PER_TIER, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.ATTACK_SPEED, rl("effect.speed_down"),
+                            -StatDowns.PER_TIER, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
     public static final float OBSERVED_MISS_CHANCE = 0.75F;
     /** Ten seconds. */
     public static final int OBSERVED_TICKS = 20 * 10;
 
-    public static final float MOCKED_DAMAGE_MULTIPLIER = 0.6F;
+    /** MOCK takes 30% off right away (the user's choice: OMORI's lowest ATTACK DOWN tier). */
+    public static final float MOCKED_DAMAGE_MULTIPLIER = 0.7F;
     /** One minute. */
     public static final int MOCKED_TICKS = 20 * 60;
 
     private ModEffects() {
+    }
+
+    private static ResourceLocation rl(String path) {
+        return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, path);
     }
 
     /** MobEffect's constructor is protected; OMORI's effects only carry data, their rules live elsewhere. */
