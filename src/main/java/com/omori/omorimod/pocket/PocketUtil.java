@@ -5,11 +5,16 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.charm.Charm;
 import com.omori.omorimod.charm.CharmEffect;
 import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
+import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SyncPocketPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -55,14 +60,32 @@ public final class PocketUtil {
             return false;
         }
         ModSounds.playAt(player, ModSounds.ITEM_MUNCH);
+        // PRUNE JUICE, ROTTEN MILK: part of the current HEART goes first (as in OMORI: lost, not damage).
+        if (snack.loss() > 0) {
+            player.setHealth(Math.max(1, player.getHealth() - Mth.floor(player.getHealth() * snack.loss())));
+        }
         // BREADPHONES: snacks heal twice as much.
         Charm charm = CharmUtil.worn(player);
         int times = charm != null && charm.has(CharmEffect.SNACKS_X2) ? 2 : 1;
-        if (snack.heart() > 0) {
-            player.heal(snack.heart() * times);
+        float heart = snack.heart() + (float) (snack.heartShare() * player.getMaxHealth());
+        if (heart > 0) {
+            player.heal(heart * times);
         }
-        if (snack.juice() > 0) {
-            JuiceUtil.setCurrentAndSync(player, JuiceUtil.get(player).current() + snack.juice() * times);
+        Juice juice = JuiceUtil.get(player);
+        int juiceGained = snack.juice() + Mth.floor(snack.juiceShare() * juice.max());
+        if (juiceGained > 0) {
+            JuiceUtil.setCurrentAndSync(player, Math.min(juice.max(), juice.current() + juiceGained * times));
+        }
+        switch (snack.extra()) {
+            case DEFENSE_UP -> StatDowns.raise(player, ModEffects.DEFENSE_UP, 1);
+            // COFFEE: straight to OMORI's SPEED UP 3.
+            case SPEED_UP -> StatDowns.raise(player, ModEffects.SPEED_UP, StatDowns.MAX_TIER);
+            case SNO_CONE -> {
+                player.addEffect(new MobEffectInstance(ModEffects.SNO_CONE, StatDowns.TICKS), player);
+                ModSounds.playAt(player, ModSounds.STAT_UP);
+            }
+            case NONE -> {
+            }
         }
         for (PocketItem item : PocketItem.values()) {
             if (item.category() == PocketItem.Category.SNACKS) {

@@ -3,6 +3,7 @@ package com.omori.omorimod.stats;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.charm.Charm;
 import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
@@ -21,7 +22,10 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
      * emotion applied.
      */
     public static OmoriStats current(Player player) {
-        return of(OmoriExp.getLevel(player), CharmUtil.worn(player), EmotionUtil.get(player), OmoriBattle.energy(player));
+        OmoriStats stats = of(OmoriExp.getLevel(player), CharmUtil.worn(player), EmotionUtil.get(player), OmoriBattle.energy(player));
+        // SNO-CONE: LUCK +20% too (its ATTACK, DEFENSE and SPEED act in OmoriCombat and as attribute modifiers).
+        return player.hasEffect(ModEffects.SNO_CONE) ? new OmoriStats(stats.heart, stats.juice, stats.attack, stats.defense,
+                stats.speed, stats.luck * (1 + ModEffects.SNO_CONE_BOOST), stats.hit) : stats;
     }
 
     /** Also used by the EQUIP menu to preview another charm. */

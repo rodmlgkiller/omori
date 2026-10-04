@@ -61,6 +61,10 @@ public final class ToyUtil {
 
     /** The targets the toy really reaches: picked ones in range and sight (the user itself where allowed), or the friends. */
     private static List<LivingEntity> targets(ServerPlayer player, Toy toy, List<LivingEntity> requested) {
+        if (toy.target() == Toy.Target.TOAST) {
+            // Nobody is ever TOAST yet: the reviving snacks have no one to be used on.
+            return List.of();
+        }
         if (toy.target() == Toy.Target.FRIENDS) {
             List<LivingEntity> friends = new ArrayList<>(List.of(player));
             friends.addAll(player.serverLevel().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(FRIENDS_RANGE),

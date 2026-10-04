@@ -52,6 +52,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_CRIPPLE = register("skill.cripple");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_SUFFOCATE = register("skill.suffocate");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAT_DOWN = register("battle.stat_down");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STAT_UP = register("battle.stat_up");
     // TOYS (POETRY BOOK sounds like SAD POEM).
     public static final DeferredHolder<SoundEvent, SoundEvent> TOY_JACKS = register("toy.jacks");
     public static final DeferredHolder<SoundEvent, SoundEvent> TOY_RUBBER_BAND = register("toy.rubber_band");
@@ -132,6 +133,7 @@ public final class ModSounds {
             case RAIN_CLOUD -> TOY_RAIN_CLOUD;
             case AIR_HORN -> TOY_AIR_HORN;
             case DANDELION -> TOY_DANDELION;
+            case LIFE_JAM, DINO_JAM, JAM_PACKETS -> ITEM_MUNCH;
         };
     }
 

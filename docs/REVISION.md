@@ -120,3 +120,17 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - Sounds from their animations; POETRY BOOK sounds like SAD POEM, as in the game. Icons: the wiki's item icons.
 - JACKS and BIG RUBBER BAND have no flavor text in OMORI (left empty). MYSTERY POTION (underwater-only story item)
   left out. /pocket <targets> [give|take <item|all> [amount]] [command].
+
+## OMORI creative tab and SNACKS (user decisions in brackets)
+- Creative tab "OMORI" (SHINY KNIFE icon) with every item of the mod; the items left the vanilla COMBAT tab.
+- All HEADSPACE snacks of OmoriSource Items.json (TOFU ... COFFEE, 52 + BREAD), with OMORI's numbers (HEART and JUICE
+  are 1:1 with omori players' bars), icons from the wiki (BUTT PEACH SODA uses PEACH SODA's, as the wiki has none).
+  Eaten like BREAD [eat it yourself], 5 s shared snack cooldown, BREADPHONES x2.
+- "To all friends" snacks heal only the eater for now; their text still says all friends [user: allies later].
+- PRUNE JUICE / ROTTEN MILK first take 30% / 50% of the current HEART (never below 1), like OMORI's formulas.
+- Stat ups [tiers +10/20/30%, 1 min]: MILK DEFENSE UP a stage, COFFEE straight to SPEED UP 3 (+10% JUICE), as in
+  OMORI. SNO-CONE: full HEART and JUICE + its own effect, OMORI's SNO-CONE state: ATTACK, DEFENSE, SPEED and LUCK x 1.2
+  for 1 min. Stat-up sound BA_stat_up; effect icons: up arrows, SNO-CONE's item icon.
+- TOMATO / COMBO MEAL: the +50%-JUICE bonus OMORI gives them under its "BLEND" state is not there (no such state).
+- LIFE JAM, DINO JAM, JAM PACKETS: used like toys (target picking); nobody can be TOAST yet, so there is no one to pick
+  and they are never used up [user]. MUSH and MARI'S COOKIE (story items) and the FARAWAY foods left out.

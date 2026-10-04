@@ -45,6 +45,30 @@ public final class ModEffects {
                     .addAttributeModifier(Attributes.ATTACK_SPEED, rl("effect.speed_down"),
                             -StatDowns.PER_TIER, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 
+    /*
+     * Their reverse (from SNACKS: MILK, COFFEE), the same tiers (+10%, +20%, +30%), applied with StatDowns.raise.
+     * DEFENSE UP: less damage taken (see OmoriCombat); SPEED UP: movement and attack speed.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> DEFENSE_UP = EFFECTS.register("defense_up",
+            () -> new OmoriEffect(MobEffectCategory.BENEFICIAL, 0x3C78E0));
+    public static final DeferredHolder<MobEffect, MobEffect> SPEED_UP = EFFECTS.register("speed_up",
+            () -> new OmoriEffect(MobEffectCategory.BENEFICIAL, 0x3CC85A)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED, rl("effect.speed_up"),
+                            StatDowns.PER_TIER, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.ATTACK_SPEED, rl("effect.speed_up"),
+                            StatDowns.PER_TIER, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    /**
+     * SNO-CONE (OMORI's state: ATTACK, DEFENSE, SPEED and LUCK x 1.2): hits 20% harder, takes 20% less (see
+     * OmoriCombat), 20% faster, and an omori player's LUCK +20% (see OmoriStats).
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> SNO_CONE = EFFECTS.register("sno_cone",
+            () -> new OmoriEffect(MobEffectCategory.BENEFICIAL, 0xE85AA0)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED, rl("effect.sno_cone"),
+                            ModEffects.SNO_CONE_BOOST, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(Attributes.ATTACK_SPEED, rl("effect.sno_cone"),
+                            ModEffects.SNO_CONE_BOOST, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    public static final double SNO_CONE_BOOST = 0.2;
+
     public static final float OBSERVED_MISS_CHANCE = 0.75F;
     /** Ten seconds. */
     public static final int OBSERVED_TICKS = 20 * 10;

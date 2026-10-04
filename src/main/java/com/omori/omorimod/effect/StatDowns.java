@@ -54,4 +54,14 @@ public final class StatDowns {
         }
         return next > current;
     }
+
+    /**
+     * The reverse, for the stat UP effects (DEFENSE UP, SPEED UP): up by {@code tiers}, at most +30%, for a minute, with
+     * OMORI's stat up sound.
+     */
+    public static void raise(LivingEntity target, Holder<MobEffect> effect, int tiers) {
+        int next = Math.min(MAX_TIER, tier(target, effect) + tiers);
+        target.addEffect(new MobEffectInstance(effect, TICKS, next - 1), target);
+        ModSounds.playAt(target, ModSounds.STAT_UP);
+    }
 }

@@ -29,13 +29,18 @@ public enum Toy {
     RAIN_CLOUD(PocketItem.RAIN_CLOUD, Target.FRIENDS, 0),
     AIR_HORN(PocketItem.AIR_HORN, Target.FRIENDS, 0),
     // Back to NEUTRAL, a friend or foe.
-    DANDELION(PocketItem.DANDELION, Target.ANYONE, 0);
+    DANDELION(PocketItem.DANDELION, Target.ANYONE, 0),
+    // SNACKS that revive a TOAST friend: picked like toys; nobody is ever TOAST yet, so there is no one to pick.
+    LIFE_JAM(PocketItem.LIFE_JAM, Target.TOAST, 0),
+    DINO_JAM(PocketItem.DINO_JAM, Target.TOAST, 0),
+    JAM_PACKETS(PocketItem.JAM_PACKETS, Target.TOAST, 0);
 
     /**
      * Who a toy is used on: one foe (picked like a skill target); every foe in sight; one foe or (right click) the user;
-     * or, with no picking at all, the user and every living entity within {@link ToyUtil#FRIENDS_RANGE} blocks.
+     * or, with no picking at all, the user and every living entity within {@link ToyUtil#FRIENDS_RANGE} blocks; or a
+     * TOAST friend (none yet).
      */
-    public enum Target { FOE, ALL_FOES, ANYONE, FRIENDS }
+    public enum Target { FOE, ALL_FOES, ANYONE, FRIENDS, TOAST }
 
     private final PocketItem pocketItem;
     private final Target target;

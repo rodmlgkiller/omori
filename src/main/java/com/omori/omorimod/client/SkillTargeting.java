@@ -156,7 +156,8 @@ public final class SkillTargeting {
             stop();
             return;
         }
-        targets = findTargets(player, multiTarget());
+        // A reviving snack: nobody is ever TOAST yet, so nobody can be picked.
+        targets = toy != null && toy.target() == Toy.Target.TOAST ? List.of() : findTargets(player, multiTarget());
     }
 
     /**

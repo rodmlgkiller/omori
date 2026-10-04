@@ -3,17 +3,22 @@ package com.omori.omorimod.item;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.toy.Toy;
-import net.minecraft.world.item.CreativeModeTabs;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
 public final class ModItems {
 
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(OmoriMod.MOD_ID);
+    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, OmoriMod.MOD_ID);
 
     public static final DeferredItem<ShinyKnifeItem> SHINY_KNIFE = ITEMS.register("shiny_knife", ShinyKnifeItem::new);
     public static final DeferredItem<SnackItem> BREAD = ITEMS.register("bread", () -> new SnackItem(() -> PocketItem.BREAD));
@@ -30,22 +35,40 @@ public final class ModItems {
     public static final DeferredItem<ToyItem> RAIN_CLOUD = toy("rain_cloud", () -> Toy.RAIN_CLOUD);
     public static final DeferredItem<ToyItem> AIR_HORN = toy("air_horn", () -> Toy.AIR_HORN);
     public static final DeferredItem<ToyItem> DANDELION = toy("dandelion", () -> Toy.DANDELION);
+    // The reviving snacks are used like toys (on a TOAST friend).
+    public static final DeferredItem<ToyItem> LIFE_JAM = toy("life_jam", () -> Toy.LIFE_JAM);
+    public static final DeferredItem<ToyItem> DINO_JAM = toy("dino_jam", () -> Toy.DINO_JAM);
+    public static final DeferredItem<ToyItem> JAM_PACKETS = toy("jam_packets", () -> Toy.JAM_PACKETS);
+
+    /** The other SNACKS (CANDY, NACHOS...), registered from PocketItem by id. */
+    private static final Map<String, DeferredItem<SnackItem>> SNACKS = new LinkedHashMap<>();
+
+    static {
+        // Last: PocketItem reads the fields above while it is being set up.
+        for (PocketItem pocketItem : PocketItem.values()) {
+            if (pocketItem.category() == PocketItem.Category.SNACKS && pocketItem != PocketItem.BREAD
+                    && Toy.of(pocketItem) == null) {
+                SNACKS.put(pocketItem.id(), ITEMS.register(pocketItem.id(), () -> new SnackItem(() -> pocketItem)));
+            }
+        }
+    }
+
+    /** OMORI's own creative tab, with the SHINY KNIFE on it: every item of the mod. */
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("omori", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup." + OmoriMod.MOD_ID))
+            .icon(() -> SHINY_KNIFE.get().getDefaultInstance())
+            .displayItems((parameters, output) -> ITEMS.getEntries().forEach(item -> output.accept(item.get())))
+            .build());
 
     private ModItems() {
     }
 
-    private static DeferredItem<ToyItem> toy(String id, java.util.function.Supplier<Toy> toy) {
-        return ITEMS.register(id, () -> new ToyItem(toy));
+    /** A snack's item, by its POCKET id. */
+    public static Item snack(String id) {
+        return SNACKS.get(id).get();
     }
 
-    @SubscribeEvent
-    public static void addToCreativeTabs(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
-            event.accept(SHINY_KNIFE);
-            event.accept(BREAD);
-            for (Toy toy : Toy.values()) {
-                event.accept(toy.pocketItem().item());
-            }
-        }
+    private static DeferredItem<ToyItem> toy(String id, Supplier<Toy> toy) {
+        return ITEMS.register(id, () -> new ToyItem(toy));
     }
 }

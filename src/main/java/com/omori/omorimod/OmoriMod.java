@@ -17,6 +17,7 @@ public class OmoriMod {
     public OmoriMod(IEventBus modBus, ModContainer container) {
         ModAttachments.ATTACHMENTS.register(modBus);
         ModItems.ITEMS.register(modBus);
+        ModItems.TABS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModEffects.EFFECTS.register(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);

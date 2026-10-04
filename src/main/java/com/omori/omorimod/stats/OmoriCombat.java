@@ -128,6 +128,14 @@ public final class OmoriCombat {
                     attackerEntity.hasEffect(ModEffects.MOCKED) ? ModEffects.MOCKED_DAMAGE_MULTIPLIER : 1);
         }
         mocked *= 2 - StatDowns.multiplier(target, ModEffects.DEFENSE_DOWN);
+        // DEFENSE UP (MILK): the target takes less. SNO-CONE: hits 20% harder, takes 20% less.
+        mocked *= StatDowns.multiplier(target, ModEffects.DEFENSE_UP);
+        if (source instanceof LivingEntity attackerEntity && attackerEntity.hasEffect(ModEffects.SNO_CONE)) {
+            mocked *= 1 + ModEffects.SNO_CONE_BOOST;
+        }
+        if (target.hasEffect(ModEffects.SNO_CONE)) {
+            mocked /= 1 + ModEffects.SNO_CONE_BOOST;
+        }
         if (!omoriInvolved && emotion == 1 && mocked == 1) {
             return;
         }

@@ -65,6 +65,9 @@ public final class ToyEffects {
             case POETRY_BOOK, RAIN_CLOUD -> moreOf(user, target, Emotion.SAD);
             case PRESENT, AIR_HORN -> moreOf(user, target, Emotion.ANGRY);
             case DANDELION -> EmotionUtil.setAndSync(target, Emotion.NEUTRAL);
+            case LIFE_JAM, DINO_JAM, JAM_PACKETS -> {
+                // Revive a TOAST friend: never reached yet (nobody can be TOAST, see ToyUtil).
+            }
         }
     }
 

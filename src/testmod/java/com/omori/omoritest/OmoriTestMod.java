@@ -31,6 +31,7 @@ import com.omori.omorimod.stats.EmotionCombat;
 import com.omori.omorimod.stats.OmoriArmor;
 import com.omori.omorimod.stats.OmoriStats;
 import com.omori.omorimod.item.KnifeRules;
+import com.omori.omorimod.item.ModItems;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -41,6 +42,7 @@ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -1193,6 +1195,40 @@ public final class OmoriTestMod {
         step(1, () -> mc.player.getInventory().selected = 0);
         commands(1, "kill @e[type=husk,distance=..40]", "pocket @s take all 999", "emotion @s neutral");
 
+        section("snacks");
+        // The OMORI creative tab, with the SHINY KNIFE on it and every item.
+        step(1, () -> check("the OMORI tab: SHINY KNIFE icon, every item of the mod",
+                ModItems.TAB.get().getIconItem().is(ModItems.SHINY_KNIFE.get())
+                        && ModItems.ITEMS.getEntries().size() == PocketItem.values().length + 1));
+        // SNACKS, each one eaten straight away (the 5 s snack cooldown is cleared in between).
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 20", "emotion @s neutral", "effect clear @s");
+        float[] before = new float[2];
+        snackCheck("CHOCOLATE heals 40% of max HEART", PocketItem.CHOCOLATE, "damage @s 60 minecraft:generic", before,
+                player -> Math.abs(player.getHealth() - before[0] - player.getMaxHealth() * 0.4F) < 0.01F);
+        snackCheck("CHERRY SODA heals 25% of max JUICE", PocketItem.CHERRY_SODA, "juice @s set 0", before,
+                player -> JuiceUtil.get(player).current() == Mth.floor(JuiceUtil.get(player).max() * 0.25));
+        snackCheck("PRUNE JUICE: -30% of HEART, +30 JUICE", PocketItem.PRUNE_JUICE, "juice @s set 0", before,
+                player -> player.getHealth() == before[0] - Mth.floor(before[0] * 0.3F) && JuiceUtil.get(player).current() == 30);
+        snackCheck("MILK: +10 JUICE and DEFENSE UP 1", PocketItem.MILK, "juice @s set 0", before,
+                player -> JuiceUtil.get(player).current() == 10 && StatDowns.tier(player, ModEffects.DEFENSE_UP) == 1);
+        snackCheck("COFFEE: SPEED UP 3", PocketItem.COFFEE, "juice @s set 0", before,
+                player -> StatDowns.tier(player, ModEffects.SPEED_UP) == 3);
+        snackCheck("SNO-CONE: full HEART and JUICE, SNO-CONE (LUCK x 1.2)", PocketItem.SNO_CONE, "damage @s 60 minecraft:generic", before,
+                player -> player.getHealth() == player.getMaxHealth() && JuiceUtil.get(player).current() == JuiceUtil.get(player).max()
+                        && Math.abs(OmoriStats.current(player).luck() - OmoriStats.forLevel(20).luck() * 1.2) < 1e-6);
+        // DEFENSE UP 1 and SNO-CONE: a 10 hit becomes 10 x 0.9 / 1.2 = 7.5.
+        recordHealth(25); // after the hurt cooldown of the test hit above
+        commands(1, "damage @s 10 minecraft:out_of_world"); // no armor in the way
+        // (+-20% variance on omori players: 6..9; without them it would be 8..12.)
+        serverCheck(2, "DEFENSE UP and SNO-CONE: 10 -> 7.5 taken", player -> recordedHealth - player.getHealth() >= 6 && recordedHealth - player.getHealth() <= 9);
+        // LIFE JAM: picked like a toy, but nobody is TOAST, so it can't be used.
+        commands(1, "effect clear @s", "pocket @s give life_jam 1");
+        step(2, () -> SkillTargeting.useToy(Toy.LIFE_JAM, true));
+        step(3, () -> check("LIFE JAM: picking, with no one to pick", SkillTargeting.active() && SkillTargeting.targets().isEmpty()));
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        serverCheck(3, "LIFE JAM: not used", player -> PocketUtil.get(player).count(PocketItem.LIFE_JAM) == 1);
+        commands(1, "pocket @s take all 999", "effect give @s minecraft:instant_health 1 20 true");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
@@ -1289,6 +1325,27 @@ public final class OmoriTestMod {
                     player.getAttributeValue(Attributes.ATTACK_DAMAGE), player.getAttributeValue(Attributes.ATTACK_SPEED),
                     player.getMainHandItem());
         }));
+    }
+
+    /**
+     * Runs {@code setup}, records HEART and JUICE in {@code before}, eats {@code snack} (no snack cooldown) and checks.
+     */
+    private void snackCheck(String name, PocketItem snack, String setup, float[] before, Predicate<ServerPlayer> check) {
+        // Full HEART first (OMORI never regenerates), so a test hit never kills.
+        serverCheck(1, "full HEART", player -> {
+            player.setHealth(player.getMaxHealth());
+            return true;
+        });
+        commands(12, setup);
+        serverCheck(2, "eat " + snack.id(), player -> {
+            for (PocketItem item : PocketItem.values()) {
+                player.getCooldowns().removeCooldown(item.item());
+            }
+            before[0] = player.getHealth();
+            before[1] = JuiceUtil.get(player).current();
+            return PocketUtil.eat(player, snack);
+        });
+        serverCheck(2, name, check);
     }
 
     private void recordHealth(int waitTicks) {

@@ -30,6 +30,7 @@
   "skill.cripple": {"subtitle": "subtitles.omori.skill.cripple", "sounds": ["omori:skill/cripple"]},
   "skill.suffocate": {"subtitle": "subtitles.omori.skill.suffocate", "sounds": ["omori:skill/suffocate"]},
   "battle.stat_down": {"subtitle": "subtitles.omori.battle.stat_down", "sounds": ["omori:battle/stat_down"]},
+  "battle.stat_up": {"subtitle": "subtitles.omori.battle.stat_up", "sounds": ["omori:battle/stat_up"]},
 
   "toy.jacks": {"subtitle": "subtitles.omori.toy.jacks", "sounds": ["omori:toy/jacks"]},
   "toy.rubber_band": {"subtitle": "subtitles.omori.toy.rubber_band", "sounds": ["omori:toy/rubber_band"]},
