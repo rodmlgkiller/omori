@@ -7,6 +7,7 @@ import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -69,17 +70,22 @@ public final class OmoriKeys {
     /** Like in OMORI, nothing but the world is behind the menu: no HUD, no hand. */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if (Minecraft.getInstance().screen instanceof OmoriMenuScreen || Minecraft.getInstance().screen instanceof HangmanScreen
-                || Minecraft.getInstance().screen instanceof KeyPickupScreen) {
+        if (hidesHud()) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
-        if (Minecraft.getInstance().screen instanceof OmoriMenuScreen || Minecraft.getInstance().screen instanceof HangmanScreen
-                || Minecraft.getInstance().screen instanceof KeyPickupScreen) {
+        if (hidesHud()) {
             event.setCanceled(true);
         }
+    }
+
+    /** OMORI's own screens and scenes. */
+    private static boolean hidesHud() {
+        Screen screen = Minecraft.getInstance().screen;
+        return screen instanceof OmoriMenuScreen || screen instanceof HangmanScreen || screen instanceof KeyPickupScreen
+                || screen instanceof WhiteSpaceIntroScreen;
     }
 }

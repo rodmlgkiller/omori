@@ -10,6 +10,7 @@ import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.skill.SkillData;
+import com.omori.omorimod.whitespace.ReturnPoint;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
@@ -103,6 +104,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<KeyData>> KEYS = ATTACHMENTS.register("keys",
             () -> AttachmentType.builder(() -> KeyData.EMPTY)
                     .serialize(KeyData.CODEC, data -> !data.equals(KeyData.EMPTY))
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:white_space_return, players only: where to go back to from WHITE SPACE (see WhiteSpace). Kept on death. */
+    public static final Supplier<AttachmentType<ReturnPoint>> WHITE_SPACE_RETURN = ATTACHMENTS.register("white_space_return",
+            () -> AttachmentType.builder(() -> ReturnPoint.NONE)
+                    .serialize(ReturnPoint.CODEC, ReturnPoint::known)
                     .copyOnDeath()
                     .build());
 

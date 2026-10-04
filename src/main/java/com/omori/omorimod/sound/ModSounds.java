@@ -70,6 +70,12 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_CHALK = register("hangman.chalk");
     public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_GLITCH = register("hangman.glitch");
     public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_HEARTBEAT = register("hangman.heartbeat");
+    // WHITE SPACE (OmoriSource maps 999 and 87).
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_SLIDE = register("whitespace.slide_change");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_SLIDE_AMBIENCE = register("whitespace.slide_ambience");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MEOW = register("whitespace.meow");
+    /** "white_space" at OMORI's 60% volume and pitch (in sounds.json). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MUSIC = register("music.white_space");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).

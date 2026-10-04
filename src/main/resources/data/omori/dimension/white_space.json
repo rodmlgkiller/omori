@@ -1,0 +1,18 @@
+{
+  "type": "omori:white_space",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:white_space",
+      "layers": [
+        {
+          "block": "omori:white_space_floor",
+          "height": 1
+        }
+      ],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

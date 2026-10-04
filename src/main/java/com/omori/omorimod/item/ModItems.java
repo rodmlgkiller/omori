@@ -5,6 +5,8 @@ import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.hangman.KeyItem;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.toy.Toy;
+import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -49,6 +51,13 @@ public final class ModItems {
         for (char letter : Hangman.ALPHABET.toCharArray()) {
             KEYS.put(letter, ITEMS.register("key_" + Character.toLowerCase(letter), () -> new KeyItem(letter)));
         }
+    }
+
+    /** WHITE SPACE's floor and things, as blocks to place anywhere but in WHITE SPACE itself. */
+    public static final DeferredItem<BlockItem> WHITE_SPACE_FLOOR = ITEMS.registerSimpleBlockItem(WhiteSpaceBlocks.FLOOR);
+
+    static {
+        WhiteSpaceBlocks.OBJECTS.values().forEach(ITEMS::registerSimpleBlockItem);
     }
 
     /** The other SNACKS (CANDY, NACHOS...), registered from PocketItem by id. */

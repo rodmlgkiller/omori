@@ -1,0 +1,80 @@
+package com.omori.omorimod.client;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.network.WhiteSpaceIntroPayload;
+import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.whitespace.WhiteSpace;
+import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.sounds.Music;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.SelectMusicEvent;
+
+/**
+ * WHITE SPACE on the client: its sky (WhiteSpaceEffects), its things' sprites, its music (OMORI's white_space, looping),
+ * no rain, no shadows under anything, and OMORI's intro once the player is there.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class WhiteSpaceClient {
+
+    /** Replaces any other music at once and plays again as soon as it ends. */
+    public static final Music MUSIC = new Music(ModSounds.WHITE_SPACE_MUSIC, 0, 0, true);
+
+    /** The intro arrived (maybe while the world was still loading): shown as soon as nothing else is on screen. */
+    private static boolean introPending;
+
+    private WhiteSpaceClient() {
+    }
+
+    @SubscribeEvent
+    public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
+        event.register(WhiteSpace.LEVEL.location(), new WhiteSpaceEffects());
+        WhiteSpaceIntroPayload.clientHandler = () -> introPending = true;
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(WhiteSpaceBlocks.OBJECT_ENTITY.get(), context -> new WhiteSpaceObjectRenderer());
+    }
+
+    public static boolean inWhiteSpace() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && WhiteSpace.isIn(mc.level);
+    }
+
+    @SubscribeEvent
+    public static void onSelectMusic(SelectMusicEvent event) {
+        if (inWhiteSpace() && Minecraft.getInstance().player != null) {
+            event.setMusic(WhiteSpaceIntroScreen.beforeArrival() ? null : MUSIC);
+        }
+    }
+
+    /** "Sin sombras": no round shadow under anyone there. */
+    @SubscribeEvent
+    public static void onRenderFrame(RenderFrameEvent.Pre event) {
+        Minecraft.getInstance().getEntityRenderDispatcher().setRenderShadow(!inWhiteSpace());
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!inWhiteSpace()) {
+            return;
+        }
+        // The weather is shared with the overworld: never seen here.
+        mc.level.setRainLevel(0);
+        mc.level.setThunderLevel(0);
+        // Straight over the loading screen, so the room isn't seen before the intro.
+        if (introPending && mc.player != null && (mc.screen == null || mc.screen instanceof ReceivingLevelScreen)) {
+            introPending = false;
+            mc.setScreen(new WhiteSpaceIntroScreen());
+        }
+    }
+}

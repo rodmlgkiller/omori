@@ -11,7 +11,22 @@ import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.client.FearEffects;
 import com.omori.omorimod.client.HangmanScreen;
 import com.omori.omorimod.client.KeyPickupScreen;
+import com.omori.omorimod.client.WhiteSpaceClient;
+import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.hangman.Hangman;
+import com.omori.omorimod.whitespace.WhiteSpace;
+import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
+import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.omori.omorimod.hangman.KeyEntity;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.ObservedMarkers;
@@ -1203,7 +1218,8 @@ public final class OmoriTestMod {
         // The OMORI creative tab, with the SHINY KNIFE on it and every item.
         step(1, () -> check("the OMORI tab: SHINY KNIFE icon, every item of the mod",
                 ModItems.TAB.get().getIconItem().is(ModItems.SHINY_KNIFE.get())
-                        && ModItems.ITEMS.getEntries().size() == PocketItem.values().length + 1 + Hangman.ALPHABET.length()));
+                        && ModItems.ITEMS.getEntries().size() == PocketItem.values().length + 1 + Hangman.ALPHABET.length()
+                        + 1 + WhiteSpaceObject.values().length));
         // SNACKS, each one eaten straight away (the 5 s snack cooldown is cleared in between).
         commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 20", "emotion @s neutral", "effect clear @s");
         float[] before = new float[2];
@@ -1312,6 +1328,73 @@ public final class OmoriTestMod {
         step(1, () -> selectSlot(0));
         step(1, () -> HangmanScreen.closeGame = () -> mc.stop());
 
+        section("whitespace");
+        // WHITE SPACE: /whitespace, OMORI's intro for omori players, the white room; nothing breaks, is placed or spawns.
+        BlockPos laptop = WhiteSpace.ROOM.get(WhiteSpaceObject.LAPTOP);
+        commands(1, "class @s omori", "gamemode survival", "weather clear", "tp @s 1000 -60 1000 0 0");
+        commands(5, "whitespace @s");
+        serverCheck(20, "in WHITE SPACE where OMORI wakes up, the room built, the way back kept", player ->
+                WhiteSpace.isIn(player.level()) && player.position().distanceTo(WhiteSpace.SPAWN) < 0.1
+                        && player.level().getBlockState(laptop).is(WhiteSpaceBlocks.object(WhiteSpaceObject.LAPTOP))
+                        && player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
+        step(2, () -> check("the intro plays", mc.screen instanceof WhiteSpaceIntroScreen));
+        step(60, () -> screenshot("omoritest_whitespace_welcome.png"));
+        step(70, () -> screenshot("omoritest_whitespace_remember.png"));
+        step(60, () -> check("no music during the slides", !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
+        step(150, () -> screenshot("omoritest_whitespace_reveal.png"));
+        step(80, () -> check("the intro is over", mc.screen == null));
+        step(20, () -> check("WHITE SPACE's music plays", mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
+        step(1, () -> screenshot("omoritest_whitespace_spawn.png"));
+        // The room, from behind OMORI's spot, facing north (the door, the LAPTOP, the LIGHTBULB...).
+        commands(1, "tp @s 0.5 1 4.5 180 12");
+        step(20, () -> mc.gui.getChat().clearMessages(false));
+        step(2, () -> screenshot("omoritest_whitespace_room.png"));
+        // No weather.
+        commands(1, "weather thunder");
+        step(40, () -> check("no rain in WHITE SPACE", mc.level.getRainLevel(1) == 0 && mc.level.getThunderLevel(1) == 0));
+        serverCheck(1, "no rain on its floor", player -> !player.level().isRainingAt(BlockPos.containing(player.position()).above()));
+        commands(1, "weather clear");
+        // Breaking: the floor in survival (held), the floor and the LAPTOP in creative.
+        commands(1, "tp @s 3.5 1 3.5 0 90");
+        step(10, () -> mc.options.keyAttack.setDown(true));
+        step(80, () -> mc.options.keyAttack.setDown(false));
+        serverCheck(2, "survival: the floor can't be broken", player -> player.level().getBlockState(new BlockPos(3, 0, 3))
+                .is(WhiteSpaceBlocks.FLOOR.get()));
+        commands(1, "gamemode creative");
+        step(5, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(2, () -> mc.gameMode.startDestroyBlock(laptop, Direction.UP));
+        serverCheck(5, "creative: neither the floor nor the LAPTOP can be broken", player -> player.level()
+                .getBlockState(new BlockPos(3, 0, 3)).is(WhiteSpaceBlocks.FLOOR.get())
+                && player.level().getBlockState(laptop).is(WhiteSpaceBlocks.object(WhiteSpaceObject.LAPTOP)));
+        // Placing: stone, a spawn egg and a water bucket, in creative and in survival.
+        commands(1, "item replace entity @s hotbar.1 with minecraft:stone 4", "item replace entity @s hotbar.2 with minecraft:zombie_spawn_egg",
+                "item replace entity @s hotbar.3 with minecraft:water_bucket");
+        step(2, () -> selectSlot(1));
+        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(2, () -> selectSlot(2));
+        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(2, () -> selectSlot(3));
+        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        commands(2, "gamemode survival");
+        step(2, () -> selectSlot(1));
+        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(5, "nothing placed: no stone, no zombie, no water", player -> player.level().getBlockState(new BlockPos(3, 1, 3)).isAir()
+                && player.getInventory().getItem(1).getCount() == 4
+                && player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(8)).isEmpty());
+        // Nothing spawns by itself (it has been 30 s).
+        serverCheck(1, "no mob anywhere near", player -> player.level().getEntitiesOfClass(Mob.class,
+                new AABB(player.blockPosition()).inflate(128)).isEmpty());
+        // Back where the player was; non-omori players get no intro.
+        commands(1, "clear @s minecraft:stone", "clear @s minecraft:zombie_spawn_egg", "clear @s minecraft:water_bucket",
+                "whitespace @s leave");
+        serverCheck(20, "back where it was, the way back forgotten", player -> !WhiteSpace.isIn(player.level())
+                && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 0.1
+                && !player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
+        commands(1, "class @s none", "whitespace @s");
+        step(30, () -> check("not omori: no intro", WhiteSpaceClient.inWhiteSpace() && !(mc.screen instanceof WhiteSpaceIntroScreen)));
+        commands(1, "whitespace @s leave", "class @s omori");
+        step(20, () -> selectSlot(0));
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
@@ -1355,6 +1438,24 @@ public final class OmoriTestMod {
         });
 
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
+        NeoForge.EVENT_BUS.addListener(OmoriTestMod::skipExperimentalWarning);
+    }
+
+    /**
+     * The test world is a fresh copy of a world that never had WHITE SPACE's (datapack) dimension: Minecraft warns about
+     * "experimental settings" every time. Load it without a backup, as a player would after reading it once.
+     */
+    private static void skipExperimentalWarning(ScreenEvent.Init.Post event) {
+        if (event.getScreen() instanceof BackupConfirmScreen) {
+            for (GuiEventListener widget : event.getListenersList()) {
+                if (widget instanceof Button button && button.getMessage().getContents() instanceof TranslatableContents text
+                        && text.getKey().equals("selectWorld.backupJoinSkipButton")) {
+                    LOGGER.info("[OMORITEST] experimental settings warning: loading anyway");
+                    button.onPress();
+                    return;
+                }
+            }
+        }
     }
 
     /** First person, third person front and back; chat cleared so the hands are easy to see. */

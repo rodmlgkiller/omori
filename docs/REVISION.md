@@ -157,3 +157,25 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   event, not to the pickup.
 - /keys <targets> [give|take <letter|all> | pickup <letter> | reset] for testing (pickup plays the scene).
 - [user] In creative, omori players also see the KEYS they already have, at half opacity, and can hit them away.
+
+## WHITE SPACE (OmoriSource maps 999 and 87; user decisions in brackets)
+- Dimension omori:white_space: endless white floor (one layer, flat generator), no sky, sun, stars, clouds or weather,
+  fixed noon, full ambient light, blocks drawn without face shading or ambient occlusion, no entity shadows there.
+  Minecraft's lightmap never lights anything past 252/255, so the sky and fog are that same white (no horizon line).
+- Nobody can break or place anything there, not even in creative [user]; explosions break nothing. No mob spawns there
+  by itself (biome without mobs + spawn events); spawn eggs and /summon still work, but eggs can't be used there either.
+- OMORI's room [user], laid out as map 87 around where OMORI wakes up (one tile = one block): LAPTOP, SKETCHBOOK,
+  TISSUE BOX, MEWO, WHITE DOOR (2 blocks) and the LIGHTBULB hanging on its string. They are blocks drawn as their
+  OMORI sprites (turned towards the camera, with OMORI's step animations); MEWO is a block, not an entity. Using
+  them shows OMORI's lines (MEWO meows, random line). The room is put back if anything is missing when someone
+  arrives. They are also in the OMORI tab as blocks to decorate elsewhere (not inside WHITE SPACE).
+- Interpretation: the LIGHTBULB hangs 2 blocks above the floor; the "shadow" event under OMORI and the room's
+  late-game variants (map 388, BLACK SPACE door, HANDS-KUN, the knife) are not there.
+- Arrival [every time, omori players only]: map 999's second page at its frame timings: the boiling slides over
+  AMB_SLIDE, "WELCOME TO WHITE SPACE." / "YOU HAVE BEEN LIVING HERE FOR AS LONG AS YOU CAN REMEMBER." with
+  SE_slide_change, black, white-out, the ambience fading, then the room fades in out of the white (about 21 s; the
+  player can't move). The first-time prologue slides ("DON'T WORRY...", "PROMISE ME...") are not played.
+- Music: OMORI's white_space at its 60% volume and pitch, looping, for everyone there (also in creative), from the
+  moment the intro reaches WHITE SPACE.
+- [user: other ways later] /whitespace [targets] takes players there (remembering where they were);
+  /whitespace <targets> leave takes them back (or to the world spawn).
