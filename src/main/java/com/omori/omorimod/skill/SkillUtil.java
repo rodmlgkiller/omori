@@ -38,13 +38,28 @@ public final class SkillUtil {
         return player.getData(ModAttachments.SKILLS);
     }
 
-    /** Skills the player knows: the omori class and enough OMORI level, like in OMORI. */
+    /** Skills the player knows: with the omori class, those of its OMORI level plus any given to it ({@link #grant}). */
     public static List<Skill> learned(Player player) {
         if (!ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             return List.of();
         }
         int level = OmoriExp.getLevel(player);
-        return Arrays.stream(Skill.values()).filter(skill -> skill.unlockLevel() <= level).toList();
+        SkillData data = get(player);
+        return Arrays.stream(Skill.values())
+                .filter(skill -> (skill.unlockLevel() != Skill.NOT_BY_LEVEL && skill.unlockLevel() <= level) || data.isGranted(skill))
+                .toList();
+    }
+
+    /** Gives a skill whatever the level (OBSERVE, or any for testing: /skill ... grant). */
+    public static void grant(ServerPlayer player, Skill skill) {
+        player.setData(ModAttachments.SKILLS, get(player).grant(skill));
+        sync(player);
+    }
+
+    /** Takes a given skill back, and out of its slot. */
+    public static void revoke(ServerPlayer player, Skill skill) {
+        player.setData(ModAttachments.SKILLS, get(player).revoke(skill));
+        sync(player);
     }
 
     /** Puts a learned skill in a slot ("" empties it), as asked from the SKILLS menu. */

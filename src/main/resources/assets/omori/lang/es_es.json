@@ -128,5 +128,13 @@
   "skill.omori.hack_away.description": "Ataca 3 veces a enemigos al azar.",
   "menu.omori.skills.target_random": "Clic izquierdo: 3 golpes a objetivos al azar",
   "subtitles.omori.skill.mock": "OMORI se burla",
-  "subtitles.omori.skill.hack_away": "OMORI ataca sin parar"
+  "subtitles.omori.skill.hack_away": "OMORI ataca sin parar",
+  "effect.omori.observed": "Observado",
+  "skill.omori.observe": "OBSERVE",
+  "skill.omori.observe.description": "Durante 10 s, el enemigo falla el 75% de sus ataques a jugadores omori.",
+  "subtitles.omori.skill.observe": "OMORI observa",
+  "command.omori.skill.grant": "Dada la habilidad %s a %s jugador(es).",
+  "command.omori.skill.revoke": "Quitada la habilidad %s a %s jugador(es).",
+  "command.omori.skill.list": "%s conoce: %s",
+  "command.omori.skill.error.unknown": "Habilidad desconocida: '%s'."
 }

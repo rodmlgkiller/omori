@@ -136,6 +136,10 @@ public final class SkillAnimations {
     private static final Animation HACK_AWAY_CUT_3 = new Animation(OmoriSprites.rl("textures/effect/hack_away_3.png"),
             690, 56, repeat(80, 4), true, 345, 28, 690 * 0.9F / 246, 0.8F);
 
+    /** OBSERVE: OMORI's eye opening, looking around and closing (Observe_(Omori).gif) over the foe. */
+    private static final Animation OBSERVE = new Animation(OmoriSprites.rl("textures/effect/observe.png"),
+            140, 127, new long[]{160, 160, 240, 80, 80, 80, 80, 80, 80, 160, 160, 80, 160}, true, 70, 63, 0.7F, 0.3F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -179,6 +183,7 @@ public final class SkillAnimations {
             // The slash; the slice of bread (part 1) only shows when the hit defeats the foe, as in OMORI.
             case BREAD_SLICE -> List.of(new Part(part == 1 ? BREAD : SLASH, 0));
             case MOCK -> List.of(new Part(MOCK, 0));
+            case OBSERVE -> List.of(new Part(OBSERVE, 0));
             // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {
                 case 1 -> HACK_AWAY_CUTS_1;

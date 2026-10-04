@@ -5,6 +5,7 @@ import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.client.OmoriMenuScreen;
+import com.omori.omorimod.client.ObservedMarkers;
 import com.omori.omorimod.client.SkillTargeting;
 import com.omori.omorimod.client.SkillWheelScreen;
 import com.omori.omorimod.network.EquipSkillPayload;
@@ -647,6 +648,54 @@ public final class OmoriTestMod {
             check("spam clicks: health drops only once per iframe window (4 of 19 clicks)", drops == 4);
         });
         commands(1, "kill @e[type=iron_golem,distance=..20]");
+
+        section("observe");
+        // OBSERVE: not learned by level; /skill grants it. 0 JUICE, 40 s cooldown; OBSERVED for 10 s.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 50", "emotion @s neutral", "juice @s set 250",
+                "kill @e[type=husk,distance=..40]", "skill @s revoke observe",
+                "summon minecraft:husk 1000.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"observer\"]}");
+        serverCheck(5, "OBSERVE isn't learned by level (even at 50)", player -> !SkillUtil.learned(player).contains(Skill.OBSERVE));
+        commands(1, "skill @s grant observe");
+        step(3, () -> PacketDistributor.sendToServer(new EquipSkillPayload(3, "observe")));
+        serverCheck(5, "/skill grant: OBSERVE learned and equipped in slot 4", player ->
+                SkillUtil.learned(player).contains(Skill.OBSERVE) && SkillUtil.get(player).skill(3) == Skill.OBSERVE);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_4));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(10, () -> screenshot("omoritest_observe.png"));
+        serverCheck(10, "OBSERVE: the husk is OBSERVED, no JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("observer"));
+            return husks.size() == 1 && husks.get(0).hasEffect(ModEffects.OBSERVED) && JuiceUtil.get(player).current() == 250;
+        });
+        step(1, () -> check("omori players know the husk is OBSERVED (eye)", mc.level.getEntitiesOfClass(Husk.class,
+                mc.player.getBoundingBox().inflate(10)).stream().anyMatch(husk -> ObservedMarkers.isObserved(husk.getId()))));
+        step(20, () -> screenshot("omoritest_observed_eye.png"));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_4));
+        step(2, () -> check("OBSERVE's 40 s cooldown: the wheel refuses it", !SkillTargeting.active()));
+        step(1, () -> press(GLFW.GLFW_KEY_ESCAPE));
+        // Its attacks on OMORI miss 75% of the time: 20 hits (melee and arrows), one per hurt cooldown. The 20 hits
+        // take longer than OBSERVE's 10 s: OBSERVED again for 30 s, with /effect.
+        commands(1, "effect give @e[tag=observer,limit=1] omori:observed 30");
+        int[] landed = {0};
+        for (int i = 0; i < 20; i++) {
+            String type = i % 2 == 0 ? "minecraft:mob_attack" : "minecraft:arrow";
+            recordHealth(1);
+            commands(12, "damage @s 3 " + type + " by @e[tag=observer,limit=1]");
+            serverCheck(0, "observed hit " + i, player -> {
+                if (player.getHealth() < recordedHealth) {
+                    landed[0]++;
+                }
+                return true;
+            });
+        }
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] OBSERVED: {} of 20 hits landed", landed[0]);
+            check("an OBSERVED attacker misses OMORI most of the time (1..11 of 20 land)", landed[0] >= 1 && landed[0] <= 11);
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", "effect give @s minecraft:instant_health 1 20 true");
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

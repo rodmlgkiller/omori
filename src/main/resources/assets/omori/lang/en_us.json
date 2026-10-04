@@ -128,5 +128,13 @@
   "skill.omori.hack_away.description": "Attacks 3 times, hitting random foes.",
   "menu.omori.skills.target_random": "Left click: 3 hits on random targets",
   "subtitles.omori.skill.mock": "OMORI mocks",
-  "subtitles.omori.skill.hack_away": "OMORI hacks away"
+  "subtitles.omori.skill.hack_away": "OMORI hacks away",
+  "effect.omori.observed": "Observed",
+  "skill.omori.observe": "OBSERVE",
+  "skill.omori.observe.description": "For 10 s, the foe misses omori players 75% of the time.",
+  "subtitles.omori.skill.observe": "OMORI observes",
+  "command.omori.skill.grant": "Gave the skill %s to %s player(s).",
+  "command.omori.skill.revoke": "Took the skill %s from %s player(s).",
+  "command.omori.skill.list": "%s knows: %s",
+  "command.omori.skill.error.unknown": "Unknown skill '%s'."
 }

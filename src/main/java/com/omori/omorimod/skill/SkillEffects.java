@@ -105,6 +105,9 @@ public final class SkillEffects {
             case BREAD_SLICE -> breadSlice(caster, target);
             case MOCK -> mock(caster, target);
             case HACK_AWAY -> hackAwayHit(caster, target, 1);
+            // No potion particles: omori players see the eye instead (ObservedMarkers).
+            case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
+                    false, false, true), caster);
         }
     }
 

@@ -61,6 +61,17 @@ public final class OmoriCombat {
         boolean omoriInvolved = attacker != null || omoriPlayer(target) != null;
         RandomSource random = target.getRandom();
 
+        // OBSERVED attackers (OBSERVE) miss omori players most of the time, in melee or with projectiles (whose
+        // source entity is the shooter). Outside the target's hurt cooldown, like any miss.
+        if (omoriPlayer(target) != null && source instanceof LivingEntity observed && observed != target
+                && observed.hasEffect(ModEffects.OBSERVED) && target.invulnerableTime <= HURT_COOLDOWN_TICKS
+                && random.nextFloat() < ModEffects.OBSERVED_MISS_CHANCE) {
+            event.setCanceled(true);
+            Popups.showAround(target, Popup.MISS, 0);
+            ModSounds.playAt(target, ModSounds.MISS);
+            return;
+        }
+
         double emotion = source != null && source != target
                 ? EmotionCombat.damageMultiplier(EmotionUtil.get(source), EmotionUtil.get(target)) : 1;
         boolean critical = false;

@@ -18,6 +18,7 @@
   "skill.stab": {"subtitle": "subtitles.omori.skill.stab", "sounds": ["omori:skill/stab"]},
   "skill.mock": {"subtitle": "subtitles.omori.skill.mock", "sounds": ["omori:skill/mock"]},
   "skill.hack_away": {"subtitle": "subtitles.omori.skill.hack_away", "sounds": ["omori:skill/hack_away"]},
+  "skill.observe": {"subtitle": "subtitles.omori.skill.observe", "sounds": ["omori:skill/observe"]},
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
   "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},
   "menu.open": {"sounds": ["omori:menu/open"]},

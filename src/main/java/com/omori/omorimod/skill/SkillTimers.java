@@ -15,7 +15,8 @@ import java.util.UUID;
 
 /**
  * Server side: while a skill is in use (its {@link Skill#durationTicks()}) no other skill can be cast, and after it
- * is over the same skill waits {@link Skill#COOLDOWN_TICKS}. Counted in server ticks; not saved (a relog resets them).
+ * is over the same skill waits its {@link Skill#cooldownTicks()}. Counted in server ticks; not saved (a relog resets
+ * them).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SkillTimers {
@@ -51,9 +52,9 @@ public final class SkillTimers {
         Timers timers = TIMERS.computeIfAbsent(player.getUUID(), uuid -> new Timers());
         long now = now(player);
         timers.busyUntil = now + skill.durationTicks();
-        timers.readyAt.put(skill, timers.busyUntil + Skill.COOLDOWN_TICKS);
+        timers.readyAt.put(skill, timers.busyUntil + skill.cooldownTicks());
         PacketDistributor.sendToPlayer(player,
-                new SkillTimersPayload(skill.id(), skill.durationTicks(), skill.durationTicks() + Skill.COOLDOWN_TICKS));
+                new SkillTimersPayload(skill.id(), skill.durationTicks(), skill.durationTicks() + skill.cooldownTicks()));
     }
 
     @SubscribeEvent

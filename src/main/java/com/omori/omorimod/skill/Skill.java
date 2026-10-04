@@ -10,7 +10,7 @@ import java.util.Arrays;
  * OMORI's skills (omori.fandom.com/wiki/OMORI#SKILLS): learned at OMORI's level, equipped in up to 4 slots from the
  * SKILLS menu, chosen with the skill wheel and cast on a target for JUICE. Effects live in {@link SkillEffects}.
  *
- * @param unlockLevel  the OMORI level that teaches it (1 = basic skill)
+ * @param unlockLevel  the OMORI level that teaches it (1 = basic skill), or {@link #NOT_BY_LEVEL}
  * @param juiceCost    JUICE spent on every cast
  * @param targetsSelf  whether it makes sense to cast it on yourself (right click while targeting)
  * @param effectDelayTicks  ticks between the cast (JUICE, animation, sound) and the effect, like OMORI plays the
@@ -28,7 +28,12 @@ public enum Skill {
     // The red hands taunt for 1.92 s, then it hits.
     MOCK("mock", 7, 20, false, 36, 38),
     // Five cuts in three hits over 1.68 s, spread over up to three foes in sight (see SkillEffects).
-    HACK_AWAY("hack_away", 10, 30, false, 13, 34);
+    HACK_AWAY("hack_away", 10, 30, false, 13, 34),
+    // Not learned by level (SHAWN teaches it in OMORI): see SkillUtil#grant. The eye opens 0.56 s in.
+    OBSERVE("observe", Skill.NOT_BY_LEVEL, 0, false, 11, 35);
+
+    /** Learned some other way than by level (see SkillUtil#grant). */
+    public static final int NOT_BY_LEVEL = -1;
 
     /** After a skill is over, it can't be used again for 3 seconds. */
     public static final int COOLDOWN_TICKS = 60;
@@ -50,7 +55,8 @@ public enum Skill {
     }
 
     /**
-     * Whether its animation and sound happen on the target (STAB, BREAD SLICE, MOCK) rather than on OMORI (SAD POEM).
+     * Whether its animation and sound happen on the target (STAB, BREAD SLICE, MOCK, OBSERVE) rather than on OMORI
+     * (SAD POEM).
      * HACK AWAY plays one slash on each foe it hits.
      */
     public boolean playsOnTarget() {
@@ -60,6 +66,11 @@ public enum Skill {
     /** Hits several foes: every living entity in sight is a target, and the skill picks among them (HACK AWAY). */
     public boolean multiTarget() {
         return this == HACK_AWAY;
+    }
+
+    /** How long, once the skill is over, before it can be used again: 3 s, or 40 s for OBSERVE. */
+    public int cooldownTicks() {
+        return this == OBSERVE ? 40 * 20 : COOLDOWN_TICKS;
     }
 
     public int durationTicks() {
