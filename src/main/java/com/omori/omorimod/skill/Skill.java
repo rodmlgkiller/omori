@@ -40,7 +40,10 @@ public enum Skill {
     // Nine red hands close in around the foe and hold it (2.4 s); it hits when the hold ends, at 2.08 s.
     SHUN("shun", 20, 20, false, 42, 48),
     // An eye opens over the foe (2.4 s); the stats go down when it is wide open, at 1.04 s.
-    STARE("stare", 25, 45, false, 21, 48);
+    STARE("stare", 25, 45, false, 21, 48),
+    // Plays TRICK, SHUN or MOCK on a HAPPY, SAD or ANGRY foe, a solid hit otherwise; each lands when its own
+    // animation gets there (see SkillEffects#exploit). In use as long as the longest of them.
+    EXPLOIT("exploit", 30, 30, false, 3, 48);
 
     /** Learned some other way than by level (see SkillUtil#grant). */
     public static final int NOT_BY_LEVEL = -1;

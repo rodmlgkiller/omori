@@ -15,8 +15,9 @@ Instructions from the user (2026-10-04), while away:
 - PAINFUL TRUTH (test section "painful_truth")
 - SHUN (test section "shun")
 - STARE (test section "stare")
+- EXPLOIT (test section "exploit")
 
 ## Next / in progress
-Order (wiki Template:OMORI_Skills): EXPLOIT (30), FINAL STRIKE (35),
+Order (wiki Template:OMORI_Skills): FINAL STRIKE (35),
 then granted ones: RED HANDS, VERTIGO, CRIPPLE, SUFFOCATE; then GUARD (basic). Raw GIFs/sounds downloaded to
 scratchpad/omori_assets/new and omori_assets/snd (mono_*.ogg).

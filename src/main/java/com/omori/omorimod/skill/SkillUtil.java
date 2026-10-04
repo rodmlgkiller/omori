@@ -103,7 +103,9 @@ public final class SkillUtil {
         }
         JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - skill.juiceCost()));
         SkillTimers.started(caster, skill);
-        if (skill.multiTarget()) {
+        if (skill == Skill.EXPLOIT) {
+            // Its animation and sound depend on the foe's emotion (see SkillEffects#exploit).
+        } else if (skill.multiTarget()) {
             // Each hit shows its own animation on the foe it lands on (see SkillEffects).
             ModSounds.playAt(caster, ModSounds.forSkill(skill));
         } else {

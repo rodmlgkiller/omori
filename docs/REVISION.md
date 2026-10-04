@@ -31,3 +31,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - No damage; ATTACK, DEFENSE and SPEED of the foe go down one tier each (-10% more, up to -30%).
 - Sound: BA_mesmerize (guess; the pack has nothing named STARE) + the stat-down sound once.
 - Stat-down effects show vanilla potion particles on the foe (MOCKED does too); tell me if you want them hidden.
+
+## EXPLOIT (level 30, 30 JUICE)
+- ATTACK x 3.5 on a HAPPY/SAD/ANGRY foe (any tier), x 2.5 otherwise (AFRAID counts as "otherwise", like in OMORI).
+- Animation and sound depend on the foe, like the wiki shows: TRICK (HAPPY), SHUN (SAD), MOCK (ANGRY), Attack_(Solid).gif
+  + BA_basic_attack_solid otherwise. The hit lands when that animation hits (so up to 2 s later on a SAD foe).
+- It keeps you "busy" 2.4 s whatever the variant (the longest one); with a solid hit that's longer than needed.

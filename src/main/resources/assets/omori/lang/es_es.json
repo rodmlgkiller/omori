@@ -154,5 +154,8 @@
   "subtitles.omori.skill.shun": "OMORI rechaza",
   "skill.omori.stare": "STARE",
   "skill.omori.stare.description": "Reduce todas las STATS de un enemigo.",
-  "subtitles.omori.skill.stare": "OMORI mira fijamente"
+  "subtitles.omori.skill.stare": "OMORI mira fijamente",
+  "skill.omori.exploit": "EXPLOIT",
+  "skill.omori.exploit.description": "Hace daño extra a un enemigo HAPPY, SAD o ANGRY.",
+  "subtitles.omori.skill.exploit": "OMORI aprovecha una debilidad"
 }

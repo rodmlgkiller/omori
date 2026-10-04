@@ -7,6 +7,7 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -71,6 +72,10 @@ public final class SkillEffects {
 
     /** Schedules the skill's effect on its target(s); a target that died or left in the meantime is spared. */
     static void schedule(Skill skill, ServerPlayer caster, List<LivingEntity> targets) {
+        if (skill == Skill.EXPLOIT) {
+            exploit(caster, targets.get(0));
+            return;
+        }
         if (skill == Skill.HACK_AWAY) {
             hackAway(caster, targets);
             return;
@@ -115,6 +120,9 @@ public final class SkillEffects {
             case PAINFUL_TRUTH -> painfulTruth(caster, target);
             case SHUN -> shun(caster, target);
             case STARE -> stare(caster, target);
+            case EXPLOIT -> {
+                // Scheduled by exploit()
+            }
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
         }
@@ -282,5 +290,29 @@ public final class SkillEffects {
         StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, caster);
         StatDowns.lower(target, ModEffects.DEFENSE_DOWN, 1, caster, false);
         StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, caster, false);
+    }
+
+    /**
+     * EXPLOIT: ATTACK x 3.5 against DEFENSE (armor) on a HAPPY, SAD or ANGRY foe (any tier), ATTACK x 2.5 otherwise.
+     * As in OMORI, it plays the skill that exploits that emotion (TRICK, SHUN, MOCK; their sound too) and hits when that
+     * animation does; on other foes, a solid hit.
+     */
+    private static void exploit(ServerPlayer caster, LivingEntity target) {
+        Emotion family = EmotionUtil.get(target).family();
+        Skill shown = switch (family) {
+            case HAPPY -> Skill.TRICK;
+            case SAD -> Skill.SHUN;
+            case ANGRY -> Skill.MOCK;
+            default -> null;
+        };
+        int part = shown == Skill.TRICK ? 1 : shown == Skill.SHUN ? 2 : shown == Skill.MOCK ? 3 : 0;
+        SkillUtil.showAnimation(caster, target, Skill.EXPLOIT, part);
+        ModSounds.playAt(target, ModSounds.forSkill(shown == null ? Skill.EXPLOIT : shown));
+        later(shown == null ? Skill.EXPLOIT.effectDelayTicks() : shown.effectDelayTicks(), () -> {
+            if (stillThere(target)) {
+                float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (shown != null ? 3.5F : 2.5F);
+                target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+            }
+        });
     }
 }

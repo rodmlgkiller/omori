@@ -852,6 +852,38 @@ public final class OmoriTestMod {
         });
         commands(1, "kill @e[type=husk,distance=..40]");
 
+        section("exploit");
+        // EXPLOIT (level 30, 30 JUICE): a solid hit on a NEUTRAL foe (right away); on an ANGRY one, MOCK's hands and the
+        // hit when they are done (1.8 s).
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 30", "emotion @s neutral", "juice @s set 60",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"exploited\"]," + husk100 + "}");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "exploit")));
+        serverCheck(5, "EXPLOIT learned at level 30 and equipped", player ->
+                SkillUtil.learned(player).contains(Skill.EXPLOIT) && SkillUtil.get(player).skill(0) == Skill.EXPLOIT);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(3, () -> screenshot("omoritest_exploit_solid.png"));
+        serverCheck(4, "EXPLOIT on a NEUTRAL husk: a quick solid hit, 30 JUICE spent", player -> {
+            float health = huskHealth(player, "exploited");
+            LOGGER.info("[OMORITEST] EXPLOIT neutral: lost {}", 100 - health);
+            return health < 100 && JuiceUtil.get(player).current() == 30;
+        });
+        commands(1, "data merge entity @e[tag=exploited,limit=1] {Health:100f}", "emotion @e[tag=exploited] angry");
+        step(110, () -> mc.setScreen(new SkillWheelScreen())); // busy 2.4 s + 3 s cooldown
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(20, () -> screenshot("omoritest_exploit_mock.png"));
+        serverCheck(0, "EXPLOIT on an ANGRY husk: MOCK's hands, no hit yet", player -> huskHealth(player, "exploited") == 100);
+        serverCheck(20, "EXPLOIT on an ANGRY husk: hit when the hands are done", player -> {
+            float health = huskHealth(player, "exploited");
+            LOGGER.info("[OMORITEST] EXPLOIT angry: lost {}", 100 - health);
+            return health < 100 && JuiceUtil.get(player).current() == 0;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",

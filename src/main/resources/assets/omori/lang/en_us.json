@@ -154,5 +154,8 @@
   "subtitles.omori.skill.shun": "OMORI shuns",
   "skill.omori.stare": "STARE",
   "skill.omori.stare.description": "Reduces all of a foe's STATS.",
-  "subtitles.omori.skill.stare": "OMORI stares"
+  "subtitles.omori.skill.stare": "OMORI stares",
+  "skill.omori.exploit": "EXPLOIT",
+  "skill.omori.exploit.description": "Deals extra damage to a HAPPY, SAD, or ANGRY foe.",
+  "subtitles.omori.skill.exploit": "OMORI exploits a weakness"
 }

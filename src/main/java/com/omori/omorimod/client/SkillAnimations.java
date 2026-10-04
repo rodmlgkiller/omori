@@ -163,6 +163,10 @@ public final class SkillAnimations {
     private static final Animation STARE = new Animation(OmoriSprites.rl("textures/effect/stare.png"),
             138, 60, new long[]{960, 80, 1360}, true, 69, 30, 0.7F, 0.3F);
 
+    /** EXPLOIT on a foe without HAPPY, SAD or ANGRY: a solid burst (Attack_(Solid).gif), on what it hits. */
+    private static final Animation SOLID_HIT = new Animation(OmoriSprites.rl("textures/effect/exploit.png"),
+            163, 171, with(repeat(80, 5), 4, 160), true, 76, 73, 0.8F, 0.3F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -212,6 +216,13 @@ public final class SkillAnimations {
             case PAINFUL_TRUTH -> List.of(new Part(PAINFUL_TRUTH, 0));
             case SHUN -> List.of(new Part(SHUN, 0));
             case STARE -> List.of(new Part(STARE, 0));
+            // The skill that exploits the foe's emotion: TRICK (HAPPY), SHUN (SAD), MOCK (ANGRY), else a solid hit.
+            case EXPLOIT -> List.of(new Part(switch (part) {
+                case 1 -> TRICK;
+                case 2 -> SHUN;
+                case 3 -> MOCK;
+                default -> SOLID_HIT;
+            }, 0));
             // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {
                 case 1 -> HACK_AWAY_CUTS_1;
