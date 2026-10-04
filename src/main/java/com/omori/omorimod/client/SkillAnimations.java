@@ -136,6 +136,9 @@ public final class SkillAnimations {
     private static final Animation HACK_AWAY_CUT_3 = new Animation(OmoriSprites.rl("textures/effect/hack_away_3.png"),
             690, 56, repeat(80, 4), true, 345, 28, 690 * 0.9F / 246, 0.8F);
 
+    /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
+    private static final long HACK_AWAY_LEAD_MS = 80;
+
     /** Gap between a caster animation and the head (clear of the health bar), in blocks. */
     private static final float CASTER_GAP = 0.65F;
     private static final ResourceLocation LAYER_ID = OmoriSprites.rl("skill_animation");
@@ -176,12 +179,13 @@ public final class SkillAnimations {
             // The slash, then the bread appears as it ends (the bread GIF starts with an empty 80 ms frame).
             case BREAD_SLICE -> List.of(new Part(SLASH, 0), new Part(BREAD, 240));
             case MOCK -> List.of(new Part(MOCK, 0));
+            // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {
                 case 1 -> HACK_AWAY_CUTS_1;
                 case 2 -> HACK_AWAY_CUTS_2;
                 case 3 -> HACK_AWAY_CUT_3;
                 default -> HACK_AWAY_ALL;
-            }, 0));
+            }, -HACK_AWAY_LEAD_MS));
         };
     }
 

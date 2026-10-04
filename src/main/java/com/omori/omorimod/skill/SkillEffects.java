@@ -29,12 +29,13 @@ import java.util.Random;
 public final class SkillEffects {
 
     /**
-     * HACK AWAY: three hits, starting with the animation's cuts 1-2 (640 ms), 3-4 (720 ms) and the final cut (320 ms);
-     * each lands near the end of its cuts.
+     * HACK AWAY: three hits, starting with the animation's cuts 1-2 (640 ms), 3-4 (720 ms) and the final cut (320 ms).
+     * A hit with two cuts deals its damage in two halves, each when its cut is fully drawn (ticks after the hit starts;
+     * the client shows these animations one frame early, see SkillAnimations).
      */
     private static final int HACK_AWAY_HITS = 3;
     private static final int[] HACK_AWAY_HIT_START_TICKS = {0, 13, 27};
-    private static final int[] HACK_AWAY_HIT_LANDS_TICKS = {11, 12, 4};
+    private static final int[][] HACK_AWAY_CUT_LANDS_TICKS = {{3, 9}, {3, 9}, {2}};
 
     private static final class Pending {
         final Runnable action;
@@ -103,7 +104,7 @@ public final class SkillEffects {
             case STAB -> stab(caster, target);
             case BREAD_SLICE -> breadSlice(caster, target);
             case MOCK -> mock(caster, target);
-            case HACK_AWAY -> hackAwayHit(caster, target);
+            case HACK_AWAY -> hackAwayHit(caster, target, 1);
         }
     }
 
@@ -186,19 +187,22 @@ public final class SkillEffects {
                     return;
                 }
                 SkillUtil.showAnimation(caster, target, Skill.HACK_AWAY, part);
-                later(HACK_AWAY_HIT_LANDS_TICKS[part - 1], () -> {
-                    if (stillThere(target)) {
-                        hackAwayHit(caster, target);
-                    }
-                });
+                int[] cuts = HACK_AWAY_CUT_LANDS_TICKS[part - 1];
+                for (int landsAt : cuts) {
+                    later(landsAt, () -> {
+                        if (stillThere(target)) {
+                            hackAwayHit(caster, target, 1F / cuts.length);
+                        }
+                    });
+                }
             });
         }
     }
 
-    /** One HACK AWAY slash: ATTACK x 2 against DEFENSE (armor), x 2.25 when OMORI is ANGRY. */
-    private static void hackAwayHit(ServerPlayer caster, LivingEntity target) {
+    /** One HACK AWAY hit, or a share of it: ATTACK x 2 against DEFENSE (armor), x 2.25 when OMORI is ANGRY. */
+    private static void hackAwayHit(ServerPlayer caster, LivingEntity target, float share) {
         boolean angry = EmotionUtil.get(caster).family() == Emotion.ANGRY;
-        float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (angry ? 2.25F : 2);
+        float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (angry ? 2.25F : 2) * share;
         target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
     }
 }
