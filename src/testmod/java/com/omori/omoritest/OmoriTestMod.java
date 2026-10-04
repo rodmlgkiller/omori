@@ -616,6 +616,38 @@ public final class OmoriTestMod {
         });
         commands(1, "kill @e[type=husk,distance=..40]");
 
+        section("iframes");
+        // Clicking very fast (every 2 ticks) on an iron golem, NEUTRAL at level 1: the knife's 10-tick iframes block
+        // the clicks in between, so its health only drops once per 5 clicks.
+        List<Float> golemHealth = new ArrayList<>();
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s set 0", "emotion @s neutral", "kill @e[type=iron_golem,distance=..20]",
+                "summon minecraft:iron_golem 1000.5 -60 1002.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"golem\"]}");
+        step(20, () -> {
+        });
+        for (int i = 0; i < 20; i++) {
+            int click = i;
+            step(2, () -> {
+                mc.level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, mc.player.getBoundingBox().inflate(6))
+                        .stream().findFirst().ifPresent(golem -> {
+                            mc.gameMode.attack(mc.player, golem);
+                            mc.player.swing(InteractionHand.MAIN_HAND);
+                        });
+            });
+            serverCheck(0, "click " + click, player -> {
+                player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class,
+                        player.getBoundingBox().inflate(6)).stream().findFirst().ifPresent(golem ->
+                        golemHealth.add(golem.getHealth()));
+                LOGGER.info("[OMORITEST] golem click {}: health {}", click, golemHealth.get(golemHealth.size() - 1));
+                return true;
+            });
+        }
+        step(1, () -> {
+            long drops = java.util.stream.IntStream.range(1, golemHealth.size())
+                    .filter(i -> golemHealth.get(i) < golemHealth.get(i - 1)).count();
+            check("spam clicks: health drops only once per iframe window (4 of 19 clicks)", drops == 4);
+        });
+        commands(1, "kill @e[type=iron_golem,distance=..20]");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",

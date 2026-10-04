@@ -13,6 +13,7 @@ import com.omori.omorimod.popup.Popups;
 import com.omori.omorimod.skill.OmoriDamageTypes;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -92,7 +93,10 @@ public final class OmoriCombat {
         if (!omoriInvolved && emotion == 1 && mocked == 1) {
             return;
         }
-        double variance = omoriInvolved ? 1 + (random.nextDouble() * 2 - 1) * VARIANCE : 1;
+        // While the target is still invulnerable from the last hit, vanilla only lets a stronger hit through: the variance
+        // takes its lowest value then, so an equal hit never beats the one that opened the window (even a low roll).
+        boolean inIframes = target.invulnerableTime > HURT_COOLDOWN_TICKS && !event.getSource().is(DamageTypeTags.BYPASSES_COOLDOWN);
+        double variance = !omoriInvolved ? 1 : inIframes ? 1 - VARIANCE : 1 + (random.nextDouble() * 2 - 1) * VARIANCE;
         double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;
         event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
                 "incoming damage", target, event.getSource()));
