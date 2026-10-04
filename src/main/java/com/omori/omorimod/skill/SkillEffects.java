@@ -72,6 +72,10 @@ public final class SkillEffects {
 
     /** Schedules the skill's effect on its target(s); a target that died or left in the meantime is spared. */
     static void schedule(Skill skill, ServerPlayer caster, List<LivingEntity> targets) {
+        if (skill == Skill.FINAL_STRIKE) {
+            finalStrike(caster, targets);
+            return;
+        }
         if (skill == Skill.EXPLOIT) {
             exploit(caster, targets.get(0));
             return;
@@ -120,8 +124,8 @@ public final class SkillEffects {
             case PAINFUL_TRUTH -> painfulTruth(caster, target);
             case SHUN -> shun(caster, target);
             case STARE -> stare(caster, target);
-            case EXPLOIT -> {
-                // Scheduled by exploit()
+            case EXPLOIT, FINAL_STRIKE -> {
+                // Scheduled by exploit() / finalStrike()
             }
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
@@ -312,6 +316,25 @@ public final class SkillEffects {
             if (stillThere(target)) {
                 float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (shown != null ? 3.5F : 2.5F);
                 target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+            }
+        });
+    }
+
+    /**
+     * FINAL STRIKE: every foe in sight takes ATTACK x 3 against DEFENSE (armor) when OMORI is NEUTRAL, x 4 / 5 / 6 at
+     * the 1st / 2nd / 3rd stage of any EMOTION (counted when the big slash lands).
+     */
+    private static void finalStrike(ServerPlayer caster, List<LivingEntity> targets) {
+        for (LivingEntity target : targets) {
+            SkillUtil.showAnimation(caster, target, Skill.FINAL_STRIKE);
+        }
+        later(Skill.FINAL_STRIKE.effectDelayTicks(), () -> {
+            float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier());
+            for (LivingEntity target : targets) {
+                if (stillThere(target)) {
+                    target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+                    ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+                }
             }
         });
     }

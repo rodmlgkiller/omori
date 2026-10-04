@@ -884,6 +884,37 @@ public final class OmoriTestMod {
         });
         commands(1, "kill @e[type=husk,distance=..40]");
 
+        section("final_strike");
+        // FINAL STRIKE (level 35, 50 JUICE): every husk in sight, hit by the big slash at 3.92 s.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 35", "emotion @s happy", "juice @s set 60",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 998.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\"]," + husk100 + "}",
+                "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\"]," + husk100 + "}");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "final_strike")));
+        serverCheck(5, "FINAL STRIKE learned at level 35 and equipped", player ->
+                SkillUtil.learned(player).contains(Skill.FINAL_STRIKE) && SkillUtil.get(player).skill(0) == Skill.FINAL_STRIKE);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(5, () -> check("FINAL STRIKE: both husks are targets", SkillTargeting.targets().size() == 2));
+        step(1, () -> screenshot("omoritest_final_strike_targets.png"));
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(30, () -> screenshot("omoritest_final_strike_cuts.png"));
+        serverCheck(30, "FINAL STRIKE: no hit before the big slash", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("final"));
+            return husks.size() == 2 && husks.stream().allMatch(husk -> husk.getHealth() == 100);
+        });
+        step(18, () -> screenshot("omoritest_final_strike_slash.png"));
+        serverCheck(6, "FINAL STRIKE: both husks hit, 50 JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("final"));
+            husks.forEach(husk -> LOGGER.info("[OMORITEST] FINAL STRIKE: husk took {}", 100 - husk.getHealth()));
+            return husks.size() == 2 && husks.stream().allMatch(husk -> husk.getHealth() < 100)
+                    && JuiceUtil.get(player).current() == 10;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",

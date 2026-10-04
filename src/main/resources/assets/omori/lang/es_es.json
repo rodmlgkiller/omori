@@ -157,5 +157,9 @@
   "subtitles.omori.skill.stare": "OMORI mira fijamente",
   "skill.omori.exploit": "EXPLOIT",
   "skill.omori.exploit.description": "Hace daño extra a un enemigo HAPPY, SAD o ANGRY.",
-  "subtitles.omori.skill.exploit": "OMORI aprovecha una debilidad"
+  "subtitles.omori.skill.exploit": "OMORI aprovecha una debilidad",
+  "skill.omori.final_strike": "FINAL STRIKE",
+  "skill.omori.final_strike.description": "Golpea a todos los enemigos. Más daño cuanto mayor sea la EMOTION de OMORI.",
+  "subtitles.omori.skill.final_strike": "OMORI lo golpea todo",
+  "menu.omori.skills.target_all": "Clic izquierdo: golpear a todos los objetivos"
 }

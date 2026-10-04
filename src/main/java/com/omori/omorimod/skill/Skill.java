@@ -43,7 +43,9 @@ public enum Skill {
     STARE("stare", 25, 45, false, 21, 48),
     // Plays TRICK, SHUN or MOCK on a HAPPY, SAD or ANGRY foe, a solid hit otherwise; each lands when its own
     // animation gets there (see SkillEffects#exploit). In use as long as the longest of them.
-    EXPLOIT("exploit", 30, 30, false, 3, 48);
+    EXPLOIT("exploit", 30, 30, false, 3, 48),
+    // A flurry of cuts on every foe in sight (4.32 s), ending in one big slash that hits them all at 3.92 s.
+    FINAL_STRIKE("final_strike", 35, 50, false, 78, 87);
 
     /** Learned some other way than by level (see SkillUtil#grant). */
     public static final int NOT_BY_LEVEL = -1;
@@ -78,7 +80,12 @@ public enum Skill {
 
     /** Hits several foes: every living entity in sight is a target, and the skill picks among them (HACK AWAY). */
     public boolean multiTarget() {
-        return this == HACK_AWAY;
+        return this == HACK_AWAY || hitsAll();
+    }
+
+    /** Hits every target in sight at once (FINAL STRIKE). */
+    public boolean hitsAll() {
+        return this == FINAL_STRIKE;
     }
 
     /** How long, once the skill is over, before it can be used again: 3 s, or 40 s for OBSERVE. */

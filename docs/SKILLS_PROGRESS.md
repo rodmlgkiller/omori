@@ -16,8 +16,9 @@ Instructions from the user (2026-10-04), while away:
 - SHUN (test section "shun")
 - STARE (test section "stare")
 - EXPLOIT (test section "exploit")
+- FINAL STRIKE (test section "final_strike")
 
 ## Next / in progress
-Order (wiki Template:OMORI_Skills): FINAL STRIKE (35),
+Order (wiki Template:OMORI_Skills): level ones done;
 then granted ones: RED HANDS, VERTIGO, CRIPPLE, SUFFOCATE; then GUARD (basic). Raw GIFs/sounds downloaded to
 scratchpad/omori_assets/new and omori_assets/snd (mono_*.ogg).

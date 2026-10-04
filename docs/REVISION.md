@@ -37,3 +37,8 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - Animation and sound depend on the foe, like the wiki shows: TRICK (HAPPY), SHUN (SAD), MOCK (ANGRY), Attack_(Solid).gif
   + BA_basic_attack_solid otherwise. The hit lands when that animation hits (so up to 2 s later on a SAD foe).
 - It keeps you "busy" 2.4 s whatever the variant (the longest one); with a solid hit that's longer than needed.
+
+## FINAL STRIKE (level 35, 50 JUICE)
+- Hits every living entity in sight (same selection as HACK AWAY's targets), all at once when the big slash lands
+  (3.92 s into the 4.32 s GIF). ATTACK x 3 NEUTRAL, x 4 / 5 / 6 at emotion stage 1 / 2 / 3 (any emotion).
+- The GIF plays on each foe. Sound at cast: BA_attack_something_omori (guess) + the knife hit on each foe.

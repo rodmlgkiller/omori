@@ -236,7 +236,7 @@ public final class SkillTargeting {
             return;
         }
         Component title = SkillWheelScreen.text(Component.translatable(KEY + "casting", skill.displayName(), skill.juiceCost()));
-        String leftKey = targets.isEmpty() ? "no_target" : skill.multiTarget() ? "target_random" : "target";
+        String leftKey = targets.isEmpty() ? "no_target" : skill.hitsAll() ? "target_all" : skill.multiTarget() ? "target_random" : "target";
         Component left = SkillWheelScreen.text(Component.translatable(KEY + leftKey));
         Component right = skill.targetsSelf() ? SkillWheelScreen.text(Component.translatable(KEY + "target_self")) : null;
         Component back = SkillWheelScreen.text(Component.translatable(KEY + "back"));

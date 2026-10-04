@@ -167,6 +167,12 @@ public final class SkillAnimations {
     private static final Animation SOLID_HIT = new Animation(OmoriSprites.rl("textures/effect/exploit.png"),
             163, 171, with(repeat(80, 5), 4, 160), true, 76, 73, 0.8F, 0.3F);
 
+    /** FINAL STRIKE: a flurry of cuts and one big slash (Final_Strike_(Omori).gif) over each foe it strikes. */
+    private static final Animation FINAL_STRIKE = new Animation(OmoriSprites.rl("textures/effect/final_strike.png"),
+            774, 286, new long[]{80, 80, 320, 80, 80, 320, 80, 80, 240, 80, 80, 240, 80, 80, 160, 80, 80, 160,
+                    80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 240},
+            true, 389, 120, 2.2F, 0.9F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -216,6 +222,7 @@ public final class SkillAnimations {
             case PAINFUL_TRUTH -> List.of(new Part(PAINFUL_TRUTH, 0));
             case SHUN -> List.of(new Part(SHUN, 0));
             case STARE -> List.of(new Part(STARE, 0));
+            case FINAL_STRIKE -> List.of(new Part(FINAL_STRIKE, 0));
             // The skill that exploits the foe's emotion: TRICK (HAPPY), SHUN (SAD), MOCK (ANGRY), else a solid hit.
             case EXPLOIT -> List.of(new Part(switch (part) {
                 case 1 -> TRICK;

@@ -157,5 +157,9 @@
   "subtitles.omori.skill.stare": "OMORI stares",
   "skill.omori.exploit": "EXPLOIT",
   "skill.omori.exploit.description": "Deals extra damage to a HAPPY, SAD, or ANGRY foe.",
-  "subtitles.omori.skill.exploit": "OMORI exploits a weakness"
+  "subtitles.omori.skill.exploit": "OMORI exploits a weakness",
+  "skill.omori.final_strike": "FINAL STRIKE",
+  "skill.omori.final_strike.description": "Strikes all foes. Deals more damage if OMORI has a higher stage of EMOTION.",
+  "subtitles.omori.skill.final_strike": "OMORI strikes everything",
+  "menu.omori.skills.target_all": "Left click: strike every target"
 }
