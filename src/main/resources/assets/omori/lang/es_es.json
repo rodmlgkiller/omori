@@ -172,6 +172,6 @@
   "skill.omori.cripple.description": "Hace mucho daño a todos los enemigos y reduce mucho su SPEED.",
   "subtitles.omori.skill.cripple": "Corretean arañas",
   "skill.omori.suffocate": "SUFFOCATE",
-  "skill.omori.suffocate.description": "Hace 67 de daño a todos los enemigos, ignorando su DEFENSE, y reduce mucho su DEFENSE.",
+  "skill.omori.suffocate.description": "Hace 75 de daño a todos los enemigos, ignorando su DEFENSE, y reduce mucho su DEFENSE.",
   "subtitles.omori.skill.suffocate": "Algo ahoga"
 }

@@ -148,7 +148,7 @@ public final class OmoriCombat {
      * Whether a skill of an omori player hits {@code target}: OMORI's HIT chance (in %, lowered by HAPPY, ECSTATIC,
      * MANIC). A miss shows the MISS prop and sound.
      */
-    public static boolean rollSkillHit(ServerPlayer attacker, LivingEntity target) {
+    private static boolean rollSkillHit(ServerPlayer attacker, LivingEntity target) {
         if (target.getRandom().nextDouble() * 100 < OmoriStats.current(attacker).hit()) {
             return true;
         }

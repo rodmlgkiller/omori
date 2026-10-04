@@ -168,12 +168,9 @@ public final class FearEffects {
             Matrix4f matrix = pose.last().pose();
             VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(texture(playing.skill)));
             float half = width / 2;
-            int color = (Math.round(progress * 255) << 24) | 0xFFFFFF;
-            int light = SpriteSink.FULL_BRIGHT;
-            consumer.addVertex(matrix, -half, half, 0).setColor(color).setUv(0, 0).setLight(light);
-            consumer.addVertex(matrix, -half, -half, 0).setColor(color).setUv(0, 1).setLight(light);
-            consumer.addVertex(matrix, half, -half, 0).setColor(color).setUv(1, 1).setLight(light);
-            consumer.addVertex(matrix, half, half, 0).setColor(color).setUv(1, 0).setLight(light);
+            // A soft circle opening from the middle rather than a hard-edged square.
+            RoundSprite.draw(consumer, matrix, -half, half, -half, half, 0, 1, progress,
+                    RoundSprite.reveal(now - playing.start, END_MS), SpriteSink.FULL_BRIGHT);
             pose.popPose();
         }
     }

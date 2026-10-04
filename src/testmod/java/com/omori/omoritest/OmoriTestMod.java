@@ -888,7 +888,8 @@ public final class OmoriTestMod {
 
         section("final_strike");
         // FINAL STRIKE (level 35, 50 JUICE): every husk in sight, hit by the big slash at 3.92 s.
-        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 35", "emotion @s happy", "juice @s set 60",
+        // NEUTRAL: no MISS (HIT 100), so the damage checks below are exact.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 35", "emotion @s neutral", "juice @s set 60",
                 "kill @e[type=husk,distance=..40]",
                 "summon minecraft:husk 998.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"final\"]," + husk100 + "}",
                 // This one wears 12 armor: as one big hit, the whole strike loses only a little to it.
@@ -967,7 +968,8 @@ public final class OmoriTestMod {
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
         step(1, () -> press(GLFW.GLFW_KEY_1));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
-        step(8, () -> screenshot("omoritest_red_hands.png"));
+        step(2, () -> screenshot("omoritest_red_hands_opening.png"));
+        step(6, () -> screenshot("omoritest_red_hands.png"));
         List<Float> heldHealth = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
             serverCheck(1, "red hands tick " + i, player -> {
@@ -1005,7 +1007,7 @@ public final class OmoriTestMod {
         serverCheck(35, "CRIPPLE: both husks damaged and SPEED DOWN tier 3", player -> routeHusks(player).size() == 2
                 && routeHusks(player).stream().allMatch(husk -> husk.getHealth() < 100
                 && StatDowns.tier(husk, ModEffects.SPEED_DOWN) == 3));
-        // SUFFOCATE: ~67 damage (OMORI's 400) whatever the armor, and DEFENSE DOWN -30%.
+        // SUFFOCATE: 75 damage whatever the armor, and DEFENSE DOWN -30%.
         commands(1, "kill @e[type=husk,distance=..40]", twoHusks,
                 "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"route\"],"
                         + "Health:100f,attributes:[{id:\"minecraft:generic.max_health\",base:100},"
@@ -1014,11 +1016,11 @@ public final class OmoriTestMod {
         step(1, () -> press(GLFW.GLFW_KEY_4));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         step(20, () -> screenshot("omoritest_suffocate.png"));
-        serverCheck(35, "SUFFOCATE: ~67 damage on both (armor ignored) and DEFENSE DOWN tier 3", player -> {
+        serverCheck(35, "SUFFOCATE: 75 damage on both (armor ignored) and DEFENSE DOWN tier 3", player -> {
             List<Husk> husks = routeHusks(player);
             husks.forEach(husk -> LOGGER.info("[OMORITEST] SUFFOCATE: husk took {}", 100 - husk.getHealth()));
-            // Fixed damage: no variance, no critical, armor ignored: exactly 400 / 6 on both.
-            return husks.size() == 2 && husks.stream().allMatch(husk -> Math.abs(100 - husk.getHealth() - 400 / 6F) < 0.1F
+            // Fixed damage: no variance, no critical, armor ignored: exactly 75 on both.
+            return husks.size() == 2 && husks.stream().allMatch(husk -> Math.abs(100 - husk.getHealth() - 75) < 0.1F
                     && StatDowns.tier(husk, ModEffects.DEFENSE_DOWN) == 3);
         });
         commands(1, "kill @e[type=husk,distance=..40]", "skill @s revoke all");

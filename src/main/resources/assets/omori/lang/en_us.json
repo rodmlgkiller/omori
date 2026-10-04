@@ -172,6 +172,6 @@
   "skill.omori.cripple.description": "Deals big damage to all foes and greatly reduces their SPEED.",
   "subtitles.omori.skill.cripple": "Spiders skitter",
   "skill.omori.suffocate": "SUFFOCATE",
-  "skill.omori.suffocate.description": "Deals 67 damage to all foes, ignoring DEFENSE, and greatly reduces their DEFENSE.",
+  "skill.omori.suffocate.description": "Deals 75 damage to all foes, ignoring DEFENSE, and greatly reduces their DEFENSE.",
   "subtitles.omori.skill.suffocate": "Something chokes"
 }

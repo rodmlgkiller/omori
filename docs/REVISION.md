@@ -75,6 +75,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   Skills already crit by LUCK; now "physical" skills can also MISS by HIT (OMORI's hitType 1), with the MISS prop/sound
   and no secondary effect (no MOCKED, stat down, interruption...). NEUTRAL never misses (base HIT is 100).
 - Certain hits (never miss): TRICK, PAINFUL TRUTH. SAD POEM, OBSERVE, STARE deal no damage and don't roll.
-- FINAL STRIKE rolls HIT once per foe on its first cut (OMORI: one action effect per foe). RED HANDS rolls each of its 4
+- FINAL STRIKE rolls HIT and critical on each of its 14 cuts (user choice; OMORI rolls once per foe). RED HANDS rolls each of its 4
   hits; HACK AWAY rolls each cut (its double-cut hits roll each half).
-- SUFFOCATE can't be critical and has no variance (OMORI: critical off, variance 0): exactly 67 damage. Description fixed.
+- SUFFOCATE can't be critical and has no variance (OMORI: critical off, variance 0): exactly 75 damage.
+- Seen over a foe, RED HANDS and the fear pictures are drawn as a soft-edged oval that opens from its middle (0.25 s)
+  and closes at the end, instead of a hard-edged rectangle (client/RoundSprite). On the struck player's own screen they
+  stay full-screen.

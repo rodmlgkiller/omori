@@ -17,7 +17,7 @@ import net.minecraft.world.entity.Entity;
  *     <li>{@link #SKILL_CRITICAL} is always critical, and {@link #SKILL_PIERCING} is always critical and ignores armor
  *     (STAB while SAD);</li>
  *     <li>{@link #SKILL_CERTAIN} never misses (OMORI's "certain hit" skills: TRICK, PAINFUL TRUTH);</li>
- *     <li>{@link #SKILL_ARMOR_APPLIED} skips armor and the hit roll, both already worked out (FINAL STRIKE's cuts);</li>
+ *     <li>{@link #SKILL_ARMOR_APPLIED} skips armor, already worked out (FINAL STRIKE's cuts);</li>
  *     <li>{@link #SKILL_FIXED} ignores armor, is never critical and doesn't vary (SUFFOCATE's fixed damage).</li>
  * </ul>
  */
@@ -26,7 +26,7 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> SKILL = key("skill");
     public static final ResourceKey<DamageType> SKILL_CRITICAL = key("skill_critical");
     public static final ResourceKey<DamageType> SKILL_PIERCING = key("skill_piercing");
-    /** A skill hit whose armor reduction and hit roll were already worked out (FINAL STRIKE's cuts share one). */
+    /** A skill hit whose armor reduction was already worked out (FINAL STRIKE's cuts share one). */
     public static final ResourceKey<DamageType> SKILL_ARMOR_APPLIED = key("skill_armor_applied");
     public static final ResourceKey<DamageType> SKILL_CERTAIN = key("skill_certain");
     public static final ResourceKey<DamageType> SKILL_FIXED = key("skill_fixed");

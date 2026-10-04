@@ -9,7 +9,6 @@ import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriArmor;
-import com.omori.omorimod.stats.OmoriCombat;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,10 +25,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
 
 /**
  * What each skill does, as in OMORI's battles. Like in OMORI, the effect lands when the skill's animation gets there
@@ -56,10 +53,10 @@ public final class SkillEffects {
     /** RED HANDS hits while the hands hold the foe (they close in at 250 ms, writhe until 950 ms). */
     private static final int[] RED_HANDS_HIT_TICKS = {6, 10, 14, 18};
     /**
-     * SUFFOCATE's fixed 400 damage, in this mod's numbers: OMORI's ATTACK (stat + weapon) is about 6 times the
-     * attack damage attribute it gives here (level 35: 62 against 10.7).
+     * SUFFOCATE's fixed damage (OMORI: 400). In this mod's numbers 400 would be about 67 (OMORI's ATTACK is ~6 times the
+     * attack damage attribute it gives here); the user chose 75.
      */
-    private static final float SUFFOCATE_DAMAGE = 400 / 6F;
+    public static final float SUFFOCATE_DAMAGE = 75;
     /** LUCKY SLICE throws the foe back this hard (a normal hit is 0.4; knockback resistance still applies). */
     private static final double LUCKY_SLICE_KNOCKBACK = 1.8;
 
@@ -356,30 +353,27 @@ public final class SkillEffects {
      * FINAL STRIKE: every foe in sight takes ATTACK x 3 against DEFENSE (armor) when OMORI is NEUTRAL, x 4 / 5 / 6 at
      * the 1st / 2nd / 3rd stage of any EMOTION, split evenly among the animation's 14 cuts: each cut hits when it is
      * drawn, with OMORI's knife sound (emotion counted on each cut). The last cut, the big slash, hits 3 times as hard.
+     * Each cut rolls its own HIT and critical (the user's choice; OMORI rolls once for the whole strike).
      */
     private static void finalStrike(ServerPlayer caster, List<LivingEntity> targets) {
         for (LivingEntity target : targets) {
             SkillUtil.showAnimation(caster, target, Skill.FINAL_STRIKE);
         }
-        // OMORI rolls HIT once per foe for the whole strike: on the first cut. A foe it misses takes none of the cuts.
-        Set<LivingEntity> missed = new HashSet<>();
         for (int cut = 0; cut < FINAL_STRIKE_HIT_TICKS.length; cut++) {
             // The last cut, the big slash, hits 3 times as hard as the others.
             float weight = cut == FINAL_STRIKE_HIT_TICKS.length - 1 ? FINAL_STRIKE_LAST_CUT : 1;
-            boolean first = cut == 0;
             later(FINAL_STRIKE_HIT_TICKS[cut], () -> {
                 float total = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier());
                 for (LivingEntity target : targets) {
-                    if (first && stillThere(target) && !OmoriCombat.rollSkillHit(caster, target)) {
-                        missed.add(target);
-                    }
-                    if (stillThere(target) && !missed.contains(target)) {
+                    if (stillThere(target)) {
                         // Like OMORI ("ATTACK x n - DEFENSE" once): the armor reduces the whole strike once, and each
                         // cut deals its share of what is left (so small cuts aren't reduced more than one big hit).
                         float damage = afterArmor(target, total, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL))
                                 / FINAL_STRIKE_HIT_TICKS.length * weight;
-                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage);
-                        ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+                        // A MISS plays its own sound (see OmoriCombat).
+                        if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage)) {
+                            ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+                        }
                     }
                 }
             });

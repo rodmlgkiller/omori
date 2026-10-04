@@ -291,12 +291,13 @@ public final class SkillAnimations {
         for (Playing playing : ACTIVE) {
             int frame = playing.frame(now);
             if (playing.entityId == entity.getId() && frame >= 0) {
-                drawInWorld(event, entity, playing.animation, frame);
+                drawInWorld(event, entity, playing.animation, frame, now - playing.start);
             }
         }
     }
 
-    private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, Animation animation, int frame) {
+    private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, Animation animation, int frame,
+                                    long elapsed) {
         float width, anchorY, towardsCamera;
         if (animation.atBody) {
             // The anchor (STAB: where the blade sinks in) on the middle of the hitbox, a bit towards the camera so the
@@ -327,6 +328,13 @@ public final class SkillAnimations {
         float top = animation.anchorY * scale, bottom = -(animation.frameH - animation.anchorY) * scale;
         float v0 = (float) frame / animation.frames(), v1 = (float) (frame + 1) / animation.frames();
         int light = SpriteSink.FULL_BRIGHT;
+        if (animation == RED_HANDS) {
+            // A full-frame picture: seen over a foe, a soft oval opening from its middle instead of a hard rectangle.
+            RoundSprite.draw(consumer, matrix, x0, x1, bottom, top, v0, v1, 1,
+                    RoundSprite.reveal(elapsed, animation.durationMs()), light);
+            pose.popPose();
+            return;
+        }
         // Texture row 0 is the top of the frame.
         consumer.addVertex(matrix, x0, top, 0).setColor(0xFFFFFFFF).setUv(0, v0).setLight(light);
         consumer.addVertex(matrix, x0, bottom, 0).setColor(0xFFFFFFFF).setUv(0, v1).setLight(light);
