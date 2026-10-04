@@ -84,9 +84,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 
 ## CHARM effects, battle ENERGY and CLAMS (user decisions in brackets)
 - Combat [enter on hitting / being hit, 10 s of calm ends it]: OmoriBattle. ENERGY 0-10, +1 per hit dealt or taken
-  [as proposed; in OMORI only damage taken counts], shown at the top of the screen in combat [HUD] with OMORI's
-  HEADSPACE meter from textures/combat.png (bar colour per 2 ENERGY, the ENERGY's wavy line scrolling along it; OMORI
-  draws the line as a short sweeping trace, here it scrolls whole so the dotted waves read).
+  -> changed [user]: only when hurt (like OMORI), at most once every 5 s. Shown at the top of the screen in combat [HUD] with OMORI's
+  HEADSPACE meter from textures/combat.png (bar colour per 2 ENERGY; the line drawn like OMORI's Sprite_StressBar: a
+  40-px trace sweeping 1 px per frame, a new ENERGY's line taking over when a sweep starts [user]).
 - Start emotion charms (DAISY, BABY CHICKEN, FLOWER CLIP, HEART STRING, WEDDING RING / HOMEWORK, DEEP POETRY BOOK /
   FINGER, PUNCHING BAG / MAGICAL BEAN random): on entering combat, only if NEUTRAL.
 - ENERGY charms use OMORI's formulas: 5-LEAF CLOVER LUCK E+2, FOX TAIL SPD 3E+5, INNER TUBE DEF E+2, RED RIBBON
@@ -112,7 +112,7 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   sight + SPEED down a stage; RUBBER BAND 9.4 + DEFENSE down a stage; BIG RUBBER BAND 28.1 + DEFENSE down a stage;
   DYNAMITE 28.1 to every foe. Only DYNAMITE can MISS (OMORI hit types).
 - SPARKLER / POETRY BOOK / PRESENT: one stage more of HAPPY / SAD / ANGRY on a friend or foe (right click = yourself);
-  CONFETTI / RAIN CLOUD / AIR HORN: the same on every friend [you and every player within 16 blocks].
+  CONFETTI / RAIN CLOUD / AIR HORN: the same on you and every living entity within 16 blocks [user].
   DANDELION: NEUTRAL. "Can't get any happier!" at the last stage.
 - Animations [the game's]: JACKS = OMORI's ATTACK SOFT and DYNAMITE = its explosion animation, both rendered from the
   repo's sprite sheets and frame data; BIG RUBBER BAND = ATTACK SOLID. The emotion toys have no picture in OMORI (only

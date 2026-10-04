@@ -1074,21 +1074,23 @@ public final class OmoriTestMod {
         step(1, OmoriMenuScreen::open);
         step(5, () -> screenshot("omoritest_menu_clams.png"));
         step(1, () -> mc.setScreen(null));
-        // Combat: the first hit starts it (DAISY: HAPPY), every hit adds 1 ENERGY; 10 s of calm end it.
+        // Combat: the first hit starts it (DAISY: HAPPY); only being hit adds ENERGY, at most once every 5 s; 10 s of
+        // calm end it.
         commands(220, "charm @s equip daisy", "emotion @s neutral", foe);
         serverCheck(1, "out of combat: no ENERGY", player -> !OmoriBattle.get(player).inCombat() && OmoriBattle.energy(player) == 0);
         commands(1, "damage @e[tag=foe,limit=1] 1 minecraft:player_attack by @s");
-        serverCheck(2, "DAISY: entering combat while NEUTRAL makes OMORI HAPPY; ENERGY 1", player ->
-                OmoriBattle.get(player).inCombat() && OmoriBattle.energy(player) == 1 && EmotionUtil.get(player) == Emotion.HAPPY);
-        for (int i = 0; i < 3; i++) {
-            commands(12, "damage @s 1 minecraft:mob_attack by @e[tag=foe,limit=1]"); // after the hurt cooldown
-        }
-        serverCheck(2, "being hit adds ENERGY too: 4", player -> OmoriBattle.energy(player) == 4);
+        serverCheck(2, "DAISY: hitting starts the combat, OMORI HAPPY; hitting gives no ENERGY", player ->
+                OmoriBattle.get(player).inCombat() && OmoriBattle.energy(player) == 0 && EmotionUtil.get(player) == Emotion.HAPPY);
+        commands(12, "damage @s 1 minecraft:mob_attack by @e[tag=foe,limit=1]");
+        commands(12, "damage @s 1 minecraft:mob_attack by @e[tag=foe,limit=1]"); // after the hurt cooldown
+        serverCheck(2, "being hit: ENERGY 1, not again within 5 s", player -> OmoriBattle.energy(player) == 1);
+        commands(90, "damage @s 1 minecraft:mob_attack by @e[tag=foe,limit=1]");
+        serverCheck(2, "being hit 5 s later: ENERGY 2", player -> OmoriBattle.energy(player) == 2);
         // FOX TAIL: SPEED = ENERGY x 3 + 5 (NEUTRAL, so no emotion multiplier).
         commands(1, "charm @s equip fox_tail", "emotion @s neutral");
-        serverCheck(2, "FOX TAIL at 4 ENERGY: SPEED +17", player -> Math.abs(OmoriStats.current(player).speed()
-                - OmoriStats.forLevel(20).speed() - 17) < 1e-6);
-        step(2, () -> check("the client knows its ENERGY (4)", OmoriBattle.energy(mc.player) == 4));
+        serverCheck(2, "FOX TAIL at 2 ENERGY: SPEED +11", player -> Math.abs(OmoriStats.current(player).speed()
+                - OmoriStats.forLevel(20).speed() - 11) < 1e-6);
+        step(2, () -> check("the client knows its ENERGY (2)", OmoriBattle.energy(mc.player) == 2));
         step(1, () -> screenshot("omoritest_energy_bar.png"));
         serverCheck(215, "10 s without hits: the combat ends, ENERGY 0", player -> !OmoriBattle.get(player).inCombat()
                 && OmoriBattle.energy(player) == 0);
@@ -1175,9 +1177,11 @@ public final class OmoriTestMod {
         step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         serverCheck(3, "SPARKLER again: ECSTATIC; none left", player -> EmotionUtil.get(player) == Emotion.ECSTATIC
                 && PocketUtil.get(player).count(PocketItem.SPARKLER) == 0);
-        // RAIN CLOUD: every friend (just you here) SAD, straight away.
+        // RAIN CLOUD: you and every living entity within 16 blocks SAD, straight away.
         step(2, () -> SkillTargeting.useToy(Toy.RAIN_CLOUD, true));
-        serverCheck(3, "RAIN CLOUD: SAD", player -> EmotionUtil.get(player) == Emotion.SAD);
+        serverCheck(3, "RAIN CLOUD: you and both husks SAD", player -> EmotionUtil.get(player) == Emotion.SAD
+                && player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                husk -> husk.getTags().contains("toyed")).stream().allMatch(husk -> EmotionUtil.get(husk) == Emotion.SAD));
         // From the hand: DANDELION on yourself, back to NEUTRAL; the item is used up.
         commands(1, "item replace entity @s hotbar.1 with omori:dandelion");
         step(2, () -> mc.player.getInventory().selected = 1);

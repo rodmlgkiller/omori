@@ -32,8 +32,9 @@ import java.util.UUID;
  * OMORI's battles, Minecraft style: an omori player is "in combat" from the moment it hurts or is hurt by another
  * living entity, until {@link #COMBAT_TIMEOUT_TICKS} pass without that happening. Meanwhile:
  * <ul>
- *     <li>ENERGY (0-10, like OMORI's party ENERGY) goes up by 1 on every such hit, and empties when the combat ends.
- *     The ENERGY charms (5-LEAF CLOVER, FOX TAIL...) grow with it.</li>
+ *     <li>ENERGY (0-10, like OMORI's party ENERGY) goes up by 1 when the player is hurt, like in OMORI (not when it
+ *     hurts), at most once every {@link #ENERGY_COOLDOWN_TICKS}; it empties when the combat ends. The ENERGY charms
+ *     (5-LEAF CLOVER, FOX TAIL...) grow with it.</li>
  *     <li>Entering combat while NEUTRAL, the "starts HAPPY / SAD / ANGRY in battle" charms set that emotion.</li>
  *     <li>SALES TAG halves the JUICE of the first skill used in each combat (or before it, to start one).</li>
  * </ul>
@@ -43,9 +44,13 @@ public final class OmoriBattle {
 
     /** 10 seconds without hitting or being hit ends the combat. */
     public static final int COMBAT_TIMEOUT_TICKS = 200;
+    /** ENERGY goes up at most once every 5 seconds (the user's choice). */
+    public static final int ENERGY_COOLDOWN_TICKS = 100;
 
     /** Server tick of each player's last combat hit. Server thread only. */
     private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
+    /** Server tick of each player's last ENERGY gain. Server thread only. */
+    private static final Map<UUID, Long> LAST_ENERGY = new HashMap<>();
 
     private OmoriBattle() {
     }
@@ -88,21 +93,28 @@ public final class OmoriBattle {
             return;
         }
         if (isOmori(target)) {
-            combatHit((ServerPlayer) target);
+            combatHit((ServerPlayer) target, true);
         }
         if (isOmori(attacker)) {
-            combatHit((ServerPlayer) attacker);
+            combatHit((ServerPlayer) attacker, false);
         }
     }
 
-    private static void combatHit(ServerPlayer player) {
-        LAST_HIT.put(player.getUUID(), player.server.getTickCount() + 0L);
+    /** A hit in combat; {@code hurt}: the player was the one hit, which may give ENERGY. */
+    private static void combatHit(ServerPlayer player, boolean hurt) {
+        long now = player.server.getTickCount();
+        LAST_HIT.put(player.getUUID(), now);
         BattleState state = get(player);
         if (!state.inCombat()) {
             state = new BattleState(true, 0, state.discountReady());
             startingEmotion(player);
         }
-        set(player, state.withEnergy(state.energy() + 1));
+        Long lastEnergy = LAST_ENERGY.get(player.getUUID());
+        if (hurt && (lastEnergy == null || now - lastEnergy >= ENERGY_COOLDOWN_TICKS)) {
+            LAST_ENERGY.put(player.getUUID(), now);
+            state = state.withEnergy(state.energy() + 1);
+        }
+        set(player, state);
     }
 
     /** The worn charm's "Wearer starts HAPPY / SAD / ANGRY (or a random EMOTION) in battle", if still NEUTRAL. */
@@ -134,6 +146,7 @@ public final class OmoriBattle {
 
     private static void endCombat(ServerPlayer player) {
         LAST_HIT.remove(player.getUUID());
+        LAST_ENERGY.remove(player.getUUID());
         set(player, BattleState.NONE);
     }
 
@@ -155,6 +168,7 @@ public final class OmoriBattle {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         LAST_HIT.clear();
+        LAST_ENERGY.clear();
     }
 
     /** Sets and syncs the state; a new ENERGY re-applies the stats if the worn charm grows with it. */

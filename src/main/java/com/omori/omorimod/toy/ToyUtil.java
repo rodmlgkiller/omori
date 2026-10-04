@@ -17,7 +17,7 @@ import java.util.List;
  */
 public final class ToyUtil {
 
-    /** "All friends": the user and every player within this many blocks. */
+    /** "All friends": the user and every living entity within this many blocks (the user's choice). */
     public static final double FRIENDS_RANGE = 16;
 
     private ToyUtil() {
@@ -63,7 +63,7 @@ public final class ToyUtil {
     private static List<LivingEntity> targets(ServerPlayer player, Toy toy, List<LivingEntity> requested) {
         if (toy.target() == Toy.Target.FRIENDS) {
             List<LivingEntity> friends = new ArrayList<>(List.of(player));
-            friends.addAll(player.serverLevel().getEntitiesOfClass(ServerPlayer.class, player.getBoundingBox().inflate(FRIENDS_RANGE),
+            friends.addAll(player.serverLevel().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(FRIENDS_RANGE),
                     other -> other != player && other.isAlive() && !other.isSpectator() && other.distanceTo(player) <= FRIENDS_RANGE));
             return friends;
         }

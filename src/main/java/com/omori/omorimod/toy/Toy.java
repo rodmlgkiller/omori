@@ -24,7 +24,7 @@ public enum Toy {
     SPARKLER(PocketItem.SPARKLER, Target.ANYONE, 0),
     POETRY_BOOK(PocketItem.POETRY_BOOK, Target.ANYONE, 0),
     PRESENT(PocketItem.PRESENT, Target.ANYONE, 0),
-    // The same on every friend (the user and every player around).
+    // The same on every friend (the user and every living entity around).
     CONFETTI(PocketItem.CONFETTI, Target.FRIENDS, 0),
     RAIN_CLOUD(PocketItem.RAIN_CLOUD, Target.FRIENDS, 0),
     AIR_HORN(PocketItem.AIR_HORN, Target.FRIENDS, 0),
@@ -33,7 +33,7 @@ public enum Toy {
 
     /**
      * Who a toy is used on: one foe (picked like a skill target); every foe in sight; one foe or (right click) the user;
-     * or, with no picking at all, the user and every player within {@link ToyUtil#FRIENDS_RANGE} blocks.
+     * or, with no picking at all, the user and every living entity within {@link ToyUtil#FRIENDS_RANGE} blocks.
      */
     public enum Target { FOE, ALL_FOES, ANYONE, FRIENDS }
 

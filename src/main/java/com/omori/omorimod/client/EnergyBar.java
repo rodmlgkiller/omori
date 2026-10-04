@@ -24,8 +24,8 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 /**
  * OMORI's HEADSPACE ENERGY meter (textures/combat.png, "ENERGY METERS - HEADSPACE"), at the top of the screen while
  * the omori player is in combat (see OmoriBattle): the bar turns from pink to deep blue as ENERGY goes up (one bar per
- * 2 ENERGY), the wavy line of the current ENERGY scrolls along it, and the box
- * on the right shows the ENERGY as 00-10. Drawn at the battle portrait's pixel scale.
+ * 2 ENERGY), a short trace of the current ENERGY's wavy line sweeps across it as in OMORI, and the box on the
+ * right shows the ENERGY as 00-10. Drawn at the battle portrait's pixel scale.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class EnergyBar {
@@ -36,8 +36,14 @@ public final class EnergyBar {
     /** The 11 wavy lines (ENERGY 0-10): their tops on the sheet; the line goes in the bar's long box. */
     private static final int[] LINE_V = {133, 162, 188, 217, 242, 269, 298, 325, 356, 386, 414};
     private static final int LINE_U = 1160, LINE_W = 291, LINE_H = 26, LINE_X = 16, LINE_Y = 7;
-    /** The line scrolls left by one pixel per frame at 60 fps. */
+    /** The line's trace moves one pixel per frame at 60 fps, and is 40 pixels long. */
     private static final double FRAME_MS = 1000 / 60.0;
+    private static final int LINE_TRAIL = 40;
+
+    /** The sweep: the trace's head (0 .. LINE_W + LINE_TRAIL), when it was last moved, and the line it draws. */
+    private static double head;
+    private static long lastMs = Util.getMillis();
+    private static int lineRow = -1;
     /** The ENERGY box on the right of the frame. */
     private static final int BOX_CENTER_X = 334, BOX_CENTER_Y = 20;
     private static final float NUMBER_SCALE = 1.8F;
@@ -60,6 +66,7 @@ public final class EnergyBar {
         }
         BattleState battle = OmoriBattle.get(player);
         if (!battle.inCombat()) {
+            lineRow = -1;
             return;
         }
         int energy = battle.energy();
@@ -81,12 +88,22 @@ public final class EnergyBar {
         graphics.blit(OmoriSprites.COMBAT, 0, 0, BAR_U, BAR_V + bar * BAR_STRIDE, BAR_W, BAR_H,
                 OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
 
-        // The whole wavy line, scrolling left without end: drawn in two pieces that meet at the wrap point.
-        int shift = (int) (Util.getMillis() / FRAME_MS % LINE_W);
-        graphics.blit(OmoriSprites.COMBAT, LINE_X, LINE_Y, LINE_U + shift, LINE_V[energy], LINE_W - shift, LINE_H,
-                OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
-        if (shift > 0) {
-            graphics.blit(OmoriSprites.COMBAT, LINE_X + LINE_W - shift, LINE_Y, LINE_U, LINE_V[energy], shift, LINE_H,
+        // OMORI's Sprite_StressBar: every frame one more column of the line is drawn and the one 40 behind it wiped, so
+        // a 40-pixel trace sweeps left to right, then the next sweep starts. A new ENERGY's line takes over when a
+        // sweep starts (OMORI waits until the old and new lines meet).
+        long now = Util.getMillis();
+        if (lineRow < 0) {
+            lineRow = energy;
+        }
+        head += (now - lastMs) / FRAME_MS;
+        lastMs = now;
+        if (head >= LINE_W + LINE_TRAIL) {
+            head %= LINE_W + LINE_TRAIL;
+            lineRow = energy;
+        }
+        int to = Math.min(LINE_W, (int) head), from = Math.max(0, (int) head - LINE_TRAIL);
+        if (to > from) {
+            graphics.blit(OmoriSprites.COMBAT, LINE_X + from, LINE_Y, LINE_U + from, LINE_V[lineRow], to - from, LINE_H,
                     OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
         }
 
