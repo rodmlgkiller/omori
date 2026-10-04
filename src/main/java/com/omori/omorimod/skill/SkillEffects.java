@@ -17,7 +17,9 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /**
  * What each skill does, as in OMORI's battles. Like in OMORI, the effect lands when the skill's animation gets there
@@ -26,10 +28,13 @@ import java.util.List;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SkillEffects {
 
-    /** HACK AWAY: three hits, each on a random foe among the targets, 8 ticks apart. */
-    private static final int HACK_AWAY_HITS = 3, HACK_AWAY_INTERVAL_TICKS = 8;
-    /** A slash lands this long after its animation starts. */
-    private static final int HACK_AWAY_SLASH_TICKS = 4;
+    /**
+     * HACK AWAY: three hits, starting with the animation's cuts 1-2 (640 ms), 3-4 (720 ms) and the final cut (320 ms);
+     * each lands near the end of its cuts.
+     */
+    private static final int HACK_AWAY_HITS = 3;
+    private static final int[] HACK_AWAY_HIT_START_TICKS = {0, 13, 27};
+    private static final int[] HACK_AWAY_HIT_LANDS_TICKS = {11, 12, 4};
 
     private static final class Pending {
         final Runnable action;
@@ -156,19 +161,32 @@ public final class SkillEffects {
     }
 
     /**
-     * HACK AWAY: three hits, each on a foe picked at random among the targets still standing (the same one can be
-     * hit more than once). Each shows its slash on the foe it hits, to everyone around.
+     * HACK AWAY: three hits, OMORI's five cuts split among up to three foes picked at random among the targets. The
+     * whole animation plays on OMORI; on the foes, hit 1 is cuts 1-2, hit 2 cuts 3-4, hit 3 the big final cut. One
+     * foe takes all three hits, two foes split them 2 + 1, three foes one each. A foe gone before its turn is
+     * replaced by another one still standing.
      */
     private static void hackAway(ServerPlayer caster, List<LivingEntity> targets) {
+        List<LivingEntity> shuffled = new ArrayList<>(targets);
+        Collections.shuffle(shuffled, new Random(caster.getRandom().nextLong()));
+        List<LivingEntity> foes = shuffled.subList(0, Math.min(HACK_AWAY_HITS, shuffled.size()));
+        int[] foeOfHit = switch (foes.size()) {
+            case 1 -> new int[]{0, 0, 0};
+            case 2 -> new int[]{0, 0, 1};
+            default -> new int[]{0, 1, 2};
+        };
+        SkillUtil.showAnimation(caster, caster, Skill.HACK_AWAY, 0);
         for (int hit = 0; hit < HACK_AWAY_HITS; hit++) {
-            later(hit * HACK_AWAY_INTERVAL_TICKS, () -> {
-                List<LivingEntity> standing = targets.stream().filter(SkillEffects::stillThere).toList();
-                if (standing.isEmpty()) {
+            int part = hit + 1;
+            LivingEntity planned = foes.get(foeOfHit[hit]);
+            later(HACK_AWAY_HIT_START_TICKS[hit], () -> {
+                LivingEntity target = stillThere(planned) ? planned
+                        : targets.stream().filter(SkillEffects::stillThere).findAny().orElse(null);
+                if (target == null) {
                     return;
                 }
-                LivingEntity target = standing.get(caster.getRandom().nextInt(standing.size()));
-                SkillUtil.showAnimation(caster, target, Skill.HACK_AWAY);
-                later(HACK_AWAY_SLASH_TICKS, () -> {
+                SkillUtil.showAnimation(caster, target, Skill.HACK_AWAY, part);
+                later(HACK_AWAY_HIT_LANDS_TICKS[part - 1], () -> {
                     if (stillThere(target)) {
                         hackAwayHit(caster, target);
                     }

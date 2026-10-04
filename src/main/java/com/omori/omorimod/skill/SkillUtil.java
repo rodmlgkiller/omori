@@ -104,9 +104,14 @@ public final class SkillUtil {
         return target.isAlive() && caster.distanceTo(target) <= RANGE + 2 && caster.hasLineOfSight(target);
     }
 
-    /** The skill's animation, to everyone around the caster and the target. */
+    /** The skill's (first) animation, to everyone around the caster and the target. */
     static void showAnimation(ServerPlayer caster, LivingEntity target, Skill skill) {
-        SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), skill.id());
+        showAnimation(caster, target, skill, 0);
+    }
+
+    /** One of the skill's animations (see SkillAnimationPayload#part). */
+    static void showAnimation(ServerPlayer caster, LivingEntity target, Skill skill, int part) {
+        SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), skill.id(), part);
         Set<ServerPlayer> viewers = new HashSet<>(viewersOf(caster));
         viewers.addAll(viewersOf(target));
         viewers.forEach(viewer -> PacketDistributor.sendToPlayer(viewer, animation));

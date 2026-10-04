@@ -590,11 +590,29 @@ public final class OmoriTestMod {
         step(1, () -> screenshot("omoritest_hack_away_targets.png"));
         step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         step(8, () -> screenshot("omoritest_hack_away.png"));
-        serverCheck(30, "HACK AWAY: 3 hits spread over the husks, 30 JUICE spent", player -> {
-            double lost = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
-                    husk -> husk.getTags().contains("hack")).stream().mapToDouble(husk -> 100 - husk.getHealth()).sum();
-            LOGGER.info("[OMORITEST] HACK AWAY took {} HEART in all", lost);
-            return lost > 30 && lost < 80 && JuiceUtil.get(player).current() == 3;
+        serverCheck(30, "HACK AWAY on 3 husks: one hit each, 30 JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("hack"));
+            husks.forEach(husk -> LOGGER.info("[OMORITEST] HACK AWAY: husk {} took {}", husk.getId(), 100 - husk.getHealth()));
+            return husks.size() == 3 && husks.stream().allMatch(husk -> husk.getHealth() < 100)
+                    && JuiceUtil.get(player).current() == 3;
+        });
+        // Two husks: cuts 1-4 on one, the big cut on the other. Seen from the front: the whole animation on OMORI.
+        commands(1, "kill @e[type=husk,distance=..40]", "juice @s set 53",
+                "summon minecraft:husk 999.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"hack2\"]," + husk100 + "}",
+                "summon minecraft:husk 1001.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"hack2\"]," + husk100 + "}");
+        step(100, () -> mc.setScreen(new SkillWheelScreen())); // HACK AWAY's cooldown
+        step(1, () -> press(GLFW.GLFW_KEY_2));
+        step(5, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(9, () -> screenshot("omoritest_hack_away_on_omori.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(18, () -> screenshot("omoritest_hack_away_big_cut.png"));
+        serverCheck(20, "HACK AWAY on 2 husks: both hit (2 + 1)", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("hack2"));
+            husks.forEach(husk -> LOGGER.info("[OMORITEST] HACK AWAY x2: husk {} took {}", husk.getId(), 100 - husk.getHealth()));
+            return husks.size() == 2 && husks.stream().allMatch(husk -> husk.getHealth() < 100);
         });
         commands(1, "kill @e[type=husk,distance=..40]");
 

@@ -50,9 +50,17 @@ public final class SkillAnimations {
      * @param worldSize    on a target: width per block of the target's height (at least 1 block counted); on the
      *                     caster: width in blocks
      * @param screenShare  on a struck player's own screen: share of the screen width
+     * @param atBody       anchored at the middle of the hitbox (always for targets; HACK AWAY on OMORI), with
+     *                     {@code worldSize} per block of height; otherwise above the head, {@code worldSize} blocks wide
      */
     private record Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget,
-                             int anchorX, int anchorY, float worldSize, float screenShare) {
+                             int anchorX, int anchorY, float worldSize, float screenShare, boolean atBody) {
+
+        /** On the target: at the middle of its hitbox. On the caster: above its head (and over its portrait). */
+        Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget,
+                  int anchorX, int anchorY, float worldSize, float screenShare) {
+            this(texture, frameW, frameH, frameMs, onTarget, anchorX, anchorY, worldSize, screenShare, onTarget);
+        }
 
         int frames() {
             return frameMs.length;
@@ -81,8 +89,9 @@ public final class SkillAnimations {
         }
     }
 
-    private static long[] withLast(long[] durations, long lastMs) {
-        durations[durations.length - 1] = lastMs;
+    /** {@code durations} with frame {@code index} lasting {@code ms} instead. */
+    private static long[] with(long[] durations, int index, long ms) {
+        durations[index] = ms;
         return durations;
     }
 
@@ -110,10 +119,22 @@ public final class SkillAnimations {
             115, 112, new long[]{80, 80, 720, 80, 160}, true, 57, 56, 0.6F, 0.25F);
     /** MOCK: OMORI's red hands wiggling around the target (Mock_(Omori).gif), centered on what they point at. */
     private static final Animation MOCK = new Animation(OmoriSprites.rl("textures/effect/mock.png"),
-            415, 463, withLast(repeat(80, 23), 160), true, 207, 256, 1.2F, 0.6F);
-    /** HACK AWAY: one of its slashes (Hack_Away_(Omori).gif, first 4 frames), on each foe a hit lands on. */
-    private static final Animation HACK_AWAY_SLASH = new Animation(OmoriSprites.rl("textures/effect/hack_away.png"),
-            203, 246, repeat(80, 4), true, 101, 123, 0.6F, 0.3F);
+            415, 463, with(repeat(80, 23), 22, 160), true, 207, 256, 1.2F, 0.6F);
+
+    /**
+     * HACK AWAY (Hack_Away_(Omori).gif): the whole animation, five cuts, on OMORI while it hacks away. On the foes,
+     * the same cuts split by hit (cuts 1-2, cuts 3-4, the big final one), each cut moved to the middle of its frame so
+     * it lands on the foe's hitbox wherever it was drawn in the GIF. Same pixel size on every foe: a small cut is
+     * about as tall as the foe.
+     */
+    private static final Animation HACK_AWAY_ALL = new Animation(OmoriSprites.rl("textures/effect/hack_away_full.png"),
+            752, 267, with(repeat(80, 20), 15, 160), false, 376, 133, 752 * 0.6F / 246, 0, true);
+    private static final Animation HACK_AWAY_CUTS_1 = new Animation(OmoriSprites.rl("textures/effect/hack_away_1.png"),
+            207, 250, repeat(80, 8), true, 103, 125, 207 * 0.9F / 246, 0.25F);
+    private static final Animation HACK_AWAY_CUTS_2 = new Animation(OmoriSprites.rl("textures/effect/hack_away_2.png"),
+            175, 219, with(repeat(80, 8), 7, 160), true, 87, 109, 175 * 0.9F / 246, 0.22F);
+    private static final Animation HACK_AWAY_CUT_3 = new Animation(OmoriSprites.rl("textures/effect/hack_away_3.png"),
+            690, 56, repeat(80, 4), true, 345, 28, 690 * 0.9F / 246, 0.8F);
 
     /** Gap between a caster animation and the head (clear of the health bar), in blocks. */
     private static final float CASTER_GAP = 0.65F;
@@ -138,7 +159,7 @@ public final class SkillAnimations {
         SkillAnimationPayload.clientHandler = payload -> {
             Skill skill = Skill.byId(payload.skillId());
             long now = Util.getMillis();
-            for (Part part : skill == null ? List.<Part>of() : partsOf(skill)) {
+            for (Part part : skill == null ? List.<Part>of() : partsOf(skill, payload.part())) {
                 int on = part.animation.onTarget ? payload.targetId() : payload.casterId();
                 ACTIVE.add(new Playing(part.animation, on, now + part.delayMs));
             }
@@ -148,14 +169,19 @@ public final class SkillAnimations {
     private SkillAnimations() {
     }
 
-    private static List<Part> partsOf(Skill skill) {
+    private static List<Part> partsOf(Skill skill, int part) {
         return switch (skill) {
             case SAD_POEM -> List.of(new Part(SAD_POEM, 0));
             case STAB -> List.of(new Part(STAB, 0));
             // The slash, then the bread appears as it ends (the bread GIF starts with an empty 80 ms frame).
             case BREAD_SLICE -> List.of(new Part(SLASH, 0), new Part(BREAD, 240));
             case MOCK -> List.of(new Part(MOCK, 0));
-            case HACK_AWAY -> List.of(new Part(HACK_AWAY_SLASH, 0));
+            case HACK_AWAY -> List.of(new Part(switch (part) {
+                case 1 -> HACK_AWAY_CUTS_1;
+                case 2 -> HACK_AWAY_CUTS_2;
+                case 3 -> HACK_AWAY_CUT_3;
+                default -> HACK_AWAY_ALL;
+            }, 0));
         };
     }
 
@@ -170,7 +196,7 @@ public final class SkillAnimations {
         long now = Util.getMillis();
         for (Playing playing : ACTIVE) {
             int frame = playing.frame(now);
-            if (playing.entityId != entityId || playing.animation.onTarget || frame < 0) {
+            if (playing.entityId != entityId || playing.animation.atBody || frame < 0) {
                 continue;
             }
             int height = Math.round(w * (float) playing.animation.frameH / playing.animation.frameW);
@@ -192,7 +218,7 @@ public final class SkillAnimations {
 
     private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, Animation animation, int frame) {
         float width, anchorY, towardsCamera;
-        if (animation.onTarget) {
+        if (animation.atBody) {
             // The anchor (STAB: where the blade sinks in) on the middle of the hitbox, a bit towards the camera so the
             // body doesn't hide it.
             width = Math.max(1, entity.getBbHeight()) * animation.worldSize;

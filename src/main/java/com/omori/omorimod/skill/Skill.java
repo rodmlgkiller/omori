@@ -27,8 +27,8 @@ public enum Skill {
     BREAD_SLICE("bread_slice", 5, 10, false, 7, 29),
     // The red hands taunt for 1.92 s, then it hits.
     MOCK("mock", 7, 20, false, 36, 38),
-    // Three slashes 8 ticks apart, each on a random foe in sight (see SkillEffects).
-    HACK_AWAY("hack_away", 10, 30, false, 4, 28);
+    // Five cuts in three hits over 1.68 s, spread over up to three foes in sight (see SkillEffects).
+    HACK_AWAY("hack_away", 10, 30, false, 13, 34);
 
     /** After a skill is over, it can't be used again for 3 seconds. */
     public static final int COOLDOWN_TICKS = 60;

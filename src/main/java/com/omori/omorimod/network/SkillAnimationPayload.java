@@ -12,9 +12,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.function.Consumer;
 
-/** Server -> clients around the caster and the target: play this skill's animation (see client SkillAnimations). */
+/**
+ * Server -> clients around the caster and the target: play this skill's animation (see client SkillAnimations).
+ * {@code part} picks one of a skill's animations (HACK AWAY: 0 = all of it on OMORI, 1-3 = the cuts of each hit).
+ */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record SkillAnimationPayload(int casterId, int targetId, String skillId) implements CustomPacketPayload {
+public record SkillAnimationPayload(int casterId, int targetId, String skillId, int part) implements CustomPacketPayload {
 
     public static final Type<SkillAnimationPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "skill_animation"));
@@ -23,6 +26,7 @@ public record SkillAnimationPayload(int casterId, int targetId, String skillId) 
             ByteBufCodecs.VAR_INT, SkillAnimationPayload::casterId,
             ByteBufCodecs.VAR_INT, SkillAnimationPayload::targetId,
             ByteBufCodecs.STRING_UTF8, SkillAnimationPayload::skillId,
+            ByteBufCodecs.VAR_INT, SkillAnimationPayload::part,
             SkillAnimationPayload::new);
 
     /** Set by the client code (keeps client classes out of this common class). */
