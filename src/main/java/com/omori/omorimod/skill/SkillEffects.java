@@ -9,6 +9,7 @@ import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriArmor;
+import com.omori.omorimod.stats.OmoriCombat;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,8 +26,10 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * What each skill does, as in OMORI's battles. Like in OMORI, the effect lands when the skill's animation gets there
@@ -207,8 +210,9 @@ public final class SkillEffects {
      */
     private static void mock(ServerPlayer caster, LivingEntity target) {
         float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3;
-        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
-        if (stillThere(target) && EmotionUtil.get(target).family() == Emotion.ANGRY) {
+        // A MISS (see OmoriCombat) does nothing at all.
+        boolean hit = target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        if (hit && stillThere(target) && EmotionUtil.get(target).family() == Emotion.ANGRY) {
             target.addEffect(new MobEffectInstance(ModEffects.MOCKED, ModEffects.MOCKED_TICKS), caster);
         }
     }
@@ -266,8 +270,8 @@ public final class SkillEffects {
         boolean happy = EmotionUtil.get(caster).family() == Emotion.HAPPY;
         // LUCK on the same scale as ATTACK in the attack damage attribute (ATK / 10).
         double attackPlusLuck = caster.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(caster).luck() / 10;
-        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (attackPlusLuck * (happy ? 2 : 1.5)));
-        if (!stillThere(target)) {
+        boolean hit = target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (attackPlusLuck * (happy ? 2 : 1.5)));
+        if (!hit || !stillThere(target)) {
             return;
         }
         Interruptions.interrupt(target);
@@ -282,7 +286,8 @@ public final class SkillEffects {
      */
     private static void trick(ServerPlayer caster, LivingEntity target) {
         float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3;
-        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        // A "certain hit" in OMORI: it never misses.
+        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_CERTAIN), damage);
         if (stillThere(target) && EmotionUtil.get(target).family() == Emotion.HAPPY) {
             StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster);
         }
@@ -294,7 +299,8 @@ public final class SkillEffects {
      */
     private static void painfulTruth(ServerPlayer caster, LivingEntity target) {
         float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2;
-        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        // A "certain hit" in OMORI: it never misses.
+        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_CERTAIN), damage);
         for (LivingEntity saddened : List.of(caster, target)) {
             if (stillThere(saddened) && EmotionUtil.get(saddened).family() != Emotion.SAD
                     && EmotionUtil.canFeel(saddened, Emotion.SAD)) {
@@ -309,8 +315,8 @@ public final class SkillEffects {
      */
     private static void shun(ServerPlayer caster, LivingEntity target) {
         float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3;
-        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
-        if (stillThere(target) && EmotionUtil.get(target).family() == Emotion.SAD) {
+        boolean hit = target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        if (hit && stillThere(target) && EmotionUtil.get(target).family() == Emotion.SAD) {
             StatDowns.lower(target, ModEffects.DEFENSE_DOWN, StatDowns.GREATLY, caster);
         }
     }
@@ -355,13 +361,19 @@ public final class SkillEffects {
         for (LivingEntity target : targets) {
             SkillUtil.showAnimation(caster, target, Skill.FINAL_STRIKE);
         }
+        // OMORI rolls HIT once per foe for the whole strike: on the first cut. A foe it misses takes none of the cuts.
+        Set<LivingEntity> missed = new HashSet<>();
         for (int cut = 0; cut < FINAL_STRIKE_HIT_TICKS.length; cut++) {
             // The last cut, the big slash, hits 3 times as hard as the others.
             float weight = cut == FINAL_STRIKE_HIT_TICKS.length - 1 ? FINAL_STRIKE_LAST_CUT : 1;
+            boolean first = cut == 0;
             later(FINAL_STRIKE_HIT_TICKS[cut], () -> {
                 float total = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier());
                 for (LivingEntity target : targets) {
-                    if (stillThere(target)) {
+                    if (first && stillThere(target) && !OmoriCombat.rollSkillHit(caster, target)) {
+                        missed.add(target);
+                    }
+                    if (stillThere(target) && !missed.contains(target)) {
                         // Like OMORI ("ATTACK x n - DEFENSE" once): the armor reduces the whole strike once, and each
                         // cut deals its share of what is left (so small cuts aren't reduced more than one big hit).
                         float damage = afterArmor(target, total, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL))
@@ -419,20 +431,16 @@ public final class SkillEffects {
                 if (!stillThere(target)) {
                     continue;
                 }
-                switch (skill) {
-                    case VERTIGO -> {
-                        double speed = attack + (stats.speed() - stats.attack()) / 10;
-                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (speed * 3));
-                        StatDowns.lower(target, ModEffects.ATTACK_DOWN, StatDowns.GREATLY, caster);
-                    }
-                    case CRIPPLE -> {
-                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (attack * 3.5));
-                        StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster);
-                    }
-                    default -> {
-                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_ARMOR_APPLIED), SUFFOCATE_DAMAGE);
-                        StatDowns.lower(target, ModEffects.DEFENSE_DOWN, StatDowns.GREATLY, caster);
-                    }
+                // A MISS (see OmoriCombat) leaves the stat alone too.
+                boolean hit = switch (skill) {
+                    case VERTIGO -> target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL),
+                            (float) ((attack + (stats.speed() - stats.attack()) / 10) * 3));
+                    case CRIPPLE -> target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (attack * 3.5));
+                    default -> target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_FIXED), SUFFOCATE_DAMAGE);
+                };
+                if (hit && stillThere(target)) {
+                    StatDowns.lower(target, skill == Skill.VERTIGO ? ModEffects.ATTACK_DOWN
+                            : skill == Skill.CRIPPLE ? ModEffects.SPEED_DOWN : ModEffects.DEFENSE_DOWN, StatDowns.GREATLY, caster);
                 }
             }
         });

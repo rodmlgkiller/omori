@@ -1017,10 +1017,43 @@ public final class OmoriTestMod {
         serverCheck(35, "SUFFOCATE: ~67 damage on both (armor ignored) and DEFENSE DOWN tier 3", player -> {
             List<Husk> husks = routeHusks(player);
             husks.forEach(husk -> LOGGER.info("[OMORITEST] SUFFOCATE: husk took {}", 100 - husk.getHealth()));
-            return husks.size() == 2 && husks.stream().allMatch(husk -> 100 - husk.getHealth() > 45
+            // Fixed damage: no variance, no critical, armor ignored: exactly 400 / 6 on both.
+            return husks.size() == 2 && husks.stream().allMatch(husk -> Math.abs(100 - husk.getHealth() - 400 / 6F) < 0.1F
                     && StatDowns.tier(husk, ModEffects.DEFENSE_DOWN) == 3);
         });
         commands(1, "kill @e[type=husk,distance=..40]", "skill @s revoke all");
+
+        section("skill_hits");
+        // Skills can MISS like in OMORI: HIT 100 when NEUTRAL (never), 70 when MANIC; "certain hit" skills never miss.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 50", "emotion @s neutral", "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"dummy\"],"
+                        + "Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
+        int[][] hits = new int[3][1];
+        String[][] cases = {{"neutral", "omori:skill"}, {"manic", "omori:skill"}, {"manic", "omori:skill_certain"}};
+        for (int c = 0; c < cases.length; c++) {
+            int index = c;
+            commands(1, "emotion @s " + cases[c][0]);
+            for (int i = 0; i < 40; i++) {
+                serverCheck(0, "record", player -> {
+                    recordedHealth = huskHealth(player, "dummy");
+                    return true;
+                });
+                commands(1, "damage @e[tag=dummy,limit=1] 1 " + cases[c][1] + " by @s");
+                serverCheck(0, "hit " + i, player -> {
+                    if (huskHealth(player, "dummy") < recordedHealth) {
+                        hits[index][0]++;
+                    }
+                    return true;
+                });
+            }
+        }
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] skill hits of 40: neutral {}, manic {}, manic certain {}", hits[0][0], hits[1][0], hits[2][0]);
+            check("NEUTRAL: skills never miss (40 / 40)", hits[0][0] == 40);
+            check("MANIC: skills miss about 30% (20..36 / 40 land)", hits[1][0] >= 20 && hits[1][0] <= 36);
+            check("MANIC: certain-hit skills never miss (40 / 40)", hits[2][0] == 40);
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral");
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

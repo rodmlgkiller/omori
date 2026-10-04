@@ -91,9 +91,16 @@ public final class OmoriCombat {
                 ? EmotionCombat.damageMultiplier(EmotionUtil.get(source), EmotionUtil.get(target)) : 1;
         boolean critical = false;
         if (attacker != null && attacker != target && event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
-            // Skills never miss; some (STAB) are always critical, the others can be by LUCK like any hit.
+            // Like OMORI's "physical" skills: they can MISS by HIT (lower when HAPPY), except the certain hits (TRICK,
+            // PAINFUL TRUTH, FINAL STRIKE's cuts after their roll). Critical: always (STAB), never (SUFFOCATE's fixed
+            // damage), otherwise by LUCK (higher when HAPPY), like any hit.
+            if (!event.getSource().is(OmoriDamageTypes.CERTAIN_HIT) && !rollSkillHit(attacker, target)) {
+                event.setCanceled(true);
+                return;
+            }
             critical = event.getSource().is(OmoriDamageTypes.ALWAYS_CRITICAL)
-                    || random.nextDouble() * 100 < OmoriStats.current(attacker).luck();
+                    || !event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE)
+                    && random.nextDouble() * 100 < OmoriStats.current(attacker).luck();
             if (critical) {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
@@ -127,13 +134,27 @@ public final class OmoriCombat {
         // While the target is still invulnerable from the last hit, vanilla only lets a stronger hit through: the variance
         // takes its lowest value then, so an equal hit never beats the one that opened the window (even a low roll).
         boolean inIframes = target.invulnerableTime > HURT_COOLDOWN_TICKS && !event.getSource().is(DamageTypeTags.BYPASSES_COOLDOWN);
-        double variance = !omoriInvolved ? 1 : inIframes ? 1 - VARIANCE : 1 + (random.nextDouble() * 2 - 1) * VARIANCE;
+        double variance = !omoriInvolved || event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE) ? 1
+                : inIframes ? 1 - VARIANCE : 1 + (random.nextDouble() * 2 - 1) * VARIANCE;
         if (critical) {
             CRITICAL_HITS.add(target);
         }
         double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;
         event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
                 "incoming damage", target, event.getSource()));
+    }
+
+    /**
+     * Whether a skill of an omori player hits {@code target}: OMORI's HIT chance (in %, lowered by HAPPY, ECSTATIC,
+     * MANIC). A miss shows the MISS prop and sound.
+     */
+    public static boolean rollSkillHit(ServerPlayer attacker, LivingEntity target) {
+        if (target.getRandom().nextDouble() * 100 < OmoriStats.current(attacker).hit()) {
+            return true;
+        }
+        Popups.showAround(target, Popup.MISS, 0);
+        ModSounds.playAt(target, ModSounds.MISS);
+        return false;
     }
 
     /**

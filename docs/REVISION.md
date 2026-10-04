@@ -69,3 +69,12 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   - SUFFOCATE: OMORI's fixed 400, ignoring armor (no "- DEFENSE" in its formula), DEFENSE DOWN -30%. 400 converted to
     this mod's scale: / 6 = 67 damage (OMORI's ATTACK is ~6x the attack damage it gives here). It still gets the
     usual +-20% variance and can crit (OMORI's variance for it is 0).
+
+## Skills: HIT and critical with emotions, like OMORI (Skills.json hitType / damage.critical, States.json traits)
+- OMORI's emotions change HIT (-10/-20/-30 when HAPPY/ECSTATIC/MANIC) and LUCK (x2/x3/x4), and critical chance = LUCK %.
+  Skills already crit by LUCK; now "physical" skills can also MISS by HIT (OMORI's hitType 1), with the MISS prop/sound
+  and no secondary effect (no MOCKED, stat down, interruption...). NEUTRAL never misses (base HIT is 100).
+- Certain hits (never miss): TRICK, PAINFUL TRUTH. SAD POEM, OBSERVE, STARE deal no damage and don't roll.
+- FINAL STRIKE rolls HIT once per foe on its first cut (OMORI: one action effect per foe). RED HANDS rolls each of its 4
+  hits; HACK AWAY rolls each cut (its double-cut hits roll each half).
+- SUFFOCATE can't be critical and has no variance (OMORI: critical off, variance 0): exactly 67 damage. Description fixed.
