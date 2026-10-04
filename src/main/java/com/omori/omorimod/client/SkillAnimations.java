@@ -176,8 +176,8 @@ public final class SkillAnimations {
         return switch (skill) {
             case SAD_POEM -> List.of(new Part(SAD_POEM, 0));
             case STAB -> List.of(new Part(STAB, 0));
-            // The slash, then the bread appears as it ends (the bread GIF starts with an empty 80 ms frame).
-            case BREAD_SLICE -> List.of(new Part(SLASH, 0), new Part(BREAD, 240));
+            // The slash; the slice of bread (part 1) only shows when the hit defeats the foe, as in OMORI.
+            case BREAD_SLICE -> List.of(new Part(part == 1 ? BREAD : SLASH, 0));
             case MOCK -> List.of(new Part(MOCK, 0));
             // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {

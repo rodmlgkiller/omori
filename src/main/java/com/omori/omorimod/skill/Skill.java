@@ -23,7 +23,7 @@ public enum Skill {
     SAD_POEM("sad_poem", 1, 5, true, 54, 54),
     // The knife animation lasts 1.28 s and strikes after 640 ms.
     STAB("stab", 3, 13, false, 13, 26),
-    // The knife slash (320 ms), then the slice of bread (1.12 s): it hits as the bread appears.
+    // The knife slash (320 ms), then it hits; a defeated foe shows the slice of bread (1.12 s).
     BREAD_SLICE("bread_slice", 5, 10, false, 7, 29),
     // The red hands taunt for 1.92 s, then it hits.
     MOCK("mock", 7, 20, false, 36, 38),

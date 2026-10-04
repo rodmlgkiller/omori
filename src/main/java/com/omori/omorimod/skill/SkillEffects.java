@@ -139,12 +139,14 @@ public final class SkillEffects {
 
     /**
      * BREAD SLICE: ATTACK x 2.5 against the target's DEFENSE (armor); it can be critical by LUCK. A foe it defeats
-     * leaves OMORI a slice of BREAD.
+     * leaves OMORI a slice of BREAD, and only then is the slice of bread shown on it.
      */
     private static void breadSlice(ServerPlayer caster, LivingEntity target) {
         float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.5F;
         target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
         if (target.isDeadOrDying()) {
+            // Only then does the slice of bread appear on it (it shows while the foe falls).
+            SkillUtil.showAnimation(caster, target, Skill.BREAD_SLICE, 1);
             PocketUtil.give(caster, PocketItem.BREAD);
         }
     }

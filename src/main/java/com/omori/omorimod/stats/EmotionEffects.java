@@ -28,4 +28,13 @@ public record EmotionEffects(double attack, double defense, double speed, double
             case NEUTRAL, AFRAID -> NONE;
         };
     }
+
+    /** Movement speed bonus of an emotion: +10% per tier when happy, -10% per tier when sad, nothing otherwise. */
+    public static double movementBonus(Emotion emotion) {
+        return switch (emotion.family()) {
+            case HAPPY -> 0.1 * emotion.tier();
+            case SAD -> -0.1 * emotion.tier();
+            default -> 0;
+        };
+    }
 }

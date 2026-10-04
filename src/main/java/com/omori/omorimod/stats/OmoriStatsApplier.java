@@ -35,7 +35,7 @@ public final class OmoriStatsApplier {
     private static final ResourceLocation MOVEMENT_SPEED = id("speed_movement");
     /** The emotion multiplies attack speed directly too, on top of its effect through SPEED, so it is felt. */
     private static final ResourceLocation EMOTION_ATTACK_SPEED = id("emotion_attack_speed");
-    /** Same for movement: SPEED/1000 alone is barely noticeable. */
+    /** Movement: +-10% per tier of emotion (happy faster, sad slower), as SPEED/1000 alone is barely noticeable. */
     private static final ResourceLocation EMOTION_MOVEMENT_SPEED = id("emotion_movement_speed");
 
     private record Modifier(Holder<Attribute> attribute, ResourceLocation id) {
@@ -68,12 +68,13 @@ public final class OmoriStatsApplier {
         set(player, Attributes.MAX_HEALTH, HEART, stats.heart() - BASE_MAX_HEALTH, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.ATTACK_DAMAGE, ATTACK, stats.attack() / 10.0, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.ARMOR, DEFENSE, stats.defense(), AttributeModifier.Operation.ADD_VALUE);
-        set(player, Attributes.ATTACK_SPEED, ATTACK_SPEED, stats.speed() / 100.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        // SPEED counts half towards attack speed: x(1 + SPD/200).
+        set(player, Attributes.ATTACK_SPEED, ATTACK_SPEED, stats.speed() / 200.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(player, Attributes.ATTACK_SPEED, EMOTION_ATTACK_SPEED,
                 EmotionEffects.of(EmotionUtil.get(player)).speed() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(player, Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED, stats.speed() / 1000.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(player, Attributes.MOVEMENT_SPEED, EMOTION_MOVEMENT_SPEED,
-                EmotionEffects.of(EmotionUtil.get(player)).speed() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+                EmotionEffects.movementBonus(EmotionUtil.get(player)), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
         Juice juice = JuiceUtil.get(player);
         if (refill) {

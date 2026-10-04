@@ -113,16 +113,16 @@ public final class OmoriTestMod {
         serverCheck(5, "60 vanilla XP -> level 2: HEART 36, JUICE 25", player -> OmoriExp.getLevel(player) == 2
                 && player.getMaxHealth() == 36 && JuiceUtil.get(player).max() == 25);
         commands(1, "emotion @s neutral", "omoriexp @s set 999999");
-        serverCheck(5, "level 50: HEART 360, JUICE 250, DEF 77, knife attack speed 1.2 x2, move x1.1", player ->
+        serverCheck(5, "level 50: HEART 360, JUICE 250, DEF 77, knife attack speed 1.2 x(1 + 100/200) = 1.8, move x1.1", player ->
                 OmoriExp.getTotal(player) == 469543 && player.getMaxHealth() == 360 && JuiceUtil.get(player).max() == 250
-                        && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 2.4)
+                        && defense(player) == 77 && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.8)
                         && near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11));
-        serverCheck(1, "level 50 iframes: 80% of the 8.3 tick cooldown -> blocks 6 ticks (10 + 6)",
-                player -> com.omori.omorimod.stats.OmoriCombat.postAttackInvulnerability(player) == 16);
+        serverCheck(1, "level 50 iframes: 80% of the 11.1 tick cooldown -> blocks 8 ticks (10 + 8)",
+                player -> com.omori.omorimod.stats.OmoriCombat.postAttackInvulnerability(player) == 18);
         step(1, () -> check("the client moves at level 50's speed too", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.11)));
         commands(1, "emotion @s ecstatic");
-        serverCheck(5, "ECSTATIC at level 50: SPD 150 -> move x1.15 x1.5", player -> near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.1725));
-        step(5, () -> check("the client gets ECSTATIC's movement speed", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.1725)));
+        serverCheck(5, "ECSTATIC at level 50: SPD 150 -> move x1.15, +20% (tier 2)", player -> near(player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.138));
+        step(5, () -> check("the client gets ECSTATIC's movement speed", near(mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED), 0.138)));
         commands(1, "emotion @s neutral");
         // Omori-only armor: no cap on the value, and at most 95% reduction (DEF 77 vs a 10 hit: 0.4 to 0.6 taken).
         commands(1, "attribute @s minecraft:generic.armor base set 100");
@@ -135,27 +135,27 @@ public final class OmoriTestMod {
             return taken >= 0.4F - 1e-4F && taken <= 0.6F + 1e-4F;
         });
         commands(1, "omoriexp @s level 7", "omoriexp @s add 425");
-        serverCheck(5, "level 7: HEART 66, JUICE 41, DEF 11, knife 5 + ATK 1.3, attack speed 1.2 x1.15", player ->
+        serverCheck(5, "level 7: HEART 66, JUICE 41, DEF 11, knife 5 + ATK 1.3, attack speed 1.2 x1.075", player ->
                 OmoriExp.getLevel(player) == 7 && player.getMaxHealth() == 66 && JuiceUtil.get(player).max() == 41
                         && defense(player) == 11 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.3)
-                        && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.38));
-        serverCheck(1, "level 7 iframes: 80% of the 14.5 tick cooldown > vanilla's 10 -> vanilla 20",
+                        && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.29));
+        serverCheck(1, "level 7 iframes: 80% of the 15.5 tick cooldown > vanilla's 10 -> vanilla 20",
                 player -> com.omori.omorimod.stats.OmoriCombat.postAttackInvulnerability(player) == 20);
 
         // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15).
         commands(1, "emotion @s sad");
-        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.2 x1.12 x0.8", player ->
-                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.0752));
+        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.2 x1.06 x0.8", player ->
+                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.0176));
         commands(1, "emotion @s angry");
         serverCheck(5, "ANGRY: ATK x1.3 -> 5 + 1.69, DEF x0.5 = 5.5", player ->
                 near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.69) && near(defense(player), 5.5));
         commands(1, "emotion @s happy");
-        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.2 x1.1875 x1.25, LUCK x2, HIT -10", player -> {
+        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.2 x1.09375 x1.25, LUCK x2, HIT -10", player -> {
             OmoriStats stats = OmoriStats.current(player);
-            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.78125) && near(stats.luck(), 10) && near(stats.hit(), 90);
+            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.640625) && near(stats.luck(), 10) && near(stats.hit(), 90);
         });
         step(5, () -> check("the client gets HAPPY's attack speed too (attack cooldown)",
-                near(mc.player.getAttributeValue(Attributes.ATTACK_SPEED), 1.78125)));
+                near(mc.player.getAttributeValue(Attributes.ATTACK_SPEED), 1.640625)));
         // MISERABLE: all HP damage goes to JUICE while there is some.
         commands(1, "emotion @s miserable", "juice @s set 41", "effect give @s minecraft:instant_health 1 20 true");
         recordHealth(10);
@@ -507,8 +507,8 @@ public final class OmoriTestMod {
         step(1, () -> press(GLFW.GLFW_KEY_3));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         step(4, () -> screenshot("omoritest_bread_slice_slash.png"));
-        step(6, () -> screenshot("omoritest_bread_slice_bread.png"));
-        serverCheck(10, "BREAD SLICE defeated the husk: one BREAD, 10 JUICE spent", player ->
+        step(10, () -> screenshot("omoritest_bread_slice_bread.png")); // the bread shows once the husk is defeated
+        serverCheck(6, "BREAD SLICE defeated the husk: one BREAD, 10 JUICE spent", player ->
                 huskHealth(player, "crumb") <= 0 && player.getInventory().countItem(ModItems.BREAD.get()) == 1
                         && JuiceUtil.get(player).current() == 43);
         // Eating it: 60 HEART back, then 5 s before any snack again.
