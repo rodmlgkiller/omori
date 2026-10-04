@@ -1,6 +1,7 @@
 package com.omori.omorimod;
 
 import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStatsConfig;
@@ -18,6 +19,7 @@ public class OmoriMod {
         ModAttachments.ATTACHMENTS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
+        ModEntities.ENTITY_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModEffects.EFFECTS.register(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);

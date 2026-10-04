@@ -1,6 +1,8 @@
 package com.omori.omorimod.item;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.hangman.Hangman;
+import com.omori.omorimod.hangman.KeyItem;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.toy.Toy;
 import net.minecraft.core.registries.Registries;
@@ -39,6 +41,15 @@ public final class ModItems {
     public static final DeferredItem<ToyItem> LIFE_JAM = toy("life_jam", () -> Toy.LIFE_JAM);
     public static final DeferredItem<ToyItem> DINO_JAM = toy("dino_jam", () -> Toy.DINO_JAM);
     public static final DeferredItem<ToyItem> JAM_PACKETS = toy("jam_packets", () -> Toy.JAM_PACKETS);
+
+    /** The HANGMAN KEYS (placed like spawn eggs), A to Z: key_a ... key_z. */
+    public static final Map<Character, DeferredItem<KeyItem>> KEYS = new LinkedHashMap<>();
+
+    static {
+        for (char letter : Hangman.ALPHABET.toCharArray()) {
+            KEYS.put(letter, ITEMS.register("key_" + Character.toLowerCase(letter), () -> new KeyItem(letter)));
+        }
+    }
 
     /** The other SNACKS (CANDY, NACHOS...), registered from PocketItem by id. */
     private static final Map<String, DeferredItem<SnackItem>> SNACKS = new LinkedHashMap<>();

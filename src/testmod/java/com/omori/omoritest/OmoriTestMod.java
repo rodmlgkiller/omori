@@ -9,6 +9,10 @@ import com.omori.omorimod.clams.ClamsUtil;
 import com.omori.omorimod.client.CameraShake;
 import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.client.FearEffects;
+import com.omori.omorimod.client.HangmanScreen;
+import com.omori.omorimod.client.KeyPickupScreen;
+import com.omori.omorimod.hangman.Hangman;
+import com.omori.omorimod.hangman.KeyEntity;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.ObservedMarkers;
 import com.omori.omorimod.client.SkillTargeting;
@@ -1199,7 +1203,7 @@ public final class OmoriTestMod {
         // The OMORI creative tab, with the SHINY KNIFE on it and every item.
         step(1, () -> check("the OMORI tab: SHINY KNIFE icon, every item of the mod",
                 ModItems.TAB.get().getIconItem().is(ModItems.SHINY_KNIFE.get())
-                        && ModItems.ITEMS.getEntries().size() == PocketItem.values().length + 1));
+                        && ModItems.ITEMS.getEntries().size() == PocketItem.values().length + 1 + Hangman.ALPHABET.length()));
         // SNACKS, each one eaten straight away (the 5 s snack cooldown is cleared in between).
         commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 20", "emotion @s neutral", "effect clear @s");
         float[] before = new float[2];
@@ -1228,6 +1232,82 @@ public final class OmoriTestMod {
         step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         serverCheck(3, "LIFE JAM: not used", player -> PocketUtil.get(player).count(PocketItem.LIFE_JAM) == 1);
         commands(1, "pocket @s take all 999", "effect give @s minecraft:instant_health 1 20 true");
+
+        section("hangman");
+        // The HANGMAN: KEYS placed like spawn eggs, seen only by omori players, picked up with OMORI's scene.
+        boolean[] closed = {false};
+        step(1, () -> HangmanScreen.closeGame = () -> {
+            closed[0] = true;
+            mc.setScreen(null);
+        });
+        commands(1, "keys @s reset", "kill @e[type=omori:key]", "gamemode survival", "class @s omori",
+                "tp @s 1000.5 -60 1000.5 0 45", "item replace entity @s hotbar.1 with omori:key_w 2");
+        step(5, () -> HangmanScreen.open());
+        step(2, () -> check("no KEYS yet: the HANGMAN doesn't open", mc.screen == null));
+        step(1, () -> selectSlot(1));
+        step(3, () -> KeyMapping.click(mc.options.keyUse.getKey())); // place it on the ground in front
+        serverCheck(5, "KEY W placed, one used up", player -> {
+            List<KeyEntity> placed = player.serverLevel().getEntitiesOfClass(KeyEntity.class, player.getBoundingBox().inflate(6));
+            return placed.size() == 1 && placed.get(0).letter() == 'W' && player.getInventory().getItem(1).getCount() == 1;
+        });
+        commands(1, "tp @s 1000.5 -60 1000.5 0 20");
+        step(10, () -> mc.gui.getChat().clearMessages(false));
+        step(2, () -> screenshot("omoritest_hangman_key_world.png"));
+        step(1, () -> check("an omori player sees the KEY", mc.level.getEntitiesOfClass(KeyEntity.class,
+                mc.player.getBoundingBox().inflate(6)).stream().allMatch(KeyEntity.clientSees)));
+        // Hitting it in survival does nothing.
+        step(1, () -> mc.level.getEntitiesOfClass(KeyEntity.class, mc.player.getBoundingBox().inflate(6))
+                .forEach(key -> mc.gameMode.attack(mc.player, key)));
+        serverCheck(5, "survival hit: the KEY stays", player -> player.serverLevel()
+                .getEntitiesOfClass(KeyEntity.class, player.getBoundingBox().inflate(6)).size() == 1);
+        // Pick it up (aiming at it): the scene, then "11 KEYS left..." and the HANGMAN MENU.
+        commands(1, "tp @s 1000.5 -60 1000.5 0 35");
+        step(25, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(5, () -> check("pickup: OMORI's KEY scene", mc.screen instanceof KeyPickupScreen));
+        step(55, () -> screenshot("omoritest_hangman_pickup.png")); // frame ~180: the KEY in BLACK SPACE
+        step(110, () -> check("the scene is over", mc.screen == null));
+        serverCheck(1, "KEY W is the player's; the KEY stays for the others", player -> Hangman.get(player).has('W')
+                && player.serverLevel().getEntitiesOfClass(KeyEntity.class, player.getBoundingBox().inflate(6)).size() == 1);
+        step(1, () -> check("a picked-up KEY is no longer seen", mc.level.getEntitiesOfClass(KeyEntity.class,
+                mc.player.getBoundingBox().inflate(6)).stream().noneMatch(KeyEntity.clientSees)));
+        step(2, () -> screenshot("omoritest_hangman_after_pickup.png"));
+        // The menu: right KEYS fill the word, wrong ones draw the hangman (one part each, with chalk).
+        commands(1, "keys @s give e", "keys @s give l", "keys @s give z", "keys @s give q", "keys @s give j");
+        step(5, () -> HangmanScreen.open());
+        step(5, () -> check("HANGMAN opens", mc.screen instanceof HangmanScreen));
+        step(60, () -> check("3 wrong KEYS: 3 parts drawn", mc.screen instanceof HangmanScreen screen && screen.drawnParts() == 3));
+        step(1, () -> screenshot("omoritest_hangman_menu.png"));
+        step(1, () -> mc.setScreen(null));
+        // Complete: every right KEY, the word waves.
+        commands(1, "keys @s give w", "keys @s give c", "keys @s give o", "keys @s give m", "keys @s give t",
+                "keys @s give b", "keys @s give a", "keys @s give k", "keys @s give s", "keys @s give p");
+        serverCheck(2, "all 12 right KEYS: COMPLETE", player -> Hangman.state(Hangman.get(player)) == Hangman.State.COMPLETE);
+        step(2, () -> HangmanScreen.open());
+        step(30, () -> screenshot("omoritest_hangman_complete.png"));
+        step(1, () -> mc.setScreen(null));
+        // 14 wrong KEYS: the man is hanged, the game "crashes" (closeGame) and the HANGMAN stays inert.
+        commands(1, "keys @s give all");
+        step(2, () -> HangmanScreen.open());
+        step(5, () -> check("FAILED: Esc doesn't close it", mc.screen instanceof HangmanScreen screen && !screen.shouldCloseOnEsc()));
+        step(228, () -> screenshot("omoritest_hangman_crash.png"));
+        step(20, () -> check("the hangman is finished: the game closes", closed[0]));
+        serverCheck(2, "the HANGMAN is inert", player -> Hangman.get(player).inert());
+        step(2, () -> HangmanScreen.open());
+        step(30, () -> check("inert: no crash", mc.screen instanceof HangmanScreen screen && !screen.crashing()));
+        step(1, () -> screenshot("omoritest_hangman_inert.png"));
+        step(1, () -> mc.setScreen(null));
+        // Not omori: no KEYS to see. A creative hit removes the KEY.
+        commands(1, "keys @s reset", "class @s none");
+        step(5, () -> check("not omori: the KEY is hidden", mc.level.getEntitiesOfClass(KeyEntity.class,
+                mc.player.getBoundingBox().inflate(6)).stream().noneMatch(KeyEntity.clientSees)));
+        commands(1, "class @s omori", "gamemode creative");
+        step(5, () -> mc.level.getEntitiesOfClass(KeyEntity.class, mc.player.getBoundingBox().inflate(6))
+                .forEach(key -> mc.gameMode.attack(mc.player, key)));
+        serverCheck(5, "creative hit: the KEY is gone", player -> player.serverLevel()
+                .getEntitiesOfClass(KeyEntity.class, player.getBoundingBox().inflate(6)).isEmpty());
+        commands(1, "gamemode survival", "keys @s reset", "clear @s omori:key_w");
+        step(1, () -> selectSlot(0));
+        step(1, () -> HangmanScreen.closeGame = () -> mc.stop());
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

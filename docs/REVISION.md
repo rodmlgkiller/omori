@@ -134,3 +134,25 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - TOMATO / COMBO MEAL: the +50%-JUICE bonus OMORI gives them under its "BLEND" state is not there (no such state).
 - LIFE JAM, DINO JAM, JAM PACKETS: used like toys (target picking); nobody can be TOAST yet, so there is no one to pick
   and they are never used up [user]. MUSH and MARI'S COOKIE (story items) and the FARAWAY foods left out.
+
+## HANGMAN and KEYS (OmoriSource "Omori BlackLetterMenu", CommonEvent 37; user decisions in brackets)
+- 26 KEYS (OMORI's BLACKLETTERS), items key_a ... key_z in the OMORI tab, placed like spawn eggs (use on a block).
+  The placed KEY is an entity: OMORI's BLACKLETTERS sprite (3 frames, 300 ms each, turned towards the camera), no
+  health, no movement, no shadow, invulnerable; only omori players see (and can aim at) it, each until they have
+  picked it up; it stays for the others. A creative player's hit [user] or /kill removes it.
+- Picking up (use on it): OMORI's scene, at its frame timings: sys_blackletter1 and fade to black, the KEY appears out
+  of the dark in BLACK SPACE, sys_blackletter2, 3 s, black again, back to the world, then "N KEYS left..." (right KEYS
+  only) and, for the first KEY, "You now have access to the HANGMAN MENU." (in chat). The player can't move meanwhile.
+  OMORI shows the player in BLACK SPACE's map; here it is the KEY alone on black (interpretation).
+- HANGMAN MENU [key H; Q in OMORI drops items here], once the first KEY is found (else the buzzer): OMORI's 640x480
+  layout and sprites: KEY list with the clues (OMORI's English clues; Spanish ones are my translation), check box with
+  HangmanStates (OMORI's own image has a white tick for right KEYS and a grey tick for wrong ones, no cross), the
+  hangman drawn in chalk one part per wrong KEY, re-drawn every time it opens (SE_chalk, random pitch), the wrong KEYS
+  beside it, the word at the bottom, flipping in a wave once complete ("WELCOME TO BLACK SPACE").
+- 14 wrong KEYS (all 26 found): the music stops, the man is finished, heartbeat, "something" fades in, the windows
+  glitch 4 times (mini_sme_move) and Minecraft closes [user: "Cerrar Minecraft"]. Before that the HANGMAN becomes
+  inert for good (OMORI's switch 45): it then shows the glitched drawing, no hangman, no crash. PIXI's glitch filter is
+  imitated with shifted horizontal slices; OMORI's noise filter has noise 0, so it is not reproduced.
+- OMORI's forced menu after the last right KEY (new letter fading in and flipping) is not done: it belongs to a story
+  event, not to the pickup.
+- /keys <targets> [give|take <letter|all> | pickup <letter> | reset] for testing (pickup plays the scene).

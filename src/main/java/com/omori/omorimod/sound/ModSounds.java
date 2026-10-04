@@ -64,6 +64,12 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TOY_PRESENT = register("toy.present");
     public static final DeferredHolder<SoundEvent, SoundEvent> TOY_AIR_HORN = register("toy.air_horn");
     public static final DeferredHolder<SoundEvent, SoundEvent> TOY_DANDELION = register("toy.dandelion");
+    // HANGMAN (OmoriSource: KEY pickup, the menu's chalk, its crash).
+    public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_KEY_1 = register("hangman.blackletter1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_KEY_2 = register("hangman.blackletter2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_CHALK = register("hangman.chalk");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_GLITCH = register("hangman.glitch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HANGMAN_HEARTBEAT = register("hangman.heartbeat");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).

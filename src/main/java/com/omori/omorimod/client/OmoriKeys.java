@@ -17,7 +17,7 @@ import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
-/** OMORI's keys (menu: O, skill wheel: R; changeable in Controls; omori players only) and the menu's screen hooks. */
+/** OMORI's keys (menu: O, skill wheel: R, HANGMAN: H; changeable in Controls; omori players only) and the menu's screen hooks. */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class OmoriKeys {
 
@@ -26,6 +26,9 @@ public final class OmoriKeys {
     /** Opens the skill wheel (hold it, point at a skill and let go, or click). */
     public static final KeyMapping SKILLS = new KeyMapping("key." + OmoriMod.MOD_ID + ".skills",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories." + OmoriMod.MOD_ID);
+    /** Opens the HANGMAN (Q in OMORI, but Q drops items here), once the first KEY is found. */
+    public static final KeyMapping HANGMAN = new KeyMapping("key." + OmoriMod.MOD_ID + ".hangman",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, "key.categories." + OmoriMod.MOD_ID);
 
     private OmoriKeys() {
     }
@@ -34,6 +37,7 @@ public final class OmoriKeys {
     public static void register(RegisterKeyMappingsEvent event) {
         event.register(MENU);
         event.register(SKILLS);
+        event.register(HANGMAN);
     }
 
     @SubscribeEvent
@@ -55,19 +59,26 @@ public final class OmoriKeys {
                 OmoriMenuScreen.open();
             }
         }
+        while (HANGMAN.consumeClick()) {
+            if (mc.screen == null && omori) {
+                HangmanScreen.open();
+            }
+        }
     }
 
     /** Like in OMORI, nothing but the world is behind the menu: no HUD, no hand. */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if (Minecraft.getInstance().screen instanceof OmoriMenuScreen) {
+        if (Minecraft.getInstance().screen instanceof OmoriMenuScreen || Minecraft.getInstance().screen instanceof HangmanScreen
+                || Minecraft.getInstance().screen instanceof KeyPickupScreen) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
-        if (Minecraft.getInstance().screen instanceof OmoriMenuScreen) {
+        if (Minecraft.getInstance().screen instanceof OmoriMenuScreen || Minecraft.getInstance().screen instanceof HangmanScreen
+                || Minecraft.getInstance().screen instanceof KeyPickupScreen) {
             event.setCanceled(true);
         }
     }

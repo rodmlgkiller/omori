@@ -834,7 +834,7 @@ public class OmoriMenuScreen extends Screen {
     // ---------------------------------------------------------------- primitives
 
     /** OMORI's window: black with a white border. */
-    private static void box(GuiGraphics graphics, int x, int y, int w, int h) {
+    static void box(GuiGraphics graphics, int x, int y, int w, int h) {
         graphics.fill(x, y, x + w, y + h, WHITE);
         graphics.fill(x + 2, y + 2, x + w - 2, y + h - 2, BLACK);
     }
@@ -846,7 +846,7 @@ public class OmoriMenuScreen extends Screen {
         graphics.fill(x + 6, y + 6, x + w - 6, y + h - 6, BLACK);
     }
 
-    private static void hand(GuiGraphics graphics, float x, float y, boolean active) {
+    static void hand(GuiGraphics graphics, float x, float y, boolean active) {
         RenderSystem.enableBlend();
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);
@@ -854,7 +854,7 @@ public class OmoriMenuScreen extends Screen {
         graphics.pose().popPose();
     }
 
-    private static MutableComponent text(MutableComponent component) {
+    static MutableComponent text(MutableComponent component) {
         return component.withStyle(style -> style.withFont(OmoriFont.MENU_ID));
     }
 

@@ -3,6 +3,7 @@ package com.omori.omorimod;
 import com.mojang.serialization.Codec;
 import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.battle.BattleState;
+import com.omori.omorimod.hangman.KeyData;
 import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
@@ -95,6 +96,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Integer>> CLAMS = ATTACHMENTS.register("clams",
             () -> AttachmentType.builder(() -> 0)
                     .serialize(Codec.INT, clams -> clams != 0)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:keys, players only: the HANGMAN KEYS found (see Hangman). Kept on death. */
+    public static final Supplier<AttachmentType<KeyData>> KEYS = ATTACHMENTS.register("keys",
+            () -> AttachmentType.builder(() -> KeyData.EMPTY)
+                    .serialize(KeyData.CODEC, data -> !data.equals(KeyData.EMPTY))
                     .copyOnDeath()
                     .build());
 
