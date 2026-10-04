@@ -7,6 +7,7 @@ import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.clams.ClamsUtil;
 import com.omori.omorimod.client.CameraShake;
+import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.client.FearEffects;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.ObservedMarkers;
@@ -97,7 +98,8 @@ public final class OmoriTestMod {
         // Omori players never regenerate, so the saved world may have left Dev nearly dead: heal first.
         commands(60, "gamemode survival", "time set noon", "weather clear", "effect clear @s", "kill @e[type=husk]",
                 "effect give @s minecraft:instant_health 1 10 true");
-        commands(5, "effect clear @s", "omoriexp @s set 0", "class @s none", "class @s omori",
+        // The user's own world may have a CHARM worn: none for the tests.
+        commands(5, "effect clear @s", "charm @s equip none", "omoriexp @s set 0", "class @s none", "class @s omori",
                 "emotion @s happy", "juice @s set 13", "xp set @s 7 levels", "xp set @s 10 points");
         serverCheck(5, "level 1: full 33/33 HEART, juice 13/20", player -> player.getMaxHealth() == 33
                 && player.getHealth() == 33 && JuiceUtil.get(player).current() == 13 && JuiceUtil.get(player).max() == 20);
@@ -1130,6 +1132,62 @@ public final class OmoriTestMod {
         commands(1, "kill @e[type=husk,distance=..40]", "charm @s equip chefs_hat", "juice @s set 0");
         serverCheck(65, "CHEF'S HAT: JUICE comes back", player -> JuiceUtil.get(player).current() > 0);
         commands(1, "charm @s equip none", "charm @s take all", "clams @s set 0");
+
+        section("toys");
+        // TOYS from the POCKET, picked like skill targets. Damage is OMORI's x 75 / 400, fixed, through armor.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 20", "emotion @s neutral", "kill @e[type=husk,distance=..40]",
+                "pocket @s take all 999", "pocket @s give all 2",
+                "summon minecraft:husk 998.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"toyed\",\"left\"]," + husk100 + "}",
+                "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"toyed\"]," + husk100 + "}");
+        // JACKS: every foe in sight, 25 x 75/400 = 4.69, SPEED down a stage.
+        step(5, () -> SkillTargeting.useToy(Toy.JACKS, true));
+        step(3, () -> check("JACKS: both husks are targets", SkillTargeting.targets().size() == 2));
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(2, () -> screenshot("omoritest_toy_jacks.png"));
+        serverCheck(6, "JACKS: 4.69 to both, SPEED DOWN 1, one used from the POCKET", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("toyed"));
+            husks.forEach(husk -> LOGGER.info("[OMORITEST] JACKS: husk lost {}", 100 - husk.getHealth()));
+            return husks.size() == 2 && husks.stream().allMatch(husk -> Math.abs(100 - husk.getHealth() - 25 * 75 / 400F) < 0.05F
+                    && StatDowns.tier(husk, ModEffects.SPEED_DOWN) == 1)
+                    && PocketUtil.get(player).count(PocketItem.JACKS) == 1;
+        });
+        // DYNAMITE: 150 x 75/400 = 28.1 to every foe (NEUTRAL: HIT 100, so no MISS).
+        commands(1, "data merge entity @e[tag=toyed,tag=left,limit=1] {Health:100f}",
+                "data merge entity @e[tag=toyed,tag=!left,limit=1] {Health:100f}");
+        step(2, () -> SkillTargeting.useToy(Toy.DYNAMITE, true));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(12, () -> screenshot("omoritest_toy_dynamite.png"));
+        serverCheck(14, "DYNAMITE: 28.1 to both", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
+                player.getBoundingBox().inflate(10), husk -> husk.getTags().contains("toyed")).stream()
+                .allMatch(husk -> Math.abs(100 - husk.getHealth() - 150 * 75 / 400F) < 0.05F));
+        // PRESENT on a foe: ANGRY.
+        step(2, () -> SkillTargeting.useToy(Toy.PRESENT, true));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        serverCheck(3, "PRESENT: the husk is ANGRY", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
+                player.getBoundingBox().inflate(10), husk -> husk.getTags().contains("toyed")).stream()
+                .anyMatch(husk -> EmotionUtil.get(husk) == Emotion.ANGRY));
+        // SPARKLER on yourself (right click), twice: HAPPY, then ECSTATIC.
+        step(2, () -> SkillTargeting.useToy(Toy.SPARKLER, true));
+        step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(3, "SPARKLER on yourself: HAPPY", player -> EmotionUtil.get(player) == Emotion.HAPPY);
+        step(2, () -> SkillTargeting.useToy(Toy.SPARKLER, true));
+        step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(3, "SPARKLER again: ECSTATIC; none left", player -> EmotionUtil.get(player) == Emotion.ECSTATIC
+                && PocketUtil.get(player).count(PocketItem.SPARKLER) == 0);
+        // RAIN CLOUD: every friend (just you here) SAD, straight away.
+        step(2, () -> SkillTargeting.useToy(Toy.RAIN_CLOUD, true));
+        serverCheck(3, "RAIN CLOUD: SAD", player -> EmotionUtil.get(player) == Emotion.SAD);
+        // From the hand: DANDELION on yourself, back to NEUTRAL; the item is used up.
+        commands(1, "item replace entity @s hotbar.1 with omori:dandelion");
+        step(2, () -> mc.player.getInventory().selected = 1);
+        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey())); // use the item: start picking
+        step(3, () -> check("DANDELION in hand: picking a target", SkillTargeting.active()));
+        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey())); // right click: yourself
+        serverCheck(3, "DANDELION from the hand: NEUTRAL, item used up", player -> EmotionUtil.get(player) == Emotion.NEUTRAL
+                && player.getInventory().getItem(1).isEmpty());
+        step(1, () -> mc.player.getInventory().selected = 0);
+        commands(1, "kill @e[type=husk,distance=..40]", "pocket @s take all 999", "emotion @s neutral");
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

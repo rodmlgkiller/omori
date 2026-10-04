@@ -5,6 +5,7 @@
     "omori:skill_piercing",
     "omori:skill_armor_applied",
     "omori:skill_certain",
-    "omori:skill_fixed"
+    "omori:skill_fixed",
+    "omori:skill_fixed_certain"
   ]
 }

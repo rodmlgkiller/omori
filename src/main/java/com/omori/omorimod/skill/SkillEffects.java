@@ -76,7 +76,8 @@ public final class SkillEffects {
     private SkillEffects() {
     }
 
-    private static void later(int ticks, Runnable action) {
+    /** Runs {@code action} in {@code ticks} server ticks (now if 0). Server thread. */
+    public static void later(int ticks, Runnable action) {
         if (ticks <= 0) {
             action.run();
         } else {
@@ -84,7 +85,7 @@ public final class SkillEffects {
         }
     }
 
-    private static boolean stillThere(LivingEntity target) {
+    public static boolean stillThere(LivingEntity target) {
         return target.isAlive() && !target.isRemoved();
     }
 

@@ -20,6 +20,7 @@ import com.omori.omorimod.network.UsePocketItemPayload;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillData;
 import com.omori.omorimod.skill.SkillUtil;
@@ -63,6 +64,8 @@ public class OmoriMenuScreen extends Screen {
     private static final ResourceLocation PORTRAIT = OmoriSprites.rl("textures/menu/portrait.png");
     private static final ResourceLocation HAND = OmoriSprites.rl("textures/menu/hand.png");
     private static final ResourceLocation HAND_GREY = OmoriSprites.rl("textures/menu/hand_grey.png");
+    private static final ResourceLocation CLAM_ICON = OmoriSprites.rl("textures/gui/clams.png");
+    private static final int CLAM_ICON_SIZE = 32;
     private static final int HAND_W = 29, HAND_H = 14, PORTRAIT_SIZE = 106;
     /** textures/menu/portrait.png: the 3 frames of OMORI's neutral face stacked vertically, 200 ms each. */
     private static final int PORTRAIT_FRAMES = 3;
@@ -341,6 +344,13 @@ public class OmoriMenuScreen extends Screen {
             }
             case POCKET_ITEMS -> {
                 List<PocketItem> items = pocketItems();
+                // A toy: the menu closes and its target is picked like a skill's (or it goes to every friend at once).
+                Toy toy = pocketIndex < items.size() ? Toy.of(items.get(pocketIndex)) : null;
+                if (toy != null) {
+                    play(ModSounds.MENU_SELECT);
+                    SkillTargeting.useToy(toy, true);
+                    return;
+                }
                 // Snacks are eaten (5 s apart, like from the hand); nothing else can be used yet.
                 if (pocketIndex >= items.size() || items.get(pocketIndex).category() != PocketItem.Category.SNACKS
                         || PocketUtil.onSnackCooldown(player())) {
@@ -556,9 +566,12 @@ public class OmoriMenuScreen extends Screen {
         drawScaledBar(graphics, sink, OmoriSprites.Bar.HEART, 17, 288, player.getHealth() / player.getMaxHealth(), health, maxHealth);
         drawScaledBar(graphics, sink, OmoriSprites.Bar.JUICE, 17, 315, juice.ratio(), juice.current(), juice.max());
 
-        // CLAMS, where OMORI's main menu shows them: a small box under the tabs, on the right.
+        // CLAMS, where OMORI's main menu shows them: a small box under the tabs, on the right, with the amount and
+        // OMORI's clam icon after it (its "Gold Icon", IconSet #12) instead of a currency name.
         box(graphics, 502, 73, 128, 40);
-        drawRight(graphics, text(Component.translatable(KEY + "clams", ClamsUtil.get(player))), 620, 85, WHITE);
+        RenderSystem.enableBlend();
+        graphics.blit(CLAM_ICON, 620 - CLAM_ICON_SIZE, 77, 0, 0, CLAM_ICON_SIZE, CLAM_ICON_SIZE, CLAM_ICON_SIZE, CLAM_ICON_SIZE);
+        drawRight(graphics, text(Component.literal(String.valueOf(ClamsUtil.get(player)))), 620 - CLAM_ICON_SIZE - 4, 85, WHITE);
     }
 
     private void drawScaledBar(GuiGraphics graphics, SpriteSink sink, OmoriSprites.Bar bar, int x, int y,

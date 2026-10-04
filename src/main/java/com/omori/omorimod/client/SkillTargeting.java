@@ -8,6 +8,9 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.UseSkillPayload;
+import com.omori.omorimod.network.UseToyPayload;
+import com.omori.omorimod.item.ToyItem;
+import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.sound.ModSounds;
@@ -73,19 +76,52 @@ public final class SkillTargeting {
 
     @Nullable
     private static Skill skill;
+    /** Or the TOY being used (never both), and whether it comes from the POCKET rather than the hand. */
+    @Nullable
+    private static Toy toy;
+    private static boolean toyFromPocket;
     /** The target (the entity nearest to the middle of the view), or for HACK AWAY every foe on screen. */
     private static List<LivingEntity> targets = List.of();
+
+    static {
+        ToyItem.clientUse = SkillTargeting::useToy;
+    }
 
     private SkillTargeting() {
     }
 
     public static void start(Skill chosen) {
         skill = chosen;
+        toy = null;
+        targets = List.of();
+    }
+
+    /** Starts using a TOY: picking its target like a skill's, or, for the toys that go to every friend, using it now. */
+    public static void useToy(Toy chosen, boolean fromPocket) {
+        if (chosen.target() == Toy.Target.FRIENDS) {
+            PacketDistributor.sendToServer(new UseToyPayload(chosen.id(), fromPocket, List.of()));
+            SkillWheelScreen.play(ModSounds.MENU_SELECT.value());
+            return;
+        }
+        Minecraft.getInstance().setScreen(null);
+        skill = null;
+        toy = chosen;
+        toyFromPocket = fromPocket;
         targets = List.of();
     }
 
     public static boolean active() {
-        return skill != null;
+        return skill != null || toy != null;
+    }
+
+    /** Hits several foes at once: HACK AWAY, FINAL STRIKE..., JACKS, DYNAMITE. */
+    private static boolean multiTarget() {
+        return skill != null ? skill.multiTarget() : toy != null && toy.target() == Toy.Target.ALL_FOES;
+    }
+
+    /** Whether a right click picks the user itself. */
+    private static boolean canTargetSelf() {
+        return skill != null ? skill.targetsSelf() : toy != null && toy.target() == Toy.Target.ANYONE;
     }
 
     @Nullable
@@ -99,6 +135,7 @@ public final class SkillTargeting {
 
     private static void stop() {
         skill = null;
+        toy = null;
         targets = List.of();
     }
 
@@ -112,14 +149,14 @@ public final class SkillTargeting {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (skill == null) {
+        if (!active()) {
             return;
         }
         if (player == null || !player.isAlive() || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             stop();
             return;
         }
-        targets = findTargets(player, skill.multiTarget());
+        targets = findTargets(player, multiTarget());
     }
 
     /**
@@ -160,30 +197,37 @@ public final class SkillTargeting {
     /** While targeting, the attack and use buttons pick the target instead. */
     @SubscribeEvent
     public static void onClick(InputEvent.InteractionKeyMappingTriggered event) {
-        if (skill == null || !(event.isAttack() || event.isUseItem())) {
+        if (!active() || !(event.isAttack() || event.isUseItem())) {
             return;
         }
         event.setCanceled(true);
         event.setSwingHand(false);
         LocalPlayer player = Minecraft.getInstance().player;
         List<LivingEntity> chosen = event.isAttack() ? targets
-                : skill.targetsSelf() && player != null ? List.of(player) : List.of();
+                : canTargetSelf() && player != null ? List.of(player) : List.of();
         if (chosen.isEmpty()) {
             SkillWheelScreen.play(ModSounds.MENU_BUZZER.value());
             return;
         }
-        PacketDistributor.sendToServer(new UseSkillPayload(skill.id(), chosen.stream().map(Entity::getId).toList()));
+        List<Integer> ids = chosen.stream().map(Entity::getId).toList();
+        PacketDistributor.sendToServer(skill != null ? new UseSkillPayload(skill.id(), ids)
+                : new UseToyPayload(toy.id(), toyFromPocket, ids));
         SkillWheelScreen.play(ModSounds.MENU_SELECT.value());
         stop();
     }
 
-    /** Esc while targeting: back to the wheel instead of the pause menu. */
+    /** Esc while targeting: a skill goes back to the wheel instead of the pause menu; a toy is just put away. */
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
-        if (skill != null && event.getNewScreen() instanceof PauseScreen) {
+        if (active() && event.getNewScreen() instanceof PauseScreen) {
+            boolean wasSkill = skill != null;
             stop();
             SkillWheelScreen.play(ModSounds.MENU_CANCEL.value());
-            event.setNewScreen(new SkillWheelScreen());
+            if (wasSkill) {
+                event.setNewScreen(new SkillWheelScreen());
+            } else {
+                event.setCanceled(true);
+            }
         }
     }
 
@@ -197,7 +241,7 @@ public final class SkillTargeting {
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
         LivingEntity entity = event.getEntity();
-        if (skill == null || !targets.contains(entity)) {
+        if (!active() || !targets.contains(entity)) {
             return;
         }
         float bob = (Mth.sin((Util.getMillis() % BOB_PERIOD_MS) / (float) BOB_PERIOD_MS * Mth.TWO_PI) + 1) / 2 * BOB;
@@ -232,13 +276,17 @@ public final class SkillTargeting {
     /** Under the crosshair: the skill, then "[left mouse] Left click to target", "[right mouse] ... self", "Esc". */
     private static void renderHints(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (skill == null || mc.options.hideGui) {
+        if (!active() || mc.options.hideGui) {
             return;
         }
-        Component title = SkillWheelScreen.text(Component.translatable(KEY + "casting", skill.displayName(), SkillWheelScreen.cost(skill)));
-        String leftKey = targets.isEmpty() ? "no_target" : skill.hitsAll() ? "target_all" : skill.multiTarget() ? "target_random" : "target";
+        Component title = SkillWheelScreen.text(skill != null
+                ? Component.translatable(KEY + "casting", skill.displayName(), SkillWheelScreen.cost(skill))
+                : Component.translatable(KEY + "using", toy.pocketItem().displayName()));
+        String leftKey = targets.isEmpty() ? "no_target"
+                : skill == null ? (multiTarget() ? "target_all" : "target")
+                : skill.hitsAll() ? "target_all" : skill.multiTarget() ? "target_random" : "target";
         Component left = SkillWheelScreen.text(Component.translatable(KEY + leftKey));
-        Component right = skill.targetsSelf() ? SkillWheelScreen.text(Component.translatable(KEY + "target_self")) : null;
+        Component right = canTargetSelf() ? SkillWheelScreen.text(Component.translatable(KEY + "target_self")) : null;
         Component back = SkillWheelScreen.text(Component.translatable(KEY + "back"));
 
         int lineH = 16, iconSpace = MOUSE_W + 6;

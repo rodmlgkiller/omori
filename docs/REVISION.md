@@ -100,3 +100,23 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   main menu; /clams <targets> [set|add|take <n>]. Nothing spends them yet [user choice].
 - Added the 10 missing HEADSPACE charms; FARAWAY charms not added [user choice]. TULIP HAIRSTICK EXP x1.5 (was x2.5;
   OMORI's data says 1.5). /charm <targets> give all gives every charm.
+
+## CLAMS icon
+- OMORI's own "Gold Icon" (YEP CoreEngine setting: IconSet #12, a clam shell) after the amount, no currency name,
+  like OMORI's main menu (textures/gui/clams.png).
+
+## TOYS (OmoriSource Items.json "is Toy"; user decisions in brackets)
+- Used like skills [pick targets with the red hands]: from the hand (use; sneak + use stores it in the POCKET) or from
+  the POCKET's TOYS (the menu closes, then pick). The "every friend" ones need no picking. No JUICE, used up.
+- Damage [x 75/400 like SUFFOCATE], fixed, through armor, never critical, no variance: JACKS 4.7 to every foe in
+  sight + SPEED down a stage; RUBBER BAND 9.4 + DEFENSE down a stage; BIG RUBBER BAND 28.1 + DEFENSE down a stage;
+  DYNAMITE 28.1 to every foe. Only DYNAMITE can MISS (OMORI hit types).
+- SPARKLER / POETRY BOOK / PRESENT: one stage more of HAPPY / SAD / ANGRY on a friend or foe (right click = yourself);
+  CONFETTI / RAIN CLOUD / AIR HORN: the same on every friend [you and every player within 16 blocks].
+  DANDELION: NEUTRAL. "Can't get any happier!" at the last stage.
+- Animations [the game's]: JACKS = OMORI's ATTACK SOFT and DYNAMITE = its explosion animation, both rendered from the
+  repo's sprite sheets and frame data; BIG RUBBER BAND = ATTACK SOLID. The emotion toys have no picture in OMORI (only
+  sound). DYNAMITE hits at the first big blast (1.04 s), not when its 2.6 s animation ends.
+- Sounds from their animations; POETRY BOOK sounds like SAD POEM, as in the game. Icons: the wiki's item icons.
+- JACKS and BIG RUBBER BAND have no flavor text in OMORI (left empty). MYSTERY POTION (underwater-only story item)
+  left out. /pocket <targets> [give|take <item|all> [amount]] [command].

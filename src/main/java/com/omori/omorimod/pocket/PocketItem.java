@@ -18,7 +18,19 @@ import java.util.function.Supplier;
  */
 public enum PocketItem {
     // omori.fandom.com/wiki/BREAD: "A slice of life. Heals 60 HEART."
-    BREAD("bread", Category.SNACKS, 60, 0, ModItems.BREAD);
+    BREAD("bread", Category.SNACKS, 60, 0, ModItems.BREAD),
+    // TOYS (see Toy): used on someone rather than eaten.
+    JACKS("jacks", Category.TOYS, 0, 0, ModItems.JACKS),
+    RUBBER_BAND("rubber_band", Category.TOYS, 0, 0, ModItems.RUBBER_BAND),
+    BIG_RUBBER_BAND("big_rubber_band", Category.TOYS, 0, 0, ModItems.BIG_RUBBER_BAND),
+    DYNAMITE("dynamite", Category.TOYS, 0, 0, ModItems.DYNAMITE),
+    SPARKLER("sparkler", Category.TOYS, 0, 0, ModItems.SPARKLER),
+    POETRY_BOOK("poetry_book", Category.TOYS, 0, 0, ModItems.POETRY_BOOK),
+    PRESENT("present", Category.TOYS, 0, 0, ModItems.PRESENT),
+    CONFETTI("confetti", Category.TOYS, 0, 0, ModItems.CONFETTI),
+    RAIN_CLOUD("rain_cloud", Category.TOYS, 0, 0, ModItems.RAIN_CLOUD),
+    AIR_HORN("air_horn", Category.TOYS, 0, 0, ModItems.AIR_HORN),
+    DANDELION("dandelion", Category.TOYS, 0, 0, ModItems.DANDELION);
 
     public enum Category { SNACKS, TOYS, IMPORTANT }
 

@@ -190,6 +190,13 @@ public final class SkillAnimations {
             640, 480, repeat(50, 25), true, 320, 240, 2.4F, 1.0F, true,
             new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 7, 8, 7, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1, 0});
 
+    /** JACKS: OMORI's "ATTACK SOFT" (OmoriSource e_attacksoft, rendered from animation 122). */
+    private static final Animation SOFT_HIT = new Animation(OmoriSprites.rl("textures/effect/soft_hit.png"),
+            137, 136, repeat(80, 7), true, 65, 86, 0.6F, 0.25F);
+    /** DYNAMITE: blasts popping all over (OmoriSource u_dynamite, animation 172, at half size), over each foe. */
+    private static final Animation DYNAMITE = new Animation(OmoriSprites.rl("textures/effect/dynamite.png"),
+            299, 223, repeat(80, 32), true, 141, 114, 2.6F, 0.9F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -220,7 +227,8 @@ public final class SkillAnimations {
                 return;
             }
             long now = Util.getMillis();
-            for (Part part : skill == null ? List.<Part>of() : partsOf(skill, payload.part())) {
+            List<Part> parts = skill != null ? partsOf(skill, payload.part()) : partsOfToy(payload.skillId());
+            for (Part part : parts) {
                 int on = part.animation.onTarget ? payload.targetId() : payload.casterId();
                 ACTIVE.add(new Playing(part.animation, on, now + part.delayMs));
             }
@@ -228,6 +236,16 @@ public final class SkillAnimations {
     }
 
     private SkillAnimations() {
+    }
+
+    /** A TOY's animation (id "toy:" + its id): JACKS a soft hit, BIG RUBBER BAND a solid one, DYNAMITE explosions. */
+    private static List<Part> partsOfToy(String id) {
+        return switch (id) {
+            case "toy:jacks" -> List.of(new Part(SOFT_HIT, 0));
+            case "toy:big_rubber_band" -> List.of(new Part(SOLID_HIT, 0));
+            case "toy:dynamite" -> List.of(new Part(DYNAMITE, 0));
+            default -> List.of();
+        };
     }
 
     private static List<Part> partsOf(Skill skill, int part) {

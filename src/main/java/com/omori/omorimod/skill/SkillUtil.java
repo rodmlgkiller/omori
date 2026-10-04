@@ -128,7 +128,7 @@ public final class SkillUtil {
     }
 
     /** Alive, close enough and in sight of the caster. */
-    private static boolean canReach(ServerPlayer caster, LivingEntity target) {
+    public static boolean canReach(ServerPlayer caster, LivingEntity target) {
         return target.isAlive() && caster.distanceTo(target) <= RANGE + 2 && caster.hasLineOfSight(target);
     }
 
@@ -139,7 +139,15 @@ public final class SkillUtil {
 
     /** One of the skill's animations (see SkillAnimationPayload#part). */
     static void showAnimation(ServerPlayer caster, LivingEntity target, Skill skill, int part) {
-        SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), skill.id(), part);
+        showAnimation(caster, target, skill.id(), part);
+    }
+
+    /**
+     * An animation by id: a skill's id, or "toy:" and a toy's id (see SkillAnimations), to everyone around the caster
+     * and the target.
+     */
+    public static void showAnimation(ServerPlayer caster, LivingEntity target, String animationId, int part) {
+        SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), animationId, part);
         Set<ServerPlayer> viewers = new HashSet<>(viewersOf(caster));
         viewers.addAll(viewersOf(target));
         viewers.forEach(viewer -> PacketDistributor.sendToPlayer(viewer, animation));

@@ -30,6 +30,8 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> SKILL_ARMOR_APPLIED = key("skill_armor_applied");
     public static final ResourceKey<DamageType> SKILL_CERTAIN = key("skill_certain");
     public static final ResourceKey<DamageType> SKILL_FIXED = key("skill_fixed");
+    /** Fixed damage that never misses either (the TOYS JACKS, RUBBER BAND, BIG RUBBER BAND). */
+    public static final ResourceKey<DamageType> SKILL_FIXED_CERTAIN = key("skill_fixed_certain");
     public static final TagKey<DamageType> IS_SKILL = tag("skill");
     /** Skill hits that are always critical ({@link #SKILL_CRITICAL}, {@link #SKILL_PIERCING}: STAB). */
     public static final TagKey<DamageType> ALWAYS_CRITICAL = tag("always_critical");

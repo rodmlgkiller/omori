@@ -21,5 +21,5 @@ Instructions from the user (2026-10-04), while away:
 
 ## Next / in progress (paused by the user on 2026-10-04 after FINAL STRIKE)
 Order (wiki Template:OMORI_Skills): level ones done;
-remaining: GUARD (basic). Raw GIFs/sounds downloaded to
+remaining: GUARD (basic). Done since: CHARM effects, CLAMS, ENERGY, TOYS. Raw GIFs/sounds downloaded to
 scratchpad/omori_assets/new and omori_assets/snd (mono_*.ogg).

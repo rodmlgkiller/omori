@@ -3,6 +3,7 @@ package com.omori.omorimod.sound;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.toy.Toy;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -51,6 +52,17 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_CRIPPLE = register("skill.cripple");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_SUFFOCATE = register("skill.suffocate");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAT_DOWN = register("battle.stat_down");
+    // TOYS (POETRY BOOK sounds like SAD POEM).
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_JACKS = register("toy.jacks");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_RUBBER_BAND = register("toy.rubber_band");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_BIG_RUBBER_BAND = register("toy.big_rubber_band");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_DYNAMITE = register("toy.dynamite");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_SPARKLER = register("toy.sparkler");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_CONFETTI = register("toy.confetti");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_RAIN_CLOUD = register("toy.rain_cloud");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_PRESENT = register("toy.present");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_AIR_HORN = register("toy.air_horn");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOY_DANDELION = register("toy.dandelion");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).
@@ -103,6 +115,23 @@ public final class ModSounds {
             case VERTIGO -> SKILL_VERTIGO;
             case CRIPPLE -> SKILL_CRIPPLE;
             case SUFFOCATE -> SKILL_SUFFOCATE;
+        };
+    }
+
+    /** The sound of a TOY being used (OmoriSource: its animation's sounds). */
+    public static Holder<SoundEvent> forToy(Toy toy) {
+        return switch (toy) {
+            case JACKS -> TOY_JACKS;
+            case RUBBER_BAND -> TOY_RUBBER_BAND;
+            case BIG_RUBBER_BAND -> TOY_BIG_RUBBER_BAND;
+            case DYNAMITE -> TOY_DYNAMITE;
+            case SPARKLER -> TOY_SPARKLER;
+            case POETRY_BOOK -> SKILL_SAD_POEM;
+            case PRESENT -> TOY_PRESENT;
+            case CONFETTI -> TOY_CONFETTI;
+            case RAIN_CLOUD -> TOY_RAIN_CLOUD;
+            case AIR_HORN -> TOY_AIR_HORN;
+            case DANDELION -> TOY_DANDELION;
         };
     }
 
