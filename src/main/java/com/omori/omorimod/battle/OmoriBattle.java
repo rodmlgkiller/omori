@@ -1,0 +1,177 @@
+package com.omori.omorimod.battle;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.charm.Charm;
+import com.omori.omorimod.charm.CharmEffect;
+import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.network.SyncBattlePayload;
+import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.stats.OmoriStatsApplier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * OMORI's battles, Minecraft style: an omori player is "in combat" from the moment it hurts or is hurt by another
+ * living entity, until {@link #COMBAT_TIMEOUT_TICKS} pass without that happening. Meanwhile:
+ * <ul>
+ *     <li>ENERGY (0-10, like OMORI's party ENERGY) goes up by 1 on every such hit, and empties when the combat ends.
+ *     The ENERGY charms (5-LEAF CLOVER, FOX TAIL...) grow with it.</li>
+ *     <li>Entering combat while NEUTRAL, the "starts HAPPY / SAD / ANGRY in battle" charms set that emotion.</li>
+ *     <li>SALES TAG halves the JUICE of the first skill used in each combat (or before it, to start one).</li>
+ * </ul>
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class OmoriBattle {
+
+    /** 10 seconds without hitting or being hit ends the combat. */
+    public static final int COMBAT_TIMEOUT_TICKS = 200;
+
+    /** Server tick of each player's last combat hit. Server thread only. */
+    private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
+
+    private OmoriBattle() {
+    }
+
+    public static BattleState get(Player player) {
+        return player.getData(ModAttachments.BATTLE);
+    }
+
+    /** The player's battle ENERGY (0 out of combat). Both sides (the client gets its own via SyncBattlePayload). */
+    public static int energy(Player player) {
+        return get(player).energy();
+    }
+
+    /** The JUICE {@code skill} costs this player now: half (rounded down, as in OMORI) if SALES TAG's discount is there. */
+    public static int skillCost(Player player, Skill skill) {
+        return hasDiscount(player) ? skill.juiceCost() / 2 : skill.juiceCost();
+    }
+
+    private static boolean hasDiscount(Player player) {
+        Charm charm = CharmUtil.worn(player);
+        return charm != null && charm.has(CharmEffect.SKILL_DISCOUNT) && get(player).discountReady();
+    }
+
+    /** A skill was cast: SALES TAG's discount (if it was used) is gone until the next combat. */
+    public static void skillCast(ServerPlayer player) {
+        if (hasDiscount(player)) {
+            set(player, get(player).withDiscountReady(false));
+        }
+    }
+
+    private static boolean isOmori(Entity entity) {
+        return entity instanceof ServerPlayer player && ClassUtil.hasClass(player, OmoriClassRules.OMORI);
+    }
+
+    /** Every hit between an omori player and another living entity counts, both ways. */
+    @SubscribeEvent
+    public static void onDamage(LivingDamageEvent.Post event) {
+        LivingEntity target = event.getEntity();
+        if (!(event.getSource().getEntity() instanceof LivingEntity attacker) || attacker == target) {
+            return;
+        }
+        if (isOmori(target)) {
+            combatHit((ServerPlayer) target);
+        }
+        if (isOmori(attacker)) {
+            combatHit((ServerPlayer) attacker);
+        }
+    }
+
+    private static void combatHit(ServerPlayer player) {
+        LAST_HIT.put(player.getUUID(), player.server.getTickCount() + 0L);
+        BattleState state = get(player);
+        if (!state.inCombat()) {
+            state = new BattleState(true, 0, state.discountReady());
+            startingEmotion(player);
+        }
+        set(player, state.withEnergy(state.energy() + 1));
+    }
+
+    /** The worn charm's "Wearer starts HAPPY / SAD / ANGRY (or a random EMOTION) in battle", if still NEUTRAL. */
+    private static void startingEmotion(ServerPlayer player) {
+        Charm charm = CharmUtil.worn(player);
+        if (charm == null || EmotionUtil.get(player) != Emotion.NEUTRAL) {
+            return;
+        }
+        for (CharmEffect effect : charm.effects()) {
+            Emotion emotion = effect == CharmEffect.START_RANDOM
+                    ? new Emotion[]{Emotion.HAPPY, Emotion.SAD, Emotion.ANGRY}[player.getRandom().nextInt(3)]
+                    : effect.startEmotion();
+            if (emotion != null) {
+                EmotionUtil.setAndSync(player, emotion);
+                return;
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player && get(player).inCombat()) {
+            Long last = LAST_HIT.get(player.getUUID());
+            if (last == null || player.server.getTickCount() - last > COMBAT_TIMEOUT_TICKS) {
+                endCombat(player);
+            }
+        }
+    }
+
+    private static void endCombat(ServerPlayer player) {
+        LAST_HIT.remove(player.getUUID());
+        set(player, BattleState.NONE);
+    }
+
+    /** Dying ends the combat (the new player starts out of it). */
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            endCombat(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        LAST_HIT.clear();
+    }
+
+    /** Sets and syncs the state; a new ENERGY re-applies the stats if the worn charm grows with it. */
+    private static void set(ServerPlayer player, BattleState state) {
+        BattleState before = get(player);
+        if (before.equals(state)) {
+            return;
+        }
+        player.setData(ModAttachments.BATTLE, state);
+        Charm charm = CharmUtil.worn(player);
+        if (before.energy() != state.energy() && charm != null && charm.energyStats() != null) {
+            OmoriStatsApplier.apply(player, false);
+        }
+        sync(player);
+    }
+
+    private static void sync(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, new SyncBattlePayload(get(player)));
+    }
+}

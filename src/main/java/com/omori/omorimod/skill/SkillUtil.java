@@ -2,6 +2,7 @@ package com.omori.omorimod.skill;
 
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.exp.OmoriExp;
@@ -95,13 +96,14 @@ public final class SkillUtil {
         LivingEntity target = targets.get(0);
         String message = SkillTimers.busyTicks(caster) > 0 && !skill.ignoresBusy() ? "busy"
                 : SkillTimers.cooldownTicks(caster, skill) > 0 ? "cooldown"
-                : juice.current() < skill.juiceCost() ? "no_juice"
+                : juice.current() < OmoriBattle.skillCost(caster, skill) ? "no_juice"
                 : null;
         if (message != null) {
             caster.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".skill." + message), true);
             return false;
         }
-        JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - skill.juiceCost()));
+        JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - OmoriBattle.skillCost(caster, skill)));
+        OmoriBattle.skillCast(caster);
         SkillTimers.started(caster, skill);
         if (skill == Skill.EXPLOIT) {
             // Its animation and sound depend on the foe's emotion (see SkillEffects#exploit).

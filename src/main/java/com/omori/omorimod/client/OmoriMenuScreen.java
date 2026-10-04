@@ -3,6 +3,8 @@ package com.omori.omorimod.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.clams.ClamsUtil;
 import com.omori.omorimod.charm.Charm;
 import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.charm.CharmUtil;
@@ -480,7 +482,7 @@ public class OmoriMenuScreen extends Screen {
 
     private OmoriStats stats(@Nullable Charm charm) {
         LocalPlayer player = player();
-        return OmoriStats.of(OmoriExp.getLevel(player), charm, EmotionUtil.get(player));
+        return OmoriStats.of(OmoriExp.getLevel(player), charm, EmotionUtil.get(player), OmoriBattle.energy(player));
     }
 
     // ---------------------------------------------------------------- drawing
@@ -553,6 +555,10 @@ public class OmoriMenuScreen extends Screen {
         int health = Mth.ceil(player.getHealth()), maxHealth = Mth.ceil(player.getMaxHealth());
         drawScaledBar(graphics, sink, OmoriSprites.Bar.HEART, 17, 288, player.getHealth() / player.getMaxHealth(), health, maxHealth);
         drawScaledBar(graphics, sink, OmoriSprites.Bar.JUICE, 17, 315, juice.ratio(), juice.current(), juice.max());
+
+        // CLAMS, where OMORI's main menu shows them: a small box under the tabs, on the right.
+        box(graphics, 502, 73, 128, 40);
+        drawRight(graphics, text(Component.translatable(KEY + "clams", ClamsUtil.get(player))), 620, 85, WHITE);
     }
 
     private void drawScaledBar(GuiGraphics graphics, SpriteSink sink, OmoriSprites.Bar bar, int x, int y,

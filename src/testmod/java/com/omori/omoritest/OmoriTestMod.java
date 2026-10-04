@@ -4,6 +4,8 @@ import com.mojang.logging.LogUtils;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.clams.ClamsUtil;
 import com.omori.omorimod.client.CameraShake;
 import com.omori.omorimod.client.FearEffects;
 import com.omori.omorimod.client.OmoriMenuScreen;
@@ -1056,6 +1058,76 @@ public final class OmoriTestMod {
             check("MANIC: certain-hit skills never miss (40 / 40)", hits[2][0] == 40);
         });
         commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral");
+
+        section("charm_effects");
+        // CLAMS for defeated foes (half their max health); CLAM COIN doubles them.
+        String foe = "summon minecraft:husk 1000.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"foe\"]," + husk100 + "}";
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 20", "emotion @s neutral", "kill @e[type=husk,distance=..40]",
+                "clams @s set 0", "charm @s give all", "charm @s equip none", foe);
+        commands(220, "damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s"); // out of any earlier combat first
+        serverCheck(3, "a foe with 100 max health gives 50 CLAMS", player -> ClamsUtil.get(player) == 50);
+        commands(1, "charm @s equip clam_coin", foe);
+        commands(2, "damage @e[tag=foe,limit=1] 1000 minecraft:player_attack by @s");
+        serverCheck(3, "CLAM COIN: 100 more", player -> ClamsUtil.get(player) == 150);
+        step(1, OmoriMenuScreen::open);
+        step(5, () -> screenshot("omoritest_menu_clams.png"));
+        step(1, () -> mc.setScreen(null));
+        // Combat: the first hit starts it (DAISY: HAPPY), every hit adds 1 ENERGY; 10 s of calm end it.
+        commands(220, "charm @s equip daisy", "emotion @s neutral", foe);
+        serverCheck(1, "out of combat: no ENERGY", player -> !OmoriBattle.get(player).inCombat() && OmoriBattle.energy(player) == 0);
+        commands(1, "damage @e[tag=foe,limit=1] 1 minecraft:player_attack by @s");
+        serverCheck(2, "DAISY: entering combat while NEUTRAL makes OMORI HAPPY; ENERGY 1", player ->
+                OmoriBattle.get(player).inCombat() && OmoriBattle.energy(player) == 1 && EmotionUtil.get(player) == Emotion.HAPPY);
+        for (int i = 0; i < 3; i++) {
+            commands(12, "damage @s 1 minecraft:mob_attack by @e[tag=foe,limit=1]"); // after the hurt cooldown
+        }
+        serverCheck(2, "being hit adds ENERGY too: 4", player -> OmoriBattle.energy(player) == 4);
+        // FOX TAIL: SPEED = ENERGY x 3 + 5 (NEUTRAL, so no emotion multiplier).
+        commands(1, "charm @s equip fox_tail", "emotion @s neutral");
+        serverCheck(2, "FOX TAIL at 4 ENERGY: SPEED +17", player -> Math.abs(OmoriStats.current(player).speed()
+                - OmoriStats.forLevel(20).speed() - 17) < 1e-6);
+        step(2, () -> check("the client knows its ENERGY (4)", OmoriBattle.energy(mc.player) == 4));
+        step(1, () -> screenshot("omoritest_energy_bar.png"));
+        serverCheck(215, "10 s without hits: the combat ends, ENERGY 0", player -> !OmoriBattle.get(player).inCombat()
+                && OmoriBattle.energy(player) == 0);
+        // SALES TAG: the first skill of a combat costs half (STAB: 13 -> 6).
+        commands(1, "charm @s equip sales_tag", "juice @s set 50", "kill @e[type=husk,distance=..40]", foe);
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "stab")));
+        step(5, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        serverCheck(5, "SALES TAG: STAB costs 6 instead of 13", player -> JuiceUtil.get(player).current() == 44);
+        // LUCKY TOKEN: a deadly blow leaves OMORI at 1 HEART.
+        commands(40, "charm @s equip lucky_token", "effect give @s minecraft:instant_health 1 20 true");
+        commands(2, "damage @s 5000 minecraft:mob_attack");
+        serverCheck(2, "LUCKY TOKEN: a deadly blow leaves 1 HEART", player -> player.isAlive() && player.getHealth() == 1);
+        // BREADPHONES: BREAD heals 120 instead of 60.
+        commands(1, "charm @s equip breadphones");
+        serverCheck(2, "BREADPHONES: BREAD heals 120", player -> {
+            float before = player.getHealth();
+            PocketUtil.eat(player, PocketItem.BREAD);
+            LOGGER.info("[OMORITEST] BREADPHONES: {} -> {} of {}", before, player.getHealth(), player.getMaxHealth());
+            return player.getHealth() - before == 120;
+        });
+        commands(1, "effect give @s minecraft:instant_health 1 20 true");
+        // PAPER BAG: no emotion at all.
+        commands(1, "emotion @s happy", "charm @s equip paper_bag");
+        serverCheck(2, "PAPER BAG: back to NEUTRAL", player -> EmotionUtil.get(player) == Emotion.NEUTRAL);
+        commands(1, "emotion @s sad");
+        serverCheck(2, "PAPER BAG: can't feel SAD", player -> EmotionUtil.get(player) == Emotion.NEUTRAL);
+        // ABBI'S EYE: everything within 16 blocks is OBSERVED, not further.
+        commands(1, "kill @e[type=husk,distance=..40]", "charm @s equip abbis_eye",
+                "summon minecraft:husk 1000.5 -60 1010.5 {NoAI:1b,Tags:[\"near\"]}",
+                "summon minecraft:husk 1000.5 -60 1022.5 {NoAI:1b,Tags:[\"far\"]}");
+        serverCheck(25, "ABBI'S EYE: the husk 10 blocks away is OBSERVED, the one 22 away isn't", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(30));
+            return husks.size() == 2 && husks.stream().allMatch(husk ->
+                    husk.hasEffect(ModEffects.OBSERVED) == husk.getTags().contains("near"));
+        });
+        // CHEF'S HAT: +5% of max JUICE every 3 s.
+        commands(1, "kill @e[type=husk,distance=..40]", "charm @s equip chefs_hat", "juice @s set 0");
+        serverCheck(65, "CHEF'S HAT: JUICE comes back", player -> JuiceUtil.get(player).current() > 0);
+        commands(1, "charm @s equip none", "charm @s take all", "clams @s set 0");
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

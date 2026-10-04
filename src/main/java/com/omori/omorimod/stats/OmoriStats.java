@@ -1,5 +1,6 @@
 package com.omori.omorimod.stats;
 
+import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.charm.Charm;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.emotion.Emotion;
@@ -15,14 +16,17 @@ import java.util.List;
 /** OMORI's stats: the table values of a level (see {@link OmoriStatsConfig}), plus a charm, changed by an emotion. */
 public record OmoriStats(int heart, int juice, double attack, double defense, double speed, double luck, double hit) {
 
-    /** The stats an omori player has right now: its level's table row, plus its charm, with its emotion applied. */
+    /**
+     * The stats an omori player has right now: its level's table row, plus its charm (at its battle ENERGY), with its
+     * emotion applied.
+     */
     public static OmoriStats current(Player player) {
-        return of(OmoriExp.getLevel(player), CharmUtil.worn(player), EmotionUtil.get(player));
+        return of(OmoriExp.getLevel(player), CharmUtil.worn(player), EmotionUtil.get(player), OmoriBattle.energy(player));
     }
 
     /** Also used by the EQUIP menu to preview another charm. */
-    public static OmoriStats of(int level, @Nullable Charm charm, Emotion emotion) {
-        return forLevel(level).withCharm(charm).withEmotion(emotion);
+    public static OmoriStats of(int level, @Nullable Charm charm, Emotion emotion, int energy) {
+        return forLevel(level).withCharm(charm, energy).withEmotion(emotion);
     }
 
     public static OmoriStats forLevel(int level) {
@@ -37,16 +41,21 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
                 value(OmoriStatsConfig.HIT, OmoriStatsConfig.DEFAULT_HIT, index));
     }
 
-    /** Flat bonuses first, then CONTRACT-like HEART / JUICE percentages (never below 1). */
-    public OmoriStats withCharm(@Nullable Charm charm) {
+    /**
+     * Flat bonuses (and those that grow with ENERGY) first, then CONTRACT-like HEART / JUICE percentages (never below
+     * 1).
+     */
+    public OmoriStats withCharm(@Nullable Charm charm, int energy) {
         if (charm == null) {
             return this;
         }
+        int[] byEnergy = charm.energyBonus(energy);
         return new OmoriStats(
                 Math.max(1, (int) Math.round((heart + charm.heart()) * charm.heartFactor())),
                 Math.max(1, (int) Math.round((juice + charm.juice()) * charm.juiceFactor())),
-                Math.max(0, attack + charm.attack()), Math.max(0, defense + charm.defense()),
-                Math.max(0, speed + charm.speed()), Math.max(0, luck + charm.luck()), Math.max(0, hit + charm.hit()));
+                Math.max(0, attack + charm.attack() + byEnergy[0]), Math.max(0, defense + charm.defense() + byEnergy[1]),
+                Math.max(0, speed + charm.speed() + byEnergy[2]), Math.max(0, luck + charm.luck() + byEnergy[3]),
+                Math.max(0, hit + charm.hit()));
     }
 
     /** HEART and JUICE are never changed by emotions; the rest is multiplied, and HIT loses the emotion's penalty. */

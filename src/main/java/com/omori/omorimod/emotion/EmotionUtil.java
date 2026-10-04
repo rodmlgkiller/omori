@@ -1,6 +1,9 @@
 package com.omori.omorimod.emotion;
 
 import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.charm.Charm;
+import com.omori.omorimod.charm.CharmEffect;
+import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.SyncEmotionPayload;
@@ -26,9 +29,13 @@ public final class EmotionUtil {
         return get(entity) == emotion;
     }
 
-    /** OMORI is immune to the AFRAID family (afraid, stressed out). */
+    /** OMORI is immune to the AFRAID family (afraid, stressed out); wearing PAPER BAG, to every emotion. */
     public static boolean canFeel(Entity entity, Emotion emotion) {
-        return !(emotion.family() == Emotion.AFRAID && entity instanceof Player player && ClassUtil.hasClass(player, OmoriClassRules.OMORI));
+        if (emotion == Emotion.NEUTRAL || !(entity instanceof Player player) || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+            return true;
+        }
+        Charm charm = CharmUtil.worn(player);
+        return emotion.family() != Emotion.AFRAID && (charm == null || !charm.has(CharmEffect.NO_EMOTION));
     }
 
     /**

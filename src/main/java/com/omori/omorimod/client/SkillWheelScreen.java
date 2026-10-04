@@ -2,6 +2,7 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.skill.Skill;
@@ -178,10 +179,10 @@ public class SkillWheelScreen extends Screen {
                 boolean ready = waitMs == 0;
                 centered(graphics, text(skill.displayName().copy()), x + BOX_W / 2, y + 3,
                         !ready ? GREY : slot == hovered ? WHITE : 0xFFCFCFCF);
-                Component second = ready ? Component.translatable(KEY + "cost", skill.juiceCost())
+                Component second = ready ? Component.translatable(KEY + "cost", cost(skill))
                         : Component.translatable(KEY + "wait", String.format(Locale.ROOT, "%.1f", waitMs / 1000.0));
                 centered(graphics, text(second.copy()), x + BOX_W / 2, y + 16,
-                        !ready ? GREY : juice.current() >= skill.juiceCost() ? JUICE_COLOR : RED);
+                        !ready ? GREY : juice.current() >= cost(skill) ? JUICE_COLOR : RED);
             }
             if (slot == hovered) {
                 RenderSystem.enableBlend();
@@ -197,6 +198,11 @@ public class SkillWheelScreen extends Screen {
         }
     }
 
+    /** Its JUICE cost for this player now (SALES TAG halves the first one of a combat). */
+    static int cost(Skill skill) {
+        return OmoriBattle.skillCost(Minecraft.getInstance().player, skill);
+    }
+
     /** Why the skill can't be cast right now ("busy", "cooldown", "no_juice"), or null if it can. */
     @Nullable
     private static String unusable(Skill skill, Juice juice) {
@@ -206,7 +212,7 @@ public class SkillWheelScreen extends Screen {
         if (SkillCooldowns.cooldownMs(skill) > 0) {
             return "cooldown";
         }
-        return juice.current() < skill.juiceCost() ? "no_juice" : null;
+        return juice.current() < cost(skill) ? "no_juice" : null;
     }
 
     // ---------------------------------------------------------------- helpers shared with SkillTargeting

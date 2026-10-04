@@ -2,6 +2,9 @@ package com.omori.omorimod.pocket;
 
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.charm.Charm;
+import com.omori.omorimod.charm.CharmEffect;
+import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.SyncPocketPayload;
 import com.omori.omorimod.sound.ModSounds;
@@ -52,11 +55,14 @@ public final class PocketUtil {
             return false;
         }
         ModSounds.playAt(player, ModSounds.ITEM_MUNCH);
+        // BREADPHONES: snacks heal twice as much.
+        Charm charm = CharmUtil.worn(player);
+        int times = charm != null && charm.has(CharmEffect.SNACKS_X2) ? 2 : 1;
         if (snack.heart() > 0) {
-            player.heal(snack.heart());
+            player.heal(snack.heart() * times);
         }
         if (snack.juice() > 0) {
-            JuiceUtil.setCurrentAndSync(player, JuiceUtil.get(player).current() + snack.juice());
+            JuiceUtil.setCurrentAndSync(player, JuiceUtil.get(player).current() + snack.juice() * times);
         }
         for (PocketItem item : PocketItem.values()) {
             if (item.category() == PocketItem.Category.SNACKS) {

@@ -2,6 +2,7 @@ package com.omori.omorimod;
 
 import com.mojang.serialization.Codec;
 import com.omori.omorimod.charm.CharmData;
+import com.omori.omorimod.battle.BattleState;
 import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
@@ -89,6 +90,17 @@ public final class ModAttachments {
                     .serialize(PocketData.CODEC, data -> !data.equals(PocketData.EMPTY))
                     .copyOnDeath()
                     .build());
+
+    /** omori:clams, players only: OMORI's money (see ClamsUtil). Kept on death. */
+    public static final Supplier<AttachmentType<Integer>> CLAMS = ATTACHMENTS.register("clams",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(Codec.INT, clams -> clams != 0)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:battle, players only, not saved: the combat the player is in and its ENERGY (see OmoriBattle). */
+    public static final Supplier<AttachmentType<BattleState>> BATTLE = ATTACHMENTS.register("battle",
+            () -> AttachmentType.builder(() -> BattleState.NONE).build());
 
     private ModAttachments() {
     }

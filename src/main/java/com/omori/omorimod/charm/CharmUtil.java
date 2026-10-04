@@ -1,6 +1,8 @@
 package com.omori.omorimod.charm;
 
 import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.SyncCharmsPayload;
@@ -32,6 +34,11 @@ public final class CharmUtil {
         player.setData(ModAttachments.CHARMS, data);
         if (!wornBefore.equals(data.equipped())) {
             OmoriStatsApplier.apply(player, false);
+            // PAPER BAG: no more emotion.
+            Charm charm = worn(player);
+            if (charm != null && charm.has(CharmEffect.NO_EMOTION)) {
+                EmotionUtil.setAndSync(player, Emotion.NEUTRAL);
+            }
         }
         sync(player);
     }

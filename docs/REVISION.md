@@ -81,3 +81,20 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - Seen over a foe, RED HANDS and the fear pictures are drawn as a soft-edged oval that opens from its middle (0.25 s)
   and closes at the end, instead of a hard-edged rectangle (client/RoundSprite). On the struck player's own screen they
   stay full-screen.
+
+## CHARM effects, battle ENERGY and CLAMS (user decisions in brackets)
+- Combat [enter on hitting / being hit, 10 s of calm ends it]: OmoriBattle. ENERGY 0-10, +1 per hit dealt or taken
+  [as proposed; in OMORI only damage taken counts], shown at the top of the screen in combat [HUD] with OMORI's bar.
+- Start emotion charms (DAISY, BABY CHICKEN, FLOWER CLIP, HEART STRING, WEDDING RING / HOMEWORK, DEEP POETRY BOOK /
+  FINGER, PUNCHING BAG / MAGICAL BEAN random): on entering combat, only if NEUTRAL.
+- ENERGY charms use OMORI's formulas: 5-LEAF CLOVER LUCK E+2, FOX TAIL SPD 3E+5, INNER TUBE DEF E+2, RED RIBBON
+  ATK 2E+1 (+DEF 5), HECTOR JR ATK/DEF/SPD E+1, LUCK E.
+- LUCKY TOKEN [as in the game, always]; /kill and the void still kill.
+- ABBI'S EYE [always while worn]: OBSERVED on every living entity within 16 blocks (refreshed every second).
+- CHEF'S HAT [every 3 s, always]: +5% max JUICE, silently (no prop/sound, it would go off every 3 s).
+- BREADPHONES [snacks heal double]. PAPER BAG: no emotions (reset to NEUTRAL on equip). SALES TAG: the first skill of
+  each combat (or the one that starts it) costs half its JUICE, rounded down like OMORI.
+- CLAM COIN: x2 CLAMS. CLAMS [from defeated foes, max health / 2] shown in the TAG page of the menu, like OMORI's
+  main menu; /clams <targets> [set|add|take <n>]. Nothing spends them yet [user choice].
+- Added the 10 missing HEADSPACE charms; FARAWAY charms not added [user choice]. TULIP HAIRSTICK EXP x1.5 (was x2.5;
+  OMORI's data says 1.5). /charm <targets> give all gives every charm.

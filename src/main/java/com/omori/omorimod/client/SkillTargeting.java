@@ -235,7 +235,7 @@ public final class SkillTargeting {
         if (skill == null || mc.options.hideGui) {
             return;
         }
-        Component title = SkillWheelScreen.text(Component.translatable(KEY + "casting", skill.displayName(), skill.juiceCost()));
+        Component title = SkillWheelScreen.text(Component.translatable(KEY + "casting", skill.displayName(), SkillWheelScreen.cost(skill)));
         String leftKey = targets.isEmpty() ? "no_target" : skill.hitsAll() ? "target_all" : skill.multiTarget() ? "target_random" : "target";
         Component left = SkillWheelScreen.text(Component.translatable(KEY + leftKey));
         Component right = skill.targetsSelf() ? SkillWheelScreen.text(Component.translatable(KEY + "target_self")) : null;

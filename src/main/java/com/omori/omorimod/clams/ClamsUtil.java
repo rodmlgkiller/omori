@@ -1,0 +1,84 @@
+package com.omori.omorimod.clams;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.charm.Charm;
+import com.omori.omorimod.charm.CharmEffect;
+import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.network.SyncClamsPayload;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * CLAMS, OMORI's money: omori players earn them by defeating foes (half the foe's max health, rounded; twice that
+ * with CLAM COIN), and see them in the OMORI menu. Nothing spends them yet.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class ClamsUtil {
+
+    public static final int MAX = 999_999;
+
+    private ClamsUtil() {
+    }
+
+    public static int get(Player player) {
+        return player.getData(ModAttachments.CLAMS);
+    }
+
+    public static void set(ServerPlayer player, int clams) {
+        player.setData(ModAttachments.CLAMS, Math.clamp(clams, 0, MAX));
+        sync(player);
+    }
+
+    public static void add(ServerPlayer player, int clams) {
+        set(player, get(player) + clams);
+    }
+
+    /** The CLAMS a defeated foe is worth: half its max health, at least 1. */
+    public static int worth(LivingEntity foe) {
+        return Math.max(1, Math.round(foe.getMaxHealth() / 2));
+    }
+
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent event) {
+        LivingEntity foe = event.getEntity();
+        if (foe.level().isClientSide() || foe instanceof ArmorStand
+                || !(event.getSource().getEntity() instanceof ServerPlayer player) || player == foe
+                || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+            return;
+        }
+        Charm charm = CharmUtil.worn(player);
+        int earned = worth(foe) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
+        add(player, earned);
+        player.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned", earned), true);
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+        }
+    }
+
+    /** Only the player itself needs its CLAMS (menu). */
+    public static void sync(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, new SyncClamsPayload(get(player)));
+    }
+}
