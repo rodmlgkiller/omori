@@ -672,6 +672,7 @@ public final class OmoriTestMod {
         step(1, () -> check("omori players know the husk is OBSERVED (eye)", mc.level.getEntitiesOfClass(Husk.class,
                 mc.player.getBoundingBox().inflate(10)).stream().anyMatch(husk -> ObservedMarkers.isObserved(husk.getId()))));
         step(20, () -> screenshot("omoritest_observed_eye.png"));
+        step(7, () -> screenshot("omoritest_observed_eye_2.png")); // the eye keeps looping
         step(1, () -> mc.setScreen(new SkillWheelScreen()));
         step(1, () -> press(GLFW.GLFW_KEY_4));
         step(2, () -> check("OBSERVE's 40 s cooldown: the wheel refuses it", !SkillTargeting.active()));

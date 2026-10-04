@@ -36,6 +36,9 @@ final class OmoriSprites {
     private static final int[] DIGIT_ROW_V = {1157, 1205, 1247, 1295};
     static final int DIGIT_H = 38;
     private static final int MISS_U = 974, MISS_V = 1346, MISS_W = 62, MISS_H = 19;
+    /** textures/crit_digits.png: the red digits row, more saturated, starting at combat.png u = 970. */
+    static final ResourceLocation CRIT_DIGITS = rl("textures/crit_digits.png");
+    private static final int CRIT_DIGITS_U0 = 970, CRIT_DIGITS_W = 325;
 
     enum Bar {
         // Outline = the fill's average colour at half brightness: what OMORI's 50% black text outline looks like on it.
@@ -117,10 +120,16 @@ final class OmoriSprites {
             width += DIGIT_W[c - '0'];
         }
         int x = centerX - width / 2;
-        int v = DIGIT_ROW_V[popup.ordinal()];
+        boolean critical = popup == Popup.HP_CRITICAL;
+        int v = critical ? 0 : DIGIT_ROW_V[popup.ordinal()];
         for (char c : digits.toCharArray()) {
             int digit = c - '0';
-            sink.sprite(x, bottomY - DIGIT_H, DIGIT_U[digit], v, DIGIT_W[digit], DIGIT_H);
+            if (critical) {
+                sink.sprite(CRIT_DIGITS, CRIT_DIGITS_W, DIGIT_H, x, bottomY - DIGIT_H, DIGIT_U[digit] - CRIT_DIGITS_U0, v,
+                        DIGIT_W[digit], DIGIT_H);
+            } else {
+                sink.sprite(x, bottomY - DIGIT_H, DIGIT_U[digit], v, DIGIT_W[digit], DIGIT_H);
+            }
             x += DIGIT_W[digit];
         }
     }

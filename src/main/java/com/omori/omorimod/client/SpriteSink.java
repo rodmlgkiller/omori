@@ -7,6 +7,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 
@@ -17,7 +18,12 @@ import org.joml.Matrix4f;
 interface SpriteSink {
 
     /** A {@code w x h} piece of combat.png at (u, v). */
-    void sprite(int x, int y, int u, int v, int w, int h);
+    default void sprite(int x, int y, int u, int v, int w, int h) {
+        sprite(OmoriSprites.COMBAT, OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H, x, y, u, v, w, h);
+    }
+
+    /** A {@code w x h} piece of another {@code texW x texH} texture at (u, v). */
+    void sprite(ResourceLocation texture, int texW, int texH, int x, int y, int u, int v, int w, int h);
 
     /** A solid rectangle. */
     void fill(int x0, int y0, int x1, int y1, int argb);
@@ -51,9 +57,9 @@ interface SpriteSink {
         }
 
         @Override
-        public void sprite(int x, int y, int u, int v, int w, int h) {
+        public void sprite(ResourceLocation texture, int texW, int texH, int x, int y, int u, int v, int w, int h) {
             RenderSystem.setShaderColor(1, 1, 1, alpha);
-            graphics.blit(OmoriSprites.COMBAT, x, y, u, v, w, h, OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
+            graphics.blit(texture, x, y, u, v, w, h, texW, texH);
             RenderSystem.setShaderColor(1, 1, 1, 1);
         }
 
@@ -92,16 +98,16 @@ interface SpriteSink {
         }
 
         @Override
-        public void sprite(int x, int y, int u, int v, int w, int h) {
-            quad(x, y, x + w, y + h, u / (float) OmoriSprites.COMBAT_W, v / (float) OmoriSprites.COMBAT_H,
-                    (u + w) / (float) OmoriSprites.COMBAT_W, (v + h) / (float) OmoriSprites.COMBAT_H, 0xFFFFFFFF);
+        public void sprite(ResourceLocation texture, int texW, int texH, int x, int y, int u, int v, int w, int h) {
+            quad(texture, x, y, x + w, y + h, u / (float) texW, v / (float) texH, (u + w) / (float) texW, (v + h) / (float) texH,
+                    0xFFFFFFFF);
         }
 
         @Override
         public void fill(int x0, int y0, int x1, int y1, int argb) {
             // Sample the middle of one black texel; the vertex colour does the rest (black * colour = black).
             float u = (BLACK_U + 0.5F) / OmoriSprites.COMBAT_W, v = (BLACK_V + 0.5F) / OmoriSprites.COMBAT_H;
-            quad(x0, y0, x1, y1, u, v, u, v, argb);
+            quad(OmoriSprites.COMBAT, x0, y0, x1, y1, u, v, u, v, argb);
         }
 
         @Override
@@ -117,8 +123,9 @@ interface SpriteSink {
             this.alpha = alpha;
         }
 
-        private void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, int argb) {
-            VertexConsumer consumer = buffers.getBuffer(RenderType.text(OmoriSprites.COMBAT));
+        private void quad(ResourceLocation texture, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+                          float v1, int argb) {
+            VertexConsumer consumer = buffers.getBuffer(RenderType.text(texture));
             float depth = nextLayer();
             int color = withAlpha(argb, alpha);
             // Same winding as font glyphs, so the billboard faces the camera.

@@ -27,6 +27,10 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 /**
  * OMORI combat rules. Following OMORI's formula, damage = (damage x emotion x critical x variance) + critical bonus:
  * <ul>
@@ -48,6 +52,8 @@ public final class OmoriCombat {
     private static final int VANILLA_INVULNERABILITY_TICKS = 20;
     /** An omori hit blocks further damage for at most this share of the attacker's attack cooldown. */
     private static final float MAX_INVULNERABILITY_SHARE = 0.8F;
+    /** Targets whose damage being dealt right now is a critical hit: its prop is drawn in a deeper red. Server thread. */
+    private static final Set<LivingEntity> CRITICAL_HITS = Collections.newSetFromMap(new WeakHashMap<>());
 
     private OmoriCombat() {
     }
@@ -56,6 +62,7 @@ public final class OmoriCombat {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
+        CRITICAL_HITS.remove(target);
         Entity source = event.getSource().getEntity();
         ServerPlayer attacker = omoriPlayer(source);
         boolean omoriInvolved = attacker != null || omoriPlayer(target) != null;
@@ -108,6 +115,9 @@ public final class OmoriCombat {
         // takes its lowest value then, so an equal hit never beats the one that opened the window (even a low roll).
         boolean inIframes = target.invulnerableTime > HURT_COOLDOWN_TICKS && !event.getSource().is(DamageTypeTags.BYPASSES_COOLDOWN);
         double variance = !omoriInvolved ? 1 : inIframes ? 1 - VARIANCE : 1 + (random.nextDouble() * 2 - 1) * VARIANCE;
+        if (critical) {
+            CRITICAL_HITS.add(target);
+        }
         double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;
         event.setAmount(DamageSanity.check((float) (amount + (critical ? CRIT_BONUS : 0)), event.getAmount(),
                 "incoming damage", target, event.getSource()));
@@ -175,7 +185,7 @@ public final class OmoriCombat {
         LivingEntity target = event.getEntity();
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
         if ((attacker != null && attacker != target) || omoriPlayer(target) != null) {
-            Popups.showAround(target, Popup.HP_DAMAGE, shown);
+            Popups.showAround(target, CRITICAL_HITS.remove(target) ? Popup.HP_CRITICAL : Popup.HP_DAMAGE, shown);
         }
         if (attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker
                 && !event.getSource().is(OmoriDamageTypes.IS_SKILL)) {

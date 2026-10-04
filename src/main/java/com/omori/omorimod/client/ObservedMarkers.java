@@ -23,18 +23,25 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import org.joml.Matrix4f;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-/** OMORI's eye over OBSERVED entities, for omori players: upright, above the health bar, until the effect ends. */
+/**
+ * OMORI's eye over OBSERVED entities, for omori players: OBSERVE's animation looping silently, upright, above the
+ * health bar, until the effect ends.
+ */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class ObservedMarkers {
 
-    /** OBSERVE's open eye (Observe_(Omori).gif, 3rd frame). */
-    private static final ResourceLocation EYE = OmoriSprites.rl("textures/effect/observed_eye.png");
-    private static final int EYE_W = 128, EYE_H = 60;
-    /** Width in blocks, and the gap between the top of the head and the eye (clear of the health bar). */
-    private static final float WIDTH = 0.45F, GAP = 0.85F;
+    /** OBSERVE's animation (Observe_(Omori).gif: the eye opens, looks around, closes), looping. */
+    private static final ResourceLocation EYE = OmoriSprites.rl("textures/effect/observe.png");
+    private static final int FRAME_W = 140, FRAME_H = 127;
+    private static final long[] FRAME_MS = {160, 160, 240, 80, 80, 80, 80, 80, 80, 160, 160, 80, 160};
+    private static final long LOOP_MS = Arrays.stream(FRAME_MS).sum();
+    /** Blocks per frame pixel (the open eye, 128 pixels, is 0.45 blocks wide), and the height of the middle of the
+     * frame above the head (clear of the health bar). */
+    private static final float SCALE = 0.45F / 128, CENTER_ABOVE_HEAD = 0.95F;
 
     /** Entity id -> when it stops being observed (client clock). Only touched on the client main thread. */
     private static final Map<Integer, Long> OBSERVED_UNTIL = new HashMap<>();
@@ -70,19 +77,26 @@ public final class ObservedMarkers {
                 || !ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI)) {
             return;
         }
-        float width = WIDTH, height = width * EYE_H / EYE_W;
+        // Each entity's eye loops on its own phase, so a group doesn't blink in sync.
+        long time = Math.floorMod(Util.getMillis() + entity.getId() * 137L, LOOP_MS);
+        int frame = 0;
+        while (time >= FRAME_MS[frame]) {
+            time -= FRAME_MS[frame++];
+        }
+        float width = FRAME_W * SCALE, height = FRAME_H * SCALE;
+        float v0 = (float) frame / FRAME_MS.length, v1 = (float) (frame + 1) / FRAME_MS.length;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(0, entity.getBbHeight() + GAP, 0);
+        pose.translate(0, entity.getBbHeight() + CENTER_ABOVE_HEAD - height / 2, 0);
         Vec3 toCamera = mc.gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(event.getPartialTick()));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
         Matrix4f matrix = pose.last().pose();
         VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(EYE));
         int light = SpriteSink.FULL_BRIGHT;
-        consumer.addVertex(matrix, -width / 2, height, 0).setColor(0xFFFFFFFF).setUv(0, 0).setLight(light);
-        consumer.addVertex(matrix, -width / 2, 0, 0).setColor(0xFFFFFFFF).setUv(0, 1).setLight(light);
-        consumer.addVertex(matrix, width / 2, 0, 0).setColor(0xFFFFFFFF).setUv(1, 1).setLight(light);
-        consumer.addVertex(matrix, width / 2, height, 0).setColor(0xFFFFFFFF).setUv(1, 0).setLight(light);
+        consumer.addVertex(matrix, -width / 2, height, 0).setColor(0xFFFFFFFF).setUv(0, v0).setLight(light);
+        consumer.addVertex(matrix, -width / 2, 0, 0).setColor(0xFFFFFFFF).setUv(0, v1).setLight(light);
+        consumer.addVertex(matrix, width / 2, 0, 0).setColor(0xFFFFFFFF).setUv(1, v1).setLight(light);
+        consumer.addVertex(matrix, width / 2, height, 0).setColor(0xFFFFFFFF).setUv(1, v0).setLight(light);
         pose.popPose();
     }
 
