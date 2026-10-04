@@ -174,7 +174,7 @@ public class SkillWheelScreen extends Screen {
             if (skill == null) {
                 centered(graphics, text(Component.literal("-----")), x + BOX_W / 2, y + 10, GREY);
             } else {
-                long waitMs = Math.max(SkillCooldowns.busyMs(), SkillCooldowns.cooldownMs(skill));
+                long waitMs = Math.max(skill.ignoresBusy() ? 0 : SkillCooldowns.busyMs(), SkillCooldowns.cooldownMs(skill));
                 boolean ready = waitMs == 0;
                 centered(graphics, text(skill.displayName().copy()), x + BOX_W / 2, y + 3,
                         !ready ? GREY : slot == hovered ? WHITE : 0xFFCFCFCF);
@@ -200,7 +200,7 @@ public class SkillWheelScreen extends Screen {
     /** Why the skill can't be cast right now ("busy", "cooldown", "no_juice"), or null if it can. */
     @Nullable
     private static String unusable(Skill skill, Juice juice) {
-        if (SkillCooldowns.busyMs() > 0) {
+        if (SkillCooldowns.busyMs() > 0 && !skill.ignoresBusy()) {
             return "busy";
         }
         if (SkillCooldowns.cooldownMs(skill) > 0) {

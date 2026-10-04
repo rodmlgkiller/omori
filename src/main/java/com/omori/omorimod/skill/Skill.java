@@ -30,7 +30,9 @@ public enum Skill {
     // Five cuts in three hits over 1.68 s, spread over up to three foes in sight (see SkillEffects).
     HACK_AWAY("hack_away", 10, 30, false, 13, 34),
     // Not learned by level (SHAWN teaches it in OMORI): see SkillUtil#grant. The eye opens 0.56 s in.
-    OBSERVE("observe", Skill.NOT_BY_LEVEL, 0, false, 11, 35);
+    OBSERVE("observe", Skill.NOT_BY_LEVEL, 0, false, 11, 35),
+    // A quick cross cut (400 ms) that strikes on its 2nd frame. "Acts first": see ignoresBusy and SkillEffects.
+    LUCKY_SLICE("lucky_slice", 12, 15, false, 2, 8);
 
     /** Learned some other way than by level (see SkillUtil#grant). */
     public static final int NOT_BY_LEVEL = -1;
@@ -71,6 +73,14 @@ public enum Skill {
     /** How long, once the skill is over, before it can be used again: 3 s, or 40 s for OBSERVE. */
     public int cooldownTicks() {
         return this == OBSERVE ? 40 * 20 : COOLDOWN_TICKS;
+    }
+
+    /**
+     * LUCKY SLICE "acts first": it can be cast while another skill is still in use (without cutting that one's
+     * time short).
+     */
+    public boolean ignoresBusy() {
+        return this == LUCKY_SLICE;
     }
 
     public int durationTicks() {

@@ -136,5 +136,7 @@
   "command.omori.skill.grant": "Gave the skill %s to %s player(s).",
   "command.omori.skill.revoke": "Took the skill %s from %s player(s).",
   "command.omori.skill.list": "%s knows: %s",
-  "command.omori.skill.error.unknown": "Unknown skill '%s'."
+  "command.omori.skill.error.unknown": "Unknown skill '%s'.",
+  "skill.omori.lucky_slice": "LUCKY SLICE",
+  "skill.omori.lucky_slice.description": "Acts first, interrupts and throws back. Stronger when HAPPY."
 }

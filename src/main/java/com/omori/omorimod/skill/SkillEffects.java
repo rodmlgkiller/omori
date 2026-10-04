@@ -6,6 +6,7 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -36,6 +37,8 @@ public final class SkillEffects {
     private static final int HACK_AWAY_HITS = 3;
     private static final int[] HACK_AWAY_HIT_START_TICKS = {0, 13, 27};
     private static final int[][] HACK_AWAY_CUT_LANDS_TICKS = {{3, 9}, {3, 9}, {2}};
+    /** LUCKY SLICE throws the foe back this hard (a normal hit is 0.4; knockback resistance still applies). */
+    private static final double LUCKY_SLICE_KNOCKBACK = 1.8;
 
     private static final class Pending {
         final Runnable action;
@@ -106,6 +109,7 @@ public final class SkillEffects {
             case MOCK -> mock(caster, target);
             case HACK_AWAY -> hackAwayHit(caster, target, 1);
             // No potion particles: omori players see the eye instead (ObservedMarkers).
+            case LUCKY_SLICE -> luckySlice(caster, target);
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
         }
@@ -209,5 +213,23 @@ public final class SkillEffects {
         boolean angry = EmotionUtil.get(caster).family() == Emotion.ANGRY;
         float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (angry ? 2.25F : 2) * share;
         target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+    }
+
+    /**
+     * LUCKY SLICE: (ATTACK + LUCK) x 1.5 against DEFENSE (armor), x 2 when OMORI is HAPPY (or ECSTATIC, MANIC). "Acts
+     * first": the foe is interrupted (see {@link Interruptions}) and thrown back hard.
+     */
+    private static void luckySlice(ServerPlayer caster, LivingEntity target) {
+        boolean happy = EmotionUtil.get(caster).family() == Emotion.HAPPY;
+        // LUCK on the same scale as ATTACK in the attack damage attribute (ATK / 10).
+        double attackPlusLuck = caster.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(caster).luck() / 10;
+        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (attackPlusLuck * (happy ? 2 : 1.5)));
+        if (!stillThere(target)) {
+            return;
+        }
+        Interruptions.interrupt(target);
+        target.knockback(LUCKY_SLICE_KNOCKBACK, caster.getX() - target.getX(), caster.getZ() - target.getZ());
+        // Players only move on their client: send them their new motion.
+        target.hurtMarked = true;
     }
 }

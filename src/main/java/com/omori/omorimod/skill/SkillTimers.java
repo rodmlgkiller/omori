@@ -51,10 +51,11 @@ public final class SkillTimers {
     static void started(ServerPlayer player, Skill skill) {
         Timers timers = TIMERS.computeIfAbsent(player.getUUID(), uuid -> new Timers());
         long now = now(player);
-        timers.busyUntil = now + skill.durationTicks();
-        timers.readyAt.put(skill, timers.busyUntil + skill.cooldownTicks());
+        // A skill cutting in (LUCKY SLICE) doesn't shorten the one already in use.
+        timers.busyUntil = Math.max(timers.busyUntil, now + skill.durationTicks());
+        timers.readyAt.put(skill, now + skill.durationTicks() + skill.cooldownTicks());
         PacketDistributor.sendToPlayer(player,
-                new SkillTimersPayload(skill.id(), skill.durationTicks(), skill.durationTicks() + skill.cooldownTicks()));
+                new SkillTimersPayload(skill.id(), (int) (timers.busyUntil - now), skill.durationTicks() + skill.cooldownTicks()));
     }
 
     @SubscribeEvent

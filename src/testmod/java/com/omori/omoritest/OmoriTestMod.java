@@ -698,6 +698,44 @@ public final class OmoriTestMod {
         });
         commands(1, "kill @e[type=husk,distance=..40]", "effect give @s minecraft:instant_health 1 20 true");
 
+        section("lucky");
+        // LUCKY SLICE (level 12, 15 JUICE) "acts first": it cuts in during SAD POEM, interrupts and throws back.
+        // The husk has its AI (so knockback moves it) but can't walk.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 12", "emotion @s neutral", "juice @s set 61",
+                "kill @e[type=husk,distance=..40]", "summon minecraft:husk 1000.5 -60 1003.5 {Rotation:[180f,0f],Tags:[\"lucky\"],"
+                        + "Health:100f,attributes:[{id:\"minecraft:generic.max_health\",base:100},"
+                        + "{id:\"minecraft:generic.movement_speed\",base:0}]}");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "sad_poem")));
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(1, "lucky_slice")));
+        serverCheck(5, "LUCKY SLICE learned at level 12 and equipped", player -> SkillUtil.learned(player).contains(Skill.LUCKY_SLICE)
+                && SkillUtil.get(player).skill(1) == Skill.LUCKY_SLICE);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        // SAD POEM is still playing (2.7 s): LUCKY SLICE cuts in anyway.
+        step(10, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_2));
+        step(2, () -> check("LUCKY SLICE can be chosen while SAD POEM is in use", SkillTargeting.active()));
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(2, () -> screenshot("omoritest_lucky_slice.png"));
+        serverCheck(4, "LUCKY SLICE hit and threw the husk back (and spent 5 + 15 JUICE)", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(16),
+                    husk -> husk.getTags().contains("lucky"));
+            LOGGER.info("[OMORITEST] lucky husk at {} health {}", husks.isEmpty() ? null : husks.get(0).position(),
+                    husks.isEmpty() ? null : husks.get(0).getHealth());
+            return husks.size() == 1 && husks.get(0).getHealth() < 100 && husks.get(0).getZ() > 1005
+                    && JuiceUtil.get(player).current() == 41;
+        });
+        // Interrupted for a second: its hits do nothing, then they do again.
+        recordHealth(1);
+        commands(1, "damage @s 5 minecraft:mob_attack by @e[tag=lucky,limit=1]");
+        serverCheck(2, "interrupted: the husk's hit does nothing", player -> player.getHealth() == recordedHealth);
+        recordHealth(25);
+        commands(1, "damage @s 5 minecraft:mob_attack by @e[tag=lucky,limit=1]");
+        serverCheck(2, "a second later its hits land again", player -> player.getHealth() < recordedHealth);
+        commands(1, "kill @e[type=husk,distance=..40]");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",

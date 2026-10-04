@@ -140,6 +140,10 @@ public final class SkillAnimations {
     private static final Animation OBSERVE = new Animation(OmoriSprites.rl("textures/effect/observe.png"),
             140, 127, new long[]{160, 160, 240, 80, 80, 80, 80, 80, 80, 160, 160, 80, 160}, true, 70, 63, 0.7F, 0.3F);
 
+    /** LUCKY SLICE: a quick cross cut (Lucky_Slice_(Omori).gif), anchored on the middle of the GIF's canvas. */
+    private static final Animation LUCKY_SLICE = new Animation(OmoriSprites.rl("textures/effect/lucky_slice.png"),
+            180, 145, new long[]{80, 80, 80, 160}, true, 95, 82, 0.8F, 0.35F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -184,6 +188,7 @@ public final class SkillAnimations {
             case BREAD_SLICE -> List.of(new Part(part == 1 ? BREAD : SLASH, 0));
             case MOCK -> List.of(new Part(MOCK, 0));
             case OBSERVE -> List.of(new Part(OBSERVE, 0));
+            case LUCKY_SLICE -> List.of(new Part(LUCKY_SLICE, 0));
             // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {
                 case 1 -> HACK_AWAY_CUTS_1;

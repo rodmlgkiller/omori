@@ -11,6 +11,7 @@ import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.network.SlashPayload;
 import com.omori.omorimod.popup.Popups;
 import com.omori.omorimod.skill.OmoriDamageTypes;
+import com.omori.omorimod.skill.Interruptions;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -76,6 +77,11 @@ public final class OmoriCombat {
             event.setCanceled(true);
             Popups.showAround(target, Popup.MISS, 0);
             ModSounds.playAt(target, ModSounds.MISS);
+            return;
+        }
+        // Interrupted by LUCKY SLICE: its attacks come to nothing for a moment.
+        if (source instanceof LivingEntity interrupted && interrupted != target && Interruptions.isInterrupted(interrupted)) {
+            event.setCanceled(true);
             return;
         }
 

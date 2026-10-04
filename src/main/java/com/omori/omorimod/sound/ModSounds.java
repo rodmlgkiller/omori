@@ -80,6 +80,7 @@ public final class ModSounds {
             case MOCK -> SKILL_MOCK;
             case HACK_AWAY -> SKILL_HACK_AWAY;
             case OBSERVE -> SKILL_OBSERVE;
+            case LUCKY_SLICE -> KNIFE_HIT;
         };
     }
 

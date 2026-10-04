@@ -136,5 +136,7 @@
   "command.omori.skill.grant": "Dada la habilidad %s a %s jugador(es).",
   "command.omori.skill.revoke": "Quitada la habilidad %s a %s jugador(es).",
   "command.omori.skill.list": "%s conoce: %s",
-  "command.omori.skill.error.unknown": "Habilidad desconocida: '%s'."
+  "command.omori.skill.error.unknown": "Habilidad desconocida: '%s'.",
+  "skill.omori.lucky_slice": "LUCKY SLICE",
+  "skill.omori.lucky_slice.description": "Actúa primero, interrumpe y empuja. Más fuerte si estás HAPPY."
 }

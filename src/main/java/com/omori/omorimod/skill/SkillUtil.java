@@ -93,7 +93,7 @@ public final class SkillUtil {
             return false;
         }
         LivingEntity target = targets.get(0);
-        String message = SkillTimers.busyTicks(caster) > 0 ? "busy"
+        String message = SkillTimers.busyTicks(caster) > 0 && !skill.ignoresBusy() ? "busy"
                 : SkillTimers.cooldownTicks(caster, skill) > 0 ? "cooldown"
                 : juice.current() < skill.juiceCost() ? "no_juice"
                 : null;
