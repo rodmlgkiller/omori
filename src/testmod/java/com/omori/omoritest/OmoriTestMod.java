@@ -911,12 +911,12 @@ public final class OmoriTestMod {
             return husks.size() == 2 && husks.stream().allMatch(husk -> husk.getHealth() < 100);
         });
         step(47, () -> screenshot("omoritest_final_strike_slash.png"));
-        serverCheck(6, "FINAL STRIKE: 14 cuts in all (about 3.5 x the first 4), 50 JUICE spent", player -> {
+        serverCheck(6, "FINAL STRIKE: 14 cuts in all, the last x 3 (about 4 x the first 4), 50 JUICE spent", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
                     husk -> husk.getTags().contains("final"));
             husks.forEach(husk -> LOGGER.info("[OMORITEST] FINAL STRIKE: husk took {}", 100 - husk.getHealth()));
             float ratio = (100 - huskHealth(player, "final")) / firstCuts[0];
-            return husks.size() == 2 && ratio > 2.5F && ratio < 4.6F && JuiceUtil.get(player).current() == 10;
+            return husks.size() == 2 && ratio > 3.0F && ratio < 5.2F && JuiceUtil.get(player).current() == 10;
         });
         commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral");
         // A skill's damage shakes a non-omori player's camera.

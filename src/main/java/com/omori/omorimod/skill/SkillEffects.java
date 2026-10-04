@@ -44,6 +44,8 @@ public final class SkillEffects {
      * screen on frames 1, 7, 13, 18, 23, 27, 31, 34, 37, 40, 42, 44, 47 and 49 (the big slash), 80 ms each.
      */
     private static final int[] FINAL_STRIKE_HIT_TICKS = {2, 11, 21, 29, 37, 43, 50, 54, 59, 64, 67, 70, 75, 78};
+    /** The big slash deals 3 cuts' worth (the user's choice): the whole skill deals 16/14 of its OMORI damage. */
+    private static final float FINAL_STRIKE_LAST_CUT = 3;
     /** LUCKY SLICE throws the foe back this hard (a normal hit is 0.4; knockback resistance still applies). */
     private static final double LUCKY_SLICE_KNOCKBACK = 1.8;
 
@@ -327,17 +329,19 @@ public final class SkillEffects {
 
     /**
      * FINAL STRIKE: every foe in sight takes ATTACK x 3 against DEFENSE (armor) when OMORI is NEUTRAL, x 4 / 5 / 6 at
-     * the 1st / 2nd / 3rd stage of any EMOTION, split evenly among the animation's cuts: each cut hits when it is drawn,
-     * with OMORI's knife sound (emotion counted on each cut).
+     * the 1st / 2nd / 3rd stage of any EMOTION, split evenly among the animation's 14 cuts: each cut hits when it is
+     * drawn, with OMORI's knife sound (emotion counted on each cut). The last cut, the big slash, hits 3 times as hard.
      */
     private static void finalStrike(ServerPlayer caster, List<LivingEntity> targets) {
         for (LivingEntity target : targets) {
             SkillUtil.showAnimation(caster, target, Skill.FINAL_STRIKE);
         }
-        for (int hitAt : FINAL_STRIKE_HIT_TICKS) {
-            later(hitAt, () -> {
+        for (int cut = 0; cut < FINAL_STRIKE_HIT_TICKS.length; cut++) {
+            // The last cut, the big slash, hits 3 times as hard as the others.
+            float weight = cut == FINAL_STRIKE_HIT_TICKS.length - 1 ? FINAL_STRIKE_LAST_CUT : 1;
+            later(FINAL_STRIKE_HIT_TICKS[cut], () -> {
                 float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier())
-                        / FINAL_STRIKE_HIT_TICKS.length;
+                        / FINAL_STRIKE_HIT_TICKS.length * weight;
                 for (LivingEntity target : targets) {
                     if (stillThere(target)) {
                         target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);

@@ -49,6 +49,7 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   SE_bs_record_scratch (800 ms) on the foe; MOCK = BA_expand at 480 ms (was BA_taunt); STARE = SE_evil4 at 1.04 s;
   stat down = BA_stat_down3 + BA_Stat_Down; LUCKY SLICE = swish + 2 knife hits; FINAL STRIKE = a knife hit per cut.
 - "Greatly reduce" confirmed: TRICK/SHUN/MOCK add the 3rd-tier state directly.
-- FINAL STRIKE: 14 hits, one per cut (frames 1, 7, 13 ... 49), each 1/14 of the total. Armor reduces small hits a bit
+- FINAL STRIKE: 14 hits, one per cut (frames 1, 7, 13 ... 49), each 1/14 of the total; the last (big slash) x 3
+  (user choice), so the skill deals 16/14 of the OMORI formula. Armor reduces small hits a bit
   more than one big hit, so against armor the total is somewhat lower than before.
 - Camera shake: non-omori players hurt by any skill get a short left-right camera swing (2.5 degrees, 0.32 s).
