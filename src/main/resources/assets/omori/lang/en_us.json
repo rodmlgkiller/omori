@@ -148,5 +148,8 @@
   "subtitles.omori.skill.trick": "OMORI plays a trick",
   "skill.omori.painful_truth": "PAINFUL TRUTH",
   "skill.omori.painful_truth.description": "Deals damage to a foe. OMORI and the foe become SAD.",
-  "subtitles.omori.skill.painful_truth": "OMORI tells a painful truth"
+  "subtitles.omori.skill.painful_truth": "OMORI tells a painful truth",
+  "skill.omori.shun": "SHUN",
+  "skill.omori.shun.description": "Deals damage. If the foe is SAD, greatly reduce its DEFENSE.",
+  "subtitles.omori.skill.shun": "OMORI shuns"
 }

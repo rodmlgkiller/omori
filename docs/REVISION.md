@@ -21,3 +21,8 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - ATTACK x 2; then OMORI and the foe become SAD. Anyone already DEPRESSED/MISERABLE keeps that (not lowered to SAD).
 - Sound: the pack has no sound named after it; I used BA_pierce_heart (guess, please check in game).
 - Animation Painful_Truth_(Omori).gif on the foe; the hit lands when the paper bursts (720 ms).
+
+## SHUN (level 20, 20 JUICE)
+- ATTACK x 3; a SAD/DEPRESSED/MISERABLE foe gets DEFENSE DOWN -30%. Sound BA_shun.
+- The hands hold for 1.68 s in the GIF; I made the hit land when the hold ends (2.08 s). If it should hit as soon as
+  the 9 hands are there (0.4 s), change SHUN's effectDelayTicks in Skill.java from 42 to 8.

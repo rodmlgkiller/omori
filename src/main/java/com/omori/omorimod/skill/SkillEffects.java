@@ -113,6 +113,7 @@ public final class SkillEffects {
             case LUCKY_SLICE -> luckySlice(caster, target);
             case TRICK -> trick(caster, target);
             case PAINFUL_TRUTH -> painfulTruth(caster, target);
+            case SHUN -> shun(caster, target);
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
         }
@@ -260,6 +261,18 @@ public final class SkillEffects {
                     && EmotionUtil.canFeel(saddened, Emotion.SAD)) {
                 EmotionUtil.setAndSync(saddened, Emotion.SAD);
             }
+        }
+    }
+
+    /**
+     * SHUN: ATTACK x 3 against DEFENSE (armor). A SAD (or DEPRESSED, MISERABLE) foe also has its DEFENSE greatly
+     * reduced (DEFENSE DOWN straight to -30%, see StatDowns).
+     */
+    private static void shun(ServerPlayer caster, LivingEntity target) {
+        float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3;
+        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        if (stillThere(target) && EmotionUtil.get(target).family() == Emotion.SAD) {
+            StatDowns.lower(target, ModEffects.DEFENSE_DOWN, StatDowns.GREATLY, caster);
         }
     }
 }
