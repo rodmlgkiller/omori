@@ -11,12 +11,14 @@ import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.client.FearEffects;
 import com.omori.omorimod.client.HangmanScreen;
 import com.omori.omorimod.client.KeyPickupScreen;
+import com.omori.omorimod.client.OmoriMessageBox;
 import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
@@ -1330,7 +1332,7 @@ public final class OmoriTestMod {
 
         section("whitespace");
         // WHITE SPACE: /whitespace, OMORI's intro for omori players, the white room; nothing breaks, is placed or spawns.
-        BlockPos laptop = WhiteSpace.ROOM.get(WhiteSpaceObject.LAPTOP);
+        BlockPos laptop = WhiteSpace.ROOM.get(WhiteSpaceObject.LAPTOP).pos();
         commands(1, "class @s omori", "gamemode survival", "weather clear", "tp @s 1000 -60 1000 0 0");
         commands(5, "whitespace @s");
         serverCheck(20, "in WHITE SPACE where OMORI wakes up, the room built, the way back kept", player ->
@@ -1349,6 +1351,21 @@ public final class OmoriTestMod {
         commands(1, "tp @s 0.5 1 4.5 180 12");
         step(20, () -> mc.gui.getChat().clearMessages(false));
         step(2, () -> screenshot("omoritest_whitespace_room.png"));
+        // The things face OMORI's spot (they don't turn with the camera) and have some thickness: seen from the side.
+        serverCheck(1, "the LAPTOP faces south, MEWO north", player -> player.level().getBlockState(laptop)
+                .getValue(WhiteSpaceObjectBlock.FACING) == Direction.SOUTH
+                && player.level().getBlockState(WhiteSpace.ROOM.get(WhiteSpaceObject.MEWO).pos()).getValue(WhiteSpaceObjectBlock.FACING) == Direction.NORTH);
+        commands(1, "tp @s 2.5 1 -2.5 60 15");
+        step(10, () -> screenshot("omoritest_whitespace_room_side.png"));
+        commands(1, "tp @s -2.5 1 -1.5 200 10");
+        step(10, () -> screenshot("omoritest_whitespace_door.png"));
+        // Talking to MEWO: OMORI's message box, MEWO's name above it, the line typed out.
+        commands(1, "tp @s -1.5 1 0 0 27");
+        step(10, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        step(12, () -> check("MEWO's line in the message box", OmoriMessageBox.currentText() != null));
+        step(0, () -> screenshot("omoritest_whitespace_mewo_typing.png"));
+        step(40, () -> screenshot("omoritest_whitespace_mewo.png"));
+        step(200, () -> check("the box closes by itself", OmoriMessageBox.currentText() == null));
         // No weather.
         commands(1, "weather thunder");
         step(40, () -> check("no rain in WHITE SPACE", mc.level.getRainLevel(1) == 0 && mc.level.getThunderLevel(1) == 0));

@@ -1,5 +1,6 @@
 package com.omori.omorimod.pocket;
 
+import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.charm.Charm;
@@ -56,7 +57,7 @@ public final class PocketUtil {
      */
     public static boolean eat(ServerPlayer player, PocketItem snack) {
         if (onSnackCooldown(player)) {
-            player.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.cooldown"), true);
+            OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.cooldown"));
             return false;
         }
         ModSounds.playAt(player, ModSounds.ITEM_MUNCH);
@@ -111,7 +112,7 @@ public final class PocketUtil {
             player.drop(stack, false);
         }
         ModSounds.playAt(player, ModSounds.ITEM_GET);
-        player.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.got", item.displayName()), true);
+        OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.got", item.displayName()));
     }
 
     public static void sync(ServerPlayer player) {

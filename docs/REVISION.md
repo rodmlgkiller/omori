@@ -179,3 +179,18 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   moment the intro reaches WHITE SPACE.
 - [user: other ways later] /whitespace [targets] takes players there (remembering where they were);
   /whitespace <targets> leave takes them back (or to the world spawn).
+- (later) WHITE SPACE's things no longer turn to the camera: each is its picture cut out with a little thickness
+  (2 sheet pixels; the door an eighth of a block), both faces and every pixel edge drawn like Minecraft's items,
+  facing the way it was placed (the room's all face OMORI's spot). The WHITE DOOR is now the picture OMORI shows
+  when it is used (ws_door), 2 blocks high and 0.65 wide.
+- AMB_SLIDE has RPG Maker loop tags (loops 2.27 s after a 0.43 s start); Minecraft only loops whole files, so the
+  mod's amb_slide.ogg is that loop already played out 9 times (20.8 s, longer than the intro needs).
+
+## OMORI message box
+- The mod's pop-up lines (were Minecraft's action bar) now come in OMORI's message window: 608 x 112 at the bottom
+  (above the hotbar and bars), black with a white border, opening and closing from its middle, typed one letter a
+  frame, OMORI's font at its size 28, with the name box (text color 4, yellow) when someone speaks (MEWO). There is no
+  key to go on: a line stays 1.5 s + 30 ms a letter once typed, then the box closes or shows the next one (up to 4
+  waiting). Used for: POCKET (stored, got, can't eat yet), CLAMS earned, skill refusals, "can't get any happier",
+  WHITE SPACE's things, and the KEYS left / HANGMAN MENU lines (HANGMAN MENU in yellow, as OMORI's \c[4]).
+  Chat messages from commands, class changes and level ups stay in the chat.

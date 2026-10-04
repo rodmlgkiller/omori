@@ -9,17 +9,33 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** The invisible top half of the WHITE DOOR (drawn whole by the bottom half): solid, and clicking it is clicking the door. */
+/**
+ * The invisible top half of the WHITE DOOR (drawn whole by the bottom half), facing the same way: solid, and clicking
+ * it is clicking the door.
+ */
 public class WhiteDoorTopBlock extends Block {
 
     public WhiteDoorTopBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(WhiteSpaceObjectBlock.FACING, Direction.SOUTH));
+    }
+
+    public static BlockState facing(Direction facing) {
+        return WhiteSpaceBlocks.WHITE_DOOR_TOP.get().defaultBlockState().setValue(WhiteSpaceObjectBlock.FACING, facing);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(WhiteSpaceObjectBlock.FACING);
     }
 
     @Override
@@ -29,7 +45,17 @@ public class WhiteDoorTopBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return WhiteSpaceObject.WHITE_DOOR.shape();
+        return WhiteSpaceObject.WHITE_DOOR.shape(state.getValue(WhiteSpaceObjectBlock.FACING));
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(WhiteSpaceObjectBlock.FACING, rotation.rotate(state.getValue(WhiteSpaceObjectBlock.FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(WhiteSpaceObjectBlock.FACING)));
     }
 
     @Override

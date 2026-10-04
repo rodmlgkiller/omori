@@ -1,5 +1,6 @@
 package com.omori.omorimod.toy;
 
+import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
@@ -88,8 +89,8 @@ public final class ToyEffects {
         Emotion current = EmotionUtil.get(target);
         Emotion next = current.family() != family ? family : nextStage(current);
         if (next == null || !EmotionUtil.canFeel(target, next)) {
-            user.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".toy.max."
-                    + family.id(), target.getDisplayName()), true);
+            OmoriMessages.show(user, Component.translatable("message." + OmoriMod.MOD_ID + ".toy.max."
+                    + family.id(), target.getDisplayName()));
             return;
         }
         EmotionUtil.setAndSync(target, next);

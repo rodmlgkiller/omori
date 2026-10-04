@@ -1,5 +1,6 @@
 package com.omori.omorimod.skill;
 
+import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
@@ -170,8 +171,8 @@ public final class SkillEffects {
                 : current == Emotion.DEPRESSED ? Emotion.MISERABLE
                 : null;
         if (next == null || !EmotionUtil.canFeel(target, next)) {
-            caster.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".skill.sad_poem.max",
-                    target.getDisplayName()), true);
+            OmoriMessages.show(caster, Component.translatable("message." + OmoriMod.MOD_ID + ".skill.sad_poem.max",
+                    target.getDisplayName()));
             return;
         }
         EmotionUtil.setAndSync(target, next);

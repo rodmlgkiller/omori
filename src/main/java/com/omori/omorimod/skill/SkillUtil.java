@@ -1,5 +1,6 @@
 package com.omori.omorimod.skill;
 
+import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriBattle;
@@ -99,7 +100,7 @@ public final class SkillUtil {
                 : juice.current() < OmoriBattle.skillCost(caster, skill) ? "no_juice"
                 : null;
         if (message != null) {
-            caster.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".skill." + message), true);
+            OmoriMessages.show(caster, Component.translatable("message." + OmoriMod.MOD_ID + ".skill." + message));
             return false;
         }
         JuiceUtil.setAndSync(caster, juice.withCurrent(juice.current() - OmoriBattle.skillCost(caster, skill)));

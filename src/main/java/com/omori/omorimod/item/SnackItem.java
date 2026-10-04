@@ -1,5 +1,6 @@
 package com.omori.omorimod.item;
 
+import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.pocket.PocketItem;
@@ -43,8 +44,8 @@ public class SnackItem extends Item {
             if (player.isShiftKeyDown()) {
                 PocketUtil.add(serverPlayer, item, 1);
                 ModSounds.playAt(serverPlayer, ModSounds.MENU_SELECT);
-                serverPlayer.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.stored",
-                        item.displayName()), true);
+                OmoriMessages.show(serverPlayer, Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.stored",
+                        item.displayName()));
             } else if (!PocketUtil.eat(serverPlayer, item)) {
                 return InteractionResultHolder.fail(stack);
             }

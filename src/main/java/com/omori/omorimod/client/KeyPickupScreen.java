@@ -17,7 +17,8 @@ import net.minecraft.util.Mth;
 /**
  * OMORI's KEY pickup (CommonEvent 37), at its 60 frames per second: sys_blackletter1 and the screen goes black; in BLACK
  * SPACE the KEY shows up out of the dark, sys_blackletter2, 3 s later everything goes black again and the world comes
- * back. Then "N KEYS left..." (right KEYS only) and, for the first KEY, "You now have access to the HANGMAN MENU.".
+ * back. Then, in OMORI's message box, "N KEYS left..." (right KEYS only) and, for the first KEY, "You now have
+ * access to the HANGMAN MENU.".
  * The player can't move meanwhile (a screen that Esc doesn't close).
  */
 public class KeyPickupScreen extends Screen {
@@ -90,11 +91,12 @@ public class KeyPickupScreen extends Screen {
         if (pickup.correctLeft() >= 0) {
             Component left = pickup.correctLeft() == 1 ? Component.translatable(KEY + "left_one")
                     : Component.translatable(KEY + "left", pickup.correctLeft());
-            mc.player.displayClientMessage(left, false);
+            OmoriMessageBox.show(left);
         }
         if (pickup.first()) {
-            Component menu = Component.translatable(KEY + "access.menu").withStyle(ChatFormatting.AQUA);
-            mc.player.displayClientMessage(Component.translatable(KEY + "access", menu), false);
+            // OMORI's \c[4]HANGMAN MENU\c[0].
+            Component menu = Component.translatable(KEY + "access.menu").withColor(OmoriMessageBox.YELLOW);
+            OmoriMessageBox.show(Component.translatable(KEY + "access", menu));
         }
     }
 

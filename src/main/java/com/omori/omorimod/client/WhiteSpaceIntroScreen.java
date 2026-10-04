@@ -157,12 +157,16 @@ public class WhiteSpaceIntroScreen extends Screen {
         graphics.pose().popPose();
     }
 
-    /** AMB_SLIDE, looping at 90% under the slides, fading out over 3 s once they are gone. */
+    /**
+     * AMB_SLIDE at 90% under the slides, fading out over 3 s once they are gone. OMORI loops only part of it (the
+     * file's LOOPSTART / LOOPLENGTH tags), which Minecraft can't: amb_slide.ogg is that already played out, long
+     * enough for the whole intro.
+     */
     private class Ambience extends AbstractTickableSoundInstance {
 
         Ambience() {
             super(ModSounds.WHITE_SPACE_SLIDE_AMBIENCE.value(), SoundSource.MASTER, SoundInstance.createUnseededRandom());
-            looping = true;
+            looping = false;
             relative = true;
             attenuation = Attenuation.NONE;
             volume = 0.9F;

@@ -5,6 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.WhiteSpaceIntroPayload;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -12,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -36,15 +38,22 @@ public final class WhiteSpace {
     public static final Vec3 SPAWN = new Vec3(0.5, 1, 0.5);
     public static final float SPAWN_YAW = 0;
 
-    /** OMORI's room, relative to where OMORI wakes up: map 87's events, x right and y down as x east and z south. */
-    public static final Map<WhiteSpaceObject, BlockPos> ROOM = Map.of(
-            WhiteSpaceObject.LAPTOP, new BlockPos(-1, 1, -1),
-            WhiteSpaceObject.SKETCHBOOK, new BlockPos(1, 1, -1),
-            WhiteSpaceObject.TISSUE_BOX, new BlockPos(1, 1, 1),
-            WhiteSpaceObject.MEWO, new BlockPos(-2, 1, 2),
-            WhiteSpaceObject.WHITE_DOOR, new BlockPos(-2, 1, -4),
+    /** Where a thing of the room goes, and which way it faces. */
+    public record Placement(BlockPos pos, Direction facing) {
+    }
+
+    /**
+     * OMORI's room, relative to where OMORI wakes up: map 87's events, x right and y down as x east and z south. All
+     * of it faces OMORI's spot, as everything in OMORI faces the camera.
+     */
+    public static final Map<WhiteSpaceObject, Placement> ROOM = Map.of(
+            WhiteSpaceObject.LAPTOP, new Placement(new BlockPos(-1, 1, -1), Direction.SOUTH),
+            WhiteSpaceObject.SKETCHBOOK, new Placement(new BlockPos(1, 1, -1), Direction.SOUTH),
+            WhiteSpaceObject.TISSUE_BOX, new Placement(new BlockPos(1, 1, 1), Direction.NORTH),
+            WhiteSpaceObject.MEWO, new Placement(new BlockPos(-2, 1, 2), Direction.NORTH),
+            WhiteSpaceObject.WHITE_DOOR, new Placement(new BlockPos(-2, 1, -4), Direction.SOUTH),
             // It hangs from the ceiling, "wherever it is", drawn a tile lower than its event (28, 23).
-            WhiteSpaceObject.LIGHTBULB, new BlockPos(0, 3, -3));
+            WhiteSpaceObject.LIGHTBULB, new Placement(new BlockPos(0, 3, -3), Direction.SOUTH));
 
     private WhiteSpace() {
     }
@@ -55,13 +64,15 @@ public final class WhiteSpace {
 
     /** Puts OMORI's room back together where anything of it is missing. */
     public static void ensureRoom(ServerLevel level) {
-        ROOM.forEach((object, pos) -> {
-            Block block = WhiteSpaceBlocks.object(object);
-            if (!level.getBlockState(pos).is(block)) {
-                level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+        ROOM.forEach((object, placement) -> {
+            BlockPos pos = placement.pos();
+            BlockState state = WhiteSpaceBlocks.object(object).defaultBlockState().setValue(WhiteSpaceObjectBlock.FACING, placement.facing());
+            if (object == WhiteSpaceObject.WHITE_DOOR && !level.getBlockState(pos.above()).equals(WhiteDoorTopBlock.facing(placement.facing()))) {
+                // The top first: a door without it would remove itself.
+                level.setBlock(pos.above(), WhiteDoorTopBlock.facing(placement.facing()), Block.UPDATE_CLIENTS);
             }
-            if (object == WhiteSpaceObject.WHITE_DOOR && !level.getBlockState(pos.above()).is(WhiteSpaceBlocks.WHITE_DOOR_TOP.get())) {
-                level.setBlock(pos.above(), WhiteSpaceBlocks.WHITE_DOOR_TOP.get().defaultBlockState(), Block.UPDATE_ALL);
+            if (!level.getBlockState(pos).equals(state)) {
+                level.setBlock(pos, state, Block.UPDATE_ALL);
             }
         });
     }

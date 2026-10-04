@@ -1,55 +1,70 @@
 package com.omori.omorimod.whitespace;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The things in OMORI's WHITE SPACE (OmoriSource map 87), each a block drawn as its OMORI sprite (32 px = 1 block,
- * turned towards the camera): where it is in the sprite sheet, how it animates and how big it is in the world.
+ * The things in OMORI's WHITE SPACE (OmoriSource map 87), each a block drawn as its OMORI picture: a flat cut-out
+ * with a little thickness (both faces drawn, like Minecraft's items), standing on the block's floor and facing the
+ * way it was placed. Where the picture is in its sheet, how it animates and how big it is in the world.
  */
 public enum WhiteSpaceObject {
     /** DW_OBJECTS_WSNB character 0, facing down; its screen flickers (step animation, move speed 4: 250 ms). */
-    LAPTOP("laptop", Sheet.OBJECTS, 0, 0, 0, 250, Block.box(2, 0, 2, 14, 12, 14), true),
+    LAPTOP("laptop", Sheet.OBJECTS, 0, 0, 0, 250, 2, 0, 6, 14, 12, 10, true),
     /** Character 2 facing left (as MEWO sits in WHITE SPACE), step animation at move speed 3: 300 ms. */
-    MEWO("mewo", Sheet.OBJECTS, 2, 1, 1, 300, Block.box(2, 0, 2, 14, 12, 14), true),
-    SKETCHBOOK("sketchbook", Sheet.OBJECTS, 5, 0, 1, 0, Block.box(3, 0, 3, 13, 10, 13), true),
-    TISSUE_BOX("tissue_box", Sheet.OBJECTS, 5, 0, 0, 0, Block.box(3, 0, 3, 13, 10, 13), true),
+    MEWO("mewo", Sheet.OBJECTS, 2, 1, 1, 300, 1, 0, 6, 15, 12, 10, true),
+    SKETCHBOOK("sketchbook", Sheet.OBJECTS, 5, 0, 1, 0, 3, 0, 6, 13, 13, 10, true),
+    TISSUE_BOX("tissue_box", Sheet.OBJECTS, 5, 0, 0, 0, 2, 0, 6, 14, 12, 10, true),
     /** Character 7, hanging from its string; it glows (step animation, move speed 1: 400 ms). */
-    LIGHTBULB("lightbulb", Sheet.OBJECTS, 7, 0, 1, 400, Block.box(5, 0, 5, 11, 12, 11), false),
-    /** !OBJ_DW_DOORS character 0: the closed white door, two blocks high (see WhiteDoorTopBlock). */
-    WHITE_DOOR("white_door", Sheet.DOORS, 0, 0, 0, 0, Block.box(0, 0, 7, 16, 16, 9), true);
+    LIGHTBULB("lightbulb", Sheet.OBJECTS, 7, 0, 1, 400, 5, 0, 6, 11, 12, 10, false),
+    /**
+     * The white door OMORI shows when it is used (picture ws_door), two blocks high: the WHITE DOOR's top half is
+     * WhiteDoorTopBlock.
+     */
+    WHITE_DOOR("white_door", Sheet.DOOR, 0, 0, 0, 0, 2.8, 0, 7, 13.2, 16, 9, true);
 
-    /** An RPG Maker character sheet: 4 x 2 characters of 3 frames x 4 directions. */
+    /** Where the pictures come from, and how many of their pixels make a block. */
     public enum Sheet {
-        OBJECTS("textures/whitespace/dw_objects_wsnb.png", 384, 256, 32, 32),
-        DOORS("textures/whitespace/doors.png", 384, 512, 32, 64);
+        /** An RPG Maker character sheet: 4 x 2 characters of 3 frames x 4 directions, 32 px a tile (a block); 2 px thick. */
+        OBJECTS("textures/whitespace/dw_objects_wsnb.png", 384, 256, 32, 32, 32, 2),
+        /** ws_door, cut out of its picture: 89 x 274, two blocks high, as thick as a door (an eighth of a block). */
+        DOOR("textures/whitespace/white_door.png", 89, 274, 89, 274, 137, 17);
 
         public final String texture;
         public final int width, height, frameWidth, frameHeight;
+        public final float pixelsPerBlock;
+        /** How thick it is, in its own pixels. */
+        public final float depthPixels;
 
-        Sheet(String texture, int width, int height, int frameWidth, int frameHeight) {
+        Sheet(String texture, int width, int height, int frameWidth, int frameHeight, float pixelsPerBlock, float depthPixels) {
             this.texture = texture;
             this.width = width;
             this.height = height;
             this.frameWidth = frameWidth;
             this.frameHeight = frameHeight;
+            this.pixelsPerBlock = pixelsPerBlock;
+            this.depthPixels = depthPixels;
         }
     }
 
     private final String id;
     private final Sheet sheet;
     private final int character, row, pattern, frameMillis;
-    private final VoxelShape shape;
+    /** Its shape facing north or south, and turned for east or west. */
+    private final VoxelShape shapeNorthSouth, shapeEastWest;
     private final boolean solid;
 
-    WhiteSpaceObject(String id, Sheet sheet, int character, int row, int pattern, int frameMillis, VoxelShape shape, boolean solid) {
+    WhiteSpaceObject(String id, Sheet sheet, int character, int row, int pattern, int frameMillis,
+                     double x0, double y0, double z0, double x1, double y1, double z1, boolean solid) {
         this.id = id;
         this.sheet = sheet;
         this.character = character;
         this.row = row;
         this.pattern = pattern;
         this.frameMillis = frameMillis;
-        this.shape = shape;
+        this.shapeNorthSouth = Block.box(x0, y0, z0, x1, y1, z1);
+        this.shapeEastWest = Block.box(z0, y0, x0, z1, y1, x1);
         this.solid = solid;
     }
 
@@ -61,8 +76,8 @@ public enum WhiteSpaceObject {
         return sheet;
     }
 
-    public VoxelShape shape() {
-        return shape;
+    public VoxelShape shape(Direction facing) {
+        return facing.getAxis() == Direction.Axis.X ? shapeEastWest : shapeNorthSouth;
     }
 
     /** Whether it can be walked through (the LIGHTBULB hangs in the air). */

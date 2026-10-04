@@ -1,5 +1,6 @@
 package com.omori.omorimod.clams;
 
+import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.charm.Charm;
@@ -60,7 +61,7 @@ public final class ClamsUtil {
         Charm charm = CharmUtil.worn(player);
         int earned = worth(foe) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
         add(player, earned);
-        player.displayClientMessage(Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned", earned), true);
+        OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned", earned));
     }
 
     @SubscribeEvent
