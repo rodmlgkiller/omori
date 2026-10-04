@@ -26,3 +26,8 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - ATTACK x 3; a SAD/DEPRESSED/MISERABLE foe gets DEFENSE DOWN -30%. Sound BA_shun.
 - The hands hold for 1.68 s in the GIF; I made the hit land when the hold ends (2.08 s). If it should hit as soon as
   the 9 hands are there (0.4 s), change SHUN's effectDelayTicks in Skill.java from 42 to 8.
+
+## STARE (level 25, 45 JUICE)
+- No damage; ATTACK, DEFENSE and SPEED of the foe go down one tier each (-10% more, up to -30%).
+- Sound: BA_mesmerize (guess; the pack has nothing named STARE) + the stat-down sound once.
+- Stat-down effects show vanilla potion particles on the foe (MOCKED does too); tell me if you want them hidden.

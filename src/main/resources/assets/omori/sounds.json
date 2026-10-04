@@ -22,6 +22,7 @@
   "skill.trick": {"subtitle": "subtitles.omori.skill.trick", "sounds": ["omori:skill/trick"]},
   "skill.painful_truth": {"subtitle": "subtitles.omori.skill.painful_truth", "sounds": ["omori:skill/painful_truth"]},
   "skill.shun": {"subtitle": "subtitles.omori.skill.shun", "sounds": ["omori:skill/shun"]},
+  "skill.stare": {"subtitle": "subtitles.omori.skill.stare", "sounds": ["omori:skill/stare"]},
   "battle.stat_down": {"subtitle": "subtitles.omori.battle.stat_down", "sounds": ["omori:battle/stat_down"]},
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
   "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},

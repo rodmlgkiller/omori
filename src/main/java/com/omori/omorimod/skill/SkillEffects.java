@@ -114,6 +114,7 @@ public final class SkillEffects {
             case TRICK -> trick(caster, target);
             case PAINFUL_TRUTH -> painfulTruth(caster, target);
             case SHUN -> shun(caster, target);
+            case STARE -> stare(caster, target);
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
         }
@@ -274,5 +275,12 @@ public final class SkillEffects {
         if (stillThere(target) && EmotionUtil.get(target).family() == Emotion.SAD) {
             StatDowns.lower(target, ModEffects.DEFENSE_DOWN, StatDowns.GREATLY, caster);
         }
+    }
+
+    /** STARE: no damage; ATTACK, DEFENSE and SPEED of the foe all go down one tier (see StatDowns). */
+    private static void stare(ServerPlayer caster, LivingEntity target) {
+        StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, caster);
+        StatDowns.lower(target, ModEffects.DEFENSE_DOWN, 1, caster, false);
+        StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, caster, false);
     }
 }

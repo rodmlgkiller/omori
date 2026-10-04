@@ -40,11 +40,18 @@ public final class StatDowns {
      * already as low as it gets.
      */
     public static boolean lower(LivingEntity target, Holder<MobEffect> effect, int tiers, @Nullable Entity source) {
+        return lower(target, effect, tiers, source, true);
+    }
+
+    /** Same, with or without the sound (several stats lowered at once play it once). */
+    public static boolean lower(LivingEntity target, Holder<MobEffect> effect, int tiers, @Nullable Entity source, boolean sound) {
         int current = tier(target, effect);
         int next = Math.min(MAX_TIER, current + tiers);
         // Refreshed even at the lowest tier, so it lasts its full time again.
         target.addEffect(new MobEffectInstance(effect, TICKS, next - 1), source);
-        ModSounds.playAt(target, ModSounds.STAT_DOWN);
+        if (sound) {
+            ModSounds.playAt(target, ModSounds.STAT_DOWN);
+        }
         return next > current;
     }
 }

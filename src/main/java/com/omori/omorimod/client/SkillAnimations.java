@@ -159,6 +159,10 @@ public final class SkillAnimations {
     private static final Animation SHUN = new Animation(OmoriSprites.rl("textures/effect/shun.png"),
             288, 357, new long[]{80, 80, 80, 80, 80, 1680, 80, 80, 160}, true, 144, 178, 0.83F, 0.42F);
 
+    /** STARE: an eye opening wide over the foe (Stare_(Omori).gif). */
+    private static final Animation STARE = new Animation(OmoriSprites.rl("textures/effect/stare.png"),
+            138, 60, new long[]{960, 80, 1360}, true, 69, 30, 0.7F, 0.3F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -207,6 +211,7 @@ public final class SkillAnimations {
             case TRICK -> List.of(new Part(TRICK, 0));
             case PAINFUL_TRUTH -> List.of(new Part(PAINFUL_TRUTH, 0));
             case SHUN -> List.of(new Part(SHUN, 0));
+            case STARE -> List.of(new Part(STARE, 0));
             // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {
                 case 1 -> HACK_AWAY_CUTS_1;

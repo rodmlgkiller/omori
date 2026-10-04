@@ -38,7 +38,9 @@ public enum Skill {
     // A sheet of paper is written on, torn and bursts (1.12 s); it hits as it bursts, at 720 ms.
     PAINFUL_TRUTH("painful_truth", 19, 10, false, 14, 23),
     // Nine red hands close in around the foe and hold it (2.4 s); it hits when the hold ends, at 2.08 s.
-    SHUN("shun", 20, 20, false, 42, 48);
+    SHUN("shun", 20, 20, false, 42, 48),
+    // An eye opens over the foe (2.4 s); the stats go down when it is wide open, at 1.04 s.
+    STARE("stare", 25, 45, false, 21, 48);
 
     /** Learned some other way than by level (see SkillUtil#grant). */
     public static final int NOT_BY_LEVEL = -1;

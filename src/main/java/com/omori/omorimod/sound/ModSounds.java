@@ -43,6 +43,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_TRICK = register("skill.trick");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_PAINFUL_TRUTH = register("skill.painful_truth");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_SHUN = register("skill.shun");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_STARE = register("skill.stare");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAT_DOWN = register("battle.stat_down");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
@@ -88,6 +89,7 @@ public final class ModSounds {
             case TRICK -> SKILL_TRICK;
             case PAINFUL_TRUTH -> SKILL_PAINFUL_TRUTH;
             case SHUN -> SKILL_SHUN;
+            case STARE -> SKILL_STARE;
         };
     }
 

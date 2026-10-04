@@ -151,5 +151,8 @@
   "subtitles.omori.skill.painful_truth": "OMORI tells a painful truth",
   "skill.omori.shun": "SHUN",
   "skill.omori.shun.description": "Deals damage. If the foe is SAD, greatly reduce its DEFENSE.",
-  "subtitles.omori.skill.shun": "OMORI shuns"
+  "subtitles.omori.skill.shun": "OMORI shuns",
+  "skill.omori.stare": "STARE",
+  "skill.omori.stare.description": "Reduces all of a foe's STATS.",
+  "subtitles.omori.skill.stare": "OMORI stares"
 }

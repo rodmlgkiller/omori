@@ -824,6 +824,34 @@ public final class OmoriTestMod {
         });
         commands(1, "kill @e[type=husk,distance=..40]");
 
+        section("stare");
+        // STARE (level 25, 45 JUICE): no damage; ATTACK, DEFENSE and SPEED down one tier each. Its ATTACK DOWN was
+        // already tier 1: tier 2 now.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 25", "emotion @s neutral", "juice @s set 50",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"stared\"]," + husk100 + "}",
+                "effect give @e[tag=stared] omori:attack_down 60 0");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "stare")));
+        serverCheck(5, "STARE learned at level 25 and equipped", player ->
+                SkillUtil.learned(player).contains(Skill.STARE) && SkillUtil.get(player).skill(0) == Skill.STARE);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(25, () -> screenshot("omoritest_stare.png"));
+        serverCheck(5, "STARE: no damage, ATTACK 2 / DEFENSE 1 / SPEED 1 tiers down, 45 JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("stared"));
+            if (husks.size() != 1) {
+                return false;
+            }
+            Husk husk = husks.get(0);
+            return husk.getHealth() == 100 && StatDowns.tier(husk, ModEffects.ATTACK_DOWN) == 2
+                    && StatDowns.tier(husk, ModEffects.DEFENSE_DOWN) == 1 && StatDowns.tier(husk, ModEffects.SPEED_DOWN) == 1
+                    && JuiceUtil.get(player).current() == 5;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
