@@ -20,6 +20,7 @@
   "skill.hack_away": {"subtitle": "subtitles.omori.skill.hack_away", "sounds": ["omori:skill/hack_away"]},
   "skill.observe": {"subtitle": "subtitles.omori.skill.observe", "sounds": ["omori:skill/observe"]},
   "skill.trick": {"subtitle": "subtitles.omori.skill.trick", "sounds": ["omori:skill/trick"]},
+  "skill.painful_truth": {"subtitle": "subtitles.omori.skill.painful_truth", "sounds": ["omori:skill/painful_truth"]},
   "battle.stat_down": {"subtitle": "subtitles.omori.battle.stat_down", "sounds": ["omori:battle/stat_down"]},
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
   "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},

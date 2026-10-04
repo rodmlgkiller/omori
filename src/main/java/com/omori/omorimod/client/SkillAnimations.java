@@ -151,6 +151,10 @@ public final class SkillAnimations {
     private static final Animation TRICK = new Animation(OmoriSprites.rl("textures/effect/trick.png"),
             417, 326, repeat(80, 29), true, 219, 96, 2.4F, 1.2F);
 
+    /** PAINFUL TRUTH: a sheet of paper written on, torn up and bursting (Painful_Truth_(Omori).gif) over the foe. */
+    private static final Animation PAINFUL_TRUTH = new Animation(OmoriSprites.rl("textures/effect/painful_truth.png"),
+            166, 141, with(repeat(80, 13), 12, 160), true, 79, 67, 0.75F, 0.3F);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -197,6 +201,7 @@ public final class SkillAnimations {
             case OBSERVE -> List.of(new Part(OBSERVE, 0));
             case LUCKY_SLICE -> List.of(new Part(LUCKY_SLICE, 0));
             case TRICK -> List.of(new Part(TRICK, 0));
+            case PAINFUL_TRUTH -> List.of(new Part(PAINFUL_TRUTH, 0));
             // One frame early: each cut's first frame is a tiny sliver, so the cuts would look late on the sound.
             case HACK_AWAY -> List.of(new Part(switch (part) {
                 case 1 -> HACK_AWAY_CUTS_1;

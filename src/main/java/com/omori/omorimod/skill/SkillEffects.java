@@ -112,6 +112,7 @@ public final class SkillEffects {
             // No potion particles: omori players see the eye instead (ObservedMarkers).
             case LUCKY_SLICE -> luckySlice(caster, target);
             case TRICK -> trick(caster, target);
+            case PAINFUL_TRUTH -> painfulTruth(caster, target);
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
         }
@@ -244,6 +245,21 @@ public final class SkillEffects {
         target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
         if (stillThere(target) && EmotionUtil.get(target).family() == Emotion.HAPPY) {
             StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster);
+        }
+    }
+
+    /**
+     * PAINFUL TRUTH: ATTACK x 2 against DEFENSE (armor); then OMORI and the foe become SAD. Someone already sad
+     * (SAD, DEPRESSED, MISERABLE) stays as sad as it is.
+     */
+    private static void painfulTruth(ServerPlayer caster, LivingEntity target) {
+        float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2;
+        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+        for (LivingEntity saddened : List.of(caster, target)) {
+            if (stillThere(saddened) && EmotionUtil.get(saddened).family() != Emotion.SAD
+                    && EmotionUtil.canFeel(saddened, Emotion.SAD)) {
+                EmotionUtil.setAndSync(saddened, Emotion.SAD);
+            }
         }
     }
 }

@@ -779,6 +779,29 @@ public final class OmoriTestMod {
         });
         commands(1, "kill @e[type=husk,distance=..40]");
 
+        section("painful_truth");
+        // PAINFUL TRUTH (level 19, 10 JUICE): damage, and both OMORI and the foe become SAD.
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 19", "emotion @s neutral", "juice @s set 30",
+                "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"truth\"]," + husk100 + "}");
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "painful_truth")));
+        serverCheck(5, "PAINFUL TRUTH learned at level 19 and equipped", player ->
+                SkillUtil.learned(player).contains(Skill.PAINFUL_TRUTH) && SkillUtil.get(player).skill(0) == Skill.PAINFUL_TRUTH);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(6, () -> screenshot("omoritest_painful_truth_paper.png"));
+        step(8, () -> screenshot("omoritest_painful_truth_burst.png"));
+        serverCheck(8, "PAINFUL TRUTH: husk damaged, husk and OMORI SAD, 10 JUICE spent", player -> {
+            List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                    husk -> husk.getTags().contains("truth"));
+            return husks.size() == 1 && husks.get(0).getHealth() < 100
+                    && EmotionUtil.get(husks.get(0)) == Emotion.SAD && EmotionUtil.get(player) == Emotion.SAD
+                    && JuiceUtil.get(player).current() == 20;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",

@@ -145,5 +145,8 @@
   "subtitles.omori.battle.stat_down": "A stat goes down",
   "skill.omori.trick": "TRICK",
   "skill.omori.trick.description": "Deals damage. If the foe is HAPPY, greatly reduce its SPEED.",
-  "subtitles.omori.skill.trick": "OMORI plays a trick"
+  "subtitles.omori.skill.trick": "OMORI plays a trick",
+  "skill.omori.painful_truth": "PAINFUL TRUTH",
+  "skill.omori.painful_truth.description": "Deals damage to a foe. OMORI and the foe become SAD.",
+  "subtitles.omori.skill.painful_truth": "OMORI tells a painful truth"
 }

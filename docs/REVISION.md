@@ -16,3 +16,8 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - ATTACK x 3; a HAPPY/ECSTATIC/MANIC foe gets SPEED DOWN -30%.
 - Animation Trick_(Omori).gif at half size (full size was too tall for one texture); hands drawn at the same pixel size
   as MOCK's. Damage lands at the burst (1.2 s). Sound: BA_trick.
+
+## PAINFUL TRUTH (level 19, 10 JUICE)
+- ATTACK x 2; then OMORI and the foe become SAD. Anyone already DEPRESSED/MISERABLE keeps that (not lowered to SAD).
+- Sound: the pack has no sound named after it; I used BA_pierce_heart (guess, please check in game).
+- Animation Painful_Truth_(Omori).gif on the foe; the hit lands when the paper bursts (720 ms).

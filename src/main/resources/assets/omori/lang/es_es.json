@@ -145,5 +145,8 @@
   "subtitles.omori.battle.stat_down": "Baja una estadística",
   "skill.omori.trick": "TRICK",
   "skill.omori.trick.description": "Hace daño. Si el enemigo está HAPPY, reduce mucho su SPEED.",
-  "subtitles.omori.skill.trick": "OMORI hace una jugarreta"
+  "subtitles.omori.skill.trick": "OMORI hace una jugarreta",
+  "skill.omori.painful_truth": "PAINFUL TRUTH",
+  "skill.omori.painful_truth.description": "Hace daño a un enemigo. OMORI y el enemigo se ponen SAD.",
+  "subtitles.omori.skill.painful_truth": "OMORI dice una verdad dolorosa"
 }
