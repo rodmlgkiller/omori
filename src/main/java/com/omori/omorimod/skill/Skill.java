@@ -46,7 +46,13 @@ public enum Skill {
     // animation gets there (see SkillEffects#exploit). In use as long as the longest of them.
     EXPLOIT("exploit", 30, 30, false, 3, 48),
     // A flurry of 14 cuts on every foe in sight (4.32 s), the last one a big slash at 3.92 s: each cut hits.
-    FINAL_STRIKE("final_strike", 35, 50, false, 78, 87);
+    FINAL_STRIKE("final_strike", 35, 50, false, 78, 87),
+    // OMORI ROUTE skills (granted, see SkillUtil#grant). Red hands close in on the foe (1.25 s) and hit it 4 times.
+    RED_HANDS("red_hands", Skill.NOT_BY_LEVEL, 75, false, 6, 25),
+    // The fears (CommonEvents 955-957): the screen darkens around the fear for 2.33 s, then every foe in sight is hit.
+    VERTIGO("vertigo", Skill.NOT_BY_LEVEL, 45, false, 47, 50),
+    CRIPPLE("cripple", Skill.NOT_BY_LEVEL, 45, false, 47, 50),
+    SUFFOCATE("suffocate", Skill.NOT_BY_LEVEL, 45, false, 47, 50);
 
     /** Learned some other way than by level (see SkillUtil#grant). */
     public static final int NOT_BY_LEVEL = -1;
@@ -84,9 +90,9 @@ public enum Skill {
         return this == HACK_AWAY || hitsAll();
     }
 
-    /** Hits every target in sight at once (FINAL STRIKE). */
+    /** Hits every target in sight at once (FINAL STRIKE, VERTIGO, CRIPPLE, SUFFOCATE). */
     public boolean hitsAll() {
-        return this == FINAL_STRIKE;
+        return this == FINAL_STRIKE || this == VERTIGO || this == CRIPPLE || this == SUFFOCATE;
     }
 
     /** How long, once the skill is over, before it can be used again: 3 s, or 40 s for OBSERVE. */

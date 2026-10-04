@@ -53,3 +53,19 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   (user choice), so the skill deals 16/14 of the OMORI formula. Armor is applied once to the whole strike (like
   OMORI's "ATTACK x n - DEFENSE") and each cut deals its share of what is left (damage type omori:skill_armor_applied).
 - Camera shake: non-omori players hurt by any skill get a short left-right camera swing (2.5 degrees, 0.32 s).
+
+## OMORI ROUTE skills (granted with /skill grant, like OBSERVE) — from OmoriSource Skills.json + CommonEvents 950, 955-957
+- RED HANDS (75 JUICE, one foe): 4 hits of ATTACK x 3 against armor while the red hands hold it (0.3-0.9 s). Animation
+  = OMORI's red_hands_attack[5x2] picture with its frame order (0-8, back and forth, 8-0, 50 ms), over the foe and over the
+  whole screen of a struck player; sound SE_red_hands at pitch 80.
+- VERTIGO / CRIPPLE / SUFFOCATE (45 JUICE, every foe in sight): the screen of OMORI and of struck players darkens and the
+  fear picture (fear_hands_effect / fear_spiders_effect / fear_hair) shrinks in from 200% to 65% and back out, with
+  OMORI's timings (2.33 s); other players see the picture over each struck foe. The effect lands as it fades (2.35 s).
+  Sounds: SE_bs_scare4 at pitch 50, SE_something_ALT, SE_reverse_swell at pitch 80. OMORI's wavy displacement filter is
+  not reproduced.
+  - VERTIGO: SPEED x 3 against armor, ATTACK DOWN -30%. SPEED is put on ATTACK's scale: OMORI's attack damage with
+    SPEED / 10 in place of ATTACK / 10.
+  - CRIPPLE: ATTACK x 3.5 against armor, SPEED DOWN -30%.
+  - SUFFOCATE: OMORI's fixed 400, ignoring armor (no "- DEFENSE" in its formula), DEFENSE DOWN -30%. 400 converted to
+    this mod's scale: / 6 = 67 damage (OMORI's ATTACK is ~6x the attack damage it gives here). It still gets the
+    usual +-20% variance and can crit (OMORI's variance for it is 0).

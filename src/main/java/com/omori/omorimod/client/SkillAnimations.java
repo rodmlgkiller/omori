@@ -52,9 +52,16 @@ public final class SkillAnimations {
      * @param screenShare  on a struck player's own screen: share of the screen width
      * @param atBody       anchored at the middle of the hitbox (always for targets; HACK AWAY on OMORI), with
      *                     {@code worldSize} per block of height; otherwise above the head, {@code worldSize} blocks wide
+     * @param order        which frame of the strip each step shows (RED HANDS goes back and forth), or null: one step
+     *                     per frame, in order. {@code frameMs} has one duration per step.
      */
     private record Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget,
-                             int anchorX, int anchorY, float worldSize, float screenShare, boolean atBody) {
+                             int anchorX, int anchorY, float worldSize, float screenShare, boolean atBody, int[] order) {
+
+        Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget,
+                  int anchorX, int anchorY, float worldSize, float screenShare, boolean atBody) {
+            this(texture, frameW, frameH, frameMs, onTarget, anchorX, anchorY, worldSize, screenShare, atBody, null);
+        }
 
         /** On the target: at the middle of its hitbox. On the caster: above its head (and over its portrait). */
         Animation(ResourceLocation texture, int frameW, int frameH, long[] frameMs, boolean onTarget,
@@ -62,8 +69,9 @@ public final class SkillAnimations {
             this(texture, frameW, frameH, frameMs, onTarget, anchorX, anchorY, worldSize, screenShare, onTarget);
         }
 
+        /** Frames in the strip. */
         int frames() {
-            return frameMs.length;
+            return order == null ? frameMs.length : Arrays.stream(order).max().orElse(0) + 1;
         }
 
         long durationMs() {
@@ -74,15 +82,15 @@ public final class SkillAnimations {
             return total;
         }
 
-        /** Frame shown {@code elapsed} ms after the start, or -1 before it starts and once it is over. */
+        /** Strip frame shown {@code elapsed} ms after the start, or -1 before it starts and once it is over. */
         int frameAt(long elapsed) {
             if (elapsed < 0) {
                 return -1;
             }
-            for (int frame = 0; frame < frameMs.length; frame++) {
-                elapsed -= frameMs[frame];
+            for (int step = 0; step < frameMs.length; step++) {
+                elapsed -= frameMs[step];
                 if (elapsed < 0) {
-                    return frame;
+                    return order == null ? step : order[step];
                 }
             }
             return -1;
@@ -173,6 +181,15 @@ public final class SkillAnimations {
                     80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 240},
             true, 389, 120, 2.2F, 0.9F);
 
+    /**
+     * RED HANDS: red hands close in on the foe from all around, writhe and pull back (OmoriSource
+     * red_hands_attack[5x2], CommonEvent 950: 9 frames played 0-8, back and forth, then 8-0, 50 ms each). Over the
+     * whole screen of a struck player, as in OMORI.
+     */
+    private static final Animation RED_HANDS = new Animation(OmoriSprites.rl("textures/effect/red_hands.png"),
+            640, 480, repeat(50, 25), true, 320, 240, 2.4F, 1.0F, true,
+            new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 7, 8, 7, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1, 0});
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -198,6 +215,10 @@ public final class SkillAnimations {
     static {
         SkillAnimationPayload.clientHandler = payload -> {
             Skill skill = Skill.byId(payload.skillId());
+            if (skill != null && FearEffects.handles(skill)) {
+                FearEffects.start(skill, payload.casterId(), payload.targetId());
+                return;
+            }
             long now = Util.getMillis();
             for (Part part : skill == null ? List.<Part>of() : partsOf(skill, payload.part())) {
                 int on = part.animation.onTarget ? payload.targetId() : payload.casterId();
@@ -224,6 +245,9 @@ public final class SkillAnimations {
             case SHUN -> List.of(new Part(SHUN, 0));
             case STARE -> List.of(new Part(STARE, 0));
             case FINAL_STRIKE -> List.of(new Part(FINAL_STRIKE, 0));
+            case RED_HANDS -> List.of(new Part(RED_HANDS, 0));
+            // Drawn by FearEffects.
+            case VERTIGO, CRIPPLE, SUFFOCATE -> List.of();
             // The skill that exploits the foe's emotion: TRICK (HAPPY), SHUN (SAD), MOCK (ANGRY), else a solid hit.
             case EXPLOIT -> List.of(new Part(switch (part) {
                 case 1 -> TRICK;

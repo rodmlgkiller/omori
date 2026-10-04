@@ -161,5 +161,17 @@
   "skill.omori.final_strike": "FINAL STRIKE",
   "skill.omori.final_strike.description": "Golpea a todos los enemigos. Más daño cuanto mayor sea la EMOTION de OMORI.",
   "subtitles.omori.skill.lucky_slice": "OMORI corta",
-  "menu.omori.skills.target_all": "Clic izquierdo: golpear a todos los objetivos"
+  "menu.omori.skills.target_all": "Clic izquierdo: golpear a todos los objetivos",
+  "skill.omori.red_hands": "RED HANDS",
+  "skill.omori.red_hands.description": "Hace mucho daño 4 veces.",
+  "subtitles.omori.skill.red_hands": "Unas manos rojas se acercan",
+  "skill.omori.vertigo": "VERTIGO",
+  "skill.omori.vertigo.description": "Daña a todos los enemigos según la SPEED de OMORI y reduce mucho su ATTACK.",
+  "subtitles.omori.skill.vertigo": "El suelo desaparece",
+  "skill.omori.cripple": "CRIPPLE",
+  "skill.omori.cripple.description": "Hace mucho daño a todos los enemigos y reduce mucho su SPEED.",
+  "subtitles.omori.skill.cripple": "Corretean arañas",
+  "skill.omori.suffocate": "SUFFOCATE",
+  "skill.omori.suffocate.description": "Hace 400 de daño a todos los enemigos y reduce mucho su DEFENSE.",
+  "subtitles.omori.skill.suffocate": "Algo ahoga"
 }

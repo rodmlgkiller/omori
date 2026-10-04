@@ -50,6 +50,13 @@ public final class SkillEffects {
     private static final int[] FINAL_STRIKE_HIT_TICKS = {2, 11, 21, 29, 37, 43, 50, 54, 59, 64, 67, 70, 75, 78};
     /** The big slash deals 3 cuts' worth (the user's choice): the whole skill deals 16/14 of its OMORI damage. */
     private static final float FINAL_STRIKE_LAST_CUT = 3;
+    /** RED HANDS hits while the hands hold the foe (they close in at 250 ms, writhe until 950 ms). */
+    private static final int[] RED_HANDS_HIT_TICKS = {6, 10, 14, 18};
+    /**
+     * SUFFOCATE's fixed 400 damage, in this mod's numbers: OMORI's ATTACK (stat + weapon) is about 6 times the
+     * attack damage attribute it gives here (level 35: 62 against 10.7).
+     */
+    private static final float SUFFOCATE_DAMAGE = 400 / 6F;
     /** LUCKY SLICE throws the foe back this hard (a normal hit is 0.4; knockback resistance still applies). */
     private static final double LUCKY_SLICE_KNOCKBACK = 1.8;
 
@@ -83,6 +90,14 @@ public final class SkillEffects {
 
     /** Schedules the skill's effect on its target(s); a target that died or left in the meantime is spared. */
     static void schedule(Skill skill, ServerPlayer caster, List<LivingEntity> targets) {
+        if (skill == Skill.RED_HANDS) {
+            redHands(caster, targets.get(0));
+            return;
+        }
+        if (skill == Skill.VERTIGO || skill == Skill.CRIPPLE || skill == Skill.SUFFOCATE) {
+            fear(skill, caster, targets);
+            return;
+        }
         if (skill == Skill.FINAL_STRIKE) {
             finalStrike(caster, targets);
             return;
@@ -135,8 +150,8 @@ public final class SkillEffects {
             case PAINFUL_TRUTH -> painfulTruth(caster, target);
             case SHUN -> shun(caster, target);
             case STARE -> stare(caster, target);
-            case EXPLOIT, FINAL_STRIKE -> {
-                // Scheduled by exploit() / finalStrike()
+            case EXPLOIT, FINAL_STRIKE, RED_HANDS, VERTIGO, CRIPPLE, SUFFOCATE -> {
+                // Scheduled by their own methods (see schedule)
             }
             case OBSERVE -> target.addEffect(new MobEffectInstance(ModEffects.OBSERVED, ModEffects.OBSERVED_TICKS, 0,
                     false, false, true), caster);
@@ -367,5 +382,59 @@ public final class SkillEffects {
         return OmoriArmor.applies(target) ? OmoriArmor.damageAfterAbsorb(target, damage, source)
                 : CombatRules.getDamageAfterAbsorb(target, damage, source, target.getArmorValue(),
                 (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+    }
+
+    /**
+     * RED HANDS: 4 hits of ATTACK x 3 against DEFENSE (armor) on one foe, while the red hands hold it (OMORI: 4
+     * "action effect"s of "a.atk * 3 - b.def").
+     */
+    private static void redHands(ServerPlayer caster, LivingEntity target) {
+        for (int hitAt : RED_HANDS_HIT_TICKS) {
+            later(hitAt, () -> {
+                if (stillThere(target)) {
+                    float damage = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3;
+                    target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage);
+                }
+            });
+        }
+    }
+
+    /**
+     * The fears, on every foe in sight once the fear fades (OMORI's VERTIGO, CRIPPLE, SUFFOCATE):
+     * <ul>
+     *     <li>VERTIGO: SPEED x 3 against DEFENSE (armor), and ATTACK greatly reduced. SPEED counts like ATTACK does
+     *     in the attack damage attribute: OMORI's attack damage with SPEED / 10 in place of ATTACK / 10.</li>
+     *     <li>CRIPPLE: ATTACK x 3.5 against DEFENSE (armor), and SPEED greatly reduced.</li>
+     *     <li>SUFFOCATE: 400 damage in OMORI's numbers, ignoring DEFENSE (armor), and DEFENSE greatly reduced.</li>
+     * </ul>
+     */
+    private static void fear(Skill skill, ServerPlayer caster, List<LivingEntity> targets) {
+        for (LivingEntity target : targets) {
+            SkillUtil.showAnimation(caster, target, skill);
+        }
+        later(skill.effectDelayTicks(), () -> {
+            OmoriStats stats = OmoriStats.current(caster);
+            double attack = caster.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            for (LivingEntity target : targets) {
+                if (!stillThere(target)) {
+                    continue;
+                }
+                switch (skill) {
+                    case VERTIGO -> {
+                        double speed = attack + (stats.speed() - stats.attack()) / 10;
+                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (speed * 3));
+                        StatDowns.lower(target, ModEffects.ATTACK_DOWN, StatDowns.GREATLY, caster);
+                    }
+                    case CRIPPLE -> {
+                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), (float) (attack * 3.5));
+                        StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster);
+                    }
+                    default -> {
+                        target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_ARMOR_APPLIED), SUFFOCATE_DAMAGE);
+                        StatDowns.lower(target, ModEffects.DEFENSE_DOWN, StatDowns.GREATLY, caster);
+                    }
+                }
+            }
+        });
     }
 }

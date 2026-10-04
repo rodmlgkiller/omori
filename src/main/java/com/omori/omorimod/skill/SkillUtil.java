@@ -106,7 +106,10 @@ public final class SkillUtil {
         if (skill == Skill.EXPLOIT) {
             // Its animation and sound depend on the foe's emotion (see SkillEffects#exploit).
         } else if (skill.hitsAll()) {
-            // Every hit plays its own sound on the foes (see SkillEffects).
+            // FINAL STRIKE: every cut plays its own sound on the foes (see SkillEffects). The fears: on OMORI.
+            if (skill != Skill.FINAL_STRIKE) {
+                ModSounds.playAt(caster, ModSounds.forSkill(skill));
+            }
         } else if (skill.multiTarget()) {
             // Each hit shows its own animation on the foe it lands on (see SkillEffects).
             ModSounds.playAt(caster, ModSounds.forSkill(skill));

@@ -17,8 +17,9 @@ Instructions from the user (2026-10-04), while away:
 - STARE (test section "stare")
 - EXPLOIT (test section "exploit")
 - FINAL STRIKE (test section "final_strike")
+- RED HANDS, VERTIGO, CRIPPLE, SUFFOCATE (test section "omori_route")
 
 ## Next / in progress (paused by the user on 2026-10-04 after FINAL STRIKE)
 Order (wiki Template:OMORI_Skills): level ones done;
-then granted ones: RED HANDS, VERTIGO, CRIPPLE, SUFFOCATE; then GUARD (basic). Raw GIFs/sounds downloaded to
+remaining: GUARD (basic). Raw GIFs/sounds downloaded to
 scratchpad/omori_assets/new and omori_assets/snd (mono_*.ogg).

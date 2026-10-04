@@ -46,6 +46,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_STARE = register("skill.stare");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_EXPLOIT = register("skill.exploit");
     public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_LUCKY_SLICE = register("skill.lucky_slice");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_RED_HANDS = register("skill.red_hands");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_VERTIGO = register("skill.vertigo");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_CRIPPLE = register("skill.cripple");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SKILL_SUFFOCATE = register("skill.suffocate");
     public static final DeferredHolder<SoundEvent, SoundEvent> STAT_DOWN = register("battle.stat_down");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
@@ -95,6 +99,10 @@ public final class ModSounds {
             case EXPLOIT -> SKILL_EXPLOIT;
             // Not played on cast: each of its hits plays the knife hit (see SkillEffects#finalStrike).
             case FINAL_STRIKE -> KNIFE_HIT;
+            case RED_HANDS -> SKILL_RED_HANDS;
+            case VERTIGO -> SKILL_VERTIGO;
+            case CRIPPLE -> SKILL_CRIPPLE;
+            case SUFFOCATE -> SKILL_SUFFOCATE;
         };
     }
 

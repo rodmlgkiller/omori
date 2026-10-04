@@ -5,6 +5,7 @@ import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.client.CameraShake;
+import com.omori.omorimod.client.FearEffects;
 import com.omori.omorimod.client.OmoriMenuScreen;
 import com.omori.omorimod.client.ObservedMarkers;
 import com.omori.omorimod.client.SkillTargeting;
@@ -944,6 +945,83 @@ public final class OmoriTestMod {
         step(2, () -> check("a non-omori player hit by a skill: the camera shakes", CameraShake.shaking()));
         commands(20, "class @s omori");
 
+        section("omori_route");
+        // RED HANDS, VERTIGO, CRIPPLE, SUFFOCATE: not learned by level; /skill grants them.
+        String twoHusks = "summon minecraft:husk 998.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"route\"]," + husk100 + "}";
+        String twoHusks2 = "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"route\"]," + husk100 + "}";
+        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 50", "emotion @s neutral", "juice @s set 250",
+                "kill @e[type=husk,distance=..40]", "skill @s revoke all");
+        serverCheck(5, "the OMORI ROUTE skills aren't learned by level (even at 50)", player ->
+                !SkillUtil.learned(player).contains(Skill.RED_HANDS) && !SkillUtil.learned(player).contains(Skill.SUFFOCATE));
+        commands(1, "skill @s grant red_hands", "skill @s grant vertigo", "skill @s grant cripple", "skill @s grant suffocate",
+                "summon minecraft:husk 1000.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"held\"],"
+                        + "Health:400f,attributes:[{id:\"minecraft:generic.max_health\",base:400}]}");
+        step(3, () -> PacketDistributor.sendToServer(new EquipSkillPayload(0, "red_hands")));
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(1, "vertigo")));
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(2, "cripple")));
+        step(1, () -> PacketDistributor.sendToServer(new EquipSkillPayload(3, "suffocate")));
+        serverCheck(5, "/skill grant: the 4 OMORI ROUTE skills learned and equipped", player ->
+                SkillUtil.get(player).skill(0) == Skill.RED_HANDS && SkillUtil.get(player).skill(3) == Skill.SUFFOCATE);
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        // RED HANDS: 4 hits on one foe, 75 JUICE.
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(8, () -> screenshot("omoritest_red_hands.png"));
+        List<Float> heldHealth = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            serverCheck(1, "red hands tick " + i, player -> {
+                heldHealth.add(huskHealth(player, "held"));
+                return true;
+            });
+        }
+        step(1, () -> {
+            long drops = java.util.stream.IntStream.range(1, heldHealth.size())
+                    .filter(i -> heldHealth.get(i) < heldHealth.get(i - 1)).count();
+            LOGGER.info("[OMORITEST] RED HANDS health over time: {}", heldHealth);
+            check("RED HANDS: the foe is hit 4 times", drops + (heldHealth.get(0) < 400 ? 1 : 0) == 4);
+        });
+        serverCheck(1, "RED HANDS: 75 JUICE spent", player -> JuiceUtil.get(player).current() == 175);
+        // VERTIGO on 2 husks: the fear on OMORI's screen, then damage and ATTACK DOWN -30% on both.
+        commands(1, "kill @e[type=husk,distance=..40]", twoHusks, twoHusks2);
+        step(10, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_2));
+        step(3, () -> check("VERTIGO: both husks are targets", SkillTargeting.targets().size() == 2));
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(22, () -> screenshot("omoritest_vertigo.png"));
+        step(0, () -> check("VERTIGO: the fear is on OMORI's screen", FearEffects.onScreen()));
+        step(5, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        step(2, () -> screenshot("omoritest_vertigo_world.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(25, "VERTIGO: both husks damaged and ATTACK DOWN tier 3", player -> routeHusks(player).size() == 2
+                && routeHusks(player).stream().allMatch(husk -> husk.getHealth() < 100
+                && StatDowns.tier(husk, ModEffects.ATTACK_DOWN) == 3));
+        // CRIPPLE: SPEED DOWN -30%.
+        commands(1, "kill @e[type=husk,distance=..40]", twoHusks, twoHusks2);
+        step(10, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_3));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(20, () -> screenshot("omoritest_cripple.png"));
+        serverCheck(35, "CRIPPLE: both husks damaged and SPEED DOWN tier 3", player -> routeHusks(player).size() == 2
+                && routeHusks(player).stream().allMatch(husk -> husk.getHealth() < 100
+                && StatDowns.tier(husk, ModEffects.SPEED_DOWN) == 3));
+        // SUFFOCATE: ~67 damage (OMORI's 400) whatever the armor, and DEFENSE DOWN -30%.
+        commands(1, "kill @e[type=husk,distance=..40]", twoHusks,
+                "summon minecraft:husk 1002.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"route\"],"
+                        + "Health:100f,attributes:[{id:\"minecraft:generic.max_health\",base:100},"
+                        + "{id:\"minecraft:generic.armor\",base:20}]}");
+        step(10, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_4));
+        step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        step(20, () -> screenshot("omoritest_suffocate.png"));
+        serverCheck(35, "SUFFOCATE: ~67 damage on both (armor ignored) and DEFENSE DOWN tier 3", player -> {
+            List<Husk> husks = routeHusks(player);
+            husks.forEach(husk -> LOGGER.info("[OMORITEST] SUFFOCATE: husk took {}", 100 - husk.getHealth()));
+            return husks.size() == 2 && husks.stream().allMatch(husk -> 100 - husk.getHealth() > 45
+                    && StatDowns.tier(husk, ModEffects.DEFENSE_DOWN) == 3);
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", "skill @s revoke all");
+
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
         commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
@@ -1161,6 +1239,11 @@ public final class OmoriTestMod {
     }
 
     /** Health of the husk with this tag (-1 if there is none). */
+    private static List<Husk> routeHusks(ServerPlayer player) {
+        return player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
+                husk -> husk.getTags().contains("route"));
+    }
+
     private static float huskHealth(ServerPlayer player, String tag) {
         List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
                 husk -> husk.getTags().contains(tag));

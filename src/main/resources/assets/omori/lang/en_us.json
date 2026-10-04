@@ -161,5 +161,17 @@
   "skill.omori.final_strike": "FINAL STRIKE",
   "skill.omori.final_strike.description": "Strikes all foes. Deals more damage if OMORI has a higher stage of EMOTION.",
   "subtitles.omori.skill.lucky_slice": "OMORI slices",
-  "menu.omori.skills.target_all": "Left click: strike every target"
+  "menu.omori.skills.target_all": "Left click: strike every target",
+  "skill.omori.red_hands": "RED HANDS",
+  "skill.omori.red_hands.description": "Deals big damage 4 times.",
+  "subtitles.omori.skill.red_hands": "Red hands reach out",
+  "skill.omori.vertigo": "VERTIGO",
+  "skill.omori.vertigo.description": "Deals damage to all foes based on user's SPEED and greatly reduces their ATTACK.",
+  "subtitles.omori.skill.vertigo": "The ground falls away",
+  "skill.omori.cripple": "CRIPPLE",
+  "skill.omori.cripple.description": "Deals big damage to all foes and greatly reduces their SPEED.",
+  "subtitles.omori.skill.cripple": "Spiders skitter",
+  "skill.omori.suffocate": "SUFFOCATE",
+  "skill.omori.suffocate.description": "Deals 400 damage to all foes and greatly reduces their DEFENSE.",
+  "subtitles.omori.skill.suffocate": "Something chokes"
 }
