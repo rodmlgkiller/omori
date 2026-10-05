@@ -1372,6 +1372,11 @@ public final class OmoriTestMod {
         step(10, () -> screenshot("omoritest_whitespace_laptop.png"));
         commands(1, "tp @s -2.3 1 0.3 -135 35");
         step(10, () -> screenshot("omoritest_whitespace_laptop_side.png"));
+        // The laptop's back is a black lid; the TISSUE BOX is a box.
+        commands(1, "tp @s -0.4 1 -2.6 20 35");
+        step(10, () -> screenshot("omoritest_whitespace_laptop_back.png"));
+        commands(1, "tp @s 0.4 1 -0.1 -25 45");
+        step(10, () -> screenshot("omoritest_whitespace_tissue_box.png"));
         // A new line replaces the one shown at once; they never pile up.
         step(1, () -> {
             OmoriMessageBox.show(Component.literal("first"));

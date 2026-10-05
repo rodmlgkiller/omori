@@ -19,7 +19,8 @@ public enum WhiteSpaceObject {
     MEWO("mewo", Sheet.OBJECTS, Pose.STANDING, 2, 1, 1, 300, 1, 0, 6, 15, 12, 10, true),
     /** Lying on the floor. */
     SKETCHBOOK("sketchbook", Sheet.OBJECTS, Pose.LYING, 5, 0, 1, 0, 3.5, 0, 3.25, 12.5, 1, 12.75, true),
-    TISSUE_BOX("tissue_box", Sheet.OBJECTS, Pose.STANDING, 5, 0, 0, 0, 2, 0, 6, 14, 12, 10, true),
+    /** A real box, made after its sprite (textures/whitespace/tissue_box.png), the tissue sticking out of its slot. */
+    TISSUE_BOX("tissue_box", Sheet.TISSUE_BOX, Pose.BOX, 0, 0, 0, 0, 5.25, 0, 6.25, 10.75, 8.5, 9.75, true),
     /**
      * Character 7, hanging from its string; it glows (step animation, move speed 1: 400 ms). Turned towards the
      * camera, as OMORI draws everything.
@@ -39,6 +40,8 @@ public enum WhiteSpaceObject {
         LYING,
         /** The laptop's L: the keyboard (picture rows 21 to 30) flat, the screen (rows 9 to 20) up behind it. */
         LAPTOP,
+        /** The TISSUE BOX: a box 11 x 10 x 7 of its pixels with its tissue on top. */
+        BOX,
         /** Upright, always turned towards the camera (not solid: just a picture). */
         FACING_CAMERA
     }
@@ -48,7 +51,9 @@ public enum WhiteSpaceObject {
         /** An RPG Maker character sheet: 4 x 2 characters of 3 frames x 4 directions, 32 px a tile (a block); 2 px thick. */
         OBJECTS("textures/whitespace/dw_objects_wsnb.png", 384, 256, 32, 32, 32, 2),
         /** ws_door, cut out of its picture: 89 x 274, two blocks high, as thick as a door (an eighth of a block). */
-        DOOR("textures/whitespace/white_door.png", 89, 274, 89, 274, 137, 17);
+        DOOR("textures/whitespace/white_door.png", 89, 274, 89, 274, 137, 17),
+        /** The TISSUE BOX's faces and its tissue (1 px thick), 32 px a block. */
+        TISSUE_BOX("textures/whitespace/tissue_box.png", 32, 32, 32, 32, 32, 1);
 
         public final String texture;
         public final int width, height, frameWidth, frameHeight;

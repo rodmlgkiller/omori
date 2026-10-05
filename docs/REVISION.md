@@ -199,3 +199,6 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   the hinge, leaning back 15 degrees), the screen still flickering.
 - (user) Message box lines never pile up: a new one replaces the one shown at once. The first KEY's two lines
   ("N KEYS left..." and the HANGMAN MENU) share one box, one per line.
+- (later, user) The TISSUE BOX is a real box (11 x 10 x 7 of its pixels) made after its sprite: black, its lit edges
+  white (front top and right, top right), a slot, and the tissue standing in it (textures/whitespace/tissue_box.png,
+  drawn by hand from the sprite). The laptop screen's back is a plain black lid (it looked like a second screen).

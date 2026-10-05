@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 
+import javax.annotation.Nullable;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -89,6 +90,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                 drawCutOut(consumer, pose, texture, sheet, frame[0], frame[1], w, h);
             }
             case LAPTOP -> drawLaptop(consumer, pose, texture, sheet, frame[0], frame[1], depth);
+            case BOX -> drawTissueBox(consumer, pose, texture, sheet);
             default -> {
                 // Its bottom middle on the block's floor.
                 pose.translate(-w / 2F, 0, 0);
@@ -132,19 +134,77 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         pose.translate(0, depth, hinge);
         pose.mulPose(Axis.XP.rotationDegrees(-SCREEN_LEAN));
         pose.translate(-LAPTOP_W / 2F, 0, -depth / 2F);
-        drawCutOut(consumer, pose, texture, sheet, u + LAPTOP_X, v + SCREEN_Y, LAPTOP_W, SCREEN_H);
+        // Its back is the lid: plain black (the screen's own black frame pixel), not a second screen.
+        drawCutOut(consumer, pose, texture, sheet, u + LAPTOP_X, v + SCREEN_Y, LAPTOP_W, SCREEN_H,
+                new int[]{u + LAPTOP_X, v + SCREEN_Y});
         pose.popPose();
     }
 
-    /** The w x h picture at (u, v) of the texture: front, back and pixel edges, {@code depthPixels} thick around z 0. */
+    // The TISSUE BOX (textures/whitespace/tissue_box.png): its size and where its faces are, in pixels.
+    private static final int BOX_W = 11, BOX_H = 10, BOX_D = 7;
+    private static final int[] BOX_FRONT = {0, 0}, BOX_SIDE = {11, 0}, BOX_TOP = {0, 10}, BOX_BLACK = {20, 0};
+    private static final int TISSUE_U = 18, TISSUE_V = 10, TISSUE_W = 8, TISSUE_H = 7;
+
+    /**
+     * The TISSUE BOX as a box, after its sprite: black, its lit edges white (front top and right, top right), the
+     * tissue standing in the slot on top.
+     */
+    private static void drawTissueBox(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet) {
+        Matrix4f matrix = pose.last().pose();
+        float tw = sheet.width, th = sheet.height;
+        float x0 = -BOX_W / 2F, x1 = BOX_W / 2F, z0 = -BOX_D / 2F, z1 = BOX_D / 2F;
+        // Front (+z) and back.
+        quad(consumer, pose, matrix, x0, 0, z1, x1, BOX_H, z1, BOX_FRONT[0] / tw, (BOX_FRONT[1] + BOX_H) / th,
+                (BOX_FRONT[0] + BOX_W) / tw, BOX_FRONT[1] / th);
+        quad(consumer, pose, matrix, x0, 0, z0, x1, BOX_H, z0, texel(BOX_BLACK, tw, th));
+        // Sides: the right one as the sprite shows it (its front edge next to the front), the left one the same.
+        side(consumer, pose, matrix, x1, 0, z1, x1, BOX_H, z0, BOX_SIDE[0] / tw, (BOX_SIDE[1] + BOX_H) / th,
+                (BOX_SIDE[0] + BOX_D) / tw, BOX_SIDE[1] / th);
+        side(consumer, pose, matrix, x0, 0, z1, x0, BOX_H, z0, BOX_SIDE[0] / tw, (BOX_SIDE[1] + BOX_H) / th,
+                (BOX_SIDE[0] + BOX_D) / tw, BOX_SIDE[1] / th);
+        // Top (its front row at the front) and bottom.
+        flat(consumer, pose, matrix, x0, BOX_H, z0, x1, BOX_H, z1, BOX_TOP[0] / tw, BOX_TOP[1] / th,
+                (BOX_TOP[0] + BOX_W) / tw, (BOX_TOP[1] + BOX_D) / th);
+        float[] black = texel(BOX_BLACK, tw, th);
+        flat(consumer, pose, matrix, x0, 0, z0, x1, 0, z1, black[0], black[1], black[2], black[3]);
+        // The tissue, a thin cut-out standing in the slot.
+        pose.pushPose();
+        pose.translate(-TISSUE_W / 2F, BOX_H - 1, 0);
+        drawCutOut(consumer, pose, texture, sheet, TISSUE_U, TISSUE_V, TISSUE_W, TISSUE_H, null);
+        pose.popPose();
+    }
+
+    /** The middle of one texel (u0, v0, u1, v1): a face all of that one colour. */
+    private static float[] texel(int[] pixel, float tw, float th) {
+        return new float[]{(pixel[0] + 0.25F) / tw, (pixel[1] + 0.25F) / th, (pixel[0] + 0.75F) / tw, (pixel[1] + 0.75F) / th};
+    }
+
+    private static void quad(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x0, float y0, float z0,
+                             float x1, float y1, float z1, float[] uv) {
+        quad(consumer, pose, matrix, x0, y0, z0, x1, y1, z1, uv[0], uv[1], uv[2], uv[3]);
+    }
+
     private static void drawCutOut(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
                                    int u, int v, int w, int h) {
+        drawCutOut(consumer, pose, texture, sheet, u, v, w, h, null);
+    }
+
+    /**
+     * The w x h picture at (u, v) of the texture: front, back and pixel edges, {@code depthPixels} thick around z 0.
+     * With {@code backPixel}, the back is all that pixel's colour instead of the picture mirrored.
+     */
+    private static void drawCutOut(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
+                                   int u, int v, int w, int h, @Nullable int[] backPixel) {
         Matrix4f matrix = pose.last().pose();
         float tw = sheet.width, th = sheet.height;
         float front = sheet.depthPixels / 2, back = -front;
         // Rows go down in the picture and up in the world.
         quad(consumer, pose, matrix, 0, 0, front, w, h, front, u / tw, (v + h) / th, (u + w) / tw, v / th);
-        quad(consumer, pose, matrix, 0, 0, back, w, h, back, u / tw, (v + h) / th, (u + w) / tw, v / th);
+        if (backPixel == null) {
+            quad(consumer, pose, matrix, 0, 0, back, w, h, back, u / tw, (v + h) / th, (u + w) / tw, v / th);
+        } else {
+            quad(consumer, pose, matrix, 0, 0, back, w, h, back, texel(backPixel, tw, th));
+        }
         int[] edges = edges(texture, u, v, w, h);
         for (int e = 0; e < edges.length; e += 3) {
             int x = edges[e], y = edges[e + 1], side = edges[e + 2];
