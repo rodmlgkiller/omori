@@ -91,6 +91,18 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
             }
             case LAPTOP -> drawLaptop(consumer, pose, texture, sheet, frame[0], frame[1], depth);
             case BOX -> drawTissueBox(consumer, pose, texture, sheet);
+            case FACING_CAMERA -> {
+                // As it first was: just the flat picture, and its string going up in the same plane.
+                Matrix4f matrix = pose.last().pose();
+                float tw = sheet.width, th = sheet.height;
+                quad(consumer, pose, matrix, -w / 2F, 0, 0, w / 2F, h, 0, frame[0] / tw, (frame[1] + h) / th,
+                        (frame[0] + w) / tw, frame[1] / th);
+                if (object == WhiteSpaceObject.LIGHTBULB) {
+                    float stringWidth = STRING_WIDTH * sheet.pixelsPerBlock, stringLength = STRING_LENGTH * sheet.pixelsPerBlock;
+                    quad(buffers.getBuffer(RenderType.entityCutoutNoCull(STRING)), pose, matrix,
+                            -stringWidth / 2, h, 0, stringWidth / 2, h + stringLength, 0, 0, 1, 1, 0);
+                }
+            }
             default -> {
                 // Its bottom middle on the block's floor.
                 pose.translate(-w / 2F, 0, 0);
@@ -98,18 +110,6 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
             }
         }
         pose.popPose();
-
-        if (object == WhiteSpaceObject.LIGHTBULB) {
-            float top = sheet.frameHeight * pixel;
-            pose.pushPose();
-            pose.translate(0.5, 0, 0.5);
-            VertexConsumer string = buffers.getBuffer(RenderType.entityCutoutNoCull(STRING));
-            Matrix4f matrix = pose.last().pose();
-            // Two crossed strips, so the string is seen from anywhere.
-            quad(string, pose, matrix, -STRING_WIDTH / 2, top, 0, STRING_WIDTH / 2, top + STRING_LENGTH, 0, 0, 0, 1, 1);
-            quad(string, pose, matrix, 0, top, -STRING_WIDTH / 2, 0, top + STRING_LENGTH, STRING_WIDTH / 2, 0, 0, 1, 1);
-            pose.popPose();
-        }
     }
 
     /** The laptop's keyboard and screen: where they are in its 32 px frame. */
@@ -143,11 +143,13 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     // The TISSUE BOX (textures/whitespace/tissue_box.png): its size and where its faces are, in pixels.
     private static final int BOX_W = 18, BOX_H = 9, BOX_D = 10;
     private static final int[] BOX_FRONT = {0, 0}, BOX_SIDE = {18, 0}, BOX_TOP = {0, 9}, BOX_BLACK = {28, 0};
-    private static final int TISSUE_U = 19, TISSUE_V = 10, TISSUE_W = 8, TISSUE_H = 7;
+    private static final int TISSUE_U = 18, TISSUE_V = 10, TISSUE_W = 12, TISSUE_H = 14;
+    /** How much of the tissue is down in the slot. */
+    private static final int TISSUE_SUNK = 3;
 
     /**
-     * The TISSUE BOX as a box, after its sprite: black, its lit edges white (front top and right, top right), the
-     * tissue standing in the slot on top.
+     * The TISSUE BOX as a box, after its sprite: black with every edge white, and a soft tissue rising out of the slot
+     * on top (two crossed sheets, so it has some body from every side).
      */
     private static void drawTissueBox(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet) {
         Matrix4f matrix = pose.last().pose();
@@ -156,7 +158,8 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         // Front (+z) and back.
         quad(consumer, pose, matrix, x0, 0, z1, x1, BOX_H, z1, BOX_FRONT[0] / tw, (BOX_FRONT[1] + BOX_H) / th,
                 (BOX_FRONT[0] + BOX_W) / tw, BOX_FRONT[1] / th);
-        quad(consumer, pose, matrix, x0, 0, z0, x1, BOX_H, z0, texel(BOX_BLACK, tw, th));
+        quad(consumer, pose, matrix, x0, 0, z0, x1, BOX_H, z0, BOX_FRONT[0] / tw, (BOX_FRONT[1] + BOX_H) / th,
+                (BOX_FRONT[0] + BOX_W) / tw, BOX_FRONT[1] / th);
         // Sides: the right one as the sprite shows it (its front edge next to the front), the left one the same.
         side(consumer, pose, matrix, x1, 0, z1, x1, BOX_H, z0, BOX_SIDE[0] / tw, (BOX_SIDE[1] + BOX_H) / th,
                 (BOX_SIDE[0] + BOX_D) / tw, BOX_SIDE[1] / th);
@@ -167,11 +170,15 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                 (BOX_TOP[0] + BOX_W) / tw, (BOX_TOP[1] + BOX_D) / th);
         float[] black = texel(BOX_BLACK, tw, th);
         flat(consumer, pose, matrix, x0, 0, z0, x1, 0, z1, black[0], black[1], black[2], black[3]);
-        // The tissue, a thin cut-out standing in the slot.
-        pose.pushPose();
-        pose.translate(-TISSUE_W / 2F, BOX_H - 1, 0);
-        drawCutOut(consumer, pose, texture, sheet, TISSUE_U, TISSUE_V, TISSUE_W, TISSUE_H, null);
-        pose.popPose();
+        // The tissue: two thin cut-outs crossing in the slot.
+        for (int sheetOf = 0; sheetOf < 2; sheetOf++) {
+            pose.pushPose();
+            pose.translate(0, BOX_H - TISSUE_SUNK, 0);
+            pose.mulPose(Axis.YP.rotationDegrees(sheetOf == 0 ? 0 : 75));
+            pose.translate(-TISSUE_W / 2F, 0, 0);
+            drawCutOut(consumer, pose, texture, sheet, TISSUE_U, TISSUE_V, TISSUE_W, TISSUE_H, null);
+            pose.popPose();
+        }
     }
 
     /** The middle of one texel (u0, v0, u1, v1): a face all of that one colour. */

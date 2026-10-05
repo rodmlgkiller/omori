@@ -207,3 +207,6 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   8 x 6 blocks) and the LIGHTBULB's grey shadow under it (map 87's "shadow" event), drawn by the floor block under
   OMORI's spot (white_space_floor_drawing). Rooms built with the old layout are moved. The TISSUE BOX is long:
   18 x 9 x 10 of its pixels.
+- (later, user) The LIGHTBULB is exactly as it first was: a flat picture turned to the camera (no thickness), its
+  string going up in the same plane. The TISSUE BOX has every edge white, and its tissue is soft paper (white, grey
+  folds, no black outline) rising out of the slot, two crossed sheets (after a photo the user gave).
