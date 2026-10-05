@@ -209,4 +209,5 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   18 x 9 x 10 of its pixels.
 - (later, user) The LIGHTBULB is exactly as it first was: a flat picture turned to the camera (no thickness), its
   string going up in the same plane. The TISSUE BOX has every edge white, and its tissue is soft paper (white, grey
-  folds, no black outline) rising out of the slot, one sheet (after a photo the user gave; not two crossed).
+  folds) rising out of the slot, one sheet; then (user) the user's own design: a wide, low sheet, white with a
+  black outline and a step at its top right.

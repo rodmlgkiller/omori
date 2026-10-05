@@ -143,12 +143,12 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     // The TISSUE BOX (textures/whitespace/tissue_box.png): its size and where its faces are, in pixels.
     private static final int BOX_W = 18, BOX_H = 9, BOX_D = 10;
     private static final int[] BOX_FRONT = {0, 0}, BOX_SIDE = {18, 0}, BOX_TOP = {0, 9}, BOX_BLACK = {28, 0};
-    private static final int TISSUE_U = 18, TISSUE_V = 10, TISSUE_W = 12, TISSUE_H = 14;
+    private static final int TISSUE_U = 18, TISSUE_V = 10, TISSUE_W = 12, TISSUE_H = 6;
     /** How much of the tissue is down in the slot. */
-    private static final int TISSUE_SUNK = 3;
+    private static final int TISSUE_SUNK = 1;
 
     /**
-     * The TISSUE BOX as a box, after its sprite: black with every edge white, and a soft tissue rising out of the slot
+     * The TISSUE BOX as a box, after its sprite: black with every edge white, and the tissue (the user's design) in the slot
      * on top (one thin sheet).
      */
     private static void drawTissueBox(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet) {

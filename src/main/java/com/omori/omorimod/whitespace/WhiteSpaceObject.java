@@ -20,7 +20,7 @@ public enum WhiteSpaceObject {
     /** Lying on the floor. */
     SKETCHBOOK("sketchbook", Sheet.OBJECTS, Pose.LYING, 5, 0, 1, 0, 3.5, 0, 3.25, 12.5, 1, 12.75, true),
     /** A real box, made after its sprite (textures/whitespace/tissue_box.png), the tissue sticking out of its slot. */
-    TISSUE_BOX("tissue_box", Sheet.TISSUE_BOX, Pose.BOX, 0, 0, 0, 0, 3.5, 0, 5.5, 12.5, 10, 10.5, true),
+    TISSUE_BOX("tissue_box", Sheet.TISSUE_BOX, Pose.BOX, 0, 0, 0, 0, 3.5, 0, 5.5, 12.5, 7, 10.5, true),
     /**
      * Character 7, hanging from its string; it glows (step animation, move speed 1: 400 ms). Turned towards the
      * camera, as OMORI draws everything.
