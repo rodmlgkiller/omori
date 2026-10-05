@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,18 +43,33 @@ public final class WhiteSpace {
     public record Placement(BlockPos pos, Direction facing) {
     }
 
+    /** Blocks per OMORI tile in the room's layout (the things keep their size: it only spreads them out). */
+    public static final int TILE = 2;
+
     /**
-     * OMORI's room, relative to where OMORI wakes up: map 87's events, x right and y down as x east and z south. All
-     * of it faces OMORI's spot, as everything in OMORI faces the camera.
+     * OMORI's room, relative to where OMORI wakes up: map 87's events, x right and y down as x east and z south, a
+     * tile every {@link #TILE} blocks. All of it faces OMORI's spot, as everything in OMORI faces the camera.
      */
     public static final Map<WhiteSpaceObject, Placement> ROOM = Map.of(
-            WhiteSpaceObject.LAPTOP, new Placement(new BlockPos(-1, 1, -1), Direction.SOUTH),
-            WhiteSpaceObject.SKETCHBOOK, new Placement(new BlockPos(1, 1, -1), Direction.SOUTH),
-            WhiteSpaceObject.TISSUE_BOX, new Placement(new BlockPos(1, 1, 1), Direction.NORTH),
-            WhiteSpaceObject.MEWO, new Placement(new BlockPos(-2, 1, 2), Direction.NORTH),
-            WhiteSpaceObject.WHITE_DOOR, new Placement(new BlockPos(-2, 1, -4), Direction.SOUTH),
-            // It hangs from the ceiling, "wherever it is", drawn a tile lower than its event (28, 23).
-            WhiteSpaceObject.LIGHTBULB, new Placement(new BlockPos(0, 3, -3), Direction.SOUTH));
+            WhiteSpaceObject.LAPTOP, new Placement(tile(-1, 1, -1), Direction.SOUTH),
+            WhiteSpaceObject.SKETCHBOOK, new Placement(tile(1, 1, -1), Direction.SOUTH),
+            WhiteSpaceObject.TISSUE_BOX, new Placement(tile(1, 1, 1), Direction.NORTH),
+            WhiteSpaceObject.MEWO, new Placement(tile(-2, 1, 2), Direction.NORTH),
+            WhiteSpaceObject.WHITE_DOOR, new Placement(tile(-2, 1, -4), Direction.SOUTH),
+            // It hangs from the ceiling, "wherever it is", 3 blocks up, above its shadow (the "shadow" event, drawn
+            // on the floor at tile 28, 25; see FloorDrawingBlock).
+            WhiteSpaceObject.LIGHTBULB, new Placement(new BlockPos(0, 4, -3), Direction.SOUTH));
+
+    /** The floor block under OMORI's spot, which draws OMORI's floor drawings. */
+    public static final BlockPos FLOOR_DRAWING = new BlockPos(0, 0, 0);
+
+    /** Where the room's things were before (one block a tile): cleared out of older worlds. */
+    private static final BlockPos[] OLD_ROOM = {new BlockPos(-1, 1, -1), new BlockPos(1, 1, -1), new BlockPos(1, 1, 1),
+            new BlockPos(-2, 1, 2), new BlockPos(-2, 1, -4), new BlockPos(-2, 2, -4), new BlockPos(0, 3, -3)};
+
+    private static BlockPos tile(int x, int y, int z) {
+        return new BlockPos(x * TILE, y, z * TILE);
+    }
 
     private WhiteSpace() {
     }
@@ -64,6 +80,14 @@ public final class WhiteSpace {
 
     /** Puts OMORI's room back together where anything of it is missing. */
     public static void ensureRoom(ServerLevel level) {
+        for (BlockPos old : OLD_ROOM) {
+            if (level.getBlockState(old).getBlock() instanceof WhiteSpaceObjectBlock || level.getBlockState(old).getBlock() instanceof WhiteDoorTopBlock) {
+                level.setBlock(old, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+        if (!level.getBlockState(FLOOR_DRAWING).is(WhiteSpaceBlocks.FLOOR_DRAWING.get())) {
+            level.setBlock(FLOOR_DRAWING, WhiteSpaceBlocks.FLOOR_DRAWING.get().defaultBlockState(), Block.UPDATE_ALL);
+        }
         ROOM.forEach((object, placement) -> {
             BlockPos pos = placement.pos();
             BlockState state = WhiteSpaceBlocks.object(object).defaultBlockState().setValue(WhiteSpaceObjectBlock.FACING, placement.facing());

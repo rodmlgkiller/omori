@@ -202,3 +202,8 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - (later, user) The TISSUE BOX is a real box (11 x 10 x 7 of its pixels) made after its sprite: black, its lit edges
   white (front top and right, top right), a slot, and the tissue standing in it (textures/whitespace/tissue_box.png,
   drawn by hand from the sprite). The laptop screen's back is a plain black lid (it looked like a second screen).
+- (later, user) The room is spread out: 2 blocks per OMORI tile (the things keep their size); the LIGHTBULB hangs 3
+  blocks up. OMORI's floor drawings are there: the black rectangle around OMORI's spot ([SF]WS_Floor, 4 x 3 tiles,
+  8 x 6 blocks) and the LIGHTBULB's grey shadow under it (map 87's "shadow" event), drawn by the floor block under
+  OMORI's spot (white_space_floor_drawing). Rooms built with the old layout are moved. The TISSUE BOX is long:
+  18 x 9 x 10 of its pixels.

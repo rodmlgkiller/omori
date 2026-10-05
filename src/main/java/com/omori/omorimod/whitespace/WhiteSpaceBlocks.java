@@ -40,10 +40,20 @@ public final class WhiteSpaceBlocks {
             () -> new WhiteDoorTopBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).strength(0.5F).noOcclusion()
                     .noLootTable().sound(SoundType.WOOD).pushReaction(PushReaction.BLOCK)));
 
+    /** The floor under OMORI's spot, with OMORI's floor drawings on it (no item: only WHITE SPACE has it). */
+    public static final DeferredBlock<FloorDrawingBlock> FLOOR_DRAWING = BLOCKS.register("white_space_floor_drawing",
+            () -> new FloorDrawingBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).strength(1.5F, 6)
+                    .sound(SoundType.STONE).noLootTable()));
+
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WhiteSpaceObjectBlockEntity>> OBJECT_ENTITY =
             BLOCK_ENTITIES.register("white_space_object", () -> BlockEntityType.Builder.of(WhiteSpaceObjectBlockEntity::new,
                     OBJECTS.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FloorDrawingBlockEntity>> FLOOR_DRAWING_ENTITY =
+            BLOCK_ENTITIES.register("white_space_floor_drawing", () -> BlockEntityType.Builder.of(FloorDrawingBlockEntity::new,
+                    FLOOR_DRAWING.get()).build(null));
 
     private WhiteSpaceBlocks() {
     }

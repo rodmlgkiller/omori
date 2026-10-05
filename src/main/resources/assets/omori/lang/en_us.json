@@ -469,6 +469,7 @@
   "command.omori.keys.take": "Took KEY %s from %s player(s).",
   "command.omori.keys.reset": "Reset the HANGMAN of %s player(s).",
   "block.omori.white_space_floor": "WHITE SPACE Floor",
+  "block.omori.white_space_floor_drawing": "WHITE SPACE Floor",
   "block.omori.laptop": "LAPTOP",
   "block.omori.mewo": "MEWO",
   "block.omori.sketchbook": "SKETCHBOOK",

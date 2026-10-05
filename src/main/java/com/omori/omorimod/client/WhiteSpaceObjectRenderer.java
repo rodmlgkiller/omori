@@ -141,9 +141,9 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     }
 
     // The TISSUE BOX (textures/whitespace/tissue_box.png): its size and where its faces are, in pixels.
-    private static final int BOX_W = 11, BOX_H = 10, BOX_D = 7;
-    private static final int[] BOX_FRONT = {0, 0}, BOX_SIDE = {11, 0}, BOX_TOP = {0, 10}, BOX_BLACK = {20, 0};
-    private static final int TISSUE_U = 18, TISSUE_V = 10, TISSUE_W = 8, TISSUE_H = 7;
+    private static final int BOX_W = 18, BOX_H = 9, BOX_D = 10;
+    private static final int[] BOX_FRONT = {0, 0}, BOX_SIDE = {18, 0}, BOX_TOP = {0, 9}, BOX_BLACK = {28, 0};
+    private static final int TISSUE_U = 19, TISSUE_V = 10, TISSUE_W = 8, TISSUE_H = 7;
 
     /**
      * The TISSUE BOX as a box, after its sprite: black, its lit edges white (front top and right, top right), the

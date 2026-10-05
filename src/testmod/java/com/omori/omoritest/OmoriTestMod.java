@@ -1349,33 +1349,33 @@ public final class OmoriTestMod {
         step(20, () -> check("WHITE SPACE's music plays", mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
         step(1, () -> screenshot("omoritest_whitespace_spawn.png"));
         // The room, from behind OMORI's spot, facing north (the door, the LAPTOP, the LIGHTBULB...).
-        commands(1, "tp @s 0.5 1 4.5 180 12");
+        commands(1, "tp @s 0.5 1 7.5 180 18");
         step(20, () -> mc.gui.getChat().clearMessages(false));
         step(2, () -> screenshot("omoritest_whitespace_room.png"));
         // The things face OMORI's spot (they don't turn with the camera) and have some thickness: seen from the side.
         serverCheck(1, "the LAPTOP faces south, MEWO north", player -> player.level().getBlockState(laptop)
                 .getValue(WhiteSpaceObjectBlock.FACING) == Direction.SOUTH
                 && player.level().getBlockState(WhiteSpace.ROOM.get(WhiteSpaceObject.MEWO).pos()).getValue(WhiteSpaceObjectBlock.FACING) == Direction.NORTH);
-        commands(1, "tp @s 2.5 1 -2.5 60 15");
+        commands(1, "tp @s 6.5 1 -5.5 55 20");
         step(10, () -> screenshot("omoritest_whitespace_room_side.png"));
-        commands(1, "tp @s -2.5 1 -1.5 200 10");
+        commands(1, "tp @s -4.5 1 -5 190 10");
         step(10, () -> screenshot("omoritest_whitespace_door.png"));
         // Talking to MEWO: OMORI's message box, MEWO's name above it, the line typed out.
-        commands(1, "tp @s -1.5 1 0 0 27");
+        commands(1, "tp @s -3.5 1 2.2 0 30");
         step(10, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         step(12, () -> check("MEWO's line in the message box", OmoriMessageBox.currentText() != null));
         step(0, () -> screenshot("omoritest_whitespace_mewo_typing.png"));
         step(40, () -> screenshot("omoritest_whitespace_mewo.png"));
         step(200, () -> check("the box closes by itself", OmoriMessageBox.currentText() == null));
         // The LAPTOP opened on the floor (an L) and the SKETCHBOOK lying down, close up.
-        commands(1, "tp @s 0.3 1 0.8 170 45");
+        commands(1, "tp @s -1.2 1 -0.2 160 45");
         step(10, () -> screenshot("omoritest_whitespace_laptop.png"));
-        commands(1, "tp @s -2.3 1 0.3 -135 35");
+        commands(1, "tp @s -3.8 1 -0.7 -109 35");
         step(10, () -> screenshot("omoritest_whitespace_laptop_side.png"));
         // The laptop's back is a black lid; the TISSUE BOX is a box.
-        commands(1, "tp @s -0.4 1 -2.6 20 35");
+        commands(1, "tp @s -1.4 1 -3.8 3 35");
         step(10, () -> screenshot("omoritest_whitespace_laptop_back.png"));
-        commands(1, "tp @s 0.4 1 -0.1 -25 45");
+        commands(1, "tp @s 2.0 1 0.6 -15 40");
         step(10, () -> screenshot("omoritest_whitespace_tissue_box.png"));
         // A new line replaces the one shown at once; they never pile up.
         step(1, () -> {

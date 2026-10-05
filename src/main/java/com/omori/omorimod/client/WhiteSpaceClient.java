@@ -42,6 +42,7 @@ public final class WhiteSpaceClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(WhiteSpaceBlocks.OBJECT_ENTITY.get(), context -> new WhiteSpaceObjectRenderer());
+        event.registerBlockEntityRenderer(WhiteSpaceBlocks.FLOOR_DRAWING_ENTITY.get(), context -> new FloorDrawingRenderer());
     }
 
     public static boolean inWhiteSpace() {
