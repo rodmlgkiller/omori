@@ -213,3 +213,11 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   black outline and a step at its top right.
 - The room is also brought up to date when the world starts and when a player logs in already in WHITE SPACE (it
   used to be only on arriving, so a player who stayed there kept an older room, without the floor drawings).
+- (user) The LIGHTBULB and its shadow are a block further back (z -4).
+- (user) WHITE SPACE loops, like OMORI's: a player more than 80 blocks (horizontally) from (0, 0, 0) comes back in
+  from the opposite point of that circle (79 blocks out), same height, facing and speed, so walking away is walking
+  back to the room. The room's things are block entities, drawn only within 64 blocks, so nothing on either side
+  gives the jump away. It waits while another player there could be looking at them (within 192 blocks and 70
+  degrees of where they look). Not tested with two players (the test harness has one).
+- (user) A MISS on an omori player is also drawn over the player itself in third person (it was only on the
+  portrait for them; other players already saw it over them). Its damage numbers stay on the portrait only.

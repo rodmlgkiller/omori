@@ -15,6 +15,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * The damage props received from the server: they jump up, stay a moment and fade, OMORI style. Older props over the
@@ -45,8 +46,12 @@ public final class DamagePopups {
     }
 
     static boolean hasPopups(int entityId) {
+        return hasPopups(entityId, popup -> true);
+    }
+
+    static boolean hasPopups(int entityId, Predicate<Popup> shown) {
         for (Active active : ACTIVE) {
-            if (active.entityId() == entityId) {
+            if (active.entityId() == entityId && shown.test(active.popup())) {
                 return true;
             }
         }
@@ -63,9 +68,14 @@ public final class DamagePopups {
 
     /** All live props of one entity, newest at {@code bottomY}, older ones stacked above. */
     static void drawOn(SpriteSink sink, int entityId, int centerX, int bottomY) {
+        drawOn(sink, entityId, centerX, bottomY, popup -> true);
+    }
+
+    /** Only the props {@code shown} accepts (e.g. just the MISSes). */
+    static void drawOn(SpriteSink sink, int entityId, int centerX, int bottomY, Predicate<Popup> shown) {
         long now = Util.getMillis();
         List<Active> props = ACTIVE.stream()
-                .filter(active -> active.entityId() == entityId)
+                .filter(active -> active.entityId() == entityId && shown.test(active.popup()))
                 .sorted(Comparator.comparingLong(Active::start).reversed())
                 .toList();
         for (int i = 0; i < props.size(); i++) {

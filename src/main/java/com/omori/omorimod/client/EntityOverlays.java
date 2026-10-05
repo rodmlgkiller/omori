@@ -5,6 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.InvulnerablePayload;
+import com.omori.omorimod.popup.Popup;
 import com.omori.omorimod.stats.InvulnerableSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -18,6 +19,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
+
+import java.util.function.Predicate;
 
 /**
  * Drawn over other living entities, as a camera-facing billboard just above the head (below
@@ -43,14 +46,16 @@ public final class EntityOverlays {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer me = mc.player;
         LivingEntity entity = event.getEntity();
-        // Your own props: an omori sees them over its portrait; anyone else over itself, in third person.
+        // Your own props: an omori sees them over its portrait (and, in third person, its MISSes over itself too);
+        // anyone else over itself, in third person.
         boolean omori = me != null && ClassUtil.hasClass(me, OmoriClassRules.OMORI);
-        if (me == null || (entity == me && (omori || mc.options.getCameraType().isFirstPerson()))) {
+        if (me == null || (entity == me && mc.options.getCameraType().isFirstPerson())) {
             return;
         }
+        Predicate<Popup> shown = entity == me && omori ? popup -> popup == Popup.MISS : popup -> true;
         // Health bars are an omori thing; damage props are seen by everyone.
-        boolean bar = omori && showsHealthBar(entity, me);
-        boolean popups = DamagePopups.hasPopups(entity.getId());
+        boolean bar = omori && entity != me && showsHealthBar(entity, me);
+        boolean popups = DamagePopups.hasPopups(entity.getId(), shown);
         if (!bar && !popups) {
             return;
         }
@@ -71,7 +76,7 @@ public final class EntityOverlays {
                     entity.getHealth() / entity.getMaxHealth(), Mth.ceil(entity.getHealth()), Mth.ceil(entity.getMaxHealth()));
             popupBottom = -OmoriSprites.SLOT_H - POPUP_GAP;
         }
-        DamagePopups.drawOn(sink, entity.getId(), 0, popupBottom);
+        DamagePopups.drawOn(sink, entity.getId(), 0, popupBottom, shown);
         pose.popPose();
     }
 

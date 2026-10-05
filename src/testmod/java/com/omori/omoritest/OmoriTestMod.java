@@ -40,6 +40,8 @@ import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.pocket.PocketData;
+import com.omori.omorimod.popup.Popup;
+import com.omori.omorimod.popup.Popups;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.skill.Skill;
@@ -1389,6 +1391,18 @@ public final class OmoriTestMod {
         });
         step(2, () -> check("a new line replaces the old one", OmoriMessageBox.currentText() != null
                 && OmoriMessageBox.currentText().getString().equals("second")));
+        // The loop: past 80 blocks from the middle, back in from the opposite side, walking towards the room.
+        commands(1, "tp @s 85.5 1 0.5 -90 0");
+        serverCheck(3, "past 80 blocks east: back in from the west, still facing east", player ->
+                player.getX() > -80 && player.getX() < -77 && Math.abs(player.getZ() + 0.47) < 0.1
+                        && Math.abs(Mth.wrapDegrees(player.getYRot() + 90)) < 1);
+        commands(1, "tp @s 30.5 1 -70.5 -135 0");
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(40, () -> mc.options.keyUp.setDown(false));
+        serverCheck(2, "walking out north-east: back in from the south-west, heading for the room", player -> {
+            LOGGER.info("[OMORITEST] after walking out: {}", player.position());
+            return player.getX() < 0 && player.getZ() > 0 && Math.hypot(player.getX(), player.getZ()) < 80;
+        });
         // No weather.
         commands(1, "weather thunder");
         step(40, () -> check("no rain in WHITE SPACE", mc.level.getRainLevel(1) == 0 && mc.level.getThunderLevel(1) == 0));
@@ -1434,6 +1448,17 @@ public final class OmoriTestMod {
         step(30, () -> check("not omori: no intro", WhiteSpaceClient.inWhiteSpace() && !(mc.screen instanceof WhiteSpaceIntroScreen)));
         commands(1, "whitespace @s leave", "class @s omori");
         step(20, () -> selectSlot(0));
+
+        section("miss_self");
+        // A MISS on an omori player is seen over it in third person too (its numbers stay on the portrait).
+        commands(1, "class @s omori", "tp @s 1000.5 -60 1000.5 0 10");
+        step(5, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        serverCheck(5, "a MISS on the omori player", player -> {
+            Popups.showAround(player, Popup.MISS, 0);
+            return true;
+        });
+        step(4, () -> screenshot("omoritest_miss_self.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
 
         section("knife_reference");
         // The same views with a vanilla iron sword held normally, to compare the knife's angle with.

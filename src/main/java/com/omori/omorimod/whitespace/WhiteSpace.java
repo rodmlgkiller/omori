@@ -59,14 +59,15 @@ public final class WhiteSpace {
             WhiteSpaceObject.WHITE_DOOR, new Placement(tile(-2, 1, -4), Direction.SOUTH),
             // It hangs from the ceiling, "wherever it is", 3 blocks up, above its shadow (the "shadow" event, drawn
             // on the floor at tile 28, 25; see FloorDrawingBlock).
-            WhiteSpaceObject.LIGHTBULB, new Placement(new BlockPos(0, 4, -3), Direction.SOUTH));
+            WhiteSpaceObject.LIGHTBULB, new Placement(new BlockPos(0, 4, -4), Direction.SOUTH));
 
     /** The floor block under OMORI's spot, which draws OMORI's floor drawings. */
     public static final BlockPos FLOOR_DRAWING = new BlockPos(0, 0, 0);
 
-    /** Where the room's things were before (one block a tile): cleared out of older worlds. */
+    /** Where the room's things were before (one block a tile; the LIGHTBULB a block forward): cleared out of older worlds. */
     private static final BlockPos[] OLD_ROOM = {new BlockPos(-1, 1, -1), new BlockPos(1, 1, -1), new BlockPos(1, 1, 1),
-            new BlockPos(-2, 1, 2), new BlockPos(-2, 1, -4), new BlockPos(-2, 2, -4), new BlockPos(0, 3, -3)};
+            new BlockPos(-2, 1, 2), new BlockPos(-2, 1, -4), new BlockPos(-2, 2, -4), new BlockPos(0, 3, -3),
+            new BlockPos(0, 4, -3)};
 
     private static BlockPos tile(int x, int y, int z) {
         return new BlockPos(x * TILE, y, z * TILE);
