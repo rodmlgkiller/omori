@@ -149,7 +149,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
 
     /**
      * The TISSUE BOX as a box, after its sprite: black with every edge white, and a soft tissue rising out of the slot
-     * on top (two crossed sheets, so it has some body from every side).
+     * on top (one thin sheet).
      */
     private static void drawTissueBox(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet) {
         Matrix4f matrix = pose.last().pose();
@@ -170,15 +170,11 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                 (BOX_TOP[0] + BOX_W) / tw, (BOX_TOP[1] + BOX_D) / th);
         float[] black = texel(BOX_BLACK, tw, th);
         flat(consumer, pose, matrix, x0, 0, z0, x1, 0, z1, black[0], black[1], black[2], black[3]);
-        // The tissue: two thin cut-outs crossing in the slot.
-        for (int sheetOf = 0; sheetOf < 2; sheetOf++) {
-            pose.pushPose();
-            pose.translate(0, BOX_H - TISSUE_SUNK, 0);
-            pose.mulPose(Axis.YP.rotationDegrees(sheetOf == 0 ? 0 : 75));
-            pose.translate(-TISSUE_W / 2F, 0, 0);
-            drawCutOut(consumer, pose, texture, sheet, TISSUE_U, TISSUE_V, TISSUE_W, TISSUE_H, null);
-            pose.popPose();
-        }
+        // The tissue: one thin sheet standing in the slot.
+        pose.pushPose();
+        pose.translate(-TISSUE_W / 2F, BOX_H - TISSUE_SUNK, 0);
+        drawCutOut(consumer, pose, texture, sheet, TISSUE_U, TISSUE_V, TISSUE_W, TISSUE_H, null);
+        pose.popPose();
     }
 
     /** The middle of one texel (u0, v0, u1, v1): a face all of that one colour. */
