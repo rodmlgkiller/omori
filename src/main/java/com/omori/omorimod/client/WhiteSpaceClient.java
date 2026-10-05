@@ -12,6 +12,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.client.event.SelectMusicEvent;
 
 /**
  * WHITE SPACE on the client: its sky (WhiteSpaceEffects), its things' sprites, its music (OMORI's white_space, looping),
- * no rain, no shadows under anything, and OMORI's intro once the player is there.
+ * no rain, no shadows under anything, no coordinates in F3, and OMORI's intro once the player is there.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class WhiteSpaceClient {
@@ -55,6 +56,23 @@ public final class WhiteSpaceClient {
         if (inWhiteSpace() && Minecraft.getInstance().player != null) {
             event.setMusic(WhiteSpaceIntroScreen.beforeArrival() ? null : MUSIC);
         }
+    }
+
+    /**
+     * Nobody knows where they are in WHITE SPACE: F3 shows "?" for the position, block, chunk and targeted
+     * block / fluid (creative players too).
+     */
+    @SubscribeEvent
+    public static void onDebugText(CustomizeGuiOverlayEvent.DebugText event) {
+        if (!inWhiteSpace()) {
+            return;
+        }
+        event.getLeft().replaceAll(line -> line.startsWith("XYZ:") ? "XYZ: ? / ? / ?"
+                : line.startsWith("Block:") ? "Block: ? ? ? [? ? ?]"
+                : line.startsWith("Chunk:") ? "Chunk: ? ? ? [? ? in r.?.?.mca]"
+                : line);
+        event.getRight().replaceAll(line -> line.contains("Targeted Block: ") || line.contains("Targeted Fluid: ")
+                ? line.substring(0, line.indexOf(": ") + 2) + "?, ?, ?" : line);
     }
 
     /** "Sin sombras": no round shadow under anyone there. */

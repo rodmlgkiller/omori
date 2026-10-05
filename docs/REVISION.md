@@ -221,3 +221,5 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   degrees of where they look). Not tested with two players (the test harness has one).
 - (user) A MISS on an omori player is also drawn over the player itself in third person (it was only on the
   portrait for them; other players already saw it over them). Its damage numbers stay on the portrait only.
+- (user) In WHITE SPACE, F3 shows "?" instead of the position (XYZ, Block, Chunk) and of the targeted block /
+  fluid's coordinates, for everyone there (creative too).
