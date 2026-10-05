@@ -5,24 +5,43 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The things in OMORI's WHITE SPACE (OmoriSource map 87), each a block drawn as its OMORI picture: a flat cut-out
- * with a little thickness (both faces drawn, like Minecraft's items), standing on the block's floor and facing the
- * way it was placed. Where the picture is in its sheet, how it animates and how big it is in the world.
+ * The things in OMORI's WHITE SPACE (OmoriSource map 87), each a block drawn as its OMORI picture: a cut-out with a
+ * little thickness (both faces drawn, like Minecraft's items), posed on the block's floor (see {@link Pose}) and facing
+ * the way it was placed. Where the picture is in its sheet, how it animates and how big it is in the world.
  */
 public enum WhiteSpaceObject {
-    /** DW_OBJECTS_WSNB character 0, facing down; its screen flickers (step animation, move speed 4: 250 ms). */
-    LAPTOP("laptop", Sheet.OBJECTS, 0, 0, 0, 250, 2, 0, 6, 14, 12, 10, true),
+    /**
+     * DW_OBJECTS_WSNB character 0, facing down; its screen flickers (step animation, move speed 4: 250 ms). Opened on
+     * the floor: its keyboard lying flat, its screen standing up behind it.
+     */
+    LAPTOP("laptop", Sheet.OBJECTS, Pose.LAPTOP, 0, 0, 0, 250, 3.5, 0, 5, 12.5, 6, 11, true),
     /** Character 2 facing left (as MEWO sits in WHITE SPACE), step animation at move speed 3: 300 ms. */
-    MEWO("mewo", Sheet.OBJECTS, 2, 1, 1, 300, 1, 0, 6, 15, 12, 10, true),
-    SKETCHBOOK("sketchbook", Sheet.OBJECTS, 5, 0, 1, 0, 3, 0, 6, 13, 13, 10, true),
-    TISSUE_BOX("tissue_box", Sheet.OBJECTS, 5, 0, 0, 0, 2, 0, 6, 14, 12, 10, true),
-    /** Character 7, hanging from its string; it glows (step animation, move speed 1: 400 ms). */
-    LIGHTBULB("lightbulb", Sheet.OBJECTS, 7, 0, 1, 400, 5, 0, 6, 11, 12, 10, false),
+    MEWO("mewo", Sheet.OBJECTS, Pose.STANDING, 2, 1, 1, 300, 1, 0, 6, 15, 12, 10, true),
+    /** Lying on the floor. */
+    SKETCHBOOK("sketchbook", Sheet.OBJECTS, Pose.LYING, 5, 0, 1, 0, 3.5, 0, 3.25, 12.5, 1, 12.75, true),
+    TISSUE_BOX("tissue_box", Sheet.OBJECTS, Pose.STANDING, 5, 0, 0, 0, 2, 0, 6, 14, 12, 10, true),
+    /**
+     * Character 7, hanging from its string; it glows (step animation, move speed 1: 400 ms). Turned towards the
+     * camera, as OMORI draws everything.
+     */
+    LIGHTBULB("lightbulb", Sheet.OBJECTS, Pose.FACING_CAMERA, 7, 0, 1, 400, 5, 0, 6, 11, 12, 10, false),
     /**
      * The white door OMORI shows when it is used (picture ws_door), two blocks high: the WHITE DOOR's top half is
      * WhiteDoorTopBlock.
      */
-    WHITE_DOOR("white_door", Sheet.DOOR, 0, 0, 0, 0, 2.8, 0, 7, 13.2, 16, 9, true);
+    WHITE_DOOR("white_door", Sheet.DOOR, Pose.STANDING, 0, 0, 0, 0, 2.8, 0, 7, 13.2, 16, 9, true);
+
+    /** How the picture is set in the world. */
+    public enum Pose {
+        /** Upright, facing the block's way. */
+        STANDING,
+        /** Flat on the floor, its top away from the block's front. */
+        LYING,
+        /** The laptop's L: the keyboard (picture rows 21 to 30) flat, the screen (rows 9 to 20) up behind it. */
+        LAPTOP,
+        /** Upright, always turned towards the camera (not solid: just a picture). */
+        FACING_CAMERA
+    }
 
     /** Where the pictures come from, and how many of their pixels make a block. */
     public enum Sheet {
@@ -50,15 +69,17 @@ public enum WhiteSpaceObject {
 
     private final String id;
     private final Sheet sheet;
+    private final Pose pose;
     private final int character, row, pattern, frameMillis;
     /** Its shape facing north or south, and turned for east or west. */
     private final VoxelShape shapeNorthSouth, shapeEastWest;
     private final boolean solid;
 
-    WhiteSpaceObject(String id, Sheet sheet, int character, int row, int pattern, int frameMillis,
+    WhiteSpaceObject(String id, Sheet sheet, Pose pose, int character, int row, int pattern, int frameMillis,
                      double x0, double y0, double z0, double x1, double y1, double z1, boolean solid) {
         this.id = id;
         this.sheet = sheet;
+        this.pose = pose;
         this.character = character;
         this.row = row;
         this.pattern = pattern;
@@ -70,6 +91,10 @@ public enum WhiteSpaceObject {
 
     public String id() {
         return id;
+    }
+
+    public Pose pose() {
+        return pose;
     }
 
     public Sheet sheet() {

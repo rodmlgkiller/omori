@@ -18,15 +18,14 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 
 import javax.annotation.Nullable;
-import java.util.ArrayDeque;
 import java.util.List;
 
 /**
  * OMORI's message window (OmoriSource "Omori BASE" Window_Message) for the mod's pop-up lines: 608 x 112 (4 rows of
  * 24) at the bottom of OMORI's 640 x 480 screen, black with a white border, opening and closing from its middle in 10
  * frames, the text typed one letter a frame (OMORI's speed) in its font, with the name box above it when someone
- * speaks. Here nobody presses a key to go on: each line stays a moment once typed, then the box closes (or the next
- * line comes).
+ * speaks. Here nobody presses a key to go on: each line stays a moment once typed, then the box closes; a new line
+ * replaces the one shown at once (they never pile up).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class OmoriMessageBox {
@@ -46,13 +45,11 @@ public final class OmoriMessageBox {
 
     // Timing, at OMORI's 60 frames a second.
     private static final float OPEN_FRAMES = 255 / 25F;
-    private static final long HOLD_MS = 1500, HOLD_PER_CHAR_MS = 30, HOLD_QUEUED_MS = 700;
-    private static final int MAX_QUEUED = 4;
+    private static final long HOLD_MS = 1500, HOLD_PER_CHAR_MS = 30;
 
     private record Line(@Nullable Component speaker, Component text) {
     }
 
-    private static final ArrayDeque<Line> QUEUE = new ArrayDeque<>();
     @Nullable
     private static Line current;
     private static long shownAt;
@@ -71,15 +68,11 @@ public final class OmoriMessageBox {
     }
 
     public static void show(@Nullable Component speaker, Component text) {
-        Line line = new Line(speaker, text);
-        if (current == null) {
-            start(line);
-        } else {
-            if (QUEUE.size() >= MAX_QUEUED) {
-                QUEUE.pollFirst();
-            }
-            QUEUE.addLast(line);
-        }
+        long now = Util.getMillis();
+        // The box goes on from however open it is: the old line just goes, and the new one is typed out.
+        float open = current == null ? 0 : openness(now);
+        start(new Line(speaker, text));
+        shownAt = now - (long) (open * OPEN_FRAMES * 1000 / 60);
     }
 
     /** For tests: the line being shown, or null. */
@@ -101,7 +94,6 @@ public final class OmoriMessageBox {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-        QUEUE.clear();
         current = null;
     }
 
@@ -129,22 +121,12 @@ public final class OmoriMessageBox {
             float typed = framesSince(shownAt) - OPEN_FRAMES;
             if (typed >= length(current.text())) {
                 long typedAt = shownAt + (long) ((OPEN_FRAMES + length(current.text())) * 1000 / 60);
-                long hold = QUEUE.isEmpty() ? HOLD_MS + HOLD_PER_CHAR_MS * length(current.text()) : HOLD_QUEUED_MS;
-                if (now - typedAt >= hold) {
-                    if (QUEUE.isEmpty()) {
-                        closingAt = now;
-                    } else {
-                        // The next line in the same box, as OMORI goes on to its next message.
-                        start(QUEUE.pollFirst());
-                        shownAt -= (long) (OPEN_FRAMES * 1000 / 60);
-                    }
+                if (now - typedAt >= HOLD_MS + HOLD_PER_CHAR_MS * length(current.text())) {
+                    closingAt = now;
                 }
             }
         } else if (openness(now) <= 0) {
             current = null;
-            if (!QUEUE.isEmpty()) {
-                start(QUEUE.pollFirst());
-            }
         }
     }
 

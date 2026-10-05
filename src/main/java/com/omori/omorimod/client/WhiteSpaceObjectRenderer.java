@@ -18,7 +18,9 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 
@@ -31,8 +33,9 @@ import java.util.Optional;
 
 /**
  * WHITE SPACE's things as OMORI draws them, but solid: their picture cut out with a little thickness, like Minecraft's
- * items (both faces, the back one mirrored, and the edge of every pixel), standing on the block's floor and facing
- * the block's way, stepping through its frames. The LIGHTBULB's string goes on up out of sight. Always full bright,
+ * items (both faces, the back one mirrored, and the edge of every pixel), posed on the block's floor (standing,
+ * lying, or as an open laptop) and facing the block's way (the LIGHTBULB turns to the camera), stepping through
+ * its frames. The LIGHTBULB's string goes on up out of sight. Always full bright,
  * with no shading, like the rest of WHITE SPACE.
  */
 public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceObjectBlockEntity> {
@@ -65,13 +68,33 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
 
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
-        pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
-        // One unit is one pixel of the picture, its bottom middle at the block's floor.
+        if (object.pose() == WhiteSpaceObject.Pose.FACING_CAMERA) {
+            Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                    .subtract(Vec3.atBottomCenterOf(entity.getBlockPos()));
+            pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
+        } else {
+            pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        }
+        // One unit is one pixel of the picture; the front (+z) faces the block's way.
         float pixel = 1 / sheet.pixelsPerBlock;
         pose.scale(pixel, pixel, pixel);
-        pose.translate(-sheet.frameWidth / 2F, 0, 0);
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
-        drawCutOut(consumer, pose, texture, sheet, frame[0], frame[1]);
+        int w = sheet.frameWidth, h = sheet.frameHeight, depth = Math.round(sheet.depthPixels);
+        switch (object.pose()) {
+            case LYING -> {
+                // Face up, resting on the floor, its top away from the front.
+                pose.translate(0, sheet.depthPixels / 2, 0);
+                pose.mulPose(Axis.XP.rotationDegrees(-90));
+                pose.translate(-w / 2F, -h / 2F, 0);
+                drawCutOut(consumer, pose, texture, sheet, frame[0], frame[1], w, h);
+            }
+            case LAPTOP -> drawLaptop(consumer, pose, texture, sheet, frame[0], frame[1], depth);
+            default -> {
+                // Its bottom middle on the block's floor.
+                pose.translate(-w / 2F, 0, 0);
+                drawCutOut(consumer, pose, texture, sheet, frame[0], frame[1], w, h);
+            }
+        }
         pose.popPose();
 
         if (object == WhiteSpaceObject.LIGHTBULB) {
@@ -87,11 +110,36 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         }
     }
 
-    /** The frame at (u, v) of the texture: front, back and pixel edges, {@code depthPixels} thick around z 0. */
+    /** The laptop's keyboard and screen: where they are in its 32 px frame. */
+    private static final int LAPTOP_X = 7, LAPTOP_W = 18, SCREEN_Y = 9, SCREEN_H = 12, KEYBOARD_Y = 21, KEYBOARD_H = 10;
+    /** How far back the open screen leans. */
+    private static final float SCREEN_LEAN = 15;
+
+    /**
+     * An open laptop on the floor, made of OMORI's laptop picture: the keyboard flat, its hinge at the back, and the
+     * screen (still flickering) standing up from the hinge, leaning back a little.
+     */
+    private static void drawLaptop(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
+                                   int u, int v, int depth) {
+        float hinge = -KEYBOARD_H / 2F;
+        pose.pushPose();
+        pose.translate(0, depth / 2F, 0);
+        pose.mulPose(Axis.XP.rotationDegrees(-90));
+        pose.translate(-LAPTOP_W / 2F, hinge, 0);
+        drawCutOut(consumer, pose, texture, sheet, u + LAPTOP_X, v + KEYBOARD_Y, LAPTOP_W, KEYBOARD_H);
+        pose.popPose();
+        pose.pushPose();
+        pose.translate(0, depth, hinge);
+        pose.mulPose(Axis.XP.rotationDegrees(-SCREEN_LEAN));
+        pose.translate(-LAPTOP_W / 2F, 0, -depth / 2F);
+        drawCutOut(consumer, pose, texture, sheet, u + LAPTOP_X, v + SCREEN_Y, LAPTOP_W, SCREEN_H);
+        pose.popPose();
+    }
+
+    /** The w x h picture at (u, v) of the texture: front, back and pixel edges, {@code depthPixels} thick around z 0. */
     private static void drawCutOut(VertexConsumer consumer, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
-                                   int u, int v) {
+                                   int u, int v, int w, int h) {
         Matrix4f matrix = pose.last().pose();
-        int w = sheet.frameWidth, h = sheet.frameHeight;
         float tw = sheet.width, th = sheet.height;
         float front = sheet.depthPixels / 2, back = -front;
         // Rows go down in the picture and up in the world.

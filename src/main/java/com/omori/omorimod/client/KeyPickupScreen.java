@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 
@@ -88,15 +89,19 @@ public class KeyPickupScreen extends Screen {
         if (mc.player == null) {
             return;
         }
+        // One box (a new line would replace the last): the KEYS left, then the HANGMAN MENU on the next line.
+        MutableComponent text = Component.empty();
         if (pickup.correctLeft() >= 0) {
-            Component left = pickup.correctLeft() == 1 ? Component.translatable(KEY + "left_one")
-                    : Component.translatable(KEY + "left", pickup.correctLeft());
-            OmoriMessageBox.show(left);
+            text.append(pickup.correctLeft() == 1 ? Component.translatable(KEY + "left_one")
+                    : Component.translatable(KEY + "left", pickup.correctLeft()));
         }
         if (pickup.first()) {
             // OMORI's \c[4]HANGMAN MENU\c[0].
             Component menu = Component.translatable(KEY + "access.menu").withColor(OmoriMessageBox.YELLOW);
-            OmoriMessageBox.show(Component.translatable(KEY + "access", menu));
+            text.append(text.getSiblings().isEmpty() ? "" : "\n").append(Component.translatable(KEY + "access", menu));
+        }
+        if (!text.getSiblings().isEmpty()) {
+            OmoriMessageBox.show(text);
         }
     }
 

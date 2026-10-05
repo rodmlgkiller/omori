@@ -22,6 +22,7 @@ import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.minecraft.core.BlockPos;
@@ -117,7 +118,7 @@ public final class OmoriTestMod {
         mc.options.pauseOnLostFocus = false;
 
         // A fixed, empty spot far from whatever the user built in this (superflat) world, so screenshots repeat.
-        commands(1, "tp @s 1000 -60 1000 0 0");
+        commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0");
         // Omori players never regenerate, so the saved world may have left Dev nearly dead: heal first.
         commands(60, "gamemode survival", "time set noon", "weather clear", "effect clear @s", "kill @e[type=husk]",
                 "effect give @s minecraft:instant_health 1 10 true");
@@ -1366,6 +1367,18 @@ public final class OmoriTestMod {
         step(0, () -> screenshot("omoritest_whitespace_mewo_typing.png"));
         step(40, () -> screenshot("omoritest_whitespace_mewo.png"));
         step(200, () -> check("the box closes by itself", OmoriMessageBox.currentText() == null));
+        // The LAPTOP opened on the floor (an L) and the SKETCHBOOK lying down, close up.
+        commands(1, "tp @s 0.3 1 0.8 170 45");
+        step(10, () -> screenshot("omoritest_whitespace_laptop.png"));
+        commands(1, "tp @s -2.3 1 0.3 -135 35");
+        step(10, () -> screenshot("omoritest_whitespace_laptop_side.png"));
+        // A new line replaces the one shown at once; they never pile up.
+        step(1, () -> {
+            OmoriMessageBox.show(Component.literal("first"));
+            OmoriMessageBox.show(Component.literal("second"));
+        });
+        step(2, () -> check("a new line replaces the old one", OmoriMessageBox.currentText() != null
+                && OmoriMessageBox.currentText().getString().equals("second")));
         // No weather.
         commands(1, "weather thunder");
         step(40, () -> check("no rain in WHITE SPACE", mc.level.getRainLevel(1) == 0 && mc.level.getThunderLevel(1) == 0));

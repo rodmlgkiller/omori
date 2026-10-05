@@ -194,3 +194,8 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   waiting). Used for: POCKET (stored, got, can't eat yet), CLAMS earned, skill refusals, "can't get any happier",
   WHITE SPACE's things, and the KEYS left / HANGMAN MENU lines (HANGMAN MENU in yellow, as OMORI's \c[4]).
   Chat messages from commands, class changes and level ups stay in the chat.
+- (later, user) The LIGHTBULB turns to the camera again; the SKETCHBOOK lies on the floor; the LAPTOP is an open
+  laptop in an L: its picture cut in two (keyboard rows 21-30 flat on the floor, screen rows 9-20 standing up from
+  the hinge, leaning back 15 degrees), the screen still flickering.
+- (user) Message box lines never pile up: a new one replaces the one shown at once. The first KEY's two lines
+  ("N KEYS left..." and the HANGMAN MENU) share one box, one per line.
