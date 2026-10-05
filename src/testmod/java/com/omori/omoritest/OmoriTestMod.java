@@ -1334,6 +1334,11 @@ public final class OmoriTestMod {
         section("whitespace");
         // WHITE SPACE: /whitespace, OMORI's intro for omori players, the white room; nothing breaks, is placed or spawns.
         BlockPos laptop = WhiteSpace.ROOM.get(WhiteSpaceObject.LAPTOP).pos();
+        // The room is brought up to date as the world starts, before anyone goes there (older rooms had no drawings).
+        serverCheck(1, "on world start: the room's floor drawings are there", player -> {
+            var whiteSpace = player.server.getLevel(WhiteSpace.LEVEL);
+            return whiteSpace != null && whiteSpace.getBlockState(WhiteSpace.FLOOR_DRAWING).is(WhiteSpaceBlocks.FLOOR_DRAWING.get());
+        });
         commands(1, "class @s omori", "gamemode survival", "weather clear", "tp @s 1000 -60 1000 0 0");
         commands(5, "whitespace @s");
         serverCheck(20, "in WHITE SPACE where OMORI wakes up, the room built, the way back kept", player ->

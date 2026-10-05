@@ -211,3 +211,5 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   string going up in the same plane. The TISSUE BOX has every edge white, and its tissue is soft paper (white, grey
   folds) rising out of the slot, one sheet; then (user) the user's own design: a wide, low sheet, white with a
   black outline and a step at its top right.
+- The room is also brought up to date when the world starts and when a player logs in already in WHITE SPACE (it
+  used to be only on arriving, so a player who stayed there kept an older room, without the floor drawings).

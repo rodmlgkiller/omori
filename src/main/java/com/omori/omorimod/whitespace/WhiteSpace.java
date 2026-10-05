@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Map;
@@ -137,6 +138,23 @@ public final class WhiteSpace {
             if (JuiceUtil.isOmori(player)) {
                 PacketDistributor.sendToPlayer(player, WhiteSpaceIntroPayload.INSTANCE);
             }
+        }
+    }
+
+    /** Also when the world starts, so a room from an older version is brought up to date even if nobody arrives. */
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        ServerLevel level = event.getServer().getLevel(LEVEL);
+        if (level != null) {
+            ensureRoom(level);
+        }
+    }
+
+    /** And for a player who comes back into the game already there (no intro: they never left). */
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isIn(player.level())) {
+            ensureRoom(player.serverLevel());
         }
     }
 }
