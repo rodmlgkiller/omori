@@ -15,6 +15,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
@@ -77,6 +78,14 @@ public final class OmoriKeys {
 
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
+        if (hidesHud()) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Nor the outline of the block looked at (the WHITE DOOR opening in a scene). */
+    @SubscribeEvent
+    public static void onBlockHighlight(RenderHighlightEvent.Block event) {
         if (hidesHud()) {
             event.setCanceled(true);
         }

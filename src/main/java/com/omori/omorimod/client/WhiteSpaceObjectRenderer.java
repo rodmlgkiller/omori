@@ -106,6 +106,17 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
             default -> {
                 // Its bottom middle on the block's floor.
                 pose.translate(-w / 2F, 0, 0);
+                float doorAngle = object == WhiteSpaceObject.WHITE_DOOR ? doorAngle(entity) : 0;
+                if (doorAngle > 0) {
+                    // Open: black where the door was, the door swung out on its hinge (its front left edge).
+                    float front = sheet.depthPixels / 2;
+                    drawDoorway(buffers.getBuffer(RenderType.entitySolid(WHITE)), pose, w, h);
+                    // Asking for another buffer ended the door's: ask again.
+                    consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+                    pose.translate(0, 0, front);
+                    pose.mulPose(Axis.YP.rotationDegrees(-doorAngle));
+                    pose.translate(0, 0, -front);
+                }
                 drawCutOut(consumer, pose, texture, sheet, frame[0], frame[1], w, h);
             }
         }
@@ -116,29 +127,74 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     }
 
     private static final ResourceLocation WHITE = OmoriSprites.rl("textures/whitespace/white.png");
+
+    /**
+     * The WHITE DOOR opening and closing as OMORI's does (PresetAnimations forceDreamworldDoorOpen / Close: the
+     * !OBJ_DW_DOORS drawings, one every 8 frames, 6 opening and 7 closing), here as the angle it has swung out.
+     */
+    private static final float[] DOOR_OPENING = {0, 15, 30, 55, 80, 105}, DOOR_CLOSING = {80, 55, 30, 15, 10, 5, 0};
+    private static final int DOOR_STEP_FRAMES = 8;
+
+    private static float doorAngle(WhiteSpaceObjectBlockEntity entity) {
+        if (entity.doorEvent() == 0) {
+            return 0;
+        }
+        float[] angles = entity.doorEvent() == WhiteSpaceObjectBlockEntity.OPEN ? DOOR_OPENING : DOOR_CLOSING;
+        int step = (int) ((Util.getMillis() - entity.doorEventAt()) * 60 / 1000 / DOOR_STEP_FRAMES);
+        return angles[Math.min(step, angles.length - 1)];
+    }
+
+    /** The black behind the open door, seen from the front only. */
+    private static void drawDoorway(VertexConsumer consumer, PoseStack pose, float w, float h) {
+        Matrix4f matrix = pose.last().pose();
+        colorVertex(consumer, pose, matrix, 0, h, 0, BLACK);
+        colorVertex(consumer, pose, matrix, 0, 0, 0, BLACK);
+        colorVertex(consumer, pose, matrix, w, 0, 0, BLACK);
+        colorVertex(consumer, pose, matrix, w, h, 0, BLACK);
+    }
+
+    private static final int BLACK = 0xFF000000;
+
     /**
      * The faint shadow the WHITE DOOR casts (ws_door): a cone on the floor in front of it, as wide as the door where it
      * starts and opening out as it goes (in OMORI's picture its sides open 1.25 px a pixel; less here, the floor not
-     * being seen from the front). In blocks, from the block's middle.
+     * being seen from the front). It fades away towards its end and its sides. In blocks, from the block's middle.
      */
     private static final float SHADOW_START = 1 / 16F, SHADOW_LENGTH = 2.2F, SHADOW_NEAR = 0.33F, SHADOW_FAR = 1.7F;
-    private static final int SHADOW_COLOR = 0x14000000;
+    /** Darkest (at the door, in its middle), and how much of each side fades out. */
+    private static final float SHADOW_ALPHA = 0.08F, SHADOW_SOFT_SIDES = 0.45F;
+    private static final int SHADOW_STEPS = 8;
 
     private static void drawDoorShadow(PoseStack pose, VertexConsumer consumer, Direction facing) {
         pose.pushPose();
         pose.translate(0.5, 0.004, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
         Matrix4f matrix = pose.last().pose();
-        float near = SHADOW_START, far = SHADOW_START + SHADOW_LENGTH;
-        shadowVertex(consumer, pose, matrix, -SHADOW_NEAR, near);
-        shadowVertex(consumer, pose, matrix, -SHADOW_FAR, far);
-        shadowVertex(consumer, pose, matrix, SHADOW_FAR, far);
-        shadowVertex(consumer, pose, matrix, SHADOW_NEAR, near);
+        // Across: fully faded at the edges (-1, 1), whole in the middle.
+        float[] across = {-1, -(1 - SHADOW_SOFT_SIDES), 1 - SHADOW_SOFT_SIDES, 1};
+        float[] sides = {0, 1, 1, 0};
+        for (int i = 0; i < SHADOW_STEPS; i++) {
+            float t0 = i / (float) SHADOW_STEPS, t1 = (i + 1) / (float) SHADOW_STEPS;
+            for (int j = 0; j < across.length - 1; j++) {
+                shadowVertex(consumer, pose, matrix, t0, across[j], sides[j]);
+                shadowVertex(consumer, pose, matrix, t1, across[j], sides[j]);
+                shadowVertex(consumer, pose, matrix, t1, across[j + 1], sides[j + 1]);
+                shadowVertex(consumer, pose, matrix, t0, across[j + 1], sides[j + 1]);
+            }
+        }
         pose.popPose();
     }
 
-    private static void shadowVertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float z) {
-        consumer.addVertex(matrix, x, 0, z).setColor(SHADOW_COLOR).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY)
+    /** A point of the cone: {@code t} along it (0 at the door), {@code s} across it (-1 to 1). */
+    private static void shadowVertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float t, float s, float side) {
+        float halfWidth = Mth.lerp(t, SHADOW_NEAR, SHADOW_FAR);
+        float fade = (1 - t) * (1 - t);
+        int alpha = Math.round(SHADOW_ALPHA * fade * side * 255);
+        colorVertex(consumer, pose, matrix, s * halfWidth, 0, SHADOW_START + t * SHADOW_LENGTH, alpha << 24);
+    }
+
+    private static void colorVertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float y, float z, int color) {
+        consumer.addVertex(matrix, x, y, z).setColor(color).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
     }
 

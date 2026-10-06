@@ -272,8 +272,23 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   waits for any scene to be over. If the player left or logged out before, it falls again on coming back.
 - The first arrival's camera now shows the player standing there (only hidden once the camera is in its head).
 - Arriving in WHITE SPACE sets everyone's EMOTION to NEUTRAL.
-- Omori players are drawn in grays (their skin read back from the GPU and turned gray, per skin; GraySkins).
-- The door casts a faint cone of shadow on the floor in front of it, like in the ws_door picture (8% black; the
-  picture's own is 1.6%, invisible on Minecraft's floor).
+- Omori players are drawn in grays (their skin read back from the GPU and turned gray, per skin). Later (user): pure
+  black and white, or OMORI's skin; see below.
+- The door casts a faint cone of shadow on the floor in front of it, like in the ws_door picture (8% black, later
+  faded towards its end and sides; the picture's own is 1.6%, invisible on Minecraft's floor).
 - The name box (MEWO) sits wholly above the message box (it overlapped its border by 4 px).
 - MESSAGE BOX SIZE defaults to 50% (configs already saved keep their value).
+
+## WHITE SPACE: the door opening, black and white avatars (user)
+- OPEN THE DOOR now opens the door in the world, as OMORI's (map 87 event 2 + PresetAnimations
+  forceDreamworldDoorOpen): after the picture goes, wait 50, the door swings open on its hinge in 6 steps of 8
+  frames (OMORI's !OBJ_DW_DOORS drawings; here the 3D door turns, black behind it), wait 120, white over 120, wait
+  100, the player is through (back where it came from), and the door closes behind it in 7 steps
+  (forceDreamworldDoorClose). Block events, so everyone near sees it. Not there: OMORI turning to the door and
+  walking in, the BGM fading out over 5 s. A door left open (the player left the game or WHITE SPACE) closes.
+- No block outline while an OMORI screen or scene is up (the door looked "selected" while opening).
+- Fix: drawing the open door asked for a second render buffer while writing to the first ("Not building!" crash).
+- The door's shadow fades out towards its end and its sides (it was one flat shade with hard edges).
+- Omori players: their own skin in pure black and white (each pixel by its brightness), or OMORI's skin (the
+  user's file, wide arms): AVATAR in the OMORI menu's OPTIONS, the player's choice, kept by the server
+  (omori:omori_skin) and seen the same by everyone (OmoriSkinPayload).

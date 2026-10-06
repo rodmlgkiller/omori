@@ -207,9 +207,10 @@ public class WhiteSpaceSceneScreen extends Screen {
                 : List.of(line("white_door.nothing"));
         then(message(line("white_door"), choices, choices.size() - 1, choice -> {
             if (canOpen && choice == 0) {
-                // The picture goes; BGM fades, wait 50, the door opens and OMORI walks in; white over 120, wait 100.
-                now(join(erasePicture(2), wait(50), tint(1, 120), wait(100), send(WhiteSpaceActionPayload.Action.OPEN_DOOR),
-                        wait(40)));
+                // The picture goes; wait 50, the door opens (in the world, for everyone near), wait 120; OMORI walks in
+                // (here: the screen goes white over 120, wait 100, and the player is through), and it closes behind.
+                now(join(erasePicture(2), wait(50), send(WhiteSpaceActionPayload.Action.OPEN_DOOR), wait(120), tint(1, 120),
+                        wait(100), send(WhiteSpaceActionPayload.Action.WALK_IN), wait(40)));
             } else {
                 now(join(new Step[]{wait(20), message(line("white_door.stared"))}, erasePicture(2)));
             }

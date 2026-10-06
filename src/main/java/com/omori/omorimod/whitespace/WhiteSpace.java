@@ -139,6 +139,9 @@ public final class WhiteSpace {
      */
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getFrom() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
+            WhiteSpaceStory.forget(player);
+        }
         if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
             ensureRoom(player.serverLevel());
             // Nobody feels anything there.
@@ -159,6 +162,14 @@ public final class WhiteSpace {
         ServerLevel level = event.getServer().getLevel(LEVEL);
         if (level != null) {
             ensureRoom(level);
+        }
+    }
+
+    /** A door left open by a player who leaves the game closes. */
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            WhiteSpaceStory.forget(player);
         }
     }
 

@@ -86,6 +86,12 @@ public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
         return new WhiteSpaceObjectBlockEntity(pos, state);
     }
 
+    /** The door opening and closing (block events, so everyone near sees it). */
+    @Override
+    protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
+        return level.getBlockEntity(pos) instanceof WhiteSpaceObjectBlockEntity entity && entity.triggerEvent(id, param);
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer) {

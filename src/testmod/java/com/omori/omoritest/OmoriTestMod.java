@@ -3,6 +3,7 @@ package com.omori.omoritest;
 import com.mojang.logging.LogUtils;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriClientConfig;
+import com.omori.omorimod.network.OmoriSkinPayload;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.clams.ClamsUtil;
@@ -22,6 +23,7 @@ import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
 import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlockEntity;
 import com.omori.omorimod.whitespace.WhiteSpaceProgress;
 import com.omori.omorimod.whitespace.WhiteSpaceStory;
 import net.minecraft.world.level.block.state.BlockState;
@@ -1383,13 +1385,19 @@ public final class OmoriTestMod {
         step(1, () -> screenshot("omoritest_whitespace_camera_pan.png"));
         step(40, () -> check("the arrival is over, OMORI's own view again", mc.screen == null && mc.getCameraEntity() == mc.player));
         step(20, () -> check("WHITE SPACE's music plays", mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
-        step(1, () -> check("an omori player is drawn in grays", mc.player.getSkin().texture().getPath().startsWith("gray_skin/")));
+        step(1, () -> check("an omori player is drawn in black and white", mc.player.getSkin().texture().getPath().startsWith("monochrome_skin/")));
         // The room, from behind OMORI's spot, facing north (the door and its shadow, the LAPTOP, the LIGHTBULB...).
         commands(1, "tp @s 0.5 1 7.5 180 18");
         step(20, () -> mc.gui.getChat().clearMessages(false));
         step(2, () -> screenshot("omoritest_whitespace_room.png"));
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-        step(3, () -> screenshot("omoritest_whitespace_gray_skin.png"));
+        step(3, () -> screenshot("omoritest_whitespace_monochrome_skin.png"));
+        // AVATAR (OMORI menu, OPTIONS): OMORI's skin instead, kept by the server; then back.
+        step(1, () -> PacketDistributor.sendToServer(new OmoriSkinPayload(mc.player.getId(), true)));
+        serverCheck(3, "AVATAR OMORI: kept by the server", player -> player.getData(ModAttachments.OMORI_SKIN));
+        step(2, () -> check("...and drawn with OMORI's skin", mc.player.getSkin().texture().getPath().equals("textures/entity/omori_skin.png")));
+        step(1, () -> screenshot("omoritest_whitespace_omori_skin.png"));
+        step(1, () -> PacketDistributor.sendToServer(new OmoriSkinPayload(mc.player.getId(), false)));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         serverCheck(1, "the LAPTOP faces south, MEWO north", player -> player.level().getBlockState(laptop)
                 .getValue(WhiteSpaceObjectBlock.FACING) == Direction.SOUTH
@@ -1528,11 +1536,20 @@ public final class OmoriTestMod {
                 player.level().getBlockState(new BlockPos(3, 1, 3)).isAir() && player.getInventory().getItem(1).getCount() == 4
                         && player.level().getEntitiesOfClass(Mob.class, new AABB(player.blockPosition()).inflate(128)).isEmpty());
         // OPEN THE DOOR: back where the player was; the next arrival is the short one; non-omori players get none.
-        commands(1, "clear @s minecraft:stone", "clear @s minecraft:zombie_spawn_egg", "clear @s minecraft:water_bucket");
+        commands(1, "clear @s minecraft:stone", "clear @s minecraft:zombie_spawn_egg", "clear @s minecraft:water_bucket",
+                "tp @s -3.5 1 -3.5 180 15");
         useInWhiteSpace(WhiteSpaceObject.WHITE_DOOR);
         step(15, () -> check("the door asks again", scene() != null && scene().choices().size() == 2));
-        step(1, () -> scene().choose(0));
-        serverCheck(30, "OPEN THE DOOR: back where it was, the way back forgotten", player -> !WhiteSpace.isIn(player.level())
+        // At OMORI's speed: the picture goes (2.5 s), the door opens in the world (6 drawings, 8 frames each, here
+        // as its swing), 2 s later white over 2 s, 1.7 s more and the player is through.
+        step(1, () -> {
+            WhiteSpaceSceneScreen.speed = 1;
+            scene().choose(0);
+        });
+        step(56, () -> check("OPEN THE DOOR: the door opens", mc.level.getBlockEntity(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos())
+                instanceof WhiteSpaceObjectBlockEntity door && door.doorEvent() == WhiteSpaceObjectBlockEntity.OPEN));
+        step(20, () -> screenshot("omoritest_whitespace_door_open.png"));
+        serverCheck(110, "OPEN THE DOOR: back where it was, the way back forgotten", player -> !WhiteSpace.isIn(player.level())
                 && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 0.1
                 && !player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
         commands(1, "whitespace @s");
@@ -1540,7 +1557,7 @@ public final class OmoriTestMod {
         step(50, () -> check("...over without a camera pan", mc.screen == null && mc.getCameraEntity() == mc.player));
         commands(1, "whitespace @s leave", "class @s none", "whitespace @s");
         step(30, () -> check("not omori: no arrival, its own colors", WhiteSpaceClient.inWhiteSpace()
-                && !(mc.screen instanceof WhiteSpaceIntroScreen) && !mc.player.getSkin().texture().getPath().startsWith("gray_skin/")));
+                && !(mc.screen instanceof WhiteSpaceIntroScreen) && !mc.player.getSkin().texture().getPath().startsWith("monochrome_skin/")));
         commands(1, "whitespace @s leave", "class @s omori");
         step(20, () -> {
             WhiteSpaceIntroScreen.speed = 1;

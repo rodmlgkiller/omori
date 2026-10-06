@@ -62,6 +62,8 @@ public final class WhiteSpaceStory {
     private static final Map<UUID, WhiteSpaceObject> IN_SCENE = new HashMap<>();
     /** Whose knife is falling after MEWO. */
     private static final Set<UUID> AFTER_MEWO = new HashSet<>();
+    /** Who opened the door and is going through it. */
+    private static final Set<UUID> OPENED_DOOR = new HashSet<>();
 
     private WhiteSpaceStory() {
     }
@@ -121,7 +123,15 @@ public final class WhiteSpaceStory {
             case OPEN_DOOR -> {
                 if (IN_SCENE.get(player.getUUID()) == WhiteSpaceObject.WHITE_DOOR && !withoutKnife(player)) {
                     IN_SCENE.remove(player.getUUID());
+                    OPENED_DOOR.add(player.getUUID());
+                    door(player.serverLevel(), WhiteSpaceObjectBlockEntity.OPEN);
+                }
+            }
+            case WALK_IN -> {
+                if (OPENED_DOOR.remove(player.getUUID())) {
+                    ServerLevel level = player.serverLevel();
                     WhiteSpace.leave(player);
+                    door(level, WhiteSpaceObjectBlockEntity.CLOSE);
                 }
             }
             case KNIFE_LANDS -> {
@@ -153,6 +163,25 @@ public final class WhiteSpaceStory {
         WhiteSpaceProgress progress = progress(player);
         return JuiceUtil.isOmori(player) && progress.lookedCount() >= WhiteSpaceProgress.THINGS_TO_LOOK_AT
                 && !progress.knifeFallen() && !progress.knifeFound();
+    }
+
+    /** The WHITE DOOR opens or closes (everyone near sees it). */
+    private static void door(ServerLevel level, int event) {
+        BlockPos pos = WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos();
+        if (level.getBlockState(pos).getBlock() instanceof WhiteSpaceObjectBlock block) {
+            level.blockEvent(pos, block, event, 0);
+        }
+    }
+
+    /** A player who opened the door and didn't go through it (left the game, died...): it closes. */
+    public static void forget(ServerPlayer player) {
+        IN_SCENE.remove(player.getUUID());
+        if (OPENED_DOOR.remove(player.getUUID())) {
+            ServerLevel level = player.server.getLevel(WhiteSpace.LEVEL);
+            if (level != null) {
+                door(level, WhiteSpaceObjectBlockEntity.CLOSE);
+            }
+        }
     }
 
     /** Back in WHITE SPACE (or in the game) before the knife landed: it falls again. No scene is left open. */

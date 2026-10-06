@@ -10,6 +10,7 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.OmoriSkinPayload;
 import com.omori.omorimod.network.SyncClassPayload;
 import com.omori.omorimod.network.SyncEmotionPayload;
 import com.omori.omorimod.stats.OmoriStatsApplier;
@@ -74,6 +75,7 @@ public final class SyncEvents {
         }
         if (event.getTarget() instanceof ServerPlayer target) {
             PacketDistributor.sendToPlayer(watcher, SyncClassPayload.of(target));
+            PacketDistributor.sendToPlayer(watcher, OmoriSkinPayload.of(target));
         }
         // Client entities start out NEUTRAL, so only the others need a packet.
         if (EmotionUtil.get(event.getTarget()) != Emotion.NEUTRAL) {
@@ -89,5 +91,6 @@ public final class SyncEvents {
         CharmUtil.sync(player);
         SkillUtil.sync(player);
         PocketUtil.sync(player);
+        OmoriSkinPayload.sync(player);
     }
 }

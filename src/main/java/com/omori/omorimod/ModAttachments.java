@@ -122,6 +122,16 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /**
+     * omori:omori_skin, players only: how an omori player looks, chosen by the player (OMORI menu, OPTIONS): false =
+     * its own skin in black and white, true = OMORI's skin. Everyone sees the same (OmoriSkinPayload).
+     */
+    public static final Supplier<AttachmentType<Boolean>> OMORI_SKIN = ATTACHMENTS.register("omori_skin",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, omoriSkin -> omoriSkin)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:battle, players only, not saved: the combat the player is in and its ENERGY (see OmoriBattle). */
     public static final Supplier<AttachmentType<BattleState>> BATTLE = ATTACHMENTS.register("battle",
             () -> AttachmentType.builder(() -> BattleState.NONE).build());

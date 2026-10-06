@@ -14,7 +14,9 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.network.EquipCharmPayload;
+import com.omori.omorimod.network.OmoriSkinPayload;
 import com.omori.omorimod.network.EquipSkillPayload;
 import com.omori.omorimod.network.UsePocketItemPayload;
 import com.omori.omorimod.pocket.PocketData;
@@ -28,6 +30,7 @@ import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -88,7 +91,7 @@ public class OmoriMenuScreen extends Screen {
     private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS }
 
     private enum Option {
-        SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE;
+        SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE, AVATAR;
 
         String valueText() {
             return switch (this) {
@@ -98,6 +101,7 @@ public class OmoriMenuScreen extends Screen {
                         ? Component.translatable(KEY + "option.auto").getString() : "x" + OmoriClientConfig.BAR_GUI_SCALE.get();
                 case PORTRAIT_SIZE -> "x" + OmoriClientConfig.PORTRAIT_PIXEL_SCALE.get();
                 case MESSAGE_SIZE -> OmoriClientConfig.MESSAGE_BOX_SIZE.get() + "%";
+                case AVATAR -> Component.translatable(KEY + (omoriSkin() ? "option.avatar.omori" : "option.avatar.monochrome")).getString();
             };
         }
 
@@ -108,8 +112,21 @@ public class OmoriMenuScreen extends Screen {
                 case BAR_SIZE -> cycle(OmoriClientConfig.BAR_GUI_SCALE, 0, 6, direction);
                 case PORTRAIT_SIZE -> cycle(OmoriClientConfig.PORTRAIT_PIXEL_SCALE, 1, 8, direction);
                 case MESSAGE_SIZE -> cycle(OmoriClientConfig.MESSAGE_BOX_SIZE, 50, 200, direction * 25);
+                // Not a config: the player's own choice, kept by the server and seen by everyone.
+                case AVATAR -> {
+                    Player player = Minecraft.getInstance().player;
+                    if (player != null) {
+                        player.setData(ModAttachments.OMORI_SKIN, !omoriSkin());
+                        PacketDistributor.sendToServer(new OmoriSkinPayload(player.getId(), player.getData(ModAttachments.OMORI_SKIN)));
+                    }
+                }
             }
             OmoriClientConfig.SPEC.save();
+        }
+
+        private static boolean omoriSkin() {
+            Player player = Minecraft.getInstance().player;
+            return player != null && player.getData(ModAttachments.OMORI_SKIN);
         }
 
         private static void cycle(ModConfigSpec.IntValue value, int min, int max, int direction) {

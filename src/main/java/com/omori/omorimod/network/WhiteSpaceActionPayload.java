@@ -23,8 +23,10 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
     public enum Action {
         /** The thing of the scene was looked at (the LAPTOP logged off, the SKETCHBOOK opened). */
         LOOKED,
-        /** OPEN THE DOOR. */
+        /** OPEN THE DOOR: it opens. */
         OPEN_DOOR,
+        /** Through the open door: out of WHITE SPACE (the door closes behind). */
+        WALK_IN,
         /** SE_Knife_Drop is heard: the knife is on the floor now. */
         KNIFE_LANDS
     }
