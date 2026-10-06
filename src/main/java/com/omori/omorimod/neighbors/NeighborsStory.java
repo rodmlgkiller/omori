@@ -22,8 +22,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Using NEIGHBOR'S ROOM's things (map 88's events, texts in 02_map_neighborsroom): most just say what they are; the
  * toaster makes TOAST (event 13: "Would you like to make toast?"); SNAKE gives OMORI its allowance once a day
- * (event 35: 50 CLAMS, "Going out, OMORI?"); the door up the stairs won't open without OMORI's friends; the notch
- * at the bottom of the room goes back to WHITE SPACE (event 6).
+ * (event 35: 50 CLAMS, "Going out, OMORI?"); the door up the stairs won't open without OMORI's friends; WHITE SPACE's
+ * door at the bottom of the room goes back there, or lets OMORI look into its keyhole (event 6).
  */
 public final class NeighborsStory {
 
@@ -54,9 +54,9 @@ public final class NeighborsStory {
             case NR_BLENDER -> say(player, "blender");
             case NR_BEAN -> say(player, "bean");
             case NR_BASEBALL -> say(player, "baseball");
-            case NR_CAT_HOLE -> say(player, "cat_hole");
             case NR_TENTACLE -> say(player, "tentacle");
             case NR_TOP_DOOR -> say(player, "no_friends");
+            case NR_EXIT_DOOR -> WhiteSpaceStory.play(player, Scene.EXIT_DOOR);
             default -> {
             }
         }
@@ -81,21 +81,22 @@ public final class NeighborsStory {
                 .append("\n").append(Component.translatable(KEY + "got_clams", ALLOWANCE)));
     }
 
-    /** Walked onto the notch at the bottom of the room. */
-    static void atExit(ServerPlayer player) {
-        WhiteSpaceStory.play(player, Scene.BACK_TO_WHITE_SPACE);
-    }
-
-    /** YES to making toast, or to going back to WHITE SPACE. */
+    /**
+     * YES to making toast, to going back to WHITE SPACE, or to looking into the keyhole: SOMETHING the first time
+     * (event 6, page 5), then the door is locked.
+     */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
         if (!NeighborsRoom.isIn(player.level())) {
             return;
         }
         if (action == WhiteSpaceActionPayload.Action.TOAST && WhiteSpaceStory.endScene(player, Scene.TOASTER)) {
             toast(player);
-        } else if (action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE
-                && WhiteSpaceStory.endScene(player, Scene.BACK_TO_WHITE_SPACE)) {
+        } else if (action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
             NeighborsRoom.backToWhiteSpace(player);
+        } else if (action == WhiteSpaceActionPayload.Action.KEYHOLE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
+            boolean seen = player.getData(ModAttachments.KEYHOLE_SEEN);
+            player.setData(ModAttachments.KEYHOLE_SEEN, true);
+            WhiteSpaceStory.play(player, seen ? Scene.LOCKED : Scene.KEYHOLE);
         }
     }
 

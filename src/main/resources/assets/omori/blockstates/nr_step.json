@@ -41,12 +41,6 @@
     "part=stair,side=right,step=6": { "model": "omori:block/nr_step_6_stair_right" },
     "part=full,side=left,step=6": { "model": "omori:block/nr_step_6_full_left" },
     "part=full,side=middle,step=6": { "model": "omori:block/nr_step_6_full_middle" },
-    "part=full,side=right,step=6": { "model": "omori:block/nr_step_6_full_right" },
-    "part=stair,side=left,step=7": { "model": "omori:block/nr_step_7_stair_left" },
-    "part=stair,side=middle,step=7": { "model": "omori:block/nr_step_7_stair_middle" },
-    "part=stair,side=right,step=7": { "model": "omori:block/nr_step_7_stair_right" },
-    "part=full,side=left,step=7": { "model": "omori:block/nr_step_7_full_left" },
-    "part=full,side=middle,step=7": { "model": "omori:block/nr_step_7_full_middle" },
-    "part=full,side=right,step=7": { "model": "omori:block/nr_step_7_full_right" }
+    "part=full,side=right,step=6": { "model": "omori:block/nr_step_6_full_right" }
   }
 }

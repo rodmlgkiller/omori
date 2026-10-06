@@ -133,6 +133,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** omori:keyhole_seen, players only: SOMETHING was seen through the keyhole of NEIGHBOR'S ROOM's door (once). */
+    public static final Supplier<AttachmentType<Boolean>> KEYHOLE_SEEN = ATTACHMENTS.register("keyhole_seen",
+            () -> AttachmentType.builder(() -> false)
+                    .serialize(Codec.BOOL, seen -> seen)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:allowance_day, players only: the (overworld) day SNAKE last gave the player its allowance (NeighborsStory). */
     public static final Supplier<AttachmentType<Long>> ALLOWANCE_DAY = ATTACHMENTS.register("allowance_day",
             () -> AttachmentType.builder(() -> -1L)

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "quadrant=0": { "model": "omori:block/nr_window_0" },
+    "quadrant=1": { "model": "omori:block/nr_window_1" },
+    "quadrant=2": { "model": "omori:block/nr_window_2" },
+    "quadrant=3": { "model": "omori:block/nr_window_3" }
+  }
+}

@@ -48,12 +48,19 @@ public class WhiteSpaceSceneScreen extends Screen {
     /** For tests: how many times faster than OMORI. */
     public static float speed = 1;
 
-    /** A picture: frames of OMORI's screen size, {@code columns} across its texture; around it, its background. */
-    private record Art(ResourceLocation texture, int texW, int texH, int columns, int background) {
+    /**
+     * A picture: frames of {@code cellW} x {@code cellH} (drawn as big as OMORI's screen), {@code columns} across its
+     * texture; around it, its background.
+     */
+    private record Art(ResourceLocation texture, int texW, int texH, int cellW, int cellH, int columns, int background) {
         Art(String name, int texW, int texH, int background) {
-            this(OmoriSprites.rl("textures/whitespace/" + name + ".png"), texW, texH, texW / W, background);
+            this(OmoriSprites.rl("textures/whitespace/" + name + ".png"), texW, texH, W, H, texW / W, background);
         }
     }
+
+    /** OMORI's whitespace_something.webm (what is behind the keyhole): its 34 frames at 30 a second, half size. */
+    private static final Art KEYHOLE = new Art(OmoriSprites.rl("textures/neighbors/keyhole.png"), 1920, 1440, 320, 240, 6, BLACK);
+    private static final int KEYHOLE_FRAMES = 34;
 
     private static final Art DOOR = new Art("ws_door", 640, 480, WHITE);
     private static final Art LAPTOP = new Art("ws_laptop", 640, 480, BLACK);
@@ -96,6 +103,8 @@ public class WhiteSpaceSceneScreen extends Screen {
         final int[] animation;
         final int delay;
         final float shownAt = frame();
+        /** Played once, then its last drawing stays (a video). */
+        boolean once;
 
         Picture(Art art, float opacity, int delay, int... animation) {
             this.art = art;
@@ -106,7 +115,8 @@ public class WhiteSpaceSceneScreen extends Screen {
 
         int cell() {
             // Custom Picture Controls: each drawing lasts delay + 1 frames, looping.
-            return animation[(int) ((frame() - shownAt) / (delay + 1)) % animation.length];
+            int step = (int) ((frame() - shownAt) / (delay + 1));
+            return animation[once ? Math.min(step, animation.length - 1) : step % animation.length];
         }
     }
 
@@ -184,7 +194,9 @@ public class WhiteSpaceSceneScreen extends Screen {
             case SKETCHBOOK -> sketchbook();
             case LIGHTBULB -> lightbulb();
             case TOASTER -> toaster();
-            case BACK_TO_WHITE_SPACE -> backToWhiteSpace();
+            case EXIT_DOOR -> exitDoor();
+            case KEYHOLE -> keyhole();
+            case LOCKED -> locked();
         }
     }
 
@@ -199,13 +211,49 @@ public class WhiteSpaceSceneScreen extends Screen {
         }));
     }
 
-    /** Event 6: "Do you want to go back to WHITE SPACE?" YES: white over 60 frames, then there. */
-    private void backToWhiteSpace() {
-        then(message(Component.translatable(NEIGHBORS + "back_to_white_space"), List.of(line("yes"), line("no")), 1, choice -> {
+    /**
+     * WHITE SPACE's door at the bottom of the room (event 6): "Do you want to go back to WHITE SPACE?" (YES: white over
+     * 60 frames, then there), or "You feel the presence of SOMETHING behind the door. Look into the keyhole?".
+     */
+    private void exitDoor() {
+        List<Component> choices = List.of(Component.translatable(NEIGHBORS + "exit.back"), Component.translatable(NEIGHBORS + "exit.keyhole"),
+                line("white_door.nothing"));
+        then(message(line("laptop.ask"), choices, 2, choice -> {
             if (choice == 0) {
-                now(tint(1, 60), send(WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE), wait(40));
+                now(message(Component.translatable(NEIGHBORS + "back_to_white_space"), List.of(line("yes"), line("no")), 1, yes -> {
+                    if (yes == 0) {
+                        now(tint(1, 60), send(WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE), wait(40));
+                    }
+                }));
+            } else if (choice == 1) {
+                now(message(Component.translatable(NEIGHBORS + "keyhole"), List.of(line("yes"), line("no")), 1, yes -> {
+                    if (yes == 0) {
+                        now(send(WhiteSpaceActionPayload.Action.KEYHOLE));
+                    }
+                }));
             }
         }));
+    }
+
+    /**
+     * Through the keyhole (event 6, page 5): wait 20, SE_something_disappears and the video (its own sound), the screen
+     * goes black, wait 60, SE_Door_Unlock, wait 60, the room again.
+     */
+    private void keyhole() {
+        int[] frames = new int[KEYHOLE_FRAMES];
+        for (int i = 0; i < KEYHOLE_FRAMES; i++) {
+            frames[i] = i;
+        }
+        then(wait(20), sound(ModSounds.NEIGHBORS_SOMETHING_DISAPPEARS, 1), sound(ModSounds.NEIGHBORS_KEYHOLE, 1), call(() -> {
+            Picture video = new Picture(KEYHOLE, 1, 1, frames);
+            video.once = true;
+            pictures.put(2, video);
+        }), wait(KEYHOLE_FRAMES * 2), fadeOut(), erase(2), wait(60), sound(ModSounds.NEIGHBORS_DOOR_UNLOCK, 1), wait(60), fadeIn());
+    }
+
+    /** Looking again: SE_locked_door, "The door is locked.". */
+    private void locked() {
+        then(wait(20), sound(ModSounds.NEIGHBORS_LOCKED_DOOR, 1), wait(80), message(Component.translatable(NEIGHBORS + "locked")));
     }
 
     private float frame() {
@@ -618,8 +666,10 @@ public class WhiteSpaceSceneScreen extends Screen {
             graphics.pose().pushPose();
             graphics.pose().translate((width - W * fit) / 2, (height - H * fit) / 2, 0);
             graphics.pose().scale(fit, fit, 1);
-            graphics.blit(picture.art.texture(), 0, 0, cell % picture.art.columns() * W, cell / picture.art.columns() * H,
-                    W, H, picture.art.texW(), picture.art.texH());
+            Art art = picture.art;
+            graphics.pose().scale(W / (float) art.cellW(), H / (float) art.cellH(), 1);
+            graphics.blit(art.texture(), 0, 0, cell % art.columns() * art.cellW(), cell / art.columns() * art.cellH(),
+                    art.cellW(), art.cellH(), art.texW(), art.texH());
             graphics.pose().popPose();
             graphics.setColor(1, 1, 1, 1);
         }

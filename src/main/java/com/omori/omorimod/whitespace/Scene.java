@@ -6,8 +6,11 @@ import javax.annotation.Nullable;
 public enum Scene {
     /** WHITE SPACE (map 87). */
     WHITE_DOOR, LAPTOP, SKETCHBOOK, LIGHTBULB,
-    /** NEIGHBOR'S ROOM (map 88): "Would you like to make toast?", and "Do you want to go back to WHITE SPACE?". */
-    TOASTER, BACK_TO_WHITE_SPACE;
+    /**
+     * NEIGHBOR'S ROOM (map 88): "Would you like to make toast?"; WHITE SPACE's door at the bottom (back to WHITE SPACE,
+     * or look into its keyhole); what is behind the keyhole (the first time), or the door locked (after).
+     */
+    TOASTER, EXIT_DOOR, KEYHOLE, LOCKED;
 
     /** The scene a thing plays when used, if any. */
     @Nullable

@@ -85,6 +85,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MUSIC = register("music.white_space");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_ROOM_MUSIC = register("music.neighbors_room");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_TOASTER = register("neighbors.toaster");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_KEYHOLE = register("neighbors.keyhole");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_SOMETHING_DISAPPEARS = register("neighbors.something_disappears");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_DOOR_UNLOCK = register("neighbors.door_unlock");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_LOCKED_DOOR = register("neighbors.locked_door");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "omori:block/nr_floor",
+    "top": "omori:block/nr_window_2"
+  },
+  "elements": [
+    { "from": [0, 0, 0], "to": [16, 16, 16], "shade": false, "faces": { "up": { "texture": "#top" } } }
+  ]
+}

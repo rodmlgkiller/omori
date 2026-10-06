@@ -80,12 +80,12 @@ public final class WhiteSpaceClient {
     }
 
     /**
-     * Nobody knows where they are in WHITE SPACE: F3 shows "?" for the position, block, chunk and targeted
+     * Nobody knows where they are in WHITE SPACE (or NEIGHBOR'S ROOM): F3 shows "?" for the position, block, chunk and targeted
      * block / fluid (creative players too).
      */
     @SubscribeEvent
     public static void onDebugText(CustomizeGuiOverlayEvent.DebugText event) {
-        if (!inWhiteSpace()) {
+        if (!inOmoriPlace()) {
             return;
         }
         event.getLeft().replaceAll(line -> line.startsWith("XYZ:") ? "XYZ: ? / ? / ?"

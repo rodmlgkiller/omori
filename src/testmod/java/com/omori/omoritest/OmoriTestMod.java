@@ -1572,15 +1572,15 @@ public final class OmoriTestMod {
                     && room.getBlockState(new BlockPos(0, 5, NeighborsRoom.WALL_Z)).is(NeighborsBlocks.WALL.get())
                     && room.getBlockState(new BlockPos(-10, 1, NeighborsRoom.COUNTER_Z)).is(NeighborsBlocks.DRAWER.get())
                     && room.getBlockState(NeighborsRoom.CUBBY).is(NeighborsBlocks.CUBBY.get())
-                    && room.getBlockState(new BlockPos(9, 8, -8)).is(NeighborsBlocks.STEP.get())
-                    && room.getBlockState(new BlockPos(9, 9, NeighborsRoom.WALL_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOP_DOOR))
-                    && room.getBlockState(new BlockPos(2, 9, NeighborsRoom.WALL_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_CAT))
+                    && room.getBlockState(new BlockPos(9, 7, NeighborsRoom.STAIRS_TOP)).is(NeighborsBlocks.STEP.get())
+                    && room.getBlockState(new BlockPos(9, 8, NeighborsRoom.NICHE_BACK)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOP_DOOR))
+                    && room.getBlockState(new BlockPos(2, 8, NeighborsRoom.WALL_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_CAT))
                     && room.getBlockState(new BlockPos(-2, 2, NeighborsRoom.COUNTER_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOASTER));
         });
         step(40, () -> check("NEIGHBOR'S ROOM's music plays", mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.NEIGHBORS_MUSIC)));
         step(1, () -> screenshot("omoritest_neighbors_room.png"));
         // The big yellow cat's eyes follow whoever looks at it: left, straight, right.
-        BlockPos cat = new BlockPos(2, 9, NeighborsRoom.WALL_Z);
+        BlockPos cat = new BlockPos(2, 8, NeighborsRoom.WALL_Z);
         step(1, () -> check("the cat's eyes follow: to its left, ahead, to its right",
                 WhiteSpaceObjectRenderer.catEyesFrame(cat, Direction.SOUTH, new Vec3(-12, 2, 4)) < 6
                         && WhiteSpaceObjectRenderer.catEyesFrame(cat, Direction.SOUTH, new Vec3(2.5, 2, 6)) == 6
@@ -1636,11 +1636,41 @@ public final class OmoriTestMod {
         useNeighbors(WhiteSpaceObject.NR_SNAKE);
         serverCheck(2, "...only once a day", player -> ClamsUtil.get(player) == clams[0] + 50);
         step(2, () -> check("\"Waiting for something to happen?\"", lineIs("neighbors.omori.snake.waiting")));
-        // Out by the notch at the bottom: back to WHITE SPACE, in front of its door, without its arrival.
-        commands(1, "tp @s 1.0 1 9.0 0 0");
-        step(5, () -> mc.options.keyUp.setDown(true));
-        step(12, () -> mc.options.keyUp.setDown(false));
-        step(4, () -> check("the notch: \"Do you want to go back to WHITE SPACE?\"", sceneLineIs("neighbors.omori.back_to_white_space")));
+        // The CAT HOLE is a window in the floor.
+        serverCheck(1, "the CAT HOLE: a window in the floor", player -> player.level().getBlockState(NeighborsRoom.CAT_HOLE)
+                .is(NeighborsBlocks.WINDOW.get()));
+        commands(1, "tp @s 9.0 1 3.5 180 60");
+        step(3, () -> screenshot("omoritest_neighbors_cat_hole.png"));
+        // The stairs, SNAKE on them, their posts; the TENTACLE.
+        commands(1, "tp @s 4.5 1 1.5 -150 -5");
+        step(3, () -> screenshot("omoritest_neighbors_stairs.png"));
+        commands(1, "tp @s -9.5 2 5.5 25 25");
+        step(3, () -> screenshot("omoritest_neighbors_tentacle.png"));
+        // WHITE SPACE's door at the bottom: the keyhole (SOMETHING, then locked), and back to WHITE SPACE.
+        commands(1, "tp @s 1.0 1 8.0 0 0");
+        step(3, () -> screenshot("omoritest_neighbors_exit_door.png"));
+        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
+        step(6, () -> check("WHITE SPACE's door: back, the keyhole, nothing", scene() != null && scene().choices().size() == 3));
+        step(1, () -> scene().choose(1));
+        step(6, () -> check("\"Look into the keyhole?\"", sceneLineIs("neighbors.omori.keyhole") && scene().choices().size() == 2));
+        // At OMORI's speed: wait 20, the video (68 frames), black, 60, the door unlocks, 60, the room (~4.3 s).
+        step(1, () -> {
+            WhiteSpaceSceneScreen.speed = 1;
+            scene().choose(0);
+        });
+        step(15, () -> check("SOMETHING behind the door", scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture()));
+        step(1, () -> screenshot("omoritest_neighbors_keyhole.png"));
+        step(80, () -> check("...then the room again", mc.screen == null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
+        step(6, () -> scene().choose(1));
+        step(6, () -> scene().choose(0));
+        step(20, () -> check("again: \"The door is locked.\"", sceneLineIs("neighbors.omori.locked")));
+        step(1, () -> scene().confirm());
+        step(5, () -> check("...and over", mc.screen == null));
+        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
+        step(6, () -> scene().choose(0));
+        step(4, () -> check("\"Do you want to go back to WHITE SPACE?\"", sceneLineIs("neighbors.omori.back_to_white_space")));
         step(1, () -> scene().choose(0));
         serverCheck(20, "YES: in WHITE SPACE, in front of the door", player -> WhiteSpace.isIn(player.level())
                 && player.position().distanceTo(Vec3.atBottomCenterOf(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos()).add(0, 0, 2)) < 0.1);

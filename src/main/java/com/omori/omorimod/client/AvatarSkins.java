@@ -31,7 +31,7 @@ import java.util.Map;
 public final class AvatarSkins {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** OMORI's own skin (wide arms). */
+    /** OMORI's own skin (slim arms: its body type is forced with it). */
     private static final ResourceLocation OMORI = OmoriSprites.rl("textures/entity/omori_skin.png");
     /** (Skin texture, avatar) -> its copy. */
     private static final Map<String, ResourceLocation> COPIES = new HashMap<>();
@@ -47,7 +47,7 @@ public final class AvatarSkins {
     public static PlayerSkin of(Player player, PlayerSkin skin) {
         OmoriAvatar avatar = player.getData(ModAttachments.AVATAR);
         if (avatar == OmoriAvatar.OMORI) {
-            return new PlayerSkin(OMORI, null, skin.capeTexture(), skin.elytraTexture(), PlayerSkin.Model.WIDE, skin.secure());
+            return new PlayerSkin(OMORI, null, skin.capeTexture(), skin.elytraTexture(), PlayerSkin.Model.SLIM, skin.secure());
         }
         ResourceLocation copy = copy(skin.texture(), avatar);
         return copy == skin.texture() ? skin

@@ -15,13 +15,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.Locale;
 
 /**
- * A step of NEIGHBOR'S ROOM's rainbow stairs, going up northwards to the wall's top: {@link #STEP} 0 (bottom, purple)
- * to 7 (top, pink); a STAIR (half a block, then the other half at its back) or the FULL block under it; the stairs'
- * LEFT and RIGHT edges have their white rail.
+ * A step of NEIGHBOR'S ROOM's rainbow stairs, going up northwards to the wall's top: {@link #STEP} 0 (bottom, salmon)
+ * to 6 (top, green); a STAIR (half a block, then the other half at its back) or the FULL block under it; the stairs'
+ * LEFT and RIGHT edges have their white sides.
  */
 public class StepBlock extends Block {
 
-    public static final IntegerProperty STEP = IntegerProperty.create("step", 0, 7);
+    public static final IntegerProperty STEP = IntegerProperty.create("step", 0, 6);
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
     public static final EnumProperty<Side> SIDE = EnumProperty.create("side", Side.class);
 

@@ -124,7 +124,8 @@ public final class WhiteSpaceStory {
 
     /** What came of a scene, or of the knife falling. */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
-        if (action == WhiteSpaceActionPayload.Action.TOAST || action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE) {
+        if (action == WhiteSpaceActionPayload.Action.TOAST || action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE
+                || action == WhiteSpaceActionPayload.Action.KEYHOLE) {
             NeighborsStory.act(player, action);
             return;
         }
@@ -246,6 +247,7 @@ public final class WhiteSpaceStory {
     /** Starts the player's story over (/whitespace reset): the first arrival, the four things, the knife. */
     public static void reset(ServerPlayer player) {
         player.setData(ModAttachments.WHITE_SPACE_PROGRESS, WhiteSpaceProgress.NEW);
+        player.setData(ModAttachments.KEYHOLE_SEEN, false);
         AFTER_MEWO.remove(player.getUUID());
         IN_SCENE.remove(player.getUUID());
     }

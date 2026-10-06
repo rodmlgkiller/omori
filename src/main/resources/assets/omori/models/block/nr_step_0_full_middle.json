@@ -4,7 +4,7 @@
   "textures": {
     "particle": "omori:block/nr_step_0",
     "t": "omori:block/nr_step_0",
-    "r": "omori:block/nr_rail"
+    "s": "omori:block/nr_stringer"
   },
   "elements": [
     { "from": [0, 0, 0], "to": [16, 16, 16], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } }

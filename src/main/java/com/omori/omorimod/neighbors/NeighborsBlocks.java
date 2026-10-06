@@ -51,6 +51,14 @@ public final class NeighborsBlocks {
             room(MapColor.SNOW).noOcclusion().isViewBlocking((state, level, pos) -> false), null,
             Block.box(0, 13, 0, 16, 16, 16), true));
 
+    /** The way back to WHITE SPACE (its door's block is the thing NR_EXIT_DOOR). */
+    public static final DeferredBlock<RoomPartBlock> EXIT_PART = BLOCKS.register("nr_exit_part", () -> new RoomPartBlock(
+            room(MapColor.SNOW).noOcclusion().isViewBlocking((state, level, pos) -> false), WhiteSpaceObject.NR_EXIT_DOOR,
+            Shapes.block(), true));
+    /** The CAT HOLE, a window in the floor (it hides the floor's sides around it, so only the space shows). */
+    public static final DeferredBlock<WindowBlock> WINDOW = BLOCKS.registerBlock("nr_window", WindowBlock::new,
+            room(MapColor.COLOR_PINK).isViewBlocking((state, level, pos) -> false));
+
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DrawerBlockEntity>> DRAWER_ENTITY =
             BLOCK_ENTITIES.register("nr_drawer", () -> BlockEntityType.Builder.of(DrawerBlockEntity::new, DRAWER.get()).build(null));

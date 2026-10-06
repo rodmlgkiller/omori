@@ -32,7 +32,9 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** NEIGHBOR'S ROOM: YES, make toast. */
         TOAST,
         /** NEIGHBOR'S ROOM: YES, back to WHITE SPACE. */
-        BACK_TO_WHITE_SPACE
+        BACK_TO_WHITE_SPACE,
+        /** NEIGHBOR'S ROOM: YES, look into the keyhole. */
+        KEYHOLE
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

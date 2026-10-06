@@ -322,3 +322,24 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
     room (it floats in space) and on the wall's top; no round shadows.
   - Not there: KEL, AUBREY and HERO playing cards (and their scenes), the WATERMELON (gives KEL's STUFFED TOY), the
     room's intro camera, MARI.
+
+## NEIGHBOR'S ROOM: details (user)
+- OMORI's skin forces the slim body. F3 shows "?" for the position in NEIGHBOR'S ROOM too.
+- The wall is 7 blocks high (as in the map: 6 of wall over the counter), so the cat sits as low as in OMORI. The
+  stairs start where they do in the map (tile row 15) and go up into a niche in the wall (they can't be OMORI-steep
+  and walkable): the user's reference colours (salmon, pink, lavender, blue, cyan, green), white zigzag sides, a post
+  with its lamp at each corner (the door up there no longer has half posts in its picture); SNAKE sits on them
+  (tile row 14).
+- What lies on the floor (map 88's decor tiles: little x's, cards, fried eggs; event 10's cards) is drawn exactly
+  as in the map, one picture over the floor. The fried egg is no longer on the table: the plate with its BEAN is (from
+  the table's tile).
+- The CAT HOLE is a cat-shaped window in the floor (its tile's inside is empty in OMORI too): the space under the room
+  shows through it; it can be walked on.
+- The TENTACLE: its puddle flat on the floor and a real tentacle (segments, swaying, its tip curling) out of it.
+- The clock doesn't move; the green grass in front of the pot plant is a pink flower like the others.
+- WHITE SPACE's door stands in the floor's notch at the bottom: GO BACK TO WHITE SPACE ("Do you want to go back to
+  WHITE SPACE?"), LOOK INTO THE KEYHOLE ("You feel the presence of SOMETHING behind the door."): the first time
+  OMORI's whitespace_something video (34 frames and its sound, SE_something_disappears, black, SE_Door_Unlock),
+  after that SE_locked_door and "The door is locked." (attachment omori:keyhole_seen; /whitespace reset forgets it).
+- Old rooms are rebuilt: anything of the room's not where it belongs now is cleared (drawers keep their contents
+  while they stay the same kind).

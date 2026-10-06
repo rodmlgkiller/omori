@@ -44,30 +44,37 @@ public enum WhiteSpaceObject {
     NR_PHOTO("nr_photo", Sheet.NR_OBJECTS, Pose.STANDING, row(0, 3), true, 300, 0, 0, 0, 4, 0, 6, 12, 10, 10, true),
     /** Character 1, its screen rolling. */
     NR_TV("nr_tv", Sheet.NR_OBJECTS, Pose.STANDING, row(1, 3), true, 200, 0, 0, 0, 1, 0, 5, 15, 16, 12, true),
-    /** Character 2: SNAKE, swaying. */
-    NR_SNAKE("nr_snake", Sheet.NR_OBJECTS, Pose.STANDING, row(2, 3), true, 250, 0, 0, 0, 3, 0, 6, 13, 16, 10, true),
+    /** Character 2: SNAKE, swaying, on the stairs (on the back half of its step). */
+    NR_SNAKE("nr_snake", Sheet.NR_OBJECTS, Pose.STANDING, row(2, 3), true, 250, 0, 0, -0.25F, 3, 0, 6, 13, 16, 10, true),
     NR_BLENDER("nr_blender", Sheet.NR_OBJECTS, Pose.STANDING, row(3, 1), false, 0, 0, 0, 0, 4, 0, 6, 12, 14, 10, true),
     /** Character 4: the toaster; making TOAST plays its drawings (see the renderer) and leaves the TOAST in it. */
     NR_TOASTER("nr_toaster", Sheet.NR_OBJECTS, Pose.STANDING, row(4, 1), false, 0, 0, 0, 0, 2, 0, 5, 14, 9, 11, true),
-    /** Character 6: the TENTACLE out of its puddle. */
-    NR_TENTACLE("nr_tentacle", Sheet.NR_OBJECTS, Pose.STANDING, row(5, 3), true, 300, 0, 0, 0, 2, 0, 6, 14, 14, 10, true),
+    /** Character 6: the TENTACLE, here a real one (see the renderer) out of its puddle (the puddle's drawing, 2 x 2 blocks). */
+    NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, cell(8, 0), false, 0, 0.5F, 0, 0.5F, 4, 0, 4, 12, 16, 12, true),
     NR_HEAD("nr_head", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 0), false, 0, 0, 0, 0, 0, 0, 6, 16, 10, 10, true),
     NR_PRESENT("nr_present", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 1), false, 0, 0, 0, 0, 4, 0, 6, 12, 10, 10, true),
     NR_BASEBALL("nr_baseball", Sheet.NR_OBJECTS, Pose.LYING, cell(6, 2), false, 0, 0, 0, 0, 1, 0, 1, 15, 1, 15, false),
-    NR_CAT_HOLE("nr_cat_hole", Sheet.NR_OBJECTS, Pose.LYING, cell(6, 3), false, 0, 0, 0, 0, 0, 0, 0, 16, 1, 16, false),
-    NR_PLANT("nr_plant", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 4), false, 0, 0, 0, 0, 2, 0, 6, 14, 8, 10, false),
     NR_FLOWER("nr_flower", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 5), false, 0, 0, 0, 0, 4, 0, 6, 12, 14, 10, false),
     NR_POT_PLANT("nr_pot_plant", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 6), false, 0, 0, 0, 0, 2, 0, 6, 14, 16, 10, true),
     /** The single bean on its plate, on the table. */
     NR_BEAN("nr_bean", Sheet.NR_OBJECTS, Pose.LYING, cell(6, 7), false, 0, 0, 0, 0, 3, 0, 3, 13, 1, 13, false),
-    /** The clock on the wall, ticking (3 drawings). */
-    NR_CLOCK("nr_clock", Sheet.NR_DECOR, Pose.ON_WALL, row(7, 3), false, 600, 0.5F, 0, 0, 0, 0, 0, 0, 0, 0, false),
+    /** The clock on the wall. */
+    NR_CLOCK("nr_clock", Sheet.NR_DECOR, Pose.ON_WALL, row(7, 1), false, 0, 0.5F, 0, 0, 0, 0, 0, 0, 0, 0, false),
     /** The tree in the corner (tileset, 4 x 4 tiles): only its trunk is in the way. */
     NR_TREE("nr_tree", Sheet.NR_TREE, Pose.STANDING, cell(0, 0), false, 0, 0.5F, 0, 0, 5, 0, 5, 11, 16, 11, true),
     /** The leaves over the wall. */
     NR_LEAVES("nr_leaves", Sheet.NR_LEAVES, Pose.STANDING, cell(0, 0), false, 0, 0.5F, 0, -0.2F, 0, 0, 0, 0, 0, 0, false),
     /** The door at the top of the stairs. */
     NR_TOP_DOOR("nr_top_door", Sheet.NR_TOP_DOOR, Pose.STANDING, cell(0, 0), false, 0, 0.5F, 0, 0.3F, 0, 0, 0, 16, 16, 16, true),
+    /** The stairs' white posts with their lamps (two at the bottom, two at the top). */
+    NR_POST("nr_post", Sheet.NR_OBJECTS, Pose.POST, cell(0, 0), false, 0, 0, 0, -0.45F, 0, 0, 0, 0, 0, 0, false),
+    /**
+     * The way back to WHITE SPACE at the bottom of the room: WHITE SPACE's own door (OMORI, 2D, doesn't show it), in
+     * the floor's notch; its other blocks are NeighborsBlocks.EXIT_PART.
+     */
+    NR_EXIT_DOOR("nr_exit_door", Sheet.DOOR, Pose.STANDING, cell(0, 0), false, 0, -0.5F, 0, 0, 0, 0, 0, 16, 16, 16, true),
+    /** What lies on the floor (little x's, cards, fried eggs), one picture over the whole floor. */
+    NR_FLOOR_DECOR("nr_floor_decor", Sheet.NR_FLOOR, Pose.FLOOR_DECOR, cell(0, 0), false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false),
     /** The big yellow cat over the wall ([SF]Silent_Cat), its eyes on whoever looks (NB_CATEYES). */
     NR_CAT("nr_cat", Sheet.NR_CAT, Pose.CAT, cell(0, 0), false, 0, 0, 0, 0.55F, 0, 0, 0, 0, 0, 0, false),
     /** The table (6 x 4 blocks), drawn whole from its corner block; the rest are NeighborsBlocks.TABLE parts. */
@@ -92,8 +99,8 @@ public enum WhiteSpaceObject {
         ON_WALL,
         /** The big yellow cat and its eyes (see the renderer). */
         CAT,
-        /** NEIGHBOR'S ROOM's table (see the renderer). */
-        TABLE
+        /** NEIGHBOR'S ROOM's table, posts, TENTACLE and what lies on its floor (see the renderer). */
+        TABLE, POST, TENTACLE, FLOOR_DECOR
     }
 
     /** Where the pictures come from, and how many of their pixels make a block. */
@@ -113,7 +120,8 @@ public enum WhiteSpaceObject {
         NR_DECOR("textures/neighbors/objects.png", 320, 288, 32, 32, 16, 1),
         NR_TREE("textures/neighbors/tree.png", 128, 128, 128, 128, 16, 2),
         NR_LEAVES("textures/neighbors/leaves.png", 480, 96, 480, 96, 16, 1),
-        NR_TOP_DOOR("textures/neighbors/top_door.png", 64, 64, 64, 64, 16, 2),
+        NR_TOP_DOOR("textures/neighbors/top_door.png", 48, 44, 48, 44, 16, 2),
+        NR_FLOOR("textures/neighbors/floor_decor.png", 448, 288, 448, 288, 16, 0),
         NR_CAT("textures/neighbors/cat.png", 149, 167, 149, 167, 16, 1);
 
         public final String texture;

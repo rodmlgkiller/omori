@@ -4,11 +4,12 @@
   "textures": {
     "particle": "omori:block/nr_step_3",
     "t": "omori:block/nr_step_3",
-    "r": "omori:block/nr_rail"
+    "s": "omori:block/nr_stringer"
   },
   "elements": [
-    { "from": [0, 0, 0], "to": [16, 8, 16], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } },
-    { "from": [0, 8, 0], "to": [16, 16, 8], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } },
-    { "from": [14, 16, 0], "to": [16, 28, 16], "shade": false, "faces": { "down": { "texture": "#r", "uv": [0, 0, 16, 16] }, "up": { "texture": "#r", "uv": [0, 0, 16, 16] }, "north": { "texture": "#r", "uv": [0, 0, 16, 16] }, "south": { "texture": "#r", "uv": [0, 0, 16, 16] }, "west": { "texture": "#r", "uv": [0, 0, 16, 16] }, "east": { "texture": "#r", "uv": [0, 0, 16, 16] } } }
+    { "from": [0, 0, 0], "to": [14, 8, 16], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } },
+    { "from": [0, 8, 0], "to": [14, 16, 8], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } },
+    { "from": [14, 0, 8], "to": [16, 9, 16], "shade": false, "faces": { "down": { "texture": "#s" }, "up": { "texture": "#s" }, "north": { "texture": "#s" }, "south": { "texture": "#s" }, "west": { "texture": "#s" }, "east": { "texture": "#s" } } },
+    { "from": [14, 0, 0], "to": [16, 17, 8], "shade": false, "faces": { "down": { "texture": "#s" }, "up": { "texture": "#s" }, "north": { "texture": "#s" }, "south": { "texture": "#s" }, "west": { "texture": "#s" }, "east": { "texture": "#s" } } }
   ]
 }
