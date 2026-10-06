@@ -97,6 +97,8 @@ public class Hs {
         List<Stamp> stamps = stamps(tss);
         List<int[]> instances = findStamps(full, stamps, claimed, pw, ph);
         int groundColor = commonColor(base);
+        groundFringes(stamps, instances, base, claimed, pw);
+        cleanOutlines(stamps, instances, full, base, claimed, pw, ph);
         BufferedImage flat = img(pw, ph);
         flat.getGraphics().drawImage(full, 0, 0, null);
         for (int p = 0; p < pw * ph; p++) {
@@ -198,6 +200,30 @@ public class Hs {
         JsonArray edges = new JsonArray();
         for (int i = 0; i < w * h; i++) if (coll[i] > 0) { JsonArray e = new JsonArray(); e.add(i % w); e.add(i / w); e.add(coll[i]); edges.add(e); }
         out.add("edges", edges);
+        // Heights: cliffs and stairs (see heights()).
+        char[] kinds = new char[w * h];
+        int[] levels = heights(layers, tss, w, h, kinds);
+        JsonArray levelRows = new JsonArray(), kindRows = new JsonArray();
+        for (int r = 0; r < h; r++) {
+            StringBuilder l = new StringBuilder();
+            for (int c = 0; c < w; c++) l.append((char) ('0' + Math.min(9, levels[r * w + c])));
+            levelRows.add(l.toString());
+            kindRows.add(new String(kinds, r * w, w));
+        }
+        out.add("levels", levelRows);
+        out.add("kinds", kindRows);
+        BufferedImage lv = img(pw, ph);
+        Graphics2D lg = lv.createGraphics();
+        lg.drawImage(full, 0, 0, null);
+        lg.setFont(new Font("SansSerif", Font.BOLD, 16));
+        for (int i = 0; i < w * h; i++) {
+            if (levels[i] == 0 && kinds[i] == '.') continue;
+            lg.setColor(new Color(255, 0, 0, 40 + 50 * Math.min(4, levels[i])));
+            lg.fillRect(i % w * T, i / w * T, T, T);
+            lg.setColor(Color.WHITE);
+            lg.drawString(levels[i] + (kinds[i] == '.' ? "" : "" + kinds[i]), i % w * T + 6, i / w * T + 20);
+        }
+        ImageIO.write(lv, "png", dbg.resolve("lv" + id + ".png").toFile());
         // Things: u, v, w, h in the atlas; left and top in the map's pixels; the z (pixels) of the plane it stands on.
         JsonArray things2 = new JsonArray();
         for (int[] in : instances) {
@@ -341,6 +367,115 @@ public class Hs {
             for (int k : s.opaque) claimed[(c[2] + k / sw) * pw + c[1] + k % sw] = true;
         }
         return out;
+    }
+
+    /** Cliffs' tops ('s'), faces ('f') and stairs ('r'): tileset, x0, y0, x1, y1. */
+    static final Object[][] TERRAIN = {
+            {"TerrainTiles.json", 15, 23, 17, 24, 's'}, {"TerrainTiles.json", 15, 21, 17, 21, 's'},
+            {"TerrainTiles.json", 15, 25, 17, 25, 'f'}, {"TerrainTiles.json", 15, 22, 17, 22, 'f'},
+            {"DW_VastForest.json", 17, 2, 21, 2, 's'}, {"DW_VastForest.json", 17, 3, 17, 3, 'f'},
+            {"DW_VastForest.json", 21, 3, 21, 3, 'f'}, {"DW_VastForest.json", 18, 3, 20, 3, 'r'},
+    };
+
+    /**
+     * Each tile's height (in tiles): how many cliff faces or stairs lie under it, going down the map through cliffs'
+     * tops, faces and stairs (OMORI draws a raised ground's face under its top). kinds: 'f' face, 'r' stairs, '.' else.
+     */
+    static int[] heights(List<Layer> layers, List<Tiled.Ts> tss, int w, int h, char[] kinds) {
+        char[] kind = new char[w * h];
+        Arrays.fill(kind, ' ');
+        for (Layer l : layers) {
+            if (!l.json.has("data")) continue;
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                if (gid == 0) continue;
+                Tiled.Ts ts = Tiled.find(tss, gid);
+                if (ts == null) continue;
+                int local = (int) (gid - ts.first()), tx = local % ts.cols(), ty = local / ts.cols();
+                for (Object[] t : TERRAIN) {
+                    if (!t[0].equals(ts.name()) || tx < (int) t[1] || tx > (int) t[3] || ty < (int) t[2] || ty > (int) t[4]) continue;
+                    char k = (char) t[5];
+                    // A face or stairs wins over a top in the same tile.
+                    if (kind[i] == ' ' || kind[i] == 's') kind[i] = k;
+                }
+            }
+        }
+        int[] level = new int[w * h];
+        for (int i = 0; i < w * h; i++) {
+            kinds[i] = kind[i] == 'f' || kind[i] == 'r' ? kind[i] : '.';
+            if (kind[i] == ' ') continue;
+            int n = 0;
+            for (int y = i / w; y < h && kind[y * w + i % w] != ' '; y++) if (kind[y * w + i % w] != 's') n++;
+            level[i] = n;
+        }
+        // Tiles of a raised ground drawn without its top tile (something else over it): as the raised tiles round them.
+        for (int pass = 0; pass < 3; pass++) {
+            for (int i = 0; i < w * h; i++) {
+                if (kind[i] != ' ') continue;
+                int x = i % w, y = i / w;
+                int l = side(level, kind, w, h, x, y, -1, 0), r = side(level, kind, w, h, x, y, 1, 0);
+                int u = side(level, kind, w, h, x, y, 0, -1), d = side(level, kind, w, h, x, y, 0, 1);
+                int fill = l > 0 && l == r ? l : u > 0 && u == d ? u : 0;
+                if (fill > 0) { level[i] = fill; kind[i] = 's'; }
+            }
+        }
+        return level;
+    }
+
+    /** The level of the nearest raised tile (top) within 3 tiles that way, or 0. */
+    static int side(int[] level, char[] kind, int w, int h, int x, int y, int dx, int dy) {
+        for (int k = 1; k <= 3; k++) {
+            int nx = x + dx * k, ny = y + dy * k;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) return 0;
+            int j = ny * w + nx;
+            if (kind[j] == 's') return level[j];
+            if (kind[j] != ' ') return 0;
+        }
+        return 0;
+    }
+
+    /**
+     * The grass round a thing's foot (its last quarter's pixels in the ground's colours) stays on the ground, not
+     * standing up with it.
+     */
+    static void groundFringes(List<Stamp> stamps, List<int[]> instances, BufferedImage base, boolean[] claimed, int pw) {
+        Set<Integer> ground = new HashSet<>();
+        for (int y = 0; y < base.getHeight(); y += 1) for (int x = 0; x < base.getWidth(); x += 1) {
+            int c = base.getRGB(x, y);
+            if ((c >>> 24) >= 128) ground.add(c | 0xFF000000);
+        }
+        boolean[] done = new boolean[stamps.size()];
+        for (int[] in : instances) {
+            Stamp s = stamps.get(in[0]);
+            int sw = s.img.getWidth(), sh = s.img.getHeight();
+            for (int k : s.opaque) {
+                if (k / sw < sh * 3 / 4 || !ground.contains(s.rgb[k])) continue;
+                claimed[(in[2] + k / sw) * pw + in[1] + k % sw] = false;
+                if (!done[in[0]]) s.img.setRGB(k % sw, k / sw, 0);
+            }
+            done[in[0]] = true;
+        }
+    }
+
+    /** What is left round the things (their outlines drawn a little differently): gone too, if in their colours. */
+    static void cleanOutlines(List<Stamp> stamps, List<int[]> instances, BufferedImage full, BufferedImage base, boolean[] claimed, int pw, int ph) {
+        Set<Integer> colours = new HashSet<>();
+        for (int[] in : instances) for (int k : stamps.get(in[0]).opaque) colours.add(stamps.get(in[0]).rgb[k]);
+        boolean[] near = new boolean[pw * ph];
+        for (int p = 0; p < pw * ph; p++) {
+            if (!claimed[p]) continue;
+            int x = p % pw, y = p / pw;
+            for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) {
+                int nx = x + dx, ny = y + dy;
+                if (nx >= 0 && ny >= 0 && nx < pw && ny < ph) near[ny * pw + nx] = true;
+            }
+        }
+        for (int p = 0; p < pw * ph; p++) {
+            if (claimed[p] || !near[p]) continue;
+            int c = full.getRGB(p % pw, p / pw);
+            if ((c >>> 24) >= 128 && colours.contains(c | 0xFF000000) && c != base.getRGB(p % pw, p / pw)) claimed[p] = true;
+        }
     }
 
     /** The commonest opaque colour of a picture (the ground's). */

@@ -1760,6 +1760,16 @@ public final class OmoriTestMod {
         step(60, () -> check("...and over", mc.screen == null));
         commands(1, forestTp(92, 21.5F, 20, 1, 160, 10));
         step(20, () -> screenshot("omoritest_forest_playground.png"));
+        // Raised ground: the playground's ledges, the stairs up to the ladder (map 117).
+        commands(1, forestTp(92, 17.5F, 14, 1, 180, 20));
+        step(30, () -> screenshot("omoritest_forest_ledge.png"));
+        commands(1, forestTp(117, 32.5F, 38, 1, 180, 5));
+        step(40, () -> screenshot("omoritest_forest_stairs.png"));
+        serverCheck(1, "the stairs up: half steps, the top two tiles up", player -> {
+            HsWorld.Placement way = HsWorld.placement(117);
+            return player.level().getBlockState(new BlockPos(way.blockX(32), 1, way.blockZ(34) + 1)).is(com.omori.omorimod.headspace.HeadspaceBlocks.STEP.get())
+                    && !player.level().getBlockState(new BlockPos(way.blockX(32), 4, way.blockZ(30))).isAir();
+        });
         // The LOST FOREST's way (map 161) and the LOST FOREST (162).
         commands(1, forestTp(161, 15, 15.5F, 1, -90, 10));
         step(80, () -> screenshot("omoritest_forest_161.png"));

@@ -34,6 +34,9 @@ public final class HsMap {
 
     public final int id, width, height, atlasWidth, atlasHeight;
     private final char[] cells;
+    /** Heights in tiles, and 'f' cliff faces / 'r' stairs (else '.'). */
+    private final byte[] levels;
+    private final char[] kinds;
     /** x, y and the sides (1 up, 2 right, 4 down, 8 left) that can't be crossed. */
     public final List<int[]> edges = new ArrayList<>();
     public final List<Thing> things = new ArrayList<>();
@@ -49,6 +52,19 @@ public final class HsMap {
         JsonArray rows = json.getAsJsonArray("cells");
         for (int y = 0; y < height; y++) {
             rows.get(y).getAsString().getChars(0, width, cells, y * width);
+        }
+        levels = new byte[width * height];
+        kinds = new char[width * height];
+        java.util.Arrays.fill(kinds, '.');
+        if (json.has("levels")) {
+            JsonArray lv = json.getAsJsonArray("levels"), kd = json.getAsJsonArray("kinds");
+            for (int y = 0; y < height; y++) {
+                String l = lv.get(y).getAsString(), k = kd.get(y).getAsString();
+                for (int x = 0; x < width; x++) {
+                    levels[y * width + x] = (byte) (l.charAt(x) - '0');
+                    kinds[y * width + x] = k.charAt(x);
+                }
+            }
         }
         for (JsonElement e : json.getAsJsonArray("edges")) {
             JsonArray a = e.getAsJsonArray();
@@ -82,6 +98,16 @@ public final class HsMap {
     /** Outside the map counts as forest. */
     public char cell(int x, int y) {
         return x < 0 || y < 0 || x >= width || y >= height ? '#' : cells[y * width + x];
+    }
+
+    /** The ground's height there, in tiles (2 blocks each). */
+    public int level(int x, int y) {
+        return x < 0 || y < 0 || x >= width || y >= height ? 0 : levels[y * width + x];
+    }
+
+    /** 'f' a cliff's face (it stands on the tile's south side), 'r' stairs going up north, else '.'. */
+    public char kind(int x, int y) {
+        return x < 0 || y < 0 || x >= width || y >= height ? '.' : kinds[y * width + x];
     }
 
     public boolean solid(int x, int y) {

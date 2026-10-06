@@ -28,7 +28,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import javax.annotation.Nullable;
 
 /**
- * The Vast Forest on the client: its maps' renderer, its sky, each map's music (OMORI's: vf_stump, vf_playground,
+ * The Vast Forest on the client: its maps' renderer, its sky (NEIGHBOR'S ROOM's space), each map's music (OMORI's: vf_stump, vf_playground,
  * pyrefly_forest; none on NORTH COAST and past the LOST FOREST), the screen fading in from black on each map, and the
  * fears: dark_overlay and the fear's picture closing in, its music, and at its fullest a push back the way the
  * player came.
@@ -68,7 +68,8 @@ public final class HeadspaceClient {
 
     @SubscribeEvent
     public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
-        event.register(Headspace.LEVEL.location(), new HeadspaceEffects());
+        // The same space as NEIGHBOR'S ROOM around it.
+        event.register(Headspace.LEVEL.location(), new NeighborsRoomEffects());
     }
 
     @SubscribeEvent

@@ -380,3 +380,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - (user, later) NEIGHBOR'S ROOM: the leaves over the wall are whole again (they had been cut for the old niche's
   door); the door up the stairs is OMORI's picture (rounded corners), as wide as the stairs; WHITE SPACE's door is
   centred in its notch again, still used directly (its thin blocks cover both halves).
+- (user, later) Vast Forest: trees and things turn to the camera (each drawn on its own); the grass round their foot
+  stays on the ground and what is left of their outlines on it goes; raised ground where OMORI draws cliffs
+  (TerrainTiles' plateau set, the playground's and OTHERWORLD's stage): their faces stand as walls, tiers rise 2
+  blocks each, stairs are slopes (half steps to walk up); the sky is NEIGHBOR'S ROOM's space.
+- (user, later) NEIGHBOR'S ROOM: the TENTACLE is OMORI's own (DW_NEIGHBOURSROOM character 6), in the middle of its
+  puddle; behind the door up the stairs the leaves go on (no second door in their picture).

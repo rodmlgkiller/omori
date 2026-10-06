@@ -154,14 +154,26 @@ public final class Headspace {
                 }
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
                 boolean solid = edge || map.solid(tx, ty) || blockedWay(map, tx, ty);
+                // Raised ground: floor up to its height (stairs: half steps up to it, going north).
+                int ground = own ? 2 * map.level(tx, ty) : 0;
+                boolean stairs = own && map.kind(tx, ty) == 'r' && ground > 0;
                 for (int dx = 0; dx < 2; dx++) {
                     for (int dz = 0; dz < 2; dz++) {
                         int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
                         if (own) {
-                            blocks.put(new BlockPos(x, 0, z), floor);
+                            int top = stairs ? ground - 2 : ground;
+                            for (int y = 0; y <= top; y++) {
+                                blocks.put(new BlockPos(x, y, z), floor);
+                            }
+                            if (stairs) {
+                                if (dz == 0) {
+                                    blocks.put(new BlockPos(x, ground - 1, z), floor);
+                                }
+                                blocks.put(new BlockPos(x, dz == 0 ? ground : ground - 1, z), HeadspaceBlocks.STEP.get().defaultBlockState());
+                            }
                         }
                         if (solid) {
-                            for (int y = 1; y <= WALL_HEIGHT; y++) {
+                            for (int y = ground + 1; y <= ground + (edge ? WALL_HEIGHT + 2 * maxLevel(map) : WALL_HEIGHT); y++) {
                                 blocks.put(new BlockPos(x, y, z), wall);
                             }
                         }
@@ -185,7 +197,7 @@ public final class Headspace {
                 for (int dz = 0; dz < 2; dz++) {
                     int sides = mask & ((dz == 0 ? 1 : 4) | (dx == 0 ? 8 : 2));
                     if (sides != 0) {
-                        blocks.put(new BlockPos(at.blockX(tx) + dx, 1, at.blockZ(ty) + dz), HeadspaceBlocks.EDGE.get().withSides(sides));
+                        blocks.put(new BlockPos(at.blockX(tx) + dx, 1 + 2 * map.level(tx, ty), at.blockZ(ty) + dz), HeadspaceBlocks.EDGE.get().withSides(sides));
                     }
                 }
             }
@@ -206,7 +218,7 @@ public final class Headspace {
                 for (int dx = 0; dx < 2; dx++) {
                     for (int dz = 0; dz < 2; dz++) {
                         int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
-                        for (int y = 0; tile && y <= WALL_HEIGHT; y++) {
+                        for (int y = 0; tile && y <= WALL_HEIGHT + 2 * maxLevel(map); y++) {
                             pos.set(x, y, z);
                             BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
                             if (!level.getBlockState(pos).equals(wanted)) {
@@ -223,6 +235,17 @@ public final class Headspace {
                 }
             }
         }
+    }
+
+    /** The map's highest ground, in tiles. */
+    private static int maxLevel(HsMap map) {
+        int max = 0;
+        for (int y = 0; y < map.height; y++) {
+            for (int x = 0; x < map.width; x++) {
+                max = Math.max(max, map.level(x, y));
+            }
+        }
+        return max;
     }
 
     private static boolean nextToOwn(int id, HsMap map, int tx, int ty) {
@@ -264,7 +287,7 @@ public final class Headspace {
         player.resetFallDistance();
         // Direction 0: as the player was facing.
         HsWorld.Placement at = HsWorld.placement(id);
-        player.teleportTo(level, at.blockX(tx) + 1, 1, at.blockZ(ty) + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
+        player.teleportTo(level, at.blockX(tx) + 1, 1 + 2 * map(id).level(tx, ty), at.blockZ(ty) + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
     }
 
     @SubscribeEvent
@@ -291,7 +314,7 @@ public final class Headspace {
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;
         // Only walking on the ground (not flying over, not spectating).
-        boolean walking = !player.isSpectator() && player.getY() < 3;
+        boolean walking = !player.isSpectator() && player.getY() < 3 + 2 * map.level(Mth.floor(x), Mth.floor(y));
         for (HsMap.Transfer t : walking ? map.transfers : java.util.List.<HsMap.Transfer>of()) {
             boolean on = t.contains(Mth.floor(x), Mth.floor(y));
             if (t.face() != 0) {
