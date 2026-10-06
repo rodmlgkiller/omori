@@ -86,6 +86,6 @@ public final class OmoriKeys {
     private static boolean hidesHud() {
         Screen screen = Minecraft.getInstance().screen;
         return screen instanceof OmoriMenuScreen || screen instanceof HangmanScreen || screen instanceof KeyPickupScreen
-                || screen instanceof WhiteSpaceIntroScreen;
+                || screen instanceof WhiteSpaceIntroScreen || screen instanceof WhiteSpaceSceneScreen;
     }
 }

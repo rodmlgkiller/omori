@@ -2,6 +2,8 @@ package com.omori.omorimod.whitespace;
 
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.WhiteSpaceIntroPayload;
 import net.minecraft.core.BlockPos;
@@ -131,17 +133,23 @@ public final class WhiteSpace {
         player.setData(ModAttachments.WHITE_SPACE_RETURN, ReturnPoint.NONE);
     }
 
-    /** However a player gets there: the room is there, and omori players get OMORI's intro (every time). */
+    /**
+     * However a player gets there: the room is there, everyone is NEUTRAL again, omori players get OMORI's intro (every
+     * time), and a knife that hadn't landed yet falls again.
+     */
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
             ensureRoom(player.serverLevel());
+            // Nobody feels anything there.
+            EmotionUtil.setAndSync(player, Emotion.NEUTRAL);
             if (JuiceUtil.isOmori(player)) {
                 // The long arrival only the first time (map 999's first page), the short one after.
                 WhiteSpaceProgress progress = player.getData(ModAttachments.WHITE_SPACE_PROGRESS);
                 PacketDistributor.sendToPlayer(player, new WhiteSpaceIntroPayload(!progress.introSeen()));
                 player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress.withIntroSeen());
             }
+            WhiteSpaceStory.resume(player);
         }
     }
 
@@ -159,6 +167,7 @@ public final class WhiteSpace {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isIn(player.level())) {
             ensureRoom(player.serverLevel());
+            WhiteSpaceStory.resume(player);
         }
     }
 }

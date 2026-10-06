@@ -5,6 +5,8 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.network.KnifeFallPayload;
+import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.WhiteSpaceScenePayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,16 +19,23 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * OMORI's start in WHITE SPACE (OmoriSource map 87): looking at the LAPTOP, MEWO, the TISSUE BOX and the SKETCHBOOK
- * (the first time each, variable 101) until, after the fourth, the SHINY KNIFE falls somewhere ("Something fell
- * nearby."); the omori player has to find it (without it, it has no knife there, and the WHITE DOOR says "You can't
- * leave without a weapon."). Each player has its own story (WhiteSpaceProgress); only omori players live it.
+ * OMORI's start in WHITE SPACE (OmoriSource map 87): looking at the LAPTOP (logging off), MEWO, the TISSUE BOX and the
+ * SKETCHBOOK (looking inside) until, after the fourth, the SHINY KNIFE falls somewhere ("Something fell nearby."); the
+ * omori player has to find it (without it, it has no knife there, and the WHITE DOOR can't be opened). Each player has
+ * its own story (WhiteSpaceProgress); only omori players live it. The door, the LAPTOP, the SKETCHBOOK and the LIGHTBULB
+ * are OMORI's scenes, played on the client (WhiteSpaceScenePayload), which says what came of them
+ * (WhiteSpaceActionPayload).
  */
 public final class WhiteSpaceStory {
 
@@ -34,14 +43,25 @@ public final class WhiteSpaceStory {
     /** The things that count (map 87's events that add to variable 101). */
     private static final Set<WhiteSpaceObject> TO_LOOK_AT = EnumSet.of(WhiteSpaceObject.LAPTOP, WhiteSpaceObject.MEWO,
             WhiteSpaceObject.TISSUE_BOX, WhiteSpaceObject.SKETCHBOOK);
+    /** The things shown as a scene. */
+    private static final Set<WhiteSpaceObject> SCENES = EnumSet.of(WhiteSpaceObject.WHITE_DOOR, WhiteSpaceObject.LAPTOP,
+            WhiteSpaceObject.SKETCHBOOK, WhiteSpaceObject.LIGHTBULB);
     /** MEWO's lines, one after the other (messages 4, 404, 405, 406, 407). */
     private static final int MEOWS = 5;
     /**
      * Where the knife falls: OMORI picks a random tile of its region 15, or (25, 40) when MEWO was the fourth. Here: a
-     * random spot this far from the middle, or that tile (in the room's layout) after MEWO.
+     * random spot this far from the middle, or that tile (in the room's layout) after MEWO; never where the player is
+     * looking.
      */
     private static final int KNIFE_MIN_DISTANCE = 16, KNIFE_MAX_DISTANCE = 48;
     private static final BlockPos KNIFE_AFTER_MEWO = new BlockPos((25 - 28) * WhiteSpace.TILE, 1, (40 - 27) * WhiteSpace.TILE);
+    /** Out of sight: further than this from where the player looks (more than any field of view's half). */
+    private static final double OUT_OF_VIEW_DEGREES = 100;
+
+    /** The scene each player is in. */
+    private static final Map<UUID, WhiteSpaceObject> IN_SCENE = new HashMap<>();
+    /** Whose knife is falling after MEWO. */
+    private static final Set<UUID> AFTER_MEWO = new HashSet<>();
 
     private WhiteSpaceStory() {
     }
@@ -58,59 +78,125 @@ public final class WhiteSpaceStory {
     /** Using one of WHITE SPACE's things. */
     public static void use(ServerPlayer player, WhiteSpaceObject object, BlockPos pos) {
         ServerLevel level = player.serverLevel();
-        boolean omori = JuiceUtil.isOmori(player);
         WhiteSpaceProgress progress = progress(player);
+        if (SCENES.contains(object)) {
+            IN_SCENE.put(player.getUUID(), object);
+            PacketDistributor.sendToPlayer(player, new WhiteSpaceScenePayload(object, !withoutKnife(player)));
+            return;
+        }
         switch (object) {
             case MEWO -> {
                 level.playSound(null, pos, ModSounds.WHITE_SPACE_MEOW.value(), SoundSource.NEUTRAL, 0.9F, 1);
                 OmoriMessages.show(player, level.getBlockState(pos).getBlock().getName(),
                         Component.translatable(KEY + "mewo." + progress.meows() % MEOWS));
-                progress = progress.withNextMeow();
+                player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress.withNextMeow());
             }
-            case WHITE_DOOR -> OmoriMessages.show(player, Component.translatable(KEY
-                    + (omori && !progress.knifeFound() ? "no_weapon" : "white_door")));
             case KNIFE -> {
-                if (omori && !progress.knifeFound()) {
+                if (JuiceUtil.isOmori(player) && !progress.knifeFound()) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                     ModSounds.playAt(player, ModSounds.ITEM_GET);
                     OmoriMessages.show(player, Component.translatable(KEY + "got_knife"));
-                    progress = progress.withKnifeFound();
+                    player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress.withKnifeFound());
                 } else {
                     OmoriMessages.show(player, Component.translatable(KEY + "knife"));
                 }
             }
             default -> OmoriMessages.show(player, Component.translatable(KEY + object.id()));
         }
-        if (omori && TO_LOOK_AT.contains(object) && !progress.hasLookedAt(object)) {
-            progress = progress.withLookedAt(object);
-            if (progress.lookedCount() >= WhiteSpaceProgress.THINGS_TO_LOOK_AT && !progress.knifeFallen() && !progress.knifeFound()) {
-                progress = progress.withKnifeFallen();
-                dropKnife(level, object == WhiteSpaceObject.MEWO);
-                PacketDistributor.sendToPlayer(player, KnifeFallPayload.INSTANCE);
-            }
-        }
-        player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress);
+        lookedAt(player, object);
     }
 
-    /** Puts the knife on the floor somewhere around the room. */
-    private static void dropKnife(ServerLevel level, boolean afterMewo) {
+    /** What came of a scene, or of the knife falling. */
+    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+        if (!WhiteSpace.isIn(player.level())) {
+            return;
+        }
+        switch (action) {
+            case LOOKED -> {
+                WhiteSpaceObject object = IN_SCENE.remove(player.getUUID());
+                if (object != null) {
+                    lookedAt(player, object);
+                }
+            }
+            case OPEN_DOOR -> {
+                if (IN_SCENE.get(player.getUUID()) == WhiteSpaceObject.WHITE_DOOR && !withoutKnife(player)) {
+                    IN_SCENE.remove(player.getUUID());
+                    WhiteSpace.leave(player);
+                }
+            }
+            case KNIFE_LANDS -> {
+                if (knifeToFall(player)) {
+                    dropKnife(player, AFTER_MEWO.remove(player.getUUID()));
+                    player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress(player).withKnifeFallen());
+                }
+            }
+        }
+    }
+
+    /** One more thing looked at; after the fourth, the knife's scene starts (it lands when its sound is heard). */
+    private static void lookedAt(ServerPlayer player, WhiteSpaceObject object) {
+        WhiteSpaceProgress progress = progress(player);
+        if (!JuiceUtil.isOmori(player) || !TO_LOOK_AT.contains(object) || progress.hasLookedAt(object)) {
+            return;
+        }
+        player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress.withLookedAt(object));
+        if (knifeToFall(player)) {
+            if (object == WhiteSpaceObject.MEWO) {
+                AFTER_MEWO.add(player.getUUID());
+            }
+            PacketDistributor.sendToPlayer(player, KnifeFallPayload.INSTANCE);
+        }
+    }
+
+    /** All four things looked at, and the knife isn't on the floor yet. */
+    private static boolean knifeToFall(ServerPlayer player) {
+        WhiteSpaceProgress progress = progress(player);
+        return JuiceUtil.isOmori(player) && progress.lookedCount() >= WhiteSpaceProgress.THINGS_TO_LOOK_AT
+                && !progress.knifeFallen() && !progress.knifeFound();
+    }
+
+    /** Back in WHITE SPACE (or in the game) before the knife landed: it falls again. No scene is left open. */
+    public static void resume(ServerPlayer player) {
+        IN_SCENE.remove(player.getUUID());
+        if (WhiteSpace.isIn(player.level()) && knifeToFall(player)) {
+            PacketDistributor.sendToPlayer(player, KnifeFallPayload.INSTANCE);
+        }
+    }
+
+    /** Puts the knife on the floor somewhere around the room, out of the player's sight. */
+    private static void dropKnife(ServerPlayer player, boolean afterMewo) {
+        ServerLevel level = player.serverLevel();
         RandomSource random = level.getRandom();
-        BlockPos pos = KNIFE_AFTER_MEWO;
-        for (int tries = 0; !afterMewo && tries < 20; tries++) {
+        BlockPos pos = afterMewo && outOfView(player, KNIFE_AFTER_MEWO) ? KNIFE_AFTER_MEWO : null;
+        for (int tries = 0; pos == null && tries < 100; tries++) {
             double angle = random.nextDouble() * Mth.TWO_PI;
             double distance = Mth.nextDouble(random, KNIFE_MIN_DISTANCE, KNIFE_MAX_DISTANCE);
-            pos = BlockPos.containing(Math.cos(angle) * distance, 1, Math.sin(angle) * distance);
-            if (level.getBlockState(pos).isAir()) {
-                break;
+            BlockPos candidate = BlockPos.containing(Math.cos(angle) * distance, 1, Math.sin(angle) * distance);
+            if (level.getBlockState(candidate).isAir() && outOfView(player, candidate)) {
+                pos = candidate;
             }
+        }
+        if (pos == null) {
+            // Right behind the player.
+            Vec3 behind = player.position().subtract(Vec3.directionFromRotation(0, player.getYRot()).scale(KNIFE_MIN_DISTANCE));
+            pos = BlockPos.containing(behind.x, 1, behind.z);
         }
         BlockState knife = WhiteSpaceBlocks.object(WhiteSpaceObject.KNIFE).defaultBlockState()
                 .setValue(WhiteSpaceObjectBlock.FACING, Direction.Plane.HORIZONTAL.getRandomDirection(random));
         level.setBlock(pos, knife, Block.UPDATE_ALL);
     }
 
+    /** Whether the spot is out of the player's sight: well to its side or behind it (seen from above). */
+    public static boolean outOfView(ServerPlayer player, BlockPos pos) {
+        Vec3 look = Vec3.directionFromRotation(0, player.getYRot());
+        Vec3 to = Vec3.atBottomCenterOf(pos).subtract(player.position()).multiply(1, 0, 1);
+        return to.lengthSqr() > 4 && look.dot(to.normalize()) < Math.cos(Math.toRadians(OUT_OF_VIEW_DEGREES));
+    }
+
     /** Starts the player's story over (/whitespace reset): the first arrival, the four things, the knife. */
     public static void reset(ServerPlayer player) {
         player.setData(ModAttachments.WHITE_SPACE_PROGRESS, WhiteSpaceProgress.NEW);
+        AFTER_MEWO.remove(player.getUUID());
+        IN_SCENE.remove(player.getUUID());
     }
 }

@@ -38,7 +38,8 @@ public final class OmoriMessageBox {
 
     // OMORI pixels.
     private static final int BOX_W = 608, BOX_H = 112, PADDING = 8, NEW_LINE_X = 10, ROW = 24, ROWS = 4;
-    private static final int NAME_PADDING = 12, NAME_ROW = 20;
+    private static final int NAME_PADDING = 12, NAME_ROW = 20, NAME_GAP = 2;
+    private static final int CHOICE_PADDING = 12, CHOICE_ROW = 28;
     /** OMORI's message font (size 28): capitals about 18 of its pixels high. */
     private static final float TEXT_SCALE = 2.3F;
     /** Window skin text color 4: the name box, and words OMORI highlights. */
@@ -48,7 +49,7 @@ public final class OmoriMessageBox {
     private static final int BOTTOM_MARGIN = 56;
 
     // Timing, at OMORI's 60 frames a second.
-    private static final float OPEN_FRAMES = 255 / 25F;
+    static final float OPEN_FRAMES = 255 / 25F;
     private static final long HOLD_MS = 1500, HOLD_PER_CHAR_MS = 30;
 
     private record Line(@Nullable Component speaker, Component text) {
@@ -59,7 +60,7 @@ public final class OmoriMessageBox {
     private static long shownAt;
     /** Letters typed so far that had their sound. */
     private static int sounded;
-    private static final int LETTERS_PER_SOUND = 2;
+    static final int LETTERS_PER_SOUND = 2;
     @Nullable
     private static Long closingAt;
 
@@ -102,8 +103,7 @@ public final class OmoriMessageBox {
     private static void letterSounds(int typed) {
         int letters = Math.min(typed, length(current.text()));
         if (letters / LETTERS_PER_SOUND > sounded / LETTERS_PER_SOUND) {
-            float pitch = 1 + (RandomSource.create().nextFloat() * 2 - 1) * 0.1F;
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.MESSAGE_TEXT.value(), pitch, 0.5F));
+            letterSound();
         }
         sounded = Math.max(sounded, letters);
     }
@@ -122,7 +122,7 @@ public final class OmoriMessageBox {
         return (Util.getMillis() - millis) * 60 / 1000F;
     }
 
-    private static int length(Component text) {
+    static int length(Component text) {
         return text.getString().length();
     }
 
@@ -162,48 +162,96 @@ public final class OmoriMessageBox {
         if (current == null || mc.options.hideGui) {
             return;
         }
-        Font font = mc.font;
+        float open = openness(now);
+        int typed = -1;
+        if (open >= 1 || closingAt != null) {
+            typed = closingAt != null ? Integer.MAX_VALUE : (int) (framesSince(shownAt) - OPEN_FRAMES);
+            letterSounds(typed);
+        }
+        graphics.pose().pushPose();
+        toBox(graphics);
+        draw(graphics, current.speaker(), current.text(), typed, open);
+        graphics.pose().popPose();
+    }
+
+    /**
+     * Moves the pose to the message box's top left corner, in OMORI pixels: as big as the OMORI menu, then as big as
+     * the player chose (OMORI menu, OPTIONS), at the bottom of the screen, above the hotbar.
+     */
+    static void toBox(GuiGraphics graphics) {
+        Minecraft mc = Minecraft.getInstance();
         int width = graphics.guiWidth(), height = graphics.guiHeight();
         double guiScale = mc.getWindow().getGuiScale();
         double fit = Math.min(width * guiScale / 640, height * guiScale / 480);
-        // As big as the OMORI menu: whole screen pixels per OMORI pixel when it fits.
+        // Whole screen pixels per OMORI pixel when it fits.
         double pixels = fit >= 1 ? Math.floor(fit) : fit;
-        // Then as big as the player chose (OMORI menu, OPTIONS).
         float scale = (float) (pixels / guiScale) * OmoriClientConfig.MESSAGE_BOX_SIZE.get() / 100F;
         // Never wider than the screen, nor taller than what is left above the hotbar.
         scale = Math.min(scale, Math.min(width * 0.96F / BOX_W, (height - BOTTOM_MARGIN) * 0.6F / BOX_H));
-        float boxX = (width - BOX_W * scale) / 2, boxY = height - BOTTOM_MARGIN - BOX_H * scale;
-        float open = openness(now);
-
-        graphics.pose().pushPose();
-        graphics.pose().translate(boxX, boxY, 0);
+        graphics.pose().translate((width - BOX_W * scale) / 2, height - BOTTOM_MARGIN - BOX_H * scale, 0);
         graphics.pose().scale(scale, scale, 1);
+    }
+
+    /**
+     * The box (at the pose, see {@link #toBox}), {@code open} open (0 to 1, from its middle), with the name box above
+     * it when someone speaks and the first {@code typed} letters of the text (none while it opens: -1).
+     */
+    static void draw(GuiGraphics graphics, @Nullable Component speaker, Component text, int typed, float open) {
+        Font font = Minecraft.getInstance().font;
+        graphics.pose().pushPose();
         // Opens from its middle, both ways (openness type 2).
         graphics.pose().translate(BOX_W / 2F, BOX_H / 2F, 0);
         graphics.pose().scale(open, open, 1);
         graphics.pose().translate(-BOX_W / 2F, -BOX_H / 2F, 0);
         OmoriMenuScreen.box(graphics, 0, 0, BOX_W, BOX_H);
-        if (current.speaker() != null) {
-            Component name = styled(current.speaker());
+        if (speaker != null) {
+            Component name = styled(speaker);
             int nameW = Math.round(font.width(name) * TEXT_SCALE) + NAME_PADDING * 2;
-            int nameH = NAME_ROW + NAME_PADDING * 2;
-            OmoriMenuScreen.box(graphics, 0, -nameH + 4, nameW, nameH);
-            drawLine(graphics, font, name.getVisualOrderText(), NAME_PADDING, -nameH + 4 + NAME_PADDING + (NAME_ROW - 9 * TEXT_SCALE) / 2,
+            int nameH = NAME_ROW + NAME_PADDING * 2, nameY = -nameH - NAME_GAP;
+            // Wholly above the message box, its own border clear of the box's.
+            OmoriMenuScreen.box(graphics, 0, nameY, nameW, nameH);
+            drawLine(graphics, font, name.getVisualOrderText(), NAME_PADDING, nameY + NAME_PADDING + (NAME_ROW - 9 * TEXT_SCALE) / 2,
                     YELLOW, Integer.MAX_VALUE);
         }
-        if (open >= 1 || closingAt != null) {
-            int typed = closingAt != null ? Integer.MAX_VALUE : (int) (framesSince(shownAt) - OPEN_FRAMES);
-            letterSounds(typed);
-            int wrap = Math.round((BOX_W - PADDING * 2 - NEW_LINE_X * 2) / TEXT_SCALE);
-            List<FormattedCharSequence> lines = font.split(styled(current.text()), wrap);
-            for (int i = 0; i < Math.min(ROWS, lines.size()) && typed > 0; i++) {
-                int chars = charCount(lines.get(i));
-                drawLine(graphics, font, lines.get(i), PADDING + NEW_LINE_X, PADDING + i * ROW + (ROW - 9 * TEXT_SCALE) / 2,
-                        WHITE, typed);
-                typed -= chars;
-            }
+        int wrap = Math.round((BOX_W - PADDING * 2 - NEW_LINE_X * 2) / TEXT_SCALE);
+        List<FormattedCharSequence> lines = font.split(styled(text), wrap);
+        for (int i = 0; i < Math.min(ROWS, lines.size()) && typed > 0; i++) {
+            int chars = charCount(lines.get(i));
+            drawLine(graphics, font, lines.get(i), PADDING + NEW_LINE_X, PADDING + i * ROW + (ROW - 9 * TEXT_SCALE) / 2,
+                    WHITE, typed);
+            typed -= chars;
         }
         graphics.pose().popPose();
+    }
+
+    /**
+     * OMORI's choice window: right above the message box, at its right (in the box's pixels, see {@link #toBox}),
+     * one row per choice, OMORI's hand on the one chosen.
+     */
+    static void drawChoices(GuiGraphics graphics, List<Component> choices, int selected) {
+        Font font = Minecraft.getInstance().font;
+        int textW = 0;
+        for (Component choice : choices) {
+            textW = Math.max(textW, Math.round(font.width(styled(choice)) * TEXT_SCALE));
+        }
+        int handSpace = OmoriMenuScreen.HAND_W + 8;
+        int w = CHOICE_PADDING * 2 + handSpace + textW, h = CHOICE_PADDING * 2 + choices.size() * CHOICE_ROW;
+        int x = BOX_W - w, y = -h - NAME_GAP;
+        OmoriMenuScreen.box(graphics, x, y, w, h);
+        for (int i = 0; i < choices.size(); i++) {
+            float rowY = y + CHOICE_PADDING + i * CHOICE_ROW;
+            if (i == selected) {
+                OmoriMenuScreen.hand(graphics, x + CHOICE_PADDING, rowY + (CHOICE_ROW - OmoriMenuScreen.HAND_H) / 2F, true);
+            }
+            drawLine(graphics, font, styled(choices.get(i)).getVisualOrderText(), x + CHOICE_PADDING + handSpace,
+                    rowY + (CHOICE_ROW - 9 * TEXT_SCALE) / 2, WHITE, Integer.MAX_VALUE);
+        }
+    }
+
+    /** OMORI's letter sound (see {@link #letterSounds}). */
+    static void letterSound() {
+        float pitch = 1 + (RandomSource.create().nextFloat() * 2 - 1) * 0.1F;
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.MESSAGE_TEXT.value(), pitch, 0.5F));
     }
 
     private static int charCount(FormattedCharSequence line) {

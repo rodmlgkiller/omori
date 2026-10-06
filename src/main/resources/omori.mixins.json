@@ -11,6 +11,7 @@
     "SlotMixin"
   ],
   "client": [
+    "client.AbstractClientPlayerMixin",
     "client.FontMixin",
     "client.ItemInHandLayerMixin",
     "client.ItemInHandRendererMixin",

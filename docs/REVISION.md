@@ -243,9 +243,37 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   150), "Something fell nearby.". The SHINY KNIFE lies on the floor somewhere (OMORI: a random tile of region 15,
   which map 87 doesn't have; here 16-48 blocks from the middle) or, when MEWO was the fourth, at OMORI's (25, 40).
   Using it: "You got a SHINY KNIFE." Until then the omori player has no knife IN WHITE SPACE (outside, the mod's
-  usual knife), and the WHITE DOOR says "You can't leave without a weapon.". MEWO's lines go in OMORI's order.
+  usual knife), and the WHITE DOOR said "You can't leave without a weapon." (later: its scene). MEWO's lines go in OMORI's order.
   The LAPTOP's own menu (keyboard / screen / journal / log off) is not there: just its line.
 - Message box letter sound: SYS_text at 50%, pitch +-10%, every second letter (YEP_X_ExtMesPack1's settings).
 - AMB_SLIDE's played-out loop is now 48 s (the first arrival needs ~45 s of it).
 - Tests: the WHITE SPACE section lost its close-up screenshots and runs the arrivals 10x faster
   (WhiteSpaceIntroScreen.speed).
+
+## WHITE SPACE: OMORI's scenes, the knife's timing, gray omori players (user)
+- The door has no special line any more: it is OMORI's own scene (map 87 event 2). The world goes white, the ws_door
+  picture fades in, "A white door casts a faint shadow. What would you like to do?" with OMORI's choice window (right,
+  over the message box, the hand): OPEN THE DOOR (only with the knife: omori players who found it, and non-omori
+  players) and DO NOTHING (also on cancel: "You stared at the door."). OPEN THE DOOR fades to white and takes the
+  player back where it came from (like /whitespace leave); OMORI's door animation and walk in aren't there.
+- The LAPTOP (event 3): SE_Laptop, "You booted up your laptop.", its screen; STARE AT THE SCREEN (wait, "You stared at
+  the screen."), OPEN YOUR JOURNAL (its picture until a key; OMORI opens its save menu there), LOG OFF (also on
+  cancel: BA_Stat_Down, "The heat from the laptop warmed your lap. It felt nice."). It counts once logged off.
+- The SKETCHBOOK (event 28 + Scene_Sketchbook): "Your sketchbook. Take a look inside?" YES: SE_Mess_Paper, it
+  counts, and its 9 pages (SKETCHBOOKATLAS, variable 42 = 8) in a window with OMORI's swaying arrows; left / right
+  turn, X / Esc closes.
+- The LIGHTBULB (event 24): "Look into the lightbulb?" YES: the lightbulbs picture (drawings 0-2, 19 frames each),
+  "It's pitch black inside. You can't see a thing.". TISSUE BOX and MEWO: their lines, as before.
+- These scenes are a screen (WhiteSpaceSceneScreen): the player stops meanwhile; Z / Enter / Space / click go on
+  (a line being typed shows at once), arrows pick, X / Esc / Backspace / right click cancel. The server only takes
+  what fits (the scene it opened; the door only with the knife).
+- The knife lands only when SE_Knife_Drop is heard (the client tells the server then), out of the player's sight
+  (more than 100 degrees from where it faces); MEWO's spot is used only if out of sight. The knife's scene also
+  waits for any scene to be over. If the player left or logged out before, it falls again on coming back.
+- The first arrival's camera now shows the player standing there (only hidden once the camera is in its head).
+- Arriving in WHITE SPACE sets everyone's EMOTION to NEUTRAL.
+- Omori players are drawn in grays (their skin read back from the GPU and turned gray, per skin; GraySkins).
+- The door casts a faint cone of shadow on the floor in front of it, like in the ws_door picture (8% black; the
+  picture's own is 1.6%, invisible on Minecraft's floor).
+- The name box (MEWO) sits wholly above the message box (it overlapped its border by 4 px).
+- MESSAGE BOX SIZE defaults to 50% (configs already saved keep their value).

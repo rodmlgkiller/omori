@@ -2,6 +2,7 @@ package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.KnifeFallPayload;
+import com.omori.omorimod.network.WhiteSpaceActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -11,13 +12,16 @@ import net.minecraft.sounds.SoundEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * OMORI's knife falling in WHITE SPACE (OmoriSource map 87, event 8), once the line of the fourth thing is gone, at
  * OMORI's 60 frames a second: the player stops, 30 frames later BA_Rumble1 (pitch 50) and the screen shakes for 120
- * frames, 60 more and SE_Knife_Drop (pitch 150), 60 more and "Something fell nearby.", and the player can move again.
+ * frames, 60 more and SE_Knife_Drop (pitch 150): only then is the knife on the floor (the server puts it
+ * somewhere out of the player's sight), 60 more and "Something fell nearby.", and the player can move again.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class KnifeFallScene {
@@ -52,7 +56,8 @@ public final class KnifeFallScene {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        if (waiting && OmoriMessageBox.currentText() == null) {
+        // Once the last line is gone and nothing else is on screen (a scene, the arrival).
+        if (waiting && OmoriMessageBox.currentText() == null && Minecraft.getInstance().screen == null) {
             waiting = false;
             start = Util.getMillis();
             step = 0;
@@ -69,6 +74,8 @@ public final class KnifeFallScene {
         if (step == 1 && frame >= KNIFE) {
             step = 2;
             play(ModSounds.WHITE_SPACE_KNIFE_DROP.value(), 1.5F);
+            // Only now is it on the floor (somewhere the player isn't looking).
+            PacketDistributor.sendToServer(new WhiteSpaceActionPayload(WhiteSpaceActionPayload.Action.KNIFE_LANDS));
         }
         if (step == 2 && frame >= MESSAGE) {
             start = -1;
@@ -78,6 +85,12 @@ public final class KnifeFallScene {
 
     private static void play(SoundEvent sound, float pitch) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, 0.9F));
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        waiting = false;
+        start = -1;
     }
 
     /** StopPlayerMovement: nobody walks off meanwhile. */

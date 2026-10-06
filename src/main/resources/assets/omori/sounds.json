@@ -53,6 +53,8 @@
   "whitespace.abstract_echo": {"sounds": [{"name": "omori:whitespace/bgs_abstract_echo", "stream": true}]},
   "whitespace.rumble": {"subtitle": "subtitles.omori.whitespace.rumble", "sounds": ["omori:whitespace/ba_rumble1"]},
   "whitespace.knife_drop": {"subtitle": "subtitles.omori.whitespace.knife_drop", "sounds": ["omori:whitespace/se_knife_drop"]},
+  "whitespace.laptop": {"subtitle": "subtitles.omori.whitespace.laptop", "sounds": [{"name": "omori:whitespace/se_laptop", "volume": 0.55}]},
+  "whitespace.mess_paper": {"subtitle": "subtitles.omori.whitespace.mess_paper", "sounds": ["omori:whitespace/se_mess_paper"]},
   "message.text": {"sounds": ["omori:message/sys_text"]},
   "music.white_space": {"sounds": [{"name": "omori:music/white_space", "stream": true, "volume": 0.6, "pitch": 0.6}]},
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},

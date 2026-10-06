@@ -31,7 +31,7 @@ public final class OmoriClientConfig {
         builder.push("messageBox");
         MESSAGE_BOX_SIZE = builder
                 .comment("Size of OMORI's message box (the pop-up lines), in % of its normal size (as big as the OMORI menu).")
-                .defineInRange("size", 100, 50, 200);
+                .defineInRange("size", 50, 50, 200);
         builder.pop();
         USE_OMORI_FONT = builder
                 .comment("While you have the omori class: draw all text with the OMORI font, in bold and without shadows.")

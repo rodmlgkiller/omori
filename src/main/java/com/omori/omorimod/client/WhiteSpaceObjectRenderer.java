@@ -110,6 +110,36 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
             }
         }
         pose.popPose();
+        if (object == WhiteSpaceObject.WHITE_DOOR) {
+            drawDoorShadow(pose, buffers.getBuffer(RenderType.entityTranslucent(WHITE)), facing);
+        }
+    }
+
+    private static final ResourceLocation WHITE = OmoriSprites.rl("textures/whitespace/white.png");
+    /**
+     * The faint shadow the WHITE DOOR casts (ws_door): a cone on the floor in front of it, as wide as the door where it
+     * starts and opening out as it goes (in OMORI's picture its sides open 1.25 px a pixel; less here, the floor not
+     * being seen from the front). In blocks, from the block's middle.
+     */
+    private static final float SHADOW_START = 1 / 16F, SHADOW_LENGTH = 2.2F, SHADOW_NEAR = 0.33F, SHADOW_FAR = 1.7F;
+    private static final int SHADOW_COLOR = 0x14000000;
+
+    private static void drawDoorShadow(PoseStack pose, VertexConsumer consumer, Direction facing) {
+        pose.pushPose();
+        pose.translate(0.5, 0.004, 0.5);
+        pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        Matrix4f matrix = pose.last().pose();
+        float near = SHADOW_START, far = SHADOW_START + SHADOW_LENGTH;
+        shadowVertex(consumer, pose, matrix, -SHADOW_NEAR, near);
+        shadowVertex(consumer, pose, matrix, -SHADOW_FAR, far);
+        shadowVertex(consumer, pose, matrix, SHADOW_FAR, far);
+        shadowVertex(consumer, pose, matrix, SHADOW_NEAR, near);
+        pose.popPose();
+    }
+
+    private static void shadowVertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float z) {
+        consumer.addVertex(matrix, x, 0, z).setColor(SHADOW_COLOR).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
     }
 
     /** The laptop's keyboard and screen: where they are in its 32 px frame. */
@@ -299,9 +329,12 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
     }
 
-    /** The door is two blocks high and the LIGHTBULB's string much more: drawn while any of it is in view. */
+    /**
+     * The door is two blocks high (with its shadow in front) and the LIGHTBULB's string much more: drawn while any of
+     * it is in view.
+     */
     @Override
     public AABB getRenderBoundingBox(WhiteSpaceObjectBlockEntity entity) {
-        return new AABB(entity.getBlockPos()).inflate(0.5, 0, 0.5).expandTowards(0, STRING_LENGTH + 2, 0);
+        return new AABB(entity.getBlockPos()).inflate(SHADOW_LENGTH + 0.5, 0, SHADOW_LENGTH + 0.5).expandTowards(0, STRING_LENGTH + 2, 0);
     }
 }

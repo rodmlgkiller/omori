@@ -66,7 +66,8 @@ public class OmoriMenuScreen extends Screen {
     private static final ResourceLocation HAND_GREY = OmoriSprites.rl("textures/menu/hand_grey.png");
     private static final ResourceLocation CLAM_ICON = OmoriSprites.rl("textures/gui/clams.png");
     private static final int CLAM_ICON_SIZE = 32;
-    private static final int HAND_W = 29, HAND_H = 14, PORTRAIT_SIZE = 106;
+    static final int HAND_W = 29, HAND_H = 14;
+    private static final int PORTRAIT_SIZE = 106;
     /** textures/menu/portrait.png: the 3 frames of OMORI's neutral face stacked vertically, 200 ms each. */
     private static final int PORTRAIT_FRAMES = 3;
     private static final long PORTRAIT_FRAME_MS = 200;

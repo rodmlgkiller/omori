@@ -18,7 +18,7 @@ import javax.annotation.Nullable;
  * north of OMORI, at OMORI's eye height and looking south. 210 frames after the map starts, event 6 walks down to the
  * player at 1/32 tile a frame (move speed 3) and the camera follows it, closing 1/600 of the gap in pixels each frame
  * (GALV_CamControl speed 600); 15 frames after it gets there, the camera goes to the player (speed 450), and 45 frames
- * later it is OMORI's own view again. The player isn't drawn meanwhile (OMORI is see-through until then).
+ * later it is OMORI's own view again. The player is seen standing there all along (until the camera is in its head).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class WhiteSpaceCameraPan {
@@ -98,10 +98,10 @@ public final class WhiteSpaceCameraPan {
         return camera != null;
     }
 
-    /** OMORI is see-through while the camera comes down. */
+    /** Not from inside its own head, as the camera gets there. */
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Pre<?, ?> event) {
-        if (camera != null && event.getEntity() == Minecraft.getInstance().player) {
+        if (camera != null && event.getEntity() == Minecraft.getInstance().player && playerZ - cameraZ < 0.8) {
             event.setCanceled(true);
         }
     }

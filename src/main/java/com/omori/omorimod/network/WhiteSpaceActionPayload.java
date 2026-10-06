@@ -1,0 +1,53 @@
+package com.omori.omorimod.network;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.whitespace.WhiteSpaceStory;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/**
+ * Client -> server: what came of a WHITE SPACE scene (WhiteSpaceScenePayload) or of the knife falling
+ * (KnifeFallPayload). The server only takes it when it fits (WhiteSpaceStory.act).
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayload {
+
+    public enum Action {
+        /** The thing of the scene was looked at (the LAPTOP logged off, the SKETCHBOOK opened). */
+        LOOKED,
+        /** OPEN THE DOOR. */
+        OPEN_DOOR,
+        /** SE_Knife_Drop is heard: the knife is on the floor now. */
+        KNIFE_LANDS
+    }
+
+    public static final Type<WhiteSpaceActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "white_space_action"));
+
+    public static final StreamCodec<FriendlyByteBuf, WhiteSpaceActionPayload> STREAM_CODEC = ByteBufCodecs.VAR_INT
+            .<FriendlyByteBuf>cast().map(i -> new WhiteSpaceActionPayload(Action.values()[i]), payload -> payload.action().ordinal());
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(TYPE, STREAM_CODEC, WhiteSpaceActionPayload::handle);
+    }
+
+    private static void handle(WhiteSpaceActionPayload payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            WhiteSpaceStory.act(player, payload.action());
+        }
+    }
+}

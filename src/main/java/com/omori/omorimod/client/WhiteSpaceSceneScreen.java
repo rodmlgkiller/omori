@@ -1,0 +1,648 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.IntConsumer;
+
+/**
+ * OMORI's scenes for WHITE SPACE's things (OmoriSource map 87), at its 60 frames a second, over the world: the WHITE
+ * DOOR (event 2: its picture out of a white screen, OPEN THE DOOR with the knife, DO NOTHING), the LAPTOP (event 3:
+ * STARE AT THE SCREEN, OPEN YOUR JOURNAL, LOG OFF), the SKETCHBOOK (event 28 and TDS' Scene_Sketchbook: its pages) and
+ * the LIGHTBULB (event 24: "pitch black inside"). Its lines wait for the player as in OMORI (Z / Enter / Space or a
+ * click goes on, the arrows pick a choice, X / Esc / Backspace or a right click cancels). What counts (the LAPTOP
+ * logged off, the SKETCHBOOK opened, the door opened) goes to the server (WhiteSpaceActionPayload).
+ */
+public class WhiteSpaceSceneScreen extends Screen {
+
+    private static final String KEY = "whitespace." + OmoriMod.MOD_ID + ".";
+    /** OMORI's screen: pictures are drawn on it. */
+    private static final int W = 640, H = 480;
+    private static final int BLACK = 0xFF000000, WHITE = 0xFFFFFFFF;
+    /** Fadeout / Fadein Screen. */
+    private static final int FADE = 24;
+
+    /** For tests: how many times faster than OMORI. */
+    public static float speed = 1;
+
+    /** A picture: frames of OMORI's screen size, {@code columns} across its texture; around it, its background. */
+    private record Art(ResourceLocation texture, int texW, int texH, int columns, int background) {
+        Art(String name, int texW, int texH, int background) {
+            this(OmoriSprites.rl("textures/whitespace/" + name + ".png"), texW, texH, texW / W, background);
+        }
+    }
+
+    private static final Art DOOR = new Art("ws_door", 640, 480, WHITE);
+    private static final Art LAPTOP = new Art("ws_laptop", 640, 480, BLACK);
+    private static final Art JOURNAL = new Art("ws_laptop_journal", 640, 480, BLACK);
+    private static final Art LIGHTBULBS = new Art("lightbulbs", 1920, 1440, WHITE);
+
+    /** SKETCHBOOKATLAS: its pages (two sheets and the spiral) 404 x 265, 3 across, in a window 424 x 285. */
+    private static final ResourceLocation SKETCHBOOK = OmoriSprites.rl("textures/whitespace/sketchbook.png");
+    private static final int PAGE_W = 404, PAGE_H = 265, ATLAS_W = 1212, ATLAS_H = 1060, PAGES = 9;
+    /** ACSArrows: 32 x 29 frames, right at (32, 0), left at (64, 0). */
+    private static final ResourceLocation ARROWS = OmoriSprites.rl("textures/whitespace/arrows.png");
+
+    /** A value going from one number to another over some frames. */
+    private final class Tween {
+        private float from, to, start, frames;
+
+        Tween(float value) {
+            from = to = value;
+        }
+
+        void to(float target, float over) {
+            from = value();
+            to = target;
+            start = frame();
+            frames = over;
+        }
+
+        float value() {
+            return frames <= 0 ? to : Mth.lerp(Mth.clamp((frame() - start) / frames, 0, 1), from, to);
+        }
+
+        boolean done() {
+            return frame() - start >= frames;
+        }
+    }
+
+    private final class Picture {
+        final Art art;
+        final Tween opacity;
+        final int[] animation;
+        final int delay;
+        final float shownAt = frame();
+
+        Picture(Art art, float opacity, int delay, int... animation) {
+            this.art = art;
+            this.opacity = new Tween(opacity);
+            this.delay = delay;
+            this.animation = animation.length == 0 ? new int[]{0} : animation;
+        }
+
+        int cell() {
+            // Custom Picture Controls: each drawing lasts delay + 1 frames, looping.
+            return animation[(int) ((frame() - shownAt) / (delay + 1)) % animation.length];
+        }
+    }
+
+    /** One command of the scene; true once it is over. */
+    @FunctionalInterface
+    private interface Step {
+        boolean update(float frames);
+    }
+
+    private enum Phase {OPENING, TYPING, WAITING, CLOSING}
+
+    private final class Message {
+        final Component text;
+        final List<Component> choices;
+        final int cancel;
+        @Nullable
+        final IntConsumer chosen;
+        Phase phase = Phase.OPENING;
+        float phaseStart = frame();
+        int selected, sounded;
+
+        Message(Component text, List<Component> choices, int cancel, @Nullable IntConsumer chosen) {
+            this.text = text;
+            this.choices = choices;
+            this.cancel = cancel;
+            this.chosen = chosen;
+        }
+
+        void phase(Phase phase) {
+            this.phase = phase;
+            phaseStart = frame();
+        }
+
+        int typed() {
+            return switch (phase) {
+                case OPENING -> -1;
+                case TYPING -> (int) (frame() - phaseStart);
+                default -> Integer.MAX_VALUE;
+            };
+        }
+
+        float openness() {
+            float t = (frame() - phaseStart) / OmoriMessageBox.OPEN_FRAMES;
+            return switch (phase) {
+                case OPENING -> Mth.clamp(t, 0, 1);
+                case CLOSING -> Mth.clamp(1 - t, 0, 1);
+                default -> 1;
+            };
+        }
+    }
+
+    private final WhiteSpaceObject object;
+    private final boolean canOpen;
+    private final long start = Util.getMillis();
+    private final Deque<Step> steps = new ArrayDeque<>();
+    @Nullable
+    private Step step;
+    private float stepStart;
+    private final Map<Integer, Picture> pictures = new TreeMap<>();
+    /** The world under the pictures going white (Tint Screen); everything but the windows going black (Fadeout). */
+    private final Tween white = new Tween(0), black = new Tween(0);
+    @Nullable
+    private Message message;
+    /** The SKETCHBOOK's page shown, or -1. */
+    private int page = -1;
+    private boolean keyPressed;
+
+    public WhiteSpaceSceneScreen(WhiteSpaceObject object, boolean canOpen) {
+        super(Component.translatable("block." + OmoriMod.MOD_ID + "." + object.id()));
+        this.object = object;
+        this.canOpen = canOpen;
+        switch (object) {
+            case WHITE_DOOR -> door();
+            case LAPTOP -> laptop();
+            case SKETCHBOOK -> sketchbook();
+            case LIGHTBULB -> lightbulb();
+            default -> {
+            }
+        }
+    }
+
+    private float frame() {
+        return (Util.getMillis() - start) * 60 / 1000F * speed;
+    }
+
+    // ---------------------------------------------------------------- the scenes
+
+    /** Event 2. */
+    private void door() {
+        // Tint white 30; the picture, wait 60, it shows over 60; tint back over 30; wait 20.
+        then(f -> {
+            white.to(1, 30);
+            pictures.put(2, new Picture(DOOR, 0, 0));
+            return true;
+        });
+        then(wait(60), opacity(2, 1, 60), tint(0, 30), wait(20));
+        // Without the knife there is only DO NOTHING.
+        List<Component> choices = canOpen ? List.of(line("white_door.open"), line("white_door.nothing"))
+                : List.of(line("white_door.nothing"));
+        then(message(line("white_door"), choices, choices.size() - 1, choice -> {
+            if (canOpen && choice == 0) {
+                // The picture goes; BGM fades, wait 50, the door opens and OMORI walks in; white over 120, wait 100.
+                now(join(erasePicture(2), wait(50), tint(1, 120), wait(100), send(WhiteSpaceActionPayload.Action.OPEN_DOOR),
+                        wait(40)));
+            } else {
+                now(join(new Step[]{wait(20), message(line("white_door.stared"))}, erasePicture(2)));
+            }
+        }));
+    }
+
+    /** Tint white 30, the picture fades over 30 and goes, tint back over 30. */
+    private Step[] erasePicture(int id) {
+        return new Step[]{f -> {
+            white.to(1, 30);
+            return true;
+        }, opacity(id, 0, 30), erase(id), tint(0, 30)};
+    }
+
+    /** Event 3. */
+    private void laptop() {
+        then(sound(ModSounds.WHITE_SPACE_LAPTOP, 1), message(line("laptop.boot")), fadeOut(), wait(20),
+                show(2, LAPTOP), wait(1), fadeIn(), call(this::laptopMenu));
+    }
+
+    /** START: STARE AT THE SCREEN, OPEN YOUR JOURNAL or LOG OFF (also on cancel). */
+    private void laptopMenu() {
+        List<Component> choices = List.of(line("laptop.stare"), line("laptop.journal"), line("laptop.log_off"));
+        now(wait(20), message(line("laptop.ask"), choices, 2, choice -> {
+            switch (choice) {
+                case 0 -> now(wait(100), message(line("laptop.stared")), call(this::laptopMenu));
+                // The journal (CommonEvent 1 opens OMORI's save menu there): it stays until a key.
+                case 1 -> now(fadeOut(), wait(20), show(3, JOURNAL), wait(1), fadeIn(), wait(15), anyKey(), wait(15),
+                        fadeOut(), wait(20), erase(3), wait(1), fadeIn(), wait(15), call(this::laptopMenu));
+                default -> now(fadeOut(), erase(2), sound(ModSounds.STAT_DOWN, 1.5F), fadeIn(), wait(15),
+                        message(line("laptop")), send(WhiteSpaceActionPayload.Action.LOOKED));
+            }
+        }));
+    }
+
+    /** Event 28. */
+    private void sketchbook() {
+        then(message(line("sketchbook"), List.of(line("yes"), line("no")), 1, choice -> {
+            if (choice == 0) {
+                now(wait(25), sound(ModSounds.WHITE_SPACE_MESS_PAPER, 1), send(WhiteSpaceActionPayload.Action.LOOKED), f -> {
+                    if (page < 0) {
+                        page = 0;
+                    }
+                    return false;
+                });
+            }
+        }));
+    }
+
+    /** Event 24. */
+    private void lightbulb() {
+        then(message(line("lightbulb"), List.of(line("yes"), line("no")), 1, choice -> {
+            if (choice == 0) {
+                // Its drawings [0, 1, 2], 18 frames between them, over and over.
+                now(wait(10), fadeOut(), f -> {
+                    pictures.put(2, new Picture(LIGHTBULBS, 0, 18, 0, 1, 2));
+                    return true;
+                }, opacity(2, 1, 30), wait(40), fadeIn(), wait(120), message(line("lightbulb.inside")), wait(45),
+                        fadeOut(), erase(2), wait(30), fadeIn());
+            }
+        }));
+    }
+
+    private static Component line(String key) {
+        return Component.translatable(KEY + key);
+    }
+
+    // ---------------------------------------------------------------- steps
+
+    private void then(Step... more) {
+        steps.addAll(List.of(more));
+    }
+
+    private static Step[] join(Step[] first, Step... then) {
+        Step[] all = Arrays.copyOf(first, first.length + then.length);
+        System.arraycopy(then, 0, all, first.length, then.length);
+        return all;
+    }
+
+    /** Right after the step being run. */
+    private void now(Step... more) {
+        for (int i = more.length - 1; i >= 0; i--) {
+            steps.addFirst(more[i]);
+        }
+    }
+
+    private Step wait(int frames) {
+        return f -> f >= frames;
+    }
+
+    private Step call(Runnable runnable) {
+        return f -> {
+            runnable.run();
+            return true;
+        };
+    }
+
+    private Step sound(Holder<SoundEvent> sound, float pitch) {
+        return call(() -> play(sound, pitch));
+    }
+
+    private Step send(WhiteSpaceActionPayload.Action action) {
+        return call(() -> PacketDistributor.sendToServer(new WhiteSpaceActionPayload(action)));
+    }
+
+    /** Tint Screen to white (1) or back (0), waiting for it. */
+    private Step tint(float to, int frames) {
+        boolean[] started = {false};
+        return f -> {
+            if (!started[0]) {
+                started[0] = true;
+                white.to(to, frames);
+            }
+            return white.done();
+        };
+    }
+
+    private Step fade(float to) {
+        boolean[] started = {false};
+        return f -> {
+            if (!started[0]) {
+                started[0] = true;
+                black.to(to, FADE);
+            }
+            return black.done();
+        };
+    }
+
+    private Step fadeOut() {
+        return fade(1);
+    }
+
+    private Step fadeIn() {
+        return fade(0);
+    }
+
+    private Step show(int id, Art art) {
+        return call(() -> pictures.put(id, new Picture(art, 1, 0)));
+    }
+
+    private Step erase(int id) {
+        return call(() -> pictures.remove(id));
+    }
+
+    /** Move Picture (its opacity), waiting for it. */
+    private Step opacity(int id, float to, int frames) {
+        boolean[] started = {false};
+        return f -> {
+            Picture picture = pictures.get(id);
+            if (picture == null) {
+                return true;
+            }
+            if (!started[0]) {
+                started[0] = true;
+                picture.opacity.to(to, frames);
+            }
+            return picture.opacity.done();
+        };
+    }
+
+    private Step anyKey() {
+        boolean[] started = {false};
+        return f -> {
+            if (!started[0]) {
+                started[0] = true;
+                keyPressed = false;
+            }
+            boolean pressed = keyPressed;
+            keyPressed = false;
+            return pressed;
+        };
+    }
+
+    private Step message(Component text) {
+        return message(text, List.of(), -1, null);
+    }
+
+    private Step message(Component text, List<Component> choices, int cancel, @Nullable IntConsumer chosen) {
+        Message[] shown = {null};
+        return f -> {
+            if (shown[0] == null) {
+                shown[0] = new Message(text, choices, cancel, chosen);
+                message = shown[0];
+            }
+            Message m = shown[0];
+            if (m.phase == Phase.OPENING && m.openness() >= 1) {
+                m.phase(Phase.TYPING);
+            }
+            if (m.phase == Phase.TYPING) {
+                int typed = Math.min(m.typed(), OmoriMessageBox.length(text));
+                if (typed / OmoriMessageBox.LETTERS_PER_SOUND > m.sounded / OmoriMessageBox.LETTERS_PER_SOUND) {
+                    OmoriMessageBox.letterSound();
+                }
+                m.sounded = Math.max(m.sounded, typed);
+                if (typed >= OmoriMessageBox.length(text)) {
+                    m.phase(Phase.WAITING);
+                }
+            }
+            if (m.phase == Phase.CLOSING && m.openness() <= 0) {
+                message = null;
+                return true;
+            }
+            return false;
+        };
+    }
+
+    // ---------------------------------------------------------------- running
+
+    @Override
+    public void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !WhiteSpaceClient.inWhiteSpace() || !mc.player.isAlive()) {
+            onClose();
+            return;
+        }
+        // As many steps as are over by now (most take no time).
+        for (int i = 0; i < 100; i++) {
+            if (step == null) {
+                step = steps.pollFirst();
+                stepStart = frame();
+                if (step == null) {
+                    onClose();
+                    return;
+                }
+            }
+            if (!step.update(frame() - stepStart)) {
+                return;
+            }
+            step = null;
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        switch (keyCode) {
+            case GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> confirm();
+            case GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_BACKSPACE -> cancel();
+            case GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_W -> move(-1);
+            case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_S -> move(1);
+            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A -> turn(-1);
+            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_D -> turn(1);
+            default -> {
+                return super.keyPressed(keyCode, scanCode, modifiers);
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            cancel();
+        } else if (page >= 0) {
+            turn(mouseX < width / 2.0 ? -1 : 1);
+        } else {
+            confirm();
+        }
+        return true;
+    }
+
+    /** Z: a line typed out at once, or over (with the choice the hand is on). */
+    public void confirm() {
+        keyPressed = true;
+        Message m = message;
+        if (m == null || page >= 0) {
+            return;
+        }
+        if (m.phase == Phase.TYPING) {
+            m.phase(Phase.WAITING);
+        } else if (m.phase == Phase.WAITING) {
+            if (!m.choices.isEmpty()) {
+                play(ModSounds.MENU_SELECT, 1);
+            }
+            close(m, m.selected);
+        }
+    }
+
+    /** X: the cancel choice, or the SKETCHBOOK closed (its "menu" key). */
+    public void cancel() {
+        keyPressed = true;
+        if (page >= 0) {
+            page = -1;
+            step = null;
+            return;
+        }
+        Message m = message;
+        if (m != null && m.phase == Phase.WAITING && m.cancel >= 0) {
+            play(ModSounds.MENU_CANCEL, 1);
+            close(m, m.cancel);
+        }
+    }
+
+    private void close(Message m, int choice) {
+        m.phase(Phase.CLOSING);
+        if (m.chosen != null) {
+            m.chosen.accept(choice);
+        }
+    }
+
+    private void move(int direction) {
+        Message m = message;
+        if (m != null && m.phase == Phase.WAITING && m.choices.size() > 1) {
+            m.selected = Math.floorMod(m.selected + direction, m.choices.size());
+            play(ModSounds.MENU_CURSOR, 1);
+        }
+    }
+
+    /** The SKETCHBOOK's pages (left / right). */
+    public void turn(int direction) {
+        if (page >= 0 && page + direction >= 0 && page + direction < PAGES) {
+            page += direction;
+            play(ModSounds.MENU_CURSOR, 1);
+        }
+    }
+
+    private static void play(Holder<SoundEvent> sound, float pitch) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), pitch, 0.9F));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return false;
+    }
+
+    // ---------------------------------------------------------------- for tests
+
+    public WhiteSpaceObject object() {
+        return object;
+    }
+
+    /** The line being shown, or null. */
+    @Nullable
+    public Component line() {
+        return message == null ? null : message.text;
+    }
+
+    /** The choices, once the line is typed out (else none). */
+    public List<Component> choices() {
+        return message != null && message.phase == Phase.WAITING ? message.choices : List.of();
+    }
+
+    /** Picks a choice (the hand on it, then Z). */
+    public void choose(int choice) {
+        if (message != null && message.phase == Phase.WAITING) {
+            message.selected = choice;
+            confirm();
+        }
+    }
+
+    /** The SKETCHBOOK's page shown, or -1. */
+    public int page() {
+        return page;
+    }
+
+    /** Whether a picture is on screen. */
+    public boolean showsPicture() {
+        return !pictures.isEmpty();
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        RenderSystem.enableBlend();
+        fill(graphics, WHITE, white.value());
+        float fit = Math.min(width / (float) W, height / (float) H);
+        for (Picture picture : pictures.values()) {
+            float alpha = picture.opacity.value();
+            if (alpha <= 0) {
+                continue;
+            }
+            fill(graphics, picture.art.background(), alpha);
+            int cell = picture.cell();
+            graphics.setColor(1, 1, 1, alpha);
+            graphics.pose().pushPose();
+            graphics.pose().translate((width - W * fit) / 2, (height - H * fit) / 2, 0);
+            graphics.pose().scale(fit, fit, 1);
+            graphics.blit(picture.art.texture(), 0, 0, cell % picture.art.columns() * W, cell / picture.art.columns() * H,
+                    W, H, picture.art.texW(), picture.art.texH());
+            graphics.pose().popPose();
+            graphics.setColor(1, 1, 1, 1);
+        }
+        fill(graphics, BLACK, black.value());
+        if (page >= 0) {
+            drawSketchbook(graphics);
+        }
+        if (message != null) {
+            graphics.pose().pushPose();
+            OmoriMessageBox.toBox(graphics);
+            OmoriMessageBox.draw(graphics, null, message.text, message.typed(), message.openness());
+            if (message.phase == Phase.WAITING && !message.choices.isEmpty()) {
+                OmoriMessageBox.drawChoices(graphics, message.choices, message.selected);
+            }
+            graphics.pose().popPose();
+        }
+    }
+
+    private void fill(GuiGraphics graphics, int color, float alpha) {
+        if (alpha > 0) {
+            graphics.fill(0, 0, width, height, Math.round(Mth.clamp(alpha, 0, 1) * 255) << 24 | color & 0xFFFFFF);
+        }
+    }
+
+    /** Scene_Sketchbook: the window in the middle of OMORI's screen, the page in it, an arrow each side that can turn. */
+    private void drawSketchbook(GuiGraphics graphics) {
+        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        double fit = Math.min(width * guiScale / W, height * guiScale / H);
+        float unit = (float) ((fit >= 1 ? Math.floor(fit) : fit) / guiScale);
+        int windowW = PAGE_W + 20, windowH = PAGE_H + 20;
+        graphics.pose().pushPose();
+        graphics.pose().translate(width / 2F, height / 2F, 0);
+        graphics.pose().scale(unit, unit, 1);
+        graphics.pose().translate(-windowW / 2F, -windowH / 2F, 0);
+        OmoriMenuScreen.box(graphics, 0, 0, windowW, windowH);
+        graphics.blit(SKETCHBOOK, 10, 10, page % 3 * PAGE_W, page / 3 * PAGE_H, PAGE_W, PAGE_H, ATLAS_W, ATLAS_H);
+        // The arrows sway out and back (anchor x 0.5 -+ sin(frame * 0.2) * 0.1).
+        float sway = Mth.sin(frame() * 0.2F) * 0.1F * 32;
+        RenderSystem.enableBlend();
+        if (page > 0) {
+            graphics.blit(ARROWS, Math.round(-10 - 16 + sway), windowH / 2 - 14, 64, 0, 32, 29, 128, 29);
+        }
+        if (page < PAGES - 1) {
+            graphics.blit(ARROWS, Math.round(windowW + 10 - 16 - sway), windowH / 2 - 14, 32, 0, 32, 29, 128, 29);
+        }
+        graphics.pose().popPose();
+    }
+}
