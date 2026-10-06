@@ -491,6 +491,14 @@
   "whitespace.omori.mewo.4": "Meow... (There always is one... but...)",
   "whitespace.omori.mewo.5": "Meow? (When is Mom coming back?)",
   "subtitles.omori.whitespace.meow": "MEWO meows",
+  "subtitles.omori.whitespace.rumble": "Something rumbles",
+  "subtitles.omori.whitespace.knife_drop": "Something falls",
+  "block.omori.white_space_knife": "SHINY KNIFE",
+  "whitespace.omori.fell": "Something fell nearby.",
+  "whitespace.omori.no_weapon": "You can't leave without a weapon.",
+  "whitespace.omori.got_knife": "You got a SHINY KNIFE.",
+  "whitespace.omori.knife": "You can see your reflection clearly in the blade.",
+  "command.omori.whitespace.reset": "The WHITE SPACE story of %s player(s) starts over.",
   "command.omori.whitespace.enter": "Sent %s player(s) to WHITE SPACE.",
   "command.omori.whitespace.leave": "%s player(s) left WHITE SPACE."
 }

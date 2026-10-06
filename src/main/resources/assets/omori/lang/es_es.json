@@ -491,6 +491,14 @@
   "whitespace.omori.mewo.4": "Miau... (Siempre hay una... pero...)",
   "whitespace.omori.mewo.5": "¿Miau? (¿Cuándo vuelve mamá?)",
   "subtitles.omori.whitespace.meow": "MEWO maúlla",
+  "subtitles.omori.whitespace.rumble": "Algo retumba",
+  "subtitles.omori.whitespace.knife_drop": "Algo cae",
+  "block.omori.white_space_knife": "SHINY KNIFE",
+  "whitespace.omori.fell": "Algo ha caído cerca.",
+  "whitespace.omori.no_weapon": "No puedes salir sin un arma.",
+  "whitespace.omori.got_knife": "Has conseguido un SHINY KNIFE.",
+  "whitespace.omori.knife": "Puedes ver tu reflejo nítidamente en la hoja.",
+  "command.omori.whitespace.reset": "La historia de WHITE SPACE de %s jugador(es) vuelve a empezar.",
   "command.omori.whitespace.enter": "%s jugador(es) enviado(s) a WHITE SPACE.",
   "command.omori.whitespace.leave": "%s jugador(es) salieron de WHITE SPACE."
 }

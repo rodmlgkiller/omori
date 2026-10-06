@@ -11,6 +11,7 @@ import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.skill.SkillData;
 import com.omori.omorimod.whitespace.ReturnPoint;
+import com.omori.omorimod.whitespace.WhiteSpaceProgress;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
@@ -111,6 +112,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<ReturnPoint>> WHITE_SPACE_RETURN = ATTACHMENTS.register("white_space_return",
             () -> AttachmentType.builder(() -> ReturnPoint.NONE)
                     .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:white_space_progress, players only: their story in WHITE SPACE (see WhiteSpaceProgress). Kept on death. */
+    public static final Supplier<AttachmentType<WhiteSpaceProgress>> WHITE_SPACE_PROGRESS = ATTACHMENTS.register("white_space_progress",
+            () -> AttachmentType.builder(() -> WhiteSpaceProgress.NEW)
+                    .serialize(WhiteSpaceProgress.CODEC, progress -> !progress.equals(WhiteSpaceProgress.NEW))
                     .copyOnDeath()
                     .build());
 

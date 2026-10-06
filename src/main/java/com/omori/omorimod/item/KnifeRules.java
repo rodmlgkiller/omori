@@ -20,6 +20,7 @@ import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.TridentItem;
+import com.omori.omorimod.whitespace.WhiteSpaceStory;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -85,7 +86,12 @@ public final class KnifeRules {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             if (isOmori(player)) {
-                enforce(player);
+                if (WhiteSpaceStory.withoutKnife(player)) {
+                    // OMORI has to find it in WHITE SPACE first (WhiteSpaceStory).
+                    removeKnives(player, -1);
+                } else {
+                    enforce(player);
+                }
                 // Vanilla only adds the new main hand item's modifiers when it isn't empty: switching to an empty
                 // slot drops the knife's (see LivingEntityMixin). Put them back.
                 AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);

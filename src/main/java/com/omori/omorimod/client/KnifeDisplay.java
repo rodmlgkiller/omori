@@ -18,7 +18,9 @@ public final class KnifeDisplay {
 
     /** @param real what vanilla would show in that hand */
     public static ItemStack shown(LivingEntity entity, InteractionHand hand, ItemStack real) {
+        // Without its knife (not found yet in WHITE SPACE): just what it really holds.
         if (!(entity instanceof Player player) || !KnifeRules.isOmori(player)
+                || !KnifeRules.isKnife(player.getInventory().getItem(KnifeRules.KNIFE_SLOT))
                 || (player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND)) {
             return real;
         }

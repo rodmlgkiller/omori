@@ -1,13 +1,8 @@
 package com.omori.omorimod.whitespace;
 
-import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.message.OmoriMessages;
-import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -36,13 +31,12 @@ import javax.annotation.Nullable;
 
 /**
  * One of WHITE SPACE's things (see WhiteSpaceObject), facing the way it was placed (towards whoever placed it). Its
- * block entity's renderer draws the OMORI picture; using it shows OMORI's line for it in OMORI's message box (MEWO
- * meows, with its name). The WHITE DOOR also places its invisible top half.
+ * block entity's renderer draws the OMORI picture; using it is OMORI's story there (WhiteSpaceStory: lines in OMORI's
+ * message box, the knife). The WHITE DOOR also places its invisible top half.
  */
 public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final int MEOWS = 6;
 
     private final WhiteSpaceObject object;
 
@@ -95,13 +89,7 @@ public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer) {
-            String key = "whitespace." + OmoriMod.MOD_ID + "." + object.id();
-            if (object == WhiteSpaceObject.MEWO) {
-                level.playSound(null, pos, ModSounds.WHITE_SPACE_MEOW.value(), SoundSource.NEUTRAL, 1, 1);
-                OmoriMessages.show(serverPlayer, getName(), Component.translatable(key + "." + level.getRandom().nextInt(MEOWS)));
-            } else {
-                OmoriMessages.show(serverPlayer, Component.translatable(key));
-            }
+            WhiteSpaceStory.use(serverPlayer, object, pos);
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }

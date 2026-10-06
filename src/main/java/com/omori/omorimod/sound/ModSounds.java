@@ -74,6 +74,11 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_SLIDE = register("whitespace.slide_change");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_SLIDE_AMBIENCE = register("whitespace.slide_ambience");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MEOW = register("whitespace.meow");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_ECHO = register("whitespace.abstract_echo");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_RUMBLE = register("whitespace.rumble");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_KNIFE_DROP = register("whitespace.knife_drop");
+    /** OMORI's letter sound (YEP_X_ExtMesPack1: SYS_text). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> MESSAGE_TEXT = register("message.text");
     /** "white_space" at OMORI's 60% volume and pitch (in sounds.json). */
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MUSIC = register("music.white_space");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");

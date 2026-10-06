@@ -10,38 +10,49 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
- * A non-omori player hit by a skill: the camera swings left and right a few times, fading out (only the view turns,
- * not the player).
+ * The view swings left and right (only the view turns, not the player): a non-omori player hit by a skill (short,
+ * fading out), or OMORI's screen shake (e.g. WHITE SPACE's rumble when the knife falls).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class CameraShake {
 
-    private static final long DURATION_MS = 320;
-    /** One swing left and back right. */
-    private static final long PERIOD_MS = 80;
-    private static final float DEGREES = 2.5F;
+    /** A skill hit: one swing left and back right every 80 ms, for 320 ms, fading. */
+    private static final long HIT_MS = 320, HIT_PERIOD_MS = 80;
+    private static final float HIT_DEGREES = 2.5F;
 
     private static long start = Long.MIN_VALUE / 2;
+    private static long duration = HIT_MS, period = HIT_PERIOD_MS;
+    private static float degrees = HIT_DEGREES;
+    private static boolean fading = true;
 
     static {
-        ShakePayload.clientHandler = () -> start = Util.getMillis();
+        ShakePayload.clientHandler = () -> shake(HIT_MS, HIT_PERIOD_MS, HIT_DEGREES, true);
     }
 
     private CameraShake() {
     }
 
+    /** Shakes for {@code durationMs}, a swing every {@code periodMs}, {@code degrees} each way. */
+    public static void shake(long durationMs, long periodMs, float degreesEachWay, boolean fadeOut) {
+        start = Util.getMillis();
+        duration = durationMs;
+        period = periodMs;
+        degrees = degreesEachWay;
+        fading = fadeOut;
+    }
+
     /** For tests: whether the camera is shaking right now. */
     public static boolean shaking() {
-        return Util.getMillis() - start < DURATION_MS;
+        return Util.getMillis() - start < duration;
     }
 
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         long elapsed = Util.getMillis() - start;
-        if (elapsed < 0 || elapsed >= DURATION_MS) {
+        if (elapsed < 0 || elapsed >= duration) {
             return;
         }
-        float fade = 1 - (float) elapsed / DURATION_MS;
-        event.setYaw(event.getYaw() + DEGREES * fade * Mth.sin((float) (2 * Math.PI * elapsed / PERIOD_MS)));
+        float fade = fading ? 1 - (float) elapsed / duration : 1;
+        event.setYaw(event.getYaw() + degrees * fade * Mth.sin((float) (2 * Math.PI * elapsed / period)));
     }
 }

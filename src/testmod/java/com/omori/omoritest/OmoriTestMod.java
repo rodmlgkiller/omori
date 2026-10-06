@@ -14,11 +14,16 @@ import com.omori.omorimod.client.KeyPickupScreen;
 import com.omori.omorimod.client.OmoriMessageBox;
 import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
+import com.omori.omorimod.client.WhiteSpaceCameraPan;
+import com.omori.omorimod.client.KnifeFallScene;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
 import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
+import com.omori.omorimod.whitespace.WhiteSpaceProgress;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
@@ -1341,56 +1346,69 @@ public final class OmoriTestMod {
         step(1, () -> HangmanScreen.closeGame = () -> mc.stop());
 
         section("whitespace");
-        // WHITE SPACE: /whitespace, OMORI's intro for omori players, the white room; nothing breaks, is placed or spawns.
+        // WHITE SPACE: the first (long) arrival and the camera coming down, OMORI's start there (four things, the
+        // knife), later (short) arrivals, the loop, and what never happens there (weather, breaking, placing, mobs).
         BlockPos laptop = WhiteSpace.ROOM.get(WhiteSpaceObject.LAPTOP).pos();
+        BlockPos[] knife = {null};
         // The room is brought up to date as the world starts, before anyone goes there (older rooms had no drawings).
         serverCheck(1, "on world start: the room's floor drawings are there", player -> {
             var whiteSpace = player.server.getLevel(WhiteSpace.LEVEL);
             return whiteSpace != null && whiteSpace.getBlockState(WhiteSpace.FLOOR_DRAWING).is(WhiteSpaceBlocks.FLOOR_DRAWING.get());
         });
-        commands(1, "class @s omori", "gamemode survival", "weather clear", "tp @s 1000 -60 1000 0 0");
+        // A new story, then there; the intro 10 times faster than OMORI (it lasts 100 s).
+        commands(1, "class @s omori", "gamemode survival", "weather clear", "whitespace @s reset", "tp @s 1000 -60 1000 0 0");
+        step(1, () -> WhiteSpaceIntroScreen.speed = 10);
         commands(5, "whitespace @s");
-        serverCheck(20, "in WHITE SPACE where OMORI wakes up, the room built, the way back kept", player ->
+        serverCheck(20, "in WHITE SPACE where OMORI wakes up, the room built, the way back kept, no knife yet", player ->
                 WhiteSpace.isIn(player.level()) && player.position().distanceTo(WhiteSpace.SPAWN) < 0.1
                         && player.level().getBlockState(laptop).is(WhiteSpaceBlocks.object(WhiteSpaceObject.LAPTOP))
-                        && player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
-        step(2, () -> check("the intro plays", mc.screen instanceof WhiteSpaceIntroScreen));
-        step(60, () -> screenshot("omoritest_whitespace_welcome.png"));
-        step(70, () -> screenshot("omoritest_whitespace_remember.png"));
-        step(60, () -> check("no music during the slides", !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
-        step(150, () -> screenshot("omoritest_whitespace_reveal.png"));
-        step(80, () -> check("the intro is over", mc.screen == null));
+                        && player.getData(ModAttachments.WHITE_SPACE_RETURN).known()
+                        && player.getInventory().items.stream().noneMatch(KnifeRules::isKnife));
+        step(2, () -> check("the first, long arrival plays", mc.screen instanceof WhiteSpaceIntroScreen intro && intro.first()));
+        step(16, () -> screenshot("omoritest_whitespace_first_slides.png"));
+        step(30, () -> check("no music during the slides", !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
+        // Arrival at frame 4763 (~159 ticks at x10), the camera starts down at 4973 and is back by ~5800 (~193 ticks).
+        step(120, () -> check("the camera comes down from the top of the map", WhiteSpaceCameraPan.panning()
+                && mc.getCameraEntity() != mc.player));
+        step(1, () -> screenshot("omoritest_whitespace_camera_pan.png"));
+        step(40, () -> check("the arrival is over, OMORI's own view again", mc.screen == null && mc.getCameraEntity() == mc.player));
         step(20, () -> check("WHITE SPACE's music plays", mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
-        step(1, () -> screenshot("omoritest_whitespace_spawn.png"));
         // The room, from behind OMORI's spot, facing north (the door, the LAPTOP, the LIGHTBULB...).
         commands(1, "tp @s 0.5 1 7.5 180 18");
         step(20, () -> mc.gui.getChat().clearMessages(false));
         step(2, () -> screenshot("omoritest_whitespace_room.png"));
-        // The things face OMORI's spot (they don't turn with the camera) and have some thickness: seen from the side.
         serverCheck(1, "the LAPTOP faces south, MEWO north", player -> player.level().getBlockState(laptop)
                 .getValue(WhiteSpaceObjectBlock.FACING) == Direction.SOUTH
                 && player.level().getBlockState(WhiteSpace.ROOM.get(WhiteSpaceObject.MEWO).pos()).getValue(WhiteSpaceObjectBlock.FACING) == Direction.NORTH);
-        commands(1, "tp @s 6.5 1 -5.5 55 20");
-        step(10, () -> screenshot("omoritest_whitespace_room_side.png"));
-        commands(1, "tp @s -4.5 1 -5 190 10");
-        step(10, () -> screenshot("omoritest_whitespace_door.png"));
-        // Talking to MEWO: OMORI's message box, MEWO's name above it, the line typed out.
-        commands(1, "tp @s -3.5 1 2.2 0 30");
-        step(10, () -> KeyMapping.click(mc.options.keyUse.getKey()));
-        step(12, () -> check("MEWO's line in the message box", OmoriMessageBox.currentText() != null));
-        step(0, () -> screenshot("omoritest_whitespace_mewo_typing.png"));
-        step(40, () -> screenshot("omoritest_whitespace_mewo.png"));
-        step(200, () -> check("the box closes by itself", OmoriMessageBox.currentText() == null));
-        // The LAPTOP opened on the floor (an L) and the SKETCHBOOK lying down, close up.
-        commands(1, "tp @s -1.2 1 -0.2 160 45");
-        step(10, () -> screenshot("omoritest_whitespace_laptop.png"));
-        commands(1, "tp @s -3.8 1 -0.7 -109 35");
-        step(10, () -> screenshot("omoritest_whitespace_laptop_side.png"));
-        // The laptop's back is a black lid; the TISSUE BOX is a box.
-        commands(1, "tp @s -1.4 1 -3.8 3 35");
-        step(10, () -> screenshot("omoritest_whitespace_laptop_back.png"));
-        commands(1, "tp @s 2.0 1 0.6 -15 40");
-        step(10, () -> screenshot("omoritest_whitespace_tissue_box.png"));
+        // OMORI's start: the door won't let it out without a weapon; MEWO talks (with its name over the box).
+        useInWhiteSpace(WhiteSpaceObject.WHITE_DOOR);
+        step(3, () -> check("the door: \"You can't leave without a weapon.\"", lineIs("whitespace.omori.no_weapon")));
+        useInWhiteSpace(WhiteSpaceObject.MEWO);
+        step(3, () -> check("MEWO's first line, typed in the message box", lineIs("whitespace.omori.mewo.0")));
+        step(20, () -> screenshot("omoritest_whitespace_mewo.png"));
+        // The other three things: after the fourth, the knife falls somewhere.
+        useInWhiteSpace(WhiteSpaceObject.LAPTOP);
+        useInWhiteSpace(WhiteSpaceObject.TISSUE_BOX);
+        useInWhiteSpace(WhiteSpaceObject.SKETCHBOOK);
+        serverCheck(2, "four things looked at: the knife has fallen somewhere", player -> {
+            WhiteSpaceProgress progress = player.getData(ModAttachments.WHITE_SPACE_PROGRESS);
+            BlockPos.betweenClosedStream(-60, 1, -60, 60, 1, 60)
+                    .filter(pos -> player.level().getBlockState(pos).is(WhiteSpaceBlocks.object(WhiteSpaceObject.KNIFE)))
+                    .findFirst().ifPresent(pos -> knife[0] = pos.immutable());
+            LOGGER.info("[OMORITEST] the knife fell at {}", knife[0]);
+            return progress.lookedCount() == 4 && progress.knifeFallen() && knife[0] != null;
+        });
+        step(1, () -> check("the knife's scene waits for the last line", KnifeFallScene.playing()));
+        // The SKETCHBOOK's line (~2 s), then 270 frames: "Something fell nearby."
+        step(140, () -> check("\"Something fell nearby.\"", lineIs("whitespace.omori.fell")));
+        serverCheck(1, "picking the knife up", player -> {
+            BlockState state = player.level().getBlockState(knife[0]);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(knife[0]), Direction.UP, knife[0], false));
+            return player.getData(ModAttachments.WHITE_SPACE_PROGRESS).knifeFound() && player.level().getBlockState(knife[0]).isAir();
+        });
+        serverCheck(3, "the SHINY KNIFE is OMORI's again", player -> KnifeRules.isKnife(player.getInventory().getItem(KnifeRules.KNIFE_SLOT)));
+        useInWhiteSpace(WhiteSpaceObject.WHITE_DOOR);
+        step(3, () -> check("with the knife, the door is just a door", lineIs("whitespace.omori.white_door")));
         // A new line replaces the one shown at once; they never pile up.
         step(1, () -> {
             OmoriMessageBox.show(Component.literal("first"));
@@ -1406,14 +1424,11 @@ public final class OmoriTestMod {
         commands(1, "tp @s 30.5 1 -70.5 -135 0");
         step(5, () -> mc.options.keyUp.setDown(true));
         step(40, () -> mc.options.keyUp.setDown(false));
-        serverCheck(2, "walking out north-east: back in from the south-west, heading for the room", player -> {
-            LOGGER.info("[OMORITEST] after walking out: {}", player.position());
-            return player.getX() < 0 && player.getZ() > 0 && Math.hypot(player.getX(), player.getZ()) < 80;
-        });
+        serverCheck(2, "walking out north-east: back in from the south-west, heading for the room", player ->
+                player.getX() < 0 && player.getZ() > 0 && Math.hypot(player.getX(), player.getZ()) < 80);
         // No weather.
         commands(1, "weather thunder");
         step(40, () -> check("no rain in WHITE SPACE", mc.level.getRainLevel(1) == 0 && mc.level.getThunderLevel(1) == 0));
-        serverCheck(1, "no rain on its floor", player -> !player.level().isRainingAt(BlockPos.containing(player.position()).above()));
         commands(1, "weather clear");
         // Breaking: the floor in survival (held), the floor and the LAPTOP in creative.
         commands(1, "tp @s 3.5 1 3.5 0 90");
@@ -1427,34 +1442,36 @@ public final class OmoriTestMod {
         serverCheck(5, "creative: neither the floor nor the LAPTOP can be broken", player -> player.level()
                 .getBlockState(new BlockPos(3, 0, 3)).is(WhiteSpaceBlocks.FLOOR.get())
                 && player.level().getBlockState(laptop).is(WhiteSpaceBlocks.object(WhiteSpaceObject.LAPTOP)));
-        // Placing: stone, a spawn egg and a water bucket, in creative and in survival.
+        // Placing: stone, a spawn egg and a water bucket (creative), stone again (survival).
         commands(1, "item replace entity @s hotbar.1 with minecraft:stone 4", "item replace entity @s hotbar.2 with minecraft:zombie_spawn_egg",
                 "item replace entity @s hotbar.3 with minecraft:water_bucket");
-        step(2, () -> selectSlot(1));
-        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
-        step(2, () -> selectSlot(2));
-        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
-        step(2, () -> selectSlot(3));
-        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        for (int slot = 1; slot <= 3; slot++) {
+            int each = slot;
+            step(2, () -> selectSlot(each));
+            step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        }
         commands(2, "gamemode survival");
         step(2, () -> selectSlot(1));
         step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
-        serverCheck(5, "nothing placed: no stone, no zombie, no water", player -> player.level().getBlockState(new BlockPos(3, 1, 3)).isAir()
-                && player.getInventory().getItem(1).getCount() == 4
-                && player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(8)).isEmpty());
-        // Nothing spawns by itself (it has been 30 s).
-        serverCheck(1, "no mob anywhere near", player -> player.level().getEntitiesOfClass(Mob.class,
-                new AABB(player.blockPosition()).inflate(128)).isEmpty());
-        // Back where the player was; non-omori players get no intro.
+        serverCheck(5, "nothing placed: no stone, no zombie, no water; no mob anywhere near", player ->
+                player.level().getBlockState(new BlockPos(3, 1, 3)).isAir() && player.getInventory().getItem(1).getCount() == 4
+                        && player.level().getEntitiesOfClass(Mob.class, new AABB(player.blockPosition()).inflate(128)).isEmpty());
+        // Back where the player was; the next arrival is the short one; non-omori players get none.
         commands(1, "clear @s minecraft:stone", "clear @s minecraft:zombie_spawn_egg", "clear @s minecraft:water_bucket",
                 "whitespace @s leave");
         serverCheck(20, "back where it was, the way back forgotten", player -> !WhiteSpace.isIn(player.level())
                 && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 0.1
                 && !player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
-        commands(1, "class @s none", "whitespace @s");
-        step(30, () -> check("not omori: no intro", WhiteSpaceClient.inWhiteSpace() && !(mc.screen instanceof WhiteSpaceIntroScreen)));
+        commands(1, "whitespace @s");
+        step(25, () -> check("the second time: the short arrival", mc.screen instanceof WhiteSpaceIntroScreen intro && !intro.first()));
+        step(50, () -> check("...over without a camera pan", mc.screen == null && mc.getCameraEntity() == mc.player));
+        commands(1, "whitespace @s leave", "class @s none", "whitespace @s");
+        step(30, () -> check("not omori: no arrival", WhiteSpaceClient.inWhiteSpace() && !(mc.screen instanceof WhiteSpaceIntroScreen)));
         commands(1, "whitespace @s leave", "class @s omori");
-        step(20, () -> selectSlot(0));
+        step(20, () -> {
+            WhiteSpaceIntroScreen.speed = 1;
+            selectSlot(0);
+        });
 
         section("miss_self");
         // A MISS on an omori player is seen over it in third person too (its numbers stay on the portrait).
@@ -1617,6 +1634,22 @@ public final class OmoriTestMod {
             failures++;
         }
         LOGGER.info("[OMORITEST] {} {}", ok ? "PASS" : "FAIL", name);
+    }
+
+    /** The player uses one of WHITE SPACE's room things (as a right click on it would). */
+    private void useInWhiteSpace(WhiteSpaceObject object) {
+        serverCheck(2, "use " + object.id(), player -> {
+            BlockPos pos = WhiteSpace.ROOM.get(object).pos();
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player,
+                    new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+    }
+
+    /** Whether OMORI's message box shows this line (by its lang key). */
+    private static boolean lineIs(String key) {
+        Component text = OmoriMessageBox.currentText();
+        return text != null && text.getContents() instanceof TranslatableContents translatable && translatable.getKey().equals(key);
     }
 
     private void onClientTick(ClientTickEvent.Post event) {

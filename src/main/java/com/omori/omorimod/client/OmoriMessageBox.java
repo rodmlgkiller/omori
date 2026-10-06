@@ -3,6 +3,9 @@ package com.omori.omorimod.client;
 import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.OmoriMessagePayload;
+import com.omori.omorimod.sound.ModSounds;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.util.RandomSource;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -54,6 +57,9 @@ public final class OmoriMessageBox {
     @Nullable
     private static Line current;
     private static long shownAt;
+    /** Letters typed so far that had their sound. */
+    private static int sounded;
+    private static final int LETTERS_PER_SOUND = 2;
     @Nullable
     private static Long closingAt;
 
@@ -86,6 +92,20 @@ public final class OmoriMessageBox {
         current = line;
         shownAt = Util.getMillis();
         closingAt = null;
+        sounded = 0;
+    }
+
+    /**
+     * OMORI's letter sound (YEP_X_ExtMesPack1): SYS_text at 50%, pitch 100 +- 10, every second letter typed (once a
+     * frame at most).
+     */
+    private static void letterSounds(int typed) {
+        int letters = Math.min(typed, length(current.text()));
+        if (letters / LETTERS_PER_SOUND > sounded / LETTERS_PER_SOUND) {
+            float pitch = 1 + (RandomSource.create().nextFloat() * 2 - 1) * 0.1F;
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.MESSAGE_TEXT.value(), pitch, 0.5F));
+        }
+        sounded = Math.max(sounded, letters);
     }
 
     @SubscribeEvent
@@ -173,6 +193,7 @@ public final class OmoriMessageBox {
         }
         if (open >= 1 || closingAt != null) {
             int typed = closingAt != null ? Integer.MAX_VALUE : (int) (framesSince(shownAt) - OPEN_FRAMES);
+            letterSounds(typed);
             int wrap = Math.round((BOX_W - PADDING * 2 - NEW_LINE_X * 2) / TEXT_SCALE);
             List<FormattedCharSequence> lines = font.split(styled(current.text()), wrap);
             for (int i = 0; i < Math.min(ROWS, lines.size()) && typed > 0; i++) {

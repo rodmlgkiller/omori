@@ -30,7 +30,12 @@ public enum WhiteSpaceObject {
      * The white door OMORI shows when it is used (picture ws_door), two blocks high: the WHITE DOOR's top half is
      * WhiteDoorTopBlock.
      */
-    WHITE_DOOR("white_door", Sheet.DOOR, Pose.STANDING, 0, 0, 0, 0, 2.8, 0, 7, 13.2, 16, 9, true);
+    WHITE_DOOR("white_door", Sheet.DOOR, Pose.STANDING, 0, 0, 0, 0, 2.8, 0, 7, 13.2, 16, 9, true),
+    /**
+     * The SHINY KNIFE lying where it fell (map 87's event 8, DW_OBJECTS_WSNB character 4), until OMORI picks it up: see
+     * WhiteSpaceStory. Not a block anyone places (no item).
+     */
+    KNIFE("white_space_knife", Sheet.OBJECTS, Pose.LYING, 4, 0, 1, 0, 3, 0, 3, 13, 1, 13, false);
 
     /** How the picture is set in the world. */
     public enum Pose {

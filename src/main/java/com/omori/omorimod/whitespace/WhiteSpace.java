@@ -137,7 +137,10 @@ public final class WhiteSpace {
         if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
             ensureRoom(player.serverLevel());
             if (JuiceUtil.isOmori(player)) {
-                PacketDistributor.sendToPlayer(player, WhiteSpaceIntroPayload.INSTANCE);
+                // The long arrival only the first time (map 999's first page), the short one after.
+                WhiteSpaceProgress progress = player.getData(ModAttachments.WHITE_SPACE_PROGRESS);
+                PacketDistributor.sendToPlayer(player, new WhiteSpaceIntroPayload(!progress.introSeen()));
+                player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress.withIntroSeen());
             }
         }
     }

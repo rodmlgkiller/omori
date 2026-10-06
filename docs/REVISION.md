@@ -226,3 +226,26 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - (user) MESSAGE BOX SIZE in the OMORI menu's OPTIONS (config messageBox.size): 50% to 200% of its normal size
   (the OMORI menu's), in steps of 25%; never wider than the screen. (Test fix: TULIP HAIRSTICK's check expected
   x2.5 EXP; the charm gives x1.5, as in OMORI, since the CHARM effects commit.)
+
+## WHITE SPACE: first arrival, OMORI's start, message sounds (user)
+- The arrival follows map 999 exactly (Custom Picture Controls: each drawing delay+1 frames; looping vs blocking
+  animations): later visits play its second page (drawings 26 frames, the 1-frame black tint...), the FIRST visit
+  plays its first page (~100 s): AMB_SLIDE, black fading over the slides "DON'T WORRY..." / "EVERYTHING IS GOING TO BE
+  OKAY..." / drawing, "NO MATTER WHAT HAPPENS..." / "PROMISE ME THAT WE'LL ALWAYS BE THERE FOR EACH OTHER..." /
+  drawing, "PROMISE ME...", then "WELCOME TO WHITE SPACE.", OMORI asleep under the lightbulb, "YOU HAVE BEEN LIVING
+  HERE...", black, BGS_abstract_echo, white-out; then WHITE SPACE from the top of the map and the camera coming down
+  to OMORI (map 87 event 6: 210 frames, then 1/32 tile a frame, GALV camera speeds 600 / 450; here a camera 48 blocks
+  north at eye height, looking south; OMORI isn't drawn meanwhile). The video the user linked couldn't be watched:
+  everything comes from OmoriSource. Not done: OMORI sitting until a key is pressed ("Potato").
+- First visit = per player (white_space_progress); /whitespace <targets> reset starts the story over.
+- OMORI's start (map 87): using the LAPTOP, MEWO, the TISSUE BOX and the SKETCHBOOK (first time each) counts; after
+  the fourth, once its line is gone: the player stops, BA_Rumble1 (pitch 50) and a 2 s shake, SE_Knife_Drop (pitch
+  150), "Something fell nearby.". The SHINY KNIFE lies on the floor somewhere (OMORI: a random tile of region 15,
+  which map 87 doesn't have; here 16-48 blocks from the middle) or, when MEWO was the fourth, at OMORI's (25, 40).
+  Using it: "You got a SHINY KNIFE." Until then the omori player has no knife IN WHITE SPACE (outside, the mod's
+  usual knife), and the WHITE DOOR says "You can't leave without a weapon.". MEWO's lines go in OMORI's order.
+  The LAPTOP's own menu (keyboard / screen / journal / log off) is not there: just its line.
+- Message box letter sound: SYS_text at 50%, pitch +-10%, every second letter (YEP_X_ExtMesPack1's settings).
+- AMB_SLIDE's played-out loop is now 48 s (the first arrival needs ~45 s of it).
+- Tests: the WHITE SPACE section lost its close-up screenshots and runs the arrivals 10x faster
+  (WhiteSpaceIntroScreen.speed).

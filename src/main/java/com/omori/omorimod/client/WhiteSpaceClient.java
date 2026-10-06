@@ -18,6 +18,8 @@ import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
 
+import javax.annotation.Nullable;
+
 /**
  * WHITE SPACE on the client: its sky (WhiteSpaceEffects), its things' sprites, its music (OMORI's white_space, looping),
  * no rain, no shadows under anything, no coordinates in F3, and OMORI's intro once the player is there.
@@ -29,7 +31,8 @@ public final class WhiteSpaceClient {
     public static final Music MUSIC = new Music(ModSounds.WHITE_SPACE_MUSIC, 0, 0, true);
 
     /** The intro arrived (maybe while the world was still loading): shown as soon as nothing else is on screen. */
-    private static boolean introPending;
+    @Nullable
+    private static Boolean introPending;
 
     private WhiteSpaceClient() {
     }
@@ -37,7 +40,7 @@ public final class WhiteSpaceClient {
     @SubscribeEvent
     public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
         event.register(WhiteSpace.LEVEL.location(), new WhiteSpaceEffects());
-        WhiteSpaceIntroPayload.clientHandler = () -> introPending = true;
+        WhiteSpaceIntroPayload.clientHandler = payload -> introPending = payload.first();
     }
 
     @SubscribeEvent
@@ -91,9 +94,9 @@ public final class WhiteSpaceClient {
         mc.level.setRainLevel(0);
         mc.level.setThunderLevel(0);
         // Straight over the loading screen, so the room isn't seen before the intro.
-        if (introPending && mc.player != null && (mc.screen == null || mc.screen instanceof ReceivingLevelScreen)) {
-            introPending = false;
-            mc.setScreen(new WhiteSpaceIntroScreen());
+        if (introPending != null && mc.player != null && (mc.screen == null || mc.screen instanceof ReceivingLevelScreen)) {
+            mc.setScreen(new WhiteSpaceIntroScreen(introPending));
+            introPending = null;
         }
     }
 }

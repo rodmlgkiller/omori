@@ -6,6 +6,7 @@ import com.omori.omorimod.hangman.KeyItem;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
+import com.omori.omorimod.whitespace.WhiteSpaceObject;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -57,7 +58,12 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> WHITE_SPACE_FLOOR = ITEMS.registerSimpleBlockItem(WhiteSpaceBlocks.FLOOR);
 
     static {
-        WhiteSpaceBlocks.OBJECTS.values().forEach(ITEMS::registerSimpleBlockItem);
+        // (The fallen SHINY KNIFE is only ever put there by WHITE SPACE itself.)
+        WhiteSpaceBlocks.OBJECTS.forEach((object, block) -> {
+            if (object != WhiteSpaceObject.KNIFE) {
+                ITEMS.registerSimpleBlockItem(block);
+            }
+        });
     }
 
     /** The other SNACKS (CANDY, NACHOS...), registered from PocketItem by id. */
