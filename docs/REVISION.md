@@ -358,14 +358,16 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - [Maps: the stump and its four ways, FOREST PLAYGROUND, PYREFLY FOREST to the LOST FOREST] 89, 90 (NORTH COAST),
   92, 117 (the way to OTHERWORLD), 152 to 163 and 349 to 354, without anyone in them. Built by scratchpad
   gen/Hs.java from the Tiled maps and their tilesets: 2 blocks a tile, 16 pixels a block, OMORI's art as it is.
-  - Generator: tools/headspace (Hs.java). The floor is the map's picture (all but ABOVE ALL); the forest (big solid areas) is raised 4 blocks with the
-    whole picture on top and the tiles above on its sides; the trees' tops (ABOVE ALL) next to it hang over the
-    path at that height; water stays flat (solid).
-  - Small solid things (trees on their own, bushes, rocks, the stump, benches, lamps...) stand up with some depth,
-    cut out of the picture (what isn't ground, connected to them); flat ones (the picnic blanket) stay on the floor.
-  - Collision as OMORI's (full tiles; arrowImpassable sides as thin walls); ways to other maps as its teleport
-    events (direction 0 keeps the facing); ways to maps not made here are closed.
-  - Each map's music (vf_stump, vf_playground, pyrefly_forest; none on NORTH COAST and map 163); fade in on each map.
+  - Generator: tools/headspace (Hs.java).
+- (user, later) The maps as OMORI in 3D, in one piece:
+  - Every tree (and bush, rock, lamp, stump, bench...) stands on its own: OMORI's tileset pictures of them (a
+    list of stamps in Hs.java) are found pixel for pixel in the map's picture, each a picture with some depth like
+    MEWO; the floor is the map's picture without them. No raised walls; the forest is solid (invisible walls).
+  - Maps whose ways lead into each other from facing edges are laid side by side and walked across (HsWorld):
+    the stump with NORTH COAST, the way to OTHERWORLD, FOREST PLAYGROUND and PYREFLY FOREST up to map 160; maps that
+    would lie over another's walkable ground (the LOST FOREST goes round in circles) keep OMORI's teleports.
+  - The ladder up to OTHERWORLD stands up, 60 blocks into the sky behind the fear of heights.
+  - Drawn from GPU buffers built once per 16 x 16 tiles.
 - [Fears: an effect that sends you back] As OMORI's 'Fear' events: dark_overlay and the fear's picture (hair,
   hands, spider legs) closing in as the player goes in, with its music (boss_fear_*, slow); at its fullest the
   player is pushed back with "You are afraid of drowning / heights." (NORTH COAST, the ladder to OTHERWORLD).
@@ -375,3 +377,6 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   (SE_bs_ghost_moving, dw_mirror_weird, black).
 - Not there: everyone (the playground's kids, MARI, BASIL, the sprout moles, spidercats...), events of the story
   (hide and seek, the lost ball, ...), the pyreflies' light, trees without collision stay flat on the floor.
+- (user, later) NEIGHBOR'S ROOM: the leaves over the wall are whole again (they had been cut for the old niche's
+  door); the door up the stairs is OMORI's picture (rounded corners), as wide as the stairs; WHITE SPACE's door is
+  centred in its notch again, still used directly (its thin blocks cover both halves).

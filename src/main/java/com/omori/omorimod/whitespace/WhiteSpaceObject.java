@@ -75,7 +75,7 @@ public enum WhiteSpaceObject {
      * The way back to WHITE SPACE at the bottom of the room: WHITE SPACE's own door (OMORI, 2D, doesn't show it), in
      * the floor's notch; its other blocks are NeighborsBlocks.EXIT_PART.
      */
-    NR_EXIT_DOOR("nr_exit_door", Sheet.DOOR, Pose.STANDING, cell(0, 0), false, 0, 0, 0, 0, 2.8, 0, 7, 13.2, 16, 9, true),
+    NR_EXIT_DOOR("nr_exit_door", Sheet.DOOR, Pose.STANDING, cell(0, 0), false, 0, -0.5F, 0, 0, 0, 0, 7, 16, 16, 9, true),
     /** What lies on the floor (little x's, cards, fried eggs), one picture over the whole floor. */
     NR_FLOOR_DECOR("nr_floor_decor", Sheet.NR_FLOOR, Pose.FLOOR_DECOR, cell(0, 0), false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false),
     /** The big yellow cat over the wall ([SF]Silent_Cat), its eyes on whoever looks (NB_CATEYES). */
@@ -123,7 +123,7 @@ public enum WhiteSpaceObject {
         NR_DECOR("textures/neighbors/objects.png", 320, 320, 32, 32, 16, 2),
         NR_TREE("textures/neighbors/tree.png", 128, 128, 128, 128, 16, 2),
         NR_LEAVES("textures/neighbors/leaves.png", 480, 96, 480, 96, 16, 1),
-        NR_TOP_DOOR("textures/neighbors/top_door.png", 48, 44, 48, 44, 16, 2),
+        NR_TOP_DOOR("textures/neighbors/top_door.png", 66, 54, 66, 54, 16, 2),
         NR_FLOOR("textures/neighbors/floor_decor.png", 448, 288, 448, 288, 16, 0),
         NR_CAT("textures/neighbors/cat.png", 149, 167, 149, 167, 16, 1);
 

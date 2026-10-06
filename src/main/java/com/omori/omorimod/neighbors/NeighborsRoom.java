@@ -160,15 +160,14 @@ public final class NeighborsRoom {
         }
         // WHITE SPACE's door in the notch (its own block is a thing, its top half a part, both as thin as the door
         // and used directly, as in WHITE SPACE); the invisible walls beside it, over it and behind it.
-        blocks.put(new BlockPos(EXIT_WEST, 2, EXIT_Z), NeighborsBlocks.EXIT_PART.get().defaultBlockState());
-        blocks.put(new BlockPos(EXIT_WEST, 3, EXIT_Z), barrier);
         for (int x = EXIT_WEST; x <= EXIT_EAST; x++) {
             blocks.put(new BlockPos(x, 0, EXIT_Z), NeighborsBlocks.FLOOR.get().defaultBlockState());
-            if (x != EXIT_WEST) {
-                for (int y = 1; y <= 3; y++) {
-                    blocks.put(new BlockPos(x, y, EXIT_Z), barrier);
+            for (int y = 1; y <= 2; y++) {
+                if (x != EXIT_WEST || y != 1) {
+                    blocks.put(new BlockPos(x, y, EXIT_Z), NeighborsBlocks.EXIT_PART.get().defaultBlockState());
                 }
             }
+            blocks.put(new BlockPos(x, 3, EXIT_Z), barrier);
             for (int y = 1; y <= 3; y++) {
                 blocks.put(new BlockPos(x, y, EXIT_Z + 1), barrier);
             }

@@ -50,6 +50,8 @@ public final class HeadspaceClient {
     private static final long FADE_MS = 1000;
 
     private static int lastMap = -1;
+    @Nullable
+    private static Vec3 lastPos;
     private static long fadeStart;
     /** How afraid the player is now (eased), and of what. */
     private static float fear;
@@ -93,7 +95,7 @@ public final class HeadspaceClient {
             });
             return;
         }
-        int id = Headspace.mapAt(mc.player.getX());
+        int id = Headspace.mapAt(mc.player.getX(), mc.player.getZ());
         event.setMusic(switch (id) {
             case 89, 117, 152 -> STUMP;
             case 92 -> PLAYGROUND;
@@ -108,18 +110,24 @@ public final class HeadspaceClient {
         LocalPlayer player = mc.player;
         if (player == null || !inForest()) {
             lastMap = -1;
+            lastPos = null;
             fear = 0;
             fearKind = null;
             return;
         }
-        int id = Headspace.mapAt(player.getX());
-        if (id != lastMap) {
-            lastMap = id;
+        int id = Headspace.mapAt(player.getX(), player.getZ());
+        // Come in, or teleported (another map not walked into): the screen fades in.
+        if (lastPos == null || lastPos.distanceToSqr(player.position()) > 64) {
             fadeStart = System.currentTimeMillis();
             fear = 0;
             fearKind = null;
         }
-        float x = Headspace.tileX(id, player.getX()), y = Headspace.tileY(player.getZ());
+        lastPos = player.position();
+        lastMap = id;
+        if (id < 0) {
+            return;
+        }
+        float x = Headspace.tileX(id, player.getX()), y = Headspace.tileY(id, player.getZ());
         HsFear in = id < 0 ? null : HsFear.in(id, x, y);
         float target = in == null ? 0 : in.at(x, y);
         if (in != null) {

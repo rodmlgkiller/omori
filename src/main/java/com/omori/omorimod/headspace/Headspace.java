@@ -81,14 +81,9 @@ public final class Headspace {
         return -1;
     }
 
-    public static int originX(int id) {
-        return slot(id) * SLOT;
-    }
-
-    /** The map at block x, or -1. */
-    public static int mapAt(double x) {
-        int slot = Mth.floor(x / SLOT);
-        return slot >= 0 && slot < MAPS.length ? MAPS[slot] : -1;
+    /** The map at block x, z, or -1. */
+    public static int mapAt(double x, double z) {
+        return HsWorld.mapAt(x, z);
     }
 
     public static HsMap map(int id) {
@@ -97,11 +92,11 @@ public final class Headspace {
 
     /** Tile coordinates (fractional) of block position x, z on map id. */
     public static float tileX(int id, double x) {
-        return (float) ((x - originX(id)) / 2);
+        return (float) ((x - HsWorld.placement(id).blockX(0)) / 2);
     }
 
-    public static float tileY(double z) {
-        return (float) (z / 2);
+    public static float tileY(int id, double z) {
+        return (float) ((z - HsWorld.placement(id).blockZ(0)) / 2);
     }
 
     /** OMORI's directions (2 down, 4 left, 6 right, 8 up) as yaw, and back. */
@@ -126,23 +121,43 @@ public final class Headspace {
 
     // ---------------------------------------------------------------- building
 
-    /** Lays out a map's blocks where anything is missing or different (once a server run). */
+    /** The floor's y of the anchors of map id: under the floor, one level a map (see HeadspaceAnchorRenderer). */
+    public static int anchorY(int id) {
+        return -2 - slot(id);
+    }
+
+    /** The map whose anchors are at that y, or -1. */
+    public static int anchorMap(int y) {
+        int slot = -2 - y;
+        return slot >= 0 && slot < MAPS.length ? MAPS[slot] : -1;
+    }
+
+    /**
+     * Lays out a map's blocks where anything is missing or different (once a server run): on its own tiles only (where
+     * maps meet, the other's are the other's), invisible walls round where no map goes on.
+     */
     public static void ensure(ServerLevel level, int id) {
         if (!BUILT.add(id)) {
             return;
         }
         HsMap map = map(id);
-        int ox = originX(id);
+        HsWorld.Placement at = HsWorld.placement(id);
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         BlockState floor = HeadspaceBlocks.FLOOR.get().defaultBlockState(), wall = HeadspaceBlocks.WALL.get().defaultBlockState();
+        boolean[] mine = new boolean[(map.width + 2) * (map.height + 2)];
         for (int ty = -1; ty <= map.height; ty++) {
             for (int tx = -1; tx <= map.width; tx++) {
-                boolean inside = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height;
-                boolean solid = !inside || map.solid(tx, ty) || blockedWay(map, tx, ty);
+                boolean own = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && HsWorld.owns(id, tx, ty);
+                boolean edge = !own && !HsWorld.anyone(id, tx, ty) && nextToOwn(id, map, tx, ty);
+                if (!own && !edge) {
+                    continue;
+                }
+                mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
+                boolean solid = edge || map.solid(tx, ty) || blockedWay(map, tx, ty);
                 for (int dx = 0; dx < 2; dx++) {
                     for (int dz = 0; dz < 2; dz++) {
-                        int x = ox + 2 * tx + dx, z = 2 * ty + dz;
-                        if (inside) {
+                        int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
+                        if (own) {
                             blocks.put(new BlockPos(x, 0, z), floor);
                         }
                         if (solid) {
@@ -157,20 +172,20 @@ public final class Headspace {
         // Where each part of the map is drawn from.
         for (int cy = 0; cy < map.height; cy += CHUNK) {
             for (int cx = 0; cx < map.width; cx += CHUNK) {
-                blocks.put(new BlockPos(ox + 2 * cx, 0, 2 * cy), HeadspaceBlocks.ANCHOR.get().defaultBlockState());
+                blocks.put(new BlockPos(at.blockX(cx), anchorY(id), at.blockZ(cy)), HeadspaceBlocks.ANCHOR.get().defaultBlockState());
             }
         }
         // The sides that can't be crossed.
         for (int[] edge : map.edges) {
             int tx = edge[0], ty = edge[1], mask = edge[2];
-            if (map.solid(tx, ty)) {
+            if (map.solid(tx, ty) || !HsWorld.owns(id, tx, ty)) {
                 continue;
             }
             for (int dx = 0; dx < 2; dx++) {
                 for (int dz = 0; dz < 2; dz++) {
                     int sides = mask & ((dz == 0 ? 1 : 4) | (dx == 0 ? 8 : 2));
                     if (sides != 0) {
-                        blocks.put(new BlockPos(ox + 2 * tx + dx, 1, 2 * ty + dz), HeadspaceBlocks.EDGE.get().withSides(sides));
+                        blocks.put(new BlockPos(at.blockX(tx) + dx, 1, at.blockZ(ty) + dz), HeadspaceBlocks.EDGE.get().withSides(sides));
                     }
                 }
             }
@@ -179,23 +194,47 @@ public final class Headspace {
             for (int dx = 0; dx < 2; dx++) {
                 for (int dz = 0; dz < 2; dz++) {
                     for (int y = 1; y <= 2; y++) {
-                        blocks.put(new BlockPos(ox + 2 * MIRROR_X + dx, y, 2 * MIRROR_Y + dz), HeadspaceBlocks.MIRROR.get().defaultBlockState());
+                        blocks.put(new BlockPos(at.blockX(MIRROR_X) + dx, y, at.blockZ(MIRROR_Y) + dz), HeadspaceBlocks.MIRROR.get().defaultBlockState());
                     }
                 }
             }
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int x = ox - 2; x < ox + 2 * map.width + 2; x++) {
-            for (int z = -2; z < 2 * map.height + 2; z++) {
-                for (int y = 0; y <= WALL_HEIGHT; y++) {
-                    pos.set(x, y, z);
-                    BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
-                    if (!level.getBlockState(pos).equals(wanted)) {
-                        level.setBlock(pos.immutable(), wanted, Block.UPDATE_CLIENTS);
+        for (int ty = -1; ty <= map.height; ty++) {
+            for (int tx = -1; tx <= map.width; tx++) {
+                boolean tile = mine[(ty + 1) * (map.width + 2) + tx + 1];
+                for (int dx = 0; dx < 2; dx++) {
+                    for (int dz = 0; dz < 2; dz++) {
+                        int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
+                        for (int y = 0; tile && y <= WALL_HEIGHT; y++) {
+                            pos.set(x, y, z);
+                            BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+                            if (!level.getBlockState(pos).equals(wanted)) {
+                                level.setBlock(pos.immutable(), wanted, Block.UPDATE_CLIENTS);
+                            }
+                        }
+                        // The anchors' own level (nobody else's).
+                        pos.set(x, anchorY(id), z);
+                        BlockState anchor = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+                        if (!level.getBlockState(pos).equals(anchor)) {
+                            level.setBlock(pos.immutable(), anchor, Block.UPDATE_CLIENTS);
+                        }
                     }
                 }
             }
         }
+    }
+
+    private static boolean nextToOwn(int id, HsMap map, int tx, int ty) {
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int x = tx + dx, y = ty + dy;
+                if (x >= 0 && y >= 0 && x < map.width && y < map.height && HsWorld.owns(id, x, y)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** A way out to somewhere not here (further than the fears let anyone go): closed. */
@@ -224,7 +263,8 @@ public final class Headspace {
         ON_ARRIVAL.add(player.getUUID());
         player.resetFallDistance();
         // Direction 0: as the player was facing.
-        player.teleportTo(level, originX(id) + 2 * tx + 1, 1, 2 * ty + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
+        HsWorld.Placement at = HsWorld.placement(id);
+        player.teleportTo(level, at.blockX(tx) + 1, 1, at.blockZ(ty) + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
     }
 
     @SubscribeEvent
@@ -232,16 +272,22 @@ public final class Headspace {
         if (!(event.getEntity() instanceof ServerPlayer player) || !isIn(player.level())) {
             return;
         }
-        int id = mapAt(player.getX());
-        if (id < 0 || player.getY() < -16 || player.getZ() < -8 || player.getZ() > 2 * map(id).height + 8) {
+        int id = mapAt(player.getX(), player.getZ());
+        if (player.getY() < -16) {
             // Fallen off: back to the stump.
             enterFromNeighbors(player);
             return;
         }
-        // However the player got there (/tp too), the map is there.
+        if (id < 0) {
+            return;
+        }
+        // However the player got there (/tp too), the map is there, and the ones it meets.
         ensure(player.serverLevel(), id);
+        for (int next : HsWorld.neighbours(id)) {
+            ensure(player.serverLevel(), next);
+        }
         HsMap map = map(id);
-        float x = tileX(id, player.getX()), y = tileY(player.getZ());
+        float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;
         // Only walking on the ground (not flying over, not spectating).
@@ -253,7 +299,8 @@ public final class Headspace {
                 float ax = x + (facing == 4 ? -0.6F : facing == 6 ? 0.6F : 0), ay = y + (facing == 8 ? -0.6F : facing == 2 ? 0.6F : 0);
                 on = facing == t.face() && t.contains(Mth.floor(ax), Mth.floor(ay));
             }
-            if (on && (known(t.map()) || t.map() == NEIGHBORS_ROOM)) {
+            // Where maps meet, the way is walked.
+            if (on && !HsWorld.seam(id, t.map()) && (known(t.map()) || t.map() == NEIGHBORS_ROOM)) {
                 way = t;
             }
         }
@@ -287,8 +334,8 @@ public final class Headspace {
 
     /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, it shows OMORI (event 51, CE 403). */
     public static void useMirror(ServerPlayer player) {
-        int id = mapAt(player.getX());
-        float x = tileX(id, player.getX()), y = tileY(player.getZ());
+        int id = mapAt(player.getX(), player.getZ());
+        float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
         if (id == PLAYGROUND && Mth.floor(x) == MIRROR_X && Mth.floor(y) == MIRROR_Y + 1 && facing(player.getYRot()) == 8) {
             WhiteSpaceStory.play(player, Scene.MIRROR);
         } else {
@@ -298,14 +345,14 @@ public final class Headspace {
 
     @Nullable
     public static HsFear fearOf(ServerPlayer player) {
-        int id = mapAt(player.getX());
-        return id < 0 ? null : HsFear.in(id, tileX(id, player.getX()), tileY(player.getZ()));
+        int id = mapAt(player.getX(), player.getZ());
+        return id < 0 ? null : HsFear.in(id, tileX(id, player.getX()), tileY(id, player.getZ()));
     }
 
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
-            int id = mapAt(player.getX());
+            int id = mapAt(player.getX(), player.getZ());
             if (id >= 0) {
                 ensure(player.serverLevel(), id);
             }
@@ -315,7 +362,7 @@ public final class Headspace {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isIn(player.level())) {
-            int id = mapAt(player.getX());
+            int id = mapAt(player.getX(), player.getZ());
             if (id >= 0) {
                 ensure(player.serverLevel(), id);
             }

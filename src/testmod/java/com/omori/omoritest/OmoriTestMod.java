@@ -7,6 +7,7 @@ import com.omori.omorimod.whitespace.Scene;
 import com.omori.omorimod.neighbors.DrawerBlockEntity;
 import com.omori.omorimod.neighbors.NeighborsBlocks;
 import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsWorld;
 import com.omori.omorimod.client.HeadspaceClient;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.mojang.logging.LogUtils;
@@ -1693,53 +1694,60 @@ public final class OmoriTestMod {
         });
 
         section("forest");
-        // The Vast Forest: up NEIGHBOR'S ROOM's stairs and out at the stump; its maps (built from OMORI's), the ways
-        // between them, the fears (pushed back from NORTH COAST; only frightened by the spiders on the way to the LOST
-        // FOREST), FOREST PLAYGROUND's mirror, and down the stump back to the room.
+        // The Vast Forest: up NEIGHBOR'S ROOM's stairs and out at the stump; its maps in one piece where OMORI's screens
+        // meet, each tree standing on its own; the fears (pushed back from NORTH COAST; only frightened by the spiders
+        // on the way to the LOST FOREST), FOREST PLAYGROUND's mirror, and down the stump back to the room.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         step(20, () -> WhiteSpaceSceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        HsWorld.Placement stump = HsWorld.placement(89);
         serverCheck(20, "the door up the stairs: out in front of the stump (map 89, tile 10, 15)", player -> Headspace.isIn(player.level())
-                && Headspace.mapAt(player.getX()) == 89 && player.position().distanceTo(new Vec3(21, 1, 31)) < 0.6);
+                && Headspace.mapAt(player.getX(), player.getZ()) == 89
+                && Math.abs(Headspace.tileX(89, player.getX()) - 10.5) < 0.3 && Math.abs(Headspace.tileY(89, player.getZ()) - 15.5) < 0.3);
         serverCheck(1, "the map is built: floor, the stump solid, the forest walled", player -> {
             var level = player.level();
-            return level.getBlockState(new BlockPos(20, 0, 30)).getBlock() instanceof com.omori.omorimod.headspace.HsBlock
-                    && !level.getBlockState(new BlockPos(20, 1, 28)).isAir() && !level.getBlockState(new BlockPos(1, 1, 1)).isAir()
-                    && level.getBlockState(new BlockPos(21, 1, 31)).isAir();
+            return level.getBlockState(new BlockPos(stump.blockX(10), 0, stump.blockZ(15))).getBlock() instanceof com.omori.omorimod.headspace.HsBlock
+                    && !level.getBlockState(new BlockPos(stump.blockX(10), 1, stump.blockZ(14))).isAir()
+                    && !level.getBlockState(new BlockPos(stump.blockX(0), 1, stump.blockZ(0))).isAir()
+                    && level.getBlockState(new BlockPos(stump.blockX(10), 1, stump.blockZ(15))).isAir();
         });
+        serverCheck(1, "in one piece: the stump meets PYREFLY FOREST, NORTH COAST, the playground and the way to OTHERWORLD",
+                player -> HsWorld.seam(89, 152) && HsWorld.seam(89, 90) && HsWorld.seam(89, 92) && HsWorld.seam(89, 117));
         step(40, () -> screenshot("omoritest_forest_stump_arrival.png"));
-        commands(1, "gamemode spectator", "tp @s 21 30 30 180 60");
-        step(20, () -> screenshot("omoritest_forest_stump_above.png"));
-        commands(1, "tp @s 21 9 46 180 25");
+        commands(1, "gamemode spectator", forestTp(89, 10.5F, 15, 30, 180, 60));
+        step(30, () -> screenshot("omoritest_forest_stump_above.png"));
+        commands(1, forestTp(89, 10.5F, 30, 40, 180, 30));
+        step(40, () -> screenshot("omoritest_forest_overview.png"));
+        commands(1, forestTp(89, 10.5F, 23, 9, 180, 25));
         step(20, () -> screenshot("omoritest_forest_stump_angle.png"));
-        commands(1, "gamemode survival");
-        commands(1, "tp @s 21 1 34 180 15");
+        commands(1, "gamemode survival", forestTp(89, 10.5F, 17.25F, 1, 180, 15));
         step(20, () -> screenshot("omoritest_forest_stump.png"));
-        commands(1, "tp @s 21 1 40 0 35");
+        commands(1, forestTp(89, 10.5F, 20.25F, 1, 0, 35));
         step(20, () -> screenshot("omoritest_forest_stump_south.png"));
-        // West: PYREFLY FOREST (map 152), the spiders' fear on the way north (no push back), then map 153.
-        commands(1, "tp @s 1.5 1 29 90 0");
-        serverCheck(20, "west of the stump: map 152 (tile 55, 5)", player -> Headspace.mapAt(player.getX()) == 152
-                && Math.abs(Headspace.tileX(152, player.getX()) - 55.5) < 0.6 && Math.abs(Headspace.tileY(player.getZ()) - 5.5) < 0.6);
+        // West: PYREFLY FOREST (map 152) is walked into; the spiders' fear on the way north (no push back).
+        commands(1, forestTp(89, 2.5F, 14.5F, 1, 90, 0));
+        step(30, () -> screenshot("omoritest_forest_west.png"));
+        commands(1, forestTp(152, 54.5F, 5.5F, 1, 90, 0));
+        serverCheck(20, "west of the stump: map 152", player -> Headspace.mapAt(player.getX(), player.getZ()) == 152);
         step(20, () -> screenshot("omoritest_forest_152.png"));
-        commands(1, "tp @s " + (2048 + 23) + " 1 23 180 0");
+        commands(1, forestTp(152, 11.5F, 11.75F, 1, 180, 0));
         step(40, () -> check("the spiders: afraid", HeadspaceClient.fear() > 0.5F));
         step(1, () -> screenshot("omoritest_forest_fear_spiders.png"));
-        commands(1, "tp @s " + (2048 + 23) + " 1 18 180 0");
-        serverCheck(30, "...but not pushed back (the way to the LOST FOREST)", player -> player.getZ() < 19.5);
-        commands(1, "tp @s " + (2048 + 23) + " 1 0.5 180 0");
-        serverCheck(20, "the top of map 152: map 153", player -> Headspace.mapAt(player.getX()) == 153);
-        step(20, () -> screenshot("omoritest_forest_153.png"));
+        commands(1, forestTp(152, 11.5F, 9.25F, 1, 180, 0));
+        serverCheck(30, "...but not pushed back (the way to the LOST FOREST)", player -> Headspace.tileY(152, player.getZ()) < 9.75F);
+        commands(1, forestTp(152, 12.5F, 1.5F, 1, 180, 0));
+        step(30, () -> screenshot("omoritest_forest_153.png"));
         // NORTH COAST (map 90): drowning; at its fullest, pushed back with OMORI's line.
-        commands(1, "execute in omori:vast_forest run tp @s " + (512 + 21) + " 1 18 180 0");
-        serverCheck(40, "NORTH COAST: pushed back from the water", player -> player.getZ() > 19);
+        commands(1, forestTp(90, 10.5F, 9, 1, 180, 0));
+        serverCheck(40, "NORTH COAST: pushed back from the water", player -> Headspace.tileY(90, player.getZ()) > 9.25F);
         step(1, () -> check("\"You are afraid of drowning.\"", lineIs("headspace.omori.afraid.drowning")));
         step(1, () -> screenshot("omoritest_forest_fear_drowning.png"));
         // FOREST PLAYGROUND (map 92) and its mirror.
-        commands(1, "tp @s " + (1024 + 41) + " 1 59 180 0");
-        step(20, () -> screenshot("omoritest_forest_mirror.png"));
+        HsWorld.Placement playground = HsWorld.placement(92);
+        commands(1, forestTp(92, 20.5F, 29.5F, 1, 180, 0));
+        step(30, () -> screenshot("omoritest_forest_mirror.png"));
         serverCheck(1, "the mirror, from in front", player -> {
-            useAt(player, new BlockPos(1024 + 40, 1, 56));
+            useAt(player, new BlockPos(playground.blockX(20), 1, playground.blockZ(28)));
             return true;
         });
         step(6, () -> check("...shows OMORI", scene() != null && scene().scene() == Scene.MIRROR));
@@ -1750,15 +1758,15 @@ public final class OmoriTestMod {
             }
         });
         step(60, () -> check("...and over", mc.screen == null));
-        commands(1, "tp @s " + (1024 + 43) + " 1 40 160 10");
+        commands(1, forestTp(92, 21.5F, 20, 1, 160, 10));
         step(20, () -> screenshot("omoritest_forest_playground.png"));
         // The LOST FOREST's way (map 161) and the LOST FOREST (162).
-        commands(1, "tp @s " + (6656 + 30) + " 1 31 -90 10");
+        commands(1, forestTp(161, 15, 15.5F, 1, -90, 10));
         step(80, () -> screenshot("omoritest_forest_161.png"));
-        commands(1, "tp @s " + (7168 + 29) + " 1 50 180 10");
-        step(30, () -> screenshot("omoritest_forest_162.png"));
+        commands(1, forestTp(162, 14.5F, 25, 1, 180, 10));
+        step(60, () -> screenshot("omoritest_forest_162.png"));
         // Down the stump: the room's stairs.
-        commands(1, "tp @s 21 1 30.5 180 0");
+        commands(1, forestTp(89, 10.5F, 15.25F, 1, 180, 0));
         serverCheck(30, "into the stump: NEIGHBOR'S ROOM, on the stairs' top", player -> NeighborsRoom.isIn(player.level())
                 && player.getZ() < -6);
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
@@ -1951,6 +1959,13 @@ public final class OmoriTestMod {
     private static void useAt(ServerPlayer player, BlockPos pos) {
         player.level().getBlockState(pos).useWithoutItem(player.level(), player,
                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    /** /tp into the Vast Forest at map tile (tx, ty) (fractional), y blocks up. */
+    private static String forestTp(int map, float tx, float ty, float y, float yaw, float pitch) {
+        HsWorld.Placement at = HsWorld.placement(map);
+        return String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f %.1f %.1f",
+                at.blockX(0) + 2 * tx, y, at.blockZ(0) + 2 * ty, yaw, pitch);
     }
 
     /** Uses one of NEIGHBOR'S ROOM's things. */

@@ -91,10 +91,21 @@ public class Hs {
 
         char[] cells = new char[w * h];
         Arrays.fill(cells, '.');
-        // Solid groups: small ones are things standing up, big ones the forest (raised), water stays flat.
+        // The trees (and lamps, rocks...) of OMORI's tilesets, found where their pixels are in the picture: each stands
+        // up whole, as a sprite of its own (instance of a stamp).
+        boolean[] claimed = new boolean[pw * ph];
+        List<Stamp> stamps = stamps(tss);
+        List<int[]> instances = findStamps(full, stamps, claimed, pw, ph);
+        int groundColor = commonColor(base);
+        BufferedImage flat = img(pw, ph);
+        flat.getGraphics().drawImage(full, 0, 0, null);
+        for (int p = 0; p < pw * ph; p++) {
+            if (claimed[p]) flat.setRGB(p % pw, p / pw, under(base, p % pw, p / pw, groundColor));
+        }
+        // Solid groups: small ones not found as stamps are cut out of the picture and stand up too; the rest (the
+        // forest, water) stays flat and solid.
         boolean[] seen = new boolean[w * h];
         List<Sprite> sprites = new ArrayList<>();
-        boolean[] claimed = new boolean[pw * ph];
         List<List<Integer>> groups = new ArrayList<>();
         for (int i = 0; i < w * h; i++) {
             if (coll[i] != 0 || seen[i]) continue;
@@ -114,31 +125,53 @@ public class Hs {
             groups.add(g);
         }
         for (List<Integer> g : groups) {
-            int x0 = w, x1 = 0, y0 = h, y1 = 0, wet = 0;
-            for (int c : g) { x0 = Math.min(x0, c % w); x1 = Math.max(x1, c % w); y0 = Math.min(y0, c / w); y1 = Math.max(y1, c / w); if (water[c]) wet++; }
+            int x0 = w, x1 = 0, y0 = h, y1 = 0;
+            for (int c : g) { x0 = Math.min(x0, c % w); x1 = Math.max(x1, c % w); y0 = Math.min(y0, c / w); y1 = Math.max(y1, c / w); }
             boolean small = g.size() <= OBJ_MAX_CELLS && x1 - x0 < OBJ_MAX_SIDE && y1 - y0 < OBJ_MAX_SIDE;
             if (small) {
                 for (int c : g) cells[c] = 'o';
-                Sprite s = extract(g, w, h, x0, x1, y0, y1, things, base, full, low, canopy, claimed);
+                Sprite s = extract(g, w, h, x0, x1, y0, y1, things, base, full, flat, claimed, groundColor);
                 if (s != null) sprites.add(s);
             } else {
                 for (int c : g) cells[c] = water[c] ? '~' : '#';
             }
         }
-        // Walkable cells under the canopy.
+        // Long things lying over the map's picture that stand up in 3D: map, tile column, first and last row. (The
+        // ladder up to OTHERWORLD, map 117.)
+        for (int[] tall : TALL) {
+            if (tall[0] != id) continue;
+            int lx0 = tall[1] * T, lx1 = lx0 + T, ly0 = tall[2] * T, ly1 = (tall[3] + 1) * T;
+            int sx0 = lx1, sx1 = lx0, sy0 = ly1, sy1 = ly0;
+            for (int py = ly0; py < ly1; py++) for (int px = lx0; px < lx1; px++) {
+                if ((things.getRGB(px, py) >>> 24) >= 128 && !claimed[py * pw + px]) { sx0 = Math.min(sx0, px); sx1 = Math.max(sx1, px); sy0 = Math.min(sy0, py); sy1 = Math.max(sy1, py); }
+            }
+            if (sx1 < sx0) continue;
+            BufferedImage s = img(sx1 - sx0 + 1, sy1 - sy0 + 1);
+            for (int py = sy0; py <= sy1; py++) for (int px = sx0; px <= sx1; px++) {
+                if ((things.getRGB(px, py) >>> 24) < 128 || claimed[py * pw + px]) continue;
+                s.setRGB(px - sx0, py - sy0, full.getRGB(px, py));
+                claimed[py * pw + px] = true;
+                int under = (base.getRGB(px, py) >>> 24) >= 128 ? base.getRGB(px, py) : 0;
+                flat.setRGB(px, py, under);
+            }
+            sprites.add(new Sprite(s, sx0, sy0, sy1 - 4, sy1 + 1));
+        }
+        // Nothing at all there (outside the map's picture).
         for (int i = 0; i < w * h; i++) {
-            if (cells[i] != '.') continue;
-            int cx = i % w, cy = i / w, n = 0;
-            for (int y = cy * T; y < cy * T + T; y++) for (int x = cx * T; x < cx * T + T; x++) if ((canopy.getRGB(x, y) >>> 24) > 0) n++;
-            if (n > 0) cells[i] = ',';
+            int cx = i % w, cy = i / w;
+            boolean any = false;
+            for (int y = cy * T; y < cy * T + T && !any; y++) for (int x = cx * T; x < cx * T + T; x++) if ((flat.getRGB(x, y) >>> 24) > 0) { any = true; break; }
+            if (!any) cells[i] = ' ';
         }
 
-        // The standing things' atlas.
+        // The atlas: each stamp once, then the cut-out things.
         int atlasW = 512, x = 0, y = 0, rowH = 0;
-        sprites.sort(Comparator.comparingInt((Sprite s) -> -s.img.getHeight()));
+        List<BufferedImage> pics = new ArrayList<>();
+        for (Stamp s : stamps) pics.add(s.img);
+        for (Sprite s : sprites) pics.add(s.img);
         List<int[]> uv = new ArrayList<>();
-        for (Sprite s : sprites) {
-            int sw = s.img.getWidth(), sh = s.img.getHeight();
+        for (BufferedImage pic : pics) {
+            int sw = pic.getWidth(), sh = pic.getHeight();
             if (x + sw > atlasW) { x = 0; y += rowH + 1; rowH = 0; }
             uv.add(new int[]{x, y});
             x += sw + 1; rowH = Math.max(rowH, sh);
@@ -146,12 +179,11 @@ public class Hs {
         int atlasH = Math.max(1, Integer.highestOneBit(Math.max(1, y + rowH)) * 2);
         BufferedImage atlas = img(atlasW, atlasH);
         Graphics2D ag = atlas.createGraphics();
-        for (int i = 0; i < sprites.size(); i++) ag.drawImage(sprites.get(i).img, uv.get(i)[0], uv.get(i)[1], null);
+        for (int i = 0; i < pics.size(); i++) ag.drawImage(pics.get(i), uv.get(i)[0], uv.get(i)[1], null);
 
         Path tex = res.resolve("assets/omori/textures/headspace");
-        ImageIO.write(full, "png", tex.resolve(id + "_full.png").toFile());
-        ImageIO.write(low, "png", tex.resolve(id + "_low.png").toFile());
-        ImageIO.write(canopy, "png", tex.resolve(id + "_canopy.png").toFile());
+        for (String old : new String[]{"_full", "_low", "_canopy"}) Files.deleteIfExists(tex.resolve(id + old + ".png"));
+        ImageIO.write(flat, "png", tex.resolve(id + ".png").toFile());
         ImageIO.write(atlas, "png", tex.resolve(id + "_things.png").toFile());
 
         JsonObject out = new JsonObject();
@@ -166,36 +198,170 @@ public class Hs {
         JsonArray edges = new JsonArray();
         for (int i = 0; i < w * h; i++) if (coll[i] > 0) { JsonArray e = new JsonArray(); e.add(i % w); e.add(i / w); e.add(coll[i]); edges.add(e); }
         out.add("edges", edges);
+        // Things: u, v, w, h in the atlas; left and top in the map's pixels; the z (pixels) of the plane it stands on.
         JsonArray things2 = new JsonArray();
+        for (int[] in : instances) {
+            Stamp s = stamps.get(in[0]);
+            int[] p = uv.get(in[0]);
+            JsonArray t = new JsonArray();
+            t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6);
+            things2.add(t);
+        }
         for (int i = 0; i < sprites.size(); i++) {
             Sprite s = sprites.get(i);
+            int[] p = uv.get(stamps.size() + i);
             JsonArray t = new JsonArray();
-            // u, v, w, h in the atlas; left and top in the map's pixels; the plane's z and the base line in pixels.
-            t.add(uv.get(i)[0]); t.add(uv.get(i)[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(s.baseY);
+            t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
+            t.add(s.left); t.add(s.top); t.add(s.planeZ);
             things2.add(t);
         }
         out.add("things", things2);
         out.add("transfers", transfers(vf, id, w));
         Files.writeString(res.resolve("assets/omori/headspace/" + id + ".json"), new GsonBuilder().create().toJson(out));
 
-        // Debug: the whole picture, the cells and the things' boxes.
+        // Debug: the flat picture, the cells, and the things standing (boxes).
         BufferedImage dimg = img(pw, ph);
         Graphics2D g = dimg.createGraphics();
-        g.drawImage(low, 0, 0, null);
+        g.drawImage(flat, 0, 0, null);
         for (int i = 0; i < w * h; i++) {
-            Color c = switch (cells[i]) { case '#' -> new Color(0, 0, 0, 110); case '~' -> new Color(0, 0, 255, 90); case 'o' -> new Color(255, 0, 0, 90); case ',' -> new Color(0, 255, 0, 40); default -> null; };
+            Color c = switch (cells[i]) { case '#' -> new Color(0, 0, 0, 60); case '~' -> new Color(0, 0, 255, 90); case 'o' -> new Color(255, 0, 0, 90); default -> null; };
             if (c != null) { g.setColor(c); g.fillRect(i % w * T, i / w * T, T, T); }
         }
+        List<int[]> boxes = new ArrayList<>();
+        for (int[] in : instances) {
+            Stamp s = stamps.get(in[0]);
+            g.drawImage(s.img, in[1], in[2], null);
+            boxes.add(new int[]{in[1], in[2], s.img.getWidth(), s.img.getHeight()});
+        }
+        for (Sprite s : sprites) { g.drawImage(s.img, s.left, s.top, null); boxes.add(new int[]{s.left, s.top, s.img.getWidth(), s.img.getHeight()}); }
         g.setColor(Color.YELLOW);
-        for (Sprite s : sprites) { g.drawImage(s.img, s.left, s.top, null); g.drawRect(s.left, s.top, s.img.getWidth() - 1, s.img.getHeight() - 1); g.drawLine(s.left, s.planeZ, s.left + s.img.getWidth(), s.planeZ); }
+        for (int[] b : boxes) g.drawRect(b[0], b[1], b[2] - 1, b[3] - 1);
         ImageIO.write(dimg, "png", dbg.resolve("hs" + id + ".png").toFile());
-        System.out.println(id + ": " + w + "x" + h + ", " + sprites.size() + " things, atlas " + atlasW + "x" + atlasH);
+        ImageIO.write(flat, "png", dbg.resolve("flat" + id + ".png").toFile());
+        System.out.println(id + ": " + w + "x" + h + ", " + instances.size() + " stamped, " + sprites.size() + " cut out, atlas " + atlasW + "x" + atlasH);
+    }
+
+    /** A tree (or other standing thing) of a tileset: its tiles' picture, trimmed to what shows. */
+    record Stamp(String name, BufferedImage img, int[] rgb, int[] opaque, int[] soft) {}
+
+    static final int[][] TALL = {{117, 32, 0, 29}};
+
+    /** Tileset, x, y, width, height (tiles). */
+    static final Object[][] STAMPS = {
+            {"DW_VastForest.json", 19, 0, 2, 2}, {"DW_VastForest.json", 21, 0, 1, 2}, {"DW_VastForest.json", 16, 0, 1, 1},
+            {"DW_VastForest.json", 14, 22, 2, 2}, {"DW_VastForest.json", 8, 24, 1, 2}, {"DW_VastForest.json", 1, 23, 3, 2},
+            {"DW_VastForest.json", 0, 20, 1, 1}, {"DW_VastForest.json", 1, 20, 1, 1}, {"DW_VastForest.json", 1, 21, 1, 1},
+            {"DW_VastForest.json", 8, 20, 2, 1},
+            {"DW_Pyrefly.json", 6, 0, 2, 2}, {"DW_Pyrefly.json", 2, 0, 1, 1}, {"DW_Pyrefly.json", 4, 1, 1, 1},
+            {"DW_Pyrefly.json", 6, 2, 2, 2}, {"DW_Pyrefly.json", 6, 4, 1, 2}, {"DW_Pyrefly.json", 7, 4, 1, 2},
+            {"DW_Pyrefly.json", 0, 6, 1, 2}, {"DW_Pyrefly.json", 7, 6, 1, 2}, {"DW_Pyrefly.json", 0, 8, 2, 2},
+            {"DW_Pyrefly.json", 12, 4, 2, 2}, {"DW_Pyrefly.json", 10, 6, 2, 2}, {"DW_Pyrefly.json", 12, 6, 2, 2},
+            {"DW_Pyrefly.json", 8, 2, 2, 2}, {"DW_Pyrefly.json", 10, 2, 2, 2}, {"DW_Pyrefly.json", 8, 4, 2, 2},
+            {"DW_Pyrefly.json", 10, 4, 2, 2}, {"DW_Pyrefly.json", 8, 6, 2, 2},
+            {"DW_Pyrefly.json", 13, 1, 1, 1}, {"DW_Pyrefly.json", 14, 1, 1, 1}, {"DW_Pyrefly.json", 4, 5, 1, 1},
+            {"DW_Pyrefly.json", 15, 6, 1, 1}, {"DW_Pyrefly.json", 14, 7, 1, 1},
+            {"DW_Pyrefly.json", 15, 22, 2, 2}, {"DW_Pyrefly.json", 9, 24, 1, 2}, {"DW_Pyrefly.json", 29, 3, 2, 3},
+    };
+
+    static List<Stamp> stamps(List<Tiled.Ts> tss) {
+        List<Stamp> out = new ArrayList<>();
+        for (Object[] s : STAMPS) {
+            Tiled.Ts ts = null;
+            for (Tiled.Ts t : tss) if (t.name().equals(s[0])) ts = t;
+            if (ts == null || ts.img() == null) continue;
+            int x = (int) s[1] * T, y = (int) s[2] * T, sw = (int) s[3] * T, sh = (int) s[4] * T;
+            int minX = sw, minY = sh, maxX = -1, maxY = -1;
+            for (int py = 0; py < sh; py++) for (int px = 0; px < sw; px++) {
+                if ((ts.img().getRGB(x + px, y + py) >>> 24) >= 128) { minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py); }
+            }
+            if (maxX < 0) continue;
+            BufferedImage img = img(maxX - minX + 1, maxY - minY + 1);
+            List<Integer> opaque = new ArrayList<>(), soft = new ArrayList<>();
+            int[] rgb = new int[img.getWidth() * img.getHeight()];
+            for (int py = 0; py < img.getHeight(); py++) for (int px = 0; px < img.getWidth(); px++) {
+                int c = ts.img().getRGB(x + minX + px, y + minY + py);
+                if ((c >>> 24) >= 128) { c |= 0xFF000000; img.setRGB(px, py, c); opaque.add(py * img.getWidth() + px); }
+                else if ((c >>> 24) > 0) soft.add(py * img.getWidth() + px);
+                rgb[py * img.getWidth() + px] = c;
+            }
+            out.add(new Stamp(s[0] + "@" + s[1] + "," + s[2], img, rgb, opaque.stream().mapToInt(Integer::intValue).toArray(),
+                    soft.stream().mapToInt(Integer::intValue).toArray()));
+        }
+        return out;
+    }
+
+    /**
+     * Where the stamps are in the picture (every 4 pixels; pixel for pixel the same colour): the best ones first,
+     * each kept while enough of its pixels aren't another's. Returns {stamp, left, top}; claims their pixels.
+     */
+    static List<int[]> findStamps(BufferedImage full, List<Stamp> stamps, boolean[] claimed, int pw, int ph) {
+        int[] f = full.getRGB(0, 0, pw, ph, null, 0, pw);
+        for (int i = 0; i < f.length; i++) f[i] = (f[i] >>> 24) >= 128 ? f[i] | 0xFF000000 : 0;
+        List<int[]> found = new ArrayList<>();
+        for (int si = 0; si < stamps.size(); si++) {
+            Stamp s = stamps.get(si);
+            int sw = s.img.getWidth(), sh = s.img.getHeight(), n = s.opaque.length;
+            if (n < 40) continue;
+            int[] samples = new int[16];
+            for (int k = 0; k < 16; k++) samples[k] = s.opaque[k * n / 16];
+            for (int py = 0; py + sh <= ph; py += 2) {
+                for (int px = 0; px + sw <= pw; px += 2) {
+                    int hit = 0;
+                    for (int k : samples) if (f[(py + k / sw) * pw + px + k % sw] == s.rgb[k]) hit++;
+                    if (hit < 5) continue;
+                    int match = 0;
+                    for (int k : s.opaque) if (f[(py + k / sw) * pw + px + k % sw] == s.rgb[k]) match++;
+                    if (match >= 0.3 * n) found.add(new int[]{si, px, py, match});
+                }
+            }
+        }
+        found.sort((a, b) -> b[3] - a[3]);
+        List<int[]> out = new ArrayList<>();
+        for (int[] c : found) {
+            Stamp s = stamps.get(c[0]);
+            int sw = s.img.getWidth(), n = s.opaque.length, free = 0;
+            for (int k : s.opaque) {
+                int p = (c[2] + k / sw) * pw + c[1] + k % sw;
+                if (!claimed[p] && f[p] == s.rgb[k]) free++;
+            }
+            if (free < 0.3 * n) continue;
+            for (int k : s.opaque) {
+                int p = (c[2] + k / sw) * pw + c[1] + k % sw;
+                if (f[p] == s.rgb[k]) claimed[p] = true;
+            }
+            // Its soft edges (blended with what is under) go with it.
+            for (int k : s.soft) claimed[(c[2] + k / sw) * pw + c[1] + k % sw] = true;
+            out.add(new int[]{c[0], c[1], c[2]});
+        }
+        // What they cover goes from the picture (some forests draw them a little differently).
+        for (int[] c : out) {
+            Stamp s = stamps.get(c[0]);
+            int sw = s.img.getWidth();
+            for (int k : s.opaque) claimed[(c[2] + k / sw) * pw + c[1] + k % sw] = true;
+        }
+        return out;
+    }
+
+    /** The commonest opaque colour of a picture (the ground's). */
+    static int commonColor(BufferedImage img) {
+        Map<Integer, Integer> count = new HashMap<>();
+        for (int y = 0; y < img.getHeight(); y += 2) for (int x = 0; x < img.getWidth(); x += 2) {
+            int c = img.getRGB(x, y);
+            if ((c >>> 24) >= 128) count.merge(c, 1, Integer::sum);
+        }
+        return count.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(0xFF000000);
+    }
+
+    /** What is under a thing: the first ground layer, or the ground's colour. */
+    static int under(BufferedImage base, int x, int y, int ground) {
+        int c = base.getRGB(x, y);
+        return (c >>> 24) >= 128 ? c : ground;
     }
 
     /** A small solid group's art (what isn't ground, connected to it) standing on its bottom row. */
     static Sprite extract(List<Integer> g, int w, int h, int x0, int x1, int y0, int y1, BufferedImage things, BufferedImage base,
-                          BufferedImage full, BufferedImage low, BufferedImage canopy, boolean[] claimed) {
+                          BufferedImage full, BufferedImage flat, boolean[] claimed, int ground) {
         int pw = w * T;
         int rx0 = Math.max(0, (x0 - 1) * T), rx1 = Math.min(w * T, (x1 + 2) * T), ry0 = Math.max(0, (y0 - 3) * T), ry1 = (y1 + 1) * T;
         Deque<Integer> q = new ArrayDeque<>();
@@ -229,10 +395,7 @@ public class Hs {
             int px = p % pw, py = p / pw;
             claimed[p] = true;
             s.setRGB(px - sx0, py - sy0, full.getRGB(px, py));
-            int under = base.getRGB(px, py);
-            full.setRGB(px, py, under);
-            low.setRGB(px, py, under);
-            canopy.setRGB(px, py, 0);
+            flat.setRGB(px, py, under(base, px, py, ground));
         }
         return new Sprite(s, sx0, sy0, (y1 * T + T / 2), (y1 + 1) * T);
     }
