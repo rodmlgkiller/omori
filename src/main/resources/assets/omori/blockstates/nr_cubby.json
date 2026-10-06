@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "omori:block/nr_cubby" },
+    "facing=west": { "model": "omori:block/nr_cubby", "y": 90 },
+    "facing=north": { "model": "omori:block/nr_cubby", "y": 180 },
+    "facing=east": { "model": "omori:block/nr_cubby", "y": 270 }
+  }
+}

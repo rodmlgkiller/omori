@@ -28,7 +28,11 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** Through the open door: out of WHITE SPACE (the door closes behind). */
         WALK_IN,
         /** SE_Knife_Drop is heard: the knife is on the floor now. */
-        KNIFE_LANDS
+        KNIFE_LANDS,
+        /** NEIGHBOR'S ROOM: YES, make toast. */
+        TOAST,
+        /** NEIGHBOR'S ROOM: YES, back to WHITE SPACE. */
+        BACK_TO_WHITE_SPACE
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

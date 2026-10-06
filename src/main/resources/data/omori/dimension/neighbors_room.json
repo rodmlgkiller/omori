@@ -1,0 +1,13 @@
+{
+  "type": "omori:neighbors_room",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:neighbors_room",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

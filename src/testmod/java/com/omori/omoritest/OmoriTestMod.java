@@ -1,9 +1,17 @@
 package com.omori.omoritest;
 
+import net.minecraft.world.level.Level;
+import net.minecraft.world.inventory.ChestMenu;
+import com.omori.omorimod.client.WhiteSpaceObjectRenderer;
+import com.omori.omorimod.whitespace.Scene;
+import com.omori.omorimod.neighbors.DrawerBlockEntity;
+import com.omori.omorimod.neighbors.NeighborsBlocks;
+import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.mojang.logging.LogUtils;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriClientConfig;
-import com.omori.omorimod.network.OmoriSkinPayload;
+import com.omori.omorimod.network.AvatarPayload;
+import com.omori.omorimod.classes.OmoriAvatar;
 import com.omori.omorimod.charm.CharmUtil;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.clams.ClamsUtil;
@@ -1385,19 +1393,24 @@ public final class OmoriTestMod {
         step(1, () -> screenshot("omoritest_whitespace_camera_pan.png"));
         step(40, () -> check("the arrival is over, OMORI's own view again", mc.screen == null && mc.getCameraEntity() == mc.player));
         step(20, () -> check("WHITE SPACE's music plays", mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
-        step(1, () -> check("an omori player is drawn in black and white", mc.player.getSkin().texture().getPath().startsWith("monochrome_skin/")));
         // The room, from behind OMORI's spot, facing north (the door and its shadow, the LAPTOP, the LIGHTBULB...).
         commands(1, "tp @s 0.5 1 7.5 180 18");
         step(20, () -> mc.gui.getChat().clearMessages(false));
         step(2, () -> screenshot("omoritest_whitespace_room.png"));
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-        step(3, () -> screenshot("omoritest_whitespace_monochrome_skin.png"));
-        // AVATAR (OMORI menu, OPTIONS): OMORI's skin instead, kept by the server; then back.
-        step(1, () -> PacketDistributor.sendToServer(new OmoriSkinPayload(mc.player.getId(), true)));
-        serverCheck(3, "AVATAR OMORI: kept by the server", player -> player.getData(ModAttachments.OMORI_SKIN));
-        step(2, () -> check("...and drawn with OMORI's skin", mc.player.getSkin().texture().getPath().equals("textures/entity/omori_skin.png")));
+        // AVATAR (OMORI menu, OPTIONS): OMORI's skin unless chosen otherwise; the player's own in black and white or
+        // in grays, kept by the server; then back.
+        step(3, () -> check("an omori player wears OMORI's skin by default",
+                mc.player.getSkin().texture().getPath().equals("textures/entity/omori_skin.png")));
         step(1, () -> screenshot("omoritest_whitespace_omori_skin.png"));
-        step(1, () -> PacketDistributor.sendToServer(new OmoriSkinPayload(mc.player.getId(), false)));
+        step(1, () -> PacketDistributor.sendToServer(new AvatarPayload(mc.player.getId(), OmoriAvatar.MONOCHROME)));
+        serverCheck(3, "AVATAR MY SKIN B/W: kept by the server", player -> player.getData(ModAttachments.AVATAR) == OmoriAvatar.MONOCHROME);
+        step(2, () -> check("...and drawn in black and white", mc.player.getSkin().texture().getPath().startsWith("monochrome_skin/")));
+        step(1, () -> screenshot("omoritest_whitespace_monochrome_skin.png"));
+        step(1, () -> PacketDistributor.sendToServer(new AvatarPayload(mc.player.getId(), OmoriAvatar.GRAYSCALE)));
+        step(4, () -> check("AVATAR MY SKIN GRAY: drawn in grays", mc.player.getSkin().texture().getPath().startsWith("grayscale_skin/")));
+        step(1, () -> screenshot("omoritest_whitespace_grayscale_skin.png"));
+        step(1, () -> PacketDistributor.sendToServer(new AvatarPayload(mc.player.getId(), OmoriAvatar.OMORI)));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         serverCheck(1, "the LAPTOP faces south, MEWO north", player -> player.level().getBlockState(laptop)
                 .getValue(WhiteSpaceObjectBlock.FACING) == Direction.SOUTH
@@ -1405,7 +1418,7 @@ public final class OmoriTestMod {
         // The door without the knife: its picture and only DO NOTHING (no special line).
         useInWhiteSpace(WhiteSpaceObject.WHITE_DOOR);
         step(15, () -> check("the door: its picture, \"What would you like to do?\", only DO NOTHING", scene() != null
-                && scene().object() == WhiteSpaceObject.WHITE_DOOR && scene().showsPicture()
+                && scene().scene() == Scene.WHITE_DOOR && scene().showsPicture()
                 && sceneLineIs("whitespace.omori.white_door") && scene().choices().size() == 1));
         step(1, () -> screenshot("omoritest_whitespace_door.png"));
         step(1, () -> scene().choose(0));
@@ -1535,7 +1548,7 @@ public final class OmoriTestMod {
         serverCheck(5, "nothing placed: no stone, no zombie, no water; no mob anywhere near", player ->
                 player.level().getBlockState(new BlockPos(3, 1, 3)).isAir() && player.getInventory().getItem(1).getCount() == 4
                         && player.level().getEntitiesOfClass(Mob.class, new AABB(player.blockPosition()).inflate(128)).isEmpty());
-        // OPEN THE DOOR: back where the player was; the next arrival is the short one; non-omori players get none.
+        // OPEN THE DOOR: through it into NEIGHBOR'S ROOM (the way home kept).
         commands(1, "clear @s minecraft:stone", "clear @s minecraft:zombie_spawn_egg", "clear @s minecraft:water_bucket",
                 "tp @s -3.5 1 -3.5 180 15");
         useInWhiteSpace(WhiteSpaceObject.WHITE_DOOR);
@@ -1549,7 +1562,91 @@ public final class OmoriTestMod {
         step(56, () -> check("OPEN THE DOOR: the door opens", mc.level.getBlockEntity(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos())
                 instanceof WhiteSpaceObjectBlockEntity door && door.doorEvent() == WhiteSpaceObjectBlockEntity.OPEN));
         step(20, () -> screenshot("omoritest_whitespace_door_open.png"));
-        serverCheck(110, "OPEN THE DOOR: back where it was, the way back forgotten", player -> !WhiteSpace.isIn(player.level())
+        serverCheck(110, "OPEN THE DOOR: in NEIGHBOR'S ROOM, at the bottom of the room facing up, the way home kept", player ->
+                NeighborsRoom.isIn(player.level()) && player.position().distanceTo(NeighborsRoom.ARRIVAL) < 0.1
+                        && player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
+        step(5, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "the room: floor, wall, drawers, the EYE's shelf, stairs, the door up there, the cat, the toaster", player -> {
+            Level room = player.level();
+            return room.getBlockState(new BlockPos(0, 0, 0)).is(NeighborsBlocks.FLOOR.get())
+                    && room.getBlockState(new BlockPos(0, 5, NeighborsRoom.WALL_Z)).is(NeighborsBlocks.WALL.get())
+                    && room.getBlockState(new BlockPos(-10, 1, NeighborsRoom.COUNTER_Z)).is(NeighborsBlocks.DRAWER.get())
+                    && room.getBlockState(NeighborsRoom.CUBBY).is(NeighborsBlocks.CUBBY.get())
+                    && room.getBlockState(new BlockPos(9, 8, -8)).is(NeighborsBlocks.STEP.get())
+                    && room.getBlockState(new BlockPos(9, 9, NeighborsRoom.WALL_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOP_DOOR))
+                    && room.getBlockState(new BlockPos(2, 9, NeighborsRoom.WALL_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_CAT))
+                    && room.getBlockState(new BlockPos(-2, 2, NeighborsRoom.COUNTER_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOASTER));
+        });
+        step(40, () -> check("NEIGHBOR'S ROOM's music plays", mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.NEIGHBORS_MUSIC)));
+        step(1, () -> screenshot("omoritest_neighbors_room.png"));
+        // The big yellow cat's eyes follow whoever looks at it: left, straight, right.
+        BlockPos cat = new BlockPos(2, 9, NeighborsRoom.WALL_Z);
+        step(1, () -> check("the cat's eyes follow: to its left, ahead, to its right",
+                WhiteSpaceObjectRenderer.catEyesFrame(cat, Direction.SOUTH, new Vec3(-12, 2, 4)) < 6
+                        && WhiteSpaceObjectRenderer.catEyesFrame(cat, Direction.SOUTH, new Vec3(2.5, 2, 6)) == 6
+                        && WhiteSpaceObjectRenderer.catEyesFrame(cat, Direction.SOUTH, new Vec3(12, 2, 4)) > 6));
+        commands(1, "tp @s -11.5 1 5.5 -150 -20");
+        step(3, () -> screenshot("omoritest_neighbors_cat_left.png"));
+        commands(1, "tp @s 12.5 1 5.5 150 -20");
+        step(3, () -> screenshot("omoritest_neighbors_cat_right.png"));
+        commands(1, "tp @s -9.5 1 2.5 -135 15");
+        step(3, () -> screenshot("omoritest_neighbors_corner.png"));
+        // The drawers along the wall are storage (27 slots each, kept).
+        BlockPos drawer = new BlockPos(-10, 1, NeighborsRoom.COUNTER_Z);
+        commands(1, "tp @s -9.5 1 -5.5 180 30");
+        serverCheck(2, "a drawer opens: a chest's 27 slots", player -> {
+            useAt(player, drawer);
+            return player.containerMenu instanceof ChestMenu menu && menu.getContainer() instanceof DrawerBlockEntity;
+        });
+        step(3, () -> screenshot("omoritest_neighbors_drawer.png"));
+        serverCheck(1, "...something put in it stays in it", player -> {
+            player.containerMenu.getSlot(0).set(new ItemStack(Items.APPLE, 3));
+            player.closeContainer();
+            return player.level().getBlockEntity(drawer) instanceof DrawerBlockEntity box && box.getItem(0).is(Items.APPLE)
+                    && box.getItem(0).getCount() == 3;
+        });
+        serverCheck(1, "the EYE's shelf", player -> {
+            useAt(player, NeighborsRoom.CUBBY);
+            return true;
+        });
+        step(2, () -> check("\"An eye stares at you from inside the shelf.\"", lineIs("neighbors.omori.eye")));
+        useNeighbors(WhiteSpaceObject.NR_TV);
+        step(2, () -> check("the TV: \"There's a movie on TV.\"", lineIs("neighbors.omori.tv")));
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        step(2, () -> check("the door up the stairs: \"You can't leave without your friends.\"", lineIs("neighbors.omori.no_friends")));
+        // The toaster: YES, and its TOAST.
+        BlockPos toaster = new BlockPos(-2, 2, NeighborsRoom.COUNTER_Z);
+        commands(1, "tp @s -1.5 1 -5.5 180 25");
+        useNeighbors(WhiteSpaceObject.NR_TOASTER);
+        step(6, () -> check("\"Would you like to make toast?\" YES / NO", sceneLineIs("neighbors.omori.toast") && scene().choices().size() == 2));
+        step(1, () -> scene().choose(0));
+        serverCheck(5, "YES: the toaster has its TOAST", player -> player.level().getBlockState(toaster).getValue(WhiteSpaceObjectBlock.USED));
+        step(30, () -> screenshot("omoritest_neighbors_toast.png"));
+        useNeighbors(WhiteSpaceObject.NR_TOASTER);
+        step(2, () -> check("then: \"You made TOAST.\"", lineIs("neighbors.omori.toast_made")));
+        // SNAKE's allowance: 50 CLAMS once a day.
+        int[] clams = {0};
+        serverCheck(1, "CLAMS before", player -> {
+            clams[0] = ClamsUtil.get(player);
+            return true;
+        });
+        useNeighbors(WhiteSpaceObject.NR_SNAKE);
+        serverCheck(2, "SNAKE gives the allowance: 50 CLAMS", player -> ClamsUtil.get(player) == clams[0] + 50);
+        step(2, () -> check("\"Going out, OMORI? Here is your allowance for today.\"", lineIs("neighbors.omori.snake.allowance")));
+        useNeighbors(WhiteSpaceObject.NR_SNAKE);
+        serverCheck(2, "...only once a day", player -> ClamsUtil.get(player) == clams[0] + 50);
+        step(2, () -> check("\"Waiting for something to happen?\"", lineIs("neighbors.omori.snake.waiting")));
+        // Out by the notch at the bottom: back to WHITE SPACE, in front of its door, without its arrival.
+        commands(1, "tp @s 1.0 1 9.0 0 0");
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(12, () -> mc.options.keyUp.setDown(false));
+        step(4, () -> check("the notch: \"Do you want to go back to WHITE SPACE?\"", sceneLineIs("neighbors.omori.back_to_white_space")));
+        step(1, () -> scene().choose(0));
+        serverCheck(20, "YES: in WHITE SPACE, in front of the door", player -> WhiteSpace.isIn(player.level())
+                && player.position().distanceTo(Vec3.atBottomCenterOf(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos()).add(0, 0, 2)) < 0.1);
+        step(10, () -> check("...without the arrival", !(mc.screen instanceof WhiteSpaceIntroScreen)));
+        commands(1, "whitespace @s leave");
+        serverCheck(20, "/whitespace leave: back where it was, the way back forgotten", player -> !WhiteSpace.isIn(player.level())
                 && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 0.1
                 && !player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
         commands(1, "whitespace @s");
@@ -1557,7 +1654,7 @@ public final class OmoriTestMod {
         step(50, () -> check("...over without a camera pan", mc.screen == null && mc.getCameraEntity() == mc.player));
         commands(1, "whitespace @s leave", "class @s none", "whitespace @s");
         step(30, () -> check("not omori: no arrival, its own colors", WhiteSpaceClient.inWhiteSpace()
-                && !(mc.screen instanceof WhiteSpaceIntroScreen) && !mc.player.getSkin().texture().getPath().startsWith("monochrome_skin/")));
+                && !(mc.screen instanceof WhiteSpaceIntroScreen) && !mc.player.getSkin().texture().getPath().startsWith("textures/entity/omori")));
         commands(1, "whitespace @s leave", "class @s omori");
         step(20, () -> {
             WhiteSpaceIntroScreen.speed = 1;
@@ -1747,6 +1844,21 @@ public final class OmoriTestMod {
         return BlockPos.betweenClosedStream(-60, 1, -60, 60, 1, 60)
                 .filter(pos -> player.level().getBlockState(pos).is(WhiteSpaceBlocks.object(WhiteSpaceObject.KNIFE)))
                 .findFirst().map(BlockPos::immutable).orElse(null);
+    }
+
+    /** Uses a block as the player would (server side). */
+    private static void useAt(ServerPlayer player, BlockPos pos) {
+        player.level().getBlockState(pos).useWithoutItem(player.level(), player,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    /** Uses one of NEIGHBOR'S ROOM's things. */
+    private void useNeighbors(WhiteSpaceObject object) {
+        serverCheck(2, "use " + object.id(), player -> {
+            NeighborsRoom.THINGS.stream().filter(thing -> thing.object() == object).findFirst()
+                    .ifPresent(thing -> useAt(player, thing.pos()));
+            return true;
+        });
     }
 
     private void useInWhiteSpace(WhiteSpaceObject object) {

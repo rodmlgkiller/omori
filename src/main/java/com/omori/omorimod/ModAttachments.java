@@ -5,6 +5,7 @@ import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.battle.BattleState;
 import com.omori.omorimod.hangman.KeyData;
 import com.omori.omorimod.classes.ClassData;
+import com.omori.omorimod.classes.OmoriAvatar;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
@@ -123,12 +124,19 @@ public final class ModAttachments {
                     .build());
 
     /**
-     * omori:omori_skin, players only: how an omori player looks, chosen by the player (OMORI menu, OPTIONS): false =
-     * its own skin in black and white, true = OMORI's skin. Everyone sees the same (OmoriSkinPayload).
+     * omori:avatar, players only: how an omori player looks, chosen by the player (OMORI menu, OPTIONS, see
+     * OmoriAvatar; OMORI's skin unless chosen otherwise). Everyone sees the same (AvatarPayload).
      */
-    public static final Supplier<AttachmentType<Boolean>> OMORI_SKIN = ATTACHMENTS.register("omori_skin",
-            () -> AttachmentType.builder(() -> false)
-                    .serialize(Codec.BOOL, omoriSkin -> omoriSkin)
+    public static final Supplier<AttachmentType<OmoriAvatar>> AVATAR = ATTACHMENTS.register("avatar",
+            () -> AttachmentType.builder(() -> OmoriAvatar.OMORI)
+                    .serialize(OmoriAvatar.CODEC, avatar -> avatar != OmoriAvatar.OMORI)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:allowance_day, players only: the (overworld) day SNAKE last gave the player its allowance (NeighborsStory). */
+    public static final Supplier<AttachmentType<Long>> ALLOWANCE_DAY = ATTACHMENTS.register("allowance_day",
+            () -> AttachmentType.builder(() -> -1L)
+                    .serialize(Codec.LONG, day -> day >= 0)
                     .copyOnDeath()
                     .build());
 

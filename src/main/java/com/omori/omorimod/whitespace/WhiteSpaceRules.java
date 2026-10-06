@@ -1,6 +1,7 @@
 package com.omori.omorimod.whitespace;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.neighbors.NeighborsRoom;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.item.BoatItem;
@@ -40,7 +41,7 @@ public final class WhiteSpaceRules {
     }
 
     private static boolean in(LevelAccessor level) {
-        return level instanceof Level each && WhiteSpace.isIn(each);
+        return level instanceof Level each && (WhiteSpace.isIn(each) || NeighborsRoom.isIn(each));
     }
 
     // Breaking: stopped before it starts on the client (also creative's instant break), and on the server.

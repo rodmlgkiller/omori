@@ -5,6 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.WhiteSpaceIntroPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,7 +25,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * OMORI's WHITE SPACE: a dimension of endless white floor under a white sky (data/omori/dimension), with OMORI's room
@@ -75,7 +79,15 @@ public final class WhiteSpace {
         return new BlockPos(x * TILE, y, z * TILE);
     }
 
+    /** Who comes back from NEIGHBOR'S ROOM (no arrival then, as in OMORI: just the white fading). */
+    private static final Set<UUID> SKIP_ARRIVAL = new HashSet<>();
+
     private WhiteSpace() {
+    }
+
+    /** The player's next arrival in WHITE SPACE has no intro. */
+    public static void skipNextArrival(ServerPlayer player) {
+        SKIP_ARRIVAL.add(player.getUUID());
     }
 
     public static boolean isIn(Level level) {
@@ -105,13 +117,16 @@ public final class WhiteSpace {
         });
     }
 
-    /** To WHITE SPACE, where OMORI wakes up. Remembers where the player was, unless it already was in WHITE SPACE. */
+    /**
+     * To WHITE SPACE, where OMORI wakes up. Remembers where the player was, unless it already was in WHITE SPACE (or
+     * NEIGHBOR'S ROOM).
+     */
     public static void send(ServerPlayer player) {
         ServerLevel level = player.server.getLevel(LEVEL);
         if (level == null) {
             return;
         }
-        if (!isIn(player.level())) {
+        if (!isIn(player.level()) && !NeighborsRoom.isIn(player.level())) {
             player.setData(ModAttachments.WHITE_SPACE_RETURN, new ReturnPoint(player.level().dimension(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         }
@@ -146,7 +161,7 @@ public final class WhiteSpace {
             ensureRoom(player.serverLevel());
             // Nobody feels anything there.
             EmotionUtil.setAndSync(player, Emotion.NEUTRAL);
-            if (JuiceUtil.isOmori(player)) {
+            if (JuiceUtil.isOmori(player) && !SKIP_ARRIVAL.remove(player.getUUID())) {
                 // The long arrival only the first time (map 999's first page), the short one after.
                 WhiteSpaceProgress progress = player.getData(ModAttachments.WHITE_SPACE_PROGRESS);
                 PacketDistributor.sendToPlayer(player, new WhiteSpaceIntroPayload(!progress.introSeen()));

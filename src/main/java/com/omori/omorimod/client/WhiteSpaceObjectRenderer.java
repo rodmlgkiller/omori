@@ -5,6 +5,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
+import com.omori.omorimod.neighbors.NeighborsRoom;
+import com.omori.omorimod.neighbors.NeighborsStory;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
 import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
 import com.omori.omorimod.whitespace.WhiteSpaceObjectBlockEntity;
@@ -15,6 +17,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -63,9 +66,13 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         WhiteSpaceObject object = entity.object();
         WhiteSpaceObject.Sheet sheet = object.sheet();
         ResourceLocation texture = OmoriSprites.rl(sheet.texture);
-        int[] frame = object.frame(Util.getMillis());
+        int[] frame = object == WhiteSpaceObject.NR_TOASTER ? toasterFrame(entity) : object.frame(Util.getMillis());
         Direction facing = entity.getBlockState().hasProperty(WhiteSpaceObjectBlock.FACING)
                 ? entity.getBlockState().getValue(WhiteSpaceObjectBlock.FACING) : Direction.SOUTH;
+        if (object.pose() == WhiteSpaceObject.Pose.TABLE) {
+            drawTable(buffers.getBuffer(RenderType.entitySolid(WHITE)), pose);
+            return;
+        }
 
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
@@ -76,12 +83,19 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         } else {
             pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
         }
+        // Moved off the block's middle (right, up, forward as it faces), in blocks.
+        pose.translate(object.offsetX(), object.offsetY(), object.offsetZ());
         // One unit is one pixel of the picture; the front (+z) faces the block's way.
         float pixel = 1 / sheet.pixelsPerBlock;
         pose.scale(pixel, pixel, pixel);
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
         int w = sheet.frameWidth, h = sheet.frameHeight, depth = Math.round(sheet.depthPixels);
+        if (object.pose() == WhiteSpaceObject.Pose.ON_WALL) {
+            // Against the block's back face (the wall behind it).
+            pose.translate(0, 0, -sheet.pixelsPerBlock / 2 + sheet.depthPixels / 2);
+        }
         switch (object.pose()) {
+            case CAT -> drawCat(consumer, buffers, pose, texture, sheet, entity, facing);
             case LYING -> {
                 // Face up, resting on the floor, its top away from the front.
                 pose.translate(0, sheet.depthPixels / 2, 0);
@@ -127,6 +141,94 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     }
 
     private static final ResourceLocation WHITE = OmoriSprites.rl("textures/whitespace/white.png");
+
+    // ---------------------------------------------------------------- NEIGHBOR'S ROOM
+
+    /**
+     * The toaster (map 88, event 13): DW_NEIGHBOURSROOM's toaster empty; making TOAST plays its 8 drawings, 8 frames
+     * each (setCustomFrameXY 0,5 to 1,7), then the TOAST stays in it (character 5).
+     */
+    private static final int TOASTER_ROW = 4, TOASTER_POPPING = 8, TOASTER_STEP_FRAMES = 8;
+
+    private static int[] toasterFrame(WhiteSpaceObjectBlockEntity entity) {
+        WhiteSpaceObject toaster = WhiteSpaceObject.NR_TOASTER;
+        if (!entity.getBlockState().getValue(WhiteSpaceObjectBlock.USED)) {
+            return toaster.cellPixels(0, TOASTER_ROW);
+        }
+        int step = NeighborsStory.toasting(entity)
+                ? (int) ((Util.getMillis() - entity.doorEventAt()) * 60 / 1000 / TOASTER_STEP_FRAMES) : TOASTER_POPPING;
+        return toaster.cellPixels(step < TOASTER_POPPING ? 1 + step : 1 + TOASTER_POPPING, TOASTER_ROW);
+    }
+
+    /** NB_CATEYES on the cat's face: where in the cat's picture (from its top left), and its size. */
+    private static final int EYES_X = 6, EYES_Y = 57, EYES_W = 133, EYES_H = 34, EYES_FRAMES = 13;
+    private static final ResourceLocation CAT_EYES = OmoriSprites.rl("textures/neighbors/cat_eyes.png");
+    /** The cat's picture row at the wall's top (its legs hang down the wall). */
+    private static final int CAT_WALL_ROW = 110;
+    /** How far to the side of the cat the eyes look all the way there. */
+    private static final double EYES_FULL_ANGLE = Math.toRadians(55);
+
+    /**
+     * The big yellow cat over the wall ([SF]Silent_Cat; map 88, events 33 and 1), its eyes on whoever looks at it: in
+     * OMORI they look left, down or right as OMORI walks about; here the pupils follow the camera all the way.
+     */
+    private static void drawCat(VertexConsumer consumer, MultiBufferSource buffers, PoseStack pose, ResourceLocation texture,
+                                WhiteSpaceObject.Sheet sheet, WhiteSpaceObjectBlockEntity entity, Direction facing) {
+        int w = sheet.frameWidth, h = sheet.frameHeight;
+        pose.translate(-w / 2F, -(h - CAT_WALL_ROW), 0);
+        drawCutOut(consumer, pose, texture, sheet, 0, 0, w, h);
+        int frame = catEyesFrame(entity.getBlockPos(), facing, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+        Matrix4f matrix = pose.last().pose();
+        float z = sheet.depthPixels / 2 + 0.05F, left = EYES_X, bottom = h - EYES_Y - EYES_H;
+        float th = EYES_H * EYES_FRAMES;
+        VertexConsumer eyesConsumer = buffers.getBuffer(RenderType.entityCutoutNoCull(CAT_EYES));
+        quad(eyesConsumer, pose, matrix, left, bottom, z, left + EYES_W, bottom + EYES_H, z, 0, (frame + 1) * EYES_H / th, 1,
+                frame * EYES_H / th);
+    }
+
+    /**
+     * Which of the eyes' drawings the cat at {@code pos} shows to a camera at {@code camera}: 0 (pupils all the way to
+     * its left) to 12 (right), 6 looking straight ahead.
+     */
+    public static int catEyesFrame(BlockPos pos, Direction facing, Vec3 camera) {
+        // Where the camera is, seen from the eyes, turned into the cat's own axes (x right, z in front).
+        Vec3 eyes = Vec3.atBottomCenterOf(pos).add(0, (CAT_WALL_ROW - EYES_Y - EYES_H / 2F) / WhiteSpaceObject.Sheet.NR_CAT.pixelsPerBlock, 0);
+        Vec3 to = camera.subtract(eyes).yRot((float) Math.toRadians(facing.toYRot()));
+        double angle = Math.atan2(to.x, Math.max(to.z, 0.01));
+        int frame = Math.round((EYES_FRAMES - 1) / 2F * (1 + (float) Mth.clamp(angle / EYES_FULL_ANGLE, -1, 1)));
+        return Mth.clamp(frame, 0, EYES_FRAMES - 1);
+    }
+
+    /** The table (map 88, tiles 9 to 11, 17 and 18): its white top with a purple edge, on four legs. */
+    private static final float TABLE_TOP = 1, TABLE_THICK = 3 / 16F, LEG = 3 / 16F, EDGE = 1 / 16F;
+    private static final int TABLE_WHITE = 0xFFFDF8FF, TABLE_PURPLE = 0xFF6A1BF2;
+
+    private static void drawTable(VertexConsumer consumer, PoseStack pose) {
+        float w = NeighborsRoom.TABLE_W, d = NeighborsRoom.TABLE_D, bottom = TABLE_TOP - TABLE_THICK;
+        box(consumer, pose, 0, bottom, 0, w, TABLE_TOP, d, TABLE_PURPLE);
+        box(consumer, pose, EDGE, bottom + 0.001F, EDGE, w - EDGE, TABLE_TOP + 0.001F, d - EDGE, TABLE_WHITE);
+        for (float[] corner : new float[][]{{0, 0}, {w - LEG, 0}, {0, d - LEG}, {w - LEG, d - LEG}}) {
+            box(consumer, pose, corner[0] + EDGE, 0, corner[1] + EDGE, corner[0] + LEG, bottom, corner[1] + LEG, TABLE_PURPLE);
+        }
+    }
+
+    /** A box of one colour (all six faces). */
+    private static void box(VertexConsumer consumer, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1,
+                            int color) {
+        Matrix4f m = pose.last().pose();
+        float[][] faces = {
+                {x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0},
+                {x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1},
+                {x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1},
+                {x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0},
+                {x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0},
+                {x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1}};
+        for (float[] f : faces) {
+            for (int v = 0; v < 4; v++) {
+                colorVertex(consumer, pose, m, f[v * 3], f[v * 3 + 1], f[v * 3 + 2], color);
+            }
+        }
+    }
 
     /**
      * The WHITE DOOR opening and closing as OMORI's does (PresetAnimations forceDreamworldDoorOpen / Close: the
@@ -391,6 +493,14 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
      */
     @Override
     public AABB getRenderBoundingBox(WhiteSpaceObjectBlockEntity entity) {
+        WhiteSpaceObject object = entity.object();
+        if (object.place() == WhiteSpaceObject.Place.NEIGHBORS_ROOM) {
+            // The big ones: the cat, the leaves, the tree, the table.
+            WhiteSpaceObject.Sheet sheet = object.sheet();
+            float size = object.pose() == WhiteSpaceObject.Pose.TABLE ? NeighborsRoom.TABLE_W
+                    : Math.max(sheet.frameWidth, sheet.frameHeight) / sheet.pixelsPerBlock;
+            return new AABB(entity.getBlockPos()).inflate(size + 1);
+        }
         return new AABB(entity.getBlockPos()).inflate(SHADOW_LENGTH + 0.5, 0, SHADOW_LENGTH + 0.5).expandTowards(0, STRING_LENGTH + 2, 0);
     }
 }

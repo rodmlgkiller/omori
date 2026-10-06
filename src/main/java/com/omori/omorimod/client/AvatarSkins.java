@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.classes.OmoriAvatar;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -23,45 +24,41 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * How omori players look: OMORI's skin, or a black and white copy of their own skin (the skin's texture read back
- * from the GPU once it is there, each pixel turned black or white, darker or lighter than {@link #THRESHOLD}, kept as
- * a texture of its own).
+ * How omori players look (OmoriAvatar): OMORI's skin, or a copy of their own skin in black and white or in grays (the
+ * skin's texture read back from the GPU once it is there, each pixel turned, kept as a texture of its own).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
-public final class MonochromeSkins {
+public final class AvatarSkins {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** Skin texture -> its black and white copy. */
-    private static final Map<ResourceLocation, ResourceLocation> GRAY = new HashMap<>();
+    /** OMORI's own skin (wide arms). */
+    private static final ResourceLocation OMORI = OmoriSprites.rl("textures/entity/omori_skin.png");
+    /** (Skin texture, avatar) -> its copy. */
+    private static final Map<String, ResourceLocation> COPIES = new HashMap<>();
     /** Skins not ready yet (still downloading): tried again a bit later. */
     private static final Map<ResourceLocation, Long> NOT_READY = new HashMap<>();
     private static final long RETRY_MS = 500;
-    /** Brightness (0-255) from which a pixel is white. */
+    /** Brightness (0-255) from which a pixel is white in black and white. */
     private static final float THRESHOLD = 128;
 
-    private MonochromeSkins() {
+    private AvatarSkins() {
     }
 
-    /** OMORI's own skin (wide arms), for omori players who chose it. */
-    private static final ResourceLocation OMORI = OmoriSprites.rl("textures/entity/omori_skin.png");
-
-    /** How an omori player looks: its skin in black and white, or OMORI's skin (its choice). */
     public static PlayerSkin of(Player player, PlayerSkin skin) {
-        return player.getData(ModAttachments.OMORI_SKIN)
-                ? new PlayerSkin(OMORI, null, skin.capeTexture(), skin.elytraTexture(), PlayerSkin.Model.WIDE, skin.secure())
-                : monochrome(skin);
+        OmoriAvatar avatar = player.getData(ModAttachments.AVATAR);
+        if (avatar == OmoriAvatar.OMORI) {
+            return new PlayerSkin(OMORI, null, skin.capeTexture(), skin.elytraTexture(), PlayerSkin.Model.WIDE, skin.secure());
+        }
+        ResourceLocation copy = copy(skin.texture(), avatar);
+        return copy == skin.texture() ? skin
+                : new PlayerSkin(copy, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
     }
 
-    public static PlayerSkin monochrome(PlayerSkin skin) {
-        ResourceLocation gray = gray(skin.texture());
-        return gray == skin.texture() ? skin
-                : new PlayerSkin(gray, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
-    }
-
-    private static ResourceLocation gray(ResourceLocation skin) {
-        ResourceLocation gray = GRAY.get(skin);
-        if (gray != null) {
-            return gray;
+    private static ResourceLocation copy(ResourceLocation skin, OmoriAvatar avatar) {
+        String key = skin + "/" + avatar.getSerializedName();
+        ResourceLocation copy = COPIES.get(key);
+        if (copy != null) {
+            return copy;
         }
         // Read back on the render thread only, and not every frame while a skin is still on its way.
         Long tried = NOT_READY.get(skin);
@@ -74,16 +71,16 @@ public final class MonochromeSkins {
                 NOT_READY.put(skin, Util.getMillis());
                 return skin;
             }
-            toMonochrome(image);
-            gray = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
-                    "monochrome_skin/" + skin.getNamespace() + "/" + skin.getPath());
-            Minecraft.getInstance().getTextureManager().register(gray, new DynamicTexture(image));
-            GRAY.put(skin, gray);
+            turn(image, avatar);
+            copy = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                    avatar.getSerializedName() + "_skin/" + skin.getNamespace() + "/" + skin.getPath());
+            Minecraft.getInstance().getTextureManager().register(copy, new DynamicTexture(image));
+            COPIES.put(key, copy);
             NOT_READY.remove(skin);
-            return gray;
+            return copy;
         } catch (RuntimeException e) {
-            LOGGER.warn("Couldn't make a black and white copy of skin {}", skin, e);
-            GRAY.put(skin, skin);
+            LOGGER.warn("Couldn't make a {} copy of skin {}", avatar.getSerializedName(), skin, e);
+            COPIES.put(key, skin);
             return skin;
         }
     }
@@ -110,28 +107,29 @@ public final class MonochromeSkins {
         return null;
     }
 
-    private static void toMonochrome(NativeImage image) {
+    /** Each pixel to its gray (same brightness), or to black or white by it. */
+    private static void turn(NativeImage image, OmoriAvatar avatar) {
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
                 // ABGR.
                 int pixel = image.getPixelRGBA(x, y);
                 int r = pixel & 0xFF, g = pixel >> 8 & 0xFF, b = pixel >> 16 & 0xFF;
-                // Black or white, as everything of OMORI's: by its brightness.
-                int bw = 0.299F * r + 0.587F * g + 0.114F * b < THRESHOLD ? 0 : 0xFF;
-                image.setPixelRGBA(x, y, pixel & 0xFF000000 | bw << 16 | bw << 8 | bw);
+                float brightness = 0.299F * r + 0.587F * g + 0.114F * b;
+                int value = avatar == OmoriAvatar.MONOCHROME ? (brightness < THRESHOLD ? 0 : 0xFF) : Math.round(brightness);
+                image.setPixelRGBA(x, y, pixel & 0xFF000000 | value << 16 | value << 8 | value);
             }
         }
     }
 
-    /** The black and white copies go with the world (other skins next time). */
+    /** The copies go with the world (other skins next time). */
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-        GRAY.forEach((skin, gray) -> {
-            if (gray != skin) {
-                Minecraft.getInstance().getTextureManager().release(gray);
+        COPIES.forEach((key, copy) -> {
+            if (!key.startsWith(copy + "/")) {
+                Minecraft.getInstance().getTextureManager().release(copy);
             }
         });
-        GRAY.clear();
+        COPIES.clear();
         NOT_READY.clear();
     }
 }

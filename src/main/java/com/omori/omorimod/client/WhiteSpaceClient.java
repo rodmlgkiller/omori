@@ -1,6 +1,7 @@
 package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.WhiteSpaceIntroPayload;
 import com.omori.omorimod.network.WhiteSpaceScenePayload;
 import com.omori.omorimod.sound.ModSounds;
@@ -30,6 +31,8 @@ public final class WhiteSpaceClient {
 
     /** Replaces any other music at once and plays again as soon as it ends. */
     public static final Music MUSIC = new Music(ModSounds.WHITE_SPACE_MUSIC, 0, 0, true);
+    /** NEIGHBOR'S ROOM's (dw_neighbors_room). */
+    public static final Music NEIGHBORS_MUSIC = new Music(ModSounds.NEIGHBORS_ROOM_MUSIC, 0, 0, true);
 
     /** The intro arrived (maybe while the world was still loading): shown as soon as nothing else is on screen. */
     @Nullable
@@ -41,9 +44,10 @@ public final class WhiteSpaceClient {
     @SubscribeEvent
     public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
         event.register(WhiteSpace.LEVEL.location(), new WhiteSpaceEffects());
+        event.register(NeighborsRoom.LEVEL.location(), new NeighborsRoomEffects());
         WhiteSpaceIntroPayload.clientHandler = payload -> introPending = payload.first();
         WhiteSpaceScenePayload.clientHandler = payload -> Minecraft.getInstance().setScreen(
-                new WhiteSpaceSceneScreen(payload.object(), payload.canOpen()));
+                new WhiteSpaceSceneScreen(payload.scene(), payload.canOpen()));
     }
 
     @SubscribeEvent
@@ -57,8 +61,19 @@ public final class WhiteSpaceClient {
         return mc.level != null && WhiteSpace.isIn(mc.level);
     }
 
+    /** In WHITE SPACE or NEIGHBOR'S ROOM. */
+    public static boolean inOmoriPlace() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && (WhiteSpace.isIn(mc.level) || NeighborsRoom.isIn(mc.level));
+    }
+
     @SubscribeEvent
     public static void onSelectMusic(SelectMusicEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.player != null && NeighborsRoom.isIn(mc.level)) {
+            event.setMusic(NEIGHBORS_MUSIC);
+            return;
+        }
         if (inWhiteSpace() && Minecraft.getInstance().player != null) {
             event.setMusic(WhiteSpaceIntroScreen.beforeArrival() ? null : MUSIC);
         }
@@ -84,7 +99,7 @@ public final class WhiteSpaceClient {
     /** "Sin sombras": no round shadow under anyone there. */
     @SubscribeEvent
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
-        Minecraft.getInstance().getEntityRenderDispatcher().setRenderShadow(!inWhiteSpace());
+        Minecraft.getInstance().getEntityRenderDispatcher().setRenderShadow(!inOmoriPlace());
     }
 
     @SubscribeEvent

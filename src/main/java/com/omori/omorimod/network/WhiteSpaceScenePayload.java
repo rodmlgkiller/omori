@@ -1,7 +1,7 @@
 package com.omori.omorimod.network;
 
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import com.omori.omorimod.whitespace.Scene;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -14,18 +14,17 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.function.Consumer;
 
 /**
- * Server -> client: the player used one of WHITE SPACE's things that OMORI shows as a scene (the WHITE DOOR, the
- * LAPTOP, the SKETCHBOOK, the LIGHTBULB; client/WhiteSpaceSceneScreen). {@code canOpen}: the door can be opened
- * (OMORI only offers OPEN THE DOOR with its knife).
+ * Server -> client: play one of OMORI's scenes (see Scene; client/WhiteSpaceSceneScreen). {@code canOpen}: the WHITE
+ * DOOR can be opened (OMORI only offers OPEN THE DOOR with its knife).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record WhiteSpaceScenePayload(WhiteSpaceObject object, boolean canOpen) implements CustomPacketPayload {
+public record WhiteSpaceScenePayload(Scene scene, boolean canOpen) implements CustomPacketPayload {
 
     public static final Type<WhiteSpaceScenePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "white_space_scene"));
 
     public static final StreamCodec<FriendlyByteBuf, WhiteSpaceScenePayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT.map(i -> WhiteSpaceObject.values()[i], WhiteSpaceObject::ordinal), WhiteSpaceScenePayload::object,
+            ByteBufCodecs.VAR_INT.map(i -> Scene.values()[i], Scene::ordinal), WhiteSpaceScenePayload::scene,
             ByteBufCodecs.BOOL, WhiteSpaceScenePayload::canOpen,
             WhiteSpaceScenePayload::new);
 

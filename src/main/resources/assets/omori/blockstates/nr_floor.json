@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "": [
+      { "model": "omori:block/nr_floor", "weight": 12 },
+      { "model": "omori:block/nr_floor_1" },
+      { "model": "omori:block/nr_floor_2" },
+      { "model": "omori:block/nr_floor_3" }
+    ]
+  }
+}

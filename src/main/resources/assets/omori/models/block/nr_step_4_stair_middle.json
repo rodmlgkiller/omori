@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "omori:block/nr_step_4",
+    "t": "omori:block/nr_step_4",
+    "r": "omori:block/nr_rail"
+  },
+  "elements": [
+    { "from": [0, 0, 0], "to": [16, 8, 16], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } },
+    { "from": [0, 8, 0], "to": [16, 16, 8], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } }
+  ]
+}

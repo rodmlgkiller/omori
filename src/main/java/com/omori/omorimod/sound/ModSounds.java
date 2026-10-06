@@ -83,6 +83,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MESSAGE_TEXT = register("message.text");
     /** "white_space" at OMORI's 60% volume and pitch (in sounds.json). */
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MUSIC = register("music.white_space");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_ROOM_MUSIC = register("music.neighbors_room");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_TOASTER = register("neighbors.toaster");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).

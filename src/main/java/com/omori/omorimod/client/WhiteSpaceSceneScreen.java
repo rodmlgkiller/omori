@@ -4,7 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.WhiteSpaceActionPayload;
 import com.omori.omorimod.sound.ModSounds;
-import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import com.omori.omorimod.whitespace.Scene;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,6 +38,7 @@ import java.util.function.IntConsumer;
 public class WhiteSpaceSceneScreen extends Screen {
 
     private static final String KEY = "whitespace." + OmoriMod.MOD_ID + ".";
+    private static final String NEIGHBORS = "neighbors." + OmoriMod.MOD_ID + ".";
     /** OMORI's screen: pictures are drawn on it. */
     private static final int W = 640, H = 480;
     private static final int BLACK = 0xFF000000, WHITE = 0xFFFFFFFF;
@@ -157,7 +158,7 @@ public class WhiteSpaceSceneScreen extends Screen {
         }
     }
 
-    private final WhiteSpaceObject object;
+    private final Scene scene;
     private final boolean canOpen;
     private final long start = Util.getMillis();
     private final Deque<Step> steps = new ArrayDeque<>();
@@ -173,18 +174,38 @@ public class WhiteSpaceSceneScreen extends Screen {
     private int page = -1;
     private boolean keyPressed;
 
-    public WhiteSpaceSceneScreen(WhiteSpaceObject object, boolean canOpen) {
-        super(Component.translatable("block." + OmoriMod.MOD_ID + "." + object.id()));
-        this.object = object;
+    public WhiteSpaceSceneScreen(Scene scene, boolean canOpen) {
+        super(Component.literal(scene.name()));
+        this.scene = scene;
         this.canOpen = canOpen;
-        switch (object) {
+        switch (scene) {
             case WHITE_DOOR -> door();
             case LAPTOP -> laptop();
             case SKETCHBOOK -> sketchbook();
             case LIGHTBULB -> lightbulb();
-            default -> {
-            }
+            case TOASTER -> toaster();
+            case BACK_TO_WHITE_SPACE -> backToWhiteSpace();
         }
+    }
+
+    // ---------------------------------------------------------------- NEIGHBOR'S ROOM (map 88)
+
+    /** Event 13: "Would you like to make toast?" YES / NO (the toaster's drawings are in the world). */
+    private void toaster() {
+        then(message(Component.translatable(NEIGHBORS + "toast"), List.of(line("yes"), line("no")), 1, choice -> {
+            if (choice == 0) {
+                now(send(WhiteSpaceActionPayload.Action.TOAST));
+            }
+        }));
+    }
+
+    /** Event 6: "Do you want to go back to WHITE SPACE?" YES: white over 60 frames, then there. */
+    private void backToWhiteSpace() {
+        then(message(Component.translatable(NEIGHBORS + "back_to_white_space"), List.of(line("yes"), line("no")), 1, choice -> {
+            if (choice == 0) {
+                now(tint(1, 60), send(WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE), wait(40));
+            }
+        }));
     }
 
     private float frame() {
@@ -422,7 +443,7 @@ public class WhiteSpaceSceneScreen extends Screen {
     @Override
     public void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !WhiteSpaceClient.inWhiteSpace() || !mc.player.isAlive()) {
+        if (mc.player == null || !WhiteSpaceClient.inOmoriPlace() || !mc.player.isAlive()) {
             onClose();
             return;
         }
@@ -542,8 +563,8 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     // ---------------------------------------------------------------- for tests
 
-    public WhiteSpaceObject object() {
-        return object;
+    public Scene scene() {
+        return scene;
     }
 
     /** The line being shown, or null. */

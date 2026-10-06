@@ -4,6 +4,8 @@ import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.neighbors.NeighborsRoom;
+import com.omori.omorimod.neighbors.NeighborsStory;
 import com.omori.omorimod.network.KnifeFallPayload;
 import com.omori.omorimod.network.WhiteSpaceActionPayload;
 import com.omori.omorimod.network.WhiteSpaceScenePayload;
@@ -43,9 +45,6 @@ public final class WhiteSpaceStory {
     /** The things that count (map 87's events that add to variable 101). */
     private static final Set<WhiteSpaceObject> TO_LOOK_AT = EnumSet.of(WhiteSpaceObject.LAPTOP, WhiteSpaceObject.MEWO,
             WhiteSpaceObject.TISSUE_BOX, WhiteSpaceObject.SKETCHBOOK);
-    /** The things shown as a scene. */
-    private static final Set<WhiteSpaceObject> SCENES = EnumSet.of(WhiteSpaceObject.WHITE_DOOR, WhiteSpaceObject.LAPTOP,
-            WhiteSpaceObject.SKETCHBOOK, WhiteSpaceObject.LIGHTBULB);
     /** MEWO's lines, one after the other (messages 4, 404, 405, 406, 407). */
     private static final int MEOWS = 5;
     /**
@@ -59,7 +58,7 @@ public final class WhiteSpaceStory {
     private static final double OUT_OF_VIEW_DEGREES = 100;
 
     /** The scene each player is in. */
-    private static final Map<UUID, WhiteSpaceObject> IN_SCENE = new HashMap<>();
+    private static final Map<UUID, Scene> IN_SCENE = new HashMap<>();
     /** Whose knife is falling after MEWO. */
     private static final Set<UUID> AFTER_MEWO = new HashSet<>();
     /** Who opened the door and is going through it. */
@@ -77,13 +76,17 @@ public final class WhiteSpaceStory {
         return WhiteSpace.isIn(player.level()) && JuiceUtil.isOmori(player) && !progress(player).knifeFound();
     }
 
-    /** Using one of WHITE SPACE's things. */
+    /** Using one of WHITE SPACE's things (NEIGHBOR'S ROOM's: NeighborsStory). */
     public static void use(ServerPlayer player, WhiteSpaceObject object, BlockPos pos) {
+        if (object.place() == WhiteSpaceObject.Place.NEIGHBORS_ROOM) {
+            NeighborsStory.use(player, object, pos);
+            return;
+        }
         ServerLevel level = player.serverLevel();
         WhiteSpaceProgress progress = progress(player);
-        if (SCENES.contains(object)) {
-            IN_SCENE.put(player.getUUID(), object);
-            PacketDistributor.sendToPlayer(player, new WhiteSpaceScenePayload(object, !withoutKnife(player)));
+        Scene scene = Scene.of(object);
+        if (scene != null) {
+            play(player, scene);
             return;
         }
         switch (object) {
@@ -108,20 +111,37 @@ public final class WhiteSpaceStory {
         lookedAt(player, object);
     }
 
+    /** Plays a scene on the player's screen; what comes of it is only taken for that scene (see {@link #act}). */
+    public static void play(ServerPlayer player, Scene scene) {
+        IN_SCENE.put(player.getUUID(), scene);
+        PacketDistributor.sendToPlayer(player, new WhiteSpaceScenePayload(scene, !withoutKnife(player)));
+    }
+
+    /** Whether the player is in that scene; it is over for it then. */
+    public static boolean endScene(ServerPlayer player, Scene scene) {
+        return IN_SCENE.remove(player.getUUID(), scene);
+    }
+
     /** What came of a scene, or of the knife falling. */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+        if (action == WhiteSpaceActionPayload.Action.TOAST || action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE) {
+            NeighborsStory.act(player, action);
+            return;
+        }
         if (!WhiteSpace.isIn(player.level())) {
             return;
         }
         switch (action) {
             case LOOKED -> {
-                WhiteSpaceObject object = IN_SCENE.remove(player.getUUID());
-                if (object != null) {
-                    lookedAt(player, object);
+                Scene scene = IN_SCENE.remove(player.getUUID());
+                if (scene == Scene.LAPTOP) {
+                    lookedAt(player, WhiteSpaceObject.LAPTOP);
+                } else if (scene == Scene.SKETCHBOOK) {
+                    lookedAt(player, WhiteSpaceObject.SKETCHBOOK);
                 }
             }
             case OPEN_DOOR -> {
-                if (IN_SCENE.get(player.getUUID()) == WhiteSpaceObject.WHITE_DOOR && !withoutKnife(player)) {
+                if (IN_SCENE.get(player.getUUID()) == Scene.WHITE_DOOR && !withoutKnife(player)) {
                     IN_SCENE.remove(player.getUUID());
                     OPENED_DOOR.add(player.getUUID());
                     door(player.serverLevel(), WhiteSpaceObjectBlockEntity.OPEN);
@@ -129,8 +149,9 @@ public final class WhiteSpaceStory {
             }
             case WALK_IN -> {
                 if (OPENED_DOOR.remove(player.getUUID())) {
+                    // Through it: NEIGHBOR'S ROOM, as in OMORI (map 88).
                     ServerLevel level = player.serverLevel();
-                    WhiteSpace.leave(player);
+                    NeighborsRoom.arrive(player);
                     door(level, WhiteSpaceObjectBlockEntity.CLOSE);
                 }
             }

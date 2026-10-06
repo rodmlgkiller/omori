@@ -57,6 +57,8 @@
   "whitespace.mess_paper": {"subtitle": "subtitles.omori.whitespace.mess_paper", "sounds": ["omori:whitespace/se_mess_paper"]},
   "message.text": {"sounds": ["omori:message/sys_text"]},
   "music.white_space": {"sounds": [{"name": "omori:music/white_space", "stream": true, "volume": 0.6, "pitch": 0.6}]},
+  "music.neighbors_room": {"sounds": [{"name": "omori:music/neighbors_room", "stream": true}]},
+  "neighbors.toaster": {"subtitle": "subtitles.omori.neighbors.toaster", "sounds": ["omori:neighbors/se_toaster"]},
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
   "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},
   "menu.open": {"sounds": ["omori:menu/open"]},

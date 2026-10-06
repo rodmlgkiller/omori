@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "omori:block/nr_step_6",
+    "t": "omori:block/nr_step_6",
+    "r": "omori:block/nr_rail"
+  },
+  "elements": [
+    { "from": [0, 0, 0], "to": [16, 8, 16], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } },
+    { "from": [0, 8, 0], "to": [16, 16, 8], "shade": false, "faces": { "down": { "texture": "#t" }, "up": { "texture": "#t" }, "north": { "texture": "#t" }, "south": { "texture": "#t" }, "west": { "texture": "#t" }, "east": { "texture": "#t" } } },
+    { "from": [0, 16, 0], "to": [2, 28, 16], "shade": false, "faces": { "down": { "texture": "#r", "uv": [0, 0, 16, 16] }, "up": { "texture": "#r", "uv": [0, 0, 16, 16] }, "north": { "texture": "#r", "uv": [0, 0, 16, 16] }, "south": { "texture": "#r", "uv": [0, 0, 16, 16] }, "west": { "texture": "#r", "uv": [0, 0, 16, 16] }, "east": { "texture": "#r", "uv": [0, 0, 16, 16] } } }
+  ]
+}

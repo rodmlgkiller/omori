@@ -292,3 +292,33 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - Omori players: their own skin in pure black and white (each pixel by its brightness), or OMORI's skin (the
   user's file, wide arms): AVATAR in the OMORI menu's OPTIONS, the player's choice, kept by the server
   (omori:omori_skin) and seen the same by everyone (OmoriSkinPayload).
+
+## AVATAR choices; NEIGHBOR'S ROOM (user)
+- AVATAR (OMORI menu, OPTIONS; attachment omori:avatar, AvatarPayload): OMORI (the user's OMORI skin, the default),
+  MY SKIN B/W (pure black and white) or MY SKIN GRAY (grays, as it first was). Seen the same by everyone.
+- OPEN THE DOOR in WHITE SPACE now leads to NEIGHBOR'S ROOM, as in OMORI (map 87 -> map 88, tile 15, 22). The way
+  home (ReturnPoint) is kept: /whitespace leave still works from there.
+- NEIGHBOR'S ROOM: its own dimension (omori:neighbors_room, void, OMORI's space parallax as its sky, its music
+  dw_neighbors_room), built from map 88 (OmoriSource's Tiled map88.json and its tilesets, rendered to place everything;
+  tools in the session scratchpad: TiledRender, EventsRender, NrAssets, NrModels). 2 blocks a tile; walls and floor
+  textures are the tiles (32 px a block), the big things (cat, tree, leaves, the door up the stairs, the clock) keep
+  the room's proportions (16 px a block), the small ones are 32 px a block like WHITE SPACE's.
+  - Pink floor (now and then one of its little marks), the dotted purple wall (8 high), the counter along it.
+  - The counter's chests of drawers and cupboards (tileset 2-4,1) are storage: 27 slots each (DrawerBlock), kept with
+    the world. One of its doors is the EYE's open shelf: "An eye stares at you from inside the shelf." (event 12; in
+    OMORI the EYE only shows later in the story).
+  - The rainbow stairs (8 steps, the stairs' colours from purple to pink, white rails) up to the door on the wall's
+    top: "You can't leave without your friends." (event 7).
+  - The big yellow cat over the wall ([SF]Silent_Cat) with its eyes (NB_CATEYES): its pupils follow the camera all
+    the way (OMORI: left / ahead / right by region; here 13 drawings made from its eyes, pupils moved 2 px each).
+  - Things and their lines (02_map_neighborsroom): PHOTO (candles flickering), TOASTER ("Would you like to make
+    toast?" YES: SE_Toaster, its 8 drawings, then the TOAST stays; "You made TOAST."), pillow HEAD, PRESENT,
+    BLENDER, BASEBALL, CAT HOLE, BEAN on a plate on the table (6 x 4 blocks), TV (rolling), TENTACLE ("poking out
+    of the ground"), SNAKE (by the stairs: once a day its allowance, 50 CLAMS, "Going out, OMORI?"; then "Waiting
+    for something to happen?"), the tree, the clock, plants and the leaves over the wall.
+  - Walking onto the notch at the bottom: "Do you want to go back to WHITE SPACE?" YES: white, then WHITE SPACE in
+    front of its door, without its arrival (event 6).
+  - Like WHITE SPACE: nobody breaks or places anything, nothing spawns, no weather; invisible walls around the
+    room (it floats in space) and on the wall's top; no round shadows.
+  - Not there: KEL, AUBREY and HERO playing cards (and their scenes), the WATERMELON (gives KEL's STUFFED TOY), the
+    room's intro camera, MARI.

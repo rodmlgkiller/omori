@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -37,13 +38,15 @@ import javax.annotation.Nullable;
 public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** Used up (NEIGHBOR'S ROOM's toaster: TOAST made). */
+    public static final BooleanProperty USED = BooleanProperty.create("used");
 
     private final WhiteSpaceObject object;
 
     public WhiteSpaceObjectBlock(WhiteSpaceObject object, Properties properties) {
         super(properties);
         this.object = object;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH).setValue(USED, false));
     }
 
     public WhiteSpaceObject object() {
@@ -52,7 +55,7 @@ public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, USED);
     }
 
     @Override

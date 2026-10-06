@@ -60,7 +60,7 @@ public final class ModItems {
     static {
         // (The fallen SHINY KNIFE is only ever put there by WHITE SPACE itself.)
         WhiteSpaceBlocks.OBJECTS.forEach((object, block) -> {
-            if (object != WhiteSpaceObject.KNIFE) {
+            if (object.place() == WhiteSpaceObject.Place.WHITE_SPACE && object != WhiteSpaceObject.KNIFE) {
                 ITEMS.registerSimpleBlockItem(block);
             }
         });

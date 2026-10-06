@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=south,kind=chest_left": { "model": "omori:block/nr_drawer_chest_left" },
+    "facing=west,kind=chest_left": { "model": "omori:block/nr_drawer_chest_left", "y": 90 },
+    "facing=north,kind=chest_left": { "model": "omori:block/nr_drawer_chest_left", "y": 180 },
+    "facing=east,kind=chest_left": { "model": "omori:block/nr_drawer_chest_left", "y": 270 },
+    "facing=south,kind=chest_right": { "model": "omori:block/nr_drawer_chest_right" },
+    "facing=west,kind=chest_right": { "model": "omori:block/nr_drawer_chest_right", "y": 90 },
+    "facing=north,kind=chest_right": { "model": "omori:block/nr_drawer_chest_right", "y": 180 },
+    "facing=east,kind=chest_right": { "model": "omori:block/nr_drawer_chest_right", "y": 270 },
+    "facing=south,kind=cabinet": { "model": "omori:block/nr_drawer_cabinet" },
+    "facing=west,kind=cabinet": { "model": "omori:block/nr_drawer_cabinet", "y": 90 },
+    "facing=north,kind=cabinet": { "model": "omori:block/nr_drawer_cabinet", "y": 180 },
+    "facing=east,kind=cabinet": { "model": "omori:block/nr_drawer_cabinet", "y": 270 }
+  }
+}

@@ -7,13 +7,15 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Only there so a renderer can draw the block's OMORI sprite (see WhiteSpaceObjectBlock); the WHITE DOOR's also
- * keeps whether it last opened or closed (block events {@link #OPEN} / {@link #CLOSE}), and when.
+ * keeps whether it last opened or closed (block events {@link #OPEN} / {@link #CLOSE}), and when; others when they
+ * started their drawings ({@link #ANIMATE}).
  */
 public class WhiteSpaceObjectBlockEntity extends BlockEntity {
 
-    public static final int OPEN = 1, CLOSE = 2;
+    /** The WHITE DOOR opening and closing; a thing playing its drawings (NEIGHBOR'S ROOM's toaster). */
+    public static final int OPEN = 1, CLOSE = 2, ANIMATE = 3;
 
-    /** The last of {@link #OPEN} / {@link #CLOSE} (0: never opened), and when (client millis). */
+    /** The last of {@link #OPEN} / {@link #CLOSE} / {@link #ANIMATE} (0: none), and when (client millis). */
     private int doorEvent;
     private long doorEventAt;
 
@@ -27,7 +29,7 @@ public class WhiteSpaceObjectBlockEntity extends BlockEntity {
 
     @Override
     public boolean triggerEvent(int id, int param) {
-        if (id != OPEN && id != CLOSE) {
+        if (id < OPEN || id > ANIMATE) {
             return super.triggerEvent(id, param);
         }
         doorEvent = id;

@@ -1,0 +1,123 @@
+package com.omori.omorimod.neighbors;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.clams.ClamsUtil;
+import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.whitespace.Scene;
+import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlockEntity;
+import com.omori.omorimod.whitespace.WhiteSpaceStory;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Using NEIGHBOR'S ROOM's things (map 88's events, texts in 02_map_neighborsroom): most just say what they are; the
+ * toaster makes TOAST (event 13: "Would you like to make toast?"); SNAKE gives OMORI its allowance once a day
+ * (event 35: 50 CLAMS, "Going out, OMORI?"); the door up the stairs won't open without OMORI's friends; the notch
+ * at the bottom of the room goes back to WHITE SPACE (event 6).
+ */
+public final class NeighborsStory {
+
+    private static final String KEY = "neighbors." + OmoriMod.MOD_ID + ".";
+    /** SNAKE's allowance (variable 1001). */
+    public static final int ALLOWANCE = 50;
+    /** The toaster's drawings: 8, 8 frames each (see the renderer); the toaster's TOAST is there once they are done. */
+    public static final int TOAST_EVENT = WhiteSpaceObjectBlockEntity.ANIMATE;
+
+    private NeighborsStory() {
+    }
+
+    public static void use(ServerPlayer player, WhiteSpaceObject object, BlockPos pos) {
+        ServerLevel level = player.serverLevel();
+        switch (object) {
+            case NR_TOASTER -> {
+                if (level.getBlockState(pos).getValue(WhiteSpaceObjectBlock.USED)) {
+                    say(player, "toast_made");
+                } else {
+                    WhiteSpaceStory.play(player, Scene.TOASTER);
+                }
+            }
+            case NR_SNAKE -> allowance(player);
+            case NR_PHOTO -> say(player, "photo");
+            case NR_TV -> say(player, "tv");
+            case NR_HEAD -> say(player, "head");
+            case NR_PRESENT -> say(player, "present");
+            case NR_BLENDER -> say(player, "blender");
+            case NR_BEAN -> say(player, "bean");
+            case NR_BASEBALL -> say(player, "baseball");
+            case NR_CAT_HOLE -> say(player, "cat_hole");
+            case NR_TENTACLE -> say(player, "tentacle");
+            case NR_TOP_DOOR -> say(player, "no_friends");
+            default -> {
+            }
+        }
+    }
+
+    private static void say(ServerPlayer player, String line) {
+        OmoriMessages.show(player, Component.translatable(KEY + line));
+    }
+
+    /** SNAKE: OMORI's allowance once a (Minecraft) day, then "Waiting for something to happen?". */
+    private static void allowance(ServerPlayer player) {
+        Component snake = Component.translatable(KEY + "snake.name");
+        long day = player.server.overworld().getDayTime() / 24000L;
+        if (player.getData(ModAttachments.ALLOWANCE_DAY) == day) {
+            OmoriMessages.show(player, snake, Component.translatable(KEY + "snake.waiting"));
+            return;
+        }
+        player.setData(ModAttachments.ALLOWANCE_DAY, day);
+        ClamsUtil.add(player, ALLOWANCE);
+        ModSounds.playAt(player, ModSounds.ITEM_GET);
+        OmoriMessages.show(player, snake, Component.translatable(KEY + "snake.allowance")
+                .append("\n").append(Component.translatable(KEY + "got_clams", ALLOWANCE)));
+    }
+
+    /** Walked onto the notch at the bottom of the room. */
+    static void atExit(ServerPlayer player) {
+        WhiteSpaceStory.play(player, Scene.BACK_TO_WHITE_SPACE);
+    }
+
+    /** YES to making toast, or to going back to WHITE SPACE. */
+    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+        if (!NeighborsRoom.isIn(player.level())) {
+            return;
+        }
+        if (action == WhiteSpaceActionPayload.Action.TOAST && WhiteSpaceStory.endScene(player, Scene.TOASTER)) {
+            toast(player);
+        } else if (action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE
+                && WhiteSpaceStory.endScene(player, Scene.BACK_TO_WHITE_SPACE)) {
+            NeighborsRoom.backToWhiteSpace(player);
+        }
+    }
+
+    /** The toaster pops (SE_Toaster, everyone near sees its drawings) and keeps its TOAST. */
+    private static void toast(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        for (NeighborsRoom.Placement thing : NeighborsRoom.THINGS) {
+            if (thing.object() != WhiteSpaceObject.NR_TOASTER) {
+                continue;
+            }
+            BlockState state = level.getBlockState(thing.pos());
+            if (!(state.getBlock() instanceof WhiteSpaceObjectBlock block) || state.getValue(WhiteSpaceObjectBlock.USED)) {
+                continue;
+            }
+            level.setBlock(thing.pos(), state.setValue(WhiteSpaceObjectBlock.USED, true), Block.UPDATE_ALL);
+            level.blockEvent(thing.pos(), block, TOAST_EVENT, 0);
+            level.playSound(null, thing.pos(), ModSounds.NEIGHBORS_TOASTER.value(), SoundSource.BLOCKS, 1, 1);
+        }
+    }
+
+    /** For tests and the renderer: whether the toaster's drawings were started (see WhiteSpaceObjectBlockEntity). */
+    public static boolean toasting(WhiteSpaceObjectBlockEntity entity) {
+        return entity.doorEvent() == TOAST_EVENT;
+    }
+}
