@@ -29,10 +29,11 @@ import java.util.Map;
 /**
  * OMORI's NEIGHBOR'S ROOM (OmoriSource map 88), where the WHITE DOOR leads: a room floating in space (its own
  * dimension, data/omori/dimension/neighbors_room), built here from the map, 2 blocks a tile. OMORI's tile (tx, ty) is
- * block x 2 * (tx - 15), z 2 * (ty - 18); the floor (tiles 8 to 21, 14 to 22) is at y 0, the wall is 7 blocks high
- * at z -9 (as in the map: 6 of wall over the counter) with the counter of drawers along it, the big yellow cat looks
- * over it, and the rainbow stairs go up from where they start in the map (tile row 15) to the door on its top, into
- * a niche in the wall (they can't be as steep as OMORI's). WHITE SPACE's door at the bottom of the room goes back.
+ * block x 2 * (tx - 15), z 2 * (ty - 18), and ROOM_LONGER more from tile row 16 on; the floor (tiles 8 to 21,
+ * 14 to 22) is at y 0, the wall is 7 blocks high at z -9 (as in the map: 6 of wall over the counter) with the
+ * counter of drawers along it, and the big yellow cat looks over it. The rainbow stairs go up in front of the wall to
+ * the door on its top: walkable, they take 7 blocks of floor where OMORI's take 4, so the room is that much longer
+ * after them (everything keeps its distance from them). WHITE SPACE's door at the bottom of the room goes back.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class NeighborsRoom {
@@ -41,16 +42,16 @@ public final class NeighborsRoom {
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "neighbors_room"));
 
     /** Where OMORI comes in (tile 15, 22), facing up the room. */
-    public static final Vec3 ARRIVAL = new Vec3(1.0, 1, 9.0);
+    public static final Vec3 ARRIVAL = new Vec3(1.0, 1, 12.0);
     public static final float ARRIVAL_YAW = 180;
 
-    public static final int WEST = -14, EAST = 13, NORTH = -8, SOUTH = 9, WALL_Z = -9, WALL_HEIGHT = 7;
-    /** The stairs' columns (tiles 19 and 20), where they start (the front of tile row 15) and the counter's row. */
-    public static final int STAIRS_WEST = 8, STAIRS_EAST = 11, STAIRS_FRONT = -5, COUNTER_Z = -8;
-    /** The stairs' top step, and the niche's back wall where the door is. */
-    public static final int STAIRS_TOP = STAIRS_FRONT - (WALL_HEIGHT - 1), NICHE_BACK = STAIRS_TOP - 1;
+    public static final int WEST = -14, EAST = 13, NORTH = -8, SOUTH = 12, WALL_Z = -9, WALL_HEIGHT = 7;
+    /** How much longer than OMORI's the room is (from tile row 16 on), for the stairs. */
+    public static final int ROOM_LONGER = 3;
+    /** The stairs' columns (tiles 19 and 20), their bottom step, their top step (against the wall), the counter's row. */
+    public static final int STAIRS_WEST = 8, STAIRS_EAST = 11, STAIRS_FRONT = WALL_Z + WALL_HEIGHT, STAIRS_TOP = WALL_Z + 1, COUNTER_Z = -8;
     /** WHITE SPACE's door, in the floor's notch at the bottom (tile 15, 23). */
-    public static final int EXIT_Z = 10, EXIT_WEST = 0, EXIT_EAST = 1;
+    public static final int EXIT_Z = 13, EXIT_WEST = 0, EXIT_EAST = 1;
 
     /** A thing of the room, where it goes and which way it faces. */
     public record Placement(WhiteSpaceObject object, BlockPos pos, Direction facing) {
@@ -68,9 +69,9 @@ public final class NeighborsRoom {
             new Placement(WhiteSpaceObject.NR_CLOCK, new BlockPos(-4, 3, COUNTER_Z), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_LEAVES, new BlockPos(0, WALL_HEIGHT + 1, WALL_Z), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_CAT, new BlockPos(2, WALL_HEIGHT + 1, WALL_Z), Direction.SOUTH),
-            new Placement(WhiteSpaceObject.NR_TOP_DOOR, new BlockPos(9, WALL_HEIGHT + 1, NICHE_BACK), Direction.SOUTH),
-            // The stairs: SNAKE on them (tile row 14), their posts at the bottom and the top.
-            new Placement(WhiteSpaceObject.NR_SNAKE, new BlockPos(10, 4, STAIRS_FRONT - 2), Direction.SOUTH),
+            new Placement(WhiteSpaceObject.NR_TOP_DOOR, new BlockPos(9, WALL_HEIGHT + 1, WALL_Z), Direction.SOUTH),
+            // The stairs: SNAKE on them (tile row 14: their second step), their posts at the bottom and the top.
+            new Placement(WhiteSpaceObject.NR_SNAKE, new BlockPos(10, 3, STAIRS_FRONT - 1), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_POST, new BlockPos(STAIRS_WEST, 1, STAIRS_FRONT + 1), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_POST, new BlockPos(STAIRS_EAST, 1, STAIRS_FRONT + 1), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_POST, new BlockPos(STAIRS_WEST, WALL_HEIGHT + 1, STAIRS_TOP), Direction.SOUTH),
@@ -78,26 +79,26 @@ public final class NeighborsRoom {
             // On the floor.
             new Placement(WhiteSpaceObject.NR_FLOOR_DECOR, new BlockPos(WEST, 1, SOUTH), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_TREE, new BlockPos(-12, 1, -7), Direction.SOUTH),
-            new Placement(WhiteSpaceObject.NR_TABLE, new BlockPos(-12, 1, -2), Direction.SOUTH),
-            new Placement(WhiteSpaceObject.NR_BEAN, new BlockPos(-12, 2, -2), Direction.SOUTH),
+            new Placement(WhiteSpaceObject.NR_TABLE, new BlockPos(-12, 1, 1), Direction.SOUTH),
+            new Placement(WhiteSpaceObject.NR_BEAN, new BlockPos(-12, 2, 1), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_BASEBALL, new BlockPos(4, 1, -6), Direction.SOUTH),
-            new Placement(WhiteSpaceObject.NR_TV, new BlockPos(10, 1, 6), Direction.NORTH),
-            new Placement(WhiteSpaceObject.NR_TENTACLE, new BlockPos(-12, 1, 8), Direction.SOUTH),
-            new Placement(WhiteSpaceObject.NR_FLOWER, new BlockPos(12, 1, -4), Direction.SOUTH),
-            new Placement(WhiteSpaceObject.NR_FLOWER, new BlockPos(10, 1, 0), Direction.SOUTH),
-            new Placement(WhiteSpaceObject.NR_FLOWER, new BlockPos(-8, 1, 4), Direction.SOUTH),
+            new Placement(WhiteSpaceObject.NR_TV, new BlockPos(10, 1, 9), Direction.NORTH),
+            new Placement(WhiteSpaceObject.NR_TENTACLE, new BlockPos(-12, 1, 11), Direction.SOUTH),
+            new Placement(WhiteSpaceObject.NR_FLOWER, new BlockPos(12, 1, -1), Direction.SOUTH),
+            new Placement(WhiteSpaceObject.NR_FLOWER, new BlockPos(10, 1, 3), Direction.SOUTH),
+            new Placement(WhiteSpaceObject.NR_FLOWER, new BlockPos(-8, 1, 7), Direction.SOUTH),
             new Placement(WhiteSpaceObject.NR_EXIT_DOOR, new BlockPos(EXIT_WEST, 1, EXIT_Z), Direction.NORTH));
 
     /** The table: 6 x 4 blocks (tiles 9 to 11, 17 and 18) from its corner. */
-    public static final BlockPos TABLE = new BlockPos(-12, 1, -2);
+    public static final BlockPos TABLE = new BlockPos(-12, 1, 1);
     public static final int TABLE_W = 6, TABLE_D = 4;
     /** The cubby with the EYE (tile 11). */
     public static final BlockPos CUBBY = new BlockPos(-8, 1, COUNTER_Z);
     /** The CAT HOLE's window (tile 19, 18): its top-left floor block. */
-    public static final BlockPos CAT_HOLE = new BlockPos(8, 0, 0);
+    public static final BlockPos CAT_HOLE = new BlockPos(8, 0, 3);
 
     /** Where the room's blocks may be (anything of the room elsewhere in it is from an older room, and goes). */
-    private static final BlockPos BOUNDS_MIN = new BlockPos(WEST - 2, 0, NICHE_BACK - 1), BOUNDS_MAX = new BlockPos(EAST + 2, 14, EXIT_Z + 2);
+    private static final BlockPos BOUNDS_MIN = new BlockPos(WEST - 2, 0, WALL_Z - 4), BOUNDS_MAX = new BlockPos(EAST + 2, 14, EXIT_Z + 2);
 
     private NeighborsRoom() {
     }
@@ -130,12 +131,12 @@ public final class NeighborsRoom {
             for (int z = NORTH; z <= SOUTH; z++) {
                 blocks.put(new BlockPos(x, 0, z), NeighborsBlocks.FLOOR.get().defaultBlockState());
             }
+            for (int y = 1; y <= WALL_HEIGHT; y++) {
+                blocks.put(new BlockPos(x, y, WALL_Z), NeighborsBlocks.WALL.get().defaultBlockState());
+            }
             if (stairs(x)) {
                 stairsColumn(blocks, x);
             } else {
-                for (int y = 1; y <= WALL_HEIGHT; y++) {
-                    blocks.put(new BlockPos(x, y, WALL_Z), NeighborsBlocks.WALL.get().defaultBlockState());
-                }
                 blocks.put(new BlockPos(x, 1, COUNTER_Z), counter(x));
                 // Nobody walks along the top of the wall.
                 for (int y = WALL_HEIGHT + 1; y <= WALL_HEIGHT + 3; y++) {
@@ -149,24 +150,11 @@ public final class NeighborsRoom {
                 }
             }
         }
-        // The niche the stairs go up into: its sides and its back, with the door on top.
-        for (int z = NICHE_BACK; z < WALL_Z; z++) {
-            for (int y = 1; y <= WALL_HEIGHT; y++) {
-                blocks.put(new BlockPos(STAIRS_WEST - 1, y, z), NeighborsBlocks.WALL.get().defaultBlockState());
-                blocks.put(new BlockPos(STAIRS_EAST + 1, y, z), NeighborsBlocks.WALL.get().defaultBlockState());
-            }
-            for (int y = WALL_HEIGHT + 1; y <= WALL_HEIGHT + 3; y++) {
-                blocks.put(new BlockPos(STAIRS_WEST - 1, y, z), barrier);
-                blocks.put(new BlockPos(STAIRS_EAST + 1, y, z), barrier);
-            }
-        }
+        // The door at the stairs' top, on the wall (its own block is a thing).
         for (int x = STAIRS_WEST; x <= STAIRS_EAST; x++) {
-            for (int y = 1; y <= WALL_HEIGHT; y++) {
-                blocks.put(new BlockPos(x, y, NICHE_BACK), NeighborsBlocks.WALL.get().defaultBlockState());
-            }
             for (int y = WALL_HEIGHT + 1; y <= WALL_HEIGHT + 3; y++) {
                 if (x != 9 || y != WALL_HEIGHT + 1) {
-                    blocks.put(new BlockPos(x, y, NICHE_BACK), NeighborsBlocks.DOOR_PART.get().defaultBlockState());
+                    blocks.put(new BlockPos(x, y, WALL_Z), NeighborsBlocks.DOOR_PART.get().defaultBlockState());
                 }
             }
         }

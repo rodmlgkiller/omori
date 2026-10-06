@@ -1573,7 +1573,7 @@ public final class OmoriTestMod {
                     && room.getBlockState(new BlockPos(-10, 1, NeighborsRoom.COUNTER_Z)).is(NeighborsBlocks.DRAWER.get())
                     && room.getBlockState(NeighborsRoom.CUBBY).is(NeighborsBlocks.CUBBY.get())
                     && room.getBlockState(new BlockPos(9, 7, NeighborsRoom.STAIRS_TOP)).is(NeighborsBlocks.STEP.get())
-                    && room.getBlockState(new BlockPos(9, 8, NeighborsRoom.NICHE_BACK)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOP_DOOR))
+                    && room.getBlockState(new BlockPos(9, 8, NeighborsRoom.WALL_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOP_DOOR))
                     && room.getBlockState(new BlockPos(2, 8, NeighborsRoom.WALL_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_CAT))
                     && room.getBlockState(new BlockPos(-2, 2, NeighborsRoom.COUNTER_Z)).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TOASTER));
         });
@@ -1639,15 +1639,15 @@ public final class OmoriTestMod {
         // The CAT HOLE is a window in the floor.
         serverCheck(1, "the CAT HOLE: a window in the floor", player -> player.level().getBlockState(NeighborsRoom.CAT_HOLE)
                 .is(NeighborsBlocks.WINDOW.get()));
-        commands(1, "tp @s 9.0 1 3.5 180 60");
+        commands(1, "tp @s 9.0 1 6.5 180 60");
         step(3, () -> screenshot("omoritest_neighbors_cat_hole.png"));
         // The stairs, SNAKE on them, their posts; the TENTACLE.
-        commands(1, "tp @s 4.5 1 1.5 -150 -5");
+        commands(1, "tp @s 4.5 1 4.5 -150 -5");
         step(3, () -> screenshot("omoritest_neighbors_stairs.png"));
-        commands(1, "tp @s -9.5 2 5.5 25 25");
+        commands(1, "tp @s -9.5 2 8.5 25 25");
         step(3, () -> screenshot("omoritest_neighbors_tentacle.png"));
         // WHITE SPACE's door at the bottom: the keyhole (SOMETHING, then locked), and back to WHITE SPACE.
-        commands(1, "tp @s 1.0 1 8.0 0 0");
+        commands(1, "tp @s 1.0 1 11.0 0 0");
         step(3, () -> screenshot("omoritest_neighbors_exit_door.png"));
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
         step(6, () -> check("WHITE SPACE's door: back, the keyhole, nothing", scene() != null && scene().choices().size() == 3));

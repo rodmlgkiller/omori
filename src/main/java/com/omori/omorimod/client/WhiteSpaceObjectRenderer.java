@@ -236,13 +236,21 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     private static void drawFloorDecor(VertexConsumer consumer, PoseStack pose, WhiteSpaceObjectBlockEntity entity,
                                        WhiteSpaceObject.Sheet sheet) {
         BlockPos pos = entity.getBlockPos();
-        float x0 = NeighborsRoom.WEST - pos.getX(), z0 = NeighborsRoom.NORTH - pos.getZ(), y = 0.003F;
+        float x0 = NeighborsRoom.WEST - pos.getX(), z0 = NeighborsRoom.NORTH - pos.getZ();
         float x1 = x0 + sheet.frameWidth / sheet.pixelsPerBlock, z1 = z0 + sheet.frameHeight / sheet.pixelsPerBlock;
+        // Tile rows 14 and 15 (by the wall) where they are; the rest as much further as the room is longer.
+        float split = 4, v = split * sheet.pixelsPerBlock / sheet.frameHeight, longer = NeighborsRoom.ROOM_LONGER;
+        floorQuad(consumer, pose, x0, z0, x1, z0 + split, 0, v);
+        floorQuad(consumer, pose, x0, z0 + split + longer, x1, z1 + longer, v, 1);
+    }
+
+    private static void floorQuad(VertexConsumer consumer, PoseStack pose, float x0, float z0, float x1, float z1, float v0, float v1) {
         Matrix4f m = pose.last().pose();
-        vertex(consumer, pose, m, x0, y, z0, 0, 0);
-        vertex(consumer, pose, m, x0, y, z1, 0, 1);
-        vertex(consumer, pose, m, x1, y, z1, 1, 1);
-        vertex(consumer, pose, m, x1, y, z0, 1, 0);
+        float y = 0.003F;
+        vertex(consumer, pose, m, x0, y, z0, 0, v0);
+        vertex(consumer, pose, m, x0, y, z1, 0, v1);
+        vertex(consumer, pose, m, x1, y, z1, 1, v1);
+        vertex(consumer, pose, m, x1, y, z0, 1, v0);
     }
 
     /** The stairs' posts: white, with a lamp on top; on the stairs' outer edges. */
@@ -259,59 +267,25 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     }
 
     /**
-     * The TENTACLE: its puddle flat on the floor (its drawing without the tentacle), and the tentacle a real one out
-     * of it, thinner as it goes up, swaying, its tip curling (textures/neighbors/tentacle_skin.png, from its drawing).
+     * The TENTACLE (map 88, event 20): its puddle flat on the floor and the TENTACLE standing on it, a cut-out with
+     * some thickness like MEWO, both stepping through their drawings (the puddle's row, the TENTACLE's just under it).
      */
-    private static final ResourceLocation TENTACLE_SKIN = OmoriSprites.rl("textures/neighbors/tentacle_skin.png");
-    private static final int TENTACLE_SEGMENTS = 12;
-    private static final float TENTACLE_HEIGHT = 1.7F, TENTACLE_BASE = 0.24F, TENTACLE_TIP = 0.09F;
-
     private static void drawTentacle(MultiBufferSource buffers, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
                                      int[] frame) {
-        // The puddle.
         pose.pushPose();
         float pixel = 1 / sheet.pixelsPerBlock;
-        pose.translate(0, 0.002, 0);
         pose.scale(pixel, pixel, pixel);
         int w = sheet.frameWidth, h = sheet.frameHeight;
+        float tw = sheet.width, th = sheet.height, y = 0.002F * sheet.pixelsPerBlock;
         Matrix4f m = pose.last().pose();
-        float tw = sheet.width, th = sheet.height;
-        VertexConsumer puddle = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
-        vertex(puddle, pose, m, -w / 2F, 0, -h / 2F, frame[0] / tw, frame[1] / th);
-        vertex(puddle, pose, m, -w / 2F, 0, h / 2F, frame[0] / tw, (frame[1] + h) / th);
-        vertex(puddle, pose, m, w / 2F, 0, h / 2F, (frame[0] + w) / tw, (frame[1] + h) / th);
-        vertex(puddle, pose, m, w / 2F, 0, -h / 2F, (frame[0] + w) / tw, frame[1] / th);
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+        vertex(consumer, pose, m, -w / 2F, y, -h / 2F, frame[0] / tw, frame[1] / th);
+        vertex(consumer, pose, m, -w / 2F, y, h / 2F, frame[0] / tw, (frame[1] + h) / th);
+        vertex(consumer, pose, m, w / 2F, y, h / 2F, (frame[0] + w) / tw, (frame[1] + h) / th);
+        vertex(consumer, pose, m, w / 2F, y, -h / 2F, (frame[0] + w) / tw, frame[1] / th);
+        pose.translate(-w / 2F, 0, 0);
+        drawCutOut(consumer, pose, texture, sheet, frame[0], frame[1] + h, w, h);
         pose.popPose();
-        // The tentacle: segments up a curve that sways, curling over at the top.
-        VertexConsumer skin = buffers.getBuffer(RenderType.entityCutoutNoCull(TENTACLE_SKIN));
-        float time = Util.getMillis() / 1000F;
-        float step = TENTACLE_HEIGHT / TENTACLE_SEGMENTS;
-        for (int i = 0; i < TENTACLE_SEGMENTS; i++) {
-            float t = i / (float) TENTACLE_SEGMENTS;
-            float r = Mth.lerp(t, TENTACLE_BASE, TENTACLE_TIP) / 2;
-            float sway = Mth.sin(time * 1.6F + t * 2.5F) * 0.22F * t * t;
-            float curl = t > 0.7F ? (t - 0.7F) * (t - 0.7F) * 1.5F : 0;
-            float x = sway + curl, z = Mth.cos(time * 1.1F + t * 2) * 0.08F * t;
-            float y = i * step;
-            texturedBox(skin, pose, x - r, y, z - r, x + r, y + step * 1.4F, z + r);
-        }
-    }
-
-    /** A box with the whole texture on each face (but the bottom). */
-    private static void texturedBox(VertexConsumer consumer, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1) {
-        Matrix4f m = pose.last().pose();
-        float[][] faces = {
-                {x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0},
-                {x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1},
-                {x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0},
-                {x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0},
-                {x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1}};
-        float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
-        for (float[] f : faces) {
-            for (int v = 0; v < 4; v++) {
-                vertex(consumer, pose, m, f[v * 3], f[v * 3 + 1], f[v * 3 + 2], uv[v][0], uv[v][1]);
-            }
-        }
     }
 
     /** A box of one colour (all six faces). */

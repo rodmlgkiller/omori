@@ -343,3 +343,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   after that SE_locked_door and "The door is locked." (attachment omori:keyhole_seen; /whitespace reset forgets it).
 - Old rooms are rebuilt: anything of the room's not where it belongs now is cleared (drawers keep their contents
   while they stay the same kind).
+- (user, later) No niche: the stairs go up in front of the wall (the leaves over it stay whole), taking 7 blocks
+  of floor where OMORI's take 4 (tile rows 14 and 15); the room is 3 blocks longer from tile row 16 on (user's
+  choice), and everything there moved with it, so it keeps its distance from the stairs as in OMORI.
+- (user, later) The TENTACLE isn't a 3D model: its puddle (3 drawings) flat on the floor and the TENTACLE (its
+  drawings without the puddle) standing on it with some thickness, like MEWO, both animated.
+- Fix: the stairs' white sides go a pixel above the block, and those faces showed the missing texture.

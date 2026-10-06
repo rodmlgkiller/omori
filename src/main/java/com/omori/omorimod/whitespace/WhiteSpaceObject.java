@@ -49,8 +49,11 @@ public enum WhiteSpaceObject {
     NR_BLENDER("nr_blender", Sheet.NR_OBJECTS, Pose.STANDING, row(3, 1), false, 0, 0, 0, 0, 4, 0, 6, 12, 14, 10, true),
     /** Character 4: the toaster; making TOAST plays its drawings (see the renderer) and leaves the TOAST in it. */
     NR_TOASTER("nr_toaster", Sheet.NR_OBJECTS, Pose.STANDING, row(4, 1), false, 0, 0, 0, 0, 2, 0, 5, 14, 9, 11, true),
-    /** Character 6: the TENTACLE, here a real one (see the renderer) out of its puddle (the puddle's drawing, 2 x 2 blocks). */
-    NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, cell(8, 0), false, 0, 0.5F, 0, 0.5F, 4, 0, 4, 12, 16, 12, true),
+    /**
+     * Character 6: the TENTACLE: its puddle flat on the floor (2 x 2 blocks), the TENTACLE standing on it (with some
+     * thickness, as MEWO), both stepping through their drawings.
+     */
+    NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, row(8, 3), true, 300, 0.5F, 0, 0.5F, 4, 0, 4, 12, 16, 12, true),
     NR_HEAD("nr_head", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 0), false, 0, 0, 0, 0, 0, 0, 6, 16, 10, 10, true),
     NR_PRESENT("nr_present", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 1), false, 0, 0, 0, 0, 4, 0, 6, 12, 10, 10, true),
     NR_BASEBALL("nr_baseball", Sheet.NR_OBJECTS, Pose.LYING, cell(6, 2), false, 0, 0, 0, 0, 1, 0, 1, 15, 1, 15, false),
@@ -112,12 +115,12 @@ public enum WhiteSpaceObject {
         /** The TISSUE BOX's faces and its tissue (1 px thick), 32 px a block. */
         TISSUE_BOX("textures/whitespace/tissue_box.png", 32, 32, 32, 32, 32, 1),
         /** NEIGHBOR'S ROOM's small things, 32 px a block like WHITE SPACE's. */
-        NR_OBJECTS("textures/neighbors/objects.png", 320, 288, 32, 32, 32, 2),
+        NR_OBJECTS("textures/neighbors/objects.png", 320, 320, 32, 32, 32, 2),
         /**
          * The same pictures twice as big: the room is laid out 2 blocks a tile, and its walls' things keep its
          * proportions (16 px a block).
          */
-        NR_DECOR("textures/neighbors/objects.png", 320, 288, 32, 32, 16, 1),
+        NR_DECOR("textures/neighbors/objects.png", 320, 320, 32, 32, 16, 2),
         NR_TREE("textures/neighbors/tree.png", 128, 128, 128, 128, 16, 2),
         NR_LEAVES("textures/neighbors/leaves.png", 480, 96, 480, 96, 16, 1),
         NR_TOP_DOOR("textures/neighbors/top_door.png", 48, 44, 48, 44, 16, 2),
