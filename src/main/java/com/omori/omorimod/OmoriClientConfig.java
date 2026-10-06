@@ -10,6 +10,7 @@ public final class OmoriClientConfig {
     public static final ModConfigSpec.IntValue PORTRAIT_PIXEL_SCALE;
     public static final ModConfigSpec.IntValue BAR_GUI_SCALE;
     public static final ModConfigSpec.BooleanValue USE_OMORI_FONT;
+    public static final ModConfigSpec.IntValue MESSAGE_BOX_SIZE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -26,6 +27,11 @@ public final class OmoriClientConfig {
                 .comment("The heart and juice bars are drawn as big (next to the hotbar) as they look at this GUI scale.",
                         "0 = follow your real GUI scale (always pixel-perfect, but smaller at some scales).")
                 .defineInRange("guiScale", 3, 0, 6);
+        builder.pop();
+        builder.push("messageBox");
+        MESSAGE_BOX_SIZE = builder
+                .comment("Size of OMORI's message box (the pop-up lines), in % of its normal size (as big as the OMORI menu).")
+                .defineInRange("size", 100, 50, 200);
         builder.pop();
         USE_OMORI_FONT = builder
                 .comment("While you have the omori class: draw all text with the OMORI font, in bold and without shadows.")

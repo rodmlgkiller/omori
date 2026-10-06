@@ -370,11 +370,18 @@ public final class OmoriTestMod {
         step(1, () -> press(GLFW.GLFW_KEY_X));
         step(1, () -> press(GLFW.GLFW_KEY_X));
         step(3, () -> check("X closes the menu from the tabs", mc.screen == null));
-        // TULIP HAIRSTICK: 150% more EXP.
+        // MESSAGE BOX SIZE (OPTIONS): the pop-up box at 150%.
+        step(1, () -> {
+            OmoriClientConfig.MESSAGE_BOX_SIZE.set(150);
+            OmoriMessageBox.show(Component.literal("MESSAGE BOX SIZE: 150%"));
+        });
+        step(40, () -> screenshot("omoritest_message_box_150.png"));
+        step(1, () -> OmoriClientConfig.MESSAGE_BOX_SIZE.set(100));
+        // TULIP HAIRSTICK: 50% more EXP (x 1.5, as in OMORI).
         commands(1, "charm @s equip tulip_hairstick");
         step(5, () -> recordedExp = OmoriExp.getTotal(mc.player));
         commands(1, "xp add @s 10 points");
-        step(5, () -> check("TULIP HAIRSTICK: 10 XP -> 25 OMORI EXP", OmoriExp.getTotal(mc.player) - recordedExp == 25));
+        step(5, () -> check("TULIP HAIRSTICK: 10 XP -> 15 OMORI EXP", OmoriExp.getTotal(mc.player) - recordedExp == 15));
         commands(5, "charm @s equip none", "charm @s take all");
         serverCheck(5, "no charm: back to HEART 81", player -> player.getMaxHealth() == 81
                 && CharmUtil.get(player).equals(com.omori.omorimod.charm.CharmData.EMPTY));

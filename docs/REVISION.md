@@ -223,3 +223,6 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   portrait for them; other players already saw it over them). Its damage numbers stay on the portrait only.
 - (user) In WHITE SPACE, F3 shows "?" instead of the position (XYZ, Block, Chunk) and of the targeted block /
   fluid's coordinates, for everyone there (creative too).
+- (user) MESSAGE BOX SIZE in the OMORI menu's OPTIONS (config messageBox.size): 50% to 200% of its normal size
+  (the OMORI menu's), in steps of 25%; never wider than the screen. (Test fix: TULIP HAIRSTICK's check expected
+  x2.5 EXP; the charm gives x1.5, as in OMORI, since the CHARM effects commit.)

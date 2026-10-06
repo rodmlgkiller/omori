@@ -1,5 +1,6 @@
 package com.omori.omorimod.client;
 
+import com.omori.omorimod.OmoriClientConfig;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.OmoriMessagePayload;
 import net.minecraft.Util;
@@ -147,7 +148,10 @@ public final class OmoriMessageBox {
         double fit = Math.min(width * guiScale / 640, height * guiScale / 480);
         // As big as the OMORI menu: whole screen pixels per OMORI pixel when it fits.
         double pixels = fit >= 1 ? Math.floor(fit) : fit;
-        float scale = (float) (pixels / guiScale);
+        // Then as big as the player chose (OMORI menu, OPTIONS).
+        float scale = (float) (pixels / guiScale) * OmoriClientConfig.MESSAGE_BOX_SIZE.get() / 100F;
+        // Never wider than the screen, nor taller than what is left above the hotbar.
+        scale = Math.min(scale, Math.min(width * 0.96F / BOX_W, (height - BOTTOM_MARGIN) * 0.6F / BOX_H));
         float boxX = (width - BOX_W * scale) / 2, boxY = height - BOTTOM_MARGIN - BOX_H * scale;
         float open = openness(now);
 

@@ -87,7 +87,7 @@ public class OmoriMenuScreen extends Screen {
     private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS }
 
     private enum Option {
-        SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE;
+        SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE;
 
         String valueText() {
             return switch (this) {
@@ -96,6 +96,7 @@ public class OmoriMenuScreen extends Screen {
                 case BAR_SIZE -> OmoriClientConfig.BAR_GUI_SCALE.get() == 0
                         ? Component.translatable(KEY + "option.auto").getString() : "x" + OmoriClientConfig.BAR_GUI_SCALE.get();
                 case PORTRAIT_SIZE -> "x" + OmoriClientConfig.PORTRAIT_PIXEL_SCALE.get();
+                case MESSAGE_SIZE -> OmoriClientConfig.MESSAGE_BOX_SIZE.get() + "%";
             };
         }
 
@@ -105,6 +106,7 @@ public class OmoriMenuScreen extends Screen {
                 case OMORI_FONT -> OmoriClientConfig.USE_OMORI_FONT.set(!OmoriClientConfig.USE_OMORI_FONT.get());
                 case BAR_SIZE -> cycle(OmoriClientConfig.BAR_GUI_SCALE, 0, 6, direction);
                 case PORTRAIT_SIZE -> cycle(OmoriClientConfig.PORTRAIT_PIXEL_SCALE, 1, 8, direction);
+                case MESSAGE_SIZE -> cycle(OmoriClientConfig.MESSAGE_BOX_SIZE, 50, 200, direction * 25);
             }
             OmoriClientConfig.SPEC.save();
         }
