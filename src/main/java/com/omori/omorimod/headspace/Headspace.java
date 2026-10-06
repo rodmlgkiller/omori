@@ -1,0 +1,338 @@
+package com.omori.omorimod.headspace;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.neighbors.NeighborsRoom;
+import com.omori.omorimod.whitespace.Scene;
+import com.omori.omorimod.whitespace.WhiteSpaceStory;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The Vast Forest around the stump (OmoriSource maps 89 STUMP, 90 NORTH COAST, 92 FOREST PLAYGROUND, 117 the way to
+ * OTHERWORLD, 152 to 163 PYREFLY FOREST and the LOST FOREST, 349 to 354), without anyone in them: their own
+ * dimension (data/omori/dimension/vast_forest), each map 2 blocks a tile, side by side 512 blocks apart (map slot s
+ * at x 512 s; tile (tx, ty) is block x 512 s + 2 tx, z 2 ty; the floor's top at y 1). Their art is drawn by
+ * HeadspaceAnchorRenderer; here are the invisible blocks that hold and stop players, and the ways between maps
+ * (OMORI's teleport events). NEIGHBOR'S ROOM's door up the stairs comes out at the stump, and the stump goes back.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class Headspace {
+
+    public static final ResourceKey<Level> LEVEL =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "vast_forest"));
+
+    public static final int[] MAPS = {89, 90, 92, 117, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163,
+            349, 350, 351, 352, 353, 354};
+    public static final int SLOT = 512, CHUNK = 16;
+    /** The forest's (and walls') height in blocks. */
+    public static final int WALL_HEIGHT = 3;
+    public static final int STUMP = 89, NEIGHBORS_ROOM = 88, PLAYGROUND = 92;
+    /** Out of NEIGHBOR'S ROOM: in front of the stump (tile 10, 15), facing down. */
+    public static final int ARRIVAL_X = 10, ARRIVAL_Y = 15;
+    /** FOREST PLAYGROUND's mirror (event 8) and where it is looked into from (event 51). */
+    public static final int MIRROR_X = 20, MIRROR_Y = 28;
+
+    private static final Map<Integer, HsMap> LOADED = new ConcurrentHashMap<>();
+    private static final Set<Integer> BUILT = new HashSet<>();
+    /** Players who came in on a way out: it won't take them until they have stepped off it. */
+    private static final Set<UUID> ON_ARRIVAL = new HashSet<>();
+    private static final Map<UUID, Long> SAID_AFRAID = new HashMap<>();
+
+    private Headspace() {
+    }
+
+    public static boolean isIn(Level level) {
+        return level.dimension() == LEVEL;
+    }
+
+    public static boolean known(int id) {
+        return slot(id) >= 0;
+    }
+
+    public static int slot(int id) {
+        for (int i = 0; i < MAPS.length; i++) {
+            if (MAPS[i] == id) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public static int originX(int id) {
+        return slot(id) * SLOT;
+    }
+
+    /** The map at block x, or -1. */
+    public static int mapAt(double x) {
+        int slot = Mth.floor(x / SLOT);
+        return slot >= 0 && slot < MAPS.length ? MAPS[slot] : -1;
+    }
+
+    public static HsMap map(int id) {
+        return LOADED.computeIfAbsent(id, HsMap::load);
+    }
+
+    /** Tile coordinates (fractional) of block position x, z on map id. */
+    public static float tileX(int id, double x) {
+        return (float) ((x - originX(id)) / 2);
+    }
+
+    public static float tileY(double z) {
+        return (float) (z / 2);
+    }
+
+    /** OMORI's directions (2 down, 4 left, 6 right, 8 up) as yaw, and back. */
+    public static float yaw(int dir) {
+        return switch (dir) {
+            case 4 -> 90;
+            case 6 -> -90;
+            case 8 -> 180;
+            default -> 0;
+        };
+    }
+
+    public static int facing(float yaw) {
+        int quarter = Math.floorMod(Math.round(yaw / 90), 4);
+        return switch (quarter) {
+            case 1 -> 4;
+            case 2 -> 8;
+            case 3 -> 6;
+            default -> 2;
+        };
+    }
+
+    // ---------------------------------------------------------------- building
+
+    /** Lays out a map's blocks where anything is missing or different (once a server run). */
+    public static void ensure(ServerLevel level, int id) {
+        if (!BUILT.add(id)) {
+            return;
+        }
+        HsMap map = map(id);
+        int ox = originX(id);
+        Map<BlockPos, BlockState> blocks = new HashMap<>();
+        BlockState floor = HeadspaceBlocks.FLOOR.get().defaultBlockState(), wall = HeadspaceBlocks.WALL.get().defaultBlockState();
+        for (int ty = -1; ty <= map.height; ty++) {
+            for (int tx = -1; tx <= map.width; tx++) {
+                boolean inside = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height;
+                boolean solid = !inside || map.solid(tx, ty) || blockedWay(map, tx, ty);
+                for (int dx = 0; dx < 2; dx++) {
+                    for (int dz = 0; dz < 2; dz++) {
+                        int x = ox + 2 * tx + dx, z = 2 * ty + dz;
+                        if (inside) {
+                            blocks.put(new BlockPos(x, 0, z), floor);
+                        }
+                        if (solid) {
+                            for (int y = 1; y <= WALL_HEIGHT; y++) {
+                                blocks.put(new BlockPos(x, y, z), wall);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Where each part of the map is drawn from.
+        for (int cy = 0; cy < map.height; cy += CHUNK) {
+            for (int cx = 0; cx < map.width; cx += CHUNK) {
+                blocks.put(new BlockPos(ox + 2 * cx, 0, 2 * cy), HeadspaceBlocks.ANCHOR.get().defaultBlockState());
+            }
+        }
+        // The sides that can't be crossed.
+        for (int[] edge : map.edges) {
+            int tx = edge[0], ty = edge[1], mask = edge[2];
+            if (map.solid(tx, ty)) {
+                continue;
+            }
+            for (int dx = 0; dx < 2; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    int sides = mask & ((dz == 0 ? 1 : 4) | (dx == 0 ? 8 : 2));
+                    if (sides != 0) {
+                        blocks.put(new BlockPos(ox + 2 * tx + dx, 1, 2 * ty + dz), HeadspaceBlocks.EDGE.get().withSides(sides));
+                    }
+                }
+            }
+        }
+        if (id == PLAYGROUND) {
+            for (int dx = 0; dx < 2; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    for (int y = 1; y <= 2; y++) {
+                        blocks.put(new BlockPos(ox + 2 * MIRROR_X + dx, y, 2 * MIRROR_Y + dz), HeadspaceBlocks.MIRROR.get().defaultBlockState());
+                    }
+                }
+            }
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = ox - 2; x < ox + 2 * map.width + 2; x++) {
+            for (int z = -2; z < 2 * map.height + 2; z++) {
+                for (int y = 0; y <= WALL_HEIGHT; y++) {
+                    pos.set(x, y, z);
+                    BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+                    if (!level.getBlockState(pos).equals(wanted)) {
+                        level.setBlock(pos.immutable(), wanted, Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A way out to somewhere not here (further than the fears let anyone go): closed. */
+    private static boolean blockedWay(HsMap map, int tx, int ty) {
+        for (HsMap.Transfer t : map.transfers) {
+            if (t.contains(tx, ty) && !known(t.map()) && t.map() != NEIGHBORS_ROOM) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- going places
+
+    /** Up NEIGHBOR'S ROOM's stairs and through its door: out in front of the stump. */
+    public static void enterFromNeighbors(ServerPlayer player) {
+        go(player, STUMP, ARRIVAL_X, ARRIVAL_Y, 2);
+    }
+
+    public static void go(ServerPlayer player, int id, int tx, int ty, int dir) {
+        ServerLevel level = player.server.getLevel(LEVEL);
+        if (level == null || !known(id)) {
+            return;
+        }
+        ensure(level, id);
+        ON_ARRIVAL.add(player.getUUID());
+        player.resetFallDistance();
+        // Direction 0: as the player was facing.
+        player.teleportTo(level, originX(id) + 2 * tx + 1, 1, 2 * ty + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isIn(player.level())) {
+            return;
+        }
+        int id = mapAt(player.getX());
+        if (id < 0 || player.getY() < -16 || player.getZ() < -8 || player.getZ() > 2 * map(id).height + 8) {
+            // Fallen off: back to the stump.
+            enterFromNeighbors(player);
+            return;
+        }
+        // However the player got there (/tp too), the map is there.
+        ensure(player.serverLevel(), id);
+        HsMap map = map(id);
+        float x = tileX(id, player.getX()), y = tileY(player.getZ());
+        int facing = facing(player.getYRot());
+        HsMap.Transfer way = null;
+        // Only walking on the ground (not flying over, not spectating).
+        boolean walking = !player.isSpectator() && player.getY() < 3;
+        for (HsMap.Transfer t : walking ? map.transfers : java.util.List.<HsMap.Transfer>of()) {
+            boolean on = t.contains(Mth.floor(x), Mth.floor(y));
+            if (t.face() != 0) {
+                // Walking into it (the stump's hole is solid): just in front of it, facing it.
+                float ax = x + (facing == 4 ? -0.6F : facing == 6 ? 0.6F : 0), ay = y + (facing == 8 ? -0.6F : facing == 2 ? 0.6F : 0);
+                on = facing == t.face() && t.contains(Mth.floor(ax), Mth.floor(ay));
+            }
+            if (on && (known(t.map()) || t.map() == NEIGHBORS_ROOM)) {
+                way = t;
+            }
+        }
+        if (way == null) {
+            ON_ARRIVAL.remove(player.getUUID());
+        } else if (!ON_ARRIVAL.contains(player.getUUID())) {
+            if (way.map() == NEIGHBORS_ROOM) {
+                NeighborsRoom.arriveFromForest(player);
+            } else {
+                go(player, way.map(), way.tx(), way.ty(), way.dir());
+            }
+            return;
+        }
+        afraid(player, id, x, y);
+    }
+
+    /** At a fear's fullest, OMORI's line about it (the push back is the client's, see HeadspaceClient). */
+    private static void afraid(ServerPlayer player, int id, float x, float y) {
+        HsFear fear = HsFear.in(id, x, y);
+        if (fear == null || !fear.pushes() || fear.at(x, y) < 1) {
+            return;
+        }
+        long now = player.level().getGameTime();
+        Long last = SAID_AFRAID.get(player.getUUID());
+        if (last == null || now - last > 200) {
+            SAID_AFRAID.put(player.getUUID(), now);
+            OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".afraid."
+                    + fear.kind().name().toLowerCase(java.util.Locale.ROOT)));
+        }
+    }
+
+    /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, it shows OMORI (event 51, CE 403). */
+    public static void useMirror(ServerPlayer player) {
+        int id = mapAt(player.getX());
+        float x = tileX(id, player.getX()), y = tileY(player.getZ());
+        if (id == PLAYGROUND && Mth.floor(x) == MIRROR_X && Mth.floor(y) == MIRROR_Y + 1 && facing(player.getYRot()) == 8) {
+            WhiteSpaceStory.play(player, Scene.MIRROR);
+        } else {
+            OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".mirror"));
+        }
+    }
+
+    @Nullable
+    public static HsFear fearOf(ServerPlayer player) {
+        int id = mapAt(player.getX());
+        return id < 0 ? null : HsFear.in(id, tileX(id, player.getX()), tileY(player.getZ()));
+    }
+
+    @SubscribeEvent
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
+            int id = mapAt(player.getX());
+            if (id >= 0) {
+                ensure(player.serverLevel(), id);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isIn(player.level())) {
+            int id = mapAt(player.getX());
+            if (id >= 0) {
+                ensure(player.serverLevel(), id);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        ON_ARRIVAL.remove(event.getEntity().getUUID());
+        SAID_AFRAID.remove(event.getEntity().getUUID());
+    }
+
+    /** A new server run (another world) builds again on the next visit. */
+    @SubscribeEvent
+    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        BUILT.clear();
+        ON_ARRIVAL.clear();
+        SAID_AFRAID.clear();
+    }
+}

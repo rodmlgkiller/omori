@@ -1,0 +1,91 @@
+package com.omori.omorimod.headspace;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * One of OMORI's maps as made by the generator (scratchpad gen/Hs.java) from OmoriSource's Tiled map and events:
+ * assets/omori/headspace/<id>.json, with its pictures in assets/omori/textures/headspace/<id>_*.png.
+ * <p>
+ * Cells: '.' walkable, ',' walkable under the trees' tops, '#' forest (raised), '~' water (solid, flat), 'o' solid
+ * (a thing standing there, or nothing shown).
+ */
+public final class HsMap {
+
+    /** A way to another map (an event of OMORI's: tiles x0..x1, y0..y1), to tile (tx, ty) facing dir (2, 4, 6, 8). */
+    public record Transfer(int x0, int y0, int x1, int y1, int map, int tx, int ty, int dir, int face, String name) {
+        public boolean contains(int x, int y) {
+            return x >= x0 && x <= x1 && y >= y0 && y <= y1;
+        }
+    }
+
+    /** A thing standing up: its picture (u, v, w, h) in the map's things atlas, left and top in the map's pixels,
+     *  the z (pixels) of the plane it stands on. */
+    public record Thing(int u, int v, int w, int h, int left, int top, int planeZ) {
+    }
+
+    public final int id, width, height, atlasWidth, atlasHeight;
+    private final char[] cells;
+    /** x, y and the sides (1 up, 2 right, 4 down, 8 left) that can't be crossed. */
+    public final List<int[]> edges = new ArrayList<>();
+    public final List<Thing> things = new ArrayList<>();
+    public final List<Transfer> transfers = new ArrayList<>();
+
+    private HsMap(JsonObject json) {
+        id = json.get("id").getAsInt();
+        width = json.get("width").getAsInt();
+        height = json.get("height").getAsInt();
+        atlasWidth = json.get("atlasWidth").getAsInt();
+        atlasHeight = json.get("atlasHeight").getAsInt();
+        cells = new char[width * height];
+        JsonArray rows = json.getAsJsonArray("cells");
+        for (int y = 0; y < height; y++) {
+            rows.get(y).getAsString().getChars(0, width, cells, y * width);
+        }
+        for (JsonElement e : json.getAsJsonArray("edges")) {
+            JsonArray a = e.getAsJsonArray();
+            edges.add(new int[]{a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()});
+        }
+        for (JsonElement e : json.getAsJsonArray("things")) {
+            JsonArray a = e.getAsJsonArray();
+            things.add(new Thing(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(), a.get(3).getAsInt(),
+                    a.get(4).getAsInt(), a.get(5).getAsInt(), a.get(6).getAsInt()));
+        }
+        for (JsonElement e : json.getAsJsonArray("transfers")) {
+            JsonObject t = e.getAsJsonObject();
+            transfers.add(new Transfer(t.get("x0").getAsInt(), t.get("y0").getAsInt(), t.get("x1").getAsInt(), t.get("y1").getAsInt(),
+                    t.get("map").getAsInt(), t.get("tx").getAsInt(), t.get("ty").getAsInt(), t.get("dir").getAsInt(),
+                    t.get("face").getAsInt(), t.get("name").getAsString()));
+        }
+    }
+
+    static HsMap load(int id) {
+        String path = "/assets/omori/headspace/" + id + ".json";
+        try (InputStream in = HsMap.class.getResourceAsStream(path)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing " + path);
+            }
+            return new HsMap(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Can't read " + path, e);
+        }
+    }
+
+    /** Outside the map counts as forest. */
+    public char cell(int x, int y) {
+        return x < 0 || y < 0 || x >= width || y >= height ? '#' : cells[y * width + x];
+    }
+
+    public boolean solid(int x, int y) {
+        char c = cell(x, y);
+        return c == '#' || c == '~' || c == 'o';
+    }
+}

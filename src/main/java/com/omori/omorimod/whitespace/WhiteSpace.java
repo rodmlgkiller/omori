@@ -5,6 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.WhiteSpaceIntroPayload;
 import net.minecraft.core.BlockPos;
@@ -126,7 +127,7 @@ public final class WhiteSpace {
         if (level == null) {
             return;
         }
-        if (!isIn(player.level()) && !NeighborsRoom.isIn(player.level())) {
+        if (!isIn(player.level()) && !NeighborsRoom.isIn(player.level()) && !Headspace.isIn(player.level())) {
             player.setData(ModAttachments.WHITE_SPACE_RETURN, new ReturnPoint(player.level().dimension(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         }

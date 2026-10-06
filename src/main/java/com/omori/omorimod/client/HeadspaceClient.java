@@ -1,0 +1,180 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HeadspaceBlocks;
+import com.omori.omorimod.headspace.HsFear;
+import com.omori.omorimod.sound.ModSounds;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.Music;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.SelectMusicEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+
+import javax.annotation.Nullable;
+
+/**
+ * The Vast Forest on the client: its maps' renderer, its sky, each map's music (OMORI's: vf_stump, vf_playground,
+ * pyrefly_forest; none on NORTH COAST and past the LOST FOREST), the screen fading in from black on each map, and the
+ * fears: dark_overlay and the fear's picture closing in, its music, and at its fullest a push back the way the
+ * player came.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class HeadspaceClient {
+
+    private static final Music STUMP = new Music(ModSounds.VAST_FOREST_MUSIC, 0, 0, true);
+    private static final Music PLAYGROUND = new Music(ModSounds.PLAYGROUND_MUSIC, 0, 0, true);
+    private static final Music PYREFLY = new Music(ModSounds.PYREFLY_FOREST_MUSIC, 0, 0, true);
+    private static final Music DROWNING = new Music(ModSounds.FEAR_DROWNING_MUSIC, 0, 0, true);
+    private static final Music HEIGHTS = new Music(ModSounds.FEAR_HEIGHTS_MUSIC, 0, 0, true);
+    private static final Music SPIDERS = new Music(ModSounds.FEAR_SPIDERS_MUSIC, 0, 0, true);
+    private static final ResourceLocation LAYER_ID = OmoriSprites.rl("headspace_fear");
+    /** OMORI's dark_overlay at its fullest (235) and the picture from 150% to 65% of its 1024 px. */
+    private static final float OVERLAY_MAX = 235 / 255F, SCALE_FROM = 1.5F, SCALE_TO = 0.65F;
+    private static final int PICTURE_PX = 1024, TEXTURE_PX = 512;
+    /** Fade in over 60 frames (OMORI's map teleports). */
+    private static final long FADE_MS = 1000;
+
+    private static int lastMap = -1;
+    private static long fadeStart;
+    /** How afraid the player is now (eased), and of what. */
+    private static float fear;
+    @Nullable
+    private static HsFear.Kind fearKind;
+
+    private HeadspaceClient() {
+    }
+
+    public static boolean inForest() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && Headspace.isIn(mc.level);
+    }
+
+    @SubscribeEvent
+    public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
+        event.register(Headspace.LEVEL.location(), new HeadspaceEffects());
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(HeadspaceBlocks.ANCHOR_ENTITY.get(), context -> new HeadspaceAnchorRenderer());
+    }
+
+    @SubscribeEvent
+    public static void registerLayers(RegisterGuiLayersEvent event) {
+        event.registerBelow(VanillaGuiLayers.CHAT, LAYER_ID, HeadspaceClient::renderOnScreen);
+    }
+
+    @SubscribeEvent
+    public static void onSelectMusic(SelectMusicEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!inForest() || mc.player == null) {
+            return;
+        }
+        if (fearKind != null && fear > 0.05F) {
+            event.setMusic(switch (fearKind) {
+                case DROWNING -> DROWNING;
+                case HEIGHTS -> HEIGHTS;
+                case SPIDERS -> SPIDERS;
+            });
+            return;
+        }
+        int id = Headspace.mapAt(mc.player.getX());
+        event.setMusic(switch (id) {
+            case 89, 117, 152 -> STUMP;
+            case 92 -> PLAYGROUND;
+            case 90, 163 -> null;
+            default -> PYREFLY;
+        });
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || !inForest()) {
+            lastMap = -1;
+            fear = 0;
+            fearKind = null;
+            return;
+        }
+        int id = Headspace.mapAt(player.getX());
+        if (id != lastMap) {
+            lastMap = id;
+            fadeStart = System.currentTimeMillis();
+            fear = 0;
+            fearKind = null;
+        }
+        float x = Headspace.tileX(id, player.getX()), y = Headspace.tileY(player.getZ());
+        HsFear in = id < 0 ? null : HsFear.in(id, x, y);
+        float target = in == null ? 0 : in.at(x, y);
+        if (in != null) {
+            fearKind = in.kind();
+        }
+        fear += (target - fear) * (target > fear ? 0.15F : 0.08F);
+        if (fear < 0.01F && in == null) {
+            fear = 0;
+            fearKind = null;
+        }
+        // Too afraid to go on: pushed back down the way in (out of the fear).
+        if (in != null && in.pushes() && target >= 1) {
+            Vec3 motion = player.getDeltaMovement();
+            player.setDeltaMovement(motion.x * 0.5, motion.y, Math.max(motion.z, 0.45));
+            player.hurtMarked = true;
+        }
+    }
+
+    private static void renderOnScreen(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!inForest() || mc.options.hideGui && fear <= 0) {
+            return;
+        }
+        int width = graphics.guiWidth(), height = graphics.guiHeight();
+        if (fear > 0 && fearKind != null) {
+            graphics.fill(0, 0, width, height, Math.round(OVERLAY_MAX * fear * 255) << 24);
+            float unit = Math.max(width / 640F, height / 480F);
+            int size = Math.round(PICTURE_PX * Mth.lerp(fear, SCALE_FROM, SCALE_TO) * unit);
+            int centerX = width / 2, centerY = Math.round((fearKind == HsFear.Kind.DROWNING ? 150 : 180) * unit);
+            RenderSystem.enableBlend();
+            graphics.setColor(1, 1, 1, fear);
+            graphics.blit(OmoriSprites.rl(switch (fearKind) {
+                case DROWNING -> "textures/effect/fear_hair.png";
+                case HEIGHTS -> "textures/effect/fear_hands.png";
+                case SPIDERS -> "textures/effect/fear_spiders.png";
+            }), centerX - size / 2, centerY - size / 2, size, size, 0, 0, TEXTURE_PX, TEXTURE_PX, TEXTURE_PX, TEXTURE_PX);
+            graphics.setColor(1, 1, 1, 1);
+        }
+        long since = System.currentTimeMillis() - fadeStart;
+        if (since < FADE_MS) {
+            int alpha = Math.round(255 * (1 - since / (float) FADE_MS));
+            graphics.fill(0, 0, width, height, alpha << 24);
+        }
+    }
+
+    /** For tests: how afraid the local player is (0..1). */
+    public static float fear() {
+        return fear;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        HeadspaceAnchorRenderer.forget();
+        lastMap = -1;
+        fear = 0;
+        fearKind = null;
+    }
+}

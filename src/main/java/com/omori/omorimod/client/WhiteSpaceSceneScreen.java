@@ -197,6 +197,29 @@ public class WhiteSpaceSceneScreen extends Screen {
             case EXIT_DOOR -> exitDoor();
             case KEYHOLE -> keyhole();
             case LOCKED -> locked();
+            case MIRROR -> mirror();
+        }
+    }
+
+    // ---------------------------------------------------------------- the Vast Forest
+
+    /** dw_mirror_1 (3 x 3 drawings of 640 x 480, half size), and dw_mirror_weird (3 x 1). */
+    private static final Art MIRROR_VIEW = new Art(OmoriSprites.rl("textures/headspace/dw_mirror_1.png"), 960, 720, 320, 240, 3, BLACK);
+    private static final Art MIRROR_WEIRD = new Art(OmoriSprites.rl("textures/headspace/dw_mirror_weird.png"), 960, 240, 320, 240, 3, BLACK);
+
+    /**
+     * FOREST PLAYGROUND's mirror (event 51, CE 403): the screen goes black, OMORI in the mirror (drawings 0, 1, 2, 18
+     * frames each), the screen comes back; wait 90. Once in a while (OMORI: 1 in 20) something else looks back
+     * (SE_bs_ghost_moving, dw_mirror_weird) and it all goes black; otherwise "A floating mirror.", then back.
+     */
+    private void mirror() {
+        then(fadeOut(), call(() -> pictures.put(20, new Picture(MIRROR_VIEW, 1, 18, 0, 1, 2))), wait(10), fadeIn(), wait(90));
+        if (new java.util.Random().nextInt(20) == 0) {
+            then(sound(ModSounds.MIRROR_GHOST, 1), call(() -> pictures.put(21, new Picture(MIRROR_WEIRD, 1, 6, 0, 1, 2))),
+                    wait(30), fade(1), erase(21), erase(20), wait(30), fadeIn());
+        } else {
+            then(message(Component.translatable("headspace." + OmoriMod.MOD_ID + ".mirror")), wait(5), fadeOut(), erase(20),
+                    wait(10), fadeIn());
         }
     }
 

@@ -158,15 +158,17 @@ public final class NeighborsRoom {
                 }
             }
         }
-        // WHITE SPACE's door in the notch (its own block is a thing), and invisible walls behind it.
+        // WHITE SPACE's door in the notch (its own block is a thing, its top half a part, both as thin as the door
+        // and used directly, as in WHITE SPACE); the invisible walls beside it, over it and behind it.
+        blocks.put(new BlockPos(EXIT_WEST, 2, EXIT_Z), NeighborsBlocks.EXIT_PART.get().defaultBlockState());
+        blocks.put(new BlockPos(EXIT_WEST, 3, EXIT_Z), barrier);
         for (int x = EXIT_WEST; x <= EXIT_EAST; x++) {
             blocks.put(new BlockPos(x, 0, EXIT_Z), NeighborsBlocks.FLOOR.get().defaultBlockState());
-            for (int y = 1; y <= 2; y++) {
-                if (x != EXIT_WEST || y != 1) {
-                    blocks.put(new BlockPos(x, y, EXIT_Z), NeighborsBlocks.EXIT_PART.get().defaultBlockState());
+            if (x != EXIT_WEST) {
+                for (int y = 1; y <= 3; y++) {
+                    blocks.put(new BlockPos(x, y, EXIT_Z), barrier);
                 }
             }
-            blocks.put(new BlockPos(x, 3, EXIT_Z), barrier);
             for (int y = 1; y <= 3; y++) {
                 blocks.put(new BlockPos(x, y, EXIT_Z + 1), barrier);
             }
@@ -251,6 +253,16 @@ public final class NeighborsRoom {
         }
         ensureRoom(level);
         player.teleportTo(level, ARRIVAL.x, ARRIVAL.y, ARRIVAL.z, ARRIVAL_YAW, 0);
+    }
+
+    /** Back from the Vast Forest down the stump (its event 1: map 88, tile 19, 11, facing down): on the stairs' top. */
+    public static void arriveFromForest(ServerPlayer player) {
+        ServerLevel level = player.server.getLevel(LEVEL);
+        if (level == null) {
+            return;
+        }
+        ensureRoom(level);
+        player.teleportTo(level, (STAIRS_WEST + STAIRS_EAST + 1) / 2.0, WALL_HEIGHT + 1, STAIRS_TOP + 0.5, 0, 0);
     }
 
     /** Back to WHITE SPACE (map 87, tile 26, 24: just in front of its door, facing down), without its arrival. */

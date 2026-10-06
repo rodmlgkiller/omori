@@ -349,3 +349,29 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
 - (user, later) The TENTACLE isn't a 3D model: its puddle (3 drawings) flat on the floor and the TENTACLE (its
   drawings without the puddle) standing on it with some thickness, like MEWO, both animated.
 - Fix: the stairs' white sides go a pixel above the block, and those faces showed the missing texture.
+
+## The Vast Forest: out of NEIGHBOR'S ROOM to the stump (OmoriSource maps; user decisions in brackets)
+- WHITE SPACE's door in NEIGHBOR'S ROOM is used directly (as in WHITE SPACE): its block and the one over it are as
+  thin as the door; the invisible walls are only beside, over and behind it.
+- The door up the stairs goes out to the Vast Forest (its own dimension, omori:vast_forest), in front of the stump
+  (map 89, tile 10, 15, facing down); walking into the stump's hole facing it goes back to the stairs' top (event 1).
+- [Maps: the stump and its four ways, FOREST PLAYGROUND, PYREFLY FOREST to the LOST FOREST] 89, 90 (NORTH COAST),
+  92, 117 (the way to OTHERWORLD), 152 to 163 and 349 to 354, without anyone in them. Built by scratchpad
+  gen/Hs.java from the Tiled maps and their tilesets: 2 blocks a tile, 16 pixels a block, OMORI's art as it is.
+  - Generator: tools/headspace (Hs.java). The floor is the map's picture (all but ABOVE ALL); the forest (big solid areas) is raised 4 blocks with the
+    whole picture on top and the tiles above on its sides; the trees' tops (ABOVE ALL) next to it hang over the
+    path at that height; water stays flat (solid).
+  - Small solid things (trees on their own, bushes, rocks, the stump, benches, lamps...) stand up with some depth,
+    cut out of the picture (what isn't ground, connected to them); flat ones (the picnic blanket) stay on the floor.
+  - Collision as OMORI's (full tiles; arrowImpassable sides as thin walls); ways to other maps as its teleport
+    events (direction 0 keeps the facing); ways to maps not made here are closed.
+  - Each map's music (vf_stump, vf_playground, pyrefly_forest; none on NORTH COAST and map 163); fade in on each map.
+- [Fears: an effect that sends you back] As OMORI's 'Fear' events: dark_overlay and the fear's picture (hair,
+  hands, spider legs) closing in as the player goes in, with its music (boss_fear_*, slow); at its fullest the
+  player is pushed back with "You are afraid of drowning / heights." (NORTH COAST, the ladder to OTHERWORLD).
+  [The spiders don't block the LOST FOREST] On PYREFLY FOREST's way north (past the spider web) it only frightens.
+- FOREST PLAYGROUND's mirror: empty, or OMORI's reflection turned as the player in front of it; used from in front
+  of it facing it: dw_mirror_1 (black, OMORI in the mirror, back), "A floating mirror.", or, 1 in 20, something else
+  (SE_bs_ghost_moving, dw_mirror_weird, black).
+- Not there: everyone (the playground's kids, MARI, BASIL, the sprout moles, spidercats...), events of the story
+  (hide and seek, the lost ball, ...), the pyreflies' light, trees without collision stay flat on the floor.

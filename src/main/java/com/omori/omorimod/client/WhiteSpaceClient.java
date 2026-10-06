@@ -1,6 +1,7 @@
 package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.WhiteSpaceIntroPayload;
 import com.omori.omorimod.network.WhiteSpaceScenePayload;
@@ -61,10 +62,10 @@ public final class WhiteSpaceClient {
         return mc.level != null && WhiteSpace.isIn(mc.level);
     }
 
-    /** In WHITE SPACE or NEIGHBOR'S ROOM. */
+    /** In WHITE SPACE, NEIGHBOR'S ROOM or the Vast Forest. */
     public static boolean inOmoriPlace() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.level != null && (WhiteSpace.isIn(mc.level) || NeighborsRoom.isIn(mc.level));
+        return mc.level != null && (WhiteSpace.isIn(mc.level) || NeighborsRoom.isIn(mc.level) || Headspace.isIn(mc.level));
     }
 
     @SubscribeEvent

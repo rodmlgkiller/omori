@@ -51,10 +51,10 @@ public final class NeighborsBlocks {
             room(MapColor.SNOW).noOcclusion().isViewBlocking((state, level, pos) -> false), null,
             Block.box(0, 13, 0, 16, 16, 16), true));
 
-    /** The way back to WHITE SPACE (its door's block is the thing NR_EXIT_DOOR). */
+    /** The top half of the way back to WHITE SPACE (its door's block is the thing NR_EXIT_DOOR): as thin as the door. */
     public static final DeferredBlock<RoomPartBlock> EXIT_PART = BLOCKS.register("nr_exit_part", () -> new RoomPartBlock(
             room(MapColor.SNOW).noOcclusion().isViewBlocking((state, level, pos) -> false), WhiteSpaceObject.NR_EXIT_DOOR,
-            Shapes.block(), true));
+            Block.box(2.8, 0, 7, 13.2, 16, 9), true));
     /** The CAT HOLE, a window in the floor (it hides the floor's sides around it, so only the space shows). */
     public static final DeferredBlock<WindowBlock> WINDOW = BLOCKS.registerBlock("nr_window", WindowBlock::new,
             room(MapColor.COLOR_PINK).isViewBlocking((state, level, pos) -> false));

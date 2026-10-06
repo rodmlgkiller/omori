@@ -10,7 +10,9 @@ public enum Scene {
      * NEIGHBOR'S ROOM (map 88): "Would you like to make toast?"; WHITE SPACE's door at the bottom (back to WHITE SPACE,
      * or look into its keyhole); what is behind the keyhole (the first time), or the door locked (after).
      */
-    TOASTER, EXIT_DOOR, KEYHOLE, LOCKED;
+    TOASTER, EXIT_DOOR, KEYHOLE, LOCKED,
+    /** The Vast Forest: FOREST PLAYGROUND's mirror (map 92, event 51 and CE 403). */
+    MIRROR;
 
     /** The scene a thing plays when used, if any. */
     @Nullable

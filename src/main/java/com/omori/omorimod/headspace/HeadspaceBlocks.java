@@ -1,0 +1,38 @@
+package com.omori.omorimod.headspace;
+
+import com.omori.omorimod.OmoriMod;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/** The Vast Forest's blocks (all invisible, no items; nobody breaks them, see WhiteSpaceRules). */
+public final class HeadspaceBlocks {
+
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(OmoriMod.MOD_ID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, OmoriMod.MOD_ID);
+
+    private static BlockBehaviour.Properties forest() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN).strength(-1, 3_600_000).noLootTable()
+                .sound(SoundType.GRASS).pushReaction(PushReaction.BLOCK).noOcclusion().isViewBlocking((state, level, pos) -> false);
+    }
+
+    public static final DeferredBlock<HsBlock> FLOOR = BLOCKS.register("hs_floor", () -> new HsBlock(forest(), false));
+    public static final DeferredBlock<HsAnchorBlock> ANCHOR = BLOCKS.register("hs_anchor", () -> new HsAnchorBlock(forest()));
+    public static final DeferredBlock<HsBlock> WALL = BLOCKS.register("hs_wall", () -> new HsBlock(forest(), false));
+    public static final DeferredBlock<HsEdgeBlock> EDGE = BLOCKS.register("hs_edge", () -> new HsEdgeBlock(forest()));
+    public static final DeferredBlock<HsBlock> MIRROR = BLOCKS.register("hs_mirror", () -> new HsBlock(forest(), true));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HsAnchorBlockEntity>> ANCHOR_ENTITY =
+            BLOCK_ENTITIES.register("hs_anchor", () -> BlockEntityType.Builder.of(HsAnchorBlockEntity::new, ANCHOR.get()).build(null));
+
+    private HeadspaceBlocks() {
+    }
+}

@@ -3,6 +3,7 @@ package com.omori.omorimod.neighbors;
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.clams.ClamsUtil;
+import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.network.WhiteSpaceActionPayload;
 import com.omori.omorimod.sound.ModSounds;
@@ -22,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Using NEIGHBOR'S ROOM's things (map 88's events, texts in 02_map_neighborsroom): most just say what they are; the
  * toaster makes TOAST (event 13: "Would you like to make toast?"); SNAKE gives OMORI its allowance once a day
- * (event 35: 50 CLAMS, "Going out, OMORI?"); the door up the stairs won't open without OMORI's friends; WHITE SPACE's
+ * (event 35: 50 CLAMS, "Going out, OMORI?"); the door up the stairs goes out to the Vast Forest's stump; WHITE SPACE's
  * door at the bottom of the room goes back there, or lets OMORI look into its keyhole (event 6).
  */
 public final class NeighborsStory {
@@ -55,7 +56,10 @@ public final class NeighborsStory {
             case NR_BEAN -> say(player, "bean");
             case NR_BASEBALL -> say(player, "baseball");
             case NR_TENTACLE -> say(player, "tentacle");
-            case NR_TOP_DOOR -> say(player, "no_friends");
+            case NR_TOP_DOOR -> {
+                level.playSound(null, pos, ModSounds.NEIGHBORS_DOOR_UNLOCK.value(), SoundSource.BLOCKS, 1, 1);
+                Headspace.enterFromNeighbors(player);
+            }
             case NR_EXIT_DOOR -> WhiteSpaceStory.play(player, Scene.EXIT_DOOR);
             default -> {
             }

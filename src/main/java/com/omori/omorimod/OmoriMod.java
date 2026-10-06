@@ -5,6 +5,7 @@ import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.stats.OmoriStatsConfig;
+import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.neighbors.NeighborsBlocks;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
 import net.neoforged.bus.api.IEventBus;
@@ -23,6 +24,8 @@ public class OmoriMod {
         WhiteSpaceBlocks.BLOCK_ENTITIES.register(modBus);
         NeighborsBlocks.BLOCKS.register(modBus);
         NeighborsBlocks.BLOCK_ENTITIES.register(modBus);
+        HeadspaceBlocks.BLOCKS.register(modBus);
+        HeadspaceBlocks.BLOCK_ENTITIES.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
         ModEntities.ENTITY_TYPES.register(modBus);

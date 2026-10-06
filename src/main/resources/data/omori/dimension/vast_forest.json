@@ -1,0 +1,13 @@
+{
+  "type": "omori:vast_forest",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:vast_forest",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}
