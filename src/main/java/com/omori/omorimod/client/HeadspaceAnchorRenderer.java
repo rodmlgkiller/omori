@@ -362,7 +362,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     && HsWorld.owns(map.id, tileX, tileY)) {
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v(), key -> {
                     Quads quads = new Quads();
-                    if (thing.bars()) {
+                    if (thing.swing()) {
+                        addSwing(quads, mask, map, thing);
+                    } else if (thing.bars()) {
                         addBars(quads, mask, map, thing);
                     } else if (thing.bench()) {
                         addBench(quads, mask, map, thing);
@@ -410,27 +412,57 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         return 0;
     }
 
+    /** A box from (x0, y0, z0) to (x1, y1, z1), all one colour: the texel (px, py) of the thing's picture. */
+    private static void box(Quads q, HsMap map, HsMap.Thing t, int px, int py, float x0, float y0, float z0, float x1, float y1, float z1) {
+        float u = (t.u() + px + 0.5F) / map.atlasWidth, v = (t.v() + py + 0.5F) / map.atlasHeight;
+        q.flat(x0, z0, x1, z1, y1, u, v, u, v);
+        q.flat(x0, z0, x1, z1, y0, u, v, u, v);
+        q.upright(x0, z1, x1, z1, y0, y1, u, v, u, v);
+        q.upright(x1, z0, x0, z0, y0, y1, u, v, u, v);
+        q.upright(x0, z0, x0, z1, y0, y1, u, v, u, v);
+        q.upright(x1, z1, x1, z0, y0, y1, u, v, u, v);
+    }
+
     /**
-     * The hanging bars: their picture's top band (the rungs, seen from over them in OMORI) laid flat up high, and its
-     * two legs standing at each end, front and back.
+     * The hanging bars as real ones: a ladder lying up high (two rails and their rungs) on four posts, in the colours
+     * of OMORI's picture of them (its light rail, its rungs, its darker posts).
      */
-    private static void addBars(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
-        Pic all = new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight);
-        int band = 0;
-        while (band < t.h() && opaque(mask, all, t.w() / 2, band)) band++;
-        int legRows = t.h() - band, legW = 4;
-        float w = t.w() / PX, left = -w / 2, high = legRows / PX, depth = band / PX;
-        int from = quads.size;
-        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), band, map.atlasWidth, map.atlasHeight), left, 0, 0);
-        for (int i = from; i < quads.size; i += 5) {
-            float y = quads.data[i + 1], z = quads.data[i + 2];
-            quads.data[i + 1] = high + z;
-            quads.data[i + 2] = -y + depth / 2;
+    private static void addBars(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float len = t.w() / PX, half = len / 2, high = 2.2F, side = 0.55F, rail = 0.12F, post = 0.18F;
+        for (float z : new float[]{-side, side}) {
+            box(q, map, t, 5, 1, -half + 0.1F, high, z - rail / 2, half - 0.1F, high + rail, z + rail / 2);
+            for (float x : new float[]{-half + 0.1F, half - 0.1F - post}) {
+                box(q, map, t, 1, 22, x, 0, z - post / 2, x + post, high + rail, z + post / 2);
+            }
         }
-        for (float zLeg : new float[]{depth / 2 - 0.1F, -depth / 2 + 0.1F}) {
-            addPicture(quads, mask, new Pic(t.u(), t.v() + band, legW, legRows, map.atlasWidth, map.atlasHeight), left, zLeg, 0);
-            addPicture(quads, mask, new Pic(t.u() + t.w() - legW, t.v() + band, legW, legRows, map.atlasWidth, map.atlasHeight),
-                    left + w - legW / PX, zLeg, 0);
+        for (float x = -half + 0.5F; x < half - 0.3F; x += 0.5F) {
+            box(q, map, t, 9, 4, x, high + 0.02F, -side, x + 0.08F, high + 0.1F, side);
+        }
+    }
+
+    /**
+     * The swings as a swing set: a top bar on two A-shaped pairs of legs, and two seats on their ropes, in the colours
+     * of OMORI's picture of them (DW_Playground_NPCs: its bar, its legs, its ropes, its yellow seats).
+     */
+    private static void addSwing(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float half = 2.8F, high = 3.2F, spread = 1.1F, thick = 0.14F;
+        box(q, map, t, 40, 45, -half - 0.1F, high, -thick / 2, half + 0.1F, high + thick, thick / 2);
+        for (float x : new float[]{-half, half - thick}) {
+            for (float dz : new float[]{-spread, spread}) {
+                // A leg leaning from the bar's end out to the ground, in short pieces.
+                int n = 8;
+                for (int i = 0; i < n; i++) {
+                    float f0 = (float) i / n, f1 = (float) (i + 1) / n;
+                    float z0 = dz * (1 - f1), z1 = dz * (1 - f0);
+                    box(q, map, t, 19, 60, x, high * f0, Math.min(z0, z1) - thick / 2, x + thick, high * f1, Math.max(z0, z1) + thick / 2);
+                }
+            }
+        }
+        for (float cx : new float[]{-1.3F, 1.3F}) {
+            box(q, map, t, 45, 83, cx - 0.7F, 0.55F, -0.25F, cx + 0.7F, 0.65F, 0.25F);
+            for (float rx : new float[]{cx - 0.65F, cx + 0.6F}) {
+                box(q, map, t, 35, 60, rx, 0.65F, -0.03F, rx + 0.05F, high, 0.03F);
+            }
         }
     }
 

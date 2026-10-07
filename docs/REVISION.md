@@ -418,3 +418,7 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   always use the map's plain face picture (no corner slopes, no holes); stairs' sides are drawn step by step down
   to the ground beside them. The hanging bars stand as a frame (rungs up high, legs at the ends) and are off the
   ground's picture; the ladder to OTHERWORLD is no longer also painted on the ground.
+- (user, later) The hanging bars are real ones (a ladder up high on four posts, in their picture's colours); the
+  playground's swings (event 9, DW_Playground_NPCs character 5) stand as a swing set (A-shaped legs, top bar, two
+  seats on ropes). The ladder to OTHERWORLD left nothing behind (over the void, no grass); the grass tile for raised
+  tops is chosen all one colour (no stray pixels).

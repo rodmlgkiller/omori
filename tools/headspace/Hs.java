@@ -222,7 +222,7 @@ public class Hs {
                 if ((things.getRGB(px, py) >>> 24) < 128 || claimed[py * pw + px]) continue;
                 s.setRGB(px - sx0, py - sy0, full.getRGB(px, py));
                 claimed[py * pw + px] = true;
-                int under = (base.getRGB(px, py) >>> 24) >= 128 ? base.getRGB(px, py) : groundColor;
+                int under = (base.getRGB(px, py) >>> 24) >= 128 ? base.getRGB(px, py) : 0;
                 flat.setRGB(px, py, under);
             }
             sprites.add(new Sprite(s, sx0, sy0, sy1 - 4, sy1 + 1));
@@ -241,7 +241,9 @@ public class Hs {
             BufferedImage copy = img(pic.getWidth(), pic.getHeight());
             copy.getGraphics().drawImage(pic, 0, 0, null);
             int baseY = (int) e[7];
-            sprites.add(new Sprite(copy, (int) e[6] - pic.getWidth() / 2, baseY - pic.getHeight(), baseY - 4, baseY));
+            Sprite es = new Sprite(copy, (int) e[6] - pic.getWidth() / 2, baseY - pic.getHeight(), baseY - 4, baseY);
+            STYLE.put(copy, (int) e[8]);
+            sprites.add(es);
         }
         // Pieces of one thing (a tile object and what the tiles draw of it, the pinwheel's pole): one sprite.
         boolean merged = true;
@@ -252,7 +254,7 @@ public class Hs {
                 Sprite a = sprites.get(i), b = sprites.get(j);
                 Rectangle ra = new Rectangle(a.left - 2, a.top - 10, a.img.getWidth() + 4, a.img.getHeight() + 20);
                 Rectangle rb = new Rectangle(b.left, b.top, b.img.getWidth(), b.img.getHeight());
-                if (!ra.intersects(rb) || a.img.getHeight() > 400 || b.img.getHeight() > 400) continue;
+                if (!ra.intersects(rb) || a.img.getHeight() > 400 || b.img.getHeight() > 400 || STYLE.containsKey(a.img) || STYLE.containsKey(b.img)) continue;
                 Rectangle u = new Rectangle(a.left, a.top, a.img.getWidth(), a.img.getHeight()).union(rb);
                 BufferedImage both = img(u.width, u.height);
                 Graphics2D bg = both.createGraphics();
@@ -390,7 +392,7 @@ public class Hs {
             if (cells[i] != '.' || levels[i] != 0) continue;
             int same = 0;
             for (int gy = 0; gy < T; gy += 2) for (int gx = 0; gx < T; gx += 2) if (flat.getRGB(i % w * T + gx, i / w * T + gy) == ground) same++;
-            if (same >= 0.97 * (T / 2) * (T / 2)) {
+            if (same == (T / 2) * (T / 2)) {
                 JsonArray grass = new JsonArray();
                 grass.add(i % w); grass.add(i / w);
                 out.add("grass", grass);
@@ -443,7 +445,7 @@ public class Hs {
             int[] p = uv.get(stamps.size() + i);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img)); t.add(0);
+            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img)); t.add(STYLE.getOrDefault(s.img, 0));
             things2.add(t);
         }
         out.add("things", things2);
@@ -479,11 +481,16 @@ public class Hs {
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
     static final Object[][] EVENT_THINGS = {
             // FOREST PLAYGROUND's tether ball (event 14 at 23, 20; DW_Playground_NPCs, its pole and ball alone).
-            {92, "../hs/DW_Playground_NPCs.png", 301, 0, 28, 96, 752, 659},
+            {92, "../hs/DW_Playground_NPCs.png", 301, 0, 28, 96, 752, 659, 0},
+            // Its swings (event 9 at 24, 15, <Sprite Offset X: +32>; DW_Playground_NPCs character 5, empty).
+            {92, "../hs/DW_Playground_NPCs.png", 512, 384, 128, 96, 24 * 32 + 16 + 32, 16 * 32, 4},
     };
 
     /** See map(): maps whose forest stands on the ledges' higher ground. */
     static final Set<Integer> RAISE_BEHIND = Set.of(92);
+
+    /** Event things' styles (see HsMap.Thing), by their picture. */
+    static final Map<BufferedImage, Integer> STYLE = new IdentityHashMap<>();
 
     /** Pictures of the map to rub out (tiles x0, y0, x1, y1): the playground's hole by its entrance. */
     static final int[][] ERASE = {{92, 21, 6, 22, 7}};

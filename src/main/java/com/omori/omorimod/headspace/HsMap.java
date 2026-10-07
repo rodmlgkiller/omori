@@ -41,6 +41,11 @@ public final class HsMap {
             return style == 3;
         }
 
+        /** The playground's swings, built as a swing set. */
+        public boolean swing() {
+            return style == 4;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;
