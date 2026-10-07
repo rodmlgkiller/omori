@@ -63,7 +63,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /** A thing standing at (x, y, z) from the anchor (y from the world's 0), drawn with its own picture's buffer. */
-    private record Standing(VertexBuffer mesh, float x, float y, float z) {
+    private record Standing(VertexBuffer mesh, float x, float y, float z, boolean fixed) {
     }
 
     /** A part of a map: its ground, and its things (they turn to the camera). */
@@ -119,7 +119,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     thing.mesh.bind();
                     bound = thing.mesh;
                 }
-                Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y, thing.z).rotateY((float) Math.atan2(dx, dz));
+                Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y, thing.z);
+                if (!thing.fixed) {
+                    matrix.rotateY((float) Math.atan2(dx, dz));
+                }
                 thing.mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
             }
             VertexBuffer.unbind();
@@ -127,7 +130,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         int x0 = at.blockX(0) - pos.getX(), z0 = at.blockZ(0) - pos.getZ();
         if (id == Headspace.PLAYGROUND && inChunk(cx, cy, Headspace.MIRROR_X, Headspace.MIRROR_Y)) {
-            drawMirror(pose, buffers, id, x0 + 2 * Headspace.MIRROR_X, z0 + 2 * Headspace.MIRROR_Y + 1);
+            drawMirror(modelView, pos, id, x0 + 2 * Headspace.MIRROR_X + 1, z0 + 2 * Headspace.MIRROR_Y + 1);
         }
         if (id == WEB_MAP && inChunk(cx, cy, WEB_X, WEB_Y)) {
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(WEB));
@@ -144,15 +147,16 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     /**
      * DW_MIRROR (12 x 8 drawings of 32 x 64): empty (its first character), or, to whoever stands in front of it, OMORI
-     * (the second) turned the way they are (MIRROR_EFFECT, variable 17).
+     * alone (the second; nobody else is here) turned the way they are (MIRROR_EFFECT, variable 17); both shimmering
+     * through their drawings, a picture with some depth turned to the camera like the forest's things.
      */
-    private static void drawMirror(PoseStack pose, MultiBufferSource buffers, int id, float x0, float z) {
+    private static void drawMirror(Matrix4f modelView, BlockPos pos, int id, float x, float z) {
         Player player = Minecraft.getInstance().player;
-        int column = 0, row = 0;
+        int character = 0, row = 0;
         if (player != null && Headspace.mapAt(player.getX(), player.getZ()) == id
                 && Mth.floor(Headspace.tileX(id, player.getX())) == Headspace.MIRROR_X
                 && Mth.floor(Headspace.tileY(id, player.getZ())) == Headspace.MIRROR_Y + 1) {
-            column = 3 + 1;
+            character = 1;
             row = switch (Headspace.facing(player.getYRot())) {
                 case 4 -> 1;
                 case 6 -> 2;
@@ -160,9 +164,26 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 default -> 0;
             };
         }
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(MIRROR));
-        float u0 = column * 32 / 384F, v0 = row * 64 / 512F;
-        quadXY(consumer, pose, pose.last().pose(), x0, 1, x0 + 2, 5, z, u0, v0, u0 + 32 / 384F, v0 + 64 / 512F);
+        int frame = new int[]{0, 1, 2, 1}[(int) (net.minecraft.Util.getMillis() / 200 % 4)];
+        int column = character * 3 + frame, fixedRow = row;
+        boolean[] mask = THING_MASKS.computeIfAbsent(-1, k -> readMask(MIRROR, 384, 512));
+        VertexBuffer mesh = MESHES.computeIfAbsent("mirror:" + column + "," + row, key -> {
+            Quads quads = new Quads();
+            addPicture(quads, mask, new Pic(column * 32, fixedRow * 64, 32, 64, 384, 512), -1, 0, 0);
+            return quads.upload();
+        });
+        if (mesh == null) {
+            return;
+        }
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        RenderType type = RenderType.entityCutoutNoCull(MIRROR);
+        type.setupRenderState();
+        mesh.bind();
+        Matrix4f matrix = new Matrix4f(modelView).translate(x, 1, z)
+                .rotateY((float) Math.atan2(camera.x - (pos.getX() + x), camera.z - (pos.getZ() + z)));
+        mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+        VertexBuffer.unbind();
+        type.clearRenderState();
     }
 
     /** An upright picture facing south (and north) at z, from (x0, y0) to (x1, y1). */
@@ -251,22 +272,47 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 int level = map.level(tx, ty);
                 char kind = map.kind(tx, ty);
                 float top = 1 + 2 * level;
+                // Plain grass (for raised ground's tops OMORI draws with an edge).
+                boolean grass = map.grassX >= 0;
+                float gu0 = grass ? map.grassX * T / tw : u0, gu1 = grass ? (map.grassX + 1) * T / tw : u1;
+                float gv0 = grass ? map.grassY * T / th : v0, gv1 = grass ? (map.grassY + 1) * T / th : v1;
                 if (kind == 'r' && level > 0) {
-                    // Stairs: four steps of half a block (as walked: HsStepBlock), each a quarter of the picture.
+                    // Stairs: four steps of half a block (as walked: HsStepBlock); their picture is this tile and the
+                    // one over it (their top), an eighth of it for each step's riser and tread.
+                    boolean withTop = map.kind(tx, ty - 1) == 't';
+                    float pv0 = withTop ? (ty - 1) * T / th : v0, band = (v1 - pv0) / (withTop ? 8 : 4);
                     float base = top - 2;
                     for (int i = 0; i < 4; i++) {
                         float zf = z + 2 - 0.5F * i, zb = zf - 0.5F, y0 = base + 0.5F * i, y1 = y0 + 0.5F;
-                        float sv0 = v0 + (v1 - v0) * (3 - i) / 4F, sv1 = v0 + (v1 - v0) * (4 - i) / 4F;
-                        ground.upright(x, zf, x + 2, zf, y0, y1, u0, sv0, u1, sv1);
-                        ground.flat(x, zb, x + 2, zf, y1, u0, sv0, u1, sv1);
+                        if (withTop) {
+                            float riser1 = v1 - band * 2 * i, riser0 = riser1 - band, tread0 = riser0 - band;
+                            ground.upright(x, zf, x + 2, zf, y0, y1, u0, riser0, u1, riser1);
+                            ground.flat(x, zb, x + 2, zf, y1, u0, tread0, u1, riser0);
+                        } else {
+                            float sv1 = v1 - band * i, sv0 = sv1 - band;
+                            ground.upright(x, zf, x + 2, zf, y0, y1, u0, sv0, u1, sv1);
+                            ground.flat(x, zb, x + 2, zf, y1, u0, sv0, u1, sv1);
+                        }
+                    }
+                } else if (kind == 't' && level > 0) {
+                    // Over the stairs: drawn with them; the raised ground beside it, or grass.
+                    int side = map.level(tx - 1, ty) == level && map.kind(tx - 1, ty) == '.' ? -1
+                            : map.level(tx + 1, ty) == level && map.kind(tx + 1, ty) == '.' ? 1 : 0;
+                    if (side != 0) {
+                        ground.flat(x, z, x + 2, z + 2, top, (tx + side) * T / tw, v0, (tx + side + 1) * T / tw, v1);
+                    } else {
+                        ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                     }
                 } else if (kind == 'f' && level > 0) {
-                    // A cliff's face: standing on the tile's south side, its top the raised ground behind it.
+                    // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
                     ground.upright(x, z + 2, x + 2, z + 2, bottom, top, u0, v0, u1, v1);
                     boolean behind = ty > 0 && map.level(tx, ty - 1) == level && map.kind(tx, ty - 1) == '.';
-                    float tv0 = behind ? (ty - 1) * T / th : v0, tv1 = behind ? ty * T / th : v1;
-                    ground.flat(x, z, x + 2, z + 2, top, u0, tv0, u1, tv1);
+                    if (behind) {
+                        ground.flat(x, z, x + 2, z + 2, top, u0, (ty - 1) * T / th, u1, ty * T / th);
+                    } else {
+                        ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
+                    }
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
                 }
@@ -310,7 +356,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 });
                 if (mesh != null) {
                     standing.add(new Standing(mesh, bx + (thing.left() + thing.w() / 2F) / PX, 1 + 2 * map.level(tileX, tileY),
-                            bz + thing.planeZ() / PX));
+                            bz + thing.planeZ() / PX, thing.fixed()));
                 }
             }
         }
@@ -326,8 +372,16 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      * A thing standing on its plane (z), from y0 up, its left side at left: its picture in front and behind, and its
      * pixels' edges between (runs of edges along a row or a column as one quad: each texel keeps its colour).
      */
+    /** A picture u, v, w, h in a texture aw x ah. */
+    private record Pic(int u, int v, int w, int h, int aw, int ah) {
+    }
+
     private static void addThing(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t, float left, float z, float y0) {
-        float aw = map.atlasWidth, ah = map.atlasHeight;
+        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0);
+    }
+
+    private static void addPicture(Quads quads, boolean[] mask, Pic t, float left, float z, float y0) {
+        float aw = t.aw(), ah = t.ah();
         float height = t.h() / PX, front = z + THING_DEPTH / 2, back = z - THING_DEPTH / 2;
         float u0 = t.u() / aw, v0 = t.v() / ah, u1 = (t.u() + t.w()) / aw, v1 = (t.v() + t.h()) / ah;
         quads.upright(left, front, left + t.w() / PX, front, y0, y0 + height, u0, v0, u1, v1);
@@ -336,12 +390,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             for (int dir = -1; dir <= 1; dir += 2) {
                 int x = 0;
                 while (x < t.w()) {
-                    if (!edge(mask, map, t, x, y, 0, dir)) {
+                    if (!edge(mask, t, x, y, 0, dir)) {
                         x++;
                         continue;
                     }
                     int end = x;
-                    while (end + 1 < t.w() && edge(mask, map, t, end + 1, y, 0, dir)) end++;
+                    while (end + 1 < t.w() && edge(mask, t, end + 1, y, 0, dir)) end++;
                     float py = y0 + (t.h() - y - (dir < 0 ? 0 : 1)) / PX;
                     float tu0 = (t.u() + x) / aw, tu1 = (t.u() + end + 1) / aw, tv0 = (t.v() + y + 0.25F) / ah, tv1 = (t.v() + y + 0.75F) / ah;
                     quads.flat(left + x / PX, back, left + (end + 1) / PX, front, py, tu0, tv0, tu1, tv1);
@@ -353,12 +407,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             for (int dir = -1; dir <= 1; dir += 2) {
                 int y = 0;
                 while (y < t.h()) {
-                    if (!edge(mask, map, t, x, y, dir, 0)) {
+                    if (!edge(mask, t, x, y, dir, 0)) {
                         y++;
                         continue;
                     }
                     int end = y;
-                    while (end + 1 < t.h() && edge(mask, map, t, x, end + 1, dir, 0)) end++;
+                    while (end + 1 < t.h() && edge(mask, t, x, end + 1, dir, 0)) end++;
                     float px = left + (x + (dir < 0 ? 0 : 1)) / PX;
                     float tu0 = (t.u() + x + 0.25F) / aw, tu1 = (t.u() + x + 0.75F) / aw, tv0 = (t.v() + y) / ah, tv1 = (t.v() + end + 1) / ah;
                     quads.upright(px, back, px, front, y0 + (t.h() - end - 1) / PX, y0 + (t.h() - y) / PX, tu0, tv0, tu1, tv1);
@@ -369,17 +423,17 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /** Whether pixel (x, y) of the thing shows and its neighbour (dx, dy) doesn't. */
-    private static boolean edge(boolean[] mask, HsMap map, HsMap.Thing t, int x, int y, int dx, int dy) {
-        if (!opaque(mask, map, t, x, y)) {
+    private static boolean edge(boolean[] mask, Pic t, int x, int y, int dx, int dy) {
+        if (!opaque(mask, t, x, y)) {
             return false;
         }
         int nx = x + dx, ny = y + dy;
-        return nx < 0 || ny < 0 || nx >= t.w() || ny >= t.h() || !opaque(mask, map, t, nx, ny);
+        return nx < 0 || ny < 0 || nx >= t.w() || ny >= t.h() || !opaque(mask, t, nx, ny);
     }
 
-    private static boolean opaque(boolean[] mask, HsMap map, HsMap.Thing t, int x, int y) {
+    private static boolean opaque(boolean[] mask, Pic t, int x, int y) {
         int ax = t.u() + x, ay = t.v() + y;
-        return ax < map.atlasWidth && ay < map.atlasHeight && mask[ay * map.atlasWidth + ax];
+        return ax < t.aw() && ay < t.ah() && mask[ay * t.aw() + ax];
     }
 
     private static boolean[] readMask(ResourceLocation texture, int w, int h) {

@@ -1771,6 +1771,10 @@ public final class OmoriTestMod {
         commands(1, forestTp(92, 21.5F, 20, 1, 160, 10));
         step(20, () -> screenshot("omoritest_forest_playground.png"));
         // Raised ground: the playground's ledges, the stairs up to the ladder (map 117).
+        commands(1, forestTp(92, 13.5F, 19, 1, 160, 15));
+        step(30, () -> screenshot("omoritest_forest_picnic.png"));
+        commands(1, forestTp(92, 23.5F, 24, 1, 180, 10));
+        step(30, () -> screenshot("omoritest_forest_tetherball.png"));
         commands(1, forestTp(92, 22.5F, 13, 1, 180, 10));
         step(30, () -> screenshot("omoritest_forest_entrance.png"));
         serverCheck(1, "the playground's entrance stairs: flat (the way from the stump is clear)", player -> {

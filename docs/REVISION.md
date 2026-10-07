@@ -396,3 +396,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   things' tiles, players are stopped by a box round each tree's trunk (its width from its sprite's lowest rows, in
   quarters of a block: HsTrunkBlock) instead of the whole tile; deeper in the forest stays solid; ways to other maps
   (the stump's hole), water and lying things (the picnic blanket) keep OMORI's whole tiles.
+- (user, later) Vast Forest details: stairs drawn with their two tiles of picture across their steps (the tile over
+  them is plain raised ground); raised ground's tops show grass where OMORI draws an edge; pieces of one thing are one
+  sprite (the stump, the pinwheels with their poles); benches and picnic baskets stand facing south (no turning) and
+  are off the ground's picture; the tether ball's pole and ball (DW_Playground_NPCs, event 14) stand in its chalk
+  circle; the hole by the playground's entrance is gone, and the raised stage round its (flat) stairs too; the mirror
+  shimmers (DW_MIRROR's drawings), turns to the camera with some depth, and shows OMORI alone in front of it.

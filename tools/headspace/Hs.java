@@ -191,6 +191,46 @@ public class Hs {
         }
         // Where things were taken off the picture: the ground round them, carried in.
         for (int p = 0; p < pw * ph; p++) if (claimed[p]) flat.setRGB(p % pw, p / pw, groundOnly.getRGB(p % pw, p / pw));
+        // OMORI's events' sprites kept (the tether ball).
+        for (Object[] e : EVENT_THINGS) {
+            if ((int) e[0] != id) continue;
+            BufferedImage sheet = ImageIO.read(vf.resolve((String) e[1]).toFile());
+            BufferedImage pic = sheet.getSubimage((int) e[2], (int) e[3], (int) e[4], (int) e[5]);
+            BufferedImage copy = img(pic.getWidth(), pic.getHeight());
+            copy.getGraphics().drawImage(pic, 0, 0, null);
+            int baseY = (int) e[7];
+            sprites.add(new Sprite(copy, (int) e[6] - pic.getWidth() / 2, baseY - pic.getHeight(), baseY - 4, baseY));
+        }
+        // Pieces of one thing (a tile object and what the tiles draw of it, the pinwheel's pole): one sprite.
+        boolean merged = true;
+        while (merged) {
+            merged = false;
+            outer:
+            for (int i = 0; i < sprites.size(); i++) for (int j = i + 1; j < sprites.size(); j++) {
+                Sprite a = sprites.get(i), b = sprites.get(j);
+                Rectangle ra = new Rectangle(a.left - 1, a.top - 1, a.img.getWidth() + 2, a.img.getHeight() + 2);
+                Rectangle rb = new Rectangle(b.left, b.top, b.img.getWidth(), b.img.getHeight());
+                if (!ra.intersects(rb) || a.img.getHeight() > 400 || b.img.getHeight() > 400) continue;
+                Rectangle u = new Rectangle(a.left, a.top, a.img.getWidth(), a.img.getHeight()).union(rb);
+                BufferedImage both = img(u.width, u.height);
+                Graphics2D bg = both.createGraphics();
+                bg.drawImage(a.img, a.left - u.x, a.top - u.y, null);
+                bg.drawImage(b.img, b.left - u.x, b.top - u.y, null);
+                bg.dispose();
+                sprites.set(i, new Sprite(both, u.x, u.y, Math.max(a.planeZ, b.planeZ), Math.max(a.baseY, b.baseY)));
+                sprites.remove(j);
+                merged = true;
+                break outer;
+            }
+        }
+        // Rubbed out: the ground just under it.
+        for (int[] e : ERASE) {
+            if (e[0] != id) continue;
+            for (int y = e[2] * T; y < (e[4] + 1) * T; y++) {
+                int fill = flat.getRGB(e[1] * T + T, Math.min(ph - 1, (e[4] + 1) * T + T / 2));
+                for (int x = e[1] * T; x < (e[3] + 1) * T; x++) flat.setRGB(x, y, fill);
+            }
+        }
         // Nothing at all there (outside the map's picture).
         for (int i = 0; i < w * h; i++) {
             int cx = i % w, cy = i / w;
@@ -237,6 +277,23 @@ public class Hs {
         char[] kinds = new char[w * h];
         int[] levels = heights(layers, tss, w, h, kinds);
         flattenPassages(levels, kinds, cells, w, h, transfers(vf, id, w));
+        // The tile over stairs (their top, drawn with them): 't'.
+        for (int i = w; i < w * h; i++) {
+            if (kinds[i] == 'r' && levels[i - w] == levels[i] && kinds[i - w] == '.') kinds[i - w] = 't';
+        }
+        // A plain grass tile, for the tops of raised ground drawn with an edge.
+        int ground = commonColor(groundOnly);
+        for (int i = 0; i < w * h; i++) {
+            if (cells[i] != '.' || levels[i] != 0) continue;
+            int same = 0;
+            for (int gy = 0; gy < T; gy += 2) for (int gx = 0; gx < T; gx += 2) if (flat.getRGB(i % w * T + gx, i / w * T + gy) == ground) same++;
+            if (same >= 0.97 * (T / 2) * (T / 2)) {
+                JsonArray grass = new JsonArray();
+                grass.add(i % w); grass.add(i / w);
+                out.add("grass", grass);
+                break;
+            }
+        }
         // A cliff face's picture for the sides of raised ground (a face with faces on both sides).
         for (int i = 0; i < w * h; i++) {
             int wx = i % w;
@@ -275,7 +332,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img));
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(FIXED.contains(s.name) ? 1 : 0);
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -283,7 +340,7 @@ public class Hs {
             int[] p = uv.get(stamps.size() + i);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img));
+            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img)); t.add(0);
             things2.add(t);
         }
         out.add("things", things2);
@@ -312,8 +369,21 @@ public class Hs {
         System.out.println(id + ": " + w + "x" + h + ", " + instances.size() + " stamped, " + sprites.size() + " cut out, atlas " + atlasW + "x" + atlasH);
     }
 
+    /** Things that keep facing the way OMORI draws them (they don't turn to the camera): benches, baskets. */
+    static final Set<String> FIXED = Set.of("general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
+            "general_use.json@10,0", "general_use.json@10,1");
+
+    /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
+    static final Object[][] EVENT_THINGS = {
+            // FOREST PLAYGROUND's tether ball (event 14 at 23, 20; DW_Playground_NPCs, its pole and ball alone).
+            {92, "../hs/DW_Playground_NPCs.png", 306, 0, 28, 96, 23 * 32 + 16 + 4 - 5 + 9, 21 * 32 - 4},
+    };
+
+    /** Pictures of the map to rub out (tiles x0, y0, x1, y1): the playground's hole by its entrance. */
+    static final int[][] ERASE = {{92, 21, 6, 22, 7}};
+
     /** A tree (or other standing thing) of a tileset: its tiles' picture, trimmed to what shows. */
-    record Stamp(String name, BufferedImage img, int[] rgb, int[] opaque, int[] soft) {}
+    record Stamp(String name, BufferedImage img, int[] rgb, int[] opaque, int[] soft, int trimX, int trimY) {}
 
     static final int[][] TALL = {{117, 32, 0, 29}};
 
@@ -330,6 +400,9 @@ public class Hs {
             {"DW_Pyrefly.json", 13, 1, 1, 1}, {"DW_Pyrefly.json", 14, 1, 1, 1}, {"DW_Pyrefly.json", 4, 5, 1, 1},
             {"DW_Pyrefly.json", 15, 6, 1, 1}, {"DW_Pyrefly.json", 14, 7, 1, 1},
             {"DW_Pyrefly.json", 15, 22, 2, 2}, {"DW_Pyrefly.json", 9, 24, 1, 2}, {"DW_Pyrefly.json", 29, 3, 2, 3},
+            {"general_use.json", 6, 0, 2, 1}, {"general_use.json", 8, 0, 2, 1}, {"general_use.json", 4, 0, 1, 1},
+            {"general_use.json", 10, 0, 1, 1}, {"general_use.json", 10, 1, 1, 1}, {"general_use.json", 1, 3, 1, 1},
+            {"general_use.json", 0, 3, 1, 1},
     };
 
     static List<Stamp> stamps(List<Tiled.Ts> tss) {
@@ -354,7 +427,7 @@ public class Hs {
                 rgb[py * img.getWidth() + px] = c;
             }
             out.add(new Stamp(s[0] + "@" + s[1] + "," + s[2], img, rgb, opaque.stream().mapToInt(Integer::intValue).toArray(),
-                    soft.stream().mapToInt(Integer::intValue).toArray()));
+                    soft.stream().mapToInt(Integer::intValue).toArray(), minX, minY));
         }
         return out;
     }
@@ -380,8 +453,15 @@ public class Hs {
             if (n < 40) continue;
             int[] samples = new int[16];
             for (int k = 0; k < 16; k++) samples[k] = s.opaque[k * n / 16];
-            for (int py = -sh / 2; py + sh / 2 <= ph; py += 2) {
-                for (int px = -sw / 2; px + sw / 2 <= pw; px += 2) {
+            // Every 2 pixels (trees in forests drawn anywhere), and exactly on the tiles' grid (where tiles lie).
+            List<int[]> spots = new ArrayList<>();
+            for (int py = -sh / 2; py + sh / 2 <= ph; py += 2) for (int px = -sw / 2; px + sw / 2 <= pw; px += 2) spots.add(new int[]{px, py});
+            if (s.trimX % 2 != 0 || s.trimY % 2 != 0) {
+                for (int ty = -1; ty * T < ph; ty++) for (int tx = -1; tx * T < pw; tx++) spots.add(new int[]{tx * T + s.trimX, ty * T + s.trimY});
+            }
+            for (int[] spot : spots) {
+                {
+                    int px = spot[0], py = spot[1];
                     int hit = 0;
                     for (int k : samples) {
                         int p = at(px, py, k, sw, pw, ph);
@@ -597,7 +677,15 @@ public class Hs {
                         && y - 1 >= t.get("y0").getAsInt() - 2 && y - 1 <= t.get("y1").getAsInt() + 2) exit = true;
             }
             if (!exit) continue;
-            for (int yy = y; yy < h && level[yy * w + x] > 0; yy++) { level[yy * w + x] = 0; kinds[yy * w + x] = '.'; }
+            int end = y;
+            while (end < h && level[end * w + x] > 0) end++;
+            // The stairs and the raised ground round them (its stage), within 3 tiles.
+            for (int yy = y; yy < end; yy++) {
+                for (int xx = Math.max(0, x - 3); xx <= Math.min(w - 1, x + 3); xx++) {
+                    level[yy * w + xx] = 0;
+                    kinds[yy * w + xx] = '.';
+                }
+            }
         }
     }
 

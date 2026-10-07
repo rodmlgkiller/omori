@@ -28,13 +28,16 @@ public final class HsMap {
     }
 
     /** A thing standing up: its picture (u, v, w, h) in the map's things atlas, left and top in the map's pixels,
-     *  the z (pixels) of the plane it stands on, half the width of its trunk (pixels). */
-    public record Thing(int u, int v, int w, int h, int left, int top, int planeZ, int trunk) {
+     *  the z (pixels) of the plane it stands on, half the width of its trunk (pixels), whether it keeps facing south
+     *  (benches, baskets) rather than turning to the camera. */
+    public record Thing(int u, int v, int w, int h, int left, int top, int planeZ, int trunk, boolean fixed) {
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;
     /** A cliff face's tile (for the sides of raised ground), or -1. */
     public final int wallX, wallY;
+    /** A plain grass tile (for raised ground's tops), or -1. */
+    public final int grassX, grassY;
     private final char[] cells;
     /** Heights in tiles, and 'f' cliff faces / 'r' stairs (else '.'). */
     private final byte[] levels;
@@ -55,6 +58,8 @@ public final class HsMap {
         for (int y = 0; y < height; y++) {
             rows.get(y).getAsString().getChars(0, width, cells, y * width);
         }
+        grassX = json.has("grass") ? json.getAsJsonArray("grass").get(0).getAsInt() : -1;
+        grassY = json.has("grass") ? json.getAsJsonArray("grass").get(1).getAsInt() : -1;
         wallX = json.has("wall") ? json.getAsJsonArray("wall").get(0).getAsInt() : -1;
         wallY = json.has("wall") ? json.getAsJsonArray("wall").get(1).getAsInt() : -1;
         levels = new byte[width * height];
@@ -77,7 +82,7 @@ public final class HsMap {
         for (JsonElement e : json.getAsJsonArray("things")) {
             JsonArray a = e.getAsJsonArray();
             things.add(new Thing(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(), a.get(3).getAsInt(),
-                    a.get(4).getAsInt(), a.get(5).getAsInt(), a.get(6).getAsInt(), a.size() > 7 ? a.get(7).getAsInt() : 8));
+                    a.get(4).getAsInt(), a.get(5).getAsInt(), a.get(6).getAsInt(), a.size() > 7 ? a.get(7).getAsInt() : 8, a.size() > 8 && a.get(8).getAsInt() == 1));
         }
         for (JsonElement e : json.getAsJsonArray("transfers")) {
             JsonObject t = e.getAsJsonObject();
