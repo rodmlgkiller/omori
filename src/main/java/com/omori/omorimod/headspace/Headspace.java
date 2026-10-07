@@ -426,7 +426,7 @@ public final class Headspace {
         }
     }
 
-    /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, it shows OMORI (event 51, CE 403). */
+    /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, OMORI alone in it (event 51, CE 403). */
     public static void useMirror(ServerPlayer player) {
         int id = mapAt(player.getX(), player.getZ());
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());

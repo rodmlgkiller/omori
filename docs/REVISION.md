@@ -402,3 +402,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   are off the ground's picture; the tether ball's pole and ball (DW_Playground_NPCs, event 14) stand in its chalk
   circle; the hole by the playground's entrance is gone, and the raised stage round its (flat) stairs too; the mirror
   shimmers (DW_MIRROR's drawings), turns to the camera with some depth, and shows OMORI alone in front of it.
+- (user, later) FOREST PLAYGROUND is a clearing down among the forest: the forest behind its ledges is on their
+  higher ground (Hs.java RAISE_BEHIND); where a ledge turns a corner, a slope across the tile; beside stairs, walls
+  only over their steps; a landing between flights in the stairs' own colour. Tile objects take what the tiles draw
+  of them round them (the second pinwheel's pole, the stump's roots). The tether ball's pole is in the middle of its
+  chalk circle. The mirror shows OMORI alone (the wiki's Dw_alone.gif, as when OMORI has nobody with him).
+- (user, later) NEIGHBOR'S ROOM: the TENTACLE is drawn on its own block (its interaction box covers it).

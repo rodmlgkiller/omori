@@ -129,6 +129,40 @@ public class Hs {
                     if (px < 0 || py < 0 || px >= pw || py >= ph || (pic.getRGB(x, y) >>> 24) < 128) continue;
                     if (full.getRGB(px, py) == pic.getRGB(x, y)) claimed[py * pw + px] = true;
                 }
+                // What the tiles draw of it round it (a pinwheel's pole drawn over it and going on below): with it.
+                // Searched a tile further each side, and two below.
+                int side = T, top0 = oy - oh, ext = 2 * T, rh = oh + ext, rw = ow + 2 * side;
+                boolean[] took = new boolean[rw * rh];
+                Deque<int[]> fq = new ArrayDeque<>();
+                for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
+                    if ((pic.getRGB(x, y) >>> 24) >= 128) { took[y * rw + x + side] = true; fq.add(new int[]{x + side, y}); }
+                }
+                List<int[]> added = new ArrayList<>();
+                while (!fq.isEmpty()) {
+                    int[] p = fq.poll();
+                    int[][] n = {{p[0] - 1, p[1]}, {p[0] + 1, p[1]}, {p[0], p[1] - 1}, {p[0], p[1] + 1}};
+                    for (int[] q2 : n) {
+                        int px = ox - side + q2[0], py = top0 + q2[1];
+                        if (q2[0] < 0 || q2[0] >= rw || q2[1] < 0 || q2[1] >= rh || px < 0 || py < 0 || px >= pw || py >= ph) continue;
+                        if (took[q2[1] * rw + q2[0]] || claimed[py * pw + px] || (things.getRGB(px, py) >>> 24) < 128) continue;
+                        took[q2[1] * rw + q2[0]] = true;
+                        added.add(q2);
+                        fq.add(q2);
+                    }
+                }
+                int extra = 0, minX = side, maxX = side + ow - 1;
+                for (int[] p : added) { extra = Math.max(extra, p[1] + 1 - oh); minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); }
+                BufferedImage longer = img(maxX - minX + 1, oh + Math.max(0, extra));
+                longer.getGraphics().drawImage(pic, side - minX, 0, null);
+                for (int[] p : added) {
+                    int px = ox - side + p[0], py = top0 + p[1];
+                    longer.setRGB(p[0] - minX, p[1], full.getRGB(px, py));
+                    claimed[py * pw + px] = true;
+                }
+                pic = longer;
+                ox += minX - side;
+                oh += Math.max(0, extra);
+                oy += Math.max(0, extra);
                 objectSprites.add(new Sprite(pic, ox, oy - oh, oy - 6, oy));
             }
         }
@@ -208,7 +242,7 @@ public class Hs {
             outer:
             for (int i = 0; i < sprites.size(); i++) for (int j = i + 1; j < sprites.size(); j++) {
                 Sprite a = sprites.get(i), b = sprites.get(j);
-                Rectangle ra = new Rectangle(a.left - 1, a.top - 1, a.img.getWidth() + 2, a.img.getHeight() + 2);
+                Rectangle ra = new Rectangle(a.left - 2, a.top - 10, a.img.getWidth() + 4, a.img.getHeight() + 20);
                 Rectangle rb = new Rectangle(b.left, b.top, b.img.getWidth(), b.img.getHeight());
                 if (!ra.intersects(rb) || a.img.getHeight() > 400 || b.img.getHeight() > 400) continue;
                 Rectangle u = new Rectangle(a.left, a.top, a.img.getWidth(), a.img.getHeight()).union(rb);
@@ -277,6 +311,24 @@ public class Hs {
         char[] kinds = new char[w * h];
         int[] levels = heights(layers, tss, w, h, kinds);
         flattenPassages(levels, kinds, cells, w, h, transfers(vf, id, w));
+        // Maps whose forest is all on the ledges' higher ground (FOREST PLAYGROUND, a clearing down among it): what
+        // is solid behind the raised tiles is raised too.
+        if (RAISE_BEHIND.contains(id)) {
+            Deque<Integer> q = new ArrayDeque<>();
+            for (int i = 0; i < w * h; i++) if (levels[i] > 0) q.add(i);
+            while (!q.isEmpty()) {
+                int c = q.poll(), cx = c % w, cy = c / w;
+                int[][] n = {{cx - 1, cy}, {cx + 1, cy}, {cx, cy - 1}, {cx, cy + 1}};
+                for (int[] p : n) {
+                    if (p[0] < 0 || p[1] < 0 || p[0] >= w || p[1] >= h) continue;
+                    int j = p[1] * w + p[0];
+                    char cj = cells[j];
+                    if (levels[j] != 0 || !(cj == '#' || cj == ' ')) continue;
+                    levels[j] = levels[c];
+                    q.add(j);
+                }
+            }
+        }
         // The tile over stairs (their top, drawn with them): 't'.
         for (int i = w; i < w * h; i++) {
             if (kinds[i] == 'r' && levels[i - w] == levels[i] && kinds[i - w] == '.') kinds[i - w] = 't';
@@ -376,8 +428,11 @@ public class Hs {
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
     static final Object[][] EVENT_THINGS = {
             // FOREST PLAYGROUND's tether ball (event 14 at 23, 20; DW_Playground_NPCs, its pole and ball alone).
-            {92, "../hs/DW_Playground_NPCs.png", 306, 0, 28, 96, 23 * 32 + 16 + 4 - 5 + 9, 21 * 32 - 4},
+            {92, "../hs/DW_Playground_NPCs.png", 301, 0, 28, 96, 752, 659},
     };
+
+    /** See map(): maps whose forest stands on the ledges' higher ground. */
+    static final Set<Integer> RAISE_BEHIND = Set.of(92);
 
     /** Pictures of the map to rub out (tiles x0, y0, x1, y1): the playground's hole by its entrance. */
     static final int[][] ERASE = {{92, 21, 6, 22, 7}};

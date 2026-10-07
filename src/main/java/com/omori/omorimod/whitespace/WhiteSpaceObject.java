@@ -53,7 +53,7 @@ public enum WhiteSpaceObject {
      * Character 6: the TENTACLE: its puddle flat on the floor (2 x 2 blocks), the TENTACLE standing on it (with some
      * thickness, as MEWO), both stepping through their drawings.
      */
-    NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, row(8, 3), true, 300, 0.5F, 0, 0.5F, 4, 0, 4, 12, 16, 12, true),
+    NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, row(8, 3), true, 300, 0, 0, 0, 4, 0, 4, 12, 16, 12, true),
     NR_HEAD("nr_head", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 0), false, 0, 0, 0, 0, 0, 0, 6, 16, 10, 10, true),
     NR_PRESENT("nr_present", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 1), false, 0, 0, 0, 0, 4, 0, 6, 12, 10, 10, true),
     NR_BASEBALL("nr_baseball", Sheet.NR_OBJECTS, Pose.LYING, cell(6, 2), false, 0, 0, 0, 0, 1, 0, 1, 15, 1, 15, false),

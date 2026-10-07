@@ -295,18 +295,16 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         }
                     }
                 } else if (kind == 't' && level > 0) {
-                    // Over the stairs: drawn with them; the raised ground beside it, or grass.
-                    int side = map.level(tx - 1, ty) == level && map.kind(tx - 1, ty) == '.' ? -1
-                            : map.level(tx + 1, ty) == level && map.kind(tx + 1, ty) == '.' ? 1 : 0;
-                    if (side != 0) {
-                        ground.flat(x, z, x + 2, z + 2, top, (tx + side) * T / tw, v0, (tx + side + 1) * T / tw, v1);
-                    } else {
-                        ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
-                    }
+                    // Over the stairs, a landing drawn with them: their topmost step's colour (a sliver of the stairs'
+                    // picture under it) all over.
+                    float sv0 = (ty + 1) * T / th, sv1 = sv0 + 3F / th;
+                    ground.flat(x, z, x + 2, z + 2, top, u0, sv0, u1, sv1);
                 } else if (kind == 'f' && level > 0) {
                     // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
-                    ground.upright(x, z + 2, x + 2, z + 2, bottom, top, u0, v0, u1, v1);
+                    if (corner(map, tx, ty + 1) == 0) {
+                        ground.upright(x, z + 2, x + 2, z + 2, bottom, top, u0, v0, u1, v1);
+                    }
                     boolean behind = ty > 0 && map.level(tx, ty - 1) == level && map.kind(tx, ty - 1) == '.';
                     if (behind) {
                         ground.flat(x, z, x + 2, z + 2, top, u0, (ty - 1) * T / th, u1, ty * T / th);
@@ -315,6 +313,28 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     }
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
+                }
+                // Where a ledge turns a corner (raised ground north and east, or north and west, of a lower tile):
+                // a slope across the tile, the raised ground's half on top.
+                int cornerType = corner(map, tx, ty);
+                if (cornerType != 0) {
+                    boolean wall = map.wallX >= 0;
+                    float cu0 = wall ? map.wallX * T / tw : u0, cu1 = wall ? (map.wallX + 1) * T / tw : u1;
+                    float cv0 = wall ? map.wallY * T / th : v0, cv1 = wall ? (map.wallY + 1) * T / th : v1;
+                    float high = 1 + 2 * map.level(tx, ty - 1);
+                    if (cornerType == 1) {
+                        ground.add(x, high, z, gu0, gv0);
+                        ground.add(x + 2, high, z + 2, gu1, gv1);
+                        ground.add(x + 2, high, z + 2, gu1, gv1);
+                        ground.add(x + 2, high, z, gu1, gv0);
+                        ground.upright(x, z, x + 2, z + 2, top, high, cu0, cv0, cu1, cv1);
+                    } else {
+                        ground.add(x, high, z, gu0, gv0);
+                        ground.add(x, high, z + 2, gu0, gv1);
+                        ground.add(x + 2, high, z, gu1, gv0);
+                        ground.add(x + 2, high, z, gu1, gv0);
+                        ground.upright(x + 2, z, x, z + 2, top, high, cu0, cv0, cu1, cv1);
+                    }
                 }
                 // Wherever the ground drops (and no face shows it), a cliff's side down to it: no gaps.
                 if (level > 0) {
@@ -327,6 +347,18 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         // Stairs next to it start a tile lower.
                         int below = map.kind(nx, ny) == 'r' ? map.level(nx, ny) - 1 : map.level(nx, ny);
                         if (below >= level || s[1] == 1 && kind == 'f' || s[1] == 1 && kind == 'r') continue;
+                        // A corner's slope covers that side.
+                        int c = corner(map, nx, ny);
+                        if (s[1] == 1 && c != 0 || s[0] == -1 && c == 1 || s[0] == 1 && c == 2) continue;
+                        // Beside stairs: only over their steps (from their foot, south, to their top, north).
+                        if (s[0] != 0 && map.kind(nx, ny) == 'r') {
+                            float xs = s[0] == -1 ? x : x + 2, foot = 1 + 2 * (level - 1);
+                            ground.add(xs, top, z, wu0, wv0);
+                            ground.add(xs, top, z + 2, wu0, wv1);
+                            ground.add(xs, foot, z + 2, wu1, wv1);
+                            ground.add(xs, top, z, wu1, wv0);
+                            continue;
+                        }
                         if (s[1] == -1 && kind == 'r') continue;
                         float low = 1 + 2 * below;
                         // A whole tile's picture for each tile of height.
@@ -372,6 +404,27 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      * A thing standing on its plane (z), from y0 up, its left side at left: its picture in front and behind, and its
      * pixels' edges between (runs of edges along a row or a column as one quad: each texel keeps its colour).
      */
+    /**
+     * Whether a walkable lower tile is a ledge's corner: raised ground (one height) north and east of it (1), or north
+     * and west (2), and diagonally behind it; else 0.
+     */
+    private static int corner(HsMap map, int x, int y) {
+        if (map.kind(x, y) != '.' || x < 0 || y < 0 || x >= map.width || y >= map.height) {
+            return 0;
+        }
+        int l = map.level(x, y), n = map.level(x, y - 1);
+        if (n <= l || map.kind(x, y - 1) == 'r' || map.kind(x, y - 1) == 't') {
+            return 0;
+        }
+        if (map.level(x + 1, y) == n && map.level(x + 1, y - 1) >= n && map.kind(x + 1, y) != 'r') {
+            return 1;
+        }
+        if (map.level(x - 1, y) == n && map.level(x - 1, y - 1) >= n && map.kind(x - 1, y) != 'r') {
+            return 2;
+        }
+        return 0;
+    }
+
     /** A picture u, v, w, h in a texture aw x ah. */
     private record Pic(int u, int v, int w, int h, int aw, int ah) {
     }

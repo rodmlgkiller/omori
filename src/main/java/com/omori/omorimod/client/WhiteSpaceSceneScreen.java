@@ -203,12 +203,12 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     // ---------------------------------------------------------------- the Vast Forest
 
-    /** dw_mirror_1 (3 x 3 drawings of 640 x 480, half size), and dw_mirror_weird (3 x 1). */
-    private static final Art MIRROR_VIEW = new Art(OmoriSprites.rl("textures/headspace/dw_mirror_1.png"), 960, 720, 320, 240, 3, BLACK);
+    /** OMORI alone in the mirror (the wiki's Dw_alone.gif: 3 drawings of 640 x 480, half size), and dw_mirror_weird (3 x 1). */
+    private static final Art MIRROR_VIEW = new Art(OmoriSprites.rl("textures/headspace/dw_mirror_alone.png"), 960, 240, 320, 240, 3, BLACK);
     private static final Art MIRROR_WEIRD = new Art(OmoriSprites.rl("textures/headspace/dw_mirror_weird.png"), 960, 240, 320, 240, 3, BLACK);
 
     /**
-     * FOREST PLAYGROUND's mirror (event 51, CE 403): the screen goes black, OMORI in the mirror (drawings 0, 1, 2, 18
+     * FOREST PLAYGROUND's mirror (event 51, CE 403): the screen goes black, OMORI alone in the mirror (drawings 0, 1, 2, 18
      * frames each), the screen comes back; wait 90. Once in a while (OMORI: 1 in 20) something else looks back
      * (SE_bs_ghost_moving, dw_mirror_weird) and it all goes black; otherwise "A floating mirror.", then back.
      */
