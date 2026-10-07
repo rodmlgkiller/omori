@@ -89,9 +89,15 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_SOMETHING_DISAPPEARS = register("neighbors.something_disappears");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_DOOR_UNLOCK = register("neighbors.door_unlock");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_LOCKED_DOOR = register("neighbors.locked_door");
-    public static final DeferredHolder<SoundEvent, SoundEvent> VAST_FOREST_MUSIC = register("music.vf_stump");
-    public static final DeferredHolder<SoundEvent, SoundEvent> PLAYGROUND_MUSIC = register("music.vf_playground");
-    public static final DeferredHolder<SoundEvent, SoundEvent> PYREFLY_FOREST_MUSIC = register("music.pyrefly_forest");
+    /** The Vast Forest's maps' music (HsMap.bgm), by name. */
+    public static final java.util.Map<String, DeferredHolder<SoundEvent, SoundEvent>> HEADSPACE_MUSIC = new java.util.HashMap<>();
+
+    static {
+        for (String name : new String[]{"vf_stump", "vf_playground", "pyrefly_forest", "vf_overworld", "room_peaceful", "vf_pinwheel",
+                "vf_bridge", "vf_train_station", "oo_overworld", "dinos_dig", "dinos_adventure", "event_puddles", "goofy"}) {
+            HEADSPACE_MUSIC.put(name, register("music." + name));
+        }
+    }
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_DROWNING_MUSIC = register("music.boss_fear_drowning");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_HEIGHTS_MUSIC = register("music.boss_fear_heights");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_SPIDERS_MUSIC = register("music.boss_fear_spiders");

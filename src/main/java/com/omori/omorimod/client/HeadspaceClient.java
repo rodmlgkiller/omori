@@ -36,9 +36,10 @@ import javax.annotation.Nullable;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class HeadspaceClient {
 
-    private static final Music STUMP = new Music(ModSounds.VAST_FOREST_MUSIC, 0, 0, true);
-    private static final Music PLAYGROUND = new Music(ModSounds.PLAYGROUND_MUSIC, 0, 0, true);
-    private static final Music PYREFLY = new Music(ModSounds.PYREFLY_FOREST_MUSIC, 0, 0, true);
+    private static final java.util.Map<String, Music> MUSIC = new java.util.HashMap<>();
+    /** What plays on maps that keep the music (OMORI's not autoplayed). */
+    @Nullable
+    private static Music playing;
     private static final Music DROWNING = new Music(ModSounds.FEAR_DROWNING_MUSIC, 0, 0, true);
     private static final Music HEIGHTS = new Music(ModSounds.FEAR_HEIGHTS_MUSIC, 0, 0, true);
     private static final Music SPIDERS = new Music(ModSounds.FEAR_SPIDERS_MUSIC, 0, 0, true);
@@ -97,12 +98,13 @@ public final class HeadspaceClient {
             return;
         }
         int id = Headspace.mapAt(mc.player.getX(), mc.player.getZ());
-        event.setMusic(switch (id) {
-            case 89, 117, 152 -> STUMP;
-            case 92 -> PLAYGROUND;
-            case 90, 163 -> null;
-            default -> PYREFLY;
-        });
+        // Each map's own (OMORI's), none, or what was playing.
+        String bgm = id < 0 ? "-" : Headspace.map(id).bgm;
+        if (!bgm.equals("-")) {
+            playing = bgm.isEmpty() || !ModSounds.HEADSPACE_MUSIC.containsKey(bgm) ? null
+                    : MUSIC.computeIfAbsent(bgm, name -> new Music(ModSounds.HEADSPACE_MUSIC.get(name), 0, 0, true));
+        }
+        event.setMusic(playing);
     }
 
     @SubscribeEvent

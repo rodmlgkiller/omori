@@ -58,6 +58,8 @@ public final class HsMap {
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;
+    /** OMORI's music there (a sounds' music.<name>), "" none, "-" whatever plays. */
+    public final String bgm;
     /** A cliff face's tile (for the sides of raised ground), or -1. */
     public final int wallX, wallY;
     /** A plain grass tile (for raised ground's tops), or -1. */
@@ -77,6 +79,7 @@ public final class HsMap {
         height = json.get("height").getAsInt();
         atlasWidth = json.get("atlasWidth").getAsInt();
         atlasHeight = json.get("atlasHeight").getAsInt();
+        bgm = json.has("bgm") ? json.get("bgm").getAsString() : "-";
         cells = new char[width * height];
         JsonArray rows = json.getAsJsonArray("cells");
         for (int y = 0; y < height; y++) {

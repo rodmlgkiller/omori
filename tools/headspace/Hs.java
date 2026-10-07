@@ -15,6 +15,8 @@ import java.util.regex.*;
  * nothing to show), ',' walkable with canopy over it.
  */
 public class Hs {
+    /** The maps made (their ways stay open). */
+    static final Set<Integer> ALL = new HashSet<>();
     static final int T = 32, OBJ_MAX_CELLS = 6, OBJ_MAX_SIDE = 3, MIN_SPRITE_PIXELS = 40;
 
     record Layer(JsonObject json, int z, int order) {}
@@ -26,6 +28,9 @@ public class Hs {
         Files.createDirectories(res.resolve("assets/omori/headspace"));
         Files.createDirectories(res.resolve("assets/omori/textures/headspace"));
         Files.createDirectories(dbg);
+        for (int i = 3; i < a.length; i++) ALL.add(Integer.parseInt(a[i]));
+        ALL.addAll(Set.of(88, 89, 90, 92, 117, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 349, 350, 351, 352, 353, 354,
+                95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105));
         for (int i = 3; i < a.length; i++) map(Integer.parseInt(a[i]), vf, res, dbg);
     }
 
@@ -43,7 +48,8 @@ public class Hs {
             String name = l.get("name").getAsString();
             if (name.startsWith("COLLISION")) { collision = l; continue; }
             if (name.startsWith("REGION")) continue;
-            layers.add(new Layer(l, zIndex(l), i));
+            // (Over everything, zIndex 6: light and shade laid over the map, not things.)
+            if (zIndex(l) < 6) layers.add(new Layer(l, zIndex(l), i));
         }
         layers.sort(Comparator.comparingInt(Layer::z).thenComparingInt(Layer::order));
 
@@ -362,11 +368,21 @@ public class Hs {
             for (JsonElement e : transfers(vf, id, w)) {
                 JsonObject t = e.getAsJsonObject();
                 // (Only ways to maps here: elsewhere the forest closes the way.)
-                if (!Set.of(89, 90, 92, 117, 152).contains(t.get("map").getAsInt())) continue;
+                if (!Set.of(89, 90, 92, 95, 117, 152).contains(t.get("map").getAsInt())) continue;
                 for (int ty = t.get("y0").getAsInt() - 3; ty <= t.get("y1").getAsInt() + 3; ty++) {
                     for (int tx = t.get("x0").getAsInt() - 3; tx <= t.get("x1").getAsInt() + 3; tx++) {
                         if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.') levels[ty * w + tx] = 0;
                     }
+                }
+            }
+        }
+        // Every map: the paths round its ways to the maps here stay at the ground's height (as walked in OMORI).
+        for (JsonElement e : transfers(vf, id, w)) {
+            JsonObject t = e.getAsJsonObject();
+            if (!ALL.contains(t.get("map").getAsInt())) continue;
+            for (int ty = t.get("y0").getAsInt() - 3; ty <= t.get("y1").getAsInt() + 3; ty++) {
+                for (int tx = t.get("x0").getAsInt() - 3; tx <= t.get("x1").getAsInt() + 3; tx++) {
+                    if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.' && (cells[ty * w + tx] == '.' || cells[ty * w + tx] == ',')) levels[ty * w + tx] = 0;
                 }
             }
         }
@@ -456,6 +472,14 @@ public class Hs {
         }
         out.add("things", things2);
         out.add("transfers", transfers(vf, id, w));
+        // Its music (OMORI's: autoplayed, or "" for none; not autoplayed keeps what plays).
+        Path dataFile = vf.resolve(String.format("D%03d.json", id));
+        if (Files.exists(dataFile)) {
+            JsonObject data = Tiled.json(dataFile);
+            boolean auto = data.has("autoplayBgm") && data.get("autoplayBgm").getAsBoolean();
+            String bgm = data.has("bgm") ? data.getAsJsonObject("bgm").get("name").getAsString() : "";
+            out.addProperty("bgm", auto ? bgm : bgm.isEmpty() ? "-" : bgm);
+        }
         Files.writeString(res.resolve("assets/omori/headspace/" + id + ".json"), new GsonBuilder().create().toJson(out));
 
         // Debug: the flat picture, the cells, and the things standing (boxes).
@@ -522,6 +546,9 @@ public class Hs {
             {"DW_Pyrefly.json", 15, 6, 1, 1}, {"DW_Pyrefly.json", 14, 7, 1, 1},
             {"DW_Pyrefly.json", 15, 22, 2, 2}, {"DW_Pyrefly.json", 9, 24, 1, 2}, {"DW_Pyrefly.json", 29, 3, 2, 3},
             {"DW_VastForest.json", 0, 4, 3, 2},
+            // The OLD SHOE, the well, the signpost, the cattails.
+            {"DW_VastForest.json", 4, 8, 4, 3}, {"DW_VastForest.json", 11, 9, 1, 2}, {"DW_VastForest.json", 9, 10, 1, 2},
+            {"DW_VastForest.json", 8, 11, 1, 1},
             {"general_use.json", 6, 0, 2, 1}, {"general_use.json", 8, 0, 2, 1}, {"general_use.json", 4, 0, 1, 1},
             {"general_use.json", 10, 0, 1, 1}, {"general_use.json", 10, 1, 1, 1}, {"general_use.json", 1, 3, 1, 1},
             {"general_use.json", 0, 3, 1, 1},

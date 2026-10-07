@@ -433,3 +433,10 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   pixels in things' outlines take the outline's colour (the stump). Where maps meet, the way between them is open
   ground (a tree drawn over the path's edge no longer blocks it).
 - (user, later) Stairs drawn again with their two tiles of picture; the tile over them is plain grass.
+- (user, later) The rest of the Vast Forest (not ORANGE OASIS, user): maps 95 to 105 (PATH TO BASIL, OLD SHOE and its
+  inside, PINWHEEL FOREST and its east and west, KITE KID, EAST FOREST BRIDGE, the coasts, the train station's
+  waiting area), laid in one piece with the rest where their ways meet, walked into from the playground's south way.
+  Each map plays OMORI's own music (vf_overworld, vf_pinwheel, vf_bridge, vf_train_station, room_peaceful...; maps
+  that don't autoplay keep what plays). New standing things: the OLD SHOE, the well, the signpost, cattails.
+  Overlay layers (zIndex 6, light and shade) are left out of the maps' pictures. Paths round the ways between the
+  maps here stay at the ground's height.

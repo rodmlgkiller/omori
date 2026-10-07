@@ -1863,6 +1863,33 @@ public final class OmoriTestMod {
         commands(1, forestTp(89, 10.5F, 17.25F, 1, 180, 15));
         step(30, () -> screenshot("omoritest_spot_stump.png"));
 
+        section("vast_forest");
+        // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 24, 42, 1, 0, 10));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(80, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "south out of the playground: PINWHEEL FOREST (map 95)", player -> {
+            LOGGER.info("[OMORITEST] playground south walk ended at {} map {}", player.position(), Headspace.mapAt(player.getX(), player.getZ()));
+            for (int z = 134; z <= 142; z++) {
+                StringBuilder sb = new StringBuilder();
+                for (int x = 4110; x <= 4124; x++) {
+                    var s0 = player.level().getBlockState(new BlockPos(x, 0, z));
+                    var s = player.level().getBlockState(new BlockPos(x, 1, z));
+                    sb.append(s0.isAir() ? "_" : "f").append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").substring(0, 2)).append(" ");
+                }
+                LOGGER.info("[OMORITEST] z{} {}", z, sb);
+            }
+            return Headspace.mapAt(player.getX(), player.getZ()) == 95;
+        });
+        commands(1, "gamemode spectator");
+        for (int m : new int[]{95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105}) {
+            commands(1, forestTpWalkable(m));
+            step(120, () -> screenshot("omoritest_vf_" + m + ".png"));
+        }
+        commands(1, "gamemode survival");
+
         section("miss_self");
         // A MISS on an omori player is seen over it in third person too (its numbers stay on the portrait).
         commands(1, "class @s omori", "tp @s 1000.5 -60 1000.5 0 10");
@@ -2051,6 +2078,24 @@ public final class OmoriTestMod {
     private static void useAt(ServerPlayer player, BlockPos pos) {
         player.level().getBlockState(pos).useWithoutItem(player.level(), player,
                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    /** /tp onto the walkable tile nearest a map's middle, looking north a little down. */
+    private static String forestTpWalkable(int map) {
+        com.omori.omorimod.headspace.HsMap m = Headspace.map(map);
+        int bx = m.width / 2, by = m.height / 2, best = Integer.MAX_VALUE;
+        for (int y = 0; y < m.height; y++) {
+            for (int x = 0; x < m.width; x++) {
+                char c = m.cell(x, y);
+                int d = (x - m.width / 2) * (x - m.width / 2) + (y - m.height / 2) * (y - m.height / 2);
+                if ((c == '.' || c == ',') && m.cell(x, y + 1) == '.' && d < best && HsWorld.owns(map, x, y)) {
+                    best = d;
+                    bx = x;
+                    by = y;
+                }
+            }
+        }
+        return forestTp(map, bx + 0.5F, by + 1.5F, 3 + 2 * m.level(bx, by), 180, 25);
     }
 
     /** /tp into the Vast Forest at map tile (tx, ty) (fractional), y blocks up. */
