@@ -1806,6 +1806,31 @@ public final class OmoriTestMod {
                 && player.getZ() < -6);
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
 
+        section("forest_spots");
+        // Only the places being worked on: the playground's entrance (walked through), its ledges, its picnic and
+        // bench, the stairs to OTHERWORLD, the stump.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(89, 10.5F, 27.5F, 1, 0, 20));
+        step(30, () -> screenshot("omoritest_spot_entrance_north.png"));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(60, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "walking south from the stump's path: into the playground", player -> Headspace.mapAt(player.getX(), player.getZ()) == 92
+                && Headspace.tileY(92, player.getZ()) > 9);
+        step(1, () -> screenshot("omoritest_spot_entrance_in.png"));
+        commands(1, forestTp(92, 22.5F, 13, 1, 180, 15));
+        step(30, () -> screenshot("omoritest_spot_entrance_south.png"));
+        commands(1, forestTp(92, 13.5F, 19, 1, 160, 15));
+        step(30, () -> screenshot("omoritest_spot_picnic.png"));
+        commands(1, forestTp(92, 14.5F, 16, 1, 150, 25));
+        step(30, () -> screenshot("omoritest_spot_bench.png"));
+        commands(1, forestTp(92, 9.5F, 24, 1, -120, 20));
+        step(30, () -> screenshot("omoritest_spot_ledge.png"));
+        commands(1, forestTp(117, 29.5F, 38, 1, 210, 15));
+        step(40, () -> screenshot("omoritest_spot_stairs.png"));
+        commands(1, forestTp(89, 10.5F, 17.25F, 1, 180, 15));
+        step(30, () -> screenshot("omoritest_spot_stump.png"));
+
         section("miss_self");
         // A MISS on an omori player is seen over it in third person too (its numbers stay on the portrait).
         commands(1, "class @s omori", "tp @s 1000.5 -60 1000.5 0 10");

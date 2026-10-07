@@ -56,7 +56,11 @@ public class Hs {
         for (Layer l : layers) {
             draw(full, l.json, tss, w, h, null);
             if (l.z < 5) draw(low, l.json, tss, w, h, null); else draw(canopy, l.json, tss, w, h, null);
-            if (l.z == 1) drawOnly(groundOnly, l.json, tss, w, h, firstGround ? null : "TerrainTiles.json");
+            if (l.z == 1) {
+                drawOnly(groundOnly, l.json, tss, w, h, firstGround ? null : "TerrainTiles.json");
+                // Flat things of general_use (a picnic blanket) under what stands on them.
+                if (!firstGround) drawOnly(groundOnly, l.json, tss, w, h, "general_use.json");
+            }
             if (l.z == 1 && firstGround) { draw(base, l.json, tss, w, h, null); firstGround = false; }
             else draw(things, l.json, tss, w, h, "TerrainTiles.json");
         }
@@ -144,7 +148,7 @@ public class Hs {
                     for (int[] q2 : n) {
                         int px = ox - side + q2[0], py = top0 + q2[1];
                         if (q2[0] < 0 || q2[0] >= rw || q2[1] < 0 || q2[1] >= rh || px < 0 || py < 0 || px >= pw || py >= ph) continue;
-                        if (took[q2[1] * rw + q2[0]] || claimed[py * pw + px] || (things.getRGB(px, py) >>> 24) < 128) continue;
+                        if (took[q2[1] * rw + q2[0]] || stampTaken[py * pw + px] || (things.getRGB(px, py) >>> 24) < 128) continue;
                         took[q2[1] * rw + q2[0]] = true;
                         added.add(q2);
                         fq.add(q2);
@@ -328,6 +332,33 @@ public class Hs {
                     q.add(j);
                 }
             }
+            // Not round the ways in and out (the entrance from the stump's path stays at the path's height).
+            for (JsonElement e : transfers(vf, id, w)) {
+                JsonObject t = e.getAsJsonObject();
+                for (int ty = t.get("y0").getAsInt() - 3; ty <= t.get("y1").getAsInt() + 3; ty++) {
+                    for (int tx = t.get("x0").getAsInt() - 3; tx <= t.get("x1").getAsInt() + 3; tx++) {
+                        if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.') levels[ty * w + tx] = 0;
+                    }
+                }
+            }
+        }
+        // Benches and baskets stand in front of the ledges, on the low ground: their tiles stay low.
+        for (int[] in : instances) {
+            Stamp s = stamps.get(in[0]);
+            if (!FIXED.contains(s.name)) continue;
+            int by = (in[2] + s.img.getHeight() - 6) / T;
+            for (int bx = Math.max(0, in[1] / T); bx <= Math.min(w - 1, (in[1] + s.img.getWidth() - 1) / T); bx++) {
+                if (by >= 0 && by < h && kinds[by * w + bx] == '.') levels[by * w + bx] = 0;
+            }
+        }
+        // A ledge's one-tile notch (lower, with the same raised ground on three sides, not walkable): filled.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < w * h; i++) {
+                int nx = i % w, ny = i / w;
+                if (levels[i] != 0 || cells[i] != '#' && cells[i] != ' ' || nx == 0 || ny == 0 || nx == w - 1) continue;
+                int up = levels[i - w], left = levels[i - 1], right = levels[i + 1];
+                if (up > 0 && up == left && up == right) levels[i] = up;
+            }
         }
         // The tile over stairs (their top, drawn with them): 't'.
         for (int i = w; i < w * h; i++) {
@@ -384,7 +415,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(FIXED.contains(s.name) ? 1 : 0);
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -498,6 +529,9 @@ public class Hs {
      * the best ones first, each kept while enough of its pixels aren't another's. Returns {stamp, left, top}; claims
      * their pixels.
      */
+    /** The pixels the stamps took (a tile object's parts may still be taken by it, not the trees'). */
+    static boolean[] stampTaken;
+
     static List<int[]> findStamps(BufferedImage full, List<Stamp> stamps, boolean[] claimed, int pw, int ph) {
         int[] f = full.getRGB(0, 0, pw, ph, null, 0, pw);
         for (int i = 0; i < f.length; i++) f[i] = (f[i] >>> 24) >= 128 ? f[i] | 0xFF000000 : 0;
@@ -567,6 +601,7 @@ public class Hs {
                 if (p >= 0 && own.contains(f[p])) claimed[p] = true;
             }
         }
+        stampTaken = claimed.clone();
         return out;
     }
 
@@ -892,6 +927,14 @@ public class Hs {
         return out;
     }
 
+    /** Whether a tileset's tile (x, y) is part of a stamp (something standing). */
+    static boolean inStamp(String tileset, int x, int y) {
+        for (Object[] s : STAMPS) {
+            if (s[0].equals(tileset) && x >= (int) s[1] && x < (int) s[1] + (int) s[3] && y >= (int) s[2] && y < (int) s[2] + (int) s[4]) return true;
+        }
+        return false;
+    }
+
     /** A layer's tiles of one tileset only (all of them with null). */
     static void drawOnly(BufferedImage out, JsonObject l, List<Tiled.Ts> tss, int w, int h, String onlyTileset) {
         if (!l.has("data")) return;
@@ -903,6 +946,7 @@ public class Hs {
             Tiled.Ts ts = Tiled.find(tss, gid);
             if (ts == null || ts.img() == null || ts.name().startsWith("Tile_") || onlyTileset != null && !ts.name().equals(onlyTileset)) continue;
             int local = (int) (gid - ts.first()), x = (i % w) * T, y = (i / w) * T;
+            if (inStamp(ts.name(), local % ts.cols(), local / ts.cols())) continue;
             int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
             g.drawImage(ts.img(), x, y + T - ts.th(), x + ts.tw(), y + T, sx, sy, sx + ts.tw(), sy + ts.th(), null);
         }

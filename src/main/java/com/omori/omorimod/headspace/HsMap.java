@@ -30,7 +30,16 @@ public final class HsMap {
     /** A thing standing up: its picture (u, v, w, h) in the map's things atlas, left and top in the map's pixels,
      *  the z (pixels) of the plane it stands on, half the width of its trunk (pixels), whether it keeps facing south
      *  (benches, baskets) rather than turning to the camera. */
-    public record Thing(int u, int v, int w, int h, int left, int top, int planeZ, int trunk, boolean fixed) {
+    public record Thing(int u, int v, int w, int h, int left, int top, int planeZ, int trunk, int style) {
+        /** Keeps facing south (benches, baskets) rather than turning to the camera. */
+        public boolean fixed() {
+            return style >= 1;
+        }
+
+        /** A bench, built with its seat and back. */
+        public boolean bench() {
+            return style == 2;
+        }
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;
@@ -82,7 +91,7 @@ public final class HsMap {
         for (JsonElement e : json.getAsJsonArray("things")) {
             JsonArray a = e.getAsJsonArray();
             things.add(new Thing(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(), a.get(3).getAsInt(),
-                    a.get(4).getAsInt(), a.get(5).getAsInt(), a.get(6).getAsInt(), a.size() > 7 ? a.get(7).getAsInt() : 8, a.size() > 8 && a.get(8).getAsInt() == 1));
+                    a.get(4).getAsInt(), a.get(5).getAsInt(), a.get(6).getAsInt(), a.size() > 7 ? a.get(7).getAsInt() : 8, a.size() > 8 ? a.get(8).getAsInt() : 0));
         }
         for (JsonElement e : json.getAsJsonArray("transfers")) {
             JsonObject t = e.getAsJsonObject();

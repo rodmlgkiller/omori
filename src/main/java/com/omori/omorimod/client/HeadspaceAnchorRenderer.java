@@ -203,8 +203,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     // ---------------------------------------------------------------- building a part of a map, once
 
     private static final class Quads {
-        private float[] data = new float[1024];
-        private int size;
+        float[] data = new float[1024];
+        int size;
 
         void add(float x, float y, float z, float u, float v) {
             if (size + 5 > data.length) {
@@ -305,12 +305,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     if (corner(map, tx, ty + 1) == 0) {
                         ground.upright(x, z + 2, x + 2, z + 2, bottom, top, u0, v0, u1, v1);
                     }
-                    boolean behind = ty > 0 && map.level(tx, ty - 1) == level && map.kind(tx, ty - 1) == '.';
-                    if (behind) {
-                        ground.flat(x, z, x + 2, z + 2, top, u0, (ty - 1) * T / th, u1, ty * T / th);
-                    } else {
-                        ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
-                    }
+                    ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
+                } else if (level > 0 && grass) {
+                    // Raised ground's top: grass only.
+                    ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
                 }
@@ -345,20 +343,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
                         // Stairs next to it start a tile lower.
-                        int below = map.kind(nx, ny) == 'r' ? map.level(nx, ny) - 1 : map.level(nx, ny);
+                        // Another map's tile (where maps meet) counts as ground level.
+                        int below = !HsWorld.owns(map.id, nx, ny) ? 0 : map.kind(nx, ny) == 'r' ? map.level(nx, ny) - 1 : map.level(nx, ny);
                         if (below >= level || s[1] == 1 && kind == 'f' || s[1] == 1 && kind == 'r') continue;
                         // A corner's slope covers that side.
                         int c = corner(map, nx, ny);
                         if (s[1] == 1 && c != 0 || s[0] == -1 && c == 1 || s[0] == 1 && c == 2) continue;
-                        // Beside stairs: only over their steps (from their foot, south, to their top, north).
-                        if (s[0] != 0 && map.kind(nx, ny) == 'r') {
-                            float xs = s[0] == -1 ? x : x + 2, foot = 1 + 2 * (level - 1);
-                            ground.add(xs, top, z, wu0, wv0);
-                            ground.add(xs, top, z + 2, wu0, wv1);
-                            ground.add(xs, foot, z + 2, wu1, wv1);
-                            ground.add(xs, top, z, wu1, wv0);
-                            continue;
-                        }
+                        // Nothing beside stairs, nor round them (their sides are the raised ground's).
+                        if (kind == 'r' || map.kind(nx, ny) == 'r') continue;
                         if (s[1] == -1 && kind == 'r') continue;
                         float low = 1 + 2 * below;
                         // A whole tile's picture for each tile of height.
@@ -383,7 +375,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     && HsWorld.owns(map.id, tileX, tileY)) {
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v(), key -> {
                     Quads quads = new Quads();
-                    addThing(quads, mask, map, thing, -thing.w() / PX / 2, 0, 0);
+                    if (thing.bench()) {
+                        addBench(quads, mask, map, thing);
+                    } else {
+                        addThing(quads, mask, map, thing, -thing.w() / PX / 2, 0, 0);
+                    }
                     return quads.upload();
                 });
                 if (mesh != null) {
@@ -423,6 +419,40 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             return 2;
         }
         return 0;
+    }
+
+    /**
+     * A bench as a bench: its picture's top half (its back's planks) standing at the back, its lower half (the seat,
+     * seen from over it in OMORI) lying flat in front at sitting height, and a leg under each corner (the picture's
+     * legs' colour).
+     */
+    private static void addBench(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float seatY = 0.55F, w = t.w() / PX, left = -w / 2;
+        int backRows = t.h() / 2, seatRows = t.h() - backRows - 3;
+        float depth = seatRows / PX;
+        Pic back = new Pic(t.u(), t.v(), t.w(), backRows, map.atlasWidth, map.atlasHeight);
+        addPicture(quads, mask, back, left, -depth, seatY);
+        int from = quads.size;
+        addPicture(quads, mask, new Pic(t.u(), t.v() + backRows, t.w(), seatRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
+        // Laid flat: the picture's up goes north, its depth up.
+        for (int i = from; i < quads.size; i += 5) {
+            float y = quads.data[i + 1], z = quads.data[i + 2];
+            quads.data[i + 1] = seatY + z;
+            quads.data[i + 2] = -y;
+        }
+        float aw = map.atlasWidth, ah = map.atlasHeight;
+        float lu0 = (t.u() + t.w() * 0.12F) / aw, lu1 = lu0 + 1 / aw, lv0 = (t.v() + t.h() - 2) / ah, lv1 = lv0 + 1 / ah;
+        float[] xs = {left + w * 0.1F, left + w * 0.86F};
+        float[] zs = {-0.08F, -depth + 0.12F};
+        for (float lx : xs) {
+            for (float lz : zs) {
+                float s = 0.1F;
+                quads.upright(lx, lz, lx + s, lz, 0, seatY, lu0, lv0, lu1, lv1);
+                quads.upright(lx, lz - s, lx + s, lz - s, 0, seatY, lu0, lv0, lu1, lv1);
+                quads.upright(lx, lz - s, lx, lz, 0, seatY, lu0, lv0, lu1, lv1);
+                quads.upright(lx + s, lz - s, lx + s, lz, 0, seatY, lu0, lv0, lu1, lv1);
+            }
+        }
     }
 
     /** A picture u, v, w, h in a texture aw x ah. */

@@ -408,3 +408,8 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   of them round them (the second pinwheel's pole, the stump's roots). The tether ball's pole is in the middle of its
   chalk circle. The mirror shows OMORI alone (the wiki's Dw_alone.gif, as when OMORI has nobody with him).
 - (user, later) NEIGHBOR'S ROOM: the TENTACLE is drawn on its own block (its interaction box covers it).
+- (user, later) The playground's entrance is clear again (no raised ground round the ways between maps); raised
+  ground's tops are grass only; a ledge's one-tile notches are filled; cliff sides toward another map are drawn; no
+  panels beside stairs. Benches stand on the low ground in front of the ledges, built as benches (back, seat, legs);
+  the picnic blanket stays under its basket. The stump keeps all its roots. The TENTACLE's waterline is whole.
+  Tests: section forest_spots looks only at the places being worked on.
