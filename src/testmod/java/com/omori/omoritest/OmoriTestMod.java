@@ -1828,12 +1828,16 @@ public final class OmoriTestMod {
         step(30, () -> screenshot("omoritest_spot_ledge.png"));
         commands(1, forestTp(92, 14, 23.5F, 1, 180, 15));
         step(30, () -> screenshot("omoritest_spot_bars.png"));
+        commands(1, forestTp(92, 29.5F, 27.5F, 1, 160, 10));
+        step(30, () -> screenshot("omoritest_spot_slide.png"));
         commands(1, forestTp(92, 25.5F, 20, 1, 180, 15));
         step(30, () -> screenshot("omoritest_spot_swing.png"));
         commands(1, "gamemode spectator", forestTp(92, 21, 24, 45, 0, 90));
         step(40, () -> screenshot("omoritest_spot_above.png"));
-        commands(1, forestTp(117, 32.5F, 30, 50, 0, 90));
-        step(40, () -> screenshot("omoritest_spot_above_117.png"));
+        commands(1, forestTp(117, 26, 40, 14, -140, 25));
+        step(40, () -> screenshot("omoritest_spot_ladder_a.png"));
+        commands(1, forestTp(117, 40, 24, 10, 120, 20));
+        step(40, () -> screenshot("omoritest_spot_ladder_b.png"));
         commands(1, "gamemode survival");
         commands(1, forestTp(117, 29.5F, 38, 1, 210, 15));
         step(40, () -> screenshot("omoritest_spot_stairs.png"));

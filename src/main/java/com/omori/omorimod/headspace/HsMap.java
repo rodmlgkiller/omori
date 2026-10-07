@@ -46,6 +46,11 @@ public final class HsMap {
             return style == 4;
         }
 
+        /** The playground's slide, built as a slide. */
+        public boolean slide() {
+            return style == 5;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;

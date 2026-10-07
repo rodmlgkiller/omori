@@ -274,8 +274,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 float top = 1 + 2 * level;
                 // Plain grass (for raised ground's tops OMORI draws with an edge).
                 boolean grass = map.grassX >= 0;
-                float gu0 = grass ? map.grassX * T / tw : u0, gu1 = grass ? (map.grassX + 1) * T / tw : u1;
-                float gv0 = grass ? map.grassY * T / th : v0, gv1 = grass ? (map.grassY + 1) * T / th : v1;
+                // (Half a pixel in from its sides: nothing of the tiles round it shows at the seams.)
+                float gu0 = grass ? (map.grassX * T + 0.5F) / tw : u0, gu1 = grass ? ((map.grassX + 1) * T - 0.5F) / tw : u1;
+                float gv0 = grass ? (map.grassY * T + 0.5F) / th : v0, gv1 = grass ? ((map.grassY + 1) * T - 0.5F) / th : v1;
                 if (kind == 'r' && level > 0) {
                     // Stairs: four steps of half a block (as walked: HsStepBlock); their picture is this tile and the
                     // one over it (their top), an eighth of it for each step's riser and tread.
@@ -316,8 +317,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 // Wherever the ground drops (and no face shows it), a cliff's side down to it: no gaps.
                 if (level > 0) {
                     boolean wall = map.wallX >= 0;
-                    float wu0 = wall ? map.wallX * T / tw : u0, wu1 = wall ? (map.wallX + 1) * T / tw : u1;
-                    float wv0 = wall ? map.wallY * T / th : v0, wv1 = wall ? (map.wallY + 1) * T / th : v1;
+                    float wu0 = wall ? (map.wallX * T + 0.5F) / tw : u0, wu1 = wall ? ((map.wallX + 1) * T - 0.5F) / tw : u1;
+                    float wv0 = wall ? (map.wallY * T + 0.5F) / th : v0, wv1 = wall ? ((map.wallY + 1) * T - 0.5F) / th : v1;
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
@@ -362,7 +363,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     && HsWorld.owns(map.id, tileX, tileY)) {
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v(), key -> {
                     Quads quads = new Quads();
-                    if (thing.swing()) {
+                    if (thing.slide()) {
+                        addSlide(quads, mask, map, thing);
+                    } else if (thing.swing()) {
                         addSwing(quads, mask, map, thing);
                     } else if (thing.bars()) {
                         addBars(quads, mask, map, thing);
@@ -437,6 +440,31 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         for (float x = -half + 0.5F; x < half - 0.3F; x += 0.5F) {
             box(q, map, t, 9, 4, x, high + 0.02F, -side, x + 0.08F, high + 0.1F, side);
+        }
+    }
+
+    /**
+     * The slide as a slide: its ladder standing at the east end, a small landing on top, and its chute (its pink bed
+     * between two rails) going down west to the ground, in the colours of OMORI's picture of it.
+     */
+    private static void addSlide(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float topY = 2.6F, xTop = 1.6F, xEnd = -2.3F, half = 0.45F;
+        int n = 16;
+        for (int i = 0; i < n; i++) {
+            float f0 = (float) i / n, f1 = (float) (i + 1) / n;
+            float x0 = xEnd + (xTop - xEnd) * f0, x1 = xEnd + (xTop - xEnd) * f1;
+            float y0 = 0.15F + (topY - 0.15F) * f0 * f0, y1 = 0.15F + (topY - 0.15F) * f1 * f1;
+            float lo = Math.min(y0, y1), hi = Math.max(y0, y1);
+            box(q, map, t, 38, 40, x0, lo, -half + 0.08F, x1, hi + 0.05F, half - 0.08F);
+            box(q, map, t, 34, 40, x0, lo, -half, x1, hi + 0.25F, -half + 0.08F);
+            box(q, map, t, 34, 40, x0, lo, half - 0.08F, x1, hi + 0.25F, half);
+        }
+        box(q, map, t, 45, 23, xTop, topY - 0.1F, -half, xTop + 0.45F, topY + 0.05F, half);
+        for (float z : new float[]{-half, half - 0.1F}) {
+            box(q, map, t, 59, 50, xTop + 0.35F, 0, z, xTop + 0.45F, topY + 0.6F, z + 0.1F);
+        }
+        for (float y = 0.4F; y < topY; y += 0.45F) {
+            box(q, map, t, 52, 52, xTop + 0.37F, y, -half, xTop + 0.43F, y + 0.06F, half);
         }
     }
 

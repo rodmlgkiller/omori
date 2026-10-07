@@ -211,15 +211,19 @@ public class Hs {
         // ladder up to OTHERWORLD, map 117.)
         for (int[] tall : TALL) {
             if (tall[0] != id) continue;
+            // Only the ladder's own colours (general_use's ladder tiles), not the grass round it.
+            Set<Integer> lad = new HashSet<>();
+            for (Tiled.Ts ts : tss) if (ts.name().equals("general_use.json") && ts.img() != null)
+                for (int ly = 2 * T; ly < 4 * T; ly++) for (int lx = 5 * T; lx < 6 * T; lx++) { int c = ts.img().getRGB(lx, ly); if ((c >>> 24) >= 128) lad.add(c | 0xFF000000); }
             int lx0 = tall[1] * T, lx1 = lx0 + T, ly0 = tall[2] * T, ly1 = (tall[3] + 1) * T;
             int sx0 = lx1, sx1 = lx0, sy0 = ly1, sy1 = ly0;
             for (int py = ly0; py < ly1; py++) for (int px = lx0; px < lx1; px++) {
-                if ((things.getRGB(px, py) >>> 24) >= 128 && !claimed[py * pw + px]) { sx0 = Math.min(sx0, px); sx1 = Math.max(sx1, px); sy0 = Math.min(sy0, py); sy1 = Math.max(sy1, py); }
+                if ((things.getRGB(px, py) >>> 24) >= 128 && lad.contains(things.getRGB(px, py) | 0xFF000000) && !claimed[py * pw + px]) { sx0 = Math.min(sx0, px); sx1 = Math.max(sx1, px); sy0 = Math.min(sy0, py); sy1 = Math.max(sy1, py); }
             }
             if (sx1 < sx0) continue;
             BufferedImage s = img(sx1 - sx0 + 1, sy1 - sy0 + 1);
             for (int py = sy0; py <= sy1; py++) for (int px = sx0; px <= sx1; px++) {
-                if ((things.getRGB(px, py) >>> 24) < 128 || claimed[py * pw + px]) continue;
+                if ((things.getRGB(px, py) >>> 24) < 128 || !lad.contains(things.getRGB(px, py) | 0xFF000000) || claimed[py * pw + px]) continue;
                 s.setRGB(px - sx0, py - sy0, full.getRGB(px, py));
                 claimed[py * pw + px] = true;
                 int under = (base.getRGB(px, py) >>> 24) >= 128 ? base.getRGB(px, py) : 0;
@@ -231,7 +235,8 @@ public class Hs {
         for (int p = 0; p < pw * ph; p++) {
             if (!claimed[p]) continue;
             int c = groundOnly.getRGB(p % pw, p / pw);
-            flat.setRGB(p % pw, p / pw, (c >>> 24) >= 128 ? c : groundColor);
+            // Over nothing (the ladder to OTHERWORLD over the void): nothing.
+            flat.setRGB(p % pw, p / pw, (c >>> 24) >= 128 ? c : base.getRGB(p % pw, p / pw));
         }
         // OMORI's events' sprites kept (the tether ball).
         for (Object[] e : EVENT_THINGS) {
@@ -484,6 +489,8 @@ public class Hs {
             {92, "../hs/DW_Playground_NPCs.png", 301, 0, 28, 96, 752, 659, 0},
             // Its swings (event 9 at 24, 15, <Sprite Offset X: +32>; DW_Playground_NPCs character 5, empty).
             {92, "../hs/DW_Playground_NPCs.png", 512, 384, 128, 96, 24 * 32 + 16 + 32, 16 * 32, 4},
+            // Its slide (event 21 at 29, 23; the tileset's own picture of it, nobody on it).
+            {92, "img_img_tilesets_DW_VastForest.png", 64, 192, 64, 96, 29 * 32 + 16, 24 * 32, 5},
     };
 
     /** See map(): maps whose forest stands on the ledges' higher ground. */

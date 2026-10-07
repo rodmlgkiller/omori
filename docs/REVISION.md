@@ -422,3 +422,7 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   playground's swings (event 9, DW_Playground_NPCs character 5) stand as a swing set (A-shaped legs, top bar, two
   seats on ropes). The ladder to OTHERWORLD left nothing behind (over the void, no grass); the grass tile for raised
   tops is chosen all one colour (no stray pixels).
+- (user, later) The ladder to OTHERWORLD: nothing of it is left on the ground (no grass in its shape over the void),
+  and its standing picture is the ladder alone (no grass from round it). Grass and cliff tiles are sampled half a
+  pixel in from their sides (no stray pixels at the tiles' seams). The playground's slide (event 21) stands as a
+  slide: its ladder, a landing, and its chute curving down to the ground, in its picture's colours.
