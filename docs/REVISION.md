@@ -386,3 +386,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   blocks each, stairs are slopes (half steps to walk up); the sky is NEIGHBOR'S ROOM's space.
 - (user, later) NEIGHBOR'S ROOM: the TENTACLE is OMORI's own (DW_NEIGHBOURSROOM character 6), in the middle of its
   puddle; behind the door up the stairs the leaves go on (no second door in their picture).
+- (user, later) Vast Forest fixes: stairs are four real steps (as walked); every drop in the ground has a cliff side
+  (no gaps); stairs that only lead out of a map (the playground's entrance) are flat; things lifted off the picture
+  leave the ground's own pattern (its terrain tiles) and the trees only take their own colours (the pinwheel, benches
+  stay whole); the trees keep their dark outline (only light grass at their foot stays on the ground); trees cut by a
+  map's side are found too; tile objects (the stump, the pinwheels) stand up whole; wide flat marks (the tether ball's
+  chalk circle) stay on the ground; the square palm patterns are gone (only the palms on their own).

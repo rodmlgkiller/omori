@@ -33,6 +33,8 @@ public final class HsMap {
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;
+    /** A cliff face's tile (for the sides of raised ground), or -1. */
+    public final int wallX, wallY;
     private final char[] cells;
     /** Heights in tiles, and 'f' cliff faces / 'r' stairs (else '.'). */
     private final byte[] levels;
@@ -53,6 +55,8 @@ public final class HsMap {
         for (int y = 0; y < height; y++) {
             rows.get(y).getAsString().getChars(0, width, cells, y * width);
         }
+        wallX = json.has("wall") ? json.getAsJsonArray("wall").get(0).getAsInt() : -1;
+        wallY = json.has("wall") ? json.getAsJsonArray("wall").get(1).getAsInt() : -1;
         levels = new byte[width * height];
         kinds = new char[width * height];
         java.util.Arrays.fill(kinds, '.');

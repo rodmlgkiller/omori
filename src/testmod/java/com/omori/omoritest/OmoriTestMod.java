@@ -1761,10 +1761,21 @@ public final class OmoriTestMod {
         commands(1, forestTp(92, 21.5F, 20, 1, 160, 10));
         step(20, () -> screenshot("omoritest_forest_playground.png"));
         // Raised ground: the playground's ledges, the stairs up to the ladder (map 117).
+        commands(1, forestTp(92, 22.5F, 13, 1, 180, 10));
+        step(30, () -> screenshot("omoritest_forest_entrance.png"));
+        serverCheck(1, "the playground's entrance stairs: flat (the way from the stump is clear)", player -> {
+            HsWorld.Placement pg = HsWorld.placement(92);
+            return player.level().getBlockState(new BlockPos(pg.blockX(22), 1, pg.blockZ(9))).isAir();
+        });
         commands(1, forestTp(92, 17.5F, 14, 1, 180, 20));
         step(30, () -> screenshot("omoritest_forest_ledge.png"));
         commands(1, forestTp(117, 32.5F, 38, 1, 180, 5));
         step(40, () -> screenshot("omoritest_forest_stairs.png"));
+        commands(1, "gamemode spectator", forestTp(117, 32.5F, 44, 14, 180, 30));
+        step(30, () -> screenshot("omoritest_forest_plateau.png"));
+        commands(1, forestTp(117, 6.5F, 40, 2, 180, 10));
+        step(30, () -> screenshot("omoritest_forest_pinwheel.png"));
+        commands(1, "gamemode survival");
         serverCheck(1, "the stairs up: half steps, the top two tiles up", player -> {
             HsWorld.Placement way = HsWorld.placement(117);
             return player.level().getBlockState(new BlockPos(way.blockX(32), 1, way.blockZ(34) + 1)).is(com.omori.omorimod.headspace.HeadspaceBlocks.STEP.get())

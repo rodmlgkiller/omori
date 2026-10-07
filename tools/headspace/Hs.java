@@ -50,10 +50,13 @@ public class Hs {
         // The pictures: everything, the floor (all but ABOVE ALL), the canopy (ABOVE ALL), the first ground layer
         // (what's under things), and what isn't ground (no first layer, no terrain tiles).
         BufferedImage full = img(pw, ph), low = img(pw, ph), canopy = img(pw, ph), base = img(pw, ph), things = img(pw, ph);
+        // The ground alone: the first ground layer and the terrain tiles (patches, ledges) of the others.
+        BufferedImage groundOnly = img(pw, ph);
         boolean firstGround = true;
         for (Layer l : layers) {
             draw(full, l.json, tss, w, h, null);
             if (l.z < 5) draw(low, l.json, tss, w, h, null); else draw(canopy, l.json, tss, w, h, null);
+            if (l.z == 1) drawOnly(groundOnly, l.json, tss, w, h, firstGround ? null : "TerrainTiles.json");
             if (l.z == 1 && firstGround) { draw(base, l.json, tss, w, h, null); firstGround = false; }
             else draw(things, l.json, tss, w, h, "TerrainTiles.json");
         }
@@ -99,15 +102,43 @@ public class Hs {
         int groundColor = commonColor(base);
         groundFringes(stamps, instances, base, claimed, pw);
         cleanOutlines(stamps, instances, full, base, claimed, pw, ph);
+        // Tile objects (the stump, the pinwheels): each stands up whole, as drawn (its first drawing).
+        List<Sprite> objectSprites = new ArrayList<>();
+        for (JsonObject l : raw) {
+            if (!l.has("objects")) continue;
+            for (JsonElement e : l.getAsJsonArray("objects")) {
+                JsonObject o = e.getAsJsonObject();
+                if (!o.has("gid")) continue;
+                long gid = o.get("gid").getAsLong() & 0x1FFFFFFFL;
+                Tiled.Ts ts = Tiled.find(tss, gid);
+                if (ts == null) continue;
+                int local = (int) (gid - ts.first());
+                int ox = Math.round(o.get("x").getAsFloat()), oy = Math.round(o.get("y").getAsFloat());
+                int ow = Math.round(o.get("width").getAsFloat()), oh = Math.round(o.get("height").getAsFloat());
+                BufferedImage pic = img(ow, oh);
+                Graphics2D pg = pic.createGraphics();
+                if (ts.img() != null) {
+                    int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
+                    pg.drawImage(ts.img(), 0, 0, ow, oh, sx, sy, sx + ts.tw(), sy + ts.th(), null);
+                } else if (ts.images().containsKey(local)) {
+                    pg.drawImage(ts.images().get(local), 0, 0, ow, oh, null);
+                }
+                pg.dispose();
+                for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
+                    int px = ox + x, py = oy - oh + y;
+                    if (px < 0 || py < 0 || px >= pw || py >= ph || (pic.getRGB(x, y) >>> 24) < 128) continue;
+                    if (full.getRGB(px, py) == pic.getRGB(x, y)) claimed[py * pw + px] = true;
+                }
+                objectSprites.add(new Sprite(pic, ox, oy - oh, oy - 6, oy));
+            }
+        }
         BufferedImage flat = img(pw, ph);
         flat.getGraphics().drawImage(full, 0, 0, null);
-        for (int p = 0; p < pw * ph; p++) {
-            if (claimed[p]) flat.setRGB(p % pw, p / pw, under(base, p % pw, p / pw, groundColor));
-        }
         // Solid groups: small ones not found as stamps are cut out of the picture and stand up too; the rest (the
         // forest, water) stays flat and solid.
         boolean[] seen = new boolean[w * h];
         List<Sprite> sprites = new ArrayList<>();
+        sprites.addAll(objectSprites);
         List<List<Integer>> groups = new ArrayList<>();
         for (int i = 0; i < w * h; i++) {
             if (coll[i] != 0 || seen[i]) continue;
@@ -158,6 +189,8 @@ public class Hs {
             }
             sprites.add(new Sprite(s, sx0, sy0, sy1 - 4, sy1 + 1));
         }
+        // Where things were taken off the picture: the ground round them, carried in.
+        for (int p = 0; p < pw * ph; p++) if (claimed[p]) flat.setRGB(p % pw, p / pw, groundOnly.getRGB(p % pw, p / pw));
         // Nothing at all there (outside the map's picture).
         for (int i = 0; i < w * h; i++) {
             int cx = i % w, cy = i / w;
@@ -203,6 +236,17 @@ public class Hs {
         // Heights: cliffs and stairs (see heights()).
         char[] kinds = new char[w * h];
         int[] levels = heights(layers, tss, w, h, kinds);
+        flattenPassages(levels, kinds, cells, w, h, transfers(vf, id, w));
+        // A cliff face's picture for the sides of raised ground (a face with faces on both sides).
+        for (int i = 0; i < w * h; i++) {
+            int wx = i % w;
+            if (kinds[i] == 'f' && wx > 0 && wx < w - 1 && kinds[i - 1] == 'f' && kinds[i + 1] == 'f') {
+                JsonArray wall = new JsonArray();
+                wall.add(wx); wall.add(i / w);
+                out.add("wall", wall);
+                break;
+            }
+        }
         JsonArray levelRows = new JsonArray(), kindRows = new JsonArray();
         for (int r = 0; r < h; r++) {
             StringBuilder l = new StringBuilder();
@@ -283,8 +327,6 @@ public class Hs {
             {"DW_Pyrefly.json", 6, 2, 2, 2}, {"DW_Pyrefly.json", 6, 4, 1, 2}, {"DW_Pyrefly.json", 7, 4, 1, 2},
             {"DW_Pyrefly.json", 0, 6, 1, 2}, {"DW_Pyrefly.json", 7, 6, 1, 2}, {"DW_Pyrefly.json", 0, 8, 2, 2},
             {"DW_Pyrefly.json", 12, 4, 2, 2}, {"DW_Pyrefly.json", 10, 6, 2, 2}, {"DW_Pyrefly.json", 12, 6, 2, 2},
-            {"DW_Pyrefly.json", 8, 2, 2, 2}, {"DW_Pyrefly.json", 10, 2, 2, 2}, {"DW_Pyrefly.json", 8, 4, 2, 2},
-            {"DW_Pyrefly.json", 10, 4, 2, 2}, {"DW_Pyrefly.json", 8, 6, 2, 2},
             {"DW_Pyrefly.json", 13, 1, 1, 1}, {"DW_Pyrefly.json", 14, 1, 1, 1}, {"DW_Pyrefly.json", 4, 5, 1, 1},
             {"DW_Pyrefly.json", 15, 6, 1, 1}, {"DW_Pyrefly.json", 14, 7, 1, 1},
             {"DW_Pyrefly.json", 15, 22, 2, 2}, {"DW_Pyrefly.json", 9, 24, 1, 2}, {"DW_Pyrefly.json", 29, 3, 2, 3},
@@ -317,9 +359,16 @@ public class Hs {
         return out;
     }
 
+    /** The picture's pixel under a stamp's pixel k at (px, py), or -1 off the picture. */
+    static int at(int px, int py, int k, int sw, int pw, int ph) {
+        int x = px + k % sw, y = py + k / sw;
+        return x < 0 || y < 0 || x >= pw || y >= ph ? -1 : y * pw + x;
+    }
+
     /**
-     * Where the stamps are in the picture (every 4 pixels; pixel for pixel the same colour): the best ones first,
-     * each kept while enough of its pixels aren't another's. Returns {stamp, left, top}; claims their pixels.
+     * Where the stamps are in the picture (every 2 pixels, also cut off by its sides; pixel for pixel the same colour):
+     * the best ones first, each kept while enough of its pixels aren't another's. Returns {stamp, left, top}; claims
+     * their pixels.
      */
     static List<int[]> findStamps(BufferedImage full, List<Stamp> stamps, boolean[] claimed, int pw, int ph) {
         int[] f = full.getRGB(0, 0, pw, ph, null, 0, pw);
@@ -331,14 +380,22 @@ public class Hs {
             if (n < 40) continue;
             int[] samples = new int[16];
             for (int k = 0; k < 16; k++) samples[k] = s.opaque[k * n / 16];
-            for (int py = 0; py + sh <= ph; py += 2) {
-                for (int px = 0; px + sw <= pw; px += 2) {
+            for (int py = -sh / 2; py + sh / 2 <= ph; py += 2) {
+                for (int px = -sw / 2; px + sw / 2 <= pw; px += 2) {
                     int hit = 0;
-                    for (int k : samples) if (f[(py + k / sw) * pw + px + k % sw] == s.rgb[k]) hit++;
-                    if (hit < 5) continue;
-                    int match = 0;
-                    for (int k : s.opaque) if (f[(py + k / sw) * pw + px + k % sw] == s.rgb[k]) match++;
-                    if (match >= 0.3 * n) found.add(new int[]{si, px, py, match});
+                    for (int k : samples) {
+                        int p = at(px, py, k, sw, pw, ph);
+                        if (p >= 0 && f[p] == s.rgb[k]) hit++;
+                    }
+                    if (hit < 4) continue;
+                    int match = 0, inside = 0;
+                    for (int k : s.opaque) {
+                        int p = at(px, py, k, sw, pw, ph);
+                        if (p < 0) continue;
+                        inside++;
+                        if (f[p] == s.rgb[k]) match++;
+                    }
+                    if (inside >= n / 2 && match >= 0.3 * inside) found.add(new int[]{si, px, py, match, inside});
                 }
             }
         }
@@ -346,25 +403,34 @@ public class Hs {
         List<int[]> out = new ArrayList<>();
         for (int[] c : found) {
             Stamp s = stamps.get(c[0]);
-            int sw = s.img.getWidth(), n = s.opaque.length, free = 0;
+            int sw = s.img.getWidth(), free = 0;
             for (int k : s.opaque) {
-                int p = (c[2] + k / sw) * pw + c[1] + k % sw;
-                if (!claimed[p] && f[p] == s.rgb[k]) free++;
+                int p = at(c[1], c[2], k, sw, pw, ph);
+                if (p >= 0 && !claimed[p] && f[p] == s.rgb[k]) free++;
             }
-            if (free < 0.3 * n) continue;
+            if (free < 0.3 * c[4]) continue;
             for (int k : s.opaque) {
-                int p = (c[2] + k / sw) * pw + c[1] + k % sw;
-                if (f[p] == s.rgb[k]) claimed[p] = true;
+                int p = at(c[1], c[2], k, sw, pw, ph);
+                if (p >= 0 && f[p] == s.rgb[k]) claimed[p] = true;
             }
             // Its soft edges (blended with what is under) go with it.
-            for (int k : s.soft) claimed[(c[2] + k / sw) * pw + c[1] + k % sw] = true;
+            for (int k : s.soft) {
+                int p = at(c[1], c[2], k, sw, pw, ph);
+                if (p >= 0) claimed[p] = true;
+            }
             out.add(new int[]{c[0], c[1], c[2]});
         }
-        // What they cover goes from the picture (some forests draw them a little differently).
+        // What they cover goes from the picture (some forests draw them a little differently), but only in their own
+        // colours: what lies under or over them (a pinwheel, a bench) stays.
         for (int[] c : out) {
             Stamp s = stamps.get(c[0]);
             int sw = s.img.getWidth();
-            for (int k : s.opaque) claimed[(c[2] + k / sw) * pw + c[1] + k % sw] = true;
+            Set<Integer> own = new HashSet<>();
+            for (int k : s.opaque) own.add(s.rgb[k]);
+            for (int k : s.opaque) {
+                int p = at(c[1], c[2], k, sw, pw, ph);
+                if (p >= 0 && own.contains(f[p])) claimed[p] = true;
+            }
         }
         return out;
     }
@@ -450,8 +516,11 @@ public class Hs {
             Stamp s = stamps.get(in[0]);
             int sw = s.img.getWidth(), sh = s.img.getHeight();
             for (int k : s.opaque) {
-                if (k / sw < sh * 3 / 4 || !ground.contains(s.rgb[k])) continue;
-                claimed[(in[2] + k / sw) * pw + in[1] + k % sw] = false;
+                int c = s.rgb[k], luma = ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10;
+                // Light grass only (not the outline), in the last fifth.
+                if (k / sw < sh * 4 / 5 || luma < 150 || !ground.contains(c)) continue;
+                int p = at(in[1], in[2], k, sw, pw, base.getHeight());
+                if (p >= 0) claimed[p] = false;
                 if (!done[in[0]]) s.img.setRGB(k % sw, k / sw, 0);
             }
             done[in[0]] = true;
@@ -475,6 +544,60 @@ public class Hs {
             if (claimed[p] || !near[p]) continue;
             int c = full.getRGB(p % pw, p / pw);
             if ((c >>> 24) >= 128 && colours.contains(c | 0xFF000000) && c != base.getRGB(p % pw, p / pw)) claimed[p] = true;
+        }
+    }
+
+    /** Holes in a picture filled from their edges inwards, each pixel with the commonest colour round it. */
+    static void fillHoles(BufferedImage img, boolean[] hole, int w, int h) {
+        int[] px = img.getRGB(0, 0, w, h, null, 0, w);
+        boolean[] todo = hole.clone();
+        List<Integer> left = new ArrayList<>();
+        for (int p = 0; p < w * h; p++) if (todo[p]) left.add(p);
+        int[] vals = new int[8];
+        while (!left.isEmpty()) {
+            List<int[]> done = new ArrayList<>();
+            List<Integer> still = new ArrayList<>();
+            for (int p : left) {
+                int x = p % w, y = p / w, n = 0;
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                    if (dx == 0 && dy == 0) continue;
+                    int nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h || todo[ny * w + nx]) continue;
+                    vals[n++] = px[ny * w + nx];
+                }
+                if (n == 0) { still.add(p); continue; }
+                int best = vals[0], bestCount = 0;
+                for (int i = 0; i < n; i++) {
+                    int count = 0;
+                    for (int j = 0; j < n; j++) if (vals[j] == vals[i]) count++;
+                    if (count > bestCount) { bestCount = count; best = vals[i]; }
+                }
+                done.add(new int[]{p, best});
+            }
+            if (done.isEmpty()) break;
+            for (int[] d : done) { px[d[0]] = d[1]; todo[d[0]] = false; }
+            left = still;
+        }
+        img.setRGB(0, 0, w, h, px, 0, w);
+    }
+
+    /**
+     * Stairs that only lead to a way out of the map (the playground's entrance, from the path): flat, with the raised
+     * ground's tiles in their columns, so nothing stands in the way between maps.
+     */
+    static void flattenPassages(int[] level, char[] kinds, char[] cells, int w, int h, JsonArray transfers) {
+        for (int i = 0; i < w * h; i++) {
+            if (kinds[i] != 'r') continue;
+            int x = i % w, y = i / w;
+            while (y > 0 && level[(y - 1) * w + x] > 0) y--;
+            boolean exit = false;
+            for (JsonElement e : transfers) {
+                JsonObject t = e.getAsJsonObject();
+                if (x >= t.get("x0").getAsInt() - 1 && x <= t.get("x1").getAsInt() + 1
+                        && y - 1 >= t.get("y0").getAsInt() - 2 && y - 1 <= t.get("y1").getAsInt() + 2) exit = true;
+            }
+            if (!exit) continue;
+            for (int yy = y; yy < h && level[yy * w + x] > 0; yy++) { level[yy * w + x] = 0; kinds[yy * w + x] = '.'; }
         }
     }
 
@@ -524,7 +647,8 @@ public class Hs {
         for (int p : pix) { sx0 = Math.min(sx0, p % pw); sx1 = Math.max(sx1, p % pw); sy0 = Math.min(sy0, p / pw); sy1 = Math.max(sy1, p / pw); }
         // Part of something bigger (it reaches the search's sides or top), or lying flat (nothing over its cells).
         if ((sx0 == rx0 && rx0 > 0) || (sx1 == rx1 - 1 && rx1 < w * T) || (sy0 == ry0 && ry0 > 0)) return null;
-        if (sy0 > y0 * T - 6 && y1 > y0) return null;
+        // Lying flat: nothing over its tiles, and taller than one tile or much wider than high (chalk marks).
+        if (sy0 > y0 * T - 8 && (y1 > y0 || sy1 - sy0 + 1 <= 0.6 * (sx1 - sx0 + 1))) return null;
         BufferedImage s = img(sx1 - sx0 + 1, sy1 - sy0 + 1);
         for (int p : pix) {
             int px = p % pw, py = p / pw;
@@ -607,6 +731,23 @@ public class Hs {
             }
         }
         return out;
+    }
+
+    /** A layer's tiles of one tileset only (all of them with null). */
+    static void drawOnly(BufferedImage out, JsonObject l, List<Tiled.Ts> tss, int w, int h, String onlyTileset) {
+        if (!l.has("data")) return;
+        Graphics2D g = out.createGraphics();
+        JsonArray d = l.getAsJsonArray("data");
+        for (int i = 0; i < w * h; i++) {
+            long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+            if (gid == 0) continue;
+            Tiled.Ts ts = Tiled.find(tss, gid);
+            if (ts == null || ts.img() == null || ts.name().startsWith("Tile_") || onlyTileset != null && !ts.name().equals(onlyTileset)) continue;
+            int local = (int) (gid - ts.first()), x = (i % w) * T, y = (i / w) * T;
+            int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
+            g.drawImage(ts.img(), x, y + T - ts.th(), x + ts.tw(), y + T, sx, sy, sx + ts.tw(), sy + ts.th(), null);
+        }
+        g.dispose();
     }
 
     static BufferedImage img(int w, int h) { return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); }

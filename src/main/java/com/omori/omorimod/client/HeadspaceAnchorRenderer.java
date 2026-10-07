@@ -252,11 +252,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 char kind = map.kind(tx, ty);
                 float top = 1 + 2 * level;
                 if (kind == 'r' && level > 0) {
-                    // Stairs: from the ground below (south) up to their top (north).
-                    ground.add(x, top, z, u0, v0);
-                    ground.add(x, top - 2, z + 2, u0, v1);
-                    ground.add(x + 2, top - 2, z + 2, u1, v1);
-                    ground.add(x + 2, top, z, u1, v0);
+                    // Stairs: four steps of half a block (as walked: HsStepBlock), each a quarter of the picture.
+                    float base = top - 2;
+                    for (int i = 0; i < 4; i++) {
+                        float zf = z + 2 - 0.5F * i, zb = zf - 0.5F, y0 = base + 0.5F * i, y1 = y0 + 0.5F;
+                        float sv0 = v0 + (v1 - v0) * (3 - i) / 4F, sv1 = v0 + (v1 - v0) * (4 - i) / 4F;
+                        ground.upright(x, zf, x + 2, zf, y0, y1, u0, sv0, u1, sv1);
+                        ground.flat(x, zb, x + 2, zf, y1, u0, sv0, u1, sv1);
+                    }
                 } else if (kind == 'f' && level > 0) {
                     // A cliff's face: standing on the tile's south side, its top the raised ground behind it.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
@@ -267,18 +270,27 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
                 }
-                // Where the ground drops (and no face shows it), its side.
+                // Wherever the ground drops (and no face shows it), a cliff's side down to it: no gaps.
                 if (level > 0) {
+                    boolean wall = map.wallX >= 0;
+                    float wu0 = wall ? map.wallX * T / tw : u0, wu1 = wall ? (map.wallX + 1) * T / tw : u1;
+                    float wv0 = wall ? map.wallY * T / th : v0, wv1 = wall ? (map.wallY + 1) * T / th : v1;
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
-                        if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height || map.level(nx, ny) >= level) continue;
-                        if (s[1] == 1 && kind == 'f' || (s[1] != 0 && kind == 'r')) continue;
-                        float low = 1 + 2 * map.level(nx, ny), hi = kind == 'r' ? top - 1 : top;
-                        if (s[1] == -1) ground.upright(x, z, x + 2, z, low, hi, u0, v0, u1, v1);
-                        if (s[1] == 1) ground.upright(x, z + 2, x + 2, z + 2, low, hi, u0, v0, u1, v1);
-                        if (s[0] == -1) ground.upright(x, z, x, z + 2, low, hi, u0, v0, u1, v1);
-                        if (s[0] == 1) ground.upright(x + 2, z, x + 2, z + 2, low, hi, u0, v0, u1, v1);
+                        // Stairs next to it start a tile lower.
+                        int below = map.kind(nx, ny) == 'r' ? map.level(nx, ny) - 1 : map.level(nx, ny);
+                        if (below >= level || s[1] == 1 && kind == 'f' || s[1] == 1 && kind == 'r') continue;
+                        if (s[1] == -1 && kind == 'r') continue;
+                        float low = 1 + 2 * below;
+                        // A whole tile's picture for each tile of height.
+                        for (float yb = low; yb < top - 0.01F; yb += 2) {
+                            float yt = Math.min(top, yb + 2);
+                            if (s[1] == -1) ground.upright(x + 2, z, x, z, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[1] == 1) ground.upright(x, z + 2, x + 2, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == -1) ground.upright(x, z, x, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == 1) ground.upright(x + 2, z + 2, x + 2, z, yb, yt, wu0, wv0, wu1, wv1);
+                        }
                     }
                 }
             }
@@ -286,8 +298,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         boolean[] mask = THING_MASKS.computeIfAbsent(map.id, id -> readMask(texture(id, "_things"), map.atlasWidth, map.atlasHeight));
         List<Standing> standing = new ArrayList<>();
         for (HsMap.Thing thing : map.things) {
-            int tileX = Math.floorDiv(thing.left() + thing.w() / 2, T), tileY = Math.floorDiv(thing.planeZ(), T);
-            if (inChunk(cx, cy, tileX, tileY) && tileX >= 0 && tileY >= 0 && tileX < map.width && tileY < map.height
+            // Things cut by the map's sides belong to its nearest tile.
+            int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, T), 0, map.width - 1);
+            int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), T), 0, map.height - 1);
+            if (inChunk(cx, cy, tileX, tileY)
                     && HsWorld.owns(map.id, tileX, tileY)) {
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v(), key -> {
                     Quads quads = new Quads();
