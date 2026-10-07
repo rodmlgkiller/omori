@@ -36,6 +36,11 @@ public final class HsMap {
             return style >= 1;
         }
 
+        /** The playground's hanging bars, built as a frame. */
+        public boolean bars() {
+            return style == 3;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;

@@ -302,37 +302,16 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 } else if (kind == 'f' && level > 0) {
                     // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
-                    if (corner(map, tx, ty + 1) == 0) {
-                        ground.upright(x, z + 2, x + 2, z + 2, bottom, top, u0, v0, u1, v1);
-                    }
+                    // Always the map's plain cliff face (things once over this one may have left it incomplete).
+                    boolean fw = map.wallX >= 0;
+                    ground.upright(x, z + 2, x + 2, z + 2, bottom, top, fw ? map.wallX * T / tw : u0, fw ? map.wallY * T / th : v0,
+                            fw ? (map.wallX + 1) * T / tw : u1, fw ? (map.wallY + 1) * T / th : v1);
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else if (level > 0 && grass) {
                     // Raised ground's top: grass only.
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
-                }
-                // Where a ledge turns a corner (raised ground north and east, or north and west, of a lower tile):
-                // a slope across the tile, the raised ground's half on top.
-                int cornerType = corner(map, tx, ty);
-                if (cornerType != 0) {
-                    boolean wall = map.wallX >= 0;
-                    float cu0 = wall ? map.wallX * T / tw : u0, cu1 = wall ? (map.wallX + 1) * T / tw : u1;
-                    float cv0 = wall ? map.wallY * T / th : v0, cv1 = wall ? (map.wallY + 1) * T / th : v1;
-                    float high = 1 + 2 * map.level(tx, ty - 1);
-                    if (cornerType == 1) {
-                        ground.add(x, high, z, gu0, gv0);
-                        ground.add(x + 2, high, z + 2, gu1, gv1);
-                        ground.add(x + 2, high, z + 2, gu1, gv1);
-                        ground.add(x + 2, high, z, gu1, gv0);
-                        ground.upright(x, z, x + 2, z + 2, top, high, cu0, cv0, cu1, cv1);
-                    } else {
-                        ground.add(x, high, z, gu0, gv0);
-                        ground.add(x, high, z + 2, gu0, gv1);
-                        ground.add(x + 2, high, z, gu1, gv0);
-                        ground.add(x + 2, high, z, gu1, gv0);
-                        ground.upright(x + 2, z, x, z + 2, top, high, cu0, cv0, cu1, cv1);
-                    }
                 }
                 // Wherever the ground drops (and no face shows it), a cliff's side down to it: no gaps.
                 if (level > 0) {
@@ -346,11 +325,19 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         // Another map's tile (where maps meet) counts as ground level.
                         int below = !HsWorld.owns(map.id, nx, ny) ? 0 : map.kind(nx, ny) == 'r' ? map.level(nx, ny) - 1 : map.level(nx, ny);
                         if (below >= level || s[1] == 1 && kind == 'f' || s[1] == 1 && kind == 'r') continue;
-                        // A corner's slope covers that side.
-                        int c = corner(map, nx, ny);
-                        if (s[1] == 1 && c != 0 || s[0] == -1 && c == 1 || s[0] == 1 && c == 2) continue;
-                        // Nothing beside stairs, nor round them (their sides are the raised ground's).
-                        if (kind == 'r' || map.kind(nx, ny) == 'r') continue;
+                        if (map.kind(nx, ny) == 'r' && kind == 'r') continue;
+                        if (kind == 'r') {
+                            // The stairs' own side, step by step, down to the lower ground beside them.
+                            if (s[0] == 0) continue;
+                            float xs = s[0] == -1 ? x : x + 2, h0 = 1 + 2 * map.level(nx, ny), base = top - 2;
+                            for (int i = 0; i < 4; i++) {
+                                float y1 = base + 0.5F * (i + 1), zf = z + 2 - 0.5F * i, zb = zf - 0.5F;
+                                if (y1 <= h0 + 0.01F) continue;
+                                float pv0 = wv1 - (wv1 - wv0) * (y1 - h0) / 2;
+                                ground.upright(xs, zb, xs, zf, h0, y1, wu0, Math.max(wv0, pv0), wu1, wv1);
+                            }
+                            continue;
+                        }
                         if (s[1] == -1 && kind == 'r') continue;
                         float low = 1 + 2 * below;
                         // A whole tile's picture for each tile of height.
@@ -375,7 +362,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     && HsWorld.owns(map.id, tileX, tileY)) {
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v(), key -> {
                     Quads quads = new Quads();
-                    if (thing.bench()) {
+                    if (thing.bars()) {
+                        addBars(quads, mask, map, thing);
+                    } else if (thing.bench()) {
                         addBench(quads, mask, map, thing);
                     } else {
                         addThing(quads, mask, map, thing, -thing.w() / PX / 2, 0, 0);
@@ -419,6 +408,30 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             return 2;
         }
         return 0;
+    }
+
+    /**
+     * The hanging bars: their picture's top band (the rungs, seen from over them in OMORI) laid flat up high, and its
+     * two legs standing at each end, front and back.
+     */
+    private static void addBars(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
+        Pic all = new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight);
+        int band = 0;
+        while (band < t.h() && opaque(mask, all, t.w() / 2, band)) band++;
+        int legRows = t.h() - band, legW = 4;
+        float w = t.w() / PX, left = -w / 2, high = legRows / PX, depth = band / PX;
+        int from = quads.size;
+        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), band, map.atlasWidth, map.atlasHeight), left, 0, 0);
+        for (int i = from; i < quads.size; i += 5) {
+            float y = quads.data[i + 1], z = quads.data[i + 2];
+            quads.data[i + 1] = high + z;
+            quads.data[i + 2] = -y + depth / 2;
+        }
+        for (float zLeg : new float[]{depth / 2 - 0.1F, -depth / 2 + 0.1F}) {
+            addPicture(quads, mask, new Pic(t.u(), t.v() + band, legW, legRows, map.atlasWidth, map.atlasHeight), left, zLeg, 0);
+            addPicture(quads, mask, new Pic(t.u() + t.w() - legW, t.v() + band, legW, legRows, map.atlasWidth, map.atlasHeight),
+                    left + w - legW / PX, zLeg, 0);
+        }
     }
 
     /**

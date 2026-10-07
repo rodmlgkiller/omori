@@ -222,13 +222,17 @@ public class Hs {
                 if ((things.getRGB(px, py) >>> 24) < 128 || claimed[py * pw + px]) continue;
                 s.setRGB(px - sx0, py - sy0, full.getRGB(px, py));
                 claimed[py * pw + px] = true;
-                int under = (base.getRGB(px, py) >>> 24) >= 128 ? base.getRGB(px, py) : 0;
+                int under = (base.getRGB(px, py) >>> 24) >= 128 ? base.getRGB(px, py) : groundColor;
                 flat.setRGB(px, py, under);
             }
             sprites.add(new Sprite(s, sx0, sy0, sy1 - 4, sy1 + 1));
         }
         // Where things were taken off the picture: the ground round them, carried in.
-        for (int p = 0; p < pw * ph; p++) if (claimed[p]) flat.setRGB(p % pw, p / pw, groundOnly.getRGB(p % pw, p / pw));
+        for (int p = 0; p < pw * ph; p++) {
+            if (!claimed[p]) continue;
+            int c = groundOnly.getRGB(p % pw, p / pw);
+            flat.setRGB(p % pw, p / pw, (c >>> 24) >= 128 ? c : groundColor);
+        }
         // OMORI's events' sprites kept (the tether ball).
         for (Object[] e : EVENT_THINGS) {
             if ((int) e[0] != id) continue;
@@ -332,9 +336,25 @@ public class Hs {
                     q.add(j);
                 }
             }
+            // All its forest, even where OMORI draws no ledge before it.
+            for (int i = 0; i < w * h; i++) if (levels[i] == 0 && (cells[i] == '#' || cells[i] == ' ')) levels[i] = 1;
+            // And the trees at its edge (with the raised forest on two sides).
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < w * h; i++) {
+                    int ex = i % w, ey = i / w, n = 0;
+                    if (levels[i] != 0 || cells[i] != 'o') continue;
+                    if (ex > 0 && levels[i - 1] > 0) n++;
+                    if (ex < w - 1 && levels[i + 1] > 0) n++;
+                    if (ey > 0 && levels[i - w] > 0) n++;
+                    if (ey < h - 1 && levels[i + w] > 0) n++;
+                    if (n >= 2) levels[i] = 1;
+                }
+            }
             // Not round the ways in and out (the entrance from the stump's path stays at the path's height).
             for (JsonElement e : transfers(vf, id, w)) {
                 JsonObject t = e.getAsJsonObject();
+                // (Only ways to maps here: elsewhere the forest closes the way.)
+                if (!Set.of(89, 90, 92, 117, 152).contains(t.get("map").getAsInt())) continue;
                 for (int ty = t.get("y0").getAsInt() - 3; ty <= t.get("y1").getAsInt() + 3; ty++) {
                     for (int tx = t.get("x0").getAsInt() - 3; tx <= t.get("x1").getAsInt() + 3; tx++) {
                         if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.') levels[ty * w + tx] = 0;
@@ -348,14 +368,14 @@ public class Hs {
             if (!FIXED.contains(s.name)) continue;
             int by = (in[2] + s.img.getHeight() - 6) / T;
             for (int bx = Math.max(0, in[1] / T); bx <= Math.min(w - 1, (in[1] + s.img.getWidth() - 1) / T); bx++) {
-                if (by >= 0 && by < h && kinds[by * w + bx] == '.') levels[by * w + bx] = 0;
+                if (by >= 0 && by < h && kinds[by * w + bx] == '.') { levels[by * w + bx] = 0; kinds[by * w + bx] = 'b'; }
             }
         }
         // A ledge's one-tile notch (lower, with the same raised ground on three sides, not walkable): filled.
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < w * h; i++) {
                 int nx = i % w, ny = i / w;
-                if (levels[i] != 0 || cells[i] != '#' && cells[i] != ' ' || nx == 0 || ny == 0 || nx == w - 1) continue;
+                if (levels[i] != 0 || cells[i] != '#' && cells[i] != ' ' || nx == 0 || ny == 0 || nx == w - 1 || kinds[i] != '.') continue;
                 int up = levels[i - w], left = levels[i - 1], right = levels[i + 1];
                 if (up > 0 && up == left && up == right) levels[i] = up;
             }
@@ -415,7 +435,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -453,7 +473,7 @@ public class Hs {
     }
 
     /** Things that keep facing the way OMORI draws them (they don't turn to the camera): benches, baskets. */
-    static final Set<String> FIXED = Set.of("general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
+    static final Set<String> FIXED = Set.of("DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
             "general_use.json@10,0", "general_use.json@10,1");
 
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
@@ -486,6 +506,7 @@ public class Hs {
             {"DW_Pyrefly.json", 13, 1, 1, 1}, {"DW_Pyrefly.json", 14, 1, 1, 1}, {"DW_Pyrefly.json", 4, 5, 1, 1},
             {"DW_Pyrefly.json", 15, 6, 1, 1}, {"DW_Pyrefly.json", 14, 7, 1, 1},
             {"DW_Pyrefly.json", 15, 22, 2, 2}, {"DW_Pyrefly.json", 9, 24, 1, 2}, {"DW_Pyrefly.json", 29, 3, 2, 3},
+            {"DW_VastForest.json", 0, 4, 3, 2},
             {"general_use.json", 6, 0, 2, 1}, {"general_use.json", 8, 0, 2, 1}, {"general_use.json", 4, 0, 1, 1},
             {"general_use.json", 10, 0, 1, 1}, {"general_use.json", 10, 1, 1, 1}, {"general_use.json", 1, 3, 1, 1},
             {"general_use.json", 0, 3, 1, 1},
@@ -947,6 +968,8 @@ public class Hs {
             if (ts == null || ts.img() == null || ts.name().startsWith("Tile_") || onlyTileset != null && !ts.name().equals(onlyTileset)) continue;
             int local = (int) (gid - ts.first()), x = (i % w) * T, y = (i / w) * T;
             if (inStamp(ts.name(), local % ts.cols(), local / ts.cols())) continue;
+            // The ladder to OTHERWORLD (standing up on its own).
+            if (ts.name().equals("general_use.json") && local % ts.cols() == 5 && local / ts.cols() >= 2) continue;
             int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
             g.drawImage(ts.img(), x, y + T - ts.th(), x + ts.tw(), y + T, sx, sy, sx + ts.tw(), sy + ts.th(), null);
         }
