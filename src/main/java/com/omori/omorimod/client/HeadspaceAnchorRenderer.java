@@ -153,16 +153,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static void drawMirror(Matrix4f modelView, BlockPos pos, int id, float x, float z) {
         Player player = Minecraft.getInstance().player;
         int character = 0, row = 0;
-        if (player != null && Headspace.mapAt(player.getX(), player.getZ()) == id
-                && Mth.floor(Headspace.tileX(id, player.getX())) == Headspace.MIRROR_X
-                && Mth.floor(Headspace.tileY(id, player.getZ())) == Headspace.MIRROR_Y + 1) {
+        // Whoever is near it, on any side (it turns to them): OMORI turned as they are to it, front when they look at it.
+        float side = player == null ? 0 : Headspace.mirrorSide(player);
+        if (side >= 0) {
             character = 1;
-            row = switch (Headspace.facing(player.getYRot())) {
-                case 4 -> 1;
-                case 6 -> 2;
-                case 8 -> 3;
-                default -> 0;
-            };
+            row = side < 45 || side >= 315 ? 0 : side < 135 ? 2 : side < 225 ? 3 : 1;
         }
         int frame = new int[]{0, 1, 2, 1}[(int) (net.minecraft.Util.getMillis() / 200 % 4)];
         int column = character * 3 + frame, fixedRow = row;
@@ -280,7 +275,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 if (kind == 'r' && level > 0) {
                     // Stairs: four steps of half a block (as walked: HsStepBlock); their picture is this tile and the
                     // one over it (their top), an eighth of it for each step's riser and tread.
-                    boolean withTop = map.kind(tx, ty - 1) == 't';
+                    boolean withTop = false;
                     float pv0 = withTop ? (ty - 1) * T / th : v0, band = (v1 - pv0) / (withTop ? 8 : 4);
                     float base = top - 2;
                     for (int i = 0; i < 4; i++) {
@@ -298,8 +293,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 } else if (kind == 't' && level > 0) {
                     // Over the stairs, a landing drawn with them: their topmost step's colour (a sliver of the stairs'
                     // picture under it) all over.
-                    float sv0 = (ty + 1) * T / th, sv1 = sv0 + 3F / th;
-                    ground.flat(x, z, x + 2, z + 2, top, u0, sv0, u1, sv1);
+                    float su = (tx * T + 16.5F) / tw, sv = ((ty + 1) * T + 10.5F) / th;
+                    ground.flat(x, z, x + 2, z + 2, top, su, sv, su, sv);
                 } else if (kind == 'f' && level > 0) {
                     // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
@@ -433,9 +428,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static void addBars(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
         float len = t.w() / PX, half = len / 2, high = 2.2F, side = 0.55F, rail = 0.12F, post = 0.18F;
         for (float z : new float[]{-side, side}) {
-            box(q, map, t, 5, 1, -half + 0.1F, high, z - rail / 2, half - 0.1F, high + rail, z + rail / 2);
+            box(q, map, t, 5, 1, -half + 0.1F + post, high, z - rail / 2, half - 0.1F - post, high + rail, z + rail / 2);
             for (float x : new float[]{-half + 0.1F, half - 0.1F - post}) {
-                box(q, map, t, 1, 22, x, 0, z - post / 2, x + post, high + rail, z + post / 2);
+                box(q, map, t, 1, 22, x, 0, z - post / 2, x + post, high + rail + 0.05F, z + post / 2);
             }
         }
         for (float x = -half + 0.5F; x < half - 0.3F; x += 0.5F) {

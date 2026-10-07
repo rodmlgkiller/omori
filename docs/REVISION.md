@@ -426,3 +426,9 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   and its standing picture is the ladder alone (no grass from round it). Grass and cliff tiles are sampled half a
   pixel in from their sides (no stray pixels at the tiles' seams). The playground's slide (event 21) stands as a
   slide: its ladder, a landing, and its chute curving down to the ground, in its picture's colours.
+- (user, later) Stairs are drawn from their own tile only (the tile over them no longer repeats inside them); their
+  landing is one solid colour of their steps. The hanging bars, the swings and the slide stop players where they
+  stand (posts, legs, ladder and chute: HsTrunkBlock boxes); the bars' rails sit between the posts (no z-fighting).
+  The mirror shows OMORI from any side (turned as the player is to it) and is looked into from in front. Stray dark
+  pixels in things' outlines take the outline's colour (the stump). Where maps meet, the way between them is open
+  ground (a tree drawn over the path's edge no longer blocks it).

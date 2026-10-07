@@ -189,11 +189,21 @@ public final class Headspace {
             if (!HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
                 continue;
             }
+            if (thing.bars() || thing.swing() || thing.slide()) {
+                frame(blocks, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
+                        at.blockZ(0) + thing.planeZ() / 16.0);
+                continue;
+            }
             double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, cz = at.blockZ(0) + thing.planeZ() / 16.0;
             double half = thing.trunk() / 16.0;
             int ground = 2 * map.level(tileX, tileY);
             for (int x = Mth.floor(cx - half); x < cx + half; x++) {
                 for (int z = Mth.floor(cz - half); z < cz + half; z++) {
+                    // Only on OMORI's solid tiles (a tree drawn over a path's edge doesn't stand in the path).
+                    int btx = Math.floorDiv(x - at.blockX(0), 2), bty = Math.floorDiv(z - at.blockZ(0), 2);
+                    if (!map.solid(btx, bty) && map.cell(tileX, tileY) != 'o') {
+                        continue;
+                    }
                     int x0 = (int) Math.floor((Math.max(cx - half, x) - x) * 4), x1 = (int) Math.ceil((Math.min(cx + half, x + 1) - x) * 4);
                     int z0 = (int) Math.floor((Math.max(cz - half, z) - z) * 4), z1 = (int) Math.ceil((Math.min(cz + half, z + 1) - z) * 4);
                     for (int y = ground + 1; y <= ground + WALL_HEIGHT; y++) {
@@ -293,6 +303,58 @@ public final class Headspace {
     }
 
     /**
+     * The playground's frames stop players where they are (as HeadspaceAnchorRenderer builds them): the hanging bars'
+     * posts, the swings' legs, the slide's ladder and chute; under the bars and the swings' bar, players walk.
+     */
+    private static void frame(Map<BlockPos, BlockState> blocks, HsMap.Thing thing, double cx, int y, double cz) {
+        if (thing.bars()) {
+            double half = thing.w() / 32.0;
+            for (double x : new double[]{-half + 0.2, half - 0.2}) {
+                for (double z : new double[]{-0.55, 0.55}) {
+                    box(blocks, cx + x - 0.15, y, cz + z - 0.15, cx + x + 0.15, y + 2.4, cz + z + 0.15);
+                }
+            }
+        } else if (thing.swing()) {
+            for (double x : new double[]{-2.73, 2.73}) {
+                for (double z : new double[]{-1.1, 1.1}) {
+                    box(blocks, cx + x - 0.15, y, cz + z - 0.15, cx + x + 0.15, y + 1.5, cz + z + 0.15);
+                }
+            }
+        } else {
+            double xTop = 1.6, xEnd = -2.3;
+            for (double x = xEnd; x < xTop; x += 0.25) {
+                double f = (x + 0.25 - xEnd) / (xTop - xEnd);
+                box(blocks, cx + x, y, cz - 0.45, cx + x + 0.25, y + 0.15 + 2.45 * f * f + 0.25, cz + 0.45);
+            }
+            box(blocks, cx + xTop, y, cz - 0.45, cx + xTop + 0.5, y + 3.2, cz + 0.45);
+        }
+    }
+
+    /** Boxes (quarters of a block, HsTrunkBlock) filling (x0, y0, z0)..(x1, y1, z1), merged with what is there. */
+    private static void box(Map<BlockPos, BlockState> blocks, double x0, double y0, double z0, double x1, double y1, double z1) {
+        for (int x = Mth.floor(x0); x < x1; x++) {
+            for (int z = Mth.floor(z0); z < z1; z++) {
+                int qx0 = (int) Math.floor((Math.max(x0, x) - x) * 4), qx1 = (int) Math.ceil((Math.min(x1, x + 1) - x) * 4);
+                int qz0 = (int) Math.floor((Math.max(z0, z) - z) * 4), qz1 = (int) Math.ceil((Math.min(z1, z + 1) - z) * 4);
+                for (int y = Mth.floor(y0); y < y1; y++) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    BlockState there = blocks.get(p);
+                    int a0 = qx0, a1 = qx1, b0 = qz0, b1 = qz1;
+                    if (there != null && there.is(HeadspaceBlocks.TRUNK.get())) {
+                        a0 = Math.min(a0, there.getValue(HsTrunkBlock.X0));
+                        a1 = Math.max(a1, there.getValue(HsTrunkBlock.X1));
+                        b0 = Math.min(b0, there.getValue(HsTrunkBlock.Z0));
+                        b1 = Math.max(b1, there.getValue(HsTrunkBlock.Z1));
+                    } else if (there != null) {
+                        continue;
+                    }
+                    blocks.put(p, HeadspaceBlocks.TRUNK.get().box(Math.min(3, a0), Math.min(3, b0), a1, b1));
+                }
+            }
+        }
+    }
+
+    /**
      * A solid tile that only stops players at its trees' trunks: a standing thing's tile, or the forest's tiles next
      * to walkable ground (deeper in, the forest stays solid); never a way to another map (the stump's hole) or water.
      */
@@ -324,7 +386,8 @@ public final class Headspace {
     /** Whether one of the map's ways to elsewhere is there. */
     private static boolean inWay(HsMap map, int tx, int ty) {
         for (HsMap.Transfer t : map.transfers) {
-            if (t.contains(tx, ty)) {
+            // (Where maps meet, the way is walked: open like the ground round it.)
+            if (t.contains(tx, ty) && !HsWorld.seam(map.id, t.map())) {
                 return true;
             }
         }
@@ -430,11 +493,29 @@ public final class Headspace {
     public static void useMirror(ServerPlayer player) {
         int id = mapAt(player.getX(), player.getZ());
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
-        if (id == PLAYGROUND && Mth.floor(x) == MIRROR_X && Mth.floor(y) == MIRROR_Y + 1 && facing(player.getYRot()) == 8) {
+        float side = mirrorSide(player);
+        if (side >= 0 && (side < 60 || side > 300)) {
             WhiteSpaceStory.play(player, Scene.MIRROR);
         } else {
             OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".mirror"));
         }
+    }
+
+    /**
+     * Whether the player is by FOREST PLAYGROUND's mirror (within 3 blocks of it, any side): how far (degrees, 0..360)
+     * the way they look is turned from the mirror; else -1.
+     */
+    public static float mirrorSide(net.minecraft.world.entity.player.Player player) {
+        if (mapAt(player.getX(), player.getZ()) != PLAYGROUND) {
+            return -1;
+        }
+        HsWorld.Placement at = HsWorld.placement(PLAYGROUND);
+        double mx = at.blockX(MIRROR_X) + 1, mz = at.blockZ(MIRROR_Y) + 1, dx = mx - player.getX(), dz = mz - player.getZ();
+        if (dx * dx + dz * dz > 9 || dx * dx + dz * dz < 0.01) {
+            return -1;
+        }
+        float toMirror = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        return Mth.positiveModulo(player.getYRot() - toMirror, 360);
     }
 
     @Nullable

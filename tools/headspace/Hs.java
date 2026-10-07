@@ -167,6 +167,7 @@ public class Hs {
                 ox += minX - side;
                 oh += Math.max(0, extra);
                 oy += Math.max(0, extra);
+                outlineStrays(pic);
                 objectSprites.add(new Sprite(pic, ox, oy - oh, oy - 6, oy));
             }
         }
@@ -828,6 +829,26 @@ public class Hs {
             best = Math.min(best, r - l + 1);
         }
         return Math.max(4, Math.min(24, best / 2));
+    }
+
+    /** A dark colour found only once in a picture (a stray pixel in its outline): the outline's own colour. */
+    static void outlineStrays(BufferedImage pic) {
+        Map<Integer, Integer> n = new HashMap<>();
+        for (int y = 0; y < pic.getHeight(); y++) for (int x = 0; x < pic.getWidth(); x++) {
+            int c = pic.getRGB(x, y);
+            if ((c >>> 24) >= 128) n.merge(c, 1, Integer::sum);
+        }
+        int outline = 0, best = 0;
+        for (Map.Entry<Integer, Integer> e : n.entrySet()) if (luma(e.getKey()) < 90 && e.getValue() > best) { best = e.getValue(); outline = e.getKey(); }
+        if (best == 0) return;
+        for (int y = 0; y < pic.getHeight(); y++) for (int x = 0; x < pic.getWidth(); x++) {
+            int c = pic.getRGB(x, y);
+            if ((c >>> 24) >= 128 && n.get(c) == 1 && luma(c) < 90) pic.setRGB(x, y, outline);
+        }
+    }
+
+    static int luma(int c) {
+        return ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10;
     }
 
     /** The commonest opaque colour of a picture (the ground's). */

@@ -1815,8 +1815,10 @@ public final class OmoriTestMod {
         step(30, () -> screenshot("omoritest_spot_entrance_north.png"));
         step(1, () -> mc.options.keyUp.setDown(true));
         step(60, () -> mc.options.keyUp.setDown(false));
-        serverCheck(1, "walking south from the stump's path: into the playground", player -> Headspace.mapAt(player.getX(), player.getZ()) == 92
-                && Headspace.tileY(92, player.getZ()) > 9);
+        serverCheck(1, "walking south from the stump's path: into the playground", player -> {
+            LOGGER.info("[OMORITEST] entrance walk ended at {}", player.position());
+            return Headspace.mapAt(player.getX(), player.getZ()) == 92 && Headspace.tileY(92, player.getZ()) > 9;
+        });
         step(1, () -> screenshot("omoritest_spot_entrance_in.png"));
         commands(1, forestTp(92, 22.5F, 13, 1, 180, 15));
         step(30, () -> screenshot("omoritest_spot_entrance_south.png"));
@@ -1839,6 +1841,23 @@ public final class OmoriTestMod {
         commands(1, forestTp(117, 40, 24, 10, 120, 20));
         step(40, () -> screenshot("omoritest_spot_ladder_b.png"));
         commands(1, "gamemode survival");
+        commands(1, forestTp(117, 32.5F, 36.5F, 1, 180, 20));
+        step(30, () -> screenshot("omoritest_spot_landing.png"));
+        commands(1, "execute in omori:vast_forest run tp @s 4115.4 1 57.7 0 10");
+        step(10, () -> mc.options.keyUp.setDown(true));
+        step(40, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "walking south past 4115.4, 57.7: nothing in the way", player -> {
+            LOGGER.info("[OMORITEST] walked to {}", player.position());
+            for (int z = 56; z <= 61; z++) {
+                StringBuilder sb = new StringBuilder();
+                for (int x = 4112; x <= 4119; x++) {
+                    var s = player.level().getBlockState(new BlockPos(x, 1, z));
+                    sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "")).append(s.getBlock() instanceof com.omori.omorimod.headspace.HsTrunkBlock ? s.getValues().values().toString() : "").append(" ");
+                }
+                LOGGER.info("[OMORITEST] z{} {}", z, sb);
+            }
+            return player.getZ() > 62;
+        });
         commands(1, forestTp(117, 29.5F, 38, 1, 210, 15));
         step(40, () -> screenshot("omoritest_spot_stairs.png"));
         commands(1, forestTp(89, 10.5F, 17.25F, 1, 180, 15));
