@@ -275,7 +275,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 if (kind == 'r' && level > 0) {
                     // Stairs: four steps of half a block (as walked: HsStepBlock); their picture is this tile and the
                     // one over it (their top), an eighth of it for each step's riser and tread.
-                    boolean withTop = false;
+                    boolean withTop = map.kind(tx, ty - 1) == 't';
                     float pv0 = withTop ? (ty - 1) * T / th : v0, band = (v1 - pv0) / (withTop ? 8 : 4);
                     float base = top - 2;
                     for (int i = 0; i < 4; i++) {
@@ -291,10 +291,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         }
                     }
                 } else if (kind == 't' && level > 0) {
-                    // Over the stairs, a landing drawn with them: their topmost step's colour (a sliver of the stairs'
-                    // picture under it) all over.
-                    float su = (tx * T + 16.5F) / tw, sv = ((ty + 1) * T + 10.5F) / th;
-                    ground.flat(x, z, x + 2, z + 2, top, su, sv, su, sv);
+                    // Over the stairs (drawn with them): grass.
+                    ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else if (kind == 'f' && level > 0) {
                     // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));

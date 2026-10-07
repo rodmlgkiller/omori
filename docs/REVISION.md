@@ -432,3 +432,4 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   The mirror shows OMORI from any side (turned as the player is to it) and is looked into from in front. Stray dark
   pixels in things' outlines take the outline's colour (the stump). Where maps meet, the way between them is open
   ground (a tree drawn over the path's edge no longer blocks it).
+- (user, later) Stairs drawn again with their two tiles of picture; the tile over them is plain grass.
