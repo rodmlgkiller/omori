@@ -275,7 +275,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6);
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img));
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -283,7 +283,7 @@ public class Hs {
             int[] p = uv.get(stamps.size() + i);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(s.left); t.add(s.top); t.add(s.planeZ);
+            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img));
             things2.add(t);
         }
         out.add("things", things2);
@@ -599,6 +599,22 @@ public class Hs {
             if (!exit) continue;
             for (int yy = y; yy < h && level[yy * w + x] > 0; yy++) { level[yy * w + x] = 0; kinds[yy * w + x] = '.'; }
         }
+    }
+
+    /**
+     * Half the width (pixels) of what a thing stands on (a tree's trunk): the narrowest run of its pixels round its
+     * middle among its lowest rows (not the very last, its grass).
+     */
+    static int trunk(BufferedImage img) {
+        int w = img.getWidth(), h = img.getHeight(), best = w;
+        for (int y = h * 7 / 10; y < h * 9 / 10; y++) {
+            int mid = w / 2, l = mid, r = mid;
+            if ((img.getRGB(mid, y) >>> 24) < 128) continue;
+            while (l > 0 && (img.getRGB(l - 1, y) >>> 24) >= 128) l--;
+            while (r < w - 1 && (img.getRGB(r + 1, y) >>> 24) >= 128) r++;
+            best = Math.min(best, r - l + 1);
+        }
+        return Math.max(4, Math.min(24, best / 2));
     }
 
     /** The commonest opaque colour of a picture (the ground's). */

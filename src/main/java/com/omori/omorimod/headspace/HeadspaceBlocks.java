@@ -29,6 +29,7 @@ public final class HeadspaceBlocks {
     public static final DeferredBlock<HsEdgeBlock> EDGE = BLOCKS.register("hs_edge", () -> new HsEdgeBlock(forest()));
     public static final DeferredBlock<HsBlock> MIRROR = BLOCKS.register("hs_mirror", () -> new HsBlock(forest(), true));
     public static final DeferredBlock<HsStepBlock> STEP = BLOCKS.register("hs_step", () -> new HsStepBlock(forest()));
+    public static final DeferredBlock<HsTrunkBlock> TRUNK = BLOCKS.register("hs_trunk", () -> new HsTrunkBlock(forest()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HsAnchorBlockEntity>> ANCHOR_ENTITY =

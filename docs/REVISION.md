@@ -392,3 +392,7 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   stay whole); the trees keep their dark outline (only light grass at their foot stays on the ground); trees cut by a
   map's side are found too; tile objects (the stump, the pinwheels) stand up whole; wide flat marks (the tether ball's
   chalk circle) stay on the ground; the square palm patterns are gone (only the palms on their own).
+- (user, later) Vast Forest collision: at the forest's edge (solid tiles next to walkable ground) and on standing
+  things' tiles, players are stopped by a box round each tree's trunk (its width from its sprite's lowest rows, in
+  quarters of a block: HsTrunkBlock) instead of the whole tile; deeper in the forest stays solid; ways to other maps
+  (the stump's hole), water and lying things (the picnic blanket) keep OMORI's whole tiles.

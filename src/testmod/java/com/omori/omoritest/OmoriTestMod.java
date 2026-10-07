@@ -1714,6 +1714,16 @@ public final class OmoriTestMod {
         serverCheck(1, "in one piece: the stump meets PYREFLY FOREST, NORTH COAST, the playground and the way to OTHERWORLD",
                 player -> HsWorld.seam(89, 152) && HsWorld.seam(89, 90) && HsWorld.seam(89, 92) && HsWorld.seam(89, 117));
         step(40, () -> screenshot("omoritest_forest_stump_arrival.png"));
+        serverCheck(1, "the forest's edge stops players at the trees' trunks, deeper in it is solid", player -> {
+            var level = player.level();
+            int trunks = 0;
+            for (int x = stump.blockX(0); x < stump.blockX(21); x++) {
+                for (int z = stump.blockZ(0); z < stump.blockZ(30); z++) {
+                    if (level.getBlockState(new BlockPos(x, 1, z)).is(com.omori.omorimod.headspace.HeadspaceBlocks.TRUNK.get())) trunks++;
+                }
+            }
+            return trunks > 20 && !level.getBlockState(new BlockPos(stump.blockX(0), 1, stump.blockZ(0))).isAir();
+        });
         commands(1, "gamemode spectator", forestTp(89, 10.5F, 15, 30, 180, 60));
         step(30, () -> screenshot("omoritest_forest_stump_above.png"));
         commands(1, forestTp(89, 10.5F, 30, 40, 180, 30));

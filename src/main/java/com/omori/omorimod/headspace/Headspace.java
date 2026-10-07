@@ -153,7 +153,8 @@ public final class Headspace {
                     continue;
                 }
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
-                boolean solid = edge || map.solid(tx, ty) || blockedWay(map, tx, ty);
+                // Trees and things at the forest's edge stop players at their trunks, not a whole tile.
+                boolean solid = edge || blockedWay(map, tx, ty) || map.solid(tx, ty) && !trunksOnly(map, tx, ty);
                 // Raised ground: floor up to its height (stairs: half steps up to it, going north).
                 int ground = own ? 2 * map.level(tx, ty) : 0;
                 boolean stairs = own && map.kind(tx, ty) == 'r' && ground > 0;
@@ -177,6 +178,37 @@ public final class Headspace {
                                 blocks.put(new BlockPos(x, y, z), wall);
                             }
                         }
+                    }
+                }
+            }
+        }
+        // The trunks (and things' feet): boxes round where they stand.
+        for (HsMap.Thing thing : map.things) {
+            int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, 32), 0, map.width - 1);
+            int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), 32), 0, map.height - 1);
+            if (!HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
+                continue;
+            }
+            double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, cz = at.blockZ(0) + thing.planeZ() / 16.0;
+            double half = thing.trunk() / 16.0;
+            int ground = 2 * map.level(tileX, tileY);
+            for (int x = Mth.floor(cx - half); x < cx + half; x++) {
+                for (int z = Mth.floor(cz - half); z < cz + half; z++) {
+                    int x0 = (int) Math.floor((Math.max(cx - half, x) - x) * 4), x1 = (int) Math.ceil((Math.min(cx + half, x + 1) - x) * 4);
+                    int z0 = (int) Math.floor((Math.max(cz - half, z) - z) * 4), z1 = (int) Math.ceil((Math.min(cz + half, z + 1) - z) * 4);
+                    for (int y = ground + 1; y <= ground + WALL_HEIGHT; y++) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        BlockState there = blocks.get(p);
+                        if (there != null && !there.is(HeadspaceBlocks.TRUNK.get())) {
+                            continue;
+                        }
+                        if (there != null) {
+                            x0 = Math.min(x0, there.getValue(HsTrunkBlock.X0));
+                            x1 = Math.max(x1, there.getValue(HsTrunkBlock.X1));
+                            z0 = Math.min(z0, there.getValue(HsTrunkBlock.Z0));
+                            z1 = Math.max(z1, there.getValue(HsTrunkBlock.Z1));
+                        }
+                        blocks.put(p, HeadspaceBlocks.TRUNK.get().box(Math.min(3, x0), Math.min(3, z0), x1, z1));
                     }
                 }
             }
@@ -255,6 +287,45 @@ public final class Headspace {
                 if (x >= 0 && y >= 0 && x < map.width && y < map.height && HsWorld.owns(id, x, y)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A solid tile that only stops players at its trees' trunks: a standing thing's tile, or the forest's tiles next
+     * to walkable ground (deeper in, the forest stays solid); never a way to another map (the stump's hole) or water.
+     */
+    private static boolean trunksOnly(HsMap map, int tx, int ty) {
+        char c = map.cell(tx, ty);
+        if (c == '~' || inWay(map, tx, ty) || tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
+            return false;
+        }
+        if (c == 'o') {
+            // Only if something stands there (a lying thing, like the picnic blanket, stays solid).
+            for (HsMap.Thing thing : map.things) {
+                if (Math.floorDiv(thing.left() + thing.w() / 2, 32) == tx && Math.floorDiv(thing.planeZ(), 32) == ty) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                char n = map.cell(tx + dx, ty + dy);
+                if (n == '.' || n == ',') {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether one of the map's ways to elsewhere is there. */
+    private static boolean inWay(HsMap map, int tx, int ty) {
+        for (HsMap.Transfer t : map.transfers) {
+            if (t.contains(tx, ty)) {
+                return true;
             }
         }
         return false;
