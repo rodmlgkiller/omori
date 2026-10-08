@@ -59,6 +59,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static final ResourceLocation EARTH = OmoriSprites.rl("textures/headspace/earth.png");
     /** Raised ground's sides and cliff faces everywhere: the playground's cliff face (map 92's wall tile), one per tile. */
     private static final ResourceLocation CLIFF = OmoriSprites.rl("textures/headspace/cliff.png");
+    /** A cave's darkness (all black). */
+    private static final ResourceLocation DARKNESS = OmoriSprites.rl("textures/headspace/dark.png");
     private static final ResourceLocation WEB =OmoriSprites.rl("textures/headspace/objects_web.png");
     private static final int WEB_MAP = 152, WEB_X = 11, WEB_Y = 10;
 
@@ -262,7 +264,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static Chunk build(HsMap map, HsWorld.Placement at, int cx, int cy) {
         float tw = map.width * T, th = map.height * T;
         float bx = -2 * cx, bz = -2 * cy;
-        Quads ground = new Quads(), earth = new Quads(), cliff = new Quads();
+        Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads();
         for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                 if (!HsWorld.owns(map.id, tx, ty)) {
@@ -321,6 +323,17 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     float rt = 1 + 2 * map.roof(tx, ty), rb = rt - 2;
                     ground.flat(x, z, x + 2, z + 2, rt, gu0, gv0, gu1, gv1);
                     earth.flat(x, z + 2, x + 2, z, rb, 0, 0, 1, 1);
+                    // Its mouth: darkness a little in (walked through), the way in not seen from outside.
+                    if (map.roof(tx, ty + 1) == 0) {
+                        dark.upright(x, z + 1.7F, x + 2, z + 1.7F, 1, rb, 0, 0, 1, 1);
+                    }
+                    // Inside, all dark: its floor, under its roof, its walls.
+                    dark.flat(x, z, x + 2, z + 2, 1.01F, 0, 0, 1, 1);
+                    dark.flat(x, z + 2, x + 2, z, rb - 0.01F, 0, 0, 1, 1);
+                    float e = 0.01F;
+                    if (map.roof(tx, ty - 1) == 0) dark.upright(x + 2, z + e, x, z + e, 1, rb, 0, 0, 1, 1);
+                    if (map.roof(tx - 1, ty) == 0) dark.upright(x + e, z, x + e, z + 2, 1, rb, 0, 0, 1, 1);
+                    if (map.roof(tx + 1, ty) == 0) dark.upright(x + 2 - e, z + 2, x + 2 - e, z, 1, rb, 0, 0, 1, 1);
                     int[][] around = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : around) {
                         int nx = tx + s[0], ny = ty + s[1];
@@ -453,6 +466,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (e != null) parts.add(new Part(RenderType.entityCutoutNoCull(EARTH), e));
         VertexBuffer c = cliff.upload();
         if (c != null) parts.add(new Part(RenderType.entityCutoutNoCull(CLIFF), c));
+        VertexBuffer d = dark.upload();
+        if (d != null) parts.add(new Part(RenderType.entityCutoutNoCull(DARKNESS), d));
         return new Chunk(parts, RenderType.entityCutoutNoCull(texture(map.id, "_things")), standing);
     }
 

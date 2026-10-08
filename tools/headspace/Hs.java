@@ -233,6 +233,8 @@ public class Hs {
                     if ((pic.getRGB(x, y) >>> 24) >= 128) { took[y * rw + x + side] = true; fq.add(new int[]{x + side, y}); }
                 }
                 List<int[]> added = new ArrayList<>();
+                // (A pinwheel gets its pole whole and clean below: nothing of what touches it.)
+                if (ts.name().contains("PINWHEEL")) fq.clear();
                 while (!fq.isEmpty()) {
                     int[] p = fq.poll();
                     int[][] n = {{p[0] - 1, p[1]}, {p[0] + 1, p[1]}, {p[0], p[1] - 1}, {p[0], p[1] + 1}};
@@ -311,7 +313,8 @@ public class Hs {
                 Sprite s = extract(g, w, h, x0, x1, y0, y1, things, base, full, flat, claimed, groundColor);
                 if (s != null) sprites.add(s);
             } else {
-                for (int c : g) cells[c] = water[c] ? '~' : '#';
+                // Water mostly under trees (the lake's edge drawn with the forest over it): forest, its ground grass.
+                for (int c : g) cells[c] = water[c] && covered(claimed, c, w, pw) <= T * T / 2 ? '~' : '#';
             }
         }
         // Long things lying over the map's picture that stand up in 3D: map, tile column, first and last row. (The
@@ -346,6 +349,8 @@ public class Hs {
             if (!claimed[p]) continue;
             int c = groundOnly.getRGB(p % pw, p / pw);
             // Over nothing (the ladder to OTHERWORLD over the void): nothing.
+            int cell = p / pw / T * w + p % pw / T;
+            if (water[cell] && cells[cell] == '#') c = groundColor;
             flat.setRGB(p % pw, p / pw, (c >>> 24) >= 128 ? c : base.getRGB(p % pw, p / pw));
         }
         // OMORI's events' sprites kept (the tether ball).
@@ -600,6 +605,15 @@ public class Hs {
                 if (up > 0 && up == left && up == right) levels[i] = up;
             }
         }
+        // A one-tile pit in raised ground (lower than its sides and what is in front, higher ground behind; beside
+        // the ladder to OTHERWORLD): raised with them.
+        for (int i = w; i < w * h - w; i++) {
+            int nx = i % w;
+            if (nx == 0 || nx == w - 1 || kinds[i] != '.') continue;
+            int l = levels[i], side = levels[i - 1];
+            if (side > l && levels[i + 1] == side && levels[i + w] == side && levels[i - w] > l
+                    && kinds[i - 1] != 'r' && kinds[i + 1] != 'r' && kinds[i + w] != 'r') levels[i] = side;
+        }
         // The tile over stairs (their top, drawn with them): 't'.
         for (int i = w; i < w * h; i++) {
             if (kinds[i] == 'r' && levels[i - w] == levels[i] && kinds[i - w] == '.') kinds[i - w] = 't';
@@ -652,6 +666,8 @@ public class Hs {
         JsonArray things2 = new JsonArray();
         for (int[] in : instances) {
             Stamp s = stamps.get(in[0]);
+            // Nothing stands in a cave (under its roof; the trees drawn there are on the mound).
+            if (inCave(kinds, w, h, in[1] + s.img.getWidth() / 2, in[2] + s.img.getHeight() - 6)) continue;
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
@@ -660,6 +676,7 @@ public class Hs {
         }
         for (int i = 0; i < sprites.size(); i++) {
             Sprite s = sprites.get(i);
+            if (inCave(kinds, w, h, s.left + s.img.getWidth() / 2, s.planeZ)) continue;
             int[] p = uv.get(stamps.size() + i);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
@@ -714,7 +731,7 @@ public class Hs {
     }
 
     /** Things that keep facing the way OMORI draws them (they don't turn to the camera): benches, baskets. */
-    static final Set<String> FIXED = Set.of("DW_VastForest.json@19,10", "DW_VastForest.json@0,6", "DW_Junkyard.json@13,21", "DW_Otherworld.json@13,21", "DW_OTHERWORLD.json@13,21", "DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
+    static final Set<String> FIXED = Set.of("DW_VastForest.json@11,15", "DW_VastForest.json@19,10", "DW_VastForest.json@0,6", "DW_Junkyard.json@13,21", "DW_Otherworld.json@13,21", "DW_OTHERWORLD.json@13,21", "DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
             "general_use.json@10,0", "general_use.json@10,1");
 
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
@@ -770,6 +787,8 @@ public class Hs {
             {"general_use.json", 10, 0, 1, 1}, {"general_use.json", 10, 1, 1, 1}, {"general_use.json", 1, 3, 1, 1},
             {"general_use.json", 0, 3, 1, 2},
             // The lemonade stand, the bus stop.
+            // The TRAIN STATION sign on its two posts.
+            {"DW_VastForest.json", 11, 15, 5, 3},
             {"DW_VastForest.json", 0, 6, 2, 3}, {"DW_Junkyard.json", 13, 21, 4, 5}, {"DW_Otherworld.json", 13, 21, 4, 5}, {"DW_OTHERWORLD.json", 13, 21, 4, 5},
     };
 
@@ -1079,7 +1098,18 @@ public class Hs {
         return Math.max(4, Math.min(24, best / 2));
     }
 
-    /** A dark colour found only once in a picture (a stray pixel in its outline): the outline's own colour. */
+    static boolean inCave(char[] kinds, int w, int h, int px, int pz) {
+        int x = Math.max(0, Math.min(w - 1, Math.floorDiv(px, T))), y = Math.max(0, Math.min(h - 1, Math.floorDiv(pz, T)));
+        return kinds[y * w + x] == 'c';
+    }
+
+    /** How many of a tile's pixels were taken off the picture. */
+    static int covered(boolean[] claimed, int cell, int w, int pw) {
+        int n = 0, x0 = cell % w * T, y0 = cell / w * T;
+        for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) if (claimed[(y0 + y) * pw + x0 + x]) n++;
+        return n;
+    }
+
     record Placed(BufferedImage img, int left, int top) {}
 
     /**
@@ -1130,17 +1160,28 @@ public class Hs {
             }
         }
         if (got.isEmpty()) return null;
-        int x0 = left, y0 = top, x1 = left + pic.getWidth() - 1, y1 = top + pic.getHeight() - 1;
-        for (int[] p : got) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-        BufferedImage out = img(x1 - x0 + 1, y1 - y0 + 1);
+        // Taken off the picture; the sprite gets a clean pole (the tileset's, as long as the one found: what covered
+        // it, trees, or what lay beside it, doesn't come along).
+        int bottom = top;
         for (int[] p : got) {
-            out.setRGB(p[0] - x0, p[1] - y0, full.getRGB(p[0], p[1]));
             claimed[p[1] * pw + p[0]] = true;
+            if (p[0] >= pl - 1 && p[0] <= pr + 1) bottom = Math.max(bottom, p[1]);
+        }
+        int pole0 = (pl + pr) / 2 - 2, poleTop = top + pic.getHeight() / 2;
+        // DW_VastForest's pole (10, 17..20): its body (5 px, a row of tile 18) and its foot (its last 4 rows, 12 px).
+        int bodyX = 10 * T + 14, bodyY = 18 * T, footX = 10 * T + 11, footY = 20 * T + 27;
+        int x0 = Math.min(left, pole0 - 3), y0 = top, x1 = Math.max(left + pic.getWidth() - 1, pole0 + 8), y1 = Math.max(top + pic.getHeight() - 1, bottom);
+        BufferedImage out = img(x1 - x0 + 1, y1 - y0 + 1);
+        for (int y = poleTop; y <= bottom - 4; y++) for (int x = 0; x < 5; x++) out.setRGB(pole0 + x - x0, y - y0, vf.img().getRGB(bodyX + x, bodyY));
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 12; x++) {
+            int c = vf.img().getRGB(footX + x, footY + y);
+            if ((c >>> 24) >= 128) out.setRGB(pole0 - 3 + x - x0, bottom - 3 + y - y0, c);
         }
         out.getGraphics().drawImage(pic, left - x0, top - y0, null);
         return new Placed(out, x0, y0);
     }
 
+    /** A dark colour found only once in a picture (a stray pixel in its outline): the outline's own colour. */
     static void outlineStrays(BufferedImage pic) {
         Map<Integer, Integer> n = new HashMap<>();
         for (int y = 0; y < pic.getHeight(); y++) for (int x = 0; x < pic.getWidth(); x++) {
