@@ -66,9 +66,8 @@ public class Hs {
             draw(full, l.json, tss, w, h, null);
             if (l.z < 5) draw(low, l.json, tss, w, h, null); else draw(canopy, l.json, tss, w, h, null);
             if (l.z == 1) {
-                drawOnly(groundOnly, l.json, tss, w, h, firstGround ? null : "TerrainTiles.json");
-                // Flat things of general_use (a picnic blanket) under what stands on them.
-                if (!firstGround) drawOnly(groundOnly, l.json, tss, w, h, "general_use.json");
+                // The first ground layer; the others' tiles are added once the things are found (see groundUnder).
+                if (firstGround) drawOnly(groundOnly, l.json, tss, w, h, null);
             }
             if (l.z == 1 && firstGround) { draw(base, l.json, tss, w, h, null); firstGround = false; }
             else draw(things, l.json, tss, w, h, "TerrainTiles.json");
@@ -221,7 +220,8 @@ public class Hs {
                 }
                 // What the tiles draw of it round it (a pinwheel's pole drawn over it and going on below): with it.
                 // Searched a tile further each side, and two below.
-                int side = T, top0 = oy - oh, ext = 2 * T, rh = oh + ext, rw = ow + 2 * side;
+                // (Sideways only for the stump's roots; a pinwheel only goes on down its pole.)
+                int side = ts.name().contains("Stump") ? T : 0, top0 = oy - oh, ext = 2 * T, rh = oh + ext, rw = ow + 2 * side;
                 Set<Integer> picColours = new HashSet<>();
                 // Its pole's columns: what shows on its lowest row.
                 int poleL = ow, poleR = -1;
@@ -331,6 +331,7 @@ public class Hs {
             sprites.add(new Sprite(s, sx0, sy0, tall[3] * T + 2, sy1 + 1));
         }
         // Where things were taken off the picture: the ground round them, carried in.
+        groundUnder(groundOnly, layers, tss, w, h, claimed, full);
         for (int p = 0; p < pw * ph; p++) {
             if (!claimed[p]) continue;
             int c = groundOnly.getRGB(p % pw, p / pw);
@@ -357,14 +358,15 @@ public class Hs {
             BufferedImage plot = vfTs.img().getSubimage(25 * T, 23 * T, 7 * T, 6 * T);
             Set<Integer> soil = new HashSet<>();
             for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) soil.add(vfTs.img().getRGB(28 * T + x, 25 * T + y) | 0xFF000000);
-            long first = vfTs.first() + 23L * vfTs.cols() + 25, last = vfTs.first() + 28L * vfTs.cols() + 31;
+            // Found by their second row (some draw their top row with other tiles).
+            long first = vfTs.first() + 24L * vfTs.cols() + 25, last = vfTs.first() + 28L * vfTs.cols() + 31;
             for (Layer l : layers) {
                 if (!l.json.has("data")) continue;
                 JsonArray d = l.json.getAsJsonArray("data");
                 for (int i = 0; i < w * h; i++) {
                     if ((d.get(i).getAsLong() & 0x1FFFFFFFL) != first) continue;
-                    int px0 = i % w, py0 = i / w;
-                    if (px0 + 6 >= w || py0 + 5 >= h || (d.get((py0 + 5) * w + px0 + 6).getAsLong() & 0x1FFFFFFFL) != last) continue;
+                    int px0 = i % w, py0 = i / w - 1;
+                    if (py0 < 0 || px0 + 6 >= w || py0 + 5 >= h) continue;
                     BufferedImage fence = img(7 * T, 6 * T);
                     for (int y = 0; y < 6 * T; y++) for (int x = 0; x < 7 * T; x++) {
                         int c = plot.getRGB(x, y);
@@ -515,7 +517,7 @@ public class Hs {
                 if (!Set.of(89, 90, 92, 95, 117, 152).contains(t.get("map").getAsInt())) continue;
                 for (int ty = t.get("y0").getAsInt() - 3; ty <= t.get("y1").getAsInt() + 3; ty++) {
                     for (int tx = t.get("x0").getAsInt() - 3; tx <= t.get("x1").getAsInt() + 3; tx++) {
-                        if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.') levels[ty * w + tx] = 0;
+                        if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.' && (cells[ty * w + tx] == '.' || cells[ty * w + tx] == ',')) levels[ty * w + tx] = 0;
                     }
                 }
             }
@@ -529,6 +531,12 @@ public class Hs {
                     if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.' && (cells[ty * w + tx] == '.' || cells[ty * w + tx] == ',')) levels[ty * w + tx] = 0;
                 }
             }
+        }
+        // Fences stand on the low ground (no ledges under them).
+        for (Sprite s : pickets) {
+            if (STYLE.getOrDefault(s.img, 0) != 8) continue;
+            int i = s.top / T * w + (s.left + 1) / T;
+            if (i >= 0 && i < w * h) { levels[i] = 0; kinds[i] = '.'; }
         }
         // Where a ladder from below comes up (DROP's first row): the island's edge there stays at its ground.
         for (int[] d : DROP) {
@@ -623,7 +631,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("DW_VastForest.json@19,10") ? 9 : s.name.endsWith(".json@13,21") && !s.name.startsWith("DW_VastForest") ? 6 : s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("DW_VastForest.json@19,10") ? 9 : s.name.equals("DW_VastForest.json@0,6") ? 10 : s.name.endsWith(".json@13,21") && !s.name.startsWith("DW_VastForest") ? 6 : s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -1207,6 +1215,37 @@ public class Hs {
         return false;
     }
 
+    /**
+     * Under what was taken off the picture: the ground layers' other tiles (ledges, paths, grass edges...), but not
+     * those mostly taken themselves (trees drawn as tiles, fences, stages).
+     */
+    static void groundUnder(BufferedImage out, List<Layer> layers, List<Tiled.Ts> tss, int w, int h, boolean[] claimed, BufferedImage full) {
+        int pw = w * T;
+        boolean first = true;
+        Graphics2D g = out.createGraphics();
+        for (Layer l : layers) {
+            if (l.z != 1 || !l.json.has("data")) continue;
+            if (first) { first = false; continue; }
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                if (gid == 0) continue;
+                Tiled.Ts ts = Tiled.find(tss, gid);
+                if (ts == null || ts.img() == null || ts.name().startsWith("Tile_")) continue;
+                int local = (int) (gid - ts.first()), sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
+                int x0 = (i % w) * T, y0 = (i / w) * T, opaque = 0, taken = 0;
+                for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+                    if ((ts.img().getRGB(sx + x, sy + y) >>> 24) < 128) continue;
+                    opaque++;
+                    if (claimed[(y0 + y) * pw + x0 + x]) taken++;
+                }
+                if (opaque == 0 || taken > opaque * 7 / 10) continue;
+                g.drawImage(ts.img(), x0, y0, x0 + T, y0 + T, sx, sy, sx + T, sy + T, null);
+            }
+        }
+        g.dispose();
+    }
+
     /** A layer's tiles of one tileset only (all of them with null). */
     static void drawOnly(BufferedImage out, JsonObject l, List<Tiled.Ts> tss, int w, int h, String onlyTileset) {
         if (!l.has("data")) return;
@@ -1218,7 +1257,10 @@ public class Hs {
             Tiled.Ts ts = Tiled.find(tss, gid);
             if (ts == null || ts.img() == null || ts.name().startsWith("Tile_") || onlyTileset != null && !ts.name().equals(onlyTileset)) continue;
             int local = (int) (gid - ts.first()), x = (i % w) * T, y = (i / w) * T;
-            if (inStamp(ts.name(), local % ts.cols(), local / ts.cols())) continue;
+            int lx = local % ts.cols(), ly = local / ts.cols();
+            if (inStamp(ts.name(), lx, ly)) continue;
+            if (ts.name().equals("DW_VastForest.json") && (PICKETS.contains(lx + "," + ly) || lx >= 19 && lx <= 21 && ly >= 10 && ly <= 12
+                    || lx >= 25 && ly >= 23 && ly <= 29)) continue;
             // The ladder to OTHERWORLD (standing up on its own).
             if (ts.name().equals("general_use.json") && local % ts.cols() == 5 && local / ts.cols() >= 2) continue;
             int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();

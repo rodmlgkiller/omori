@@ -171,7 +171,16 @@ public final class HsWorld {
         if (to - from > 8) {
             return (horizontal ? back.tx() : back.ty()) + 0.5F;
         }
-        return (from + to + 1) / 2F;
+        // The middle of the walkable opening there (the way's own span may be wider or narrower than the path).
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int k = from - 2; k <= to + 2; k++) {
+            char c = horizontal ? map.cell(k, t.y0()) : map.cell(t.x0(), k);
+            if (c == '.' || c == ',') {
+                lo = Math.min(lo, k);
+                hi = Math.max(hi, k);
+            }
+        }
+        return lo <= hi ? (lo + hi + 1) / 2F : (from + to + 1) / 2F;
     }
 
     /** How much of the map's walkable ground would lie on another's walkable ground (forest over forest is fine). */

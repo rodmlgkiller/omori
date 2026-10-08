@@ -1843,14 +1843,14 @@ public final class OmoriTestMod {
         commands(1, "gamemode survival");
         commands(1, forestTp(117, 32.5F, 36.5F, 1, 180, 20));
         step(30, () -> screenshot("omoritest_spot_landing.png"));
-        commands(1, "execute in omori:vast_forest run tp @s 4115.4 1 57.7 0 10");
+        commands(1, "execute in omori:vast_forest run tp @s 4117.5 1 57.7 0 10");
         step(10, () -> mc.options.keyUp.setDown(true));
         step(40, () -> mc.options.keyUp.setDown(false));
-        serverCheck(1, "walking south past 4115.4, 57.7: nothing in the way", player -> {
+        serverCheck(1, "walking south past 4117.5, 57.7 (the corridor to the playground): nothing in the way", player -> {
             LOGGER.info("[OMORITEST] walked to {}", player.position());
             for (int z = 56; z <= 61; z++) {
                 StringBuilder sb = new StringBuilder();
-                for (int x = 4112; x <= 4119; x++) {
+                for (int x = 4112; x <= 4121; x++) {
                     var s = player.level().getBlockState(new BlockPos(x, 1, z));
                     sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "")).append(s.getBlock() instanceof com.omori.omorimod.headspace.HsTrunkBlock ? s.getValues().values().toString() : "").append(" ");
                 }
@@ -1896,6 +1896,12 @@ public final class OmoriTestMod {
         step(80, () -> screenshot("omoritest_vf_stage.png"));
         commands(1, forestTp(96, 10.5F, 73, 5, 180, 25));
         step(80, () -> screenshot("omoritest_vf_mound.png"));
+        commands(1, forestTpThing(10, 6, 3, 95, 96, 97, 98, 99, 101, 102, 103, 104, 105));
+        step(80, () -> screenshot("omoritest_vf_stand.png"));
+        commands(1, forestTp(92, 30, 24, -8, 0, -55));
+        step(80, () -> screenshot("omoritest_vf_under.png"));
+        commands(1, forestTp(89, 10.5F, 24, 22, 0, 55));
+        step(80, () -> screenshot("omoritest_vf_corridor.png"));
         // The ladder up to KITE KID's pinwheels: climbed once the fear of heights is overcome, both ways.
         commands(1, "gamemode survival", "fear @s heights overcome", forestTp(99, 77.5F, 12.75F, 1, 180, 0));
         step(30, () -> mc.options.keyUp.setDown(true));
@@ -1906,7 +1912,7 @@ public final class OmoriTestMod {
                     Headspace.map(100).cell(12, 48), HsWorld.owns(99, 77, 10), Headspace.map(99).level(77, 10));
             for (int y = 18; y <= 23; y++) {
                 StringBuilder sb = new StringBuilder();
-                for (int z = 94; z <= 101; z++) {
+                for (int z = 96; z <= 103; z++) {
                     var s = player.level().getBlockState(new BlockPos(4325, y, z));
                     sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").substring(0, 3)).append(" ");
                 }
@@ -1915,7 +1921,7 @@ public final class OmoriTestMod {
             return Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 100 && player.getY() > 18;
         });
         step(1, () -> screenshot("omoritest_vf_island_top.png"));
-        commands(1, "tp @s 4325 21 97.5 0 30");
+        commands(1, "tp @s 4325 21 99.5 0 30");
         step(5, () -> mc.options.keyUp.setDown(true));
         step(4, () -> mc.options.keyUp.setDown(false));
         step(300, () -> { });
@@ -1923,7 +1929,7 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] climb down ended at {} health {}", player.position(), player.getHealth());
             for (int y = 0; y <= 22; y++) {
                 StringBuilder sb = new StringBuilder();
-                for (int z = 97; z <= 100; z++) for (int x = 4324; x <= 4325; x++) {
+                for (int z = 99; z <= 102; z++) for (int x = 4324; x <= 4325; x++) {
                     var s = player.level().getBlockState(new BlockPos(x, y, z));
                     sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").replace("block.minecraft.", "").substring(0, 3)).append(" ");
                 }

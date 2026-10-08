@@ -71,6 +71,11 @@ public final class HsMap {
             return style == 9;
         }
 
+        /** The lemonade stand: its counter, its sign on posts behind. */
+        public boolean stand() {
+            return style == 10;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;

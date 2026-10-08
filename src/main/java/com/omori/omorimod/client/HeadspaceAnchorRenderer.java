@@ -55,7 +55,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static final int T = 32, SIZE = Headspace.CHUNK;
 
     private static final ResourceLocation MIRROR = OmoriSprites.rl("textures/headspace/dw_mirror.png");
-    private static final ResourceLocation WEB = OmoriSprites.rl("textures/headspace/objects_web.png");
+    /** The floating island's earth (under it and its sides): 32 x 32, one per tile. */
+    private static final ResourceLocation EARTH = OmoriSprites.rl("textures/headspace/earth.png");
+    /** Raised ground's sides and cliff faces everywhere: the playground's cliff face (map 92's wall tile), one per tile. */
+    private static final ResourceLocation CLIFF = OmoriSprites.rl("textures/headspace/cliff.png");
+    private static final ResourceLocation WEB =OmoriSprites.rl("textures/headspace/objects_web.png");
     private static final int WEB_MAP = 152, WEB_X = 11, WEB_Y = 10;
 
     /** A part drawn with one texture, in a GPU buffer. */
@@ -74,7 +78,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     /** Each thing's picture with its depth, once per map: "map:u,v". */
     private static final Map<String, VertexBuffer> MESHES = new HashMap<>();
     private static final Map<Integer, boolean[]> THING_MASKS = new HashMap<>();
-    /** Each things' atlas's darkest texel (the outlines' colour). */
+    /** Each things' atlas's texel nearest OMORI's outline purple (#6C0EFF): the outlines' colour. */
     private static final Map<ResourceLocation, int[]> DARK = new HashMap<>();
     /** Things further than this aren't drawn (blocks). */
     private static final double THING_DISTANCE = 112;
@@ -258,7 +262,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static Chunk build(HsMap map, HsWorld.Placement at, int cx, int cy) {
         float tw = map.width * T, th = map.height * T;
         float bx = -2 * cx, bz = -2 * cy;
-        Quads ground = new Quads();
+        Quads ground = new Quads(), earth = new Quads(), cliff = new Quads();
         for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                 if (!HsWorld.owns(map.id, tx, ty)) {
@@ -299,9 +303,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
                     // Always the map's plain cliff face (things once over this one may have left it incomplete).
-                    boolean fw = map.wallX >= 0;
-                    ground.upright(x, z + 2, x + 2, z + 2, bottom, top, fw ? map.wallX * T / tw : u0, fw ? map.wallY * T / th : v0,
-                            fw ? (map.wallX + 1) * T / tw : u1, fw ? (map.wallY + 1) * T / th : v1);
+                    // (The playground's, where the map has one; else the tile's own picture.)
+                    if (map.wallX >= 0) {
+                        cliff.upright(x, z + 2, x + 2, z + 2, bottom, top, 0, 0, 1, 1);
+                    } else {
+                        ground.upright(x, z + 2, x + 2, z + 2, bottom, top, u0, v0, u1, v1);
+                    }
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else if (level > 0 && grass) {
                     // Raised ground's top: grass only.
@@ -311,9 +318,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
                 // Wherever the ground drops (and no face shows it), a cliff's side down to it: no gaps.
                 if (level > 0) {
-                    boolean wall = map.wallX >= 0;
-                    float wu0 = wall ? (map.wallX * T + 0.5F) / tw : u0, wu1 = wall ? ((map.wallX + 1) * T - 0.5F) / tw : u1;
-                    float wv0 = wall ? (map.wallY * T + 0.5F) / th : v0, wv1 = wall ? ((map.wallY + 1) * T - 0.5F) / th : v1;
+                    // The playground's cliff face, all round.
+                    Quads side = cliff;
+                    float wu0 = 0, wu1 = 1, wv0 = 0, wv1 = 1;
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
@@ -330,7 +337,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                                 float y1 = base + 0.5F * (i + 1), zf = z + 2 - 0.5F * i, zb = zf - 0.5F;
                                 if (y1 <= h0 + 0.01F) continue;
                                 float pv0 = wv1 - (wv1 - wv0) * (y1 - h0) / 2;
-                                ground.upright(xs, zb, xs, zf, h0, y1, wu0, Math.max(wv0, pv0), wu1, wv1);
+                                side.upright(xs, zb, xs, zf, h0, y1, wu0, Math.max(wv0, pv0), wu1, wv1);
                             }
                             continue;
                         }
@@ -339,28 +346,30 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         // A whole tile's picture for each tile of height.
                         for (float yb = low; yb < top - 0.01F; yb += 2) {
                             float yt = Math.min(top, yb + 2);
-                            if (s[1] == -1) ground.upright(x + 2, z, x, z, yb, yt, wu0, wv0, wu1, wv1);
-                            if (s[1] == 1) ground.upright(x, z + 2, x + 2, z + 2, yb, yt, wu0, wv0, wu1, wv1);
-                            if (s[0] == -1) ground.upright(x, z, x, z + 2, yb, yt, wu0, wv0, wu1, wv1);
-                            if (s[0] == 1) ground.upright(x + 2, z + 2, x + 2, z, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[1] == -1) side.upright(x + 2, z, x, z, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[1] == 1) side.upright(x, z + 2, x + 2, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == -1) side.upright(x, z, x, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == 1) side.upright(x + 2, z + 2, x + 2, z, yb, yt, wu0, wv0, wu1, wv1);
                         }
                     }
                 }
             }
         }
-        // Under the map, its earth (the cliff face's picture): a floor two blocks down, and its sides where the map
-        // ends (not where another map goes on), up to the ground. Seen from a map in the sky, or from under one.
-        if (map.wallX >= 0) {
-            float wu0 = (map.wallX * T + 0.5F) / tw, wu1 = ((map.wallX + 1) * T - 0.5F) / tw;
-            float wv0 = (map.wallY * T + 0.5F) / th, wv1 = ((map.wallY + 1) * T - 0.5F) / th;
+        // Under the map, its earth (a purple striped cliff, OMORI's Terrain): a floor two blocks down, and its sides
+        // where the map ends (not where another map goes on), up to the ground. Seen from a map in the sky, or from
+        // under one.
+        {
+            float wu0 = 0, wu1 = 1, wv0 = 0, wv1 = 1;
             float under = -1;
+            // The map's own sides where it ends: the island's earth, else the playground's cliff.
+            Quads edge = java.util.Arrays.stream(HsWorld.SKY).anyMatch(s -> s[1] == map.id) ? earth : cliff;
             for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
                 for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                     if (!HsWorld.owns(map.id, tx, ty)) {
                         continue;
                     }
                     float x = bx + 2 * tx, z = bz + 2 * ty;
-                    ground.flat(x, z + 2, x + 2, z, under, wu0, wv0, wu1, wv1);
+                    earth.flat(x, z + 2, x + 2, z, under, wu0, wv0, wu1, wv1);
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
@@ -370,10 +379,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         float top = 1 + 2 * map.level(tx, ty);
                         for (float yb = under; yb < top - 0.01F; yb += 2) {
                             float yt = Math.min(top, yb + 2);
-                            if (s[1] == -1) ground.upright(x + 2, z, x, z, yb, yt, wu0, wv0, wu1, wv1);
-                            if (s[1] == 1) ground.upright(x, z + 2, x + 2, z + 2, yb, yt, wu0, wv0, wu1, wv1);
-                            if (s[0] == -1) ground.upright(x, z, x, z + 2, yb, yt, wu0, wv0, wu1, wv1);
-                            if (s[0] == 1) ground.upright(x + 2, z + 2, x + 2, z, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[1] == -1) edge.upright(x + 2, z, x, z, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[1] == 1) edge.upright(x, z + 2, x + 2, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == -1) edge.upright(x, z, x, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == 1) edge.upright(x + 2, z + 2, x + 2, z, yb, yt, wu0, wv0, wu1, wv1);
                         }
                     }
                 }
@@ -392,6 +401,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     Quads quads = new Quads();
                     if (thing.picket()) {
                         addPicket(quads, map, thing, pmask);
+                    } else if (thing.stand()) {
+                        addStand(quads, mask, map, thing);
                     } else if (thing.stage()) {
                         addStage(quads, mask, map, thing);
                     } else if (thing.fence()) {
@@ -422,6 +433,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         List<Part> parts = new ArrayList<>();
         VertexBuffer g = ground.upload();
         if (g != null) parts.add(new Part(RenderType.entityCutoutNoCull(texture(map.id, "")), g));
+        VertexBuffer e = earth.upload();
+        if (e != null) parts.add(new Part(RenderType.entityCutoutNoCull(EARTH), e));
+        VertexBuffer c = cliff.upload();
+        if (c != null) parts.add(new Part(RenderType.entityCutoutNoCull(CLIFF), c));
         return new Chunk(parts, RenderType.entityCutoutNoCull(texture(map.id, "_things")), standing);
     }
 
@@ -453,7 +468,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     /** A box from (x0, y0, z0) to (x1, y1, z1), all one colour: the texel (px, py) of the thing's picture. */
     private static void box(Quads q, HsMap map, HsMap.Thing t, int px, int py, float x0, float y0, float z0, float x1, float y1, float z1) {
         boxUv(q, (t.u() + px + 0.5F) / map.atlasWidth, (t.v() + py + 0.5F) / map.atlasHeight, x0, y0, z0, x1, y1, z1);
-        // A dark outline along each of its edges (OMORI's things are outlined).
+        // A purple outline along each of its edges (OMORI's things are outlined).
         int[] d = DARK.get(texture(map.id, "_things"));
         if (d == null || !outline) {
             return;
@@ -463,6 +478,50 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         for (float y : ys) for (float z : zs) boxUv(q, du, dv, x0 - e, y - e, z - e, x1 + e, y + e, z + e);
         for (float x : xs) for (float z : zs) boxUv(q, du, dv, x - e, y0 - e, z - e, x + e, y1 + e, z + e);
         for (float x : xs) for (float y : ys) boxUv(q, du, dv, x - e, y - e, z0 - e, x + e, y + e, z1 + e);
+    }
+
+    /**
+     * A beam from y0 to y1, x0..x1 wide, leaning in z: its middle at z0 below and z1 above, half hw thick; all one
+     * colour (the texel (px, py) of the thing's picture), with the purple outline along its edges.
+     */
+    private static void slanted(Quads q, HsMap map, HsMap.Thing t, int px, int py, float x0, float x1, float y0, float y1,
+                                float z0, float z1, float hw) {
+        slantedUv(q, (t.u() + px + 0.5F) / map.atlasWidth, (t.v() + py + 0.5F) / map.atlasHeight, x0, x1, y0, y1, z0, z1, hw);
+        int[] d = DARK.get(texture(map.id, "_things"));
+        if (d == null) {
+            return;
+        }
+        float du = (d[0] + 0.5F) / map.atlasWidth, dv = (d[1] + 0.5F) / map.atlasHeight, e = 0.025F;
+        for (float x : new float[]{x0, x1}) {
+            for (float s : new float[]{-hw, hw}) {
+                slantedUv(q, du, dv, x - e, x + e, y0, y1, z0 + s, z1 + s, e);
+            }
+        }
+        for (float[] end : new float[][]{{y0, z0}, {y1, z1}}) {
+            for (float s : new float[]{-hw, hw}) {
+                boxUv(q, du, dv, x0 - e, end[0] - e, end[1] + s - e, x1 + e, end[0] + e, end[1] + s + e);
+            }
+            for (float x : new float[]{x0, x1}) {
+                boxUv(q, du, dv, x - e, end[0] - e, end[1] - hw - e, x + e, end[0] + e, end[1] + hw + e);
+            }
+        }
+    }
+
+    private static void slantedUv(Quads q, float u, float v, float x0, float x1, float y0, float y1, float z0, float z1, float hw) {
+        for (float x : new float[]{x0, x1}) {
+            q.add(x, y0, z0 - hw, u, v);
+            q.add(x, y0, z0 + hw, u, v);
+            q.add(x, y1, z1 + hw, u, v);
+            q.add(x, y1, z1 - hw, u, v);
+        }
+        for (float s : new float[]{-hw, hw}) {
+            q.add(x0, y0, z0 + s, u, v);
+            q.add(x1, y0, z0 + s, u, v);
+            q.add(x1, y1, z1 + s, u, v);
+            q.add(x0, y1, z1 + s, u, v);
+        }
+        q.flat(x0, z0 - hw, x1, z0 + hw, y0, u, v, u, v);
+        q.flat(x0, z1 - hw, x1, z1 + hw, y1, u, v, u, v);
     }
 
     /** Whether box() outlines its edges. */
@@ -528,15 +587,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         box(q, map, t, 40, 45, -half - 0.1F, high, -thick / 2, half + 0.1F, high + thick, thick / 2);
         for (float x : new float[]{-half, half - thick}) {
             for (float dz : new float[]{-spread, spread}) {
-                // A leg leaning from the bar's end out to the ground, in short pieces (outlined as one: only its ends).
-                int n = 8;
-                for (int i = 0; i < n; i++) {
-                    outline = i == 0 || i == n - 1;
-                    float f0 = (float) i / n, f1 = (float) (i + 1) / n;
-                    float z0 = dz * (1 - f1), z1 = dz * (1 - f0);
-                    box(q, map, t, 19, 60, x, high * f0, Math.min(z0, z1) - thick / 2, x + thick, high * f1, Math.max(z0, z1) + thick / 2);
-                }
-                outline = true;
+                // A leg leaning from the ground out there up to the bar's end: one slanted beam, outlined.
+                slanted(q, map, t, 19, 60, x, x + thick, 0, high, dz, 0, thick / 2);
             }
         }
         for (float cx : new float[]{-1.3F, 1.3F}) {
@@ -618,6 +670,34 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             float px = ex * 0.5F, pz = ez * 0.5F;
             box(q, map, t, 0, 0, px - p / 2, 0, pz - p / 2, px + p / 2, high, pz + p / 2);
         }
+    }
+
+    /**
+     * The lemonade stand (DW_VastForest's, 60 x 78 as stamped): its counter as a box, the picture's skirt (its last 19
+     * rows) in front and its top (the 17 over them) laid flat on it, its sign (the first 37) up at the back on its two
+     * posts, and the pitcher standing on the counter.
+     */
+    private static void addStand(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        int aw = map.atlasWidth, ah = map.atlasHeight, skirt = 19, top = 17, sign = 37;
+        float w = t.w() / PX, left = -w / 2, high = skirt / PX, depth = top / PX, signY = high + 0.9F;
+        addPicture(q, mask, new Pic(t.u(), t.v() + t.h() - skirt, t.w(), skirt, aw, ah), left, 0, 0);
+        int from = q.size;
+        addPicture(q, mask, new Pic(t.u(), t.v() + t.h() - skirt - top, t.w(), top, aw, ah), left, 0, 0);
+        // Laid flat: the picture's up goes north, its depth up.
+        for (int i = from; i < q.size; i += 5) {
+            float y = q.data[i + 1], z = q.data[i + 2];
+            q.data[i + 1] = high + z;
+            q.data[i + 2] = -y;
+        }
+        // The counter's sides and back.
+        box(q, map, t, 30, t.h() - 10, left + 2 / PX, 0, -depth + 0.05F, left + w - 2 / PX, high - 0.02F, -0.05F);
+        // The sign at the back, up on its posts (the posts' own colour, under it).
+        addPicture(q, mask, new Pic(t.u(), t.v(), t.w(), sign, aw, ah), left, -depth + 0.1F, signY);
+        for (float px : new float[]{3, 54}) {
+            box(q, map, t, (int) px + 1, sign + 4, left + px / PX, high, -depth + 0.04F, left + (px + 3) / PX, signY + 0.05F, -depth + 0.16F);
+        }
+        // The pitcher (its picture's columns 9..17, rows 37..46).
+        addPicture(q, mask, new Pic(t.u() + 9, t.v() + 37, 9, 10, aw, ah), left + 9 / PX, -0.35F, high);
     }
 
     /** A stage: its planks (the picture laid flat) raised half a block, with sides down to the ground. */
@@ -740,9 +820,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 for (int y = 0; y < Math.min(h, image.getHeight()); y++) {
                     for (int x = 0; x < Math.min(w, image.getWidth()); x++) {
                         mask[y * w + x] = (image.getPixelRGBA(x, y) >>> 24) >= 128;
-                        int c = image.getPixelRGBA(x, y), sum = (c & 255) + (c >> 8 & 255) + (c >> 16 & 255);
-                        if (mask[y * w + x] && sum < dark) {
-                            dark = sum;
+                        // (NativeImage: ABGR.)
+                        int c = image.getPixelRGBA(x, y), dr = (c & 255) - 0x6C, dg = (c >> 8 & 255) - 0x0E, db = (c >> 16 & 255) - 0xFF;
+                        int far = dr * dr + dg * dg + db * db;
+                        if (mask[y * w + x] && far < dark) {
+                            dark = far;
                             DARK.put(texture, new int[]{x, y});
                         }
                     }
