@@ -15,6 +15,9 @@ import java.util.regex.*;
  * nothing to show), ',' walkable with canopy over it.
  */
 public class Hs {
+    /** Maps whose ground picture (textures/headspace/<id>.png) the user edited by hand. */
+    static final Set<Integer> USER_GROUND = Set.of(152);
+
     /** The maps made (their ways stay open). */
     static final Set<Integer> ALL = new HashSet<>();
     static final int T = 32, OBJ_MAX_CELLS = 6, OBJ_MAX_SIDE = 3, MIN_SPRITE_PIXELS = 40;
@@ -142,6 +145,8 @@ public class Hs {
                 // What the tiles draw of it round it (a pinwheel's pole drawn over it and going on below): with it.
                 // Searched a tile further each side, and two below.
                 int side = T, top0 = oy - oh, ext = 2 * T, rh = oh + ext, rw = ow + 2 * side;
+                Set<Integer> picColours = new HashSet<>();
+                for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) if ((pic.getRGB(x, y) >>> 24) >= 128) picColours.add(pic.getRGB(x, y) | 0xFF000000);
                 boolean[] took = new boolean[rw * rh];
                 Deque<int[]> fq = new ArrayDeque<>();
                 for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
@@ -155,6 +160,9 @@ public class Hs {
                         int px = ox - side + q2[0], py = top0 + q2[1];
                         if (q2[0] < 0 || q2[0] >= rw || q2[1] < 0 || q2[1] >= rh || px < 0 || py < 0 || px >= pw || py >= ph) continue;
                         if (took[q2[1] * rw + q2[0]] || stampTaken[py * pw + px] || (things.getRGB(px, py) >>> 24) < 128) continue;
+                        // Only its own colours, or its pole going straight down from its middle.
+                        boolean pole = q2[1] >= oh && Math.abs(q2[0] - side - ow / 2) <= 5;
+                        if (!pole && !picColours.contains(things.getRGB(px, py) | 0xFF000000)) continue;
                         took[q2[1] * rw + q2[0]] = true;
                         added.add(q2);
                         fq.add(q2);
@@ -257,6 +265,41 @@ public class Hs {
             STYLE.put(copy, (int) e[8]);
             sprites.add(es);
         }
+        // The fenced crop plots (DW_VastForest's 7 x 6 tiles from 25, 23): their fence stands in 3D (style 7), off
+        // the ground's picture.
+        Tiled.Ts vfTs = null;
+        for (Tiled.Ts ts : tss) if (ts.name().equals("DW_VastForest.json")) vfTs = ts;
+        if (vfTs != null) {
+            BufferedImage plot = vfTs.img().getSubimage(25 * T, 23 * T, 7 * T, 6 * T);
+            Set<Integer> soil = new HashSet<>();
+            for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) soil.add(vfTs.img().getRGB(28 * T + x, 25 * T + y) | 0xFF000000);
+            long first = vfTs.first() + 23L * vfTs.cols() + 25, last = vfTs.first() + 28L * vfTs.cols() + 31;
+            for (Layer l : layers) {
+                if (!l.json.has("data")) continue;
+                JsonArray d = l.json.getAsJsonArray("data");
+                for (int i = 0; i < w * h; i++) {
+                    if ((d.get(i).getAsLong() & 0x1FFFFFFFL) != first) continue;
+                    int px0 = i % w, py0 = i / w;
+                    if (px0 + 6 >= w || py0 + 5 >= h || (d.get((py0 + 5) * w + px0 + 6).getAsLong() & 0x1FFFFFFFL) != last) continue;
+                    BufferedImage fence = img(7 * T, 6 * T);
+                    for (int y = 0; y < 6 * T; y++) for (int x = 0; x < 7 * T; x++) {
+                        int c = plot.getRGB(x, y);
+                        if ((c >>> 24) < 128 || soil.contains(c | 0xFF000000)) continue;
+                        boolean edge = y < 44 || x < 16 || x >= 7 * T - 16 || y >= 5 * T - 4;
+                        if (!edge) continue;
+                        fence.setRGB(x, y, c);
+                        int mx = px0 * T + x, my = py0 * T + y;
+                        if (full.getRGB(mx, my) == c) {
+                            claimed[my * pw + mx] = true;
+                            int g = groundOnly.getRGB(mx, my);
+                            flat.setRGB(mx, my, (g >>> 24) >= 128 ? g : groundColor);
+                        }
+                    }
+                    STYLE.put(fence, 7);
+                    sprites.add(new Sprite(fence, px0 * T, py0 * T, py0 * T + 3 * T, py0 * T + 6 * T));
+                }
+            }
+        }
         // Pieces of one thing (a tile object and what the tiles draw of it, the pinwheel's pole): one sprite.
         boolean merged = true;
         while (merged) {
@@ -287,6 +330,11 @@ public class Hs {
                 for (int x = e[1] * T; x < (e[3] + 1) * T; x++) flat.setRGB(x, y, fill);
             }
         }
+        // Under the ladders standing up (TALL): nobody walks there (they are climbed, not crossed).
+        for (int[] tall : TALL) {
+            if (tall[0] != id) continue;
+            for (int ty = tall[2]; ty < tall[3]; ty++) if (cells[ty * w + tall[1]] == '.') cells[ty * w + tall[1]] = '#';
+        }
         // Nothing at all there (outside the map's picture).
         for (int i = 0; i < w * h; i++) {
             int cx = i % w, cy = i / w;
@@ -314,7 +362,8 @@ public class Hs {
 
         Path tex = res.resolve("assets/omori/textures/headspace");
         for (String old : new String[]{"_full", "_low", "_canopy"}) Files.deleteIfExists(tex.resolve(id + old + ".png"));
-        ImageIO.write(flat, "png", tex.resolve(id + ".png").toFile());
+        // Grounds the user painted by hand (USER_GROUND) are theirs: never written over.
+        if (!USER_GROUND.contains(id)) ImageIO.write(flat, "png", tex.resolve(id + ".png").toFile());
         ImageIO.write(atlas, "png", tex.resolve(id + "_things.png").toFile());
 
         JsonObject out = new JsonObject();
@@ -335,12 +384,15 @@ public class Hs {
         flattenPassages(levels, kinds, cells, w, h, transfers(vf, id, w));
         // Maps whose forest is all on the ledges' higher ground (FOREST PLAYGROUND, a clearing down among it): what
         // is solid behind the raised tiles is raised too.
-        if (RAISE_BEHIND.contains(id)) {
+        // Every map: the forest behind raised ground (north of it, and along it) is up there too; OMORI draws it
+        // above the ledges. (Never spreading south: what lies in front of a ledge is lower.)
+        {
             Deque<Integer> q = new ArrayDeque<>();
             for (int i = 0; i < w * h; i++) if (levels[i] > 0) q.add(i);
             while (!q.isEmpty()) {
                 int c = q.poll(), cx = c % w, cy = c / w;
-                int[][] n = {{cx - 1, cy}, {cx + 1, cy}, {cx, cy - 1}, {cx, cy + 1}};
+                int[][] n = RAISE_BEHIND.contains(id) ? new int[][]{{cx - 1, cy}, {cx + 1, cy}, {cx, cy - 1}, {cx, cy + 1}}
+                        : new int[][]{{cx - 1, cy}, {cx + 1, cy}, {cx, cy - 1}};
                 for (int[] p : n) {
                     if (p[0] < 0 || p[1] < 0 || p[0] >= w || p[1] >= h) continue;
                     int j = p[1] * w + p[0];
@@ -350,6 +402,8 @@ public class Hs {
                     q.add(j);
                 }
             }
+        }
+        if (RAISE_BEHIND.contains(id)) {
             // All its forest, even where OMORI draws no ledge before it.
             for (int i = 0; i < w * h; i++) if (levels[i] == 0 && (cells[i] == '#' || cells[i] == ' ')) levels[i] = 1;
             // And the trees at its edge (with the raised forest on two sides).
@@ -459,7 +513,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.endsWith(".json@13,21") && !s.name.startsWith("DW_VastForest") ? 6 : s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -505,7 +559,7 @@ public class Hs {
     }
 
     /** Things that keep facing the way OMORI draws them (they don't turn to the camera): benches, baskets. */
-    static final Set<String> FIXED = Set.of("DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
+    static final Set<String> FIXED = Set.of("DW_VastForest.json@0,6", "DW_Junkyard.json@13,21", "DW_Otherworld.json@13,21", "DW_OTHERWORLD.json@13,21", "DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
             "general_use.json@10,0", "general_use.json@10,1");
 
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
@@ -530,12 +584,12 @@ public class Hs {
     /** A tree (or other standing thing) of a tileset: its tiles' picture, trimmed to what shows. */
     record Stamp(String name, BufferedImage img, int[] rgb, int[] opaque, int[] soft, int trimX, int trimY) {}
 
-    static final int[][] TALL = {{117, 32, 0, 29}};
+    static final int[][] TALL = {{117, 32, 0, 29}, {99, 77, 0, 10}};
 
     /** Tileset, x, y, width, height (tiles). */
     static final Object[][] STAMPS = {
             {"DW_VastForest.json", 19, 0, 2, 2}, {"DW_VastForest.json", 21, 0, 1, 2}, {"DW_VastForest.json", 16, 0, 1, 1},
-            {"DW_VastForest.json", 14, 22, 2, 2}, {"DW_VastForest.json", 8, 24, 1, 2}, {"DW_VastForest.json", 1, 23, 3, 2},
+            {"DW_VastForest.json", 14, 22, 2, 2}, {"DW_VastForest.json", 8, 24, 1, 2}, {"DW_VastForest.json", 1, 22, 3, 3},
             {"DW_VastForest.json", 0, 20, 1, 1}, {"DW_VastForest.json", 1, 20, 1, 1}, {"DW_VastForest.json", 1, 21, 1, 1},
             {"DW_VastForest.json", 8, 20, 2, 1},
             {"DW_Pyrefly.json", 6, 0, 2, 2}, {"DW_Pyrefly.json", 2, 0, 1, 1}, {"DW_Pyrefly.json", 4, 1, 1, 1},
@@ -551,7 +605,9 @@ public class Hs {
             {"DW_VastForest.json", 8, 11, 1, 1},
             {"general_use.json", 6, 0, 2, 1}, {"general_use.json", 8, 0, 2, 1}, {"general_use.json", 4, 0, 1, 1},
             {"general_use.json", 10, 0, 1, 1}, {"general_use.json", 10, 1, 1, 1}, {"general_use.json", 1, 3, 1, 1},
-            {"general_use.json", 0, 3, 1, 1},
+            {"general_use.json", 0, 3, 1, 2},
+            // The lemonade stand, the bus stop.
+            {"DW_VastForest.json", 0, 6, 2, 3}, {"DW_Junkyard.json", 13, 21, 4, 5}, {"DW_Otherworld.json", 13, 21, 4, 5}, {"DW_OTHERWORLD.json", 13, 21, 4, 5},
     };
 
     static List<Stamp> stamps(List<Tiled.Ts> tss) {
@@ -627,7 +683,9 @@ public class Hs {
                         inside++;
                         if (f[p] == s.rgb[k]) match++;
                     }
-                    if (inside >= n / 2 && match >= 0.3 * inside) found.add(new int[]{si, px, py, match, inside});
+                    // (The tree in water shares its top with the others: all of it must be there.)
+                    double need = s.name.endsWith("@1,22") ? 0.75 : 0.3;
+                    if (inside >= n / 2 && match >= need * inside) found.add(new int[]{si, px, py, match, inside});
                 }
             }
         }

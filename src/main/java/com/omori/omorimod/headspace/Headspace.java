@@ -88,6 +88,11 @@ public final class Headspace {
         return HsWorld.mapAt(x, z);
     }
 
+    /** The map at block x, y, z (up in the sky first, if that high). */
+    public static int mapAt(double x, double y, double z) {
+        return HsWorld.mapAt(x, y, z);
+    }
+
     public static HsMap map(int id) {
         return LOADED.computeIfAbsent(id, HsMap::load);
     }
@@ -191,7 +196,7 @@ public final class Headspace {
             if (!HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
                 continue;
             }
-            if (thing.bars() || thing.swing() || thing.slide()) {
+            if (thing.bars() || thing.swing() || thing.slide() || thing.fence()) {
                 frame(blocks, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
                         at.blockZ(0) + thing.planeZ() / 16.0);
                 continue;
@@ -263,8 +268,10 @@ public final class Headspace {
                     for (int dz = 0; dz < 2; dz++) {
                         int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
                         for (int y = 0; tile && y <= WALL_HEIGHT + 2 * maxLevel(map); y++) {
+                            // (Laid out from the ground's 0; a map in the sky, at.y higher.)
                             pos.set(x, y, z);
                             BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+                            pos.set(x, y + at.y(), z);
                             if (!level.getBlockState(pos).equals(wanted)) {
                                 level.setBlock(pos.immutable(), wanted, Block.UPDATE_CLIENTS);
                             }
@@ -309,6 +316,17 @@ public final class Headspace {
      * posts, the swings' legs, the slide's ladder and chute; under the bars and the swings' bar, players walk.
      */
     private static void frame(Map<BlockPos, BlockState> blocks, HsMap.Thing thing, double cx, int y, double cz) {
+        if (thing.fence()) {
+            double w = thing.w() / 16.0, left = -w / 2, top = (14 - thing.h() / 2.0) / 16, bottom = (172 - thing.h() / 2.0) / 16;
+            double lx = left + 0.5, rx = left + w - 0.5;
+            double[][] runs = {{left, top, left + w, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
+                    {left, bottom, left + 3, bottom}, {left + w - 3, bottom, left + w, bottom}};
+            for (double[] r : runs) {
+                box(blocks, cx + Math.min(r[0], r[2]) - 0.1, y, cz + Math.min(r[1], r[3]) - 0.1, cx + Math.max(r[0], r[2]) + 0.1, y + 1.5,
+                        cz + Math.max(r[1], r[3]) + 0.1);
+            }
+            return;
+        }
         if (thing.bars()) {
             double half = thing.w() / 32.0;
             for (double x : new double[]{-half + 0.2, half - 0.2}) {
@@ -423,7 +441,7 @@ public final class Headspace {
         player.resetFallDistance();
         // Direction 0: as the player was facing.
         HsWorld.Placement at = HsWorld.placement(id);
-        player.teleportTo(level, at.blockX(tx) + 1, 1 + 2 * map(id).level(tx, ty), at.blockZ(ty) + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
+        player.teleportTo(level, at.blockX(tx) + 1, at.y() + 1 + 2 * map(id).level(tx, ty), at.blockZ(ty) + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
     }
 
     @SubscribeEvent
@@ -431,7 +449,7 @@ public final class Headspace {
         if (!(event.getEntity() instanceof ServerPlayer player) || !isIn(player.level())) {
             return;
         }
-        int id = mapAt(player.getX(), player.getZ());
+        int id = mapAt(player.getX(), player.getY(), player.getZ());
         if (player.getY() < -16) {
             // Fallen off: back to the stump.
             enterFromNeighbors(player);
@@ -450,7 +468,7 @@ public final class Headspace {
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;
         // Only walking on the ground (not flying over, not spectating).
-        boolean walking = !player.isSpectator() && player.getY() < 3 + 2 * map.level(Mth.floor(x), Mth.floor(y));
+        boolean walking = !player.isSpectator() && player.getY() < HsWorld.placement(id).y() + 3 + 2 * map.level(Mth.floor(x), Mth.floor(y));
         for (HsMap.Transfer t : walking ? map.transfers : java.util.List.<HsMap.Transfer>of()) {
             boolean on = t.contains(Mth.floor(x), Mth.floor(y));
             if (t.face() != 0) {
@@ -493,7 +511,7 @@ public final class Headspace {
 
     /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, OMORI alone in it (event 51, CE 403). */
     public static void useMirror(ServerPlayer player) {
-        int id = mapAt(player.getX(), player.getZ());
+        int id = mapAt(player.getX(), player.getY(), player.getZ());
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
         float side = mirrorSide(player);
         if (side >= 0 && (side < 60 || side > 300)) {
@@ -508,7 +526,7 @@ public final class Headspace {
      * the way they look is turned from the mirror; else -1.
      */
     public static float mirrorSide(net.minecraft.world.entity.player.Player player) {
-        if (mapAt(player.getX(), player.getZ()) != PLAYGROUND) {
+        if (mapAt(player.getX(), player.getY(), player.getZ()) != PLAYGROUND) {
             return -1;
         }
         HsWorld.Placement at = HsWorld.placement(PLAYGROUND);
@@ -522,14 +540,14 @@ public final class Headspace {
 
     @Nullable
     public static HsFear fearOf(ServerPlayer player) {
-        int id = mapAt(player.getX(), player.getZ());
+        int id = mapAt(player.getX(), player.getY(), player.getZ());
         return id < 0 ? null : HsFear.in(id, tileX(id, player.getX()), tileY(id, player.getZ()));
     }
 
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
-            int id = mapAt(player.getX(), player.getZ());
+            int id = mapAt(player.getX(), player.getY(), player.getZ());
             if (id >= 0) {
                 ensure(player.serverLevel(), id);
             }
@@ -539,7 +557,7 @@ public final class Headspace {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && isIn(player.level())) {
-            int id = mapAt(player.getX(), player.getZ());
+            int id = mapAt(player.getX(), player.getY(), player.getZ());
             if (id >= 0) {
                 ensure(player.serverLevel(), id);
             }

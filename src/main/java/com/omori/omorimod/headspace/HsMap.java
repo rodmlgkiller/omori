@@ -51,6 +51,16 @@ public final class HsMap {
             return style == 5;
         }
 
+        /** A bus stop: its platform and its back wall. */
+        public boolean stop() {
+            return style == 6;
+        }
+
+        /** A crop plot's fence, built as a fence. */
+        public boolean fence() {
+            return style == 7;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;

@@ -440,3 +440,11 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   that don't autoplay keep what plays). New standing things: the OLD SHOE, the well, the signpost, cattails.
   Overlay layers (zIndex 6, light and shade) are left out of the maps' pictures. Paths round the ways between the
   maps here stay at the ground's height.
+- (user, later) Vast Forest fixes: the tree in water is matched whole (its top row) and only where all of it is there;
+  lamp posts are lifted whole; tile objects (pinwheels) only take their own colours and their pole; crop plots' fences
+  stand as fences (pickets and rails, with their gate) and stop players; the bus stop stands as a platform with its
+  back wall; the lemonade stand faces south on the low ground. The forest behind raised ground is raised too in every
+  map (never spreading south of a ledge), so ledges don't float. KITE KID's pinwheels (map 100) lie in the sky over
+  the foot of map 99's ladder, which stands up 20 blocks to them (HsWorld.SKY; maps have a height); the fear of
+  heights at its foot (events 4 and 5). Overlay layers are left out. The user's own ground picture for map 152 is kept
+  (Hs.java USER_GROUND: never regenerated).

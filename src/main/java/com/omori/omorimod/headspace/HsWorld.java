@@ -27,7 +27,7 @@ public final class HsWorld {
     public static final int PIECE = 8192, PIECE_CENTRE = 4096;
 
     /** A map laid in a piece, its tiles offX, offY from the piece's. */
-    public record Placement(int map, int piece, int offX, int offY) {
+    public record Placement(int map, int piece, int offX, int offY, int y) {
         public int blockX(int tx) {
             return PIECE * piece + PIECE_CENTRE + 2 * (offX + tx);
         }
@@ -37,8 +37,15 @@ public final class HsWorld {
         }
     }
 
+    /**
+     * Maps reached up a ladder (map 99's, column 77, to KITE KID's pinwheels, map 100): from, to, the ladder's foot
+     * column and row in "from", and how high (blocks) "to" lies over "from". The ladder stands up from its foot (Hs.java
+     * TALL) and "to" is laid in the sky, its way down right over the foot.
+     */
+    public static final int[][] SKY = {{99, 100, 77, 10, 20}};
+
     private static final Map<Integer, Placement> PLACED = new HashMap<>();
-    /** Per piece: tile (x, y) of the piece -> the map that has it. */
+    /** Per piece and height (layer 0 the ground, 1 the sky): tile (x, y) of the piece -> the map that has it. */
     private static final Map<Integer, Map<Long, Integer>> OWNER = new HashMap<>();
     /** "a>b": a's way to b is walked across, not a teleport. */
     private static final Set<String> SEAMS = new HashSet<>();
@@ -61,7 +68,7 @@ public final class HsWorld {
             if (PLACED.containsKey(start)) {
                 continue;
             }
-            place(start, piece, 0, 0);
+            place(start, piece, 0, 0, 0);
             Deque<Integer> queue = new ArrayDeque<>(List.of(start));
             while (!queue.isEmpty()) {
                 int a = queue.poll();
@@ -83,18 +90,23 @@ public final class HsWorld {
                     if (side == 0 || back == null) {
                         continue;
                     }
-                    int offX, offY;
-                    if (side == 'N' || side == 'S') {
+                    int offX, offY, y = pa.y;
+                    int[] sky = sky(a, b);
+                    if (sky != null) {
+                        offX = pa.offX + sky[2] - (back.x0() + back.x1()) / 2;
+                        offY = pa.offY + sky[3] - back.y0();
+                        y = pa.y + sky[4];
+                    } else if (side == 'N' || side == 'S') {
                         offY = pa.offY + t.y0() + (side == 'N' ? -1 : 1) - back.y0();
                         offX = pa.offX + Math.round(along(ma, t, back, true) - along(mb, back, t, true));
                     } else {
                         offX = pa.offX + t.x0() + (side == 'W' ? -1 : 1) - back.x0();
                         offY = pa.offY + Math.round(along(ma, t, back, false) - along(mb, back, t, false));
                     }
-                    if (overlap(mb, piece, offX, offY) > 0.03F) {
+                    if (overlap(mb, layer(piece, y), offX, offY) > 0.03F) {
                         continue;
                     }
-                    place(b, piece, offX, offY);
+                    place(b, piece, offX, offY, y);
                     SEAMS.add(a + ">" + b);
                     SEAMS.add(b + ">" + a);
                     NEIGHBOURS.computeIfAbsent(a, k -> new ArrayList<>()).add(b);
@@ -105,7 +117,7 @@ public final class HsWorld {
             piece++;
         }
         for (Placement p : PLACED.values()) {
-            LogUtils.getLogger().info("Vast Forest: map {} in piece {} at {}, {}", p.map, p.piece, p.offX, p.offY);
+            LogUtils.getLogger().info("Vast Forest: map {} in piece {} at {}, {} height {}", p.map, p.piece, p.offX, p.offY, p.y);
         }
         ready = true;
     }
@@ -159,8 +171,8 @@ public final class HsWorld {
     }
 
     /** How much of the map's walkable ground would lie on another's walkable ground (forest over forest is fine). */
-    private static float overlap(HsMap map, int piece, int offX, int offY) {
-        Map<Long, Integer> owner = OWNER.computeIfAbsent(piece, k -> new HashMap<>());
+    private static float overlap(HsMap map, int layer, int offX, int offY) {
+        Map<Long, Integer> owner = OWNER.computeIfAbsent(layer, k -> new HashMap<>());
         int cells = 0, taken = 0;
         for (int y = 0; y < map.height; y++) {
             for (int x = 0; x < map.width; x++) {
@@ -188,10 +200,10 @@ public final class HsWorld {
     }
 
     /** Its tiles: those nobody has yet, and its walkable ground over another's forest. */
-    private static void place(int id, int piece, int offX, int offY) {
+    private static void place(int id, int piece, int offX, int offY, int height) {
         HsMap map = Headspace.map(id);
-        PLACED.put(id, new Placement(id, piece, offX, offY));
-        Map<Long, Integer> owner = OWNER.computeIfAbsent(piece, k -> new HashMap<>());
+        PLACED.put(id, new Placement(id, piece, offX, offY, height));
+        Map<Long, Integer> owner = OWNER.computeIfAbsent(layer(piece, height), k -> new HashMap<>());
         for (int y = 0; y < map.height; y++) {
             for (int x = 0; x < map.width; x++) {
                 if (map.cell(x, y) == ' ') {
@@ -215,7 +227,7 @@ public final class HsWorld {
     public static boolean owns(int id, int tx, int ty) {
         init();
         Placement p = PLACED.get(id);
-        Integer owner = OWNER.get(p.piece).get(key(p.offX + tx, p.offY + ty));
+        Integer owner = OWNER.get(layer(p.piece, p.y)).get(key(p.offX + tx, p.offY + ty));
         return owner != null && owner == id;
     }
 
@@ -223,20 +235,46 @@ public final class HsWorld {
     public static boolean anyone(int id, int tx, int ty) {
         init();
         Placement p = PLACED.get(id);
-        return OWNER.get(p.piece).containsKey(key(p.offX + tx, p.offY + ty));
+        return OWNER.get(layer(p.piece, p.y)).containsKey(key(p.offX + tx, p.offY + ty));
     }
 
-    /** The map at block x, z, or -1. */
+    /** The ground map at block x, z, or -1. */
     public static int mapAt(double x, double z) {
+        return mapAt(x, 0, z);
+    }
+
+    /** The map at block x, y, z (up high, the sky's first), or -1. */
+    public static int mapAt(double x, double y, double z) {
         init();
         int piece = Mth.floor(x / PIECE);
-        Map<Long, Integer> owner = OWNER.get(piece);
-        if (owner == null) {
-            return -1;
-        }
         int tx = Mth.floor((x - PIECE * piece - PIECE_CENTRE) / 2), ty = Mth.floor(z / 2);
-        Integer id = owner.get(key(tx, ty));
+        if (y >= SKY_FROM) {
+            Map<Long, Integer> sky = OWNER.get(layer(piece, 1));
+            Integer id = sky == null ? null : sky.get(key(tx, ty));
+            if (id != null) {
+                return id;
+            }
+        }
+        Map<Long, Integer> owner = OWNER.get(layer(piece, 0));
+        Integer id = owner == null ? null : owner.get(key(tx, ty));
         return id == null ? -1 : id;
+    }
+
+    /** Over this height (blocks), the sky's maps come first. */
+    private static final int SKY_FROM = 18;
+
+    private static int layer(int piece, int y) {
+        return piece * 2 + (y > 0 ? 1 : 0);
+    }
+
+    @Nullable
+    private static int[] sky(int a, int b) {
+        for (int[] s : SKY) {
+            if (s[0] == a && s[1] == b) {
+                return s;
+            }
+        }
+        return null;
     }
 
     /** Whether going from a to b is walked (no teleport). */

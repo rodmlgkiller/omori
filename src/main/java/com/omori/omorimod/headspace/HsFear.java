@@ -28,6 +28,8 @@ public record HsFear(int map, int x0, int x1, float start, float full, boolean p
     public static final List<HsFear> ALL = List.of(
             new HsFear(90, 0, 20, 14, 9.5F, true, Kind.DROWNING),
             new HsFear(117, 31, 35, 36, 31.5F, true, Kind.HEIGHTS),
+            // The ladder up to KITE KID's pinwheels (map 99, events 4 and 5).
+            new HsFear(99, 76, 81, 13, 10.5F, true, Kind.HEIGHTS),
             new HsFear(152, 10, 13, 15, 11, false, Kind.SPIDERS));
 
     /** How afraid (0..1) at tile position (x, y) of the map (tiles, fractional). */

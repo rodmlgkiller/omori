@@ -94,8 +94,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         Chunk chunk = CHUNKS.computeIfAbsent(((long) id << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF),
                 key -> build(map, at, cx, cy));
         pose.pushPose();
-        // The anchor is under the floor: everything is drawn from y 0 of the world.
-        pose.translate(0, -pos.getY(), 0);
+        // The anchor is under the floor: everything is drawn from y 0 of the world (a map in the sky, higher).
+        pose.translate(0, -pos.getY() + at.y(), 0);
         Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
         for (Part part : chunk.ground) {
             part.type.setupRenderState();
@@ -356,7 +356,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     && HsWorld.owns(map.id, tileX, tileY)) {
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v(), key -> {
                     Quads quads = new Quads();
-                    if (thing.slide()) {
+                    if (thing.fence()) {
+                        addFence(quads, mask, map, thing);
+                    } else if (thing.stop()) {
+                        addStop(quads, mask, map, thing);
+                    } else if (thing.slide()) {
                         addSlide(quads, mask, map, thing);
                     } else if (thing.swing()) {
                         addSwing(quads, mask, map, thing);
@@ -485,6 +489,47 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 box(q, map, t, 35, 60, rx, 0.65F, -0.03F, rx + 0.05F, high, 0.03F);
             }
         }
+    }
+
+    /**
+     * A crop plot's fence (DW_VastForest's plot, 7 x 6 tiles): pickets and two rails along its top and its sides, and
+     * either side of its gate at the bottom, a block high, in the fence's colours.
+     */
+    private static void addFence(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float w = t.w() / PX, left = -w / 2, top = (14 - t.h() / 2F) / PX, bottom = (172 - t.h() / 2F) / PX;
+        float lx = left + 8 / PX, rx = left + w - 8 / PX, high = 1.0F, p = 0.14F;
+        // Runs: along z = top (whole width), x = lx and x = rx (top to bottom), z = bottom (the gate's sides).
+        float[][] runs = {{left + 0.1F, top, left + w - 0.1F, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
+                {left + 0.1F, bottom, left + 3, bottom}, {left + w - 3, bottom, left + w - 0.1F, bottom}};
+        for (float[] r : runs) {
+            float len = Math.max(Math.abs(r[2] - r[0]), Math.abs(r[3] - r[1]));
+            int n = Math.max(1, Math.round(len / 0.5F));
+            for (int i = 0; i <= n; i++) {
+                float x = r[0] + (r[2] - r[0]) * i / n, z = r[1] + (r[3] - r[1]) * i / n;
+                box(q, map, t, 15, 13, x - p / 2, 0, z - p / 2, x + p / 2, high, z + p / 2);
+            }
+            for (float y : new float[]{0.3F, 0.7F}) {
+                box(q, map, t, 15, 13, Math.min(r[0], r[2]) - 0.04F, y, Math.min(r[1], r[3]) - 0.04F,
+                        Math.max(r[0], r[2]) + 0.04F, y + 0.08F, Math.max(r[1], r[3]) + 0.04F);
+            }
+        }
+    }
+
+    /** A bus stop: its back wall (the picture's top two tiles) standing behind its platform (the rest, laid flat). */
+    private static void addStop(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float platY = 0.35F, w = t.w() / PX, left = -w / 2;
+        int backRows = Math.min(64, t.h() / 2), floorRows = t.h() - backRows;
+        float depth = floorRows / PX;
+        addPicture(q, mask, new Pic(t.u(), t.v(), t.w(), backRows, map.atlasWidth, map.atlasHeight), left, -depth + 0.1F, platY);
+        int from = q.size;
+        addPicture(q, mask, new Pic(t.u(), t.v() + backRows, t.w(), floorRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
+        for (int i = from; i < q.size; i += 5) {
+            float y = q.data[i + 1], z = q.data[i + 2];
+            q.data[i + 1] = platY + z;
+            q.data[i + 2] = -y;
+        }
+        // Its sides down to the ground.
+        box(q, map, t, t.w() / 2, t.h() - 6, left + 0.1F, 0, -depth + 0.1F, left + w - 0.1F, platY, -0.1F);
     }
 
     /**

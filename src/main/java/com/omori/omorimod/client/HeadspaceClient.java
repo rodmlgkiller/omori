@@ -97,7 +97,7 @@ public final class HeadspaceClient {
             });
             return;
         }
-        int id = Headspace.mapAt(mc.player.getX(), mc.player.getZ());
+        int id = Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ());
         // Each map's own (OMORI's), none, or what was playing.
         String bgm = id < 0 ? "-" : Headspace.map(id).bgm;
         if (!bgm.equals("-")) {
@@ -118,7 +118,7 @@ public final class HeadspaceClient {
             fearKind = null;
             return;
         }
-        int id = Headspace.mapAt(player.getX(), player.getZ());
+        int id = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
         // Come in, or teleported (another map not walked into): the screen fades in.
         if (lastPos == null || lastPos.distanceToSqr(player.position()) > 64) {
             fadeStart = System.currentTimeMillis();

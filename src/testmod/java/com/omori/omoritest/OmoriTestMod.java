@@ -1888,6 +1888,14 @@ public final class OmoriTestMod {
             commands(1, forestTpWalkable(m));
             step(120, () -> screenshot("omoritest_vf_" + m + ".png"));
         }
+        commands(1, forestTpThing(7, 9, 4, 95, 96, 99, 103), "say crop plot");
+        step(80, () -> screenshot("omoritest_vf_plot.png"));
+        commands(1, forestTpThing(6, 7, 2, 95, 96, 99, 100, 101, 102, 103, 104, 105));
+        step(80, () -> screenshot("omoritest_vf_stop.png"));
+        commands(1, forestTp(99, 77.5F, 16, 3, 180, -35));
+        step(80, () -> screenshot("omoritest_vf_ladder_up.png"));
+        commands(1, forestTp(99, 77.5F, 30, 30, 180, 25));
+        step(80, () -> screenshot("omoritest_vf_ladder_far.png"));
         commands(1, "gamemode survival");
 
         section("miss_self");
@@ -2078,6 +2086,20 @@ public final class OmoriTestMod {
     private static void useAt(ServerPlayer player, BlockPos pos) {
         player.level().getBlockState(pos).useWithoutItem(player.level(), player,
                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    /** /tp a few blocks south of the first thing of that style found on the maps given (looking at it), or nowhere. */
+    private static String forestTpThing(int style, float back, float up, int... maps) {
+        for (int map : maps) {
+            com.omori.omorimod.headspace.HsMap m = Headspace.map(map);
+            for (com.omori.omorimod.headspace.HsMap.Thing t : m.things) {
+                if (t.style() != style) continue;
+                HsWorld.Placement at = HsWorld.placement(map);
+                double x = at.blockX(0) + (t.left() + t.w() / 2.0) / 16, z = at.blockZ(0) + t.planeZ() / 16.0 + back;
+                return String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 180 25", x, at.y() + 1 + up, z);
+            }
+        }
+        return "say no thing of style " + style;
     }
 
     /** /tp onto the walkable tile nearest a map's middle, looking north a little down. */
