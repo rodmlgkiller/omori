@@ -1902,6 +1902,16 @@ public final class OmoriTestMod {
         step(80, () -> screenshot("omoritest_vf_under.png"));
         commands(1, forestTp(89, 10.5F, 24, 22, 0, 55));
         step(80, () -> screenshot("omoritest_vf_corridor.png"));
+        commands(1, forestTp(95, 26, 40, 9, 180, 35));
+        step(80, () -> screenshot("omoritest_vf_plot_turned.png"));
+        commands(1, forestTp(103, 15.5F, 47, 3, 180, 5));
+        step(80, () -> screenshot("omoritest_vf_lamp.png"));
+        commands(1, forestTp(92, 23.5F, 24, 3, 180, 15));
+        step(80, () -> screenshot("omoritest_vf_tetherball.png"));
+        commands(1, forestTp(96, 10.5F, 70, 3, 180, 10));
+        step(80, () -> screenshot("omoritest_vf_cave.png"));
+        commands(1, forestTp(96, 10.5F, 72, 14, 180, 50));
+        step(80, () -> screenshot("omoritest_vf_cave_above.png"));
         // The ladder up to KITE KID's pinwheels: climbed once the fear of heights is overcome, both ways.
         commands(1, "gamemode survival", "fear @s heights overcome", forestTp(99, 77.5F, 12.75F, 1, 180, 0));
         step(30, () -> mc.options.keyUp.setDown(true));

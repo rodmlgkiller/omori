@@ -58,7 +58,12 @@ public final class HsMap {
 
         /** A crop plot's fence, built as a fence. */
         public boolean fence() {
-            return style == 7;
+            return style == 7 || style == 11;
+        }
+
+        /** A crop plot turned round: its gate at the top. */
+        public boolean turned() {
+            return style == 11;
         }
 
         /** A picket fence piece (one tile; rails to the fence pieces round it). */
@@ -169,6 +174,11 @@ public final class HsMap {
     /** 'f' a cliff's face (it stands on the tile's south side), 'r' stairs going up north, else '.'. */
     public char kind(int x, int y) {
         return x < 0 || y < 0 || x >= width || y >= height ? '.' : kinds[y * width + x];
+    }
+
+    /** A cave's roof over walkable ground ('c': the mound's top going on over its way in), in tiles; else 0. */
+    public int roof(int x, int y) {
+        return kind(x, y) == 'c' ? 2 : 0;
     }
 
     public boolean solid(int x, int y) {

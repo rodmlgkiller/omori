@@ -316,6 +316,22 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
                 }
+                // A cave's roof over it: its grass on top, earth under, the cliff where it ends (its mouth).
+                if (map.roof(tx, ty) > 0) {
+                    float rt = 1 + 2 * map.roof(tx, ty), rb = rt - 2;
+                    ground.flat(x, z, x + 2, z + 2, rt, gu0, gv0, gu1, gv1);
+                    earth.flat(x, z + 2, x + 2, z, rb, 0, 0, 1, 1);
+                    int[][] around = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+                    for (int[] s : around) {
+                        int nx = tx + s[0], ny = ty + s[1];
+                        if (map.roof(nx, ny) > 0 || 1 + 2 * map.level(nx, ny) >= rt) continue;
+                        float yb = Math.max(rb, 1 + 2 * map.level(nx, ny));
+                        if (s[1] == -1) cliff.upright(x + 2, z, x, z, yb, rt, 0, 0, 1, 1);
+                        if (s[1] == 1) cliff.upright(x, z + 2, x + 2, z + 2, yb, rt, 0, 0, 1, 1);
+                        if (s[0] == -1) cliff.upright(x, z, x, z + 2, yb, rt, 0, 0, 1, 1);
+                        if (s[0] == 1) cliff.upright(x + 2, z + 2, x + 2, z, yb, rt, 0, 0, 1, 1);
+                    }
+                }
                 // Wherever the ground drops (and no face shows it), a cliff's side down to it: no gaps.
                 if (level > 0) {
                     // The playground's cliff face, all round.
@@ -608,6 +624,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         float lx = left + 8 / PX, rx = left + w - 8 / PX, high = 1.0F, p = 0.14F;
         // Runs: along z = top (whole width), x = lx and x = rx (top to bottom), z = bottom (the gate's sides).
         // (Corner to corner: nothing sticks out past the side posts.)
+        if (t.turned()) {
+            // Its gate at the top.
+            float full = bottom;
+            bottom = top;
+            top = full;
+        }
         float[][] runs = {{lx, top, rx, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
                 {lx, bottom, lx + 3.5F, bottom}, {rx - 3.5F, bottom, rx, bottom}};
         for (float[] r : runs) {

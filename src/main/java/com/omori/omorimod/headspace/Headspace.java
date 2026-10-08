@@ -178,6 +178,10 @@ public final class Headspace {
                             for (int y = 0; y <= top; y++) {
                                 blocks.put(new BlockPos(x, y, z), floor);
                             }
+                            // A cave's roof: its top's last two blocks (walked under).
+                            for (int y = 2 * map.roof(tx, ty) - 1; map.roof(tx, ty) > 0 && y <= 2 * map.roof(tx, ty); y++) {
+                                blocks.put(new BlockPos(x, y, z), floor);
+                            }
                             if (stairs) {
                                 if (dz == 0) {
                                     blocks.put(new BlockPos(x, ground - 1, z), floor);
@@ -336,6 +340,12 @@ public final class Headspace {
         }
         if (thing.fence()) {
             double w = thing.w() / 16.0, left = -w / 2, top = (14 - thing.h() / 2.0) / 16, bottom = (172 - thing.h() / 2.0) / 16;
+            if (thing.turned()) {
+                // Its gate at the top.
+                double full = bottom;
+                bottom = top;
+                top = full;
+            }
             double lx = left + 0.5, rx = left + w - 0.5;
             double[][] runs = {{lx, top, rx, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
                     {lx, bottom, lx + 3.5, bottom}, {rx - 3.5, bottom, rx, bottom}};

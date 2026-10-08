@@ -262,6 +262,16 @@ public class Hs {
                 ox += minX - side;
                 oh += Math.max(0, extra);
                 oy += Math.max(0, extra);
+                if (ts.name().contains("PINWHEEL") && fenceTs != null) {
+                    // Its whole pole (DW_VastForest's pole tiles under it, however long), down to its foot.
+                    Placed grown = pinwheelPole(pic, ox, oy - oh, fenceTs, full, claimed, stampTaken, pw, ph);
+                    if (grown != null) {
+                        pic = grown.img();
+                        ox = grown.left();
+                        oh = pic.getHeight();
+                        oy = grown.top() + oh;
+                    }
+                }
                 outlineStrays(pic);
                 objectSprites.add(new Sprite(pic, ox, oy - oh, oy - 6, oy));
             }
@@ -367,9 +377,18 @@ public class Hs {
                     if ((d.get(i).getAsLong() & 0x1FFFFFFFL) != first) continue;
                     int px0 = i % w, py0 = i / w - 1;
                     if (py0 < 0 || px0 + 6 >= w || py0 + 5 >= h) continue;
+                    // Turned round (its gate at the top): tile rows 29, 24, 25, 26, 30, 31.
+                    boolean turned = false;
+                    for (Layer l2 : layers) if (l2.json.has("data") && (l2.json.getAsJsonArray("data").get(py0 * w + px0).getAsLong() & 0x1FFFFFFFL) == vfTs.first() + 29L * vfTs.cols() + 25) turned = true;
+                    BufferedImage shape = plot;
+                    if (turned) {
+                        shape = img(7 * T, 6 * T);
+                        int[] rows = {29, 24, 25, 26, 30, 31};
+                        for (int r = 0; r < 6; r++) shape.getGraphics().drawImage(vfTs.img().getSubimage(25 * T, rows[r] * T, 7 * T, T), 0, r * T, null);
+                    }
                     BufferedImage fence = img(7 * T, 6 * T);
                     for (int y = 0; y < 6 * T; y++) for (int x = 0; x < 7 * T; x++) {
-                        int c = plot.getRGB(x, y);
+                        int c = shape.getRGB(x, y);
                         if ((c >>> 24) < 128 || soil.contains(c | 0xFF000000)) continue;
                         boolean edge = y < 44 || x < 16 || x >= 7 * T - 16 || y >= 5 * T - 4;
                         if (!edge) continue;
@@ -381,7 +400,7 @@ public class Hs {
                             flat.setRGB(mx, my, (g >>> 24) >= 128 ? g : groundColor);
                         }
                     }
-                    STYLE.put(fence, 7);
+                    STYLE.put(fence, turned ? 11 : 7);
                     sprites.add(new Sprite(fence, px0 * T, py0 * T, py0 * T + 3 * T, py0 * T + 6 * T));
                 }
             }
@@ -566,6 +585,11 @@ public class Hs {
                 levels[i] = rim ? 1 : 2;
                 kinds[i] = '.';
             }
+            // The way in under it (to the OLD SHOE): a cave, its top going on over it ('c': low floor, roofed).
+            for (int my = m[2]; my < m[4]; my++) for (int mx = m[1] + 1; mx < m[3]; mx++) {
+                int i = my * w + mx;
+                if (cells[i] == '.' || cells[i] == ',') kinds[i] = 'c';
+            }
         }
         // A ledge's one-tile notch (lower, with the same raised ground on three sides, not walkable): filled.
         for (int pass = 0; pass < 2; pass++) {
@@ -696,7 +720,7 @@ public class Hs {
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
     static final Object[][] EVENT_THINGS = {
             // FOREST PLAYGROUND's tether ball (event 14 at 23, 20; DW_Playground_NPCs, its pole and ball alone).
-            {92, "../hs/DW_Playground_NPCs.png", 301, 0, 28, 96, 752, 659, 0},
+            {92, "../hs/DW_Playground_NPCs.png", 301, 0, 31, 96, 753, 659, 0},
             // Its swings (event 9 at 24, 15, <Sprite Offset X: +32>; DW_Playground_NPCs character 5, empty).
             {92, "../hs/DW_Playground_NPCs.png", 512, 384, 128, 96, 24 * 32 + 16 + 32, 16 * 32, 4},
             // Its slide (event 21 at 29, 23; the tileset's own picture of it, nobody on it).
@@ -1056,6 +1080,67 @@ public class Hs {
     }
 
     /** A dark colour found only once in a picture (a stray pixel in its outline): the outline's own colour. */
+    record Placed(BufferedImage img, int left, int top) {}
+
+    /**
+     * A pinwheel's pole: DW_VastForest's pole tiles (9, 17..19 and 10, 17..20) drawn under its head, found in the
+     * map's picture going straight down from under the head's middle (a few pixels wide, with its grass foot), taken
+     * off the picture and added to the head's. Null if there is none.
+     */
+    static Placed pinwheelPole(BufferedImage pic, int left, int top, Tiled.Ts vf, BufferedImage full, boolean[] claimed,
+                               boolean[] stampTaken, int pw, int ph) {
+        Set<Integer> pole = new HashSet<>();
+        int[][] tiles = {{9, 17}, {9, 18}, {9, 19}, {10, 17}, {10, 18}, {10, 19}, {10, 20}};
+        for (int[] t : tiles) for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+            int c = vf.img().getRGB(t[0] * T + x, t[1] * T + y);
+            if ((c >>> 24) >= 128) pole.add(c | 0xFF000000);
+        }
+        int cx = left + pic.getWidth() / 2, pl = 0, pr = -1, gap = 0;
+        List<int[]> got = new ArrayList<>();
+        for (int y = top + pic.getHeight() / 3; y < Math.min(ph, top + pic.getHeight() + 10 * T); y++) {
+            boolean started = pr >= pl;
+            int from = started ? pl - 1 : cx - 8, to = started ? pr + 1 : cx + 8;
+            int runL = -1, runR = -2;
+            boolean hidden = false;
+            for (int x = Math.max(0, from); x <= Math.min(pw - 1, to); x++) {
+                int px = x - left, py = y - top;
+                if (px >= 0 && py >= 0 && px < pic.getWidth() && py < pic.getHeight() && (pic.getRGB(px, py) >>> 24) >= 128) { hidden = true; continue; }
+                int c = full.getRGB(x, y);
+                if ((c >>> 24) < 128 || !pole.contains(c | 0xFF000000) || stampTaken[y * pw + x]) continue;
+                if (runL < 0) runL = x;
+                runR = x;
+            }
+            if (runL < 0) {
+                if (started && !hidden && ++gap > 1) break;
+                continue;
+            }
+            gap = 0;
+            if (!started) {
+                if (runR - runL < 2 || runR - runL > 7) continue;
+                pl = runL;
+                pr = runR;
+            }
+            // Its foot's grass, a little wider.
+            int l = runL, r = runR;
+            while (l - 1 >= Math.max(0, pl - 7) && pole.contains(full.getRGB(l - 1, y) | 0xFF000000) && !stampTaken[y * pw + l - 1]) l--;
+            while (r + 1 <= Math.min(pw - 1, pr + 7) && pole.contains(full.getRGB(r + 1, y) | 0xFF000000) && !stampTaken[y * pw + r + 1]) r++;
+            for (int x = l; x <= r; x++) {
+                int c = full.getRGB(x, y);
+                if ((c >>> 24) >= 128 && pole.contains(c | 0xFF000000)) got.add(new int[]{x, y});
+            }
+        }
+        if (got.isEmpty()) return null;
+        int x0 = left, y0 = top, x1 = left + pic.getWidth() - 1, y1 = top + pic.getHeight() - 1;
+        for (int[] p : got) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+        BufferedImage out = img(x1 - x0 + 1, y1 - y0 + 1);
+        for (int[] p : got) {
+            out.setRGB(p[0] - x0, p[1] - y0, full.getRGB(p[0], p[1]));
+            claimed[p[1] * pw + p[0]] = true;
+        }
+        out.getGraphics().drawImage(pic, left - x0, top - y0, null);
+        return new Placed(out, x0, y0);
+    }
+
     static void outlineStrays(BufferedImage pic) {
         Map<Integer, Integer> n = new HashMap<>();
         for (int y = 0; y < pic.getHeight(); y++) for (int x = 0; x < pic.getWidth(); x++) {
@@ -1235,11 +1320,14 @@ public class Hs {
                 int local = (int) (gid - ts.first()), sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
                 int x0 = (i % w) * T, y0 = (i / w) * T, opaque = 0, taken = 0;
                 for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
-                    if ((ts.img().getRGB(sx + x, sy + y) >>> 24) < 128) continue;
+                    int c = ts.img().getRGB(sx + x, sy + y);
+                    if ((c >>> 24) < 128) continue;
                     opaque++;
                     if (claimed[(y0 + y) * pw + x0 + x]) taken++;
                 }
-                if (opaque == 0 || taken > opaque * 7 / 10) continue;
+                // (The picnic blankets, general_use 1..3 x 0..2, stay under their baskets.)
+                boolean blanket = ts.name().equals("general_use.json") && sx / T >= 1 && sx / T <= 3 && sy / T <= 2;
+                if (opaque == 0 || taken > opaque * 7 / 10 && !blanket) continue;
                 g.drawImage(ts.img(), x0, y0, x0 + T, y0 + T, sx, sy, sx + T, sy + T, null);
             }
         }
@@ -1272,6 +1360,21 @@ public class Hs {
     static BufferedImage img(int w, int h) { return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); }
 
     /** A layer (tiles or tile objects), leaving out the tiles of {@code skipTileset}. */
+    static final Map<String, Boolean> GLOW = new HashMap<>();
+
+    /** Whether a tile is all see-through (no pixel half opaque) but not empty: a light or a shade. */
+    static boolean glow(BufferedImage img, int sx, int sy, int tw, int th) {
+        return GLOW.computeIfAbsent(System.identityHashCode(img) + ":" + sx + "," + sy, k -> {
+            boolean any = false;
+            for (int y = 0; y < th; y++) for (int x = 0; x < tw; x++) {
+                int a = img.getRGB(sx + x, sy + y) >>> 24;
+                if (a >= 128) return false;
+                if (a > 0) any = true;
+            }
+            return any;
+        });
+    }
+
     static void draw(BufferedImage out, JsonObject l, List<Tiled.Ts> tss, int w, int h, String skipTileset) {
         Graphics2D g = out.createGraphics();
         if (l.has("data")) {
@@ -1285,6 +1388,8 @@ public class Hs {
                 int x = (i % w) * T, y = (i / w) * T;
                 if (ts.img() != null) {
                     int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
+                    // Lights and shades (all see-through: a lamp's glow) aren't drawn: what is under them is found as it is.
+                    if (glow(ts.img(), sx, sy, ts.tw(), ts.th())) continue;
                     g.drawImage(ts.img(), x, y + T - ts.th(), x + ts.tw(), y + T, sx, sy, sx + ts.tw(), sy + ts.th(), null);
                 } else if (ts.images().containsKey(local)) {
                     BufferedImage im = ts.images().get(local);
