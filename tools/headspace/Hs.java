@@ -326,7 +326,9 @@ public class Hs {
                 int under = (base.getRGB(px, py) >>> 24) >= 128 ? base.getRGB(px, py) : 0;
                 flat.setRGB(px, py, under);
             }
-            sprites.add(new Sprite(s, sx0, sy0, sy1 - 4, sy1 + 1));
+            // Facing south (it is climbed from there), on the climbable blocks at its foot tile's north side.
+            STYLE.put(s, 1);
+            sprites.add(new Sprite(s, sx0, sy0, tall[3] * T + 2, sy1 + 1));
         }
         // Where things were taken off the picture: the ground round them, carried in.
         for (int p = 0; p < pw * ph; p++) {
@@ -527,6 +529,11 @@ public class Hs {
                     if (tx >= 0 && ty >= 0 && tx < w && ty < h && kinds[ty * w + tx] == '.' && (cells[ty * w + tx] == '.' || cells[ty * w + tx] == ',')) levels[ty * w + tx] = 0;
                 }
             }
+        }
+        // Where a ladder from below comes up (DROP's first row): the island's edge there stays at its ground.
+        for (int[] d : DROP) {
+            if (d[0] != id) continue;
+            for (int ty = d[2] - 3; ty < d[2]; ty++) if (ty >= 0 && (cells[ty * w + d[1]] == '.' || cells[ty * w + d[1]] == ',')) levels[ty * w + d[1]] = 0;
         }
         // Benches and baskets stand in front of the ledges, on the low ground: their tiles stay low.
         for (int[] in : instances) {

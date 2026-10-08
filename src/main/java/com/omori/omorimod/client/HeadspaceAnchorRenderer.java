@@ -348,6 +348,37 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
             }
         }
+        // Under the map, its earth (the cliff face's picture): a floor two blocks down, and its sides where the map
+        // ends (not where another map goes on), up to the ground. Seen from a map in the sky, or from under one.
+        if (map.wallX >= 0) {
+            float wu0 = (map.wallX * T + 0.5F) / tw, wu1 = ((map.wallX + 1) * T - 0.5F) / tw;
+            float wv0 = (map.wallY * T + 0.5F) / th, wv1 = ((map.wallY + 1) * T - 0.5F) / th;
+            float under = -1;
+            for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
+                for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
+                    if (!HsWorld.owns(map.id, tx, ty)) {
+                        continue;
+                    }
+                    float x = bx + 2 * tx, z = bz + 2 * ty;
+                    ground.flat(x, z + 2, x + 2, z, under, wu0, wv0, wu1, wv1);
+                    int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+                    for (int[] s : sides) {
+                        int nx = tx + s[0], ny = ty + s[1];
+                        if (HsWorld.owns(map.id, nx, ny) || HsWorld.anyone(map.id, nx, ny)) {
+                            continue;
+                        }
+                        float top = 1 + 2 * map.level(tx, ty);
+                        for (float yb = under; yb < top - 0.01F; yb += 2) {
+                            float yt = Math.min(top, yb + 2);
+                            if (s[1] == -1) ground.upright(x + 2, z, x, z, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[1] == 1) ground.upright(x, z + 2, x + 2, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == -1) ground.upright(x, z, x, z + 2, yb, yt, wu0, wv0, wu1, wv1);
+                            if (s[0] == 1) ground.upright(x + 2, z + 2, x + 2, z, yb, yt, wu0, wv0, wu1, wv1);
+                        }
+                    }
+                }
+            }
+        }
         boolean[] mask = THING_MASKS.computeIfAbsent(map.id, id -> readMask(texture(id, "_things"), map.atlasWidth, map.atlasHeight));
         List<Standing> standing = new ArrayList<>();
         for (HsMap.Thing thing : map.things) {

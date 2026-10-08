@@ -95,7 +95,8 @@ public final class HsWorld {
                     int offX, offY, y = pa.y;
                     if (sky != null) {
                         offX = pa.offX + sky[2] - sky[5];
-                        offY = pa.offY + sky[3] - sky[6];
+                        // The edge one row north of the ladder: it is climbed up to the edge, then walked onto.
+                        offY = pa.offY + sky[3] - 1 - sky[6];
                         y = pa.y + sky[4];
                     } else if (side == 'N' || side == 'S') {
                         offY = pa.offY + t.y0() + (side == 'N' ? -1 : 1) - back.y0();
@@ -278,6 +279,11 @@ public final class HsWorld {
             }
         }
         return null;
+    }
+
+    /** Whether a and b are joined by a ladder (climbed: no teleport between them). */
+    public static boolean climbed(int a, int b) {
+        return sky(a, b) != null || sky(b, a) != null;
     }
 
     /** Whether going from a to b is walked (no teleport). */

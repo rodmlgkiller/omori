@@ -51,6 +51,8 @@ public final class HeadspaceClient {
     private static final long FADE_MS = 1000;
 
     private static int lastMap = -1;
+    /** The fears the local player has overcome (SyncFearsPayload). */
+    private static int overcome;
     @Nullable
     private static Vec3 lastPos;
     private static long fadeStart;
@@ -69,6 +71,7 @@ public final class HeadspaceClient {
 
     @SubscribeEvent
     public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
+        com.omori.omorimod.network.SyncFearsPayload.clientHandler = payload -> overcome = payload.overcome();
         // The same space as NEIGHBOR'S ROOM around it.
         event.register(Headspace.LEVEL.location(), new NeighborsRoomEffects());
     }
@@ -132,6 +135,10 @@ public final class HeadspaceClient {
         }
         float x = Headspace.tileX(id, player.getX()), y = Headspace.tileY(id, player.getZ());
         HsFear in = id < 0 ? null : HsFear.in(id, x, y);
+        // Overcome (/fear): nothing frightens there any more.
+        if (in != null && (overcome & (1 << in.kind().ordinal())) != 0) {
+            in = null;
+        }
         float target = in == null ? 0 : in.at(x, y);
         if (in != null) {
             fearKind = in.kind();

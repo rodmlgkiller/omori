@@ -147,6 +147,11 @@ public final class Headspace {
         if (!BUILT.add(id)) {
             return;
         }
+        ensureMap(level, id);
+        placeLadders(level, id);
+    }
+
+    private static void ensureMap(ServerLevel level, int id) {
         HsMap map = map(id);
         HsWorld.Placement at = HsWorld.placement(id);
         Map<BlockPos, BlockState> blocks = new HashMap<>();
@@ -155,7 +160,7 @@ public final class Headspace {
         for (int ty = -1; ty <= map.height; ty++) {
             for (int tx = -1; tx <= map.width; tx++) {
                 boolean own = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && HsWorld.owns(id, tx, ty);
-                boolean edge = !own && !HsWorld.anyone(id, tx, ty) && nextToOwn(id, map, tx, ty);
+                boolean edge = !own && !HsWorld.anyone(id, tx, ty) && nextToOwn(id, map, tx, ty) && !ladderTop(id, tx, ty);
                 if (!own && !edge) {
                     continue;
                 }
@@ -511,8 +516,8 @@ public final class Headspace {
                 float ax = x + (facing == 4 ? -0.6F : facing == 6 ? 0.6F : 0), ay = y + (facing == 8 ? -0.6F : facing == 2 ? 0.6F : 0);
                 on = facing == t.face() && t.contains(Mth.floor(ax), Mth.floor(ay));
             }
-            // Where maps meet, the way is walked.
-            if (on && !HsWorld.seam(id, t.map()) && (known(t.map()) || t.map() == NEIGHBORS_ROOM)) {
+            // Where maps meet, the way is walked; up a ladder, climbed.
+            if (on && !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) || t.map() == NEIGHBORS_ROOM)) {
                 way = t;
             }
         }
@@ -532,7 +537,7 @@ public final class Headspace {
     /** At a fear's fullest, OMORI's line about it (the push back is the client's, see HeadspaceClient). */
     private static void afraid(ServerPlayer player, int id, float x, float y) {
         HsFear fear = HsFear.in(id, x, y);
-        if (fear == null || !fear.pushes() || fear.at(x, y) < 1) {
+        if (fear == null || !fear.pushes() || fear.at(x, y) < 1 || overcome(player, fear.kind())) {
             return;
         }
         long now = player.level().getGameTime();
@@ -579,6 +584,69 @@ public final class Headspace {
         return id < 0 ? null : HsFear.in(id, tileX(id, player.getX()), tileY(id, player.getZ()));
     }
 
+    // ---------------------------------------------------------------- ladders up to the sky, and fears overcome
+
+    /** Whether a map in the sky's tile is where its ladder from below comes up (no wall there). */
+    private static boolean ladderTop(int id, int tx, int ty) {
+        for (int[] s : HsWorld.SKY) {
+            if (s[1] == id && tx == s[5] && ty == s[6] + 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The ladders up to maps in the sky (HsWorld.SKY): climbable blocks from the ground at their foot up to the map
+     * above's edge (just south of it), on both of the foot tile's columns.
+     */
+    private static void placeLadders(ServerLevel level, int id) {
+        for (int[] s : HsWorld.SKY) {
+            if (s[0] != id && s[1] != id) {
+                continue;
+            }
+            HsWorld.Placement below = HsWorld.placement(s[0]), above = HsWorld.placement(s[1]);
+            if (below == null || above == null) {
+                continue;
+            }
+            int bottom = below.y() + 1 + 2 * map(s[0]).level(s[2], s[3]), top = above.y() + 1;
+            for (int dx = 0; dx < 2; dx++) {
+                // Its tile kept clear (over its top, and beside it, from the ground up): the way out onto the map above.
+                for (int y = bottom; y < top + 4; y++) {
+                    for (int dz = y < top ? 1 : 0; dz < 2; dz++) {
+                        BlockPos over = new BlockPos(below.blockX(s[2]) + dx, y, below.blockZ(s[3]) + dz);
+                        if (!level.getBlockState(over).isAir()) {
+                            level.setBlock(over, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        }
+                    }
+                }
+                for (int y = bottom; y < top; y++) {
+                    BlockPos pos = new BlockPos(below.blockX(s[2]) + dx, y, below.blockZ(s[3]));
+                    if (!level.getBlockState(pos).is(HeadspaceBlocks.LADDER.get())) {
+                        level.setBlock(pos, HeadspaceBlocks.LADDER.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether the player has overcome that fear (ModAttachments.FEARS_OVERCOME). */
+    public static boolean overcome(net.minecraft.world.entity.player.Player player, HsFear.Kind kind) {
+        return (player.getData(com.omori.omorimod.ModAttachments.FEARS_OVERCOME) & (1 << kind.ordinal())) != 0;
+    }
+
+    public static void setOvercome(ServerPlayer player, HsFear.Kind kind, boolean overcome) {
+        int mask = player.getData(com.omori.omorimod.ModAttachments.FEARS_OVERCOME);
+        mask = overcome ? mask | (1 << kind.ordinal()) : mask & ~(1 << kind.ordinal());
+        player.setData(com.omori.omorimod.ModAttachments.FEARS_OVERCOME, mask);
+        syncFears(player);
+    }
+
+    private static void syncFears(ServerPlayer player) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new com.omori.omorimod.network.SyncFearsPayload(player.getData(com.omori.omorimod.ModAttachments.FEARS_OVERCOME)));
+    }
+
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
@@ -591,6 +659,9 @@ public final class Headspace {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            syncFears(player);
+        }
         if (event.getEntity() instanceof ServerPlayer player && isIn(player.level())) {
             int id = mapAt(player.getX(), player.getY(), player.getZ());
             if (id >= 0) {

@@ -1896,6 +1896,45 @@ public final class OmoriTestMod {
         step(80, () -> screenshot("omoritest_vf_stage.png"));
         commands(1, forestTp(96, 10.5F, 73, 5, 180, 25));
         step(80, () -> screenshot("omoritest_vf_mound.png"));
+        // The ladder up to KITE KID's pinwheels: climbed once the fear of heights is overcome, both ways.
+        commands(1, "gamemode survival", "fear @s heights overcome", forestTp(99, 77.5F, 12.75F, 1, 180, 0));
+        step(30, () -> mc.options.keyUp.setDown(true));
+        step(300, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "climbed up the ladder onto KITE KID's island (map 100)", player -> {
+            LOGGER.info("[OMORITEST] climb ended at {} map {}", player.position(), Headspace.mapAt(player.getX(), player.getY(), player.getZ()));
+            LOGGER.info("[OMORITEST] owns(100,12,48)={} owns(100,12,47)={} cell48={} owns99(77,10)={} level99={}", HsWorld.owns(100, 12, 48), HsWorld.owns(100, 12, 47),
+                    Headspace.map(100).cell(12, 48), HsWorld.owns(99, 77, 10), Headspace.map(99).level(77, 10));
+            for (int y = 18; y <= 23; y++) {
+                StringBuilder sb = new StringBuilder();
+                for (int z = 94; z <= 101; z++) {
+                    var s = player.level().getBlockState(new BlockPos(4325, y, z));
+                    sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").substring(0, 3)).append(" ");
+                }
+                LOGGER.info("[OMORITEST] y{} z94.. {}", y, sb);
+            }
+            return Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 100 && player.getY() > 18;
+        });
+        step(1, () -> screenshot("omoritest_vf_island_top.png"));
+        commands(1, "tp @s 4325 21 97.5 0 30");
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(4, () -> mc.options.keyUp.setDown(false));
+        step(300, () -> { });
+        serverCheck(1, "...and back down it, unhurt", player -> {
+            LOGGER.info("[OMORITEST] climb down ended at {} health {}", player.position(), player.getHealth());
+            for (int y = 0; y <= 22; y++) {
+                StringBuilder sb = new StringBuilder();
+                for (int z = 97; z <= 100; z++) for (int x = 4324; x <= 4325; x++) {
+                    var s = player.level().getBlockState(new BlockPos(x, y, z));
+                    sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").replace("block.minecraft.", "").substring(0, 3)).append(" ");
+                }
+                LOGGER.info("[OMORITEST] down y{} {}", y, sb);
+            }
+            LOGGER.info("[OMORITEST] last damage {}", player.getLastDamageSource());
+            return player.getY() < 6 && player.getHealth() >= player.getMaxHealth() - 0.5F;
+        });
+        commands(1, "fear @s heights afraid", "gamemode spectator", forestTp(99, 77.5F, 16, 6, 180, -40));
+        step(80, () -> screenshot("omoritest_vf_island_below.png"));
+        commands(1, "gamemode survival");
         commands(1, forestTp(99, 77.5F, 16, 3, 180, -35));
         step(80, () -> screenshot("omoritest_vf_ladder_up.png"));
         commands(1, forestTp(99, 77.5F, 30, 30, 180, 25));

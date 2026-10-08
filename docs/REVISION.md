@@ -456,3 +456,7 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   mound over the OLD SHOE's entrance (map 96) rises like an igloo, two levels. Pinwheels keep their whole pole (its
   columns followed down) and nothing else of the same colours. Picket fences drawn tile by tile stand in 3D (posts,
   rails and pickets toward their neighbours, colliding); stages (pink planks) are raised platforms.
+- (user, later) The ladder up to KITE KID's island is climbed like Minecraft's (HsLadderBlock, both ways) once the fear
+  of heights is overcome (/fear <targets> <drowning|heights|spiders> overcome|afraid; attachment omori:fears_overcome,
+  synced): then no fear overlay or push there. The island lies one row behind the ladder's top; its edge there is at
+  its ground. Under every map, an earth base (its cliff face's picture) and sides where the map ends.
