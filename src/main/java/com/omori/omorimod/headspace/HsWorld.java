@@ -39,10 +39,11 @@ public final class HsWorld {
 
     /**
      * Maps reached up a ladder (map 99's, column 77, to KITE KID's pinwheels, map 100): from, to, the ladder's foot
-     * column and row in "from", and how high (blocks) "to" lies over "from". The ladder stands up from its foot (Hs.java
+     * column and row in "from", how high (blocks) "to" lies over "from", and the column and row of "to"'s edge that
+     * lies right over the ladder's top (the ladder is climbed: the ways stay teleports). The ladder stands up from its foot (Hs.java
      * TALL) and "to" is laid in the sky, its way down right over the foot.
      */
-    public static final int[][] SKY = {{99, 100, 77, 10, 20}};
+    public static final int[][] SKY = {{99, 100, 77, 10, 20, 12, 47}};
 
     private static final Map<Integer, Placement> PLACED = new HashMap<>();
     /** Per piece and height (layer 0 the ground, 1 the sky): tile (x, y) of the piece -> the map that has it. */
@@ -79,11 +80,12 @@ public final class HsWorld {
                     if (b == a || !Headspace.known(b) || PLACED.containsKey(b)) {
                         continue;
                     }
-                    char side = side(ma, t);
+                    int[] sky = sky(a, b);
+                    char side = sky != null ? 'S' : side(ma, t);
                     HsMap mb = Headspace.map(b);
                     HsMap.Transfer back = null;
                     for (HsMap.Transfer r : mb.transfers) {
-                        if (r.map() == a && side(mb, r) == opposite(side)) {
+                        if (r.map() == a && (sky != null || side(mb, r) == opposite(side))) {
                             back = r;
                         }
                     }
@@ -91,10 +93,9 @@ public final class HsWorld {
                         continue;
                     }
                     int offX, offY, y = pa.y;
-                    int[] sky = sky(a, b);
                     if (sky != null) {
-                        offX = pa.offX + sky[2] - (back.x0() + back.x1()) / 2;
-                        offY = pa.offY + sky[3] - back.y0();
+                        offX = pa.offX + sky[2] - sky[5];
+                        offY = pa.offY + sky[3] - sky[6];
                         y = pa.y + sky[4];
                     } else if (side == 'N' || side == 'S') {
                         offY = pa.offY + t.y0() + (side == 'N' ? -1 : 1) - back.y0();
@@ -107,8 +108,10 @@ public final class HsWorld {
                         continue;
                     }
                     place(b, piece, offX, offY, y);
-                    SEAMS.add(a + ">" + b);
-                    SEAMS.add(b + ">" + a);
+                    if (sky == null) {
+                        SEAMS.add(a + ">" + b);
+                        SEAMS.add(b + ">" + a);
+                    }
                     NEIGHBOURS.computeIfAbsent(a, k -> new ArrayList<>()).add(b);
                     NEIGHBOURS.computeIfAbsent(b, k -> new ArrayList<>()).add(a);
                     queue.add(b);

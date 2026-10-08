@@ -74,6 +74,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     /** Each thing's picture with its depth, once per map: "map:u,v". */
     private static final Map<String, VertexBuffer> MESHES = new HashMap<>();
     private static final Map<Integer, boolean[]> THING_MASKS = new HashMap<>();
+    /** Each things' atlas's darkest texel (the outlines' colour). */
+    private static final Map<ResourceLocation, int[]> DARK = new HashMap<>();
     /** Things further than this aren't drawn (blocks). */
     private static final double THING_DISTANCE = 112;
 
@@ -354,9 +356,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), T), 0, map.height - 1);
             if (inChunk(cx, cy, tileX, tileY)
                     && HsWorld.owns(map.id, tileX, tileY)) {
-                VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v(), key -> {
+                int pmask = thing.picket() ? picketMask(map, thing) : 0;
+                VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v() + (thing.picket() ? ":" + pmask : ""), key -> {
                     Quads quads = new Quads();
-                    if (thing.fence()) {
+                    if (thing.picket()) {
+                        addPicket(quads, map, thing, pmask);
+                    } else if (thing.stage()) {
+                        addStage(quads, mask, map, thing);
+                    } else if (thing.fence()) {
                         addFence(quads, mask, map, thing);
                     } else if (thing.stop()) {
                         addStop(quads, mask, map, thing);
@@ -414,7 +421,23 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     /** A box from (x0, y0, z0) to (x1, y1, z1), all one colour: the texel (px, py) of the thing's picture. */
     private static void box(Quads q, HsMap map, HsMap.Thing t, int px, int py, float x0, float y0, float z0, float x1, float y1, float z1) {
-        float u = (t.u() + px + 0.5F) / map.atlasWidth, v = (t.v() + py + 0.5F) / map.atlasHeight;
+        boxUv(q, (t.u() + px + 0.5F) / map.atlasWidth, (t.v() + py + 0.5F) / map.atlasHeight, x0, y0, z0, x1, y1, z1);
+        // A dark outline along each of its edges (OMORI's things are outlined).
+        int[] d = DARK.get(texture(map.id, "_things"));
+        if (d == null || !outline) {
+            return;
+        }
+        float du = (d[0] + 0.5F) / map.atlasWidth, dv = (d[1] + 0.5F) / map.atlasHeight, e = 0.025F;
+        float[] xs = {x0, x1}, ys = {y0, y1}, zs = {z0, z1};
+        for (float y : ys) for (float z : zs) boxUv(q, du, dv, x0 - e, y - e, z - e, x1 + e, y + e, z + e);
+        for (float x : xs) for (float z : zs) boxUv(q, du, dv, x - e, y0 - e, z - e, x + e, y1 + e, z + e);
+        for (float x : xs) for (float y : ys) boxUv(q, du, dv, x - e, y - e, z0 - e, x + e, y + e, z1 + e);
+    }
+
+    /** Whether box() outlines its edges. */
+    private static boolean outline = true;
+
+    private static void boxUv(Quads q, float u, float v, float x0, float y0, float z0, float x1, float y1, float z1) {
         q.flat(x0, z0, x1, z1, y1, u, v, u, v);
         q.flat(x0, z0, x1, z1, y0, u, v, u, v);
         q.upright(x0, z1, x1, z1, y0, y1, u, v, u, v);
@@ -474,13 +497,15 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         box(q, map, t, 40, 45, -half - 0.1F, high, -thick / 2, half + 0.1F, high + thick, thick / 2);
         for (float x : new float[]{-half, half - thick}) {
             for (float dz : new float[]{-spread, spread}) {
-                // A leg leaning from the bar's end out to the ground, in short pieces.
+                // A leg leaning from the bar's end out to the ground, in short pieces (outlined as one: only its ends).
                 int n = 8;
                 for (int i = 0; i < n; i++) {
+                    outline = i == 0 || i == n - 1;
                     float f0 = (float) i / n, f1 = (float) (i + 1) / n;
                     float z0 = dz * (1 - f1), z1 = dz * (1 - f0);
                     box(q, map, t, 19, 60, x, high * f0, Math.min(z0, z1) - thick / 2, x + thick, high * f1, Math.max(z0, z1) + thick / 2);
                 }
+                outline = true;
             }
         }
         for (float cx : new float[]{-1.3F, 1.3F}) {
@@ -499,8 +524,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         float w = t.w() / PX, left = -w / 2, top = (14 - t.h() / 2F) / PX, bottom = (172 - t.h() / 2F) / PX;
         float lx = left + 8 / PX, rx = left + w - 8 / PX, high = 1.0F, p = 0.14F;
         // Runs: along z = top (whole width), x = lx and x = rx (top to bottom), z = bottom (the gate's sides).
-        float[][] runs = {{left + 0.1F, top, left + w - 0.1F, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
-                {left + 0.1F, bottom, left + 3, bottom}, {left + w - 3, bottom, left + w - 0.1F, bottom}};
+        // (Corner to corner: nothing sticks out past the side posts.)
+        float[][] runs = {{lx, top, rx, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
+                {lx, bottom, lx + 3.5F, bottom}, {rx - 3.5F, bottom, rx, bottom}};
         for (float[] r : runs) {
             float len = Math.max(Math.abs(r[2] - r[0]), Math.abs(r[3] - r[1]));
             int n = Math.max(1, Math.round(len / 0.5F));
@@ -509,8 +535,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 box(q, map, t, 15, 13, x - p / 2, 0, z - p / 2, x + p / 2, high, z + p / 2);
             }
             for (float y : new float[]{0.3F, 0.7F}) {
-                box(q, map, t, 15, 13, Math.min(r[0], r[2]) - 0.04F, y, Math.min(r[1], r[3]) - 0.04F,
-                        Math.max(r[0], r[2]) + 0.04F, y + 0.08F, Math.max(r[1], r[3]) + 0.04F);
+                box(q, map, t, 15, 13, Math.min(r[0], r[2]), y, Math.min(r[1], r[3]) - 0.04F,
+                        Math.max(r[0], r[2]), y + 0.08F, Math.max(r[1], r[3]) + 0.04F);
             }
         }
     }
@@ -530,6 +556,50 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         // Its sides down to the ground.
         box(q, map, t, t.w() / 2, t.h() - 6, left + 0.1F, 0, -depth + 0.1F, left + w - 0.1F, platY, -0.1F);
+    }
+
+    /** The fence pieces' tiles round a piece (1 north, 2 east, 4 south, 8 west). */
+    private static int picketMask(HsMap map, HsMap.Thing t) {
+        int tx = (t.left() + 1) / T, ty = t.top() / T, mask = 0;
+        for (HsMap.Thing o : map.things) {
+            if (!o.picket()) continue;
+            int ox = (o.left() + 1) / T, oy = o.top() / T;
+            if (ox == tx && oy == ty - 1) mask |= 1;
+            if (ox == tx + 1 && oy == ty) mask |= 2;
+            if (ox == tx && oy == ty + 1) mask |= 4;
+            if (ox == tx - 1 && oy == ty) mask |= 8;
+        }
+        return mask;
+    }
+
+    /** A picket fence piece: a picket in its middle, and toward each fence piece round it a rail with its pickets. */
+    private static void addPicket(Quads q, HsMap map, HsMap.Thing t, int mask) {
+        float p = 0.14F, high = 1.0F;
+        box(q, map, t, 0, 0, -p / 2, 0, -p / 2, p / 2, high, p / 2);
+        int[][] dirs = {{0, -1, 1}, {1, 0, 2}, {0, 1, 4}, {-1, 0, 8}};
+        for (int[] d : dirs) {
+            if ((mask & d[2]) == 0) continue;
+            float ex = d[0], ez = d[1];
+            for (float y : new float[]{0.3F, 0.7F}) {
+                box(q, map, t, 0, 0, Math.min(0, ex) - (ex == 0 ? 0.04F : 0), y, Math.min(0, ez) - (ez == 0 ? 0.04F : 0),
+                        Math.max(0, ex) + (ex == 0 ? 0.04F : 0), y + 0.08F, Math.max(0, ez) + (ez == 0 ? 0.04F : 0));
+            }
+            float px = ex * 0.5F, pz = ez * 0.5F;
+            box(q, map, t, 0, 0, px - p / 2, 0, pz - p / 2, px + p / 2, high, pz + p / 2);
+        }
+    }
+
+    /** A stage: its planks (the picture laid flat) raised half a block, with sides down to the ground. */
+    private static void addStage(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float platY = 0.5F, w = t.w() / PX, left = -w / 2, depth = (t.h() - 6) / PX;
+        int from = q.size;
+        addPicture(q, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, 0, 0);
+        for (int i = from; i < q.size; i += 5) {
+            float y = q.data[i + 1], z = q.data[i + 2];
+            q.data[i + 1] = platY + z;
+            q.data[i + 2] = -y + 6 / PX;
+        }
+        box(q, map, t, t.w() / 2, t.h() / 2, left + 0.05F, 0, -depth + 0.1F, left + w - 0.05F, platY - 0.02F, -0.1F);
     }
 
     /**
@@ -634,10 +704,16 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
         boolean[] mask = new boolean[w * h];
         if (resource.isPresent()) {
+            int dark = Integer.MAX_VALUE;
             try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
                 for (int y = 0; y < Math.min(h, image.getHeight()); y++) {
                     for (int x = 0; x < Math.min(w, image.getWidth()); x++) {
                         mask[y * w + x] = (image.getPixelRGBA(x, y) >>> 24) >= 128;
+                        int c = image.getPixelRGBA(x, y), sum = (c & 255) + (c >> 8 & 255) + (c >> 16 & 255);
+                        if (mask[y * w + x] && sum < dark) {
+                            dark = sum;
+                            DARK.put(texture, new int[]{x, y});
+                        }
                     }
                 }
             } catch (Exception e) {

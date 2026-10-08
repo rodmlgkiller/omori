@@ -115,6 +115,83 @@ public class Hs {
         int groundColor = commonColor(base);
         groundFringes(stamps, instances, base, claimed, pw);
         cleanOutlines(stamps, instances, full, base, claimed, pw, ph);
+        // Picket fences drawn tile by tile (DW_VastForest's pieces): a fence piece (style 8) on each, off the ground.
+        // Its picture is two pixels: the fence's colour and its outline's.
+        List<Sprite> pickets = new ArrayList<>();
+        Tiled.Ts fenceTs = null;
+        for (Tiled.Ts ts : tss) if (ts.name().equals("DW_VastForest.json")) fenceTs = ts;
+        if (fenceTs != null) {
+            Set<Integer> done = new HashSet<>();
+            BufferedImage colours = img(2, 1);
+            colours.setRGB(0, 0, fenceTs.img().getRGB(6 * T + 8, 14 * T + 16) | 0xFF000000);
+            colours.setRGB(1, 0, fenceTs.img().getRGB(6 * T + 2, 14 * T + 16) | 0xFF000000);
+            for (Layer l : layers) {
+                if (!l.json.has("data")) continue;
+                JsonArray d = l.json.getAsJsonArray("data");
+                for (int i = 0; i < w * h; i++) {
+                    long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                    if (gid < fenceTs.first() || gid >= fenceTs.first() + 1024) continue;
+                    int local = (int) (gid - fenceTs.first()), fx = local % fenceTs.cols(), fy = local / fenceTs.cols();
+                    if (!PICKETS.contains(fx + "," + fy)) continue;
+                    for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+                        int c = fenceTs.img().getRGB(fx * T + x, fy * T + y);
+                        int mx = i % w * T + x, my = i / w * T + y;
+                        if ((c >>> 24) >= 128 && full.getRGB(mx, my) == c) claimed[my * pw + mx] = true;
+                    }
+                    if (done.add(i)) {
+                        Sprite s = new Sprite(colours, i % w * T + 15, i / w * T, i / w * T + 16, i / w * T + T);
+                        STYLE.put(colours, 8);
+                        pickets.add(s);
+                    }
+                }
+            }
+        }
+        // Stages (DW_VastForest's pink planks, 19..21 x 10..12), however many tiles wide: one stage each (style 9).
+        if (fenceTs != null) {
+            boolean[] stageTile = new boolean[w * h];
+            BufferedImage stageLayer = img(pw, ph);
+            for (Layer l : layers) {
+                if (!l.json.has("data")) continue;
+                JsonArray d = l.json.getAsJsonArray("data");
+                for (int i = 0; i < w * h; i++) {
+                    long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                    if (gid < fenceTs.first() || gid >= fenceTs.first() + 1024) continue;
+                    int local = (int) (gid - fenceTs.first()), sx = local % fenceTs.cols(), sy = local / fenceTs.cols();
+                    if (sx < 19 || sx > 21 || sy < 10 || sy > 12) continue;
+                    stageTile[i] = true;
+                    for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+                        int c = fenceTs.img().getRGB(sx * T + x, sy * T + y);
+                        if ((c >>> 24) >= 128) stageLayer.setRGB(i % w * T + x, i / w * T + y, c);
+                    }
+                }
+            }
+            boolean[] seenStage = new boolean[w * h];
+            for (int i = 0; i < w * h; i++) {
+                if (!stageTile[i] || seenStage[i]) continue;
+                int x0 = w, y0 = h, x1 = 0, y1 = 0;
+                Deque<Integer> q = new ArrayDeque<>(List.of(i));
+                seenStage[i] = true;
+                while (!q.isEmpty()) {
+                    int c = q.poll(), cx = c % w, cy = c / w;
+                    x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+                    int[][] n = {{cx - 1, cy}, {cx + 1, cy}, {cx, cy - 1}, {cx, cy + 1}};
+                    for (int[] p : n) {
+                        if (p[0] < 0 || p[1] < 0 || p[0] >= w || p[1] >= h) continue;
+                        int j = p[1] * w + p[0];
+                        if (stageTile[j] && !seenStage[j]) { seenStage[j] = true; q.add(j); }
+                    }
+                }
+                BufferedImage pic = img((x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
+                for (int y = 0; y < pic.getHeight(); y++) for (int x = 0; x < pic.getWidth(); x++) {
+                    int mx = x0 * T + x, my = y0 * T + y, c = stageLayer.getRGB(mx, my);
+                    if ((c >>> 24) < 128) continue;
+                    pic.setRGB(x, y, c);
+                    claimed[my * pw + mx] = true;
+                }
+                STYLE.put(pic, 9);
+                pickets.add(new Sprite(pic, x0 * T, y0 * T, (y1 + 1) * T - 6, (y1 + 1) * T));
+            }
+        }
         // Tile objects (the stump, the pinwheels): each stands up whole, as drawn (its first drawing).
         List<Sprite> objectSprites = new ArrayList<>();
         for (JsonObject l : raw) {
@@ -146,6 +223,9 @@ public class Hs {
                 // Searched a tile further each side, and two below.
                 int side = T, top0 = oy - oh, ext = 2 * T, rh = oh + ext, rw = ow + 2 * side;
                 Set<Integer> picColours = new HashSet<>();
+                // Its pole's columns: what shows on its lowest row.
+                int poleL = ow, poleR = -1;
+                for (int x = 0; x < ow; x++) if ((pic.getRGB(x, oh - 1) >>> 24) >= 128) { poleL = Math.min(poleL, x); poleR = Math.max(poleR, x); }
                 for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) if ((pic.getRGB(x, y) >>> 24) >= 128) picColours.add(pic.getRGB(x, y) | 0xFF000000);
                 boolean[] took = new boolean[rw * rh];
                 Deque<int[]> fq = new ArrayDeque<>();
@@ -161,8 +241,9 @@ public class Hs {
                         if (q2[0] < 0 || q2[0] >= rw || q2[1] < 0 || q2[1] >= rh || px < 0 || py < 0 || px >= pw || py >= ph) continue;
                         if (took[q2[1] * rw + q2[0]] || stampTaken[py * pw + px] || (things.getRGB(px, py) >>> 24) < 128) continue;
                         // Only its own colours, or its pole going straight down from its middle.
-                        boolean pole = q2[1] >= oh && Math.abs(q2[0] - side - ow / 2) <= 5;
-                        if (!pole && !picColours.contains(things.getRGB(px, py) | 0xFF000000)) continue;
+                        boolean pole = q2[1] >= oh - 2 && q2[0] - side >= poleL - 1 && q2[0] - side <= poleR + 1;
+                        // Under it, only its pole (nothing else of the same colours, like a ledge).
+                        if (q2[1] >= oh ? !pole : !picColours.contains(things.getRGB(px, py) | 0xFF000000)) continue;
                         took[q2[1] * rw + q2[0]] = true;
                         added.add(q2);
                         fq.add(q2);
@@ -192,6 +273,7 @@ public class Hs {
         boolean[] seen = new boolean[w * h];
         List<Sprite> sprites = new ArrayList<>();
         sprites.addAll(objectSprites);
+        sprites.addAll(pickets);
         List<List<Integer>> groups = new ArrayList<>();
         for (int i = 0; i < w * h; i++) {
             if (coll[i] != 0 || seen[i]) continue;
@@ -330,6 +412,12 @@ public class Hs {
                 for (int x = e[1] * T; x < (e[3] + 1) * T; x++) flat.setRGB(x, y, fill);
             }
         }
+        // Ladders hanging over the void from a map in the sky (map 100's, column 12 from row 48): gone, the island
+        // ends at its edge (the way down is from there, see HsWorld.SKY).
+        for (int[] d : DROP) {
+            if (d[0] != id) continue;
+            for (int ty = d[2]; ty <= d[3] && ty < h; ty++) cells[ty * w + d[1]] = ' ';
+        }
         // Under the ladders standing up (TALL): nobody walks there (they are climbed, not crossed).
         for (int[] tall : TALL) {
             if (tall[0] != id) continue;
@@ -444,9 +532,24 @@ public class Hs {
         for (int[] in : instances) {
             Stamp s = stamps.get(in[0]);
             if (!FIXED.contains(s.name)) continue;
+            // From their upright part's foot (their picture's middle) to their front: the bus stop's back wall stands
+            // against the raised ground behind it.
             int by = (in[2] + s.img.getHeight() - 6) / T;
-            for (int bx = Math.max(0, in[1] / T); bx <= Math.min(w - 1, (in[1] + s.img.getWidth() - 1) / T); bx++) {
-                if (by >= 0 && by < h && kinds[by * w + bx] == '.') { levels[by * w + bx] = 0; kinds[by * w + bx] = 'b'; }
+            for (int fy = Math.max(0, (in[2] + s.img.getHeight() / 2) / T); fy <= Math.min(h - 1, by); fy++) {
+                for (int bx = Math.max(0, in[1] / T); bx <= Math.min(w - 1, (in[1] + s.img.getWidth() - 1) / T); bx++) {
+                    if (kinds[fy * w + bx] == '.' || kinds[fy * w + bx] == 'f') { levels[fy * w + bx] = 0; kinds[fy * w + bx] = 'b'; }
+                }
+            }
+        }
+        // Mounds (map 96's, round the way into the OLD SHOE): like an igloo, its rim one level up, its middle two.
+        for (int[] m : MOUND) {
+            if (m[0] != id) continue;
+            for (int my = m[2]; my <= m[4]; my++) for (int mx = m[1]; mx <= m[3]; mx++) {
+                int i = my * w + mx;
+                if (cells[i] != '#') continue;
+                boolean rim = mx == m[1] || mx == m[3] || my == m[4];
+                levels[i] = rim ? 1 : 2;
+                kinds[i] = '.';
             }
         }
         // A ledge's one-tile notch (lower, with the same raised ground on three sides, not walkable): filled.
@@ -513,7 +616,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.endsWith(".json@13,21") && !s.name.startsWith("DW_VastForest") ? 6 : s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("DW_VastForest.json@19,10") ? 9 : s.name.endsWith(".json@13,21") && !s.name.startsWith("DW_VastForest") ? 6 : s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -525,7 +628,20 @@ public class Hs {
             things2.add(t);
         }
         out.add("things", things2);
-        out.add("transfers", transfers(vf, id, w));
+        JsonArray ways = transfers(vf, id, w);
+        for (JsonElement e : ways) {
+            JsonObject t = e.getAsJsonObject();
+            for (int[] d : DROP) {
+                if (d[0] == id && t.get("y0").getAsInt() >= d[2]) { t.addProperty("y0", d[2] - 1); t.addProperty("y1", d[2] - 1); }
+            }
+            // The foot of a standing ladder (TALL) is where it is climbed.
+            for (int[] tall : TALL) {
+                if (tall[0] == id && t.get("x0").getAsInt() <= tall[1] && t.get("x1").getAsInt() >= tall[1] && t.get("y1").getAsInt() < tall[3]) {
+                    t.addProperty("y0", tall[3]); t.addProperty("y1", tall[3]);
+                }
+            }
+        }
+        out.add("transfers", ways);
         // Its music (OMORI's: autoplayed, or "" for none; not autoplayed keeps what plays).
         Path dataFile = vf.resolve(String.format("D%03d.json", id));
         if (Files.exists(dataFile)) {
@@ -559,7 +675,7 @@ public class Hs {
     }
 
     /** Things that keep facing the way OMORI draws them (they don't turn to the camera): benches, baskets. */
-    static final Set<String> FIXED = Set.of("DW_VastForest.json@0,6", "DW_Junkyard.json@13,21", "DW_Otherworld.json@13,21", "DW_OTHERWORLD.json@13,21", "DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
+    static final Set<String> FIXED = Set.of("DW_VastForest.json@19,10", "DW_VastForest.json@0,6", "DW_Junkyard.json@13,21", "DW_Otherworld.json@13,21", "DW_OTHERWORLD.json@13,21", "DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
             "general_use.json@10,0", "general_use.json@10,1");
 
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
@@ -584,6 +700,14 @@ public class Hs {
     /** A tree (or other standing thing) of a tileset: its tiles' picture, trimmed to what shows. */
     record Stamp(String name, BufferedImage img, int[] rgb, int[] opaque, int[] soft, int trimX, int trimY) {}
 
+    /** Ladders hanging from a map in the sky over the void: map, column, first and last row. */
+    /** Mounds: map, x0, y0, x1, y1 (tiles). */
+    static final int[][] MOUND = {{96, 8, 63, 13, 68}};
+    /** DW_VastForest's picket fence pieces (column,row). */
+    static final Set<String> PICKETS = Set.of("5,13", "6,13", "7,13", "8,13", "5,14", "6,14", "7,14", "9,15", "10,15",
+            "9,16", "10,16", "10,11", "11,11");
+
+    static final int[][] DROP = {{100, 12, 48, 79}};
     static final int[][] TALL = {{117, 32, 0, 29}, {99, 77, 0, 10}};
 
     /** Tileset, x, y, width, height (tiles). */

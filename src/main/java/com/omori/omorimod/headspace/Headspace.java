@@ -196,8 +196,8 @@ public final class Headspace {
             if (!HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
                 continue;
             }
-            if (thing.bars() || thing.swing() || thing.slide() || thing.fence()) {
-                frame(blocks, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
+            if (thing.bars() || thing.swing() || thing.slide() || thing.fence() || thing.picket()) {
+                frame(blocks, map, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
                         at.blockZ(0) + thing.planeZ() / 16.0);
                 continue;
             }
@@ -315,12 +315,25 @@ public final class Headspace {
      * The playground's frames stop players where they are (as HeadspaceAnchorRenderer builds them): the hanging bars'
      * posts, the swings' legs, the slide's ladder and chute; under the bars and the swings' bar, players walk.
      */
-    private static void frame(Map<BlockPos, BlockState> blocks, HsMap.Thing thing, double cx, int y, double cz) {
+    private static void frame(Map<BlockPos, BlockState> blocks, HsMap map, HsMap.Thing thing, double cx, int y, double cz) {
+        if (thing.picket()) {
+            // Its middle, and a rail toward each fence piece round it.
+            int tx = (thing.left() + 1) / 32, ty = thing.top() / 32;
+            box(blocks, cx - 0.12, y, cz - 0.12, cx + 0.12, y + 1.5, cz + 0.12);
+            for (HsMap.Thing o : map.things) {
+                if (!o.picket()) continue;
+                int dx = (o.left() + 1) / 32 - tx, dz = o.top() / 32 - ty;
+                if (Math.abs(dx) + Math.abs(dz) != 1) continue;
+                box(blocks, cx + Math.min(0, dx) - 0.12, y, cz + Math.min(0, dz) - 0.12, cx + Math.max(0, dx) + 0.12, y + 1.5,
+                        cz + Math.max(0, dz) + 0.12);
+            }
+            return;
+        }
         if (thing.fence()) {
             double w = thing.w() / 16.0, left = -w / 2, top = (14 - thing.h() / 2.0) / 16, bottom = (172 - thing.h() / 2.0) / 16;
             double lx = left + 0.5, rx = left + w - 0.5;
-            double[][] runs = {{left, top, left + w, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
-                    {left, bottom, left + 3, bottom}, {left + w - 3, bottom, left + w, bottom}};
+            double[][] runs = {{lx, top, rx, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
+                    {lx, bottom, lx + 3.5, bottom}, {rx - 3.5, bottom, rx, bottom}};
             for (double[] r : runs) {
                 box(blocks, cx + Math.min(r[0], r[2]) - 0.1, y, cz + Math.min(r[1], r[3]) - 0.1, cx + Math.max(r[0], r[2]) + 0.1, y + 1.5,
                         cz + Math.max(r[1], r[3]) + 0.1);
@@ -403,6 +416,11 @@ public final class Headspace {
         return false;
     }
 
+    private static boolean walkable(HsMap map, int x, int y) {
+        char c = map.cell(x, y);
+        return c == '.' || c == ',';
+    }
+
     /** Whether one of the map's ways to elsewhere is there. */
     private static boolean inWay(HsMap map, int tx, int ty) {
         for (HsMap.Transfer t : map.transfers) {
@@ -437,6 +455,23 @@ public final class Headspace {
             return;
         }
         ensure(level, id);
+        // A target tile that isn't there any more (a ladder taken off the map): the nearest walkable one, off the ways.
+        HsMap target = map(id);
+        if (!walkable(target, tx, ty)) {
+            int best = Integer.MAX_VALUE, bx = tx, by = ty;
+            for (int y = 0; y < target.height; y++) {
+                for (int x = 0; x < target.width; x++) {
+                    int d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
+                    if (d < best && walkable(target, x, y) && !inWay(target, x, y) && HsWorld.owns(id, x, y)) {
+                        best = d;
+                        bx = x;
+                        by = y;
+                    }
+                }
+            }
+            tx = bx;
+            ty = by;
+        }
         ON_ARRIVAL.add(player.getUUID());
         player.resetFallDistance();
         // Direction 0: as the player was facing.

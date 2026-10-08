@@ -61,6 +61,16 @@ public final class HsMap {
             return style == 7;
         }
 
+        /** A picket fence piece (one tile; rails to the fence pieces round it). */
+        public boolean picket() {
+            return style == 8;
+        }
+
+        /** A stage: its planks raised a little, its steps in front. */
+        public boolean stage() {
+            return style == 9;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;

@@ -1892,6 +1892,10 @@ public final class OmoriTestMod {
         step(80, () -> screenshot("omoritest_vf_plot.png"));
         commands(1, forestTpThing(6, 7, 2, 95, 96, 99, 100, 101, 102, 103, 104, 105));
         step(80, () -> screenshot("omoritest_vf_stop.png"));
+        commands(1, forestTpThing(9, 6, 3, 105));
+        step(80, () -> screenshot("omoritest_vf_stage.png"));
+        commands(1, forestTp(96, 10.5F, 73, 5, 180, 25));
+        step(80, () -> screenshot("omoritest_vf_mound.png"));
         commands(1, forestTp(99, 77.5F, 16, 3, 180, -35));
         step(80, () -> screenshot("omoritest_vf_ladder_up.png"));
         commands(1, forestTp(99, 77.5F, 30, 30, 180, 25));

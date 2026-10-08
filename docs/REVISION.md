@@ -448,3 +448,11 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   the foot of map 99's ladder, which stands up 20 blocks to them (HsWorld.SKY; maps have a height); the fear of
   heights at its foot (events 4 and 5). Overlay layers are left out. The user's own ground picture for map 152 is kept
   (Hs.java USER_GROUND: never regenerated).
+- (user, later) The user also hand-edited map 153's ground: restored and kept (USER_GROUND 152, 153). KITE KID's
+  island: its own ladder hanging over the void (map 100, column 12 from row 48) is gone, its south edge lies right over
+  the top of map 99's standing ladder, 20 blocks up; the ways between them are climbed (teleports to the nearest
+  walkable tile). The bus stop's back wall stands against the raised ground behind it (only its front lowered).
+  Crop fences run corner to corner; the 3D models (fences, swings, slide, bars, stop, stage) have dark outlines. The
+  mound over the OLD SHOE's entrance (map 96) rises like an igloo, two levels. Pinwheels keep their whole pole (its
+  columns followed down) and nothing else of the same colours. Picket fences drawn tile by tile stand in 3D (posts,
+  rails and pickets toward their neighbours, colliding); stages (pink planks) are raised platforms.
