@@ -6,8 +6,8 @@ import java.util.List;
 /**
  * OMORI's fears around the stump (events 'Fear' / 'Fear Subside'): going in, the screen darkens and the fear's
  * picture closes in (dark_overlay to 235, the picture from 150% to 65% over 450 frames) and its music plays. Here it
- * grows with how far in the player is, and at its fullest pushes the player back out ("You are afraid of ..."),
- * except for the spiders on the way to the Lost Forest, which only frighten.
+ * grows with how far in the player is, and at its fullest pushes the player back out ("You are afraid of ...");
+ * the spiders' too, before their web on the way to the Lost Forest.
  *
  * @param x0    the first tile column of the way in
  * @param x1    the last one
@@ -30,7 +30,7 @@ public record HsFear(int map, int x0, int x1, float start, float full, boolean p
             new HsFear(117, 31, 35, 36, 31.5F, true, Kind.HEIGHTS),
             // The ladder up to KITE KID's pinwheels (map 99, events 4 and 5).
             new HsFear(99, 76, 81, 13, 10.5F, true, Kind.HEIGHTS),
-            new HsFear(152, 10, 13, 15, 11, false, Kind.SPIDERS));
+            new HsFear(152, 10, 13, 15, 11, true, Kind.SPIDERS));
 
     /** How afraid (0..1) at tile position (x, y) of the map (tiles, fractional). */
     public float at(float x, float y) {

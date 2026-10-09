@@ -86,6 +86,11 @@ public final class HsMap {
             return style == 12;
         }
 
+        /** The ladder up to OTHERWORLD (map 117): built with its rails and rungs. */
+        public boolean ladder() {
+            return style == 13;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;

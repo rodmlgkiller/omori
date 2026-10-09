@@ -340,7 +340,8 @@ public class Hs {
                 flat.setRGB(px, py, under);
             }
             // Facing south (it is climbed from there), on the climbable blocks at its foot tile's north side.
-            STYLE.put(s, 1);
+            // (The one up to OTHERWORLD, map 117, built in 3D: rails and rungs, style 13.)
+            STYLE.put(s, tall[0] == 117 ? 13 : 1);
             sprites.add(new Sprite(s, sx0, sy0, tall[3] * T + 2, sy1 + 1));
         }
         // Where things were taken off the picture: the ground round them, carried in.

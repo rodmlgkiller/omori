@@ -314,6 +314,12 @@ public final class Headspace {
                 }
             }
         }
+        if (id == WEB_MAP) {
+            // The spider web on the way to the LOST FOREST: nobody gets past it (but OMORI, not afraid, cuts it).
+            for (BlockPos p : webBlocks(false)) {
+                blocks.put(p, HeadspaceBlocks.WEB.get().defaultBlockState());
+            }
+        }
         if (id == PLAYGROUND) {
             for (int dx = 0; dx < 2; dx++) {
                 for (int dz = 0; dz < 2; dz++) {
@@ -567,6 +573,7 @@ public final class Headspace {
         for (int next : HsWorld.neighbours(id)) {
             ensure(player.serverLevel(), next);
         }
+        web(player, id);
         HsMap map = map(id);
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
         int facing = facing(player.getYRot());
@@ -613,12 +620,71 @@ public final class Headspace {
         }
     }
 
-    /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, OMORI alone in it (event 51, CE 403). */
+    /** The spider web (map 152, $objects_Web at tile 11, 10: 3 tiles across). */
+    public static final int WEB_MAP = 152, WEB_X = 11, WEB_Y = 10;
+    /** Cut, it is back after 20 s (game ticks). */
+    private static final int WEB_GONE = 400;
+    /** When the cut web comes back (game time), or -1 (whole). */
+    private static long webBack = -1;
+
+    /**
+     * The web's blocks: 6 across (its 3 tiles), on its tile's south half, 4 high from the ground; in the world, or as
+     * ensureMap lays them out (from the ground's 0).
+     */
+    public static java.util.List<BlockPos> webBlocks(boolean inWorld) {
+        HsWorld.Placement at = HsWorld.placement(WEB_MAP);
+        int ground = 2 * map(WEB_MAP).level(WEB_X, WEB_Y) + (inWorld ? at.y() : 0);
+        int x0 = at.blockX(WEB_X) - 2, z = at.blockZ(WEB_Y) + 1;
+        java.util.List<BlockPos> out = new java.util.ArrayList<>();
+        for (int dx = 0; dx < 6; dx++) {
+            for (int y = ground + 1; y <= ground + 4; y++) {
+                out.add(new BlockPos(x0 + dx, y, z));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * An OMORI who isn't afraid of spiders any more, coming up to the web, cuts it (OMORI's knife slash, its broken
+     * drawings: the client's, seeing its blocks go): gone for 20 s. Then back, once nobody stands in it.
+     */
+    private static void web(ServerPlayer player, int id) {
+        ServerLevel level = player.serverLevel();
+        long now = level.getGameTime();
+        java.util.List<BlockPos> web = webBlocks(true);
+        if (webBack >= 0 && now >= webBack) {
+            net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(web.get(0)).minmax(new net.minecraft.world.phys.AABB(web.get(web.size() - 1)));
+            if (level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, box).isEmpty()) {
+                for (BlockPos p : web) {
+                    level.setBlock(p, HeadspaceBlocks.WEB.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                webBack = -1;
+            }
+        }
+        if (id != WEB_MAP || webBack >= 0 || player.isSpectator()
+                || !com.omori.omorimod.classes.ClassUtil.hasClass(player, com.omori.omorimod.classes.OmoriClassRules.OMORI)
+                || !overcome(player, HsFear.Kind.SPIDERS) || !level.getBlockState(web.get(0)).is(HeadspaceBlocks.WEB.get())) {
+            return;
+        }
+        BlockPos first = web.get(0);
+        double dx = player.getX() - (first.getX() + 3), dz = player.getZ() - (first.getZ() + 0.5);
+        if (Math.abs(dx) > 3.5 || dz < 0 || dz > 2.5) {
+            return;
+        }
+        for (BlockPos p : web) {
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        webBack = now + WEB_GONE;
+        level.playSound(null, first.getX() + 3, first.getY() + 1.5, first.getZ() + 0.5,
+                com.omori.omorimod.sound.ModSounds.KNIFE_HIT.get(), net.minecraft.sounds.SoundSource.PLAYERS, 1, 1);
+    }
+
     /** The signpost out of the playground read (map 95's "Basil Sign": signs.message_100). */
     public static void readSign(ServerPlayer player) {
         OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".sign"));
     }
 
+    /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, OMORI alone in it (event 51, CE 403). */
     public static void useMirror(ServerPlayer player) {
         int id = mapAt(player.getX(), player.getY(), player.getZ());
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());

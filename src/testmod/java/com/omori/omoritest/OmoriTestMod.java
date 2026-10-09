@@ -1863,6 +1863,51 @@ public final class OmoriTestMod {
         commands(1, forestTp(89, 10.5F, 17.25F, 1, 180, 15));
         step(30, () -> screenshot("omoritest_spot_stump.png"));
 
+        section("web_ladder");
+        // The ladder up to OTHERWORLD in 3D; the spider web: afraid, pushed back before it; it blocks the way; OMORI not
+        // afraid cuts it (slash), walks through, and it is back 20 s later.
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(117, 26, 40, 14, -140, 25));
+        step(60, () -> screenshot("omoritest_wl_ladder_a.png"));
+        commands(1, forestTp(117, 32.5F, 31, 3, 0, -50));
+        step(60, () -> screenshot("omoritest_wl_ladder_b.png"));
+        commands(1, "gamemode survival", "fear @s spiders afraid", forestTp(152, 11.5F, 14.5F, 1, 180, 0));
+        step(10, () -> mc.options.keyUp.setDown(true));
+        step(100, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "afraid of spiders: pushed back, not through the web", player -> {
+            float ty = Headspace.tileY(152, player.getZ());
+            LOGGER.info("[OMORITEST] afraid walk ended at tile y {}", ty);
+            return ty > 11;
+        });
+        commands(1, "class @s none", forestTp(152, 11.5F, 12.6F, 1, 180, 0));
+        commands(1, "fear @s spiders overcome");
+        step(10, () -> mc.options.keyUp.setDown(true));
+        step(60, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "not OMORI: the web stops the way", player -> {
+            float ty = Headspace.tileY(152, player.getZ());
+            boolean whole = player.level().getBlockState(Headspace.webBlocks(true).get(0)).is(com.omori.omorimod.headspace.HeadspaceBlocks.WEB.get());
+            LOGGER.info("[OMORITEST] blocked at tile y {}, web whole {}", ty, whole);
+            return whole && ty > 10.5F;
+        });
+        commands(1, "class @s omori", forestTp(152, 11.5F, 12.6F, 1, 180, 10));
+        step(4, () -> screenshot("omoritest_wl_web_slash.png"));
+        step(8, () -> screenshot("omoritest_wl_web_cut.png"));
+        serverCheck(1, "OMORI not afraid: the web is cut", player ->
+                player.level().getBlockState(Headspace.webBlocks(true).get(0)).isAir());
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(40, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "...and walked through", player -> {
+            float ty = Headspace.tileY(152, player.getZ());
+            LOGGER.info("[OMORITEST] through the web to tile y {}", ty);
+            return ty < 10;
+        });
+        commands(1, forestTp(152, 11.5F, 16, 1, 180, 0));
+        step(430, () -> { });
+        serverCheck(1, "the web is back 20 s later", player ->
+                player.level().getBlockState(Headspace.webBlocks(true).get(0)).is(com.omori.omorimod.headspace.HeadspaceBlocks.WEB.get()));
+        commands(1, "fear @s spiders afraid");
+
         section("vast_forest");
         // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");

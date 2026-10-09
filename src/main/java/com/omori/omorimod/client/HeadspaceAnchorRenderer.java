@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.headspace.HsAnchorBlockEntity;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
@@ -88,7 +89,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     private static final ResourceLocation WEB = OmoriSprites.rl("textures/headspace/objects_web.png");
-    private static final int WEB_MAP = 152, WEB_X = 11, WEB_Y = 10;
+    private static final int WEB_MAP = Headspace.WEB_MAP, WEB_X = Headspace.WEB_X, WEB_Y = Headspace.WEB_Y;
 
     /** A part drawn with one texture, in a GPU buffer. */
     private record Part(RenderType type, VertexBuffer buffer) {
@@ -167,12 +168,45 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             drawMirror(modelView, pos, id, x0 + 2 * Headspace.MIRROR_X + 1, z0 + 2 * Headspace.MIRROR_Y + 1);
         }
         if (id == WEB_MAP && inChunk(cx, cy, WEB_X, WEB_Y)) {
-            VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(WEB));
-            // $objects_Web: 96 x 64, its first drawing; <SPRITE OFFSET Y: +8>.
+            // $objects_Web: 96 x 64 drawings (whole, then cut: its third and fourth); <SPRITE OFFSET Y: +8>.
             float x = x0 + 2 * WEB_X + 1 - 3, z = z0 + 2 * WEB_Y + 1 + 0.5F;
-            quadXY(consumer, pose, pose.last().pose(), x, 1, x + 6, 5, z, 0, 0, 96 / 288F, 64 / 256F);
+            long since = webSince();
+            int drawing = since < 0 || since < SLASH_MS ? 0 : since < SLASH_MS + 200 ? 2 : since < SLASH_MS + 400 ? 3 : -1;
+            if (drawing >= 0) {
+                float u = drawing % 3 * 96 / 288F, v = drawing / 3 * 64 / 256F;
+                VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(WEB));
+                quadXY(consumer, pose, pose.last().pose(), x, 1, x + 6, 5, z, u, v, u + 96 / 288F, v + 64 / 256F);
+            }
+            if (since >= 0 && since < SLASH_MS) {
+                // OMORI's knife slash across it (4 frames of 80 ms, 174 x 294).
+                int frame = (int) (since / 80);
+                VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(SLASH));
+                float h = 4.5F, w = h * 174 / 294F, mx = x + 3;
+                quadXY(consumer, pose, pose.last().pose(), mx - w / 2, 0.75F, mx + w / 2, 0.75F + h, z + 0.05F, 0, frame / 4F, 1, (frame + 1) / 4F);
+            }
         }
         pose.popPose();
+    }
+
+    private static final ResourceLocation SLASH = OmoriSprites.rl("textures/effect/slash.png");
+    private static final long SLASH_MS = 320;
+    private static boolean webWhole = true;
+    private static long webCut;
+
+    /** How long ago (ms) the web's blocks went (cut), or -1 while it is whole. */
+    private static long webSince() {
+        Minecraft mc = Minecraft.getInstance();
+        boolean whole = mc.level != null && mc.level.getBlockState(Headspace.webBlocks(true).get(0)).is(HeadspaceBlocks.WEB.get());
+        long now = net.minecraft.Util.getMillis();
+        if (whole) {
+            webWhole = true;
+            return -1;
+        }
+        if (webWhole) {
+            webWhole = false;
+            webCut = now;
+        }
+        return now - webCut;
     }
 
     private static boolean inChunk(int cx, int cy, int x, int y) {
@@ -458,6 +492,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     Quads quads = new Quads();
                     if (thing.picket()) {
                         addPicket(quads, map, thing, pmask);
+                    } else if (thing.ladder()) {
+                        addLadder(quads, map, thing);
                     } else if (thing.sign()) {
                         addSign(quads, mask, map, thing);
                     } else if (thing.stand()) {
@@ -736,6 +772,20 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             }
             float px = ex * 0.5F, pz = ez * 0.5F;
             box(q, map, t, 0, 0, px - p / 2, 0, pz - p / 2, px + p / 2, high, pz + p / 2);
+        }
+    }
+
+    /**
+     * The ladder up to OTHERWORLD (map 117; general_use's ladder, 15 px wide: rails of 4 px either side, a rung every
+     * 7 px): its two rails standing up the whole height, rungs across them, in its pink, outlined.
+     */
+    private static void addLadder(Quads q, HsMap map, HsMap.Thing t) {
+        float w = t.w() / PX, left = -w / 2, high = t.h() / PX, rail = 4 / PX, d = 0.1F;
+        int u = 1, v = t.h() / 2;
+        box(q, map, t, u, v, left, 0, -d, left + rail, high, d);
+        box(q, map, t, u, v, left + w - rail, 0, -d, left + w, high, d);
+        for (float y = 3 / PX; y < high - 2 / PX; y += 7 / PX) {
+            box(q, map, t, u, v, left + rail, y, -d / 2, left + w - rail, y + 3 / PX, d / 2);
         }
     }
 
