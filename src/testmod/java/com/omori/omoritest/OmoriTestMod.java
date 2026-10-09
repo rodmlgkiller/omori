@@ -2039,6 +2039,18 @@ public final class OmoriTestMod {
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
             LOGGER.info("[OMORITEST] DONE, {} failure(s)", failures);
+            // Closing sometimes hangs while the world saves (a black window): gone anyway after 20 s.
+            Thread halt = new Thread(() -> {
+                try {
+                    Thread.sleep(20_000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                LOGGER.warn("[OMORITEST] still closing after 20 s: halted");
+                Runtime.getRuntime().halt(0);
+            }, "omoritest-halt");
+            halt.setDaemon(true);
+            halt.start();
             mc.stop();
         });
 

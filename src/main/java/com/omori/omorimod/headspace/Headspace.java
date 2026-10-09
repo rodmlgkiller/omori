@@ -97,6 +97,51 @@ public final class Headspace {
         return LOADED.computeIfAbsent(id, HsMap::load);
     }
 
+    private static final java.util.Map<Integer, java.util.Set<Integer>> BURIED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Whether a map's tree (its index-th thing, standing up and turning) is buried: where two maps are laid over each
+     * other, both draw their forest; a tree of the lower one under another map's raised ground, next to a tree of that
+     * map on it, isn't drawn nor stands (the trees on the way from the stump to the playground).
+     */
+    public static boolean buried(int id, int index) {
+        return BURIED.computeIfAbsent(id, Headspace::findBuried).contains(index);
+    }
+
+    private static java.util.Set<Integer> findBuried(int id) {
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        HsMap map = map(id);
+        for (int i = 0; i < map.things.size(); i++) {
+            HsMap.Thing t = map.things.get(i);
+            if (t.style() != 0) {
+                continue;
+            }
+            double[] p = standsAt(id, t);
+            search:
+            for (int n : HsWorld.neighbours(id)) {
+                for (HsMap.Thing o : map(n).things) {
+                    if (o.style() != 0) {
+                        continue;
+                    }
+                    double[] q = standsAt(n, o);
+                    if (q[1] > p[1] && Math.abs(q[0] - p[0]) < 2.4 && Math.abs(q[2] - p[2]) < 2.4) {
+                        out.add(i);
+                        break search;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Where a thing stands: block x, the ground's y, block z. */
+    private static double[] standsAt(int id, HsMap.Thing t) {
+        HsMap map = map(id);
+        HsWorld.Placement at = HsWorld.placement(id);
+        int tx = Mth.clamp(Math.floorDiv(t.left() + t.w() / 2, 32), 0, map.width - 1), ty = Mth.clamp(Math.floorDiv(t.planeZ(), 32), 0, map.height - 1);
+        return new double[]{at.blockX(0) + (t.left() + t.w() / 2.0) / 16, at.y() + 2 * map.level(tx, ty), at.blockZ(0) + t.planeZ() / 16.0};
+    }
+
     /** Tile coordinates (fractional) of block position x, z on map id. */
     public static float tileX(int id, double x) {
         return (float) ((x - HsWorld.placement(id).blockX(0)) / 2);
@@ -199,10 +244,11 @@ public final class Headspace {
             }
         }
         // The trunks (and things' feet): boxes round where they stand.
-        for (HsMap.Thing thing : map.things) {
+        for (int index = 0; index < map.things.size(); index++) {
+            HsMap.Thing thing = map.things.get(index);
             int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, 32), 0, map.width - 1);
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), 32), 0, map.height - 1);
-            if (!HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
+            if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
                 continue;
             }
             if (thing.sign()) {

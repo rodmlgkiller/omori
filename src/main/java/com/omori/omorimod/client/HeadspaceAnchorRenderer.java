@@ -445,12 +445,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         boolean[] mask = THING_MASKS.computeIfAbsent(map.id, id -> readMask(texture(id, "_things"), map.atlasWidth, map.atlasHeight));
         List<Standing> standing = new ArrayList<>();
-        for (HsMap.Thing thing : map.things) {
+        for (int index = 0; index < map.things.size(); index++) {
+            HsMap.Thing thing = map.things.get(index);
             // Things cut by the map's sides belong to its nearest tile.
             int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, T), 0, map.width - 1);
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), T), 0, map.height - 1);
+            // (Not a tree buried under another map's raised ground: Headspace.buried.)
             if (inChunk(cx, cy, tileX, tileY)
-                    && HsWorld.owns(map.id, tileX, tileY)) {
+                    && HsWorld.owns(map.id, tileX, tileY) && !Headspace.buried(map.id, index)) {
                 int pmask = thing.picket() ? picketMask(map, thing) : 0;
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v() + (thing.picket() ? ":" + pmask : ""), key -> {
                     Quads quads = new Quads();
