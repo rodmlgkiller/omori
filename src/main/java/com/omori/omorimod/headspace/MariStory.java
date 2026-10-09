@@ -232,8 +232,8 @@ public final class MariStory {
         boolean waiting;
         /** Come to a picnic on her own: she says sorry when talked to. */
         boolean sorry;
-        /** Gone while her OMORI is away; TOAST then. */
-        boolean away, awayToast;
+        /** Gone while her OMORI is away; TOAST then. Whether she is TOAST now (last seen). */
+        boolean away, awayToast, toast;
         @Nullable
         ResourceKey<Level> lastLevel;
         Vec3 lastPos = Vec3.ZERO;
@@ -247,6 +247,7 @@ public final class MariStory {
             d.sorry = tag.getBoolean("Sorry");
             d.away = tag.getBoolean("Away");
             d.awayToast = tag.getBoolean("AwayToast");
+            d.toast = tag.getBoolean("Toast");
             if (tag.contains("LastLevel")) {
                 d.lastLevel = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, ResourceLocation.parse(tag.getString("LastLevel")));
                 d.lastPos = new Vec3(tag.getDouble("LastX"), tag.getDouble("LastY"), tag.getDouble("LastZ"));
@@ -263,6 +264,7 @@ public final class MariStory {
             tag.putBoolean("Sorry", sorry);
             tag.putBoolean("Away", away);
             tag.putBoolean("AwayToast", awayToast);
+            tag.putBoolean("Toast", toast);
             if (lastLevel != null) {
                 tag.putString("LastLevel", lastLevel.location().toString());
                 tag.putDouble("LastX", lastPos.x);
@@ -296,6 +298,7 @@ public final class MariStory {
         if (mari.getUUID().equals(data.mariId)) {
             data.lastLevel = level.dimension();
             data.lastPos = mari.position();
+            data.toast = mari.isToast();
             data.setDirty();
         }
     }
@@ -345,6 +348,17 @@ public final class MariStory {
                 PacketDistributor.sendToPlayer(p, new ShakePayload());
             }
         }
+    }
+
+    /** For tests: "Mari?" there (as after her cinematic), following the player, next to it. */
+    public static MariEntity summonFor(ServerPlayer player) {
+        reset(player);
+        Data data = data(player.server);
+        data.appeared = true;
+        Vec3 at = safeSpot(player.serverLevel(), player.position().add(1.5, 0, 0));
+        MariEntity mari = spawn(player.serverLevel(), at, yawTo(at, player.position()));
+        mari.setOwner(player.getUUID());
+        return mari;
     }
 
     /** For tests: she can appear again (any "Mari?" gone for good first). */
@@ -398,6 +412,7 @@ public final class MariStory {
     public static void onServerTick(ServerTickEvent.Post event) {
         if (event.getServer().getTickCount() % 10 == 0) {
             tellLists(event.getServer());
+            catchUpUnloaded(event.getServer());
         }
         int now = event.getServer().getTickCount();
         List<Runnable> due = new ArrayList<>();
@@ -411,6 +426,111 @@ public final class MariStory {
         due.forEach(Runnable::run);
     }
 
+    /**
+     * A free place for her round {@code around}: ground under it, room for her (a player's size); searched a few blocks
+     * round, else {@code around} itself.
+     */
+    static Vec3 safeSpot(ServerLevel level, Vec3 around) {
+        net.minecraft.core.BlockPos base = net.minecraft.core.BlockPos.containing(around);
+        for (int r = 0; r <= 3; r++) {
+            for (int dy = 0; dy <= 2; dy++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        for (int sy : new int[]{dy, -dy}) {
+                            net.minecraft.core.BlockPos p = base.offset(dx, sy, dz);
+                            net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(p.getX() + 0.2, p.getY(), p.getZ() + 0.2,
+                                    p.getX() + 0.8, p.getY() + 1.8, p.getZ() + 0.8);
+                            if (level.getBlockState(p.below()).isSolid() && level.noCollision(box)) {
+                                return new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return around;
+    }
+
+    /** Whether a place is no place for her (out of the world, or below the Vast Forest's maps). */
+    private static boolean lost(ServerLevel level, Vec3 at) {
+        return at.y < level.getMinBuildHeight() || Headspace.isIn(level) && at.y < -16;
+    }
+
+    /** Where she should be when she can't be where she is: next to her OMORI (if it is on), else at the picnic. */
+    private static void placeOf(MinecraftServer server, @Nullable UUID tiedTo, java.util.function.BiConsumer<ServerLevel, Vec3> then) {
+        ServerPlayer omori = tiedTo == null ? null : server.getPlayerList().getPlayer(tiedTo);
+        if (omori != null && !lost(omori.serverLevel(), omori.position())) {
+            then.accept(omori.serverLevel(), safeSpot(omori.serverLevel(), omori.position()));
+            return;
+        }
+        ServerLevel forest = server.getLevel(Headspace.LEVEL);
+        if (forest != null) {
+            then.accept(forest, safeSpot(forest, picnic()));
+        }
+    }
+
+    /** Fallen out of the world (or off a map): gone with her glitch, and there again, where she should be. */
+    static void rescue(MariEntity mari) {
+        if (!(mari.level() instanceof ServerLevel level)) {
+            return;
+        }
+        MinecraftServer server = level.getServer();
+        Data data = data(server);
+        boolean ours = mari.getUUID().equals(data.mariId);
+        UUID tied = mari.tiedTo(), owner = mari.owner(), waiting = mari.waitingFor();
+        boolean toast = mari.isToast();
+        float health = mari.getHealth();
+        mari.forget();
+        if (!ours) {
+            return;
+        }
+        placeOf(server, tied, (to, at) -> {
+            MariEntity back = spawn(to, at, mari.getYRot());
+            if (back != null) {
+                back.setOwner(owner);
+                if (owner == null) back.setWaitingFor(waiting);
+                back.setToast(toast);
+                back.setHealth(Math.max(1, health));
+                glitch(to, at);
+            }
+        });
+    }
+
+    /**
+     * Following OMORI but left behind where nothing ticks (OMORI teleported far, its old place unloaded): there again,
+     * next to it, with her glitch. (Her copy left behind won't come back: she is a new one now.)
+     */
+    private static void catchUpUnloaded(MinecraftServer server) {
+        Data data = data(server);
+        if (data.away || data.waiting || data.tiedTo == null || data.mariId == null || !LATER.isEmpty()) {
+            return;
+        }
+        ServerPlayer omori = server.getPlayerList().getPlayer(data.tiedTo);
+        if (omori == null || omori.isSpectator() || lost(omori.serverLevel(), omori.position())) {
+            return;
+        }
+        MariEntity old = loaded(server);
+        if (old != null) {
+            // Loaded but standing still (nothing ticks there), far from OMORI: left behind too.
+            boolean ticking = ((ServerLevel) old.level()).isPositionEntityTicking(old.blockPosition());
+            if (ticking || old.level() == omori.level() && old.distanceToSqr(omori) < 32 * 32) {
+                return;
+            }
+            old.forget();
+        }
+        Vec3 at = safeSpot(omori.serverLevel(), omori.position());
+        MariEntity mari = spawn(omori.serverLevel(), at, yawTo(at, omori.position()));
+        if (mari != null) {
+            mari.setOwner(omori.getUUID());
+            if (data.toast) {
+                mari.setToast(true);
+                mari.setHealth(1);
+            }
+            glitch(omori.serverLevel(), at);
+        }
+    }
+
     /** Killed or discarded: a second later, there again, TOAST, with her glitch (still whose she was). */
     static void backAsToast(MariEntity mari) {
         if (!(mari.level() instanceof ServerLevel level)) {
@@ -420,11 +540,21 @@ public final class MariStory {
         if (!mari.getUUID().equals(data.mariId)) {
             return;
         }
-        Vec3 at = mari.position();
+        Vec3 where = mari.position();
         UUID owner = mari.tiedTo();
         float yaw = mari.getYRot();
         later(level.getServer(), 20, () -> {
-            MariEntity back = spawn(level, at, yaw);
+            // (Killed out of the world: back where she should be, not where she fell.)
+            ServerLevel[] in = {level};
+            Vec3[] spot = {where};
+            if (lost(level, where)) {
+                placeOf(level.getServer(), owner, (to, at) -> {
+                    in[0] = to;
+                    spot[0] = at;
+                });
+            }
+            Vec3 at = spot[0];
+            MariEntity back = spawn(in[0], at, yaw);
             if (back != null) {
                 back.setOwner(owner);
                 back.setToast(true);
@@ -452,19 +582,21 @@ public final class MariStory {
                 near = sparkle;
             }
         }
-        boolean far = data.lastLevel != player.level().dimension() || data.lastPos.distanceToSqr(player.position()) > 50 * 50;
-        if (near == null || !far) {
+        if (near == null) {
             return;
         }
+        // More than 50 blocks from OMORI (where she is if she is loaded, else where she was last).
         MariEntity old = loaded(player.server);
+        boolean far = old != null ? old.level() != player.level() || old.distanceToSqr(player) > 50 * 50
+                : data.lastLevel == null || data.lastLevel != player.level().dimension() || data.lastPos.distanceToSqr(player.position()) > 50 * 50;
+        if (!far) {
+            return;
+        }
         if (old != null) {
-            if (old.distanceToSqr(player) <= 50 * 50) {
-                return;
-            }
             glitch((ServerLevel) old.level(), old.position());
             old.forget();
         }
-        Vec3 to = near.add(1.2, 0, 0);
+        Vec3 to = safeSpot(player.serverLevel(), near.add(1.2, 0, 0));
         MariEntity mari = spawn(player.serverLevel(), to, yawTo(to, player.position()));
         if (mari != null) {
             mari.setWaitingFor(player.getUUID());
@@ -513,7 +645,7 @@ public final class MariStory {
                 return;
             }
             Vec3 look = back.getLookAngle();
-            Vec3 at = back.position().add(look.x * 2, 0, look.z * 2);
+            Vec3 at = safeSpot(back.serverLevel(), back.position().add(look.x * 2, 0, look.z * 2));
             MariEntity mari = spawn(back.serverLevel(), at, yawTo(at, back.position()));
             if (mari != null) {
                 mari.setOwner(id);

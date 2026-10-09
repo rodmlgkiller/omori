@@ -108,9 +108,43 @@ public class MariEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && tickCount % 40 == 0) {
+        if (level().isClientSide) {
+            return;
+        }
+        // Fallen off a map of the Vast Forest (as OMORI is sent back to the stump): back, not dead.
+        if (Headspace.isIn(level()) && getY() < -16) {
+            MariStory.rescue(this);
+            return;
+        }
+        if (tickCount % 40 == 0) {
             MariStory.track(this);
         }
+    }
+
+    /** Fallen out of the world: back next to OMORI (or at the picnic), with her glitch; not killed over and over. */
+    @Override
+    protected void onBelowWorld() {
+        if (level().isClientSide) {
+            super.onBelowWorld();
+            return;
+        }
+        MariStory.rescue(this);
+    }
+
+    /** No portals of her own (she goes along with OMORI, see MariStory), no boats or carts, no leads. */
+    @Override
+    public boolean canUsePortal(boolean allowPassengers) {
+        return false;
+    }
+
+    @Override
+    protected boolean canRide(net.minecraft.world.entity.Entity vehicle) {
+        return false;
+    }
+
+    @Override
+    public boolean canBeLeashed() {
+        return false;
     }
 
     @Nullable

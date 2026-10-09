@@ -9,7 +9,9 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -90,8 +92,13 @@ public final class MailboxShop {
         ClamsUtil.add(player, -price);
         stock.take(index);
         ItemStack bought = new ItemStack(g.item().item());
-        if (!player.getInventory().add(bought)) {
-            player.drop(bought, false);
+        if (!player.getInventory().add(bought) || !bought.isEmpty()) {
+            // No room: in front of OMORI, on the ground (what didn't fit).
+            Vec3 look = player.getLookAngle();
+            ItemEntity dropped = new ItemEntity(player.level(), player.getX() + look.x * 1.2, player.getEyeY() - 0.4, player.getZ() + look.z * 1.2, bought);
+            dropped.setDeltaMovement(look.x * 0.1, 0.1, look.z * 0.1);
+            dropped.setPickUpDelay(20);
+            player.level().addFreshEntity(dropped);
         }
         com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.MENU_EQUIP);
         send(player, Component.translatable(KEY + (price == 0 ? "taken" : "bought"), g.item().displayName()), false);

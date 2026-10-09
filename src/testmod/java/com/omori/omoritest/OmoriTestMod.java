@@ -2138,6 +2138,90 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("mari_edge");
+        // "Mari?" in trouble: fallen off a map, out of the world, left behind far away; the MAILBOX with a full
+        // inventory; the game left and joined again (her OMORI's player list still shows her).
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 30, 30, 1, 180, 10));
+        step(30, () -> { });
+        serverCheck(1, "\"Mari?\" following", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        step(20, () -> { });
+        serverCheck(1, "(dropped below the map)", player -> {
+            var m = maris(player).get(0);
+            m.teleportTo(m.getX(), -30, m.getZ());
+            return true;
+        });
+        step(20, () -> { });
+        serverCheck(1, "fallen off a map: back next to OMORI, alive, one of her", player -> {
+            var all = maris(player);
+            LOGGER.info("[OMORITEST] after the fall {}", all.stream().map(m -> m.position() + " " + m.isToast()).toList());
+            return all.size() == 1 && all.get(0).distanceTo(player) < 5 && all.get(0).getY() > 0;
+        });
+        step(60, () -> { });
+        serverCheck(1, "...and still one after a while (no loop)", player -> maris(player).size() == 1);
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(40, () -> { });
+        serverCheck(1, "(out of the overworld)", player -> {
+            var all = maris(player);
+            LOGGER.info("[OMORITEST] in the overworld {}", all.stream().map(m -> m.position().toString()).toList());
+            if (all.isEmpty()) return false;
+            all.get(0).teleportTo(all.get(0).getX(), -200, all.get(0).getZ());
+            return true;
+        });
+        step(30, () -> { });
+        serverCheck(1, "out of the world: back next to OMORI", player -> maris(player).size() == 1 && maris(player).get(0).distanceTo(player) < 5);
+        commands(1, forestTp(92, 30, 30, 1, 180, 10));
+        step(40, () -> { });
+        commands(1, forestTp(101, 70, 11.5F, 3, 90, 0));
+        step(60, () -> { });
+        serverCheck(1, "left far behind: next to OMORI again", player -> {
+            var all = maris(player);
+            LOGGER.info("[OMORITEST] after the far teleport {}", all.stream().map(m -> m.position().toString()).toList());
+            return all.size() == 1 && all.get(0).distanceTo(player) < 6;
+        });
+        commands(1, forestTp(92, 20.5F, 42.5F, 1, 180, 10));
+        step(40, () -> { });
+        serverCheck(1, "the MAILBOX with a full inventory", player -> {
+            com.omori.omorimod.headspace.MailboxShop.restock(player);
+            // ("Mari?" TOAST: things free, no telling off.)
+            maris(player).get(0).hurt(player.damageSources().generic(), 1000);
+            for (int i = 1; i < 36; i++) {
+                if (player.getInventory().getItem(i).isEmpty()) player.getInventory().setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE, 64));
+            }
+            BlockPos box = null;
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-6, -2, -6), player.blockPosition().offset(6, 3, 6))) {
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.MAILBOX.get())) { box = p.immutable(); break; }
+            }
+            if (box != null) useAt(player, box);
+            return box != null;
+        });
+        step(10, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).choose(4));
+        step(1, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).take());
+        step(10, () -> mc.setScreen(null));
+        serverCheck(1, "...what was taken lies in front of OMORI", player -> {
+            var items = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(3),
+                    e -> e.getItem().is(com.omori.omorimod.pocket.PocketItem.TOFU.item()));
+            boolean inFront = !items.isEmpty() && items.get(0).position().subtract(player.position()).dot(player.getLookAngle()) > 0.3;
+            for (int i = 1; i < 36; i++) {
+                if (player.getInventory().getItem(i).is(net.minecraft.world.item.Items.STONE)) player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+            items.forEach(net.minecraft.world.entity.Entity::discard);
+            return inFront;
+        });
+        step(20, () -> check("her OMORI's list shows her", com.omori.omorimod.client.MariTabList.listed()));
+        step(1, OmoriTestMod::rejoin);
+        step(160, () -> { });
+        step(1, () -> check("joined again: she is back, and in the list", com.omori.omorimod.client.MariTabList.listed()));
+        serverCheck(1, "...next to OMORI", player -> maris(player).size() == 1 && maris(player).get(0).distanceTo(player) < 5);
+        step(1, () -> mc.options.keyPlayerList.setDown(true));
+        step(5, () -> screenshot("omoritest_edge_tab_rejoined.png"));
+        step(1, () -> mc.options.keyPlayerList.setDown(false));
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
         section("vast_forest");
         // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
@@ -2442,6 +2526,26 @@ public final class OmoriTestMod {
     /** The player uses one of WHITE SPACE's room things (as a right click on it would). */
     /** The WHITE SPACE scene on screen, or null. */
     @Nullable
+    /** Leaves the world and opens it again (the test goes on once the player is back in it). */
+    private static void rejoin() {
+        Minecraft mc = Minecraft.getInstance();
+        LOGGER.info("[OMORITEST] leaving the world, to join it again");
+        boolean[] reopened = {false};
+        java.util.function.Consumer<ClientTickEvent.Post> reopen = new java.util.function.Consumer<>() {
+            @Override
+            public void accept(ClientTickEvent.Post event) {
+                if (!reopened[0] && mc.level == null && mc.getSingleplayerServer() == null) {
+                    reopened[0] = true;
+                    LOGGER.info("[OMORITEST] joining the world again");
+                    mc.createWorldOpenFlows().openWorld("New World", () -> LOGGER.info("[OMORITEST] couldn't join again"));
+                }
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(reopen);
+        mc.level.disconnect();
+        mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.translatable("menu.savingLevel")));
+    }
+
     /** Every "Mari?" in the player's dimension. */
     private static java.util.List<com.omori.omorimod.headspace.MariEntity> maris(net.minecraft.server.level.ServerPlayer player) {
         return new java.util.ArrayList<>(player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true));
