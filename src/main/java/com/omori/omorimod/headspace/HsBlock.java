@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class HsBlock extends Block {
 
     public enum Kind {
-        PLAIN, MIRROR, SIGN, PICNIC, BENCH
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX
     }
 
     private final Kind kind;
@@ -51,7 +51,7 @@ public class HsBlock extends Block {
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
             case PLAIN -> Shapes.empty();
-            case MIRROR -> Shapes.block();
+            case MIRROR, MAILBOX -> Shapes.block();
             case SIGN -> POST;
             case PICNIC -> FOOD;
             case BENCH -> SEAT;
@@ -89,6 +89,7 @@ public class HsBlock extends Block {
                 case SIGN -> Headspace.readSign(serverPlayer);
                 case PICNIC -> Headspace.eatPicnic(serverPlayer);
                 case BENCH -> Headspace.sit(serverPlayer, pos);
+                case MAILBOX -> MailboxShop.open(serverPlayer);
                 default -> {
                 }
             }

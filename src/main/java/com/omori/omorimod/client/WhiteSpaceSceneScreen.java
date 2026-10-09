@@ -200,6 +200,11 @@ public class WhiteSpaceSceneScreen extends Screen {
             case MIRROR -> mirror();
             case MARI_TALK -> mari(false);
             case MARI_TALK_FOLLOWING -> mari(true);
+            case MARI_SORRY -> {
+                // Come to the picnic instead of waiting: sorry, then the usual question.
+                then(message(mariLine("sorry")));
+                mari(false);
+            }
             case MARI_TOAST -> then(message(mariLine("toast")));
             case PICNIC -> picnic();
         }

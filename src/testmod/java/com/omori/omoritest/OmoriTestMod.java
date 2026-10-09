@@ -2012,7 +2012,11 @@ public final class OmoriTestMod {
         });
         commands(1, forestTp(92, 36, 30, 1, 0, 15));
         step(80, () -> { });
-        serverCheck(1, "TOAST, she still follows", player -> maris(player).get(0).distanceTo(player) < 8);
+        serverCheck(1, "TOAST, she still follows", player -> {
+            var m = maris(player).get(0);
+            LOGGER.info("[OMORITEST] toast at {} player {} dist {} nav done {}", m.position(), player.position(), m.distanceTo(player), m.getNavigation().isDone());
+            return m.distanceTo(player) < 8;
+        });
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         step(30, () -> screenshot("omoritest_mari_toast.png"));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
@@ -2045,6 +2049,78 @@ public final class OmoriTestMod {
                     && JuiceUtil.get(mari).current() == JuiceUtil.get(mari).max();
         });
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        // The MAILBOX: in 3D, its shop free, until "Mari?" (near) tells OMORI off; free again with her TOAST.
+        commands(1, forestTp(92, 20.5F, 42.5F, 1, 180, 10));
+        step(60, () -> screenshot("omoritest_mari_mailbox.png"));
+        serverCheck(1, "the MAILBOX used: its shop", player -> {
+            com.omori.omorimod.headspace.MailboxShop.restock(player);
+            com.omori.omorimod.clams.ClamsUtil.set(player, 500);
+            BlockPos box = null;
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-6, -2, -6), player.blockPosition().offset(6, 3, 6))) {
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.MAILBOX.get())) { box = p.immutable(); break; }
+            }
+            if (box != null) useAt(player, box);
+            return box != null && maris(player).get(0).distanceTo(player) < 10;
+        });
+        step(10, () -> check("its ten things, free, \"no one inside\"", mc.screen instanceof com.omori.omorimod.client.ShopScreen s
+                && s.entries().size() == 10 && s.entries().stream().allMatch(e -> e.price() == 0)));
+        step(30, () -> screenshot("omoritest_mari_shop.png"));
+        step(1, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).take());
+        step(10, () -> check("taken for nothing with \"Mari?\" there: told off, prices OMORI's", mc.screen instanceof com.omori.omorimod.client.ShopScreen s
+                && s.entries().get(0).price() == 9 && s.entries().get(0).stock() == 5));
+        step(30, () -> screenshot("omoritest_mari_shop_scold.png"));
+        step(1, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).choose(9));
+        step(5, () -> screenshot("omoritest_mari_shop_bottom.png"));
+        step(1, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).choose(0));
+        serverCheck(1, "(\"Mari?\" TOAST)", player -> {
+            maris(player).get(0).hurt(player.damageSources().generic(), 1000);
+            return maris(player).get(0).isToast();
+        });
+        step(1, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).take());
+        step(10, () -> check("...her TOAST: free", mc.screen instanceof com.omori.omorimod.client.ShopScreen s
+                && s.entries().get(0).price() == 0 && s.entries().get(0).stock() == 4));
+        serverCheck(1, "...no CLAMS paid", player -> com.omori.omorimod.clams.ClamsUtil.get(player) == 500);
+        step(1, () -> mc.setScreen(null));
+        // Waiting, beaten: TOAST, she follows.
+        serverCheck(1, "waiting, beaten: TOAST, she goes after OMORI", player -> {
+            var mari = maris(player).get(0);
+            mari.revive();
+            mari.setOwner(null);
+            mari.setWaitingFor(player.getUUID());
+            mari.hurt(player.damageSources().generic(), 1000);
+            return mari.isToast() && player.getUUID().equals(mari.owner());
+        });
+        // Waiting far away, OMORI at another picnic: she is there, and says sorry.
+        serverCheck(1, "(waiting for OMORI here)", player -> {
+            var mari = maris(player).get(0);
+            mari.revive();
+            mari.setOwner(null);
+            mari.setWaitingFor(player.getUUID());
+            return true;
+        });
+        step(50, () -> { });
+        commands(1, forestTp(96, 12, 27, 1, 180, 20));
+        step(40, () -> screenshot("omoritest_mari_came.png"));
+        serverCheck(1, "she came to that picnic", player -> {
+            var all = maris(player);
+            LOGGER.info("[OMORITEST] maris after the picnic {}", all.stream().map(m -> m.position().toString()).toList());
+            return all.size() == 1 && all.get(0).distanceTo(player) < 8;
+        });
+        serverCheck(1, "...sorry, when talked to", player -> {
+            maris(player).get(0).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        step(30, () -> screenshot("omoritest_mari_sorry.png"));
+        step(5, () -> mc.setScreen(null));
+        // OMORI leaves the game and comes back.
+        serverCheck(1, "OMORI leaves: she goes", player -> {
+            maris(player).get(0).setOwner(player.getUUID());
+            com.omori.omorimod.headspace.MariStory.onLogout(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(player));
+            com.omori.omorimod.headspace.MariStory.onLogin(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(player));
+            return maris(player).isEmpty();
+        });
+        step(115, () -> screenshot("omoritest_mari_welcome.png"));
+        serverCheck(1, "...back 5 s after it is, next to it", player -> maris(player).size() == 1 && maris(player).get(0).distanceTo(player) < 5);
         commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         step(40, () -> { });
         serverCheck(1, "she comes along to another dimension", player -> !maris(player).isEmpty() && maris(player).get(0).distanceTo(player) < 6);

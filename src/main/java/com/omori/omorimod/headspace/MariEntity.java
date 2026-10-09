@@ -46,7 +46,7 @@ public class MariEntity extends PathfinderMob {
     }
 
     public static AttributeSupplier.Builder attributes() {
-        return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH, 30).add(Attributes.MOVEMENT_SPEED, 0.32)
+        return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH, 30).add(Attributes.MOVEMENT_SPEED, 0.36)
                 .add(Attributes.FOLLOW_RANGE, 48);
     }
 
@@ -79,6 +79,38 @@ public class MariEntity extends PathfinderMob {
 
     public void setOwner(@Nullable UUID owner) {
         entityData.set(OWNER, Optional.ofNullable(owner));
+        if (owner != null) {
+            waitingFor = null;
+        }
+        MariStory.tied(this);
+    }
+
+    /** The OMORI she waits for (told to stay, or gone to WHITE SPACE), or null. */
+    @Nullable
+    private UUID waitingFor;
+
+    @Nullable
+    public UUID waitingFor() {
+        return waitingFor;
+    }
+
+    public void setWaitingFor(@Nullable UUID player) {
+        waitingFor = player;
+        MariStory.tied(this);
+    }
+
+    /** Whose she is: the OMORI she follows or waits for. */
+    @Nullable
+    public UUID tiedTo() {
+        return owner() != null ? owner() : waitingFor;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide && tickCount % 40 == 0) {
+            MariStory.track(this);
+        }
     }
 
     @Nullable
@@ -94,6 +126,10 @@ public class MariEntity extends PathfinderMob {
             setHealth(1);
             setToast(true);
             getNavigation().stop();
+            // Waiting for OMORI: TOAST, she goes after it.
+            if (owner() == null && waitingFor != null) {
+                setOwner(waitingFor);
+            }
             return;
         }
         super.die(source);
@@ -170,6 +206,9 @@ public class MariEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("Toast", isToast());
+        if (waitingFor != null) {
+            tag.putUUID("WaitingFor", waitingFor);
+        }
         UUID id = owner();
         if (id != null) {
             tag.putUUID("Owner", id);
@@ -180,7 +219,8 @@ public class MariEntity extends PathfinderMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setToast(tag.getBoolean("Toast"));
-        setOwner(tag.hasUUID("Owner") ? tag.getUUID("Owner") : null);
+        entityData.set(OWNER, Optional.ofNullable(tag.hasUUID("Owner") ? tag.getUUID("Owner") : null));
+        waitingFor = tag.hasUUID("WaitingFor") ? tag.getUUID("WaitingFor") : null;
     }
 
     /** Following OMORI: walks after them, and catches up (next to them) when left far behind. */
@@ -217,7 +257,10 @@ public class MariEntity extends PathfinderMob {
             if (distanceToSqr(owner) > 16 * 16) {
                 catchUp(owner);
             } else if (tickCount % 5 == 0) {
-                getNavigation().moveTo(owner, 1.1);
+                // As fast as OMORI running (its own speed, SPD and all), a quarter faster when it gets away. (A mob's speed
+                // is also its steps' push, so it goes as its square: a player's run, 0.98 x its speed x 1.3.)
+                double run = owner.getAttributeValue(Attributes.MOVEMENT_SPEED) * 1.3 * 0.98 * (distanceToSqr(owner) > 6 * 6 ? 1.25 : 1);
+                getNavigation().moveTo(owner, Math.sqrt(run) / getAttributeValue(Attributes.MOVEMENT_SPEED));
             }
         }
 

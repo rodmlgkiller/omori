@@ -181,6 +181,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             quadXY(consumer, pose, pose.last().pose(), -1, 6 / PX, 1, 2 + 6 / PX, 0, frame / 3F, 0, (frame + 1) / 3F, 1);
             pose.popPose();
         }
+        if (id == Headspace.PLAYGROUND && inChunk(cx, cy, Headspace.MAILBOX_X, Headspace.MAILBOX_Y)) {
+            drawMailbox(buffers, pose, x0 + 2 * Headspace.MAILBOX_X + 1, 1 + 2 * map.level(Headspace.MAILBOX_X, Headspace.MAILBOX_Y),
+                    z0 + 2 * Headspace.MAILBOX_Y + 1);
+        }
         // MARI's picture at the picnic, while her cinematic shows it (MariCinematic).
         Vec3 mari = id == Headspace.PLAYGROUND ? MariCinematic.picture() : null;
         if (mari != null && inChunk(cx, cy, 14, 16)) {
@@ -261,6 +265,52 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             webCut = now;
         }
         return now - webCut;
+    }
+
+    /** The MAILBOX: DW_DungeonNPCs' second character, its slot open and empty (front), shut (back); 64 x 32. */
+    private static final ResourceLocation MAILBOX = OmoriSprites.rl("textures/headspace/mailbox.png");
+    private static boolean[] mailboxMask;
+
+    /**
+     * The MAILBOX in 3D, facing south, its feet at (x, y, z) (the tile's middle): its drawing on the front and back
+     * (a pixel a sixteenth of a block, as OMORI's 32 px tile is 2 blocks), 14 px deep, its sides each pixel's edge in
+     * the colour just inside it (its blue, not its outline).
+     */
+    private static void drawMailbox(MultiBufferSource buffers, PoseStack pose, float x, float y, float z) {
+        if (mailboxMask == null) {
+            mailboxMask = readMask(MAILBOX, 64, 32);
+        }
+        boolean[] m = mailboxMask;
+        VertexConsumer c = buffers.getBuffer(RenderType.entityCutoutNoCull(MAILBOX));
+        Matrix4f mat = pose.last().pose();
+        float px = 1 / 16F, half = 16 * px, front = z + 7 * px, back = z - 7 * px;
+        // Front (u 0..0.5) and back (0.5..1, mirrored: seen from behind).
+        quad(c, pose, mat, x - half, y + 2, front, x + half, y, front, 0, 0, 0.5F, 1);
+        quad(c, pose, mat, x + half, y + 2, back, x - half, y, back, 0.5F, 0, 1, 1);
+        for (int py = 0; py < 32; py++) for (int pxi = 0; pxi < 32; pxi++) {
+            if (!m[py * 64 + pxi]) continue;
+            float x0 = x - half + pxi * px, x1 = x0 + px, y1 = y + 2 - py * px, y0 = y1 - px;
+            boolean up = py == 0 || !m[(py - 1) * 64 + pxi], down = py == 31 || !m[(py + 1) * 64 + pxi];
+            boolean left = pxi == 0 || !m[py * 64 + pxi - 1], right = pxi == 31 || !m[py * 64 + pxi + 1];
+            if (!up && !down && !left && !right) continue;
+            // The colour a pixel in from the edge.
+            int ix = Math.max(0, Math.min(31, pxi + (left ? 1 : right ? -1 : 0))), iy = Math.max(0, Math.min(31, py + (up ? 1 : down ? -1 : 0)));
+            if (!m[iy * 64 + ix]) { ix = pxi; iy = py; }
+            float u = (ix + 0.5F) / 64, v = (iy + 0.5F) / 32;
+            if (up) { vertex(c, pose, mat, x0, y1, back, u, v); vertex(c, pose, mat, x0, y1, front, u, v); vertex(c, pose, mat, x1, y1, front, u, v); vertex(c, pose, mat, x1, y1, back, u, v); }
+            if (down) { vertex(c, pose, mat, x0, y0, front, u, v); vertex(c, pose, mat, x0, y0, back, u, v); vertex(c, pose, mat, x1, y0, back, u, v); vertex(c, pose, mat, x1, y0, front, u, v); }
+            if (left) { vertex(c, pose, mat, x0, y1, back, u, v); vertex(c, pose, mat, x0, y0, back, u, v); vertex(c, pose, mat, x0, y0, front, u, v); vertex(c, pose, mat, x0, y1, front, u, v); }
+            if (right) { vertex(c, pose, mat, x1, y1, front, u, v); vertex(c, pose, mat, x1, y0, front, u, v); vertex(c, pose, mat, x1, y0, back, u, v); vertex(c, pose, mat, x1, y1, back, u, v); }
+        }
+    }
+
+    /** An upright quad from its top-left (x0, y0) to its bottom-right (x1, y1), at z. */
+    private static void quad(VertexConsumer c, PoseStack pose, Matrix4f m, float x0, float y0, float z, float x1, float y1, float z1,
+                             float u0, float v0, float u1, float v1) {
+        vertex(c, pose, m, x0, y0, z, u0, v0);
+        vertex(c, pose, m, x0, y1, z, u0, v1);
+        vertex(c, pose, m, x1, y1, z1, u1, v1);
+        vertex(c, pose, m, x1, y0, z1, u1, v0);
     }
 
     private static boolean inChunk(int cx, int cy, int x, int y) {

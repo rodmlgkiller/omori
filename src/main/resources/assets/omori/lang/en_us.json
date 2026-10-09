@@ -577,4 +577,18 @@
   "headspace.omori.mari.angry.2": "Stop it. STOP IT. You're scaring me.",
   "headspace.omori.mari.angry.3": "...I'm not angry. I'm just disappointed.",
   "headspace.omori.mari.waits": "I can't go there with you. I'll wait for you at the picnic, okay?"
+,
+  "headspace.omori.mailbox.empty": "... On a closer look, there is no one inside.",
+  "headspace.omori.mailbox.taken": "You took %s.",
+  "headspace.omori.mailbox.bought": "You bought %s.",
+  "headspace.omori.mailbox.none_left": "There are none left.",
+  "headspace.omori.mailbox.no_clams": "You don't have enough CLAMS.",
+  "headspace.omori.mailbox.scold.0": "OMORI! You can't just take things without paying. Put the CLAMS in, like everyone else.",
+  "headspace.omori.mailbox.scold.1": "Even if nobody's watching the shop, it isn't right. I raised you better than that.",
+  "headspace.omori.mailbox.scold.2": "Taking without paying is stealing, OMORI. We pay for what we take.",
+  "headspace.omori.mari.sorry": "I'm sorry I didn't wait where you told me... I just felt my little brother needed me here.",
+  "headspace.omori.mari.welcome.0": "Welcome back, OMORI! Did you sleep well?",
+  "headspace.omori.mari.welcome.1": "There you are! I was starting to worry.",
+  "headspace.omori.mari.welcome.2": "Hello again, OMORI. I saved you a seat at the picnic.",
+  "block.omori.hs_mailbox": "MAILBOX"
 }

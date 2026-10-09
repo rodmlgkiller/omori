@@ -56,6 +56,8 @@ public final class Headspace {
     public static final int ARRIVAL_X = 10, ARRIVAL_Y = 15;
     /** FOREST PLAYGROUND's mirror (event 8) and where it is looked into from (event 51). */
     public static final int MIRROR_X = 20, MIRROR_Y = 28;
+    /** FOREST PLAYGROUND's MAILBOX (event 24, a copy of map 346's MAILBOX SHOP). */
+    public static final int MAILBOX_X = 20, MAILBOX_Y = 39;
 
     private static final Map<Integer, HsMap> LOADED = new ConcurrentHashMap<>();
     private static final Set<Integer> BUILT = new HashSet<>();
@@ -333,6 +335,13 @@ public final class Headspace {
             for (int y = 1; y <= 2; y++) {
                 blocks.put(new BlockPos(at.blockX(p[3]) + 1, 2 * map.level(p[3], p[4]) + y, at.blockZ(p[4]) + 1),
                         HeadspaceBlocks.PICNIC.get().defaultBlockState());
+            }
+        }
+        if (id == PLAYGROUND) {
+            // The MAILBOX (event 24): solid, and used (its shop).
+            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = 1; y <= 2; y++) {
+                blocks.put(new BlockPos(at.blockX(MAILBOX_X) + dx, 2 * map.level(MAILBOX_X, MAILBOX_Y) + y, at.blockZ(MAILBOX_Y) + dz),
+                        HeadspaceBlocks.MAILBOX.get().defaultBlockState());
             }
         }
         if (id == WEB_MAP) {

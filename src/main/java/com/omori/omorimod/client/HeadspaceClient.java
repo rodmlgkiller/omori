@@ -71,6 +71,7 @@ public final class HeadspaceClient {
 
     @SubscribeEvent
     public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
+        ShopScreen.init0();
         com.omori.omorimod.network.SyncFearsPayload.clientHandler = payload -> overcome = payload.overcome();
         // The same space as NEIGHBOR'S ROOM around it.
         event.register(Headspace.LEVEL.location(), new NeighborsRoomEffects());
