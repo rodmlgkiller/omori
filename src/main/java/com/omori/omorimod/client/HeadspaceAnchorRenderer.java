@@ -61,7 +61,17 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static final ResourceLocation CLIFF = OmoriSprites.rl("textures/headspace/cliff.png");
     /** A cave's darkness (all black). */
     private static final ResourceLocation DARKNESS = OmoriSprites.rl("textures/headspace/dark.png");
-    private static final ResourceLocation WEB =OmoriSprites.rl("textures/headspace/objects_web.png");
+    /** OMORI's space (the sky's picture), for the screens between maps kept apart. */
+    private static final ResourceLocation SPACE = OmoriSprites.rl("textures/neighbors/space.png");
+    /** A screen's picture's width (blocks), and how far down and up it goes (world y). */
+    private static final float SCREEN_W = 64, SCREEN_LOW = -24, SCREEN_HIGH = 72;
+
+    /** Whether map b, laid next to map a, is kept out of a's sight (the beach, map 90, and the PYREFLY FOREST). */
+    private static boolean apart(int a, int b) {
+        return a == 90 && b >= 152 && b <= 163;
+    }
+
+    private static final ResourceLocation WEB = OmoriSprites.rl("textures/headspace/objects_web.png");
     private static final int WEB_MAP = 152, WEB_X = 11, WEB_Y = 10;
 
     /** A part drawn with one texture, in a GPU buffer. */
@@ -417,6 +427,33 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
             }
         }
+        // Where a map is laid next to one OMORI keeps apart (NORTH COAST's beach and the PYREFLY FOREST): a screen of
+        // space between them, high and low, so neither is seen from the other.
+        Quads screen = new Quads();
+        for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
+            for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
+                if (!HsWorld.owns(map.id, tx, ty)) {
+                    continue;
+                }
+                float x = bx + 2 * tx, z = bz + 2 * ty;
+                int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+                for (int[] s : sides) {
+                    int other = HsWorld.owner(map.id, tx + s[0], ty + s[1]);
+                    // (The beach's whole west and north sides: the PYREFLY FOREST lies that way, past its ends too.)
+                    boolean west = map.id == 90 && (s[0] == -1 || s[1] == -1) && other != 90 && other != 89;
+                    if (!west && !apart(map.id, other)) {
+                        continue;
+                    }
+                    // Space's picture (1023 x 397), SCREEN_W blocks across, along the side.
+                    float along = s[0] == 0 ? tx : ty, u0 = 2 * along / SCREEN_W, u1 = u0 + 2 / SCREEN_W;
+                    float y0 = SCREEN_LOW, y1 = SCREEN_HIGH, v1 = (y1 - y0) / (SCREEN_W * 397 / 1023F);
+                    if (s[1] == -1) screen.upright(x, z, x + 2, z, y0, y1, u0, 0, u1, v1);
+                    if (s[1] == 1) screen.upright(x, z + 2, x + 2, z + 2, y0, y1, u0, 0, u1, v1);
+                    if (s[0] == -1) screen.upright(x, z, x, z + 2, y0, y1, u0, 0, u1, v1);
+                    if (s[0] == 1) screen.upright(x + 2, z, x + 2, z + 2, y0, y1, u0, 0, u1, v1);
+                }
+            }
+        }
         boolean[] mask = THING_MASKS.computeIfAbsent(map.id, id -> readMask(texture(id, "_things"), map.atlasWidth, map.atlasHeight));
         List<Standing> standing = new ArrayList<>();
         for (HsMap.Thing thing : map.things) {
@@ -470,6 +507,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (c != null) parts.add(new Part(RenderType.entityCutoutNoCull(CLIFF), c));
         VertexBuffer d = dark.upload();
         if (d != null) parts.add(new Part(RenderType.entityCutoutNoCull(DARKNESS), d));
+        VertexBuffer sc = screen.upload();
+        if (sc != null) parts.add(new Part(RenderType.entityCutoutNoCull(SPACE), sc));
         return new Chunk(parts, RenderType.entityCutoutNoCull(texture(map.id, "_things")), standing);
     }
 

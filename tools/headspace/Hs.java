@@ -373,6 +373,35 @@ public class Hs {
             STYLE.put(copy, (int) e[8]);
             sprites.add(es);
         }
+        // BASIL's plants in his plots (OMORI's events named for them, their first page's DW_OBJECTS_2 drawing; a
+        // character's 32 x 32 frames, 3 across and 4 down for each of the sheet's 4 x 2; drawn 6 px up from their tile's
+        // foot, like RPG Maker's characters).
+        Path events = vf.resolve(String.format("D%03d.json", id));
+        if (Files.exists(events)) {
+            BufferedImage sheet = null;
+            for (JsonElement e : Tiled.json(events).getAsJsonArray("events")) {
+                if (e.isJsonNull()) continue;
+                JsonObject ev = e.getAsJsonObject();
+                if (!PLANTS.contains(ev.get("name").getAsString())) continue;
+                JsonObject im = ev.getAsJsonArray("pages").get(0).getAsJsonObject().getAsJsonObject("image");
+                if (!im.get("characterName").getAsString().equals("DW_OBJECTS_2")) continue;
+                if (sheet == null) sheet = ImageIO.read(vf.resolve("../hs/DW_OBJECTS_2.png").toFile());
+                int ci = im.get("characterIndex").getAsInt(), fx = (ci % 4 * 3 + im.get("pattern").getAsInt()) * T;
+                int fy = (ci / 4 * 4 + im.get("direction").getAsInt() / 2 - 1) * T;
+                int ex = ev.get("x").getAsInt(), ey = ev.get("y").getAsInt();
+                int x0 = T, y0 = T, x1 = -1, y1 = -1;
+                for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) if ((sheet.getRGB(fx + x, fy + y) >>> 24) >= 128) {
+                    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+                }
+                if (x1 < 0) continue;
+                BufferedImage plant = img(x1 - x0 + 1, y1 - y0 + 1);
+                plant.getGraphics().drawImage(sheet.getSubimage(fx + x0, fy + y0, x1 - x0 + 1, y1 - y0 + 1), 0, 0, null);
+                int top = (ey + 1) * T - 6 - T + y0, bottom = top + plant.getHeight();
+                // (Its own sprite each: not merged with the plants round it.)
+                STYLE.put(plant, 0);
+                sprites.add(new Sprite(plant, ex * T + x0, top, bottom - 2, bottom));
+            }
+        }
         // The fenced crop plots (DW_VastForest's 7 x 6 tiles from 25, 23): their fence stands in 3D (style 7), off
         // the ground's picture.
         Tiled.Ts vfTs = null;
@@ -743,6 +772,9 @@ public class Hs {
             "general_use.json@10,0", "general_use.json@10,1");
 
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
+    /** BASIL's plants: the events drawn as plants in his plots (map 95). */
+    static final Set<String> PLANTS = Set.of("Sunflower", "Lily", "Rose", "Gladiolus", "Cactus", "Tulip");
+
     static final Object[][] EVENT_THINGS = {
             // FOREST PLAYGROUND's tether ball (event 14 at 23, 20; DW_Playground_NPCs, its pole and ball alone).
             {92, "../hs/DW_Playground_NPCs.png", 301, 0, 31, 96, 753, 659, 0},
