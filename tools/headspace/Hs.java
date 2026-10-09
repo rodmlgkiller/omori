@@ -16,7 +16,7 @@ import java.util.regex.*;
  */
 public class Hs {
     /** Maps whose ground picture (textures/headspace/<id>.png) the user edited by hand. */
-    static final Set<Integer> USER_GROUND = Set.of(152, 153, 95, 97, 99, 102, 103, 104);
+    static final Set<Integer> USER_GROUND = Set.of(152, 153, 95, 97, 99, 100, 102, 103, 104);
 
     /** The maps made (their ways stay open). */
     static final Set<Integer> ALL = new HashSet<>();
