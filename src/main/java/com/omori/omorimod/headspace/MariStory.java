@@ -376,8 +376,29 @@ public final class MariStory {
         LATER.add(new Later(server.getTickCount() + ticks, what));
     }
 
+    /** What each player's list was last told about its "Mari?" (present, TOAST). */
+    private static final Map<UUID, Integer> TOLD = new HashMap<>();
+
+    /** Each OMORI's player list shows its "Mari?" (following or waiting for it, not away): told when that changes. */
+    private static void tellLists(MinecraftServer server) {
+        Data data = data(server);
+        MariEntity mari = loaded(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            boolean present = !data.away && player.getUUID().equals(data.tiedTo) && JuiceUtil.isOmori(player);
+            boolean toast = present && mari != null && mari.isToast();
+            int state = (present ? 1 : 0) | (toast ? 2 : 0);
+            Integer before = TOLD.put(player.getUUID(), state);
+            if (before == null || before != state) {
+                PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariTabPayload(present, toast));
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        if (event.getServer().getTickCount() % 10 == 0) {
+            tellLists(event.getServer());
+        }
         int now = event.getServer().getTickCount();
         List<Runnable> due = new ArrayList<>();
         for (Iterator<Later> it = LATER.iterator(); it.hasNext(); ) {
@@ -459,6 +480,7 @@ public final class MariStory {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        TOLD.remove(player.getUUID());
         Data data = data(player.server);
         if (!player.getUUID().equals(data.tiedTo) || data.away) {
             return;

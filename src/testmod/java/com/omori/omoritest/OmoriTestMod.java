@@ -1993,6 +1993,15 @@ public final class OmoriTestMod {
             com.omori.omorimod.headspace.MariStory.act(player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action.MARI_FOLLOW);
             return player.getUUID().equals(mari.owner());
         });
+        step(30, () -> check("her OMORI's player list shows her", com.omori.omorimod.client.MariTabList.listed()));
+        step(1, () -> mc.setScreen(null));
+        step(1, () -> mc.options.keyPlayerList.setDown(true));
+        step(5, () -> screenshot("omoritest_mari_tab.png"));
+        commands(1, "team add omoritest_tab", "team modify omoritest_tab color gold", "team modify omoritest_tab prefix {\"text\":\"[TEST] \"}",
+                "team join omoritest_tab @s");
+        step(10, () -> screenshot("omoritest_mari_tab_team.png"));
+        step(1, () -> mc.options.keyPlayerList.setDown(false));
+        commands(1, "team remove omoritest_tab", "class @s none", "class @s omori");
         step(5, () -> mc.setScreen(null));
         commands(1, forestTp(92, 30, 30, 1, 180, 10));
         step(80, () -> { });
