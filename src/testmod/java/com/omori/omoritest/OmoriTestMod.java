@@ -1920,6 +1920,8 @@ public final class OmoriTestMod {
         step(80, () -> screenshot("omoritest_vf_beach_screen.png"));
         commands(1, forestTp(90, 12, 40, 30, 120, 35));
         step(80, () -> screenshot("omoritest_vf_beach_above.png"));
+        commands(1, forestTp(157, 20, 10, 25, -60, 35));
+        step(80, () -> screenshot("omoritest_vf_pyrefly_above.png"));
         // The signpost out of the playground: in 3D, and read.
         commands(1, "gamemode survival", forestTpThing(12, 4, 0, 95));
         step(80, () -> screenshot("omoritest_vf_signpost.png"));

@@ -251,14 +251,6 @@ public final class HsWorld {
         return OWNER.get(layer(p.piece, p.y)).containsKey(key(p.offX + tx, p.offY + ty));
     }
 
-    /** The map that has the piece tile at map id's tile (tx, ty) (it, another laid next to it), or -1. */
-    public static int owner(int id, int tx, int ty) {
-        init();
-        Placement p = PLACED.get(id);
-        Integer owner = OWNER.get(layer(p.piece, p.y)).get(key(p.offX + tx, p.offY + ty));
-        return owner == null ? -1 : owner;
-    }
-
     /** The ground map at block x, z, or -1. */
     public static int mapAt(double x, double z) {
         return mapAt(x, 0, z);
