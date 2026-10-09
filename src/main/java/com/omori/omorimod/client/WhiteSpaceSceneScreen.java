@@ -290,18 +290,18 @@ public class WhiteSpaceSceneScreen extends Screen {
         List<Component> choices = List.of(Component.translatable(NEIGHBORS + "exit.back"), Component.translatable(NEIGHBORS + "exit.keyhole"),
                 line("white_door.nothing"));
         then(message(line("laptop.ask"), choices, 2, choice -> {
-            if (choice == 0) {
+            if (!canOpen && choice < 2) {
+                // Looked through the keyhole less than 5 minutes ago: the door is locked (the server says so).
+                now(send(choice == 0 ? WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE : WhiteSpaceActionPayload.Action.KEYHOLE));
+            } else if (choice == 0) {
                 now(message(Component.translatable(NEIGHBORS + "back_to_white_space"), List.of(line("yes"), line("no")), 1, yes -> {
                     if (yes == 0) {
                         now(tint(1, 60), send(WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE), wait(40));
                     }
                 }));
             } else if (choice == 1) {
-                now(message(Component.translatable(NEIGHBORS + "keyhole"), List.of(line("yes"), line("no")), 1, yes -> {
-                    if (yes == 0) {
-                        now(send(WhiteSpaceActionPayload.Action.KEYHOLE));
-                    }
-                }));
+                // LOOK INTO THE KEYHOLE: straight to it, nothing more asked.
+                now(send(WhiteSpaceActionPayload.Action.KEYHOLE));
             }
         }));
     }

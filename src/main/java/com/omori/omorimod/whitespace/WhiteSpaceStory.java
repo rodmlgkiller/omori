@@ -117,6 +117,12 @@ public final class WhiteSpaceStory {
         PacketDistributor.sendToPlayer(player, new WhiteSpaceScenePayload(scene, !withoutKnife(player)));
     }
 
+    /** A scene with its own "can open" (NEIGHBOR'S ROOM's door: not while its keyhole is locked). */
+    public static void play(ServerPlayer player, Scene scene, boolean canOpen) {
+        IN_SCENE.put(player.getUUID(), scene);
+        PacketDistributor.sendToPlayer(player, new WhiteSpaceScenePayload(scene, canOpen));
+    }
+
     /** Whether the player is in that scene; it is over for it then. */
     public static boolean endScene(ServerPlayer player, Scene scene) {
         return IN_SCENE.remove(player.getUUID(), scene);

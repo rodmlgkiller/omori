@@ -60,7 +60,8 @@ public final class NeighborsStory {
                 level.playSound(null, pos, ModSounds.NEIGHBORS_DOOR_UNLOCK.value(), SoundSource.BLOCKS, 1, 1);
                 Headspace.enterFromNeighbors(player);
             }
-            case NR_EXIT_DOOR -> WhiteSpaceStory.play(player, Scene.EXIT_DOOR);
+            // (Looked through its keyhole less than 5 minutes ago: locked, both ways.)
+            case NR_EXIT_DOOR -> WhiteSpaceStory.play(player, Scene.EXIT_DOOR, !keyholeLocked(player));
             default -> {
             }
         }
@@ -96,12 +97,37 @@ public final class NeighborsStory {
         if (action == WhiteSpaceActionPayload.Action.TOAST && WhiteSpaceStory.endScene(player, Scene.TOASTER)) {
             toast(player);
         } else if (action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
-            NeighborsRoom.backToWhiteSpace(player);
+            if (keyholeLocked(player)) {
+                WhiteSpaceStory.play(player, Scene.LOCKED);
+            } else {
+                NeighborsRoom.backToWhiteSpace(player);
+            }
         } else if (action == WhiteSpaceActionPayload.Action.KEYHOLE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
-            boolean seen = player.getData(ModAttachments.KEYHOLE_SEEN);
-            player.setData(ModAttachments.KEYHOLE_SEEN, true);
-            WhiteSpaceStory.play(player, seen ? Scene.LOCKED : Scene.KEYHOLE);
+            if (keyholeLocked(player)) {
+                WhiteSpaceStory.play(player, Scene.LOCKED);
+            } else {
+                player.getPersistentData().putLong(KEYHOLE_TIME, player.serverLevel().getGameTime());
+                WhiteSpaceStory.play(player, Scene.KEYHOLE);
+            }
         }
+    }
+
+    /** When the player last looked through the keyhole (the game's time, persistent data). */
+    private static final String KEYHOLE_TIME = "omori_keyhole_time";
+    /** For 5 minutes after: the keyhole and the way back to WHITE SPACE locked. */
+    private static final long KEYHOLE_LOCK = 5 * 60 * 20;
+
+    public static boolean keyholeLocked(ServerPlayer player) {
+        if (!player.getPersistentData().contains(KEYHOLE_TIME)) {
+            return false;
+        }
+        long since = player.serverLevel().getGameTime() - player.getPersistentData().getLong(KEYHOLE_TIME);
+        return since >= 0 && since < KEYHOLE_LOCK;
+    }
+
+    /** For tests: the keyhole open again. */
+    public static void unlockKeyhole(ServerPlayer player) {
+        player.getPersistentData().remove(KEYHOLE_TIME);
     }
 
     /** The toaster pops (SE_Toaster, everyone near sees its drawings) and keeps its TOAST. */

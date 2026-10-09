@@ -1652,23 +1652,33 @@ public final class OmoriTestMod {
         step(3, () -> screenshot("omoritest_neighbors_exit_door.png"));
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
         step(6, () -> check("WHITE SPACE's door: back, the keyhole, nothing", scene() != null && scene().choices().size() == 3));
-        step(1, () -> scene().choose(1));
-        step(6, () -> check("\"Look into the keyhole?\"", sceneLineIs("neighbors.omori.keyhole") && scene().choices().size() == 2));
+        serverCheck(1, "(the keyhole open)", player -> {
+            com.omori.omorimod.neighbors.NeighborsStory.unlockKeyhole(player);
+            return true;
+        });
         // At OMORI's speed: wait 20, the video (68 frames), black, 60, the door unlocks, 60, the room (~4.3 s).
         step(1, () -> {
             WhiteSpaceSceneScreen.speed = 1;
-            scene().choose(0);
+            scene().choose(1);
         });
-        step(15, () -> check("SOMETHING behind the door", scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture()));
+        step(15, () -> check("LOOK INTO THE KEYHOLE: straight to SOMETHING behind the door", scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture()));
         step(1, () -> screenshot("omoritest_neighbors_keyhole.png"));
         step(80, () -> check("...then the room again", mc.screen == null));
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
         step(6, () -> scene().choose(1));
-        step(6, () -> scene().choose(0));
-        step(20, () -> check("again: \"The door is locked.\"", sceneLineIs("neighbors.omori.locked")));
+        step(20, () -> check("again within 5 minutes: \"The door is locked.\"", sceneLineIs("neighbors.omori.locked")));
         step(1, () -> scene().confirm());
         step(5, () -> check("...and over", mc.screen == null));
+        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
+        step(6, () -> scene().choose(0));
+        step(20, () -> check("...back to WHITE SPACE too: locked", sceneLineIs("neighbors.omori.locked")));
+        step(1, () -> scene().confirm());
+        step(5, () -> { });
+        serverCheck(1, "(5 minutes later)", player -> {
+            com.omori.omorimod.neighbors.NeighborsStory.unlockKeyhole(player);
+            return !WhiteSpace.isIn(player.level());
+        });
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
         step(6, () -> scene().choose(0));
         step(4, () -> check("\"Do you want to go back to WHITE SPACE?\"", sceneLineIs("neighbors.omori.back_to_white_space")));
@@ -1954,6 +1964,39 @@ public final class OmoriTestMod {
         commands(1, forestTp(90, 16, 12, 4, 150, 15));
         step(60, () -> screenshot("omoritest_pb_beach_right.png"));
         commands(1, "gamemode survival");
+
+        section("keyhole");
+        // NEIGHBOR'S ROOM's door: LOOK INTO THE KEYHOLE goes straight to SOMETHING (every time it's open), then for 5
+        // minutes the keyhole and the way back to WHITE SPACE are locked.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        step(40, () -> { });
+        commands(1, "tp @s 1.0 1 11.0 0 0");
+        step(20, () -> { });
+        serverCheck(1, "(the keyhole open)", player -> {
+            com.omori.omorimod.neighbors.NeighborsStory.unlockKeyhole(player);
+            return true;
+        });
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
+        step(15, () -> check("the door: back, the keyhole, nothing", scene() != null && scene().choices().size() == 3));
+        step(1, () -> {
+            WhiteSpaceSceneScreen.speed = 1;
+            scene().choose(1);
+        });
+        step(25, () -> check("straight to SOMETHING behind the door", scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture()));
+        step(1, () -> screenshot("omoritest_keyhole_1.png"));
+        step(20, () -> screenshot("omoritest_keyhole_2.png"));
+        step(80, () -> check("...then the room again", mc.screen == null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
+        step(6, () -> scene().choose(0));
+        step(20, () -> check("within 5 minutes, back to WHITE SPACE: locked", sceneLineIs("neighbors.omori.locked")));
+        step(1, () -> scene().confirm());
+        serverCheck(5, "...still in NEIGHBOR'S ROOM", player -> com.omori.omorimod.neighbors.NeighborsRoom.isIn(player.level()));
+        serverCheck(1, "(the keyhole open again)", player -> {
+            com.omori.omorimod.neighbors.NeighborsStory.unlockKeyhole(player);
+            return true;
+        });
 
         section("mari");
         // MARI at the playground: the cinematic the first time an OMORI comes in from the stump, "Mari?" there after;
