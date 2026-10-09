@@ -205,6 +205,14 @@ public final class Headspace {
             if (!HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
                 continue;
             }
+            if (thing.sign()) {
+                // Its post, read where it stands (OMORI's event: a message).
+                int sx = Mth.floor(at.blockX(0) + (thing.left() + 15.5) / 16), sz = Mth.floor(at.blockZ(0) + thing.planeZ() / 16.0);
+                for (int y = 2 * map.level(tileX, tileY) + 1; y <= 2 * map.level(tileX, tileY) + 3; y++) {
+                    blocks.put(new BlockPos(sx, y, sz), HeadspaceBlocks.SIGN.get().defaultBlockState());
+                }
+                continue;
+            }
             if (thing.bars() || thing.swing() || thing.slide() || thing.fence() || thing.picket()) {
                 frame(blocks, map, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
                         at.blockZ(0) + thing.planeZ() / 16.0);
@@ -560,6 +568,11 @@ public final class Headspace {
     }
 
     /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, OMORI alone in it (event 51, CE 403). */
+    /** The signpost out of the playground read (map 95's "Basil Sign": signs.message_100). */
+    public static void readSign(ServerPlayer player) {
+        OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".sign"));
+    }
+
     public static void useMirror(ServerPlayer player) {
         int id = mapAt(player.getX(), player.getY(), player.getZ());
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());

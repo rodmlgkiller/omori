@@ -360,6 +360,14 @@ public class Hs {
             BufferedImage pic = sheet.getSubimage((int) e[2], (int) e[3], (int) e[4], (int) e[5]);
             BufferedImage copy = img(pic.getWidth(), pic.getHeight());
             copy.getGraphics().drawImage(pic, 0, 0, null);
+            if ((int) e[8] == 12) {
+                // Its arm pointing south (drawn slanting down over the post) off: the post goes on behind it.
+                for (int y = 25; y <= 39; y++) for (int x = 14; x < copy.getWidth(); x++) {
+                    // (Left of column 15 above row 32: the west arm's end, kept.)
+                    if (x == 14 && y < 32) continue;
+                    copy.setRGB(x, y, x <= 16 ? copy.getRGB(x, 44) : 0);
+                }
+            }
             int baseY = (int) e[7];
             Sprite es = new Sprite(copy, (int) e[6] - pic.getWidth() / 2, baseY - pic.getHeight(), baseY - 4, baseY);
             STYLE.put(copy, (int) e[8]);
@@ -742,6 +750,9 @@ public class Hs {
             {92, "../hs/DW_Playground_NPCs.png", 512, 384, 128, 96, 24 * 32 + 16 + 32, 16 * 32, 4},
             // Its slide (event 21 at 29, 23; the tileset's own picture of it, nobody on it).
             {92, "img_img_tilesets_DW_VastForest.png", 64, 192, 64, 96, 29 * 32 + 16, 24 * 32, 5},
+            // The signpost out of the playground (map 95's "Basil Sign", event 31 at 25, 8, <Sprite Offset: +0, +6>;
+            // [SF]Basil_Sign): its arm toward the camera is built in 3D (style 12).
+            {95, "../hs/basil_sign.png", 0, 0, 32, 60, 25 * 32 + 16, 9 * 32 + 2, 12},
     };
 
     /** See map(): maps whose forest stands on the ledges' higher ground. */

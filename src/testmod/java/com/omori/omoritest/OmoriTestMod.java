@@ -1912,6 +1912,20 @@ public final class OmoriTestMod {
         step(80, () -> screenshot("omoritest_vf_cave.png"));
         commands(1, forestTp(96, 10.5F, 72, 14, 180, 50));
         step(80, () -> screenshot("omoritest_vf_cave_above.png"));
+        // The signpost out of the playground: in 3D, and read.
+        commands(1, "gamemode survival", forestTpThing(12, 4, 0, 95));
+        step(80, () -> screenshot("omoritest_vf_signpost.png"));
+        serverCheck(1, "the signpost out of the playground is read", player -> {
+            BlockPos found = null;
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-6, -3, -6), player.blockPosition().offset(6, 4, 6))) {
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.SIGN.get())) { found = p.immutable(); break; }
+            }
+            LOGGER.info("[OMORITEST] signpost block at {}", found);
+            if (found != null) useAt(player, found);
+            return found != null;
+        });
+        step(40, () -> screenshot("omoritest_vf_signpost_read.png"));
+        commands(1, "gamemode spectator");
         commands(1, forestTp(103, 20.5F, 24, 3, 180, 10));
         step(80, () -> screenshot("omoritest_vf_sign.png"));
         commands(1, forestTp(99, 13.5F, 19, 3, 180, -15));

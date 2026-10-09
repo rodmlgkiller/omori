@@ -430,6 +430,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     Quads quads = new Quads();
                     if (thing.picket()) {
                         addPicket(quads, map, thing, pmask);
+                    } else if (thing.sign()) {
+                        addSign(quads, mask, map, thing);
                     } else if (thing.stand()) {
                         addStand(quads, mask, map, thing);
                     } else if (thing.stage()) {
@@ -707,6 +709,17 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             float px = ex * 0.5F, pz = ez * 0.5F;
             box(q, map, t, 0, 0, px - p / 2, 0, pz - p / 2, px + p / 2, high, pz + p / 2);
         }
+    }
+
+    /**
+     * The signpost out of the playground ([SF]Basil_Sign, 32 x 60): its picture (the post with its arms east and west),
+     * and its arm toward the south (BASIL'S HOUSE) as a board sticking out of the post.
+     */
+    private static void addSign(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float left = -t.w() / PX / 2;
+        addPicture(q, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, 0, 0);
+        float post = left + 15.5F / PX, y0 = (t.h() - 33) / PX, y1 = (t.h() - 26) / PX;
+        box(q, map, t, 6, 28, post - 0.05F, y0, THING_DEPTH / 2, post + 0.05F, y1, 0.95F);
     }
 
     /**

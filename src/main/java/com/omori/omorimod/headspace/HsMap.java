@@ -81,6 +81,11 @@ public final class HsMap {
             return style == 10;
         }
 
+        /** A signpost: its post and the arms across it in its picture, its arm toward the south built. */
+        public boolean sign() {
+            return style == 12;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;
