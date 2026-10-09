@@ -290,7 +290,7 @@ public class OmoriMenuScreen extends Screen {
     private void confirm() {
         switch (focus) {
             case TABS -> {
-                if (!tab.enabled) {
+                if (!enabled(tab) || tab == Tab.TAG) {
                     play(ModSounds.MENU_BUZZER);
                     return;
                 }
@@ -535,7 +535,10 @@ public class OmoriMenuScreen extends Screen {
 
         drawTabs(graphics);
         switch (tab) {
-            case TAG -> drawCharacter(graphics);
+            case TAG -> {
+                drawCharacter(graphics);
+                drawMari(graphics);
+            }
             case EQUIP -> drawEquip(graphics);
             case POCKET -> drawPocket(graphics);
             case SKILLS -> drawSkills(graphics);
@@ -551,7 +554,7 @@ public class OmoriMenuScreen extends Screen {
             Component label = text(Component.translatable(KEY + "tab." + each.name().toLowerCase()));
             int center = TAB_CENTER_X[each.ordinal()];
             int textW = width(label);
-            drawText(graphics, label, center - textW / 2F, 31, each.enabled ? WHITE : GREY);
+            drawText(graphics, label, center - textW / 2F, 31, enabled(each) ? WHITE : GREY);
             if (each == tab) {
                 hand(graphics, center - textW / 2F - HAND_W - 6, 32, focus == Focus.TABS);
             }
@@ -593,6 +596,51 @@ public class OmoriMenuScreen extends Screen {
         RenderSystem.enableBlend();
         graphics.blit(CLAM_ICON, 620 - CLAM_ICON_SIZE, 77, 0, 0, CLAM_ICON_SIZE, CLAM_ICON_SIZE, CLAM_ICON_SIZE, CLAM_ICON_SIZE);
         drawRight(graphics, text(Component.literal(String.valueOf(ClamsUtil.get(player)))), 620 - CLAM_ICON_SIZE - 4, 85, WHITE);
+    }
+
+    /** TAG has a party once "Mari?" follows (it shows the party; nothing to choose in it yet). */
+    private boolean enabled(Tab each) {
+        return each.enabled || each == Tab.TAG && mari() != null;
+    }
+
+    private static final ResourceLocation MARI_PORTRAIT = OmoriSprites.rl("textures/mari/portrait.png");
+
+    /** "Mari?" following this player, if she does (the party's other member). */
+    @javax.annotation.Nullable
+    private com.omori.omorimod.headspace.MariEntity mari() {
+        LocalPlayer player = player();
+        for (net.minecraft.world.entity.Entity e : player.clientLevel.entitiesForRendering()) {
+            if (e instanceof com.omori.omorimod.headspace.MariEntity m && player.getUUID().equals(m.owner())) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /** "Mari?" next to OMORI, as one of the party: her glitched portrait, her card (TOAST in her name plate). */
+    private void drawMari(GuiGraphics graphics) {
+        com.omori.omorimod.headspace.MariEntity mari = mari();
+        if (mari == null) {
+            return;
+        }
+        RenderSystem.enableBlend();
+        int frame = (int) (Util.getMillis() / (mari.isToast() ? 600 : 120) % 3);
+        graphics.blit(MARI_PORTRAIT, 183, 237 - PORTRAIT_SIZE, 0, frame * PORTRAIT_SIZE, PORTRAIT_SIZE, PORTRAIT_SIZE,
+                PORTRAIT_SIZE, PORTRAIT_SIZE * 3);
+        box(graphics, 166, 237, 155, 108);
+        graphics.fill(170, 241, 317, 262, 0xFF9A9A9A);
+        graphics.fill(171, 242, 316, 261, 0xFFE2E2E2);
+        drawText(graphics, text(Component.literal(mari.isToast() ? "MARI? (TOAST)" : "MARI?")), 178, 244, BLACK);
+        for (int x = 170; x < 317; x++) {
+            graphics.fill(x, 264, x + 1, 283, lerpColor(0xFF5B2FD6, 0xFFF59BF5, (x - 170) / 147F));
+        }
+        drawText(graphics, text(Component.literal("LVL. ??")), 178, 266, WHITE);
+        SpriteSink sink = SpriteSink.gui(graphics);
+        int health = Mth.ceil(mari.getHealth()), maxHealth = Mth.ceil(mari.getMaxHealth());
+        drawScaledBar(graphics, sink, OmoriSprites.Bar.HEART, 173, 288, mari.isToast() ? 0 : mari.getHealth() / mari.getMaxHealth(),
+                mari.isToast() ? 0 : health, maxHealth);
+        Juice juice = JuiceUtil.get(mari);
+        drawScaledBar(graphics, sink, OmoriSprites.Bar.JUICE, 173, 315, juice.ratio(), juice.current(), juice.max());
     }
 
     private void drawScaledBar(GuiGraphics graphics, SpriteSink sink, OmoriSprites.Bar bar, int x, int y,

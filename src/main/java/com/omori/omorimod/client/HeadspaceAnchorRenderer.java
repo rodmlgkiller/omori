@@ -181,6 +181,13 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             quadXY(consumer, pose, pose.last().pose(), -1, 6 / PX, 1, 2 + 6 / PX, 0, frame / 3F, 0, (frame + 1) / 3F, 1);
             pose.popPose();
         }
+        // MARI's picture at the picnic, while her cinematic shows it (MariCinematic).
+        Vec3 mari = id == Headspace.PLAYGROUND ? MariCinematic.picture() : null;
+        if (mari != null && inChunk(cx, cy, 14, 16)) {
+            Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            MariCinematic.drawPicture(buffers, pose, (float) (mari.x - pos.getX()), (float) (mari.y - at.y()), (float) (mari.z - pos.getZ()),
+                    (float) Math.atan2(camera.x - mari.x, camera.z - mari.z));
+        }
         // Smoke where the bridge (map 101) goes off its map, west, east and north: what isn't there isn't seen.
         if (id == BRIDGE) {
             for (int[] end : BRIDGE_ENDS) {

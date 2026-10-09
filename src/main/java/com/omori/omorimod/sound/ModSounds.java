@@ -110,6 +110,11 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_SELECT = register("menu.select");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_CANCEL = register("menu.cancel");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_BUZZER = register("menu.buzzer");
+    /** MARI's cinematic: OMORI's se_glitches1..3 (one at random), SE_static, SSFX_Distort, SE_tv_off. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_GLITCH = register("mari.glitch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_STATIC = register("mari.static");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_DISTORT = register("mari.distort");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_TV_OFF = register("mari.tv_off");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_EQUIP = register("menu.equip");
 
     private ModSounds() {

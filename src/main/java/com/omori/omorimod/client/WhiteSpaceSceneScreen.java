@@ -198,7 +198,32 @@ public class WhiteSpaceSceneScreen extends Screen {
             case KEYHOLE -> keyhole();
             case LOCKED -> locked();
             case MIRROR -> mirror();
+            case MARI_TALK -> mari(false);
+            case MARI_TALK_FOLLOWING -> mari(true);
+            case MARI_TOAST -> then(message(mariLine("toast")));
         }
+    }
+
+    // ---------------------------------------------------------------- "Mari?" (the playground's picnic)
+
+    private static final String MARI = "headspace." + OmoriMod.MOD_ID + ".mari.";
+    /** What she says (one of them, then what she asks). */
+    private static final int MARI_LINES = 6;
+
+    private static Component mariLine(String key) {
+        return Component.translatable(MARI + key);
+    }
+
+    /** One of her lines; then, following or not, whether she comes along (or stays). */
+    private void mari(boolean following) {
+        then(message(mariLine("line." + new java.util.Random().nextInt(MARI_LINES))));
+        List<Component> choices = List.of(Component.translatable(KEY + "yes"), Component.translatable(KEY + "no"));
+        then(message(mariLine(following ? "stay" : "follow"), choices, 1, choice -> {
+            if (choice == 0) {
+                now(send(following ? WhiteSpaceActionPayload.Action.MARI_STAY : WhiteSpaceActionPayload.Action.MARI_FOLLOW),
+                        message(mariLine(following ? "stays" : "follows")));
+            }
+        }));
     }
 
     // ---------------------------------------------------------------- the Vast Forest

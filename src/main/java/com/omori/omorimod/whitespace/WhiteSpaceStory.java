@@ -124,6 +124,11 @@ public final class WhiteSpaceStory {
 
     /** What came of a scene, or of the knife falling. */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+        if (action == WhiteSpaceActionPayload.Action.MARI_APPEARS || action == WhiteSpaceActionPayload.Action.MARI_FOLLOW
+                || action == WhiteSpaceActionPayload.Action.MARI_STAY) {
+            com.omori.omorimod.headspace.MariStory.act(player, action);
+            return;
+        }
         if (action == WhiteSpaceActionPayload.Action.TOAST || action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE
                 || action == WhiteSpaceActionPayload.Action.KEYHOLE) {
             NeighborsStory.act(player, action);

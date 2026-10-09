@@ -34,7 +34,13 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** NEIGHBOR'S ROOM: YES, back to WHITE SPACE. */
         BACK_TO_WHITE_SPACE,
         /** NEIGHBOR'S ROOM: YES, look into the keyhole. */
-        KEYHOLE
+        KEYHOLE,
+        /** The Vast Forest: MARI's cinematic is over, "Mari?" stands at the picnic. */
+        MARI_APPEARS,
+        /** "Mari?": follow OMORI. */
+        MARI_FOLLOW,
+        /** "Mari?": stay here. */
+        MARI_STAY
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

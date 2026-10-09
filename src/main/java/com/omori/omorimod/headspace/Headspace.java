@@ -605,6 +605,7 @@ public final class Headspace {
         seats(player);
         HsMap map = map(id);
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
+        MariStory.tick(player, id, x, y);
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;
         // Only walking on the ground (not flying over, not spectating).
@@ -746,7 +747,9 @@ public final class Headspace {
             }
             com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.HEAL_HEART);
             com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.HEAL_JUICE);
-            OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".picnic.eaten"));
+            // ("Mari?" TOAST: back on her feet too.)
+            boolean revived = MariStory.revive(player);
+            OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + (revived ? ".picnic.revived" : ".picnic.eaten")));
         }
     }
 

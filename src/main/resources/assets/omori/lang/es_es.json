@@ -556,4 +556,19 @@
   "command.omori.whitespace.reset": "La historia de WHITE SPACE de %s jugador(es) vuelve a empezar.",
   "command.omori.whitespace.enter": "%s jugador(es) enviado(s) a WHITE SPACE.",
   "command.omori.whitespace.leave": "%s jugador(es) salieron de WHITE SPACE."
+,
+  "entity.omori.mari": "¿Mari?",
+  "headspace.omori.picnic.revived": "¡Te sientes como nuevo! ...¿Mari? vuelve a estar en pie.",
+  "headspace.omori.mari.line.0": "¡OMORI! Ahí estás. He traído comida para todos... todos... to-",
+  "headspace.omori.mari.line.1": "¿Te perdiste por el camino? No pasa nada. Siempre te esperaré aquí.",
+  "headspace.omori.mari.line.2": "BASIL, AUBREY, KEL, HERO... estaban aquí hace un momento. ¿Por qué no veo sus caras?",
+  "headspace.omori.mari.line.3": "¿Has estado comiendo bien? Pareces... pareces... no te veo muy bien.",
+  "headspace.omori.mari.line.4": "Lo siento. Lo siento. Lo... ¿qué estaba diciendo?",
+  "headspace.omori.mari.line.5": "Este sitio se siente distinto. Como si jugara otra persona.",
+  "headspace.omori.mari.follow": "¿Puedo ir contigo?",
+  "headspace.omori.mari.follows": "¿Mari? se ha unido al grupo.",
+  "headspace.omori.mari.stay": "¿Te espero aquí?",
+  "headspace.omori.mari.stays": "¿Mari? esperará aquí.",
+  "headspace.omori.mari.toast": "¿Mari? está TOAST. Un picnic podría traerla de vuelta...",
+  "headspace.omori.mari.stares": "¿Mari? mira a través de ti."
 }

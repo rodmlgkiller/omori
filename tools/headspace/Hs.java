@@ -806,8 +806,7 @@ public class Hs {
     }
 
     /** Things that keep facing the way OMORI draws them (they don't turn to the camera): benches, baskets. */
-    static final Set<String> FIXED = Set.of("DW_VastForest.json@11,15", "DW_VastForest.json@19,10", "DW_VastForest.json@0,6", "DW_Junkyard.json@13,21", "DW_Otherworld.json@13,21", "DW_OTHERWORLD.json@13,21", "DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0", "general_use.json@4,0",
-            "general_use.json@10,0", "general_use.json@10,1");
+    static final Set<String> FIXED = Set.of("DW_VastForest.json@11,15", "DW_VastForest.json@19,10", "DW_VastForest.json@0,6", "DW_Junkyard.json@13,21", "DW_Otherworld.json@13,21", "DW_OTHERWORLD.json@13,21", "DW_VastForest.json@0,4", "general_use.json@6,0", "general_use.json@8,0");
 
     /** Characters' sprites of OMORI's events kept as things: map, sheet, x, y, w, h (in it), centre x, base y (map). */
     /** BASIL's plants: the events drawn as plants in his plots (map 95). */

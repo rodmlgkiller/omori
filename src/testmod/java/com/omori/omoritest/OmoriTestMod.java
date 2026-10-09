@@ -1972,6 +1972,74 @@ public final class OmoriTestMod {
         step(60, () -> screenshot("omoritest_pb_beach_right.png"));
         commands(1, "gamemode survival");
 
+        section("mari");
+        // MARI at the playground: the cinematic the first time an OMORI comes in from the stump, "Mari?" there after;
+        // she follows (the party: the menu's TAG), is TOAST when beaten, a picnic brings her back.
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, "kill @e[type=omori:mari]");
+        serverCheck(1, "MARI can appear", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+        commands(1, "gamemode survival", forestTp(92, 21.5F, 9, 1, 0, 0));
+        step(30, () -> screenshot("omoritest_mari_0_walk.png"));
+        step(30, () -> screenshot("omoritest_mari_1_turn.png"));
+        step(40, () -> screenshot("omoritest_mari_2_picture.png"));
+        step(25, () -> screenshot("omoritest_mari_3_joined.png"));
+        step(20, () -> screenshot("omoritest_mari_4_glitch.png"));
+        step(30, () -> screenshot("omoritest_mari_5_glitch.png"));
+        step(30, () -> screenshot("omoritest_mari_6_glitch.png"));
+        step(45, () -> screenshot("omoritest_mari_7_appeared.png"));
+        step(40, () -> screenshot("omoritest_mari_8_after.png"));
+        serverCheck(1, "\"Mari?\" stands at the picnic", player -> {
+            var all = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true);
+            LOGGER.info("[OMORITEST] maris {} player at {}", all.stream().map(e -> e.position().toString()).toList(), player.position());
+            return all.size() == 1;
+        });
+        serverCheck(1, "talked to: she follows", player -> {
+            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
+            mari.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            com.omori.omorimod.headspace.MariStory.act(player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action.MARI_FOLLOW);
+            return player.getUUID().equals(mari.owner());
+        });
+        step(5, () -> mc.setScreen(null));
+        commands(1, forestTp(92, 30, 30, 1, 180, 10));
+        step(80, () -> { });
+        serverCheck(1, "...and catches up", player -> {
+            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
+            LOGGER.info("[OMORITEST] mari {} from the player", mari.distanceTo(player));
+            return mari.distanceTo(player) < 8;
+        });
+        commands(1, forestTp(92, 30, 30, 1, 0, 15));
+        step(10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(30, () -> screenshot("omoritest_mari_9_following.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(1, OmoriMenuScreen::open);
+        step(5, () -> press(GLFW.GLFW_KEY_LEFT));
+        step(10, () -> screenshot("omoritest_mari_menu.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "beaten: TOAST", player -> {
+            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
+            mari.hurt(player.damageSources().generic(), 1000);
+            return mari.isToast() && mari.isAlive();
+        });
+        step(20, () -> screenshot("omoritest_mari_toast.png"));
+        commands(1, forestTp(92, 13.5F, 19, 1, 180, 25));
+        serverCheck(5, "a picnic brings her back", player -> {
+            BlockPos food = null;
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 2, 8))) {
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.PICNIC.get())) { food = p.immutable(); break; }
+            }
+            if (food != null) useAt(player, food);
+            return food != null;
+        });
+        step(130, () -> screenshot("omoritest_mari_revived.png"));
+        serverCheck(1, "...on her feet, whole", player -> {
+            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
+            return !mari.isToast() && mari.getHealth() == mari.getMaxHealth();
+        });
+
         section("vast_forest");
         // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");

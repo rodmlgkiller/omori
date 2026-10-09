@@ -87,5 +87,9 @@
   "menu.select": {"sounds": ["omori:menu/select"]},
   "menu.cancel": {"sounds": ["omori:menu/cancel"]},
   "menu.buzzer": {"sounds": ["omori:menu/buzzer"]},
-  "menu.equip": {"sounds": ["omori:menu/equip"]}
+  "menu.equip": {"sounds": ["omori:menu/equip"]},
+  "mari.glitch": {"sounds": ["omori:mari/se_glitches1", "omori:mari/se_glitches2", "omori:mari/se_glitches3"]},
+  "mari.static": {"sounds": ["omori:mari/se_static"]},
+  "mari.distort": {"sounds": ["omori:mari/ssfx_distort"]},
+  "mari.tv_off": {"sounds": ["omori:mari/se_tv_off"]}
 }

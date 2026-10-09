@@ -92,6 +92,11 @@ public final class HeadspaceClient {
         if (!inForest() || mc.player == null) {
             return;
         }
+        if (MariCinematic.silent()) {
+            // MARI's picture breaking up: no music.
+            event.setMusic(null);
+            return;
+        }
         if (fearKind != null && fear > 0.05F) {
             event.setMusic(switch (fearKind) {
                 case DROWNING -> DROWNING;

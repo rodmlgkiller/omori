@@ -12,7 +12,9 @@ public enum Scene {
      */
     TOASTER, EXIT_DOOR, KEYHOLE, LOCKED,
     /** The Vast Forest: FOREST PLAYGROUND's mirror (map 92, event 51 and CE 403). */
-    MIRROR;
+    MIRROR,
+    /** "Mari?": a few words, then follow or not; following, stay or not; TOAST. */
+    MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST;
 
     /** The scene a thing plays when used, if any. */
     @Nullable
