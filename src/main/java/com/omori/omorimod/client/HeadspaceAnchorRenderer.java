@@ -167,6 +167,39 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (id == Headspace.PLAYGROUND && inChunk(cx, cy, Headspace.MIRROR_X, Headspace.MIRROR_Y)) {
             drawMirror(modelView, pos, id, x0 + 2 * Headspace.MIRROR_X + 1, z0 + 2 * Headspace.MIRROR_Y + 1);
         }
+        // The picnics' sparkles (DW_IMPORTANTOBJ 7: three drawings, stepping 0 1 2 1), turned to the camera.
+        for (int[] p : Headspace.PICNICS) {
+            if (p[0] != id || !inChunk(cx, cy, p[3], p[4])) continue;
+            int frame = new int[]{0, 1, 2, 1}[(int) (net.minecraft.Util.getMillis() / 180 % 4)];
+            float sx = x0 + 2 * p[3] + 1, sz = z0 + 2 * p[4] + 1, sy = 1 + 2 * map.level(p[3], p[4]);
+            Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            pose.pushPose();
+            pose.translate(sx, sy, sz);
+            pose.mulPose(com.mojang.math.Axis.YP.rotation((float) Math.atan2(camera.x - (pos.getX() + sx), camera.z - (pos.getZ() + sz))));
+            VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(SPARKLE));
+            // Its 32 x 32 drawing over the tile, 6 px up (RPG Maker's characters).
+            quadXY(consumer, pose, pose.last().pose(), -1, 6 / PX, 1, 2 + 6 / PX, 0, frame / 3F, 0, (frame + 1) / 3F, 1);
+            pose.popPose();
+        }
+        // Smoke where the bridge (map 101) goes off its map, west, east and north: what isn't there isn't seen.
+        if (id == BRIDGE) {
+            for (int[] end : BRIDGE_ENDS) {
+                if (!inChunk(cx, cy, end[0], end[1])) continue;
+                VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(SMOKE));
+                Matrix4f m = pose.last().pose();
+                for (int layer = 0; layer < 3; layer++) {
+                    // Three curtains, a little further in each, the picture shifted for depth.
+                    float in = 1.5F * layer, shift = layer * 0.37F, half = 24, y0 = -4, y1 = 14, v1 = 1;
+                    if (end[2] == 0) {
+                        float x = x0 + 2 * end[0] + (end[3] < 0 ? in : 2 - in), zc = z0 + 2 * end[1] + 1;
+                        quadZY(consumer, pose, m, zc - half, y0, zc + half, y1, x, shift, 0, shift + 2 * half / 16, v1);
+                    } else {
+                        float z = z0 + 2 * end[1] + in, xc = x0 + 2 * end[0] + 1;
+                        quadXY(consumer, pose, m, xc - half, y0, xc + half, y1, z, shift, 0, shift + 2 * half / 16, v1);
+                    }
+                }
+            }
+        }
         if (id == WEB_MAP && inChunk(cx, cy, WEB_X, WEB_Y)) {
             // $objects_Web: 96 x 64 drawings (whole, then cut: its third and fourth); <SPRITE OFFSET Y: +8>.
             float x = x0 + 2 * WEB_X + 1 - 3, z = z0 + 2 * WEB_Y + 1 + 0.5F;
@@ -186,6 +219,21 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             }
         }
         pose.popPose();
+    }
+
+    /** The bridge over the water (map 101): its ends off the map (tile x, y; 0 across x / 1 across z; side -1 or 1). */
+    private static final int BRIDGE = 101;
+    private static final int[][] BRIDGE_ENDS = {{0, 11, 0, -1}, {149, 11, 0, 1}, {73, 0, 1, -1}};
+    private static final ResourceLocation SMOKE = OmoriSprites.rl("textures/headspace/smoke.png");
+    private static final ResourceLocation SPARKLE = OmoriSprites.rl("textures/headspace/sparkle.png");
+
+    /** An upright picture facing east (and west) at x, from (z0, y0) to (z1, y1). */
+    private static void quadZY(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float z0, float y0, float z1, float y1, float x,
+                               float u0, float v0, float u1, float v1) {
+        vertex(consumer, pose, matrix, x, y1, z0, u0, v0);
+        vertex(consumer, pose, matrix, x, y0, z0, u0, v1);
+        vertex(consumer, pose, matrix, x, y0, z1, u1, v1);
+        vertex(consumer, pose, matrix, x, y1, z1, u1, v0);
     }
 
     private static final ResourceLocation SLASH = OmoriSprites.rl("textures/effect/slash.png");
@@ -372,8 +420,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         ground.upright(x, z + 2, x + 2, z + 2, bottom, top, u0, v0, u1, v1);
                     }
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
-                } else if (level > 0 && grass) {
-                    // Raised ground's top: grass only.
+                } else if (level > 0 && grass && kind != 'k') {
+                    // Raised ground's top: grass only (rocks keep their own picture).
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
@@ -407,9 +455,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
                 // Wherever the ground drops (and no face shows it), a cliff's side down to it: no gaps.
                 if (level > 0) {
-                    // The playground's cliff face, all round.
-                    Quads side = cliff;
-                    float wu0 = 0, wu1 = 1, wv0 = 0, wv1 = 1;
+                    // The playground's cliff face, all round (rocks: their own picture down their sides).
+                    boolean rock = kind == 'k';
+                    Quads side = rock ? ground : cliff;
+                    float wu0 = rock ? u0 : 0, wu1 = rock ? u1 : 1, wv0 = rock ? v0 : 0, wv1 = rock ? v1 : 1;
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];

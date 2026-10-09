@@ -16,22 +16,30 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * The Vast Forest's invisible blocks (the maps' art is drawn by HeadspaceAnchor's renderer): its floor, the forest
- * and things nobody walks through, the mirror (looked at and used) and the signpost (read).
+ * and things nobody walks through, and the ones used: the mirror (looked at), the signpost (read), a picnic's food
+ * (eaten), a bench (sat on).
  */
 public class HsBlock extends Block {
 
-    private final boolean mirror, sign;
-    /** A signpost's post: looked at and read, walked round. */
-    private static final VoxelShape POST = Block.box(6, 0, 6, 10, 16, 10);
-
-    public HsBlock(Properties properties, boolean mirror) {
-        this(properties, mirror, false);
+    public enum Kind {
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH
     }
 
-    public HsBlock(Properties properties, boolean mirror, boolean sign) {
+    private final Kind kind;
+    /** A signpost's post: looked at and read, walked round. */
+    private static final VoxelShape POST = Block.box(6, 0, 6, 10, 16, 10);
+    /** A picnic's food on its blanket: pointed at, walked over. */
+    private static final VoxelShape FOOD = Block.box(0, 0, 0, 16, 4, 16);
+    /** A bench's seat (0.55 blocks up). */
+    private static final VoxelShape SEAT = Block.box(0, 0, 0, 16, 9, 16);
+
+    public HsBlock(Properties properties, boolean mirror) {
+        this(properties, mirror ? Kind.MIRROR : Kind.PLAIN);
+    }
+
+    public HsBlock(Properties properties, Kind kind) {
         super(properties);
-        this.mirror = mirror;
-        this.sign = sign;
+        this.kind = kind;
     }
 
     @Override
@@ -41,12 +49,23 @@ public class HsBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return mirror ? Shapes.block() : sign ? POST : Shapes.empty();
+        return switch (kind) {
+            case PLAIN -> Shapes.empty();
+            case MIRROR -> Shapes.block();
+            case SIGN -> POST;
+            case PICNIC -> FOOD;
+            case BENCH -> SEAT;
+        };
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return sign ? POST : Shapes.block();
+        return switch (kind) {
+            case SIGN -> POST;
+            case PICNIC -> Shapes.empty();
+            case BENCH -> SEAT;
+            default -> Shapes.block();
+        };
     }
 
     @Override
@@ -61,14 +80,17 @@ public class HsBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!mirror && !sign) {
+        if (kind == Kind.PLAIN) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            if (sign) {
-                Headspace.readSign(serverPlayer);
-            } else {
-                Headspace.useMirror(serverPlayer);
+            switch (kind) {
+                case MIRROR -> Headspace.useMirror(serverPlayer);
+                case SIGN -> Headspace.readSign(serverPlayer);
+                case PICNIC -> Headspace.eatPicnic(serverPlayer);
+                case BENCH -> Headspace.sit(serverPlayer, pos);
+                default -> {
+                }
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide());

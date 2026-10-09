@@ -119,8 +119,12 @@ public final class Headspace {
             double[] p = standsAt(id, t);
             search:
             for (int n : HsWorld.neighbours(id)) {
-                for (HsMap.Thing o : map(n).things) {
-                    if (o.style() != 0) {
+                HsMap other = map(n);
+                for (HsMap.Thing o : other.things) {
+                    int otx = Mth.clamp(Math.floorDiv(o.left() + o.w() / 2, 32), 0, other.width - 1);
+                    int oty = Mth.clamp(Math.floorDiv(o.planeZ(), 32), 0, other.height - 1);
+                    // (Only for one that is drawn there: on its own map's tile.)
+                    if (o.style() != 0 || !HsWorld.owns(n, otx, oty)) {
                         continue;
                     }
                     double[] q = standsAt(n, o);
@@ -248,6 +252,15 @@ public final class Headspace {
             HsMap.Thing thing = map.things.get(index);
             int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, 32), 0, map.width - 1);
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), 32), 0, map.height - 1);
+            if (thing.bench() && HsWorld.owns(id, tileX, tileY)) {
+                // Its seat, sat on (its picture's lower half lies flat 0.55 up, north of where it stands).
+                double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, w = thing.w() / 16.0;
+                double depth = (thing.h() - thing.h() / 2 - 3) / 16.0, cz = at.blockZ(0) + thing.planeZ() / 16.0 - depth / 2;
+                for (int x = Mth.floor(cx - w / 2 + 0.25); x <= Mth.floor(cx + w / 2 - 0.25); x++) {
+                    blocks.put(new BlockPos(x, 2 * map.level(tileX, tileY) + 1, Mth.floor(cz)), HeadspaceBlocks.BENCH.get().defaultBlockState());
+                }
+                continue;
+            }
             if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
                 continue;
             }
@@ -310,6 +323,20 @@ public final class Headspace {
                     int sides = mask & ((dz == 0 ? 1 : 4) | (dx == 0 ? 8 : 2));
                     if (sides != 0) {
                         blocks.put(new BlockPos(at.blockX(tx) + dx, 1 + 2 * map.level(tx, ty), at.blockZ(ty) + dz), HeadspaceBlocks.EDGE.get().withSides(sides));
+                    }
+                }
+            }
+        }
+        for (int[] p : PICNICS) {
+            if (p[0] != id) continue;
+            // The picnic's food, eaten: its blanket from the picnic's event to its sparkles' (OMORI's "Picnic Save").
+            for (int ty = Math.min(p[2], p[4]); ty <= Math.max(p[2], p[4]); ty++) {
+                for (int tx = Math.min(p[1], p[3]); tx <= Math.max(p[1], p[3]); tx++) {
+                    for (int dx = 0; dx < 2; dx++) {
+                        for (int dz = 0; dz < 2; dz++) {
+                            BlockPos at2 = new BlockPos(at.blockX(tx) + dx, 2 * map.level(tx, ty) + 1, at.blockZ(ty) + dz);
+                            if (!blocks.containsKey(at2)) blocks.put(at2, HeadspaceBlocks.PICNIC.get().defaultBlockState());
+                        }
                     }
                 }
             }
@@ -574,6 +601,8 @@ public final class Headspace {
             ensure(player.serverLevel(), next);
         }
         web(player, id);
+        eating(player);
+        seats(player);
         HsMap map = map(id);
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
         int facing = facing(player.getYRot());
@@ -645,7 +674,7 @@ public final class Headspace {
     }
 
     /**
-     * An OMORI who isn't afraid of spiders any more, coming up to the web, cuts it (OMORI's knife slash, its broken
+     * An OMORI who isn't afraid of spiders any more, coming up to the web from either side, cuts it (OMORI's knife slash, its broken
      * drawings: the client's, seeing its blocks go): gone for 20 s. Then back, once nobody stands in it.
      */
     private static void web(ServerPlayer player, int id) {
@@ -668,7 +697,8 @@ public final class Headspace {
         }
         BlockPos first = web.get(0);
         double dx = player.getX() - (first.getX() + 3), dz = player.getZ() - (first.getZ() + 0.5);
-        if (Math.abs(dx) > 3.5 || dz < 0 || dz > 2.5) {
+        // (From either side of it.)
+        if (Math.abs(dx) > 3.5 || Math.abs(dz) > 2.5) {
             return;
         }
         for (BlockPos p : web) {
@@ -677,6 +707,84 @@ public final class Headspace {
         webBack = now + WEB_GONE;
         level.playSound(null, first.getX() + 3, first.getY() + 1.5, first.getZ() + 0.5,
                 com.omori.omorimod.sound.ModSounds.KNIFE_HIT.get(), net.minecraft.sounds.SoundSource.PLAYERS, 1, 1);
+    }
+
+    /**
+     * The picnics (OMORI's "Picnic Save" / "Picnic Basket" events, and their sparkles' "EV" events, DW_IMPORTANTOBJ 7):
+     * map, the picnic's tile, its sparkles' tile.
+     */
+    public static final int[][] PICNICS = {{92, 12, 15, 14, 17}, {96, 12, 25, 12, 25}, {100, 13, 10, 15, 12}, {158, 17, 13, 19, 15}};
+    /** Who is eating a picnic, since when (game time). */
+    private static final Map<java.util.UUID, Long> EATING = new HashMap<>();
+
+    /**
+     * A picnic's food eaten (XX_SYSTEM.message_2, then SE_MUNCH three times 20 frames apart, the heals' sounds and
+     * message_3 a little later): back to full HEART and JUICE.
+     */
+    public static void eatPicnic(ServerPlayer player) {
+        if (EATING.containsKey(player.getUUID())) {
+            return;
+        }
+        EATING.put(player.getUUID(), player.level().getGameTime());
+        OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".picnic"));
+    }
+
+    private static void eating(ServerPlayer player) {
+        Long start = EATING.get(player.getUUID());
+        if (start == null) {
+            return;
+        }
+        long t = player.level().getGameTime() - start;
+        if (t == 20 || t == 40 || t == 60) {
+            com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.ITEM_MUNCH);
+        } else if (t >= 110) {
+            EATING.remove(player.getUUID());
+            player.setHealth(player.getMaxHealth());
+            if (com.omori.omorimod.juice.JuiceUtil.isOmori(player)) {
+                com.omori.omorimod.juice.Juice juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+                com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+            }
+            com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.HEAL_HEART);
+            com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.HEAL_JUICE);
+            OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".picnic.eaten"));
+        }
+    }
+
+    /** Who sits on a bench, on what (an empty item display there). */
+    private static final Map<java.util.UUID, net.minecraft.world.entity.Entity> SEATS = new HashMap<>();
+    private static final String SEAT_TAG = "omori_seat";
+
+    /** Sat down on a bench (the block of its seat), facing south as it does; up again by sneaking. */
+    public static void sit(ServerPlayer player, BlockPos seat) {
+        if (player.isPassenger() || player.isSpectator()) {
+            return;
+        }
+        net.minecraft.world.entity.Display.ItemDisplay chair = new net.minecraft.world.entity.Display.ItemDisplay(
+                net.minecraft.world.entity.EntityType.ITEM_DISPLAY, player.level());
+        chair.moveTo(seat.getX() + 0.5, seat.getY() + SEAT_Y, seat.getZ() + 0.5, 0, 0);
+        chair.addTag(SEAT_TAG);
+        player.level().addFreshEntity(chair);
+        player.startRiding(chair, true);
+        SEATS.put(player.getUUID(), chair);
+    }
+
+    /** Where the chair is, over the seat block's bottom: a rider sits 0.6 under it, just into the seat (0.56 up). */
+    private static final double SEAT_Y = 0.86;
+
+    /** A chair nobody sits on goes (got up, or left behind by a restart). */
+    private static void seats(ServerPlayer player) {
+        net.minecraft.world.entity.Entity chair = SEATS.get(player.getUUID());
+        if (chair != null && player.getVehicle() != chair) {
+            chair.discard();
+            SEATS.remove(player.getUUID());
+        }
+        if (player.tickCount % 40 == 0) {
+            for (net.minecraft.world.entity.Display.ItemDisplay left : player.level().getEntitiesOfClass(
+                    net.minecraft.world.entity.Display.ItemDisplay.class, player.getBoundingBox().inflate(8),
+                    e -> e.getTags().contains(SEAT_TAG) && e.getPassengers().isEmpty())) {
+                left.discard();
+            }
+        }
     }
 
     /** The signpost out of the playground read (map 95's "Basil Sign": signs.message_100). */

@@ -114,6 +114,23 @@ public class Hs {
         int groundColor = commonColor(base);
         groundFringes(stamps, instances, base, claimed, pw);
         cleanOutlines(stamps, instances, full, base, claimed, pw, ph);
+        // Tiles drawn with a stamped thing that aren't the stamp's own (a lamp's foot in the water, general_use 10, 7):
+        // off the picture with it (the water under them shows).
+        for (Layer l : layers) {
+            if (!l.json.has("data")) continue;
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                Tiled.Ts ts = gid == 0 ? null : Tiled.find(tss, gid);
+                if (ts == null || ts.img() == null) continue;
+                int local = (int) (gid - ts.first()), lx = local % ts.cols(), ly = local / ts.cols();
+                if (!WITH_STAMPS.contains(ts.name() + "@" + lx + "," + ly)) continue;
+                for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+                    int c = ts.img().getRGB(lx * T + x, ly * T + y), mx = i % w * T + x, my = i / w * T + y;
+                    if ((c >>> 24) >= 128 && full.getRGB(mx, my) == c) claimed[my * pw + mx] = true;
+                }
+            }
+        }
         // Picket fences drawn tile by tile (DW_VastForest's pieces): a fence piece (style 8) on each, off the ground.
         // Its picture is two pixels: the fence's colour and its outline's.
         List<Sprite> pickets = new ArrayList<>();
@@ -345,7 +362,7 @@ public class Hs {
             sprites.add(new Sprite(s, sx0, sy0, tall[3] * T + 2, sy1 + 1));
         }
         // Where things were taken off the picture: the ground round them, carried in.
-        groundUnder(groundOnly, layers, tss, w, h, claimed, full);
+        groundUnder(groundOnly, layers, tss, w, h, claimed, full, cells);
         for (int p = 0; p < pw * ph; p++) {
             if (!claimed[p]) continue;
             int c = groundOnly.getRGB(p % pw, p / pw);
@@ -634,6 +651,22 @@ public class Hs {
                 if (cells[i] == '.' || cells[i] == ',') kinds[i] = 'c';
             }
         }
+        // NORTH COAST's rock walls in the water (DW_NorthLake's boulders, 0..3 x 7..9, drawn tile by tile): rocks
+        // standing up, a level high, their own picture on top and round them ('k').
+        for (Layer l : layers) {
+            if (!l.json.has("data")) continue;
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                Tiled.Ts ts = gid == 0 ? null : Tiled.find(tss, gid);
+                if (ts == null || !ts.name().equals("DW_NorthLake.json")) continue;
+                int local = (int) (gid - ts.first()), lx = local % ts.cols(), ly = local / ts.cols();
+                if (lx > 3 || ly < 7 || ly > 9 || cells[i] == '.' || cells[i] == ',' || cells[i] == 'o') continue;
+                levels[i] = 1;
+                kinds[i] = 'k';
+                cells[i] = '#';
+            }
+        }
         // A ledge's one-tile notch (lower, with the same raised ground on three sides, not walkable): filled.
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < w * h; i++) {
@@ -706,6 +739,7 @@ public class Hs {
             Stamp s = stamps.get(in[0]);
             // Nothing stands in a cave (under its roof; the trees drawn there are on the mound).
             if (inCave(kinds, w, h, in[1] + s.img.getWidth() / 2, in[2] + s.img.getHeight() - 6)) continue;
+            if (dropped(id, in[1] + s.img.getWidth() / 2, in[2] + s.img.getHeight() - 6)) continue;
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
@@ -715,6 +749,7 @@ public class Hs {
         for (int i = 0; i < sprites.size(); i++) {
             Sprite s = sprites.get(i);
             if (inCave(kinds, w, h, s.left + s.img.getWidth() / 2, s.planeZ)) continue;
+            if (dropped(id, s.left + s.img.getWidth() / 2, s.planeZ)) continue;
             int[] p = uv.get(stamps.size() + i);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
@@ -743,6 +778,8 @@ public class Hs {
             boolean auto = data.has("autoplayBgm") && data.get("autoplayBgm").getAsBoolean();
             String bgm = data.has("bgm") ? data.getAsJsonObject("bgm").get("name").getAsString() : "";
             out.addProperty("bgm", auto ? bgm : bgm.isEmpty() ? "-" : bgm);
+            // OMORI alone, nobody else there (the playground after the fear of drowning: its INITIALIZE event plays it).
+            if (BGM.containsKey(id)) out.addProperty("bgm", BGM.get(id));
         }
         Files.writeString(res.resolve("assets/omori/headspace/" + id + ".json"), new GsonBuilder().create().toJson(out));
 
@@ -794,8 +831,18 @@ public class Hs {
     /** Event things' styles (see HsMap.Thing), by their picture. */
     static final Map<BufferedImage, Integer> STYLE = new IdentityHashMap<>();
 
+    /** Things not stood up (map, tiles x0, y0, x1, y1 of their foot): the tree and the bush right at the
+     *  playground's way in from the stump. */
+    /** Music other than the map's own: the playground's as OMORI hears it alone ("Temporarily Remove NPCs"). */
+    /** Tiles drawn with a stamped thing, not part of its stamp: a lamp's foot in the water. */
+    static final Set<String> WITH_STAMPS = Set.of("general_use.json@10,7");
+
+    static final Map<Integer, String> BGM = Map.of(92, "vf_stump");
+
+    static final int[][] NO_THINGS = {{92, 19, 10, 20, 11}};
+
     /** Pictures of the map to rub out (tiles x0, y0, x1, y1): the playground's hole by its entrance. */
-    static final int[][] ERASE = {{92, 21, 6, 22, 7}};
+    static final int[][] ERASE = {{92, 21, 6, 22, 7}, {90, 2, 13, 2, 13}};
 
     /** A tree (or other standing thing) of a tileset: its tiles' picture, trimmed to what shows. */
     record Stamp(String name, BufferedImage img, int[] rgb, int[] opaque, int[] soft, int trimX, int trimY) {}
@@ -1142,6 +1189,14 @@ public class Hs {
         return Math.max(4, Math.min(24, best / 2));
     }
 
+    static boolean dropped(int id, int px, int pz) {
+        for (int[] d : NO_THINGS) {
+            int x = Math.floorDiv(px, T), y = Math.floorDiv(pz, T);
+            if (d[0] == id && x >= d[1] && x <= d[3] && y >= d[2] && y <= d[4]) return true;
+        }
+        return false;
+    }
+
     static boolean inCave(char[] kinds, int w, int h, int px, int pz) {
         int x = Math.max(0, Math.min(w - 1, Math.floorDiv(px, T))), y = Math.max(0, Math.min(h - 1, Math.floorDiv(pz, T)));
         return kinds[y * w + x] == 'c';
@@ -1389,7 +1444,7 @@ public class Hs {
      * Under what was taken off the picture: the ground layers' other tiles (ledges, paths, grass edges...), but not
      * those mostly taken themselves (trees drawn as tiles, fences, stages).
      */
-    static void groundUnder(BufferedImage out, List<Layer> layers, List<Tiled.Ts> tss, int w, int h, boolean[] claimed, BufferedImage full) {
+    static void groundUnder(BufferedImage out, List<Layer> layers, List<Tiled.Ts> tss, int w, int h, boolean[] claimed, BufferedImage full, char[] cells) {
         int pw = w * T;
         boolean first = true;
         Graphics2D g = out.createGraphics();
@@ -1403,6 +1458,8 @@ public class Hs {
                 Tiled.Ts ts = Tiled.find(tss, gid);
                 if (ts == null || ts.img() == null || ts.name().startsWith("Tile_")) continue;
                 int local = (int) (gid - ts.first()), sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
+                // (Not a stamped thing's own tiles: a lamp's foot drawn with the water round it.)
+                if (inStamp(ts.name(), local % ts.cols(), local / ts.cols()) || WITH_STAMPS.contains(ts.name() + "@" + local % ts.cols() + "," + local / ts.cols())) continue;
                 int x0 = (i % w) * T, y0 = (i / w) * T, opaque = 0, taken = 0;
                 for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
                     int c = ts.img().getRGB(sx + x, sy + y);

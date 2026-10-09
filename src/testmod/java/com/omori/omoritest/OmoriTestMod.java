@@ -1908,6 +1908,70 @@ public final class OmoriTestMod {
                 player.level().getBlockState(Headspace.webBlocks(true).get(0)).is(com.omori.omorimod.headspace.HeadspaceBlocks.WEB.get()));
         commands(1, "fear @s spiders afraid");
 
+        section("picnic_bridge");
+        // The way into the playground (trees), the bridge's smoke and lamps, a picnic eaten, a bench sat on, the beach.
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(89, 10.5F, 24, 22, 0, 55));
+        step(60, () -> screenshot("omoritest_pb_corridor.png"));
+        commands(1, forestTp(92, 21.5F, 14, 3, 180, 10));
+        step(60, () -> screenshot("omoritest_pb_entrance.png"));
+        commands(1, forestTp(101, 5, 11.5F, 3, 90, 5));
+        step(60, () -> screenshot("omoritest_pb_smoke_west.png"));
+        commands(1, forestTp(101, 73.5F, 6, 3, 180, 5));
+        step(60, () -> screenshot("omoritest_pb_smoke_north.png"));
+        commands(1, forestTp(101, 70.5F, 12.5F, 3, 180, 25));
+        step(60, () -> screenshot("omoritest_pb_lamp.png"));
+        commands(1, forestTp(92, 13.5F, 20, 3, 180, 25));
+        step(60, () -> screenshot("omoritest_pb_picnic.png"));
+        commands(1, "gamemode survival", forestTp(92, 13.5F, 19, 1, 180, 25));
+        serverCheck(5, "a picnic eaten: back to full", player -> {
+            player.setHealth(10);
+            com.omori.omorimod.juice.JuiceUtil.setCurrentAndSync(player, 1);
+            BlockPos food = null;
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 2, 8))) {
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.PICNIC.get())) { food = p.immutable(); break; }
+            }
+            LOGGER.info("[OMORITEST] picnic food at {}", food);
+            if (food != null) useAt(player, food);
+            return food != null;
+        });
+        step(20, () -> screenshot("omoritest_pb_picnic_eat.png"));
+        step(120, () -> screenshot("omoritest_pb_picnic_eaten.png"));
+        serverCheck(1, "...full HEART and JUICE", player -> {
+            LOGGER.info("[OMORITEST] after the picnic: health {} juice {}", player.getHealth(), com.omori.omorimod.juice.JuiceUtil.get(player));
+            return player.getHealth() >= player.getMaxHealth() - 0.01 && com.omori.omorimod.juice.JuiceUtil.get(player).current() == com.omori.omorimod.juice.JuiceUtil.get(player).max();
+        });
+        serverCheck(1, "a bench sat on", player -> {
+            BlockPos seat = null;
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-12, -2, -12), player.blockPosition().offset(12, 2, 12))) {
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.BENCH.get())) { seat = p.immutable(); break; }
+            }
+            LOGGER.info("[OMORITEST] bench seat at {}", seat);
+            if (seat != null) useAt(player, seat);
+            LOGGER.info("[OMORITEST] sitting at {} (seat top {})", player.position(), seat == null ? 0 : seat.getY() + 0.5625);
+            return seat != null && player.isPassenger();
+        });
+        step(5, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(30, () -> screenshot("omoritest_pb_bench.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "...and up again", player -> {
+            player.stopRiding();
+            return !player.isPassenger();
+        });
+        step(5, () -> { });
+        serverCheck(1, "...its chair gone", player -> player.level().getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class,
+                player.getBoundingBox().inflate(16), e -> e.getTags().contains("omori_seat")).isEmpty());
+        commands(1, "gamemode spectator", forestTp(90, 10, 30, 3, 180, 5));
+        step(60, () -> screenshot("omoritest_pb_beach.png"));
+        commands(1, forestTp(90, 10, 34, 24, 180, 40));
+        step(60, () -> screenshot("omoritest_pb_beach_above.png"));
+        commands(1, forestTp(90, 4, 12, 4, 210, 15));
+        step(60, () -> screenshot("omoritest_pb_beach_left.png"));
+        commands(1, forestTp(90, 16, 12, 4, 150, 15));
+        step(60, () -> screenshot("omoritest_pb_beach_right.png"));
+        commands(1, "gamemode survival");
+
         section("vast_forest");
         // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
