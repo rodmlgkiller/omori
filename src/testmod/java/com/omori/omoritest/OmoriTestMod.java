@@ -1925,23 +1925,6 @@ public final class OmoriTestMod {
         commands(1, forestTp(92, 13.5F, 20, 3, 180, 25));
         step(60, () -> screenshot("omoritest_pb_picnic.png"));
         commands(1, "gamemode survival", forestTp(92, 13.5F, 19, 1, 180, 25));
-        serverCheck(5, "a picnic eaten: back to full", player -> {
-            player.setHealth(10);
-            com.omori.omorimod.juice.JuiceUtil.setCurrentAndSync(player, 1);
-            BlockPos food = null;
-            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 2, 8))) {
-                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.PICNIC.get())) { food = p.immutable(); break; }
-            }
-            LOGGER.info("[OMORITEST] picnic food at {}", food);
-            if (food != null) useAt(player, food);
-            return food != null;
-        });
-        step(20, () -> screenshot("omoritest_pb_picnic_eat.png"));
-        step(120, () -> screenshot("omoritest_pb_picnic_eaten.png"));
-        serverCheck(1, "...full HEART and JUICE", player -> {
-            LOGGER.info("[OMORITEST] after the picnic: health {} juice {}", player.getHealth(), com.omori.omorimod.juice.JuiceUtil.get(player));
-            return player.getHealth() >= player.getMaxHealth() - 0.01 && com.omori.omorimod.juice.JuiceUtil.get(player).current() == com.omori.omorimod.juice.JuiceUtil.get(player).max();
-        });
         serverCheck(1, "a bench sat on", player -> {
             BlockPos seat = null;
             for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-12, -2, -12), player.blockPosition().offset(12, 2, 12))) {
@@ -1977,7 +1960,9 @@ public final class OmoriTestMod {
         // she follows (the party: the menu's TAG), is TOAST when beaten, a picnic brings her back.
         commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
-        commands(20, "kill @e[type=omori:mari]");
+        // (The playground loaded first: a "Mari?" already in the world is gone too.)
+        commands(20, "gamemode spectator", forestTp(92, 20, 20, 6, 0, 0));
+        step(40, () -> { });
         serverCheck(1, "MARI can appear", player -> {
             com.omori.omorimod.headspace.MariStory.reset(player);
             return true;
@@ -1988,17 +1973,22 @@ public final class OmoriTestMod {
         step(40, () -> screenshot("omoritest_mari_2_picture.png"));
         step(25, () -> screenshot("omoritest_mari_3_joined.png"));
         step(20, () -> screenshot("omoritest_mari_4_glitch.png"));
-        step(30, () -> screenshot("omoritest_mari_5_glitch.png"));
-        step(30, () -> screenshot("omoritest_mari_6_glitch.png"));
-        step(45, () -> screenshot("omoritest_mari_7_appeared.png"));
-        step(40, () -> screenshot("omoritest_mari_8_after.png"));
+        step(60, () -> screenshot("omoritest_mari_5_glitch.png"));
+        step(85, () -> screenshot("omoritest_mari_7_appeared.png"));
         serverCheck(1, "\"Mari?\" stands at the picnic", player -> {
-            var all = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true);
-            LOGGER.info("[OMORITEST] maris {} player at {}", all.stream().map(e -> e.position().toString()).toList(), player.position());
-            return all.size() == 1;
+            LOGGER.info("[OMORITEST] maris {}", maris(player).stream().map(m -> m.position() + (m.isToast() ? " toast" : "")).toList());
+            return maris(player).size() == 1;
         });
+        serverCheck(1, "an OMORI hitting her: nothing happens", player -> {
+            var mari = maris(player).get(0);
+            float healthBefore = mari.getHealth();
+            player.attack(mari);
+            mari.hurt(player.damageSources().playerAttack(player), 10);
+            return mari.getHealth() == healthBefore && !mari.isToast();
+        });
+        step(5, () -> screenshot("omoritest_mari_angry.png"));
         serverCheck(1, "talked to: she follows", player -> {
-            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
+            var mari = maris(player).get(0);
             mari.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
             com.omori.omorimod.headspace.MariStory.act(player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action.MARI_FOLLOW);
             return player.getUUID().equals(mari.owner());
@@ -2006,11 +1996,7 @@ public final class OmoriTestMod {
         step(5, () -> mc.setScreen(null));
         commands(1, forestTp(92, 30, 30, 1, 180, 10));
         step(80, () -> { });
-        serverCheck(1, "...and catches up", player -> {
-            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
-            LOGGER.info("[OMORITEST] mari {} from the player", mari.distanceTo(player));
-            return mari.distanceTo(player) < 8;
-        });
+        serverCheck(1, "...and catches up", player -> maris(player).get(0).distanceTo(player) < 8);
         commands(1, forestTp(92, 30, 30, 1, 0, 15));
         step(10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         step(30, () -> screenshot("omoritest_mari_9_following.png"));
@@ -2020,24 +2006,51 @@ public final class OmoriTestMod {
         step(10, () -> screenshot("omoritest_mari_menu.png"));
         step(1, () -> mc.setScreen(null));
         serverCheck(1, "beaten: TOAST", player -> {
-            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
+            var mari = maris(player).get(0);
             mari.hurt(player.damageSources().generic(), 1000);
             return mari.isToast() && mari.isAlive();
         });
-        step(20, () -> screenshot("omoritest_mari_toast.png"));
-        commands(1, forestTp(92, 13.5F, 19, 1, 180, 25));
-        serverCheck(5, "a picnic brings her back", player -> {
+        commands(1, forestTp(92, 36, 30, 1, 0, 15));
+        step(80, () -> { });
+        serverCheck(1, "TOAST, she still follows", player -> maris(player).get(0).distanceTo(player) < 8);
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(30, () -> screenshot("omoritest_mari_toast.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        commands(1, "kill @e[type=omori:mari]");
+        step(40, () -> { });
+        serverCheck(1, "killed: back a second later, TOAST", player -> {
+            LOGGER.info("[OMORITEST] after kill {}", maris(player).stream().map(m -> m.position() + (m.isToast() ? " toast " : " ") + m.owner()).toList());
+            return maris(player).size() == 1 && maris(player).get(0).isToast() && player.getUUID().equals(maris(player).get(0).owner());
+        });
+        commands(1, forestTp(92, 13.5F, 19.5F, 1, 180, 30));
+        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(5, "the picnic's sparkles used", player -> {
+            player.setHealth(10);
             BlockPos food = null;
-            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 2, 8))) {
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-8, -2, -8), player.blockPosition().offset(8, 3, 8))) {
                 if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.PICNIC.get())) { food = p.immutable(); break; }
             }
+            LOGGER.info("[OMORITEST] picnic block at {}", food);
             if (food != null) useAt(player, food);
             return food != null;
         });
-        step(130, () -> screenshot("omoritest_mari_revived.png"));
-        serverCheck(1, "...on her feet, whole", player -> {
-            var mari = player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true).get(0);
-            return !mari.isToast() && mari.getHealth() == mari.getMaxHealth();
+        step(15, () -> check("\"Would you like to eat some?\" YES / NO", scene() != null && scene().choices().size() == 2));
+        step(1, () -> screenshot("omoritest_mari_picnic_ask.png"));
+        step(1, () -> scene().choose(0));
+        step(6, () -> screenshot("omoritest_mari_picnic_white.png"));
+        step(60, () -> { });
+        serverCheck(1, "...everyone well: OMORI, and \"Mari?\" back on her feet, JUICE full", player -> {
+            var mari = maris(player).get(0);
+            return player.getHealth() == player.getMaxHealth() && !mari.isToast() && mari.getHealth() == mari.getMaxHealth()
+                    && JuiceUtil.get(mari).current() == JuiceUtil.get(mari).max();
+        });
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(40, () -> { });
+        serverCheck(1, "she comes along to another dimension", player -> !maris(player).isEmpty() && maris(player).get(0).distanceTo(player) < 6);
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
         });
 
         section("vast_forest");
@@ -2344,6 +2357,11 @@ public final class OmoriTestMod {
     /** The player uses one of WHITE SPACE's room things (as a right click on it would). */
     /** The WHITE SPACE scene on screen, or null. */
     @Nullable
+    /** Every "Mari?" in the player's dimension. */
+    private static java.util.List<com.omori.omorimod.headspace.MariEntity> maris(net.minecraft.server.level.ServerPlayer player) {
+        return new java.util.ArrayList<>(player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true));
+    }
+
     private static WhiteSpaceSceneScreen scene() {
         return Minecraft.getInstance().screen instanceof WhiteSpaceSceneScreen scene ? scene : null;
     }

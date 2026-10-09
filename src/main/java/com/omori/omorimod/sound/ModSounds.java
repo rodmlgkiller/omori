@@ -102,6 +102,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_HEIGHTS_MUSIC = register("music.boss_fear_heights");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_SPIDERS_MUSIC = register("music.boss_fear_spiders");
     public static final DeferredHolder<SoundEvent, SoundEvent> MIRROR_GHOST = register("headspace.ghost_moving");
+    /** A picnic eaten (OMORI's SE_Picnic). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> PICNIC = register("headspace.picnic");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).

@@ -329,16 +329,10 @@ public final class Headspace {
         }
         for (int[] p : PICNICS) {
             if (p[0] != id) continue;
-            // The picnic's food, eaten: its blanket from the picnic's event to its sparkles' (OMORI's "Picnic Save").
-            for (int ty = Math.min(p[2], p[4]); ty <= Math.max(p[2], p[4]); ty++) {
-                for (int tx = Math.min(p[1], p[3]); tx <= Math.max(p[1], p[3]); tx++) {
-                    for (int dx = 0; dx < 2; dx++) {
-                        for (int dz = 0; dz < 2; dz++) {
-                            BlockPos at2 = new BlockPos(at.blockX(tx) + dx, 2 * map.level(tx, ty) + 1, at.blockZ(ty) + dz);
-                            if (!blocks.containsKey(at2)) blocks.put(at2, HeadspaceBlocks.PICNIC.get().defaultBlockState());
-                        }
-                    }
-                }
+            // The picnic's food is used by its sparkles (OMORI's event there): two blocks, up through them.
+            for (int y = 1; y <= 2; y++) {
+                blocks.put(new BlockPos(at.blockX(p[3]) + 1, 2 * map.level(p[3], p[4]) + y, at.blockZ(p[4]) + 1),
+                        HeadspaceBlocks.PICNIC.get().defaultBlockState());
             }
         }
         if (id == WEB_MAP) {
@@ -601,7 +595,7 @@ public final class Headspace {
             ensure(player.serverLevel(), next);
         }
         web(player, id);
-        eating(player);
+
         seats(player);
         HsMap map = map(id);
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
@@ -715,42 +709,27 @@ public final class Headspace {
      * map, the picnic's tile, its sparkles' tile.
      */
     public static final int[][] PICNICS = {{92, 12, 15, 14, 17}, {96, 12, 25, 12, 25}, {100, 13, 10, 15, 12}, {158, 17, 13, 19, 15}};
-    /** Who is eating a picnic, since when (game time). */
-    private static final Map<java.util.UUID, Long> EATING = new HashMap<>();
-
-    /**
-     * A picnic's food eaten (XX_SYSTEM.message_2, then SE_MUNCH three times 20 frames apart, the heals' sounds and
-     * message_3 a little later): back to full HEART and JUICE.
-     */
+    /** A picnic's food used: OMORI's picnic scene (Scene.PICNIC; the player stays put while it plays). */
     public static void eatPicnic(ServerPlayer player) {
-        if (EATING.containsKey(player.getUUID())) {
-            return;
-        }
-        EATING.put(player.getUUID(), player.level().getGameTime());
-        OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".picnic"));
+        com.omori.omorimod.whitespace.WhiteSpaceStory.play(player, com.omori.omorimod.whitespace.Scene.PICNIC);
     }
 
-    private static void eating(ServerPlayer player) {
-        Long start = EATING.get(player.getUUID());
-        if (start == null) {
+    /**
+     * The picnic eaten (its scene's end, XX_SYSTEM.message_3): back to full HEART and JUICE; "Mari?" too (her JUICE
+     * full), and back on her feet if she was TOAST.
+     */
+    public static void picnicEaten(ServerPlayer player) {
+        if (!com.omori.omorimod.whitespace.WhiteSpaceStory.endScene(player, com.omori.omorimod.whitespace.Scene.PICNIC)) {
             return;
         }
-        long t = player.level().getGameTime() - start;
-        if (t == 20 || t == 40 || t == 60) {
-            com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.ITEM_MUNCH);
-        } else if (t >= 110) {
-            EATING.remove(player.getUUID());
-            player.setHealth(player.getMaxHealth());
-            if (com.omori.omorimod.juice.JuiceUtil.isOmori(player)) {
-                com.omori.omorimod.juice.Juice juice = com.omori.omorimod.juice.JuiceUtil.get(player);
-                com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
-            }
-            com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.HEAL_HEART);
-            com.omori.omorimod.sound.ModSounds.playAt(player, com.omori.omorimod.sound.ModSounds.HEAL_JUICE);
-            // ("Mari?" TOAST: back on her feet too.)
-            boolean revived = MariStory.revive(player);
-            OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + (revived ? ".picnic.revived" : ".picnic.eaten")));
+        player.setHealth(player.getMaxHealth());
+        if (com.omori.omorimod.juice.JuiceUtil.isOmori(player)) {
+            com.omori.omorimod.juice.Juice juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+            com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
         }
+        boolean revived = MariStory.revive(player);
+        MariStory.healFollowing(player);
+        OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + (revived ? ".picnic.revived" : ".picnic.eaten")));
     }
 
     /** Who sits on a bench, on what (an empty item display there). */

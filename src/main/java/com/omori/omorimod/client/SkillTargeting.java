@@ -156,15 +156,17 @@ public final class SkillTargeting {
             stop();
             return;
         }
-        // A reviving snack: nobody is ever TOAST yet, so nobody can be picked.
-        targets = toy != null && toy.target() == Toy.Target.TOAST ? List.of() : findTargets(player, multiTarget());
+        // A reviving snack: only "Mari?" when she is TOAST; anything else: anyone but her.
+        boolean toast = toy != null && toy.target() == Toy.Target.TOAST;
+        targets = findTargets(player, multiTarget(), e -> toast == (e instanceof com.omori.omorimod.headspace.MariEntity m && m.isToast())
+                && (toast || !(e instanceof com.omori.omorimod.headspace.MariEntity)));
     }
 
     /**
      * Living entities in range and in sight: the one nearest to the middle of the view, or with {@code all} every
      * one on screen (nearest first).
      */
-    private static List<LivingEntity> findTargets(LocalPlayer player, boolean all) {
+    private static List<LivingEntity> findTargets(LocalPlayer player, boolean all, java.util.function.Predicate<LivingEntity> allowed) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1);
         double minCos = Math.cos(Math.toRadians(all ? ON_SCREEN_ANGLE : MAX_ANGLE));
@@ -173,7 +175,7 @@ public final class SkillTargeting {
         double bestCos = minCos;
         for (Entity entity : player.level().getEntities(player, player.getBoundingBox().inflate(SkillUtil.RANGE))) {
             if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
-                    || living.isInvisibleTo(player)) {
+                    || living.isInvisibleTo(player) || !allowed.test(living)) {
                 continue;
             }
             Vec3 toEntity = living.getBoundingBox().getCenter().subtract(eye);

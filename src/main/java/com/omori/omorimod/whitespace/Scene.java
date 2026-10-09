@@ -14,7 +14,9 @@ public enum Scene {
     /** The Vast Forest: FOREST PLAYGROUND's mirror (map 92, event 51 and CE 403). */
     MIRROR,
     /** "Mari?": a few words, then follow or not; following, stay or not; TOAST. */
-    MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST;
+    MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST,
+    /** A picnic: "Would you like to eat some?" YES: the screen white, eating, everyone well again. */
+    PICNIC;
 
     /** The scene a thing plays when used, if any. */
     @Nullable

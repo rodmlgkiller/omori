@@ -171,7 +171,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         for (int[] p : Headspace.PICNICS) {
             if (p[0] != id || !inChunk(cx, cy, p[3], p[4])) continue;
             int frame = new int[]{0, 1, 2, 1}[(int) (net.minecraft.Util.getMillis() / 180 % 4)];
-            float sx = x0 + 2 * p[3] + 1, sz = z0 + 2 * p[4] + 1, sy = 1 + 2 * map.level(p[3], p[4]);
+            float sx = x0 + 2 * p[3] + 1.5F, sz = z0 + 2 * p[4] + 1.5F, sy = 1 + 2 * map.level(p[3], p[4]);
             Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             pose.pushPose();
             pose.translate(sx, sy, sz);
@@ -188,23 +188,24 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             MariCinematic.drawPicture(buffers, pose, (float) (mari.x - pos.getX()), (float) (mari.y - at.y()), (float) (mari.z - pos.getZ()),
                     (float) Math.atan2(camera.x - mari.x, camera.z - mari.z));
         }
-        // Smoke where the bridge (map 101) goes off its map, west, east and north: what isn't there isn't seen.
-        if (id == BRIDGE) {
-            for (int[] end : BRIDGE_ENDS) {
-                if (!inChunk(cx, cy, end[0], end[1])) continue;
-                VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(SMOKE));
-                Matrix4f m = pose.last().pose();
-                for (int layer = 0; layer < 3; layer++) {
-                    // Three curtains, a little further in each, the picture shifted for depth.
-                    float in = 1.5F * layer, shift = layer * 0.37F, half = 24, y0 = -4, y1 = 14, v1 = 1;
-                    if (end[2] == 0) {
-                        float x = x0 + 2 * end[0] + (end[3] < 0 ? in : 2 - in), zc = z0 + 2 * end[1] + 1;
-                        quadZY(consumer, pose, m, zc - half, y0, zc + half, y1, x, shift, 0, shift + 2 * half / 16, v1);
-                    } else {
-                        float z = z0 + 2 * end[1] + in, xc = x0 + 2 * end[0] + 1;
-                        quadXY(consumer, pose, m, xc - half, y0, xc + half, y1, z, shift, 0, shift + 2 * half / 16, v1);
-                    }
-                }
+        // Doors of smoke where a bridge goes off its map to another place (OMORI's "Bridge" ways that teleport):
+        // what isn't there isn't seen. One, a little in, its smoke stirring (8 drawings, 120 ms each).
+        for (HsMap.Transfer t : map.transfers) {
+            if (!"Bridge".equalsIgnoreCase(t.name()) || HsWorld.seam(id, t.map()) || !inChunk(cx, cy, t.x0(), t.y0())) continue;
+            boolean west = t.x1() == 0, east = t.x0() == map.width - 1, north = t.y1() == 0;
+            boolean acrossZ = west || east;
+            float span = 2 * ((acrossZ ? t.y1() - t.y0() : t.x1() - t.x0()) + 1) + 2, high = Math.min(7, span * 1.5F);
+            float base = 2 * map.level(t.x0(), t.y0()) + 0.5F;
+            VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(SMOKE_DOOR));
+            Matrix4f m = pose.last().pose();
+            int frame = (int) (net.minecraft.Util.getMillis() / 120 % 8);
+            float v0 = frame / 8F, v1 = (frame + 1) / 8F, in = 0.8F, w = span / 2;
+            if (acrossZ) {
+                float x = x0 + 2 * t.x0() + (west ? in : 2 - in), zc = z0 + (t.y0() + t.y1() + 1);
+                quadZY(consumer, pose, m, zc - w, base, zc + w, base + high, x, 0, v0, 1, v1);
+            } else {
+                float z = z0 + 2 * t.y0() + (north ? in : 2 - in), xc = x0 + (t.x0() + t.x1() + 1);
+                quadXY(consumer, pose, m, xc - w, base, xc + w, base + high, z, 0, v0, 1, v1);
             }
         }
         if (id == WEB_MAP && inChunk(cx, cy, WEB_X, WEB_Y)) {
@@ -228,10 +229,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         pose.popPose();
     }
 
-    /** The bridge over the water (map 101): its ends off the map (tile x, y; 0 across x / 1 across z; side -1 or 1). */
-    private static final int BRIDGE = 101;
-    private static final int[][] BRIDGE_ENDS = {{0, 11, 0, -1}, {149, 11, 0, 1}, {73, 0, 1, -1}};
-    private static final ResourceLocation SMOKE = OmoriSprites.rl("textures/headspace/smoke.png");
+    /** A door of smoke (64 x 96, an arch) where a bridge goes off its map to another place. */
+    private static final ResourceLocation SMOKE_DOOR = OmoriSprites.rl("textures/headspace/smoke_door.png");
     private static final ResourceLocation SPARKLE = OmoriSprites.rl("textures/headspace/sparkle.png");
 
     /** An upright picture facing east (and west) at x, from (z0, y0) to (z1, y1). */

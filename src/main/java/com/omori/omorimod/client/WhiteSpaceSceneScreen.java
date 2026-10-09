@@ -201,7 +201,25 @@ public class WhiteSpaceSceneScreen extends Screen {
             case MARI_TALK -> mari(false);
             case MARI_TALK_FOLLOWING -> mari(true);
             case MARI_TOAST -> then(message(mariLine("toast")));
+            case PICNIC -> picnic();
         }
+    }
+
+    /**
+     * A picnic (map 96's event 13, "Recover All"): "Would you like to eat some?" YES: the screen goes white over 30
+     * frames, SE_MUNCH three times 20 frames apart, SE_Picnic, then the heals' sounds; everyone well again, the
+     * screen back.
+     */
+    private void picnic() {
+        List<Component> choices = List.of(Component.translatable(KEY + "yes"), Component.translatable(KEY + "no"));
+        then(message(Component.translatable("headspace." + OmoriMod.MOD_ID + ".picnic"), choices, 1, choice -> {
+            if (choice == 0) {
+                now(tint(1, 30), sound(ModSounds.ITEM_MUNCH, 1), wait(20), sound(ModSounds.ITEM_MUNCH, 1), wait(20),
+                        sound(ModSounds.ITEM_MUNCH, 1), wait(60), sound(ModSounds.PICNIC, 1), wait(100),
+                        sound(ModSounds.HEAL_HEART, 1), wait(20), sound(ModSounds.HEAL_JUICE, 1),
+                        send(WhiteSpaceActionPayload.Action.PICNIC_EAT), tint(0, 30));
+            }
+        }));
     }
 
     // ---------------------------------------------------------------- "Mari?" (the playground's picnic)

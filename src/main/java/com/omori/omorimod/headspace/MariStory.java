@@ -29,6 +29,7 @@ import java.util.UUID;
  * (errors, no music, the camera shaking, the colours going): then "Mari?" stands there (client/MariCinematic, then
  * {@link #act} MARI_APPEARS). Talked to, she can follow an OMORI (one of the party); TOAST, a picnic brings her back.
  */
+@net.neoforged.fml.common.EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class MariStory {
 
     private static final String KEY = "headspace." + OmoriMod.MOD_ID + ".mari.";
@@ -150,6 +151,14 @@ public final class MariStory {
         return any;
     }
 
+    /** A picnic eaten: "Mari?" following that player well again, her JUICE full. */
+    static void healFollowing(ServerPlayer player) {
+        for (MariEntity mari : player.serverLevel().getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()) && !m.isToast())) {
+            mari.setHealth(mari.getMaxHealth());
+            mari.fullJuice();
+        }
+    }
+
     /** The world's: whether she has appeared. */
     private static Data data(ServerPlayer player) {
         return player.server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_mari");
@@ -172,11 +181,124 @@ public final class MariStory {
         }
     }
 
-    /** For tests: she can appear again. */
+    /** For tests: she can appear again (any "Mari?" gone for good first). */
     public static void reset(ServerPlayer player) {
+        for (ServerLevel level : player.server.getAllLevels()) {
+            for (MariEntity mari : level.getEntities(ModEntities.MARI.get(), e -> true)) {
+                mari.forget();
+            }
+        }
+        BACK.clear();
         Data data = data(player);
         data.appeared = false;
         data.setDirty();
         WATCHING.remove(player.getUUID());
+    }
+
+    // ---------------------------------------------------------------- taken out, back as TOAST
+
+    /** Where she comes back, and when (the server's tick count). */
+    private record Back(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level, Vec3 at, @Nullable UUID owner,
+                        float yaw, int when) {
+    }
+
+    private static final java.util.List<Back> BACK = new java.util.ArrayList<>();
+
+    /** Killed or discarded: a second later, there again, TOAST, with a shake and a glitch. */
+    static void backAsToast(MariEntity mari) {
+        if (mari.level() instanceof ServerLevel level) {
+            BACK.add(new Back(level.dimension(), mari.position(), mari.owner(), mari.getYRot(), level.getServer().getTickCount() + 20));
+        }
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (BACK.isEmpty()) {
+            return;
+        }
+        int now = event.getServer().getTickCount();
+        for (java.util.Iterator<Back> it = BACK.iterator(); it.hasNext(); ) {
+            Back b = it.next();
+            if (now < b.when()) continue;
+            it.remove();
+            ServerLevel level = event.getServer().getLevel(b.level());
+            MariEntity mari = level == null ? null : ModEntities.MARI.get().create(level);
+            if (mari == null) continue;
+            mari.moveTo(b.at().x, b.at().y, b.at().z, b.yaw(), 0);
+            mari.setOwner(b.owner());
+            mari.setToast(true);
+            mari.setHealth(1);
+            level.addFreshEntity(mari);
+            level.playSound(null, b.at().x, b.at().y, b.at().z, com.omori.omorimod.sound.ModSounds.MARI_GLITCH.get(),
+                    net.minecraft.sounds.SoundSource.NEUTRAL, 1, 0.8F);
+            for (ServerPlayer p : level.players()) {
+                if (p.distanceToSqr(b.at()) < 24 * 24) {
+                    PacketDistributor.sendToPlayer(p, new com.omori.omorimod.network.ShakePayload());
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- OMORI hitting her
+
+    private static final Map<UUID, Long> SNAPPED = new HashMap<>();
+    private static final int ANGRY_LINES = 4;
+
+    /** An OMORI swinging at her: nothing happens (no slash, no hit); she snaps at it. */
+    @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void onAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+        if (event.getTarget() instanceof MariEntity mari && JuiceUtil.isOmori(event.getEntity())) {
+            event.setCanceled(true);
+            if (event.getEntity() instanceof ServerPlayer player && !mari.isToast()) {
+                long now = player.level().getGameTime();
+                Long last = SNAPPED.get(player.getUUID());
+                if (last == null || now - last > 40) {
+                    SNAPPED.put(player.getUUID(), now);
+                    mari.getLookControl().setLookAt(player, 60, 60);
+                    OmoriMessages.show(player, Component.literal("MARI?"),
+                            Component.translatable(KEY + "angry." + player.getRandom().nextInt(ANGRY_LINES)));
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- along with OMORI
+
+    /**
+     * OMORI goes to another dimension: she goes along (TOAST too), except into WHITE SPACE: then she says she will
+     * wait at the picnic, and goes back there (not following any more).
+     */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onChangedDimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        ServerLevel from = player.server.getLevel(event.getFrom());
+        if (from == null) {
+            return;
+        }
+        for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
+            if (event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL) {
+                OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
+                mari.setOwner(null);
+                ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
+                if (forest != null) {
+                    Vec3 p = picnic();
+                    send(mari, forest, p);
+                }
+            } else {
+                send(mari, player.serverLevel(), player.position());
+            }
+        }
+    }
+
+    private static void send(MariEntity mari, ServerLevel to, Vec3 at) {
+        if (mari.level() == to) {
+            mari.moveTo(at.x, at.y, at.z, mari.getYRot(), 0);
+            mari.getNavigation().stop();
+            return;
+        }
+        mari.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(to, at, Vec3.ZERO, mari.getYRot(), 0,
+                net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
     }
 }

@@ -130,7 +130,9 @@ public final class SkillUtil {
 
     /** Alive, close enough and in sight of the caster. */
     public static boolean canReach(ServerPlayer caster, LivingEntity target) {
-        return target.isAlive() && caster.distanceTo(target) <= RANGE + 2 && caster.hasLineOfSight(target);
+        // ("Mari?" is never a target of OMORI's skills or toys.)
+        return target.isAlive() && !(target instanceof com.omori.omorimod.headspace.MariEntity)
+                && caster.distanceTo(target) <= RANGE + 2 && caster.hasLineOfSight(target);
     }
 
     /** The skill's (first) animation, to everyone around the caster and the target. */

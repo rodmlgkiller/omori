@@ -28,8 +28,8 @@ public class HsBlock extends Block {
     private final Kind kind;
     /** A signpost's post: looked at and read, walked round. */
     private static final VoxelShape POST = Block.box(6, 0, 6, 10, 16, 10);
-    /** A picnic's food on its blanket: pointed at, walked over. */
-    private static final VoxelShape FOOD = Block.box(0, 0, 0, 16, 4, 16);
+    /** A picnic's sparkles: pointed at (used), walked through. */
+    private static final VoxelShape FOOD = Block.box(3, 0, 3, 13, 16, 13);
     /** A bench's seat (0.55 blocks up). */
     private static final VoxelShape SEAT = Block.box(0, 0, 0, 16, 9, 16);
 

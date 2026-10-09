@@ -129,6 +129,10 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.MariStory.act(player, action);
             return;
         }
+        if (action == WhiteSpaceActionPayload.Action.PICNIC_EAT) {
+            com.omori.omorimod.headspace.Headspace.picnicEaten(player);
+            return;
+        }
         if (action == WhiteSpaceActionPayload.Action.TOAST || action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE
                 || action == WhiteSpaceActionPayload.Action.KEYHOLE) {
             NeighborsStory.act(player, action);

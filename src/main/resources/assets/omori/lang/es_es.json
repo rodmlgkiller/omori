@@ -499,7 +499,7 @@
   "headspace.omori.afraid.heights": "Te dan miedo las alturas.",
   "headspace.omori.afraid.spiders": "Te dan miedo las arañas.",
   "headspace.omori.mirror": "Un espejo flotante.",
-  "headspace.omori.picnic": "¡Ah, sí, unas frutas deliciosas!",
+  "headspace.omori.picnic": "¡Ah, sí, un picnic delicioso! ¿Quieres comer un poco?",
   "headspace.omori.picnic.eaten": "¡Te sientes como nuevo!",
   "headspace.omori.sign": "← ESTACIÓN DE TREN\n→ BOSQUE DE MOLINILLOS\n↓ CASA DE BASIL",
   "headspace.omori.fear.drowning": "ahogarse",
@@ -571,4 +571,10 @@
   "headspace.omori.mari.stays": "¿Mari? esperará aquí.",
   "headspace.omori.mari.toast": "¿Mari? está TOAST. Un picnic podría traerla de vuelta...",
   "headspace.omori.mari.stares": "¿Mari? mira a través de ti."
+,
+  "headspace.omori.mari.angry.0": "¡OMORI! Baja ese cuchillo ahora mismo.",
+  "headspace.omori.mari.angry.1": "¿Así es como tratas a tu hermana mayor?",
+  "headspace.omori.mari.angry.2": "Para. PARA. Me estás asustando.",
+  "headspace.omori.mari.angry.3": "...No estoy enfadada. Solo decepcionada.",
+  "headspace.omori.mari.waits": "No puedo ir ahí contigo. Te esperaré en el picnic, ¿vale?"
 }

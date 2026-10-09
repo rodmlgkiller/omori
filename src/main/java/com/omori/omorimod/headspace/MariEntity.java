@@ -41,6 +41,8 @@ public class MariEntity extends PathfinderMob {
         super(type, level);
         setPersistenceRequired();
         setCustomName(Component.literal(NAME));
+        // Her name always over her, like a player's (the health bar goes above it).
+        setCustomNameVisible(true);
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -102,13 +104,45 @@ public class MariEntity extends PathfinderMob {
         if (isToast() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
+        // Nothing an OMORI does hurts her (its skills, toys, what it sets off).
+        if (source.getEntity() instanceof Player player && JuiceUtil.isOmori(player)) {
+            return false;
+        }
         return super.hurt(source, amount);
     }
 
-    /** Back on her feet, whole. */
-    public void revive() {
+    /** Back on her feet: HEART to {@code share} of its most, JUICE full. */
+    public void revive(float share) {
         setToast(false);
-        setHealth(getMaxHealth());
+        setHealth(getMaxHealth() * share);
+        fullJuice();
+    }
+
+    public void revive() {
+        revive(1);
+    }
+
+    /** JUICE back to its most (a picnic, a JAM). */
+    public void fullJuice() {
+        com.omori.omorimod.juice.Juice juice = JuiceUtil.get(this);
+        JuiceUtil.setAndSync(this, juice.withCurrent(juice.max()));
+    }
+
+    /** Taken out of the world for good (not back as TOAST, see {@link #remove}). */
+    private boolean forgotten;
+
+    public void forget() {
+        forgotten = true;
+        discard();
+    }
+
+    /** Killed or discarded (/kill): a second later she is back, TOAST (MariStory). */
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!level().isClientSide && !forgotten && (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED)) {
+            MariStory.backAsToast(this);
+        }
+        super.remove(reason);
     }
 
     @Override
@@ -158,13 +192,14 @@ public class MariEntity extends PathfinderMob {
         @Override
         public boolean canUse() {
             Player owner = ownerPlayer();
-            return !isToast() && owner != null && !owner.isSpectator() && distanceToSqr(owner) > 9;
+            // (TOAST too: floating after OMORI, as OMORI's party does out of battle.)
+            return owner != null && !owner.isSpectator() && distanceToSqr(owner) > 9;
         }
 
         @Override
         public boolean canContinueToUse() {
             Player owner = ownerPlayer();
-            return !isToast() && owner != null && !owner.isSpectator() && distanceToSqr(owner) > 4;
+            return owner != null && !owner.isSpectator() && distanceToSqr(owner) > 4;
         }
 
         @Override

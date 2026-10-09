@@ -75,6 +75,7 @@
   "music.boss_fear_heights": {"sounds": [{"name": "omori:music/boss_fear_heights", "stream": true, "pitch": 0.5, "volume": 0.5}]},
   "music.boss_fear_spiders": {"sounds": [{"name": "omori:music/boss_fear_spiders", "stream": true, "pitch": 0.5, "volume": 0.5}]},
   "headspace.ghost_moving": {"sounds": ["omori:headspace/se_bs_ghost_moving"]},
+  "headspace.picnic": {"sounds": ["omori:headspace/se_picnic"]},
   "neighbors.toaster": {"subtitle": "subtitles.omori.neighbors.toaster", "sounds": ["omori:neighbors/se_toaster"]},
   "neighbors.keyhole": {"sounds": ["omori:neighbors/keyhole"]},
   "neighbors.something_disappears": {"sounds": ["omori:neighbors/se_something_disappears"]},

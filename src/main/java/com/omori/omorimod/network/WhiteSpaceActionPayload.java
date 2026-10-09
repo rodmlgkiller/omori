@@ -40,7 +40,9 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** "Mari?": follow OMORI. */
         MARI_FOLLOW,
         /** "Mari?": stay here. */
-        MARI_STAY
+        MARI_STAY,
+        /** The Vast Forest: a picnic eaten (the screen white, its sounds over). */
+        PICNIC_EAT
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

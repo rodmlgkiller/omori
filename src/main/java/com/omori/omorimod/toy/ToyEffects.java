@@ -66,8 +66,12 @@ public final class ToyEffects {
             case POETRY_BOOK, RAIN_CLOUD -> moreOf(user, target, Emotion.SAD);
             case PRESENT, AIR_HORN -> moreOf(user, target, Emotion.ANGRY);
             case DANDELION -> EmotionUtil.setAndSync(target, Emotion.NEUTRAL);
+            // Revive "Mari?" from TOAST (OMORI: LIFE JAM half her HEART, the others all of it); her JUICE full.
             case LIFE_JAM, DINO_JAM, JAM_PACKETS -> {
-                // Revive a TOAST friend: never reached yet (nobody can be TOAST, see ToyUtil).
+                if (target instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast()) {
+                    mari.revive(toy == Toy.LIFE_JAM ? 0.5F : 1);
+                    com.omori.omorimod.sound.ModSounds.playAt(mari, com.omori.omorimod.sound.ModSounds.HEAL_HEART);
+                }
             }
         }
     }
