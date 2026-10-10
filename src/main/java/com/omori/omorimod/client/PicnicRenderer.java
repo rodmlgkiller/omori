@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
@@ -43,7 +42,7 @@ public class PicnicRenderer extends EntityRenderer<PicnicEntity> {
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.PICNIC.get(), PicnicRenderer::new);
-        event.registerEntityRenderer(ModEntities.MARI_THROWN.get(), context -> new ThrownItemRenderer<>(context, 0.9F, true));
+        event.registerEntityRenderer(ModEntities.MARI_THROWN.get(), MariThrownRenderer::new);
     }
 
     @Override

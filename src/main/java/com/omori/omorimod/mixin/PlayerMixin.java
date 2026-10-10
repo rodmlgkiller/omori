@@ -2,6 +2,8 @@ package com.omori.omorimod.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.item.KnifeRules;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.sounds.SoundEvent;
@@ -34,6 +36,18 @@ public abstract class PlayerMixin {
     private void omori$noSweepParticle(CallbackInfo ci) {
         if (KnifeRules.isOmori((Player) (Object) this)) {
             ci.cancel();
+        }
+    }
+
+    /**
+     * SPEED DOWN slows a player in the air too (vanilla's air speed is fixed: sprint-jumping went as fast as without
+     * it). Not while flying.
+     */
+    @Inject(method = "getFlyingSpeed", at = @At("RETURN"), cancellable = true)
+    private void omori$speedDownInTheAir(CallbackInfoReturnable<Float> cir) {
+        Player player = (Player) (Object) this;
+        if (!player.getAbilities().flying) {
+            cir.setReturnValue(cir.getReturnValue() * (float) StatDowns.multiplier(player, ModEffects.SPEED_DOWN));
         }
     }
 

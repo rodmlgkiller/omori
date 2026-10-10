@@ -2559,6 +2559,8 @@ public final class OmoriTestMod {
             pig[0].moveTo(at.x, mari.getY(), at.z, 0, 0);
             pig[0].setNoAi(true);
             pig[0].addTag("picnic_husk");
+            pig[0].getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);
+            pig[0].setHealth(200);
             player.serverLevel().addFreshEntity(pig[0]);
             var t = new com.omori.omorimod.headspace.MariThrown(player.serverLevel(), mari, com.omori.omorimod.headspace.MariThrown.Kind.ROTTEN_MILK);
             t.shoot(pig[0].getX() - t.getX(), pig[0].getY(0.5) - t.getY(), pig[0].getZ() - t.getZ(), 1.0F, 0);
@@ -2568,11 +2570,46 @@ public final class OmoriTestMod {
             return true;
         });
         step(20, () -> { });
-        serverCheck(1, "...hurt and poisoned", player -> {
-            boolean ok = pig[0].getHealth() < pig[0].getMaxHealth() && pig[0].hasEffect(net.minecraft.world.effect.MobEffects.POISON);
+        serverCheck(1, "...hurt, poisoned and withered", player -> {
+            boolean ok = pig[0].getHealth() < pig[0].getMaxHealth() && pig[0].hasEffect(net.minecraft.world.effect.MobEffects.POISON)
+                    && pig[0].hasEffect(net.minecraft.world.effect.MobEffects.WITHER)
+                    && pig[0].getEffect(net.minecraft.world.effect.MobEffects.WITHER).getDuration() > 15 * 20 - 40;
             LOGGER.info("[OMORITEST] pig {} at {} effects {} removed {}; milk removed {} at {}", pig[0].getHealth(), pig[0].position(), pig[0].getActiveEffects(), pig[0].isRemoved(), milk[0].isRemoved(), milk[0].position());
-            pig[0].discard();
             return ok;
+        });
+        serverCheck(1, "(OMORI beside the way to the pig, looking at it)", player -> {
+            var mari = maris(player).get(0);
+            Vec3 mid = mari.position().add(pig[0].position()).scale(0.5);
+            Vec3 way = pig[0].position().subtract(mari.position()).multiply(1, 0, 1).normalize();
+            Vec3 at = mid.add(new Vec3(-way.z, 0, way.x).scale(2.5));
+            double dx = mid.x - at.x, dz = mid.z - at.z;
+            player.connection.teleport(at.x, pig[0].getY(), at.z, (float) Math.toDegrees(Math.atan2(-dx, dz)), 15);
+            return true;
+        });
+        // CANDY, POPCORN, CHERRY SODA twice each: DEFENSE, ATTACK, SPEED DOWN, one tier lower with each hit.
+        for (var kind : new com.omori.omorimod.headspace.MariThrown.Kind[]{com.omori.omorimod.headspace.MariThrown.Kind.CANDY,
+                com.omori.omorimod.headspace.MariThrown.Kind.POPCORN, com.omori.omorimod.headspace.MariThrown.Kind.CHERRY_SODA,
+                com.omori.omorimod.headspace.MariThrown.Kind.CANDY, com.omori.omorimod.headspace.MariThrown.Kind.POPCORN,
+                com.omori.omorimod.headspace.MariThrown.Kind.CHERRY_SODA, com.omori.omorimod.headspace.MariThrown.Kind.JAM,
+                com.omori.omorimod.headspace.MariThrown.Kind.TOFU}) {
+            serverCheck(1, "(" + kind + " at the pig)", player -> {
+                var mari = maris(player).get(0);
+                var t = new com.omori.omorimod.headspace.MariThrown(player.serverLevel(), mari, kind);
+                t.shoot(pig[0].getX() - t.getX(), pig[0].getY(0.5) - t.getY(), pig[0].getZ() - t.getZ(), 0.5F, 0);
+                player.serverLevel().addFreshEntity(t);
+                return true;
+            });
+            step(2, () -> { });
+            step(1, () -> screenshot("omoritest_picnic_thrown_" + kind.name().toLowerCase() + ".png"));
+            step(4, () -> screenshot("omoritest_picnic_burst_" + kind.name().toLowerCase() + ".png"));
+        }
+        serverCheck(1, "...DEFENSE, ATTACK, SPEED DOWN at tier 2", player -> {
+            int d = com.omori.omorimod.effect.StatDowns.tier(pig[0], com.omori.omorimod.effect.ModEffects.DEFENSE_DOWN);
+            int a = com.omori.omorimod.effect.StatDowns.tier(pig[0], com.omori.omorimod.effect.ModEffects.ATTACK_DOWN);
+            int s = com.omori.omorimod.effect.StatDowns.tier(pig[0], com.omori.omorimod.effect.ModEffects.SPEED_DOWN);
+            LOGGER.info("[OMORITEST] pig tiers defense {} attack {} speed {} health {}", d, a, s, pig[0].getHealth());
+            pig[0].discard();
+            return d == 2 && a == 2 && s == 2;
         });
         serverCheck(1, "(JAM PACKETS on the screen)", player -> {
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariJamPayload());
@@ -2597,9 +2634,10 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         step(4, () -> screenshot("omoritest_picnic_cookies_portrait.png"));
         step(25, () -> { });
-        serverCheck(1, "...75% of OMORI's HEART back", player -> {
+        serverCheck(1, "...a quarter of OMORI's HEART back", player -> {
             LOGGER.info("[OMORITEST] after the cookies {}/{}", player.getHealth(), player.getMaxHealth());
-            return player.getHealth() >= 4 + player.getMaxHealth() * 0.7F;
+            // (Not 75% any more; one more cookie of hers may come in the fight, still well under.)
+            return player.getHealth() >= 4 + player.getMaxHealth() * 0.2F && player.getHealth() < 4 + player.getMaxHealth() * 0.6F;
         });
         serverCheck(1, "(the bully gone)", player -> {
             player.serverLevel().players().remove(bully[0]);
@@ -2670,6 +2708,37 @@ public final class OmoriTestMod {
             com.omori.omorimod.headspace.MariStory.reset(player);
             return true;
         });
+
+        section("speed_down_hop");
+        // Sprint-jumping ("bunny hop") for 2 seconds on flat ground, without and with SPEED DOWN at its lowest (-30%):
+        // the hop goes about as much slower as walking does.
+        double[] hop = new double[2];
+        for (int run = 0; run < 2; run++) {
+            int r = run;
+            commands(1, "class @s omori", "gamemode survival", "effect clear @s",
+                    "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+            if (run == 1) {
+                serverCheck(1, "(SPEED DOWN -30%)", player -> {
+                    com.omori.omorimod.effect.StatDowns.lower(player, com.omori.omorimod.effect.ModEffects.SPEED_DOWN, 3, null, false);
+                    return com.omori.omorimod.effect.StatDowns.tier(player, com.omori.omorimod.effect.ModEffects.SPEED_DOWN) == 3;
+                });
+            }
+            step(20, () -> {
+                mc.player.setYRot(0);
+                mc.options.keyUp.setDown(true);
+                mc.options.keySprint.setDown(true);
+                mc.options.keyJump.setDown(true);
+            });
+            step(40, () -> {
+                mc.options.keyUp.setDown(false);
+                mc.options.keySprint.setDown(false);
+                mc.options.keyJump.setDown(false);
+                hop[r] = mc.player.getZ() - 1000.5;
+                LOGGER.info("[OMORITEST] sprint-jumped {} blocks in 2 s ({})", hop[r], r == 0 ? "no SPEED DOWN" : "SPEED DOWN -30%");
+            });
+        }
+        step(1, () -> check("SPEED DOWN -30%: the bunny hop goes at most ~80% as far", hop[1] > 1 && hop[1] < hop[0] * 0.8));
+        commands(1, "effect clear @s");
 
         section("mari_talk");
         // Talking to "Mari?" by a real right click, in the overworld too; at her picnic she turns to OMORI; with

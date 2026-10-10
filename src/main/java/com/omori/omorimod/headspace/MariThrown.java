@@ -1,5 +1,7 @@
 package com.omori.omorimod.headspace;
 
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.MariJamPayload;
@@ -7,12 +9,15 @@ import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.skill.SkillEffects;
 import com.omori.omorimod.skill.SkillUtil;
 import com.omori.omorimod.sound.ModSounds;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -22,23 +27,44 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Vector3f;
 
 /**
- * What "Mari?" throws from her picnic's basket: at the bullies, things from a picnic, each its own trouble (CANDY
- * hurts, JAM PACKETS cover the eyes, ROTTEN MILK poisons, TOFU slows, POPCORN blinds a moment, CHERRY SODA makes the
- * head spin); at OMORI (hurt), cookies like HERO's COOK (75% of its HEART back, HERO's animation and sounds). Nothing
- * thrown hurts an OMORI.
+ * What "Mari?" throws from her picnic's basket: at the bullies, things from a picnic, each its own trouble (CANDY:
+ * DEFENSE DOWN, a JAM jar: jam over the eyes and broken glass, ROTTEN MILK: poison and wither, TOFU slows, POPCORN:
+ * ATTACK DOWN, CHERRY SODA: SPEED DOWN; the stat downs go one tier lower with each hit, as OMORI's skills); at OMORI
+ * (hurt), cookies like HERO's COOK (a quarter of its HEART back, HERO's animation and sounds). Nothing thrown hurts an
+ * OMORI. Each bursts in its own colours where it lands (client/MariThrownRenderer draws them in colour).
  */
 public class MariThrown extends ThrowableItemProjectile {
 
+    /** ROTTEN MILK's poison and wither: 15 seconds. */
+    private static final int ROTTEN_TICKS = 15 * 20;
+
     public enum Kind {
-        CANDY, JAM, ROTTEN_MILK, TOFU, POPCORN, CHERRY_SODA, COOKIE;
+        CANDY(0xFF7EB6, 0xFFD6EA),
+        JAM(0xC9304A, 0xF0506A),
+        ROTTEN_MILK(0x8CC43C, 0xCFC58C),
+        TOFU(0xFAF0D2, 0xE3CF9E),
+        POPCORN(0xFFF6CC, 0xE8414E),
+        CHERRY_SODA(0xE8505E, 0xFFE8EE),
+        COOKIE(0xC9952E, 0x8A5E14);
 
         public static final Kind[] AT_BULLIES = {CANDY, JAM, ROTTEN_MILK, TOFU, POPCORN, CHERRY_SODA};
 
+        /** Its colours, for the burst where it lands. */
+        final int colour, colour2;
+
+        Kind(int colour, int colour2) {
+            this.colour = colour;
+            this.colour2 = colour2;
+        }
+
+        /** The item it is carried as (which kind it is, for the client too). */
         Item item() {
             return switch (this) {
                 case CANDY -> PocketItem.CANDY.item();
@@ -66,7 +92,7 @@ public class MariThrown extends ThrowableItemProjectile {
         return PocketItem.CANDY.item();
     }
 
-    private Kind kind() {
+    public Kind kind() {
         ItemStack stack = getItem();
         for (Kind kind : Kind.values()) {
             if (stack.is(kind.item())) {
@@ -79,7 +105,7 @@ public class MariThrown extends ThrowableItemProjectile {
     @Override
     protected void onHitEntity(EntityHitResult result) {
         super.onHitEntity(result);
-        if (!(level() instanceof ServerLevel level) || !(result.getEntity() instanceof LivingEntity target) || target instanceof MariEntity) {
+        if (!(level() instanceof ServerLevel) || !(result.getEntity() instanceof LivingEntity target) || target instanceof MariEntity) {
             return;
         }
         Kind kind = kind();
@@ -87,7 +113,7 @@ public class MariThrown extends ThrowableItemProjectile {
         if (kind == Kind.COOKIE) {
             if (omori && target instanceof ServerPlayer player) {
                 // HERO's COOK: his cookie eaten over it (and over its portrait), with his sounds (the cooking, four
-                // bites, the heal), and 75% of its HEART back with the last.
+                // bites, the heal), and a quarter of its HEART back with the last.
                 SkillUtil.showAnimation(player, player, "mari:cookies", 0);
                 sound(player, ModSounds.MARI_COOK.get());
                 for (int bite : new int[]{10, 13, 16, 19}) {
@@ -95,7 +121,7 @@ public class MariThrown extends ThrowableItemProjectile {
                 }
                 SkillEffects.later(24, () -> {
                     if (SkillEffects.stillThere(player)) {
-                        player.heal(player.getMaxHealth() * 0.75F);
+                        player.heal(player.getMaxHealth() * 0.25F);
                         sound(player, ModSounds.MARI_HEART_HEAL.get());
                     }
                 });
@@ -107,7 +133,10 @@ public class MariThrown extends ThrowableItemProjectile {
         }
         var source = damageSources().thrown(this, getOwner());
         switch (kind) {
-            case CANDY -> target.hurt(source, 3);
+            case CANDY -> {
+                target.hurt(source, 3);
+                StatDowns.lower(target, ModEffects.DEFENSE_DOWN, 1, getOwner());
+            }
             case JAM -> {
                 target.hurt(source, 1);
                 if (target instanceof ServerPlayer player) {
@@ -116,7 +145,8 @@ public class MariThrown extends ThrowableItemProjectile {
             }
             case ROTTEN_MILK -> {
                 target.hurt(source, 1);
-                target.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 0), getOwner());
+                target.addEffect(new MobEffectInstance(MobEffects.POISON, ROTTEN_TICKS, 0), getOwner());
+                target.addEffect(new MobEffectInstance(MobEffects.WITHER, ROTTEN_TICKS, 0), getOwner());
             }
             case TOFU -> {
                 target.hurt(source, 2);
@@ -124,11 +154,11 @@ public class MariThrown extends ThrowableItemProjectile {
             }
             case POPCORN -> {
                 target.hurt(source, 1);
-                target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0), getOwner());
+                StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, getOwner());
             }
             case CHERRY_SODA -> {
                 target.hurt(source, 2);
-                target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 120, 0), getOwner());
+                StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, getOwner());
             }
             default -> {
             }
@@ -143,8 +173,25 @@ public class MariThrown extends ThrowableItemProjectile {
     protected void onHit(HitResult result) {
         super.onHit(result);
         if (level() instanceof ServerLevel level) {
-            level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, getItem()), getX(), getY(), getZ(), 8, 0.1, 0.1, 0.1, 0.05);
+            burst(level, kind());
             discard();
+        }
+    }
+
+    /** Where it lands: bits of it in its colours; the JAM jar's glass breaking too. */
+    private void burst(ServerLevel level, Kind kind) {
+        double x = getX(), y = getY(), z = getZ();
+        if (kind == Kind.COOKIE) {
+            level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, getItem()), x, y, z, 8, 0.1, 0.1, 0.1, 0.05);
+            return;
+        }
+        for (int c : new int[]{kind.colour, kind.colour2}) {
+            Vector3f rgb = new Vector3f((c >> 16 & 255) / 255F, (c >> 8 & 255) / 255F, (c & 255) / 255F);
+            level.sendParticles(new DustParticleOptions(rgb, 1.2F), x, y, z, 10, 0.25, 0.25, 0.25, 0.05);
+        }
+        if (kind == Kind.JAM) {
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.GLASS.defaultBlockState()), x, y, z, 16, 0.2, 0.2, 0.2, 0.1);
+            level.playSound(null, x, y, z, SoundEvents.GLASS_BREAK, SoundSource.NEUTRAL, 0.8F, 1.2F);
         }
     }
 }
