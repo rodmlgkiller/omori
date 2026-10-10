@@ -12,7 +12,8 @@ import net.minecraft.world.phys.Vec3;
  * "Mari?" never fights at OMORI's side: while the OMORI she follows is in combat (OmoriBattle), she fades away with her
  * glitch (unseen, untouchable, nobody's target, going along with OMORI where it goes); once the combat is over she is
  * back next to it with her glitch (now and then as SOMETHING, as always) and, at most every two minutes, "I'm sorry,
- * OMORI. Everything went... blurry." TOAST too. Not at her picnic (she defends it there, see MariPicnic).
+ * OMORI. Everything went... blurry." TOAST too. Not at her picnic (she defends it there, see MariPicnic). Faded too while
+ * OMORI is defeated and taken back to WHITE SPACE (OmoriDefeat), where she never goes along.
  */
 final class MariFade {
 
@@ -29,7 +30,8 @@ final class MariFade {
         }
         ServerPlayer owner = mari.owner() == null ? null : level.getServer().getPlayerList().getPlayer(mari.owner());
         boolean fighting = owner != null && owner.level() == level && !owner.isSpectator()
-                && MariPicnic.stage(mari) == MariPicnic.Stage.NONE && OmoriBattle.get(owner).inCombat();
+                && MariPicnic.stage(mari) == MariPicnic.Stage.NONE
+                && (OmoriBattle.get(owner).inCombat() || com.omori.omorimod.battle.OmoriDefeat.active(owner));
         if (fighting && !mari.vanished()) {
             MariStory.glitch(level, mari.position(), mari);
             mari.getNavigation().stop();
@@ -54,8 +56,9 @@ final class MariFade {
                 MariStory.glitch(level, mari.position(), mari);
             }
         }
-        if (mari.vanished() && owner != null) {
-            // Along with OMORI, unseen (so she is where it is when the fight is over).
+        if (mari.vanished() && owner != null && !com.omori.omorimod.battle.OmoriDefeat.active(owner)) {
+            // Along with OMORI, unseen (so she is where it is when the fight is over); not while it is taken back to WHITE
+            // SPACE (not into the void after it): she never goes there with it, she waits at her picnic (MariStory).
             mari.setPos(owner.getX(), owner.getY(), owner.getZ());
             mari.setDeltaMovement(Vec3.ZERO);
         }

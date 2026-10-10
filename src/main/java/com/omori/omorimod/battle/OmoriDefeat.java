@@ -54,9 +54,10 @@ import java.util.UUID;
  * it, grab OMORI and drag it in, and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
  * NEUTRAL. Meanwhile nothing hurts it. The door stays open a while (DefeatConfig) for anyone to follow; once OMORI's
  * arrival is over, WHITE SPACE gets a way back to where it fell, open as long, somewhere within 10 blocks of the
- * room's middle. /kill takes it the same way. Falling into the void instead, its door shows up at once lying under it
- * (ahead the way it was going), OMORI falls into it arms up, and it all goes where it last stood (its things, the way
- * back). The clients play it all (client/DefeatClient) from {@link DefeatPayload}.
+ * room's middle, for whoever followed it (never OMORI itself: it leaves WHITE SPACE its own way).
+ * /kill takes it the same way. Falling into the void instead, its door shows up at once lying under it (ahead the
+ * way it was going), OMORI falls into it arms up, and it all goes where it last stood (its things, the way back).
+ * The clients play it all (client/DefeatClient) from {@link DefeatPayload}.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OmoriDefeat {
@@ -455,6 +456,8 @@ public final class OmoriDefeat {
         door.setYHeadRot(yaw);
         door.schedule(now + 10, now + 28, now + 28 + DefeatConfig.doorOpenTicks());
         door.leadTo(way.level, way.to, way.yaw);
+        // For whoever followed it; OMORI itself leaves WHITE SPACE its own way.
+        door.bar(player.getUUID());
         level.addFreshEntity(door);
     }
 

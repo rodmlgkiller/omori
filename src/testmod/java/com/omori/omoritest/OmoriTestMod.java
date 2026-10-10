@@ -2857,7 +2857,8 @@ public final class OmoriTestMod {
         // PLOT ARMOR: a lethal blow leaves OMORI at 1 ("did not succumb", its face, the badge empty), nothing takes it
         // lower for 3 s, it comes back out of combat. Without it: no death; on its knees, the WHITE DOOR, the red
         // hands, WHITE SPACE (HEART, JUICE full, NEUTRAL), part of its things and EXP dropped (never the knife, this
-        // mod's things last), WHITE SPACE's way back after its arrival (skipped) and through it back where it fell.
+        // mod's things last), WHITE SPACE's way back after its arrival (skipped), not for OMORI itself (its own way out
+        // of WHITE SPACE takes it back where it fell).
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "kill @e[type=item,distance=..30]",
                 "kill @e[type=experience_orb,distance=..30]");
@@ -2969,8 +2970,14 @@ public final class OmoriTestMod {
             return d >= 3.9 && d <= 10.1;
         });
         step(20, () -> screenshot("omoritest_defeat_8_way_back.png"));
-        serverCheck(1, "(through it)", player -> {
+        serverCheck(1, "(walking into it)", player -> {
             player.connection.teleport(exitAt[0].x, player.getY(), exitAt[0].z, player.getYRot(), 0);
+            return true;
+        });
+        step(20, () -> { });
+        serverCheck(1, "...not for OMORI itself (still in WHITE SPACE); for anyone else", player -> wayBackOnlyForOthers(player));
+        serverCheck(1, "(its own way out of WHITE SPACE)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
             return true;
         });
         step(20, () -> { });
@@ -3047,8 +3054,9 @@ public final class OmoriTestMod {
         section("defeat_void");
         // /kill doesn't kill an OMORI either (PLOT ARMOR or not): taken back to WHITE SPACE the same way. Falling into the
         // void: its WHITE DOOR shows up at once lying under it, ahead the way it was going, OMORI falls into it (arms up),
-        // WHITE SPACE; its things dropped where it last stood, and the way back leads there. The lying door's countdown
-        // lies flat, read from above whichever way one looks down at it.
+        // WHITE SPACE; its things dropped where it last stood, and leaving WHITE SPACE takes it there. Its "Mari?" never
+        // goes along (faded meanwhile, then waiting at her picnic). The lying door's countdown lies flat, read from above
+        // whichever way one looks down at it.
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "kill @e[type=item,distance=..30]",
                 "kill @e[type=experience_orb,distance=..30]");
@@ -3057,7 +3065,11 @@ public final class OmoriTestMod {
             com.omori.omorimod.battle.PlotArmor.restore(player);
             return com.omori.omorimod.battle.PlotArmor.ready(player);
         });
-        step(2, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "(\"Mari?\" following; her picnic's chunk loaded, to see her there)", player -> {
+            forcePicnicChunk(player, true);
+            return com.omori.omorimod.headspace.MariStory.summonFor(player) != null;
+        });
+        step(40, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         commands(1, "kill @s");
         serverCheck(5, "/kill: no death, taken (its PLOT ARMOR untouched)", player -> {
             LOGGER.info("[OMORITEST] after /kill alive {} health {} taken {}", player.isAlive(), player.getHealth(),
@@ -3066,11 +3078,20 @@ public final class OmoriTestMod {
                     && com.omori.omorimod.battle.PlotArmor.ready(player);
         });
         step(5, () -> check("...its defeat's screen, no death screen", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
+        serverCheck(1, "...\"Mari?\" fades away meanwhile", player -> maris(player).size() == 1 && maris(player).get(0).vanished());
         step(1, () -> screenshot("omoritest_kill_0.png"));
         step(1, () -> {
             if (mc.screen instanceof com.omori.omorimod.client.DefeatScreen screen) screen.skip();
         });
         serverCheck(10, "...in WHITE SPACE", player -> WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+        serverCheck(5, "...without \"Mari?\": she waits at her picnic", player -> {
+            var forest = player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL);
+            boolean waits = forest != null && !forest.getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(),
+                    m -> player.getUUID().equals(m.waitingFor())).isEmpty();
+            LOGGER.info("[OMORITEST] maris in WHITE SPACE {}, waiting in the forest {}", maris(player).size(), waits);
+            forcePicnicChunk(player, false);
+            return maris(player).isEmpty() && waits;
+        });
         step(30, () -> {
             if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
         });
@@ -3164,8 +3185,14 @@ public final class OmoriTestMod {
             voidExit[0] = doors.get(0).front(0.25);
             return true;
         });
-        serverCheck(1, "(through it)", player -> {
+        serverCheck(1, "(walking into it)", player -> {
             player.connection.teleport(voidExit[0].x, player.getY(), voidExit[0].z, player.getYRot(), 0);
+            return true;
+        });
+        step(20, () -> { });
+        serverCheck(1, "...not for OMORI itself (still in WHITE SPACE); for anyone else", player -> wayBackOnlyForOthers(player));
+        serverCheck(1, "(its own way out of WHITE SPACE)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
             return true;
         });
         step(20, () -> { });
@@ -3197,6 +3224,7 @@ public final class OmoriTestMod {
         serverCheck(1, "(defaults back)", player -> {
             com.omori.omorimod.battle.DefeatConfig.setForTests(20, "10%", "25%", 20);
             com.omori.omorimod.battle.PlotArmor.restore(player);
+            com.omori.omorimod.headspace.MariStory.reset(player);
             return true;
         });
 
@@ -3647,6 +3675,30 @@ public final class OmoriTestMod {
     }
 
     /** Every "Mari?" in the player's dimension. */
+    /**
+     * OMORI walked into WHITE SPACE's way back: it is still there (the way back is not for it), while anyone else may go
+     * through.
+     */
+    private static boolean wayBackOnlyForOthers(ServerPlayer player) {
+        var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(14));
+        var other = net.neoforged.neoforge.common.util.FakePlayerFactory.get(player.serverLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("follower".getBytes()), "follower"));
+        LOGGER.info("[OMORITEST] in {} doors {} open {} for OMORI {} for another {}", player.level().dimension().location(), doors.size(),
+                doors.size() == 1 && doors.get(0).isOpen(), doors.size() == 1 && doors.get(0).mayGoThrough(player),
+                doors.size() == 1 && doors.get(0).mayGoThrough(other));
+        return WhiteSpace.isIn(player.level()) && doors.size() == 1 && doors.get(0).isOpen() && !doors.get(0).mayGoThrough(player)
+                && doors.get(0).mayGoThrough(other);
+    }
+
+    /** "Mari?"'s picnic's chunk kept loaded (or not): nobody there, she would be unloaded as soon as she got there. */
+    private static void forcePicnicChunk(ServerPlayer player, boolean forced) {
+        var forest = player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL);
+        if (forest != null) {
+            var at = net.minecraft.core.BlockPos.containing(com.omori.omorimod.headspace.MariStory.picnic());
+            forest.setChunkForced(at.getX() >> 4, at.getZ() >> 4, forced);
+        }
+    }
+
     private static java.util.List<com.omori.omorimod.headspace.MariEntity> maris(net.minecraft.server.level.ServerPlayer player) {
         return new java.util.ArrayList<>(player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true));
     }

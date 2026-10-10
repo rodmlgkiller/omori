@@ -240,7 +240,7 @@ public final class DefeatClient {
 
     /**
      * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there (no
-     * waving), its legs kicking a little, looking down at the door it falls into.
+     * waving), its legs held ready to land (not kicking), looking down at the door it falls into.
      */
     private static void fallPose(HumanoidModel<?> model, float t, float ageInTicks) {
         float raise = OmoriDefeat.ease(t / 6);
@@ -250,12 +250,13 @@ public final class DefeatClient {
         model.leftArm.yRot = 0;
         model.rightArm.zRot = Mth.lerp(raise, 0.1F, 0.2F);
         model.leftArm.zRot = Mth.lerp(raise, -0.1F, -0.2F);
-        model.rightLeg.xRot = Mth.sin(ageInTicks * 0.9F) * 0.35F;
-        model.leftLeg.xRot = -Mth.sin(ageInTicks * 0.9F) * 0.35F;
+        // Legs ready to land: one a little forward, the other a little back, apart; still.
+        model.rightLeg.xRot = Mth.lerp(raise, 0, -0.3F);
+        model.leftLeg.xRot = Mth.lerp(raise, 0, 0.12F);
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
-        model.rightLeg.zRot = 0.12F;
-        model.leftLeg.zRot = -0.12F;
+        model.rightLeg.zRot = Mth.lerp(raise, 0, 0.14F);
+        model.leftLeg.zRot = Mth.lerp(raise, 0, -0.14F);
         model.body.xRot = 0;
         model.head.xRot = 0.6F;
         model.head.yRot = 0;

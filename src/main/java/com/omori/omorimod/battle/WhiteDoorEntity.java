@@ -32,7 +32,7 @@ import javax.annotation.Nullable;
  * The WHITE DOOR come for a defeated OMORI (OmoriDefeat), or WHITE SPACE's way back to where it fell. It shows up out
  * of nothing ({@link #APPEAR_TICKS}), opens as OMORI's WHITE DOOR does, stays open (a countdown over it) until
  * {@link #closeAt()}, closes and fades away. While open anyone can go through it, walking in or using it: the WHITE
- * DOOR to WHITE SPACE, the way back to its {@link #destination}. Never saved.
+ * DOOR to WHITE SPACE, the way back to its {@link #destination} (not the OMORI it was made for). Never saved.
  */
 public class WhiteDoorEntity extends Entity {
 
@@ -53,6 +53,9 @@ public class WhiteDoorEntity extends Entity {
     private ResourceKey<Level> destinationLevel;
     private Vec3 destination = Vec3.ZERO;
     private float destinationYaw;
+    /** Who can't go through it: the OMORI WHITE SPACE's way back was made for (it leaves WHITE SPACE its own way). */
+    @Nullable
+    private java.util.UUID barred;
     /** Who just came out of it (not sent straight back through it). */
     private final java.util.Map<java.util.UUID, Long> cameOut = new java.util.HashMap<>();
 
@@ -81,6 +84,16 @@ public class WhiteDoorEntity extends Entity {
         destinationLevel = level;
         destination = at;
         destinationYaw = yaw;
+    }
+
+    /** {@code who} can't go through it. */
+    public void bar(java.util.UUID who) {
+        barred = who;
+    }
+
+    /** Whether {@code player} can go through it now (open, and not the one it is barred to). */
+    public boolean mayGoThrough(Player player) {
+        return isOpen() && !player.isSpectator() && !player.getUUID().equals(barred);
     }
 
     public long appearAt() {
@@ -162,7 +175,7 @@ public class WhiteDoorEntity extends Entity {
             AABB doorway = lying() ? new AABB(position(), position()).inflate(0.9, 0, 0.9).expandTowards(0, 5.5, 0).move(0, -4.5, 0)
                     : new AABB(front(0.25), front(0.25)).inflate(0.4, 0, 0.4).expandTowards(0, 1.8, 0);
             for (Player player : level.getEntitiesOfClass(Player.class, doorway)) {
-                if (player instanceof ServerPlayer serverPlayer && !player.isSpectator()) {
+                if (player instanceof ServerPlayer serverPlayer && mayGoThrough(player)) {
                     goThrough(serverPlayer);
                 }
             }
@@ -177,7 +190,7 @@ public class WhiteDoorEntity extends Entity {
     /** Used (right click): through it, while open. */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND || !isOpen()) {
+        if (hand != InteractionHand.MAIN_HAND || !mayGoThrough(player)) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
@@ -190,7 +203,7 @@ public class WhiteDoorEntity extends Entity {
     public void goThrough(ServerPlayer player) {
         long now = level().getGameTime();
         Long out = cameOut.get(player.getUUID());
-        if (out != null && now - out < 40 || OmoriDefeat.active(player)) {
+        if (out != null && now - out < 40 || OmoriDefeat.active(player) || player.getUUID().equals(barred)) {
             return;
         }
         level().playSound(null, getX(), getY() + 1, getZ(), ModSounds.DEFEAT_DOOR_ENTER.get(), SoundSource.NEUTRAL, 1, 1);
