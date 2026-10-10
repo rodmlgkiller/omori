@@ -54,13 +54,15 @@ public final class DefeatClient {
     private static final float ARM_WIDTH = 0.78F, HAND_LENGTH = 0.62F;
     /** How far it sinks on its knees (its legs folded back under it). */
     private static final float KNEEL_DROP = 0.62F;
+    /** How far it sinks on one knee (in WHITE SPACE). */
+    private static final float STAND_DROP = 0.42F;
 
     /** A defeat as the server told it (DefeatPayload). */
-    public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, boolean fall, int fallIn) {
+    public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, boolean fall, int fallIn, boolean stand) {
 
         /** When it is all over (all dark). */
         float end() {
-            return fall ? fallIn + OmoriDefeat.FALL_AFTER : hasDoor ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
+            return stand ? OmoriDefeat.STAND_END : fall ? fallIn + OmoriDefeat.FALL_AFTER : hasDoor ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
         }
 
         /** The way the door faces (towards OMORI). */
@@ -109,9 +111,9 @@ public final class DefeatClient {
         boolean mine = mc.player != null && payload.playerId() == mc.player.getId();
         if (payload.active()) {
             Sequence sequence = new Sequence(payload.start(), payload.origin(), payload.hasDoor(), payload.door(), payload.doorYaw(),
-                    payload.fall(), payload.fallIn());
+                    payload.fall(), payload.fallIn(), payload.stand());
             ACTIVE.put(payload.playerId(), sequence);
-            if (mine) {
+            if (mine && !sequence.stand) {
                 mc.setScreen(new DefeatScreen(sequence));
             }
         } else {
@@ -199,6 +201,10 @@ public final class DefeatClient {
             fallPose(model, s, t);
             return;
         }
+        if (s.stand) {
+            standPose(model, t, ageInTicks);
+            return;
+        }
         float k = kneel(t), r = s.hasDoor ? reach(t) : 0;
         // Trembling, more and more as the hands come; still once it holds on to the red hand.
         float held = s.hasDoor ? Mth.clamp((t - (OmoriDefeat.GRAB - 1)) / 2, 0, 1) : 0;
@@ -258,6 +264,35 @@ public final class DefeatClient {
         model.hat.copyFrom(model.head);
     }
 
+    /** Defeated in WHITE SPACE: on one knee (0 standing to 1), then up again. */
+    static float standKneel(float t) {
+        return OmoriDefeat.ease(t / 8) * (1 - OmoriDefeat.ease((t - OmoriDefeat.STAND_RISES) / 12));
+    }
+
+    /**
+     * On one knee, hurt: its right knee on the ground (that leg back), its left foot ahead (that leg forward), slumped,
+     * its head down, breathing hard, its left hand on its left knee, its right arm hanging; then it gets up.
+     */
+    private static void standPose(HumanoidModel<?> model, float t, float ageInTicks) {
+        float a = standKneel(t);
+        float breath = Mth.sin(ageInTicks * 0.3F) * 0.05F;
+        model.rightLeg.xRot = Mth.lerp(a, model.rightLeg.xRot, 1.15F);
+        model.rightLeg.yRot = Mth.lerp(a, model.rightLeg.yRot, 0);
+        model.rightLeg.zRot = Mth.lerp(a, model.rightLeg.zRot, 0.06F);
+        model.leftLeg.xRot = Mth.lerp(a, model.leftLeg.xRot, -1.2F);
+        model.leftLeg.yRot = Mth.lerp(a, model.leftLeg.yRot, 0);
+        model.leftLeg.zRot = Mth.lerp(a, model.leftLeg.zRot, -0.06F);
+        model.body.xRot = Mth.lerp(a, model.body.xRot, 0.35F + breath);
+        model.head.xRot = Mth.lerp(a, model.head.xRot, 0.5F + breath * 0.5F);
+        model.head.yRot = Mth.lerp(a, model.head.yRot, 0);
+        model.rightArm.xRot = Mth.lerp(a, model.rightArm.xRot, -0.1F + breath);
+        model.rightArm.zRot = Mth.lerp(a, model.rightArm.zRot, 0.12F);
+        model.leftArm.xRot = Mth.lerp(a, model.leftArm.xRot, -0.75F);
+        model.leftArm.yRot = Mth.lerp(a, model.leftArm.yRot, 0.15F);
+        model.leftArm.zRot = Mth.lerp(a, model.leftArm.zRot, -0.05F);
+        model.hat.copyFrom(model.head);
+    }
+
     /** Sunk to its knees: the whole of it lower (its legs fold back under it). */
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
@@ -274,7 +309,8 @@ public final class DefeatClient {
             return;
         }
         event.getPoseStack().pushPose();
-        event.getPoseStack().translate(0, -KNEEL_DROP * Math.min(1, kneel(s.time(event.getPartialTick()))), 0);
+        float t = s.time(event.getPartialTick());
+        event.getPoseStack().translate(0, s.stand ? -STAND_DROP * standKneel(t) : -KNEEL_DROP * Math.min(1, kneel(t)), 0);
         LOWERED.add(event.getEntity().getId());
     }
 
@@ -288,8 +324,31 @@ public final class DefeatClient {
     /** Its own camera, placed each frame before the world is drawn. */
     @SubscribeEvent
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
-        if (Minecraft.getInstance().screen instanceof DefeatScreen screen) {
-            screen.frame(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        Minecraft mc = Minecraft.getInstance();
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        if (mc.screen instanceof DefeatScreen screen) {
+            screen.frame(partial);
+        }
+        // On one knee in WHITE SPACE: its own eyes lower too (back up as it gets up, the camera easing back after).
+        Sequence s = mc.player == null ? null : of(mc.player);
+        if (s != null && s.stand && mc.getCameraEntity() == mc.player) {
+            float eye = mc.player.getEyeHeight() - STAND_DROP * standKneel(s.time(partial));
+            com.omori.omorimod.mixin.client.CameraAccessor camera = (com.omori.omorimod.mixin.client.CameraAccessor) mc.gameRenderer.getMainCamera();
+            camera.omori$setEyeHeight(eye);
+            camera.omori$setEyeHeightOld(eye);
+        }
+    }
+
+    /** On one knee in WHITE SPACE: its player doesn't move (nor jump) meanwhile. */
+    @SubscribeEvent
+    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        Sequence s = of(event.getEntity());
+        if (s != null && s.stand) {
+            event.getInput().forwardImpulse = 0;
+            event.getInput().leftImpulse = 0;
+            event.getInput().up = event.getInput().down = event.getInput().left = event.getInput().right = false;
+            event.getInput().jumping = false;
+            event.getInput().shiftKeyDown = false;
         }
     }
 
@@ -306,6 +365,11 @@ public final class DefeatClient {
         }
         float t = s.time(0);
         float yaw = (float) Math.toDegrees(Math.atan2(-(s.door.x - s.origin.x), s.door.z - s.origin.z));
+        if (s.stand) {
+            // On one knee where it is.
+            player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
+            return;
+        }
         if (s.fall) {
             // Falling into its door: on as it was falling (the door is where it will be), never slowed down.
             player.fallDistance = 0;

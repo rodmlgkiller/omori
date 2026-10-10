@@ -3236,6 +3236,116 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("white_space_stand");
+        // Defeated in WHITE SPACE itself (here /kill, past PLOT ARMOR): not taken anywhere; on one knee, hurt, nothing
+        // takes its last HEART, the players around it pushed away, "OMORI did not succumb." typed over it; it gets up,
+        // HEART and JUICE full.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral");
+        serverCheck(20, "(to WHITE SPACE)", player -> {
+            WhiteSpace.send(player);
+            return true;
+        });
+        step(40, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        step(40, () -> mc.gui.getChat().clearMessages(false));
+        net.neoforged.neoforge.common.util.FakePlayer[] near = {null};
+        serverCheck(1, "(someone next to OMORI; OMORI hurt, its JUICE low)", player -> {
+            near[0] = net.neoforged.neoforge.common.util.FakePlayerFactory.get(player.serverLevel(),
+                    new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("near".getBytes()), "near"));
+            near[0].moveTo(player.getX() + 1.2, player.getY(), player.getZ(), 0, 0);
+            near[0].setDeltaMovement(Vec3.ZERO);
+            if (!player.serverLevel().players().contains(near[0])) player.serverLevel().players().add(near[0]);
+            player.setHealth(10);
+            com.omori.omorimod.juice.JuiceUtil.setAndSync(player, com.omori.omorimod.juice.JuiceUtil.get(player).withCurrent(1));
+            return WhiteSpace.isIn(player.level());
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        commands(1, "kill @s");
+        serverCheck(3, "/kill in WHITE SPACE: not taken anywhere, on one knee, 1 HEART left", player -> {
+            LOGGER.info("[OMORITEST] stand: in {} taken {} health {}", player.level().dimension().location(),
+                    com.omori.omorimod.battle.OmoriDefeat.active(player), player.getHealth());
+            return WhiteSpace.isIn(player.level()) && com.omori.omorimod.battle.OmoriDefeat.active(player) && player.isAlive()
+                    && player.getHealth() == 1;
+        });
+        step(1, () -> check("...no defeat screen (it goes nowhere)", !(mc.screen instanceof com.omori.omorimod.client.DefeatScreen)
+                && com.omori.omorimod.client.DefeatClient.taken()));
+        serverCheck(1, "...nothing takes its last HEART", player -> {
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+            return player.getHealth() == 1;
+        });
+        serverCheck(4, "...the one next to it pushed away", player -> {
+            LOGGER.info("[OMORITEST] pushed {}", near[0].getDeltaMovement());
+            return near[0].getDeltaMovement().x > 0.2;
+        });
+        step(10, () -> check("\"OMORI did not succumb.\" typed over it", com.omori.omorimod.client.OverheadLines.typed(mc.player.getId()) > 0));
+        step(10, () -> mc.options.hideGui = true);
+        step(5, () -> screenshot("omoritest_ws_stand_knee.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        step(5, () -> screenshot("omoritest_ws_stand_knee_back.png"));
+        net.minecraft.world.entity.Marker[] sideCamera = {null};
+        step(1, () -> {
+            // From its side (a camera of its own, 1 block to its right, looking at it; the third person view 4 behind).
+            sideCamera[0] = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+            Vec3 right = Vec3.directionFromRotation(0, mc.player.getYRot() + 90);
+            Vec3 at = mc.player.position().add(right.scale(1.0)).add(0, 1.0, 0);
+            sideCamera[0].moveTo(at.x, at.y, at.z, mc.player.getYRot() - 90, 10);
+            sideCamera[0].setOldPosAndRot();
+            com.omori.omorimod.client.CameraFix.cameraOn(sideCamera[0]);
+        });
+        step(4, () -> screenshot("omoritest_ws_stand_knee_side.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(60, "up again: HEART and JUICE full, not taken", player -> {
+            var juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+            LOGGER.info("[OMORITEST] up: taken {} health {} juice {}", com.omori.omorimod.battle.OmoriDefeat.active(player), player.getHealth(), juice);
+            return !com.omori.omorimod.battle.OmoriDefeat.active(player) && player.getHealth() == player.getMaxHealth()
+                    && juice.current() == juice.max() && WhiteSpace.isIn(player.level());
+        });
+        step(1, () -> screenshot("omoritest_ws_stand_up.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "(out of WHITE SPACE; nobody next to it)", player -> {
+            player.serverLevel().players().remove(near[0]);
+            com.omori.omorimod.battle.PlotArmor.restore(player);
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+            return true;
+        });
+
+        section("omori_names");
+        // OMORI players' names: "Omori" over their heads; in the player list their own name struck through in gray,
+        // "Omori" after it. Neither if the config says so.
+        commands(20, "class @s omori");
+        step(1, () -> {
+            var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            Component tab = info == null ? null : info.getTabListDisplayName();
+            LOGGER.info("[OMORITEST] tab name {}", tab);
+            check("the player list: its name struck through in gray, \"Omori\" after it", tab != null
+                    && tab.getString().equals(mc.player.getGameProfile().getName() + " Omori")
+                    && tab.getSiblings().get(0).getStyle().isStrikethrough()
+                    && net.minecraft.network.chat.TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.GRAY).equals(tab.getSiblings().get(0).getStyle().getColor()));
+            check("its name tag: \"Omori\"", nameTag().equals("Omori"));
+        });
+        step(1, () -> mc.options.keyPlayerList.setDown(true));
+        step(5, () -> screenshot("omoritest_names_tab.png"));
+        step(1, () -> mc.options.keyPlayerList.setDown(false));
+        serverCheck(1, "(config: neither)", player -> {
+            com.omori.omorimod.classes.OmoriNamesConfig.setForTests(false, false);
+            com.omori.omorimod.classes.OmoriNames.refreshAll(player.server);
+            return true;
+        });
+        step(20, () -> {
+            var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            check("...its own name in the list, over its head", (info == null || info.getTabListDisplayName() == null
+                    || info.getTabListDisplayName().getString().equals(mc.player.getGameProfile().getName()))
+                    && nameTag().equals(mc.player.getGameProfile().getName()));
+        });
+        serverCheck(1, "(defaults back)", player -> {
+            com.omori.omorimod.classes.OmoriNamesConfig.setForTests(true, true);
+            com.omori.omorimod.classes.OmoriNames.refreshAll(player.server);
+            return true;
+        });
+
         section("mari_talk");
         // Talking to "Mari?" by a real right click, in the overworld too; at her picnic she turns to OMORI; with
         // mari.defendAgainst ALL a monster hurting OMORI makes her fight; TOAST, the red hand picks her for LIFE JAM.
@@ -3696,6 +3806,15 @@ public final class OmoriTestMod {
                 doors.size() == 1 && doors.get(0).mayGoThrough(other));
         return WhiteSpace.isIn(player.level()) && doors.size() == 1 && doors.get(0).isOpen() && !doors.get(0).mayGoThrough(player)
                 && doors.get(0).mayGoThrough(other);
+    }
+
+    /** What the name tag over the local player would read. */
+    private static String nameTag() {
+        Minecraft mc = Minecraft.getInstance();
+        var event = new net.neoforged.neoforge.client.event.RenderNameTagEvent(mc.player, mc.player.getDisplayName(), null,
+                new com.mojang.blaze3d.vertex.PoseStack(), null, 0, 0);
+        com.omori.omorimod.client.OmoriNameTags.onNameTag(event);
+        return event.getContent().getString();
     }
 
     /** "Mari?"'s picnic's chunk kept loaded (or not): nobody there, she would be unloaded as soon as she got there. */

@@ -16,12 +16,12 @@ import java.util.function.Consumer;
  * Server -> the defeated OMORI and everyone who sees it (battle/OmoriDefeat): its defeat started at game time
  * {@code start} ({@code active}), where it fell ({@code origin}) and where the WHITE DOOR comes for it ({@code door},
  * facing {@code doorYaw}; {@code hasDoor} false: no room for one; {@code fall}: falling into the void, the door lying
- * under it, its top towards {@code doorYaw}, OMORI in it {@code fallIn} ticks after the start), or it is over
- * ({@code active} false).
+ * under it, its top towards {@code doorYaw}, OMORI in it {@code fallIn} ticks after the start; {@code stand}: in WHITE
+ * SPACE already, it gets up again where it is), or it is over ({@code active} false).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record DefeatPayload(int playerId, boolean active, long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw,
-                            boolean fall, int fallIn)
+                            boolean fall, int fallIn, boolean stand)
         implements CustomPacketPayload {
 
     public static final Type<DefeatPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "defeat"));
@@ -45,12 +45,13 @@ public record DefeatPayload(int playerId, boolean active, long start, Vec3 origi
                 buf.writeFloat(p.doorYaw);
                 buf.writeBoolean(p.fall);
                 buf.writeVarInt(p.fallIn);
+                buf.writeBoolean(p.stand);
             },
             buf -> new DefeatPayload(buf.readVarInt(), buf.readBoolean(), buf.readVarLong(), VEC3.decode(buf), buf.readBoolean(),
-                    VEC3.decode(buf), buf.readFloat(), buf.readBoolean(), buf.readVarInt()));
+                    VEC3.decode(buf), buf.readFloat(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean()));
 
     public static DefeatPayload over(int playerId) {
-        return new DefeatPayload(playerId, false, 0, Vec3.ZERO, false, Vec3.ZERO, 0, false, 0);
+        return new DefeatPayload(playerId, false, 0, Vec3.ZERO, false, Vec3.ZERO, 0, false, 0, false);
     }
 
     /** Set by the client code. */

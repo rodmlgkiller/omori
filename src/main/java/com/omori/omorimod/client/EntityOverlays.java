@@ -82,6 +82,20 @@ public final class EntityOverlays {
         pose.popPose();
     }
 
+    /**
+     * How high over its feet what is drawn over {@code entity} ends (its name tag, then the heart bar if {@code me}
+     * sees one there): where a line over it (OverheadLines) starts.
+     */
+    static double overlaysTop(LivingEntity entity, LocalPlayer me, float partialTick) {
+        Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(partialTick));
+        boolean showsName = entity instanceof Player || entity.shouldShowName();
+        double top = (nameTag != null ? nameTag.y : entity.getBbHeight()) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
+        boolean omori = ClassUtil.hasClass(me, OmoriClassRules.OMORI);
+        boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
+        boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
+        return top + (bar ? OmoriSprites.SLOT_H * BLOCKS_PER_PIXEL + 0.06 : 0);
+    }
+
     /** Living, visible to us, close enough and able to take damage. */
     private static boolean showsHealthBar(LivingEntity entity, LocalPlayer me) {
         return entity.isAlive()

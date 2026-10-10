@@ -35,5 +35,6 @@ public class OmoriMod {
         container.registerConfig(ModConfig.Type.SERVER, OmoriStatsConfig.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.headspace.MariConfig.SPEC, "omori-mari-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.battle.DefeatConfig.SPEC, "omori-defeat-server.toml");
+        container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.classes.OmoriNamesConfig.SPEC, "omori-names-server.toml");
     }
 }
