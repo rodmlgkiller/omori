@@ -46,7 +46,9 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** "Mari?": the talk is over (she looks back at what she was doing). */
         MARI_TALK_END,
         /** The Vast Forest: a picnic eaten (the screen white, its sounds over). */
-        PICNIC_EAT
+        PICNIC_EAT,
+        /** WHITE SPACE: OMORI's arrival is over (played or skipped): its way back may come (battle/OmoriDefeat). */
+        INTRO_DONE
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

@@ -1,0 +1,367 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.network.DefeatPayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.joml.Matrix4f;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * A defeated OMORI being taken back to WHITE SPACE (battle/OmoriDefeat), as everyone sees it: it sinks to its knees
+ * (legs folded under it, slumped, its head hanging, trembling more and more), looks up as the WHITE DOOR opens, one of
+ * OMORI's red hands reaches out of the doorway, seizes its wrists (its arms pulled straight out) and drags it in on its knees;
+ * it is a little see-through all along, and fades into the door. Its own player also gets DefeatScreen (the camera,
+ * the dark, the skip button) and is moved along the drag here.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class DefeatClient {
+
+    private static final ResourceLocation ARM = OmoriSprites.rl("textures/effect/defeat_arm.png");
+    /** defeat_arm.png: 192 x 120; its hand starts this far along it. */
+    private static final float HAND_U = 0.45F;
+    /** The arm's width (the picture's 120 px) and its hand's length (the picture's last 105 px), in blocks. */
+    private static final float ARM_WIDTH = 0.78F, HAND_LENGTH = 0.62F;
+    /** How far it sinks on its knees (its legs folded back under it). */
+    private static final float KNEEL_DROP = 0.62F;
+    /** Its opacity while it is taken. */
+    private static final float GHOST = 0.62F;
+
+    /** A defeat as the server told it (DefeatPayload). */
+    public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw) {
+
+        /** The way the door faces (towards OMORI). */
+        Vec3 doorFacing() {
+            float yaw = doorYaw * Mth.DEG_TO_RAD;
+            return new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
+        }
+
+        /** Where OMORI ends up being dragged: just in front of the doorway. */
+        Vec3 dragEnd() {
+            return door.add(doorFacing().scale(0.3));
+        }
+
+        float time(float partialTick) {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.level == null ? 0 : mc.level.getGameTime() - start + partialTick;
+        }
+
+        /** Where it is (being dragged) at {@code t}. */
+        Vec3 position(float t) {
+            if (!hasDoor || t < OmoriDefeat.GRAB) {
+                return origin;
+            }
+            float d = dragProgress(t);
+            return origin.add(dragEnd().subtract(origin).scale(d));
+        }
+    }
+
+    private static final Map<Integer, Sequence> ACTIVE = new HashMap<>();
+    /** Who got pushed down this frame (popped in Post). */
+    private static final Set<Integer> LOWERED = new HashSet<>();
+
+    static {
+        DefeatPayload.clientHandler = DefeatClient::handle;
+    }
+
+    private DefeatClient() {
+    }
+
+    /** (Loads the class, so the payload's handler is set.) */
+    public static void init0() {
+    }
+
+    private static void handle(DefeatPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean mine = mc.player != null && payload.playerId() == mc.player.getId();
+        if (payload.active()) {
+            Sequence sequence = new Sequence(payload.start(), payload.origin(), payload.hasDoor(), payload.door(), payload.doorYaw());
+            ACTIVE.put(payload.playerId(), sequence);
+            if (mine) {
+                mc.setScreen(new DefeatScreen(sequence));
+            }
+        } else {
+            ACTIVE.remove(payload.playerId());
+            if (mine && mc.screen instanceof DefeatScreen screen) {
+                screen.end();
+            }
+        }
+    }
+
+    @Nullable
+    public static Sequence of(Entity entity) {
+        return ACTIVE.get(entity.getId());
+    }
+
+    /** For tests: whether the local player is being taken. */
+    public static boolean taken() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && ACTIVE.containsKey(mc.player.getId());
+    }
+
+    // ---------------------------------------------------------------- the timeline
+
+    /** On its knees: 0 standing to 1, with a little give as it lands. */
+    static float kneel(float t) {
+        if (t < 14) {
+            return OmoriDefeat.ease(t / 14);
+        }
+        float s = t - 14;
+        return 1 + 0.07F * Mth.sin(s * 0.9F) * (float) Math.exp(-s * 0.3);
+    }
+
+    /** Its arms pulled out towards the door: 0 hanging to 1 straight out. */
+    static float reach(float t) {
+        return OmoriDefeat.ease((t - (OmoriDefeat.GRAB - 6)) / 7);
+    }
+
+    /** How far along the drag. */
+    static float dragProgress(float t) {
+        float d = (t - OmoriDefeat.GRAB) / (OmoriDefeat.DRAG_END - OmoriDefeat.GRAB);
+        // Slow, a jerk, faster: being hauled in.
+        d = Mth.clamp(d, 0, 1);
+        return OmoriDefeat.ease(d * d * 0.6F + d * 0.4F);
+    }
+
+    /** The red hands out of the doorway: 0 to 1 (reaching OMORI at GRAB). */
+    static float handsOut(float t) {
+        return OmoriDefeat.ease((t - OmoriDefeat.HANDS_OUT) / (OmoriDefeat.GRAB - OmoriDefeat.HANDS_OUT));
+    }
+
+    /** Its opacity: fading to see-through as it falls, out of sight into the door at the end. */
+    public static float alpha(Entity entity, float partialTick) {
+        Sequence s = of(entity);
+        if (s == null) {
+            return 1;
+        }
+        float t = s.time(partialTick);
+        float a = Mth.lerp(Mth.clamp(t / 8, 0, 1), 1, GHOST);
+        float end = s.hasDoor ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
+        float inDoor = s.hasDoor ? OmoriDefeat.DRAG_END : end - 12;
+        return a * (1 - Mth.clamp((t - inDoor) / (end - 2 - inDoor), 0, 1));
+    }
+
+    // ---------------------------------------------------------------- its pose
+
+    /** HumanoidModelMixin: its pose at this moment. */
+    public static void pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
+        Sequence s = entity instanceof Player ? of(entity) : null;
+        if (s == null) {
+            return;
+        }
+        float partial = ageInTicks - entity.tickCount;
+        float t = s.time(partial);
+        float k = kneel(t), r = s.hasDoor ? reach(t) : 0;
+        // Trembling, more and more as the hands come.
+        float fear = 0.012F + 0.03F * Mth.clamp((t - OmoriDefeat.DOOR_OPENS) / 20, 0, 1) * (1 - r * 0.5F);
+        float shake = Mth.sin(ageInTicks * 2.7F) * fear, shake2 = Mth.cos(ageInTicks * 3.3F) * fear;
+        float breath = Mth.sin(ageInTicks * 0.35F) * 0.04F;
+
+        // Legs: folded back under it (lying behind, it on its knees), a little apart.
+        model.rightLeg.xRot = k * Mth.HALF_PI;
+        model.leftLeg.xRot = k * Mth.HALF_PI;
+        model.rightLeg.yRot = 0;
+        model.leftLeg.yRot = 0;
+        model.rightLeg.zRot = 0.08F * k;
+        model.leftLeg.zRot = -0.08F * k;
+        // Body: slumped forward, more when pulled.
+        model.body.xRot = 0.32F * k + 0.25F * r + breath * k + shake;
+        // Head: hanging, up at the door as it opens, down again when seized.
+        float lookUp = s.hasDoor ? OmoriDefeat.ease((t - OmoriDefeat.DOOR_OPENS) / 10) * (1 - r * 0.6F) : 0;
+        model.head.xRot = Mth.lerp(lookUp, 0.65F, -0.05F) * k + shake2;
+        model.head.yRot = shake * 0.5F;
+        model.head.zRot = 0;
+        // Arms: limp at its sides, then pulled straight out to the door.
+        float hang = -0.18F * k + breath * 0.5F;
+        float out = -Mth.HALF_PI - 0.12F - model.body.xRot * 0.3F;
+        model.rightArm.xRot = Mth.lerp(r, hang, out) + shake2 * 0.6F;
+        model.leftArm.xRot = Mth.lerp(r, hang, out) - shake2 * 0.6F;
+        model.rightArm.yRot = Mth.lerp(r, 0, -0.18F);
+        model.leftArm.yRot = Mth.lerp(r, 0, 0.18F);
+        model.rightArm.zRot = Mth.lerp(r, 0.14F * k, 0.03F) + shake * 0.4F;
+        model.leftArm.zRot = Mth.lerp(r, -0.14F * k, -0.03F) - shake * 0.4F;
+        model.hat.copyFrom(model.head);
+    }
+
+    /** Sunk to its knees: the whole of it lower (its legs fold back under it). */
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
+        Sequence s = of(event.getEntity());
+        if (s == null || event.isCanceled()) {
+            return;
+        }
+        event.getPoseStack().pushPose();
+        event.getPoseStack().translate(0, -KNEEL_DROP * Math.min(1, kneel(s.time(event.getPartialTick()))), 0);
+        LOWERED.add(event.getEntity().getId());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
+        if (LOWERED.remove(event.getEntity().getId())) {
+            event.getPoseStack().popPose();
+        }
+    }
+
+    // ---------------------------------------------------------------- dragged along (its own player)
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof LocalPlayer player)) {
+            return;
+        }
+        Sequence s = of(player);
+        if (s == null) {
+            return;
+        }
+        float t = s.time(0);
+        float yaw = (float) Math.toDegrees(Math.atan2(-(s.door.x - s.origin.x), s.door.z - s.origin.z));
+        player.setDeltaMovement(Vec3.ZERO);
+        if (s.hasDoor && t >= OmoriDefeat.GRAB) {
+            Vec3 at = s.position(t);
+            player.setPos(at.x, at.y, at.z);
+            player.setYRot(yaw);
+            player.setYBodyRot(yaw);
+            player.setYHeadRot(yaw);
+        }
+    }
+
+    // ---------------------------------------------------------------- the red hands
+
+    @SubscribeEvent
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || ACTIVE.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 camera = event.getCamera().getPosition();
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        boolean drew = false;
+        for (Map.Entry<Integer, Sequence> entry : ACTIVE.entrySet()) {
+            Sequence s = entry.getValue();
+            float t = s.time(partial);
+            if (!s.hasDoor || t < OmoriDefeat.HANDS_OUT || t > OmoriDefeat.END + 2) {
+                continue;
+            }
+            Entity entity = mc.level.getEntity(entry.getKey());
+            Vec3 body = entity != null ? entity.getPosition(partial) : s.position(t);
+            float alpha = Mth.clamp((t - OmoriDefeat.HANDS_OUT) / 4, 0, 1) * (1 - Mth.clamp((t - (OmoriDefeat.END - 6)) / 8, 0, 1));
+            drawHands(pose, buffers, camera, s, body, t, alpha);
+            drew = true;
+        }
+        if (drew) {
+            buffers.endBatch(RenderType.entityTranslucent(ARM));
+        }
+    }
+
+    /**
+     * A red arm out of the doorway to OMORI's wrists (in front of it, at its arms' height once they
+     * are pulled out): stretched as far as it needs, the hand keeping its size, a slow wave along it.
+     */
+    private static void drawHands(PoseStack pose, MultiBufferSource buffers, Vec3 camera, Sequence s, Vec3 body, float t, float alpha) {
+        Vec3 facing = s.doorFacing(), side = new Vec3(facing.z, 0, -facing.x);
+        Vec3 towardDoor = s.door.subtract(body).multiply(1, 0, 1);
+        towardDoor = towardDoor.lengthSqr() < 1e-4 ? facing.scale(-1) : towardDoor.normalize();
+        Vec3 bodySide = new Vec3(towardDoor.z, 0, -towardDoor.x);
+        float e = t >= OmoriDefeat.GRAB ? 1 : handsOut(t);
+        // A little reach past, then back (grabbing).
+        float overshoot = t < OmoriDefeat.GRAB ? 0.06F * Mth.sin(Mth.clamp(e, 0, 1) * Mth.PI) : 0;
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(ARM));
+        // One arm, low out of the doorway, to OMORI's wrists held out together.
+        Vec3 from = s.door.add(facing.scale(0.04)).add(0, 1.0, 0);
+        Vec3 wrist = body.add(0, 0.98, 0).add(towardDoor.scale(0.48));
+        Vec3 to = from.add(wrist.subtract(from).scale(Math.min(1, e + overshoot)));
+        // Gripping hard while dragging: a small jerk.
+        if (t >= OmoriDefeat.GRAB && t < OmoriDefeat.DRAG_END) {
+            to = to.add(0, Mth.sin(t * 1.9F) * 0.02, 0);
+        }
+        drawArm(consumer, pose, camera, from, to, t, alpha, true);
+    }
+
+    /** One arm from the doorway to {@code to}, facing the camera around its own length. */
+    private static void drawArm(VertexConsumer consumer, PoseStack pose, Vec3 camera, Vec3 from, Vec3 to, float t, float alpha,
+                                boolean mirror) {
+        Vec3 along = to.subtract(from);
+        double length = along.length();
+        if (length < 0.05 || alpha <= 0) {
+            return;
+        }
+        Vec3 dir = along.scale(1 / length);
+        Vec3 toCamera = camera.subtract(from.add(along.scale(0.5)));
+        Vec3 across = dir.cross(toCamera);
+        across = across.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : across.normalize();
+        Vec3 normalCam = toCamera.normalize();
+        float hand = (float) Math.min(HAND_LENGTH, length * 0.6);
+        float forearm = (float) length - hand;
+        int color = Math.round(alpha * 255) << 24 | 0xFFFFFF;
+        float v0 = mirror ? 1 : 0, v1 = mirror ? 0 : 1;
+        // The forearm in pieces (a wave runs along it), then the hand whole.
+        int pieces = 6;
+        Vec3 prev = null;
+        float prevU = 0;
+        for (int i = 0; i <= pieces; i++) {
+            float f = i / (float) pieces;
+            float wave = Mth.sin(t * 0.45F + f * 4.5F) * 0.035F * (1 - f);
+            Vec3 at = from.add(dir.scale(forearm * f)).add(across.scale(wave));
+            float u = HAND_U * f;
+            if (prev != null) {
+                quad(consumer, pose, camera, prev, at, across, ARM_WIDTH, prevU, u, v0, v1, color, normalCam);
+            }
+            prev = at;
+            prevU = u;
+        }
+        quad(consumer, pose, camera, prev, to, across, ARM_WIDTH, HAND_U, 1, v0, v1, color, normalCam);
+    }
+
+    private static void quad(VertexConsumer consumer, PoseStack pose, Vec3 camera, Vec3 a, Vec3 b, Vec3 across, float width,
+                             float u0, float u1, float v0, float v1, int color, Vec3 normal) {
+        Vec3 half = across.scale(width / 2);
+        Matrix4f m = pose.last().pose();
+        vertex(consumer, pose, m, a.add(half).subtract(camera), u0, v0, color, normal);
+        vertex(consumer, pose, m, a.subtract(half).subtract(camera), u0, v1, color, normal);
+        vertex(consumer, pose, m, b.subtract(half).subtract(camera), u1, v1, color, normal);
+        vertex(consumer, pose, m, b.add(half).subtract(camera), u1, v0, color, normal);
+    }
+
+    private static void vertex(VertexConsumer consumer, PoseStack pose, Matrix4f m, Vec3 p, float u, float v, int color, Vec3 normal) {
+        consumer.addVertex(m, (float) p.x, (float) p.y, (float) p.z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), (float) normal.x, (float) normal.y, (float) normal.z);
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ACTIVE.clear();
+        LOWERED.clear();
+    }
+}

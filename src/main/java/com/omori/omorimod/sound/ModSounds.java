@@ -123,6 +123,15 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_MUNCH = register("mari.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_HEART_HEAL = register("mari.heart_heal");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_EQUIP = register("menu.equip");
+    /** PLOT ARMOR and defeat (OmoriSource: SE_HEARTBEAT, boss_something_heartbeat (the low HEART overlay), [sfx]battle_ekg_beep,
+     * SE_red_hands, se_door_default, SE_Door_Exit, SE_Door_Enter). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_HEARTBEAT = register("defeat.heartbeat");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LOW_HEALTH_HEARTBEAT = register("defeat.heartbeat_loop");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LOW_HEALTH_BEEP = register("defeat.ekg_beep");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_RED_HANDS = register("defeat.red_hands");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_DOOR_OPEN = register("defeat.door_open");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_DOOR_CLOSE = register("defeat.door_close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_DOOR_ENTER = register("defeat.door_enter");
 
     private ModSounds() {
     }

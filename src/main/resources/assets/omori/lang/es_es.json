@@ -630,5 +630,10 @@
   "headspace.omori.mari.advice.3": "Lleva siempre algo de comer en los bolsillos. Nunca sabes cuándo lo vas a necesitar.",
   "headspace.omori.mari.advice.4": "Los sentimientos también cuentan: FELIZ te hace más rápido, TRISTE más resistente y ENFADADO golpea más fuerte.",
   "headspace.omori.mari.advice.5": "Tus amigos son más fuertes juntos. No intentes hacerlo todo solo.",
-  "headspace.omori.mari.advice.6": "Si encuentras un MAILBOX, echa un vistazo dentro. ¡Pero no olvides pagar!"
+  "headspace.omori.mari.advice.6": "Si encuentras un MAILBOX, echa un vistazo dentro. ¡Pero no olvides pagar!",
+  "battle.omori.did_not_succumb": "OMORI no sucumbió.",
+  "entity.omori.white_door": "WHITE DOOR",
+  "subtitles.omori.defeat.red_hands": "Unas manos rojas se extienden",
+  "subtitles.omori.defeat.door_open": "Se abre la WHITE DOOR",
+  "subtitles.omori.defeat.door_close": "Se cierra la WHITE DOOR"
 }

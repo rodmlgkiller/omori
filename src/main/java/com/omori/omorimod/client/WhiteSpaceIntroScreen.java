@@ -142,6 +142,8 @@ public class WhiteSpaceIntroScreen extends Screen {
     private final boolean[] cueDone;
     private final List<Ambience> playing = new ArrayList<>();
     private final boolean[] bgsStarted;
+    /** Its skip button (bottom right). */
+    private final SkipButton skip = new SkipButton();
 
     public WhiteSpaceIntroScreen(boolean first) {
         super(Component.translatable("whitespace." + OmoriMod.MOD_ID + ".intro"));
@@ -273,6 +275,9 @@ public class WhiteSpaceIntroScreen extends Screen {
 
     @Override
     public void removed() {
+        // Over (played or skipped): the server may open its way back now (battle/OmoriDefeat).
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.omori.omorimod.network.WhiteSpaceActionPayload(
+                com.omori.omorimod.network.WhiteSpaceActionPayload.Action.INTRO_DONE));
         playing.forEach(ambience -> Minecraft.getInstance().getSoundManager().stop(ambience));
         WhiteSpaceCameraPan.stop();
     }
@@ -303,6 +308,22 @@ public class WhiteSpaceIntroScreen extends Screen {
         if (tint[1] > 0) {
             graphics.fill(0, 0, width, height, tint[1] << 24 | tint[0] << 16 | tint[0] << 8 | tint[0]);
         }
+        skip.render(graphics, mouseX, mouseY, width, height);
+    }
+
+    /** The skip button: straight to WHITE SPACE (the camera back on OMORI). */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (skip.clicked(mouseX, mouseY, width, height)) {
+            skip();
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** For tests too: as if its skip button were clicked. */
+    public void skip() {
+        onClose();
     }
 
     private float blackAlpha(float frame) {

@@ -48,6 +48,8 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     private static final ResourceLocation STRING = OmoriSprites.rl("textures/whitespace/ws_string.png");
     /** [SF]WS_String: 1 x 434 px, at the sheet's 32 px a block. */
     private static final float STRING_LENGTH = 434 / 32F, STRING_WIDTH = 1 / 32F;
+    /** Blocks away at which a block is about this many screen pixels (a 960 px high window, Minecraft's 70 degrees). */
+    private static final float STRING_PIXELS_AWAY = 480;
 
     /** Which pixels of each texture are there (alpha at least half), read once from the texture's file. */
     private static final Map<ResourceLocation, Mask> MASKS = new HashMap<>();
@@ -129,7 +131,12 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                 quad(consumer, pose, matrix, -w / 2F, 0, 0, w / 2F, h, 0, frame[0] / tw, (frame[1] + h) / th,
                         (frame[0] + w) / tw, frame[1] / th);
                 if (object == WhiteSpaceObject.LIGHTBULB) {
-                    float stringWidth = STRING_WIDTH * sheet.pixelsPerBlock, stringLength = STRING_LENGTH * sheet.pixelsPerBlock;
+                    // 1/32 of a block is less than a screen pixel from afar (the camera coming down from the top of
+                    // the map): never thinner than about one and a half.
+                    double distance = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                            .distanceTo(Vec3.atCenterOf(entity.getBlockPos()));
+                    float width = Math.max(STRING_WIDTH, (float) distance / STRING_PIXELS_AWAY);
+                    float stringWidth = width * sheet.pixelsPerBlock, stringLength = STRING_LENGTH * sheet.pixelsPerBlock;
                     quad(buffers.getBuffer(RenderType.entityCutoutNoCull(STRING)), pose, matrix,
                             -stringWidth / 2, h, 0, stringWidth / 2, h + stringLength, 0, 0, 1, 1, 0);
                 }
@@ -320,6 +327,57 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         float[] angles = entity.doorEvent() == WhiteSpaceObjectBlockEntity.OPEN ? DOOR_OPENING : DOOR_CLOSING;
         int step = (int) ((Util.getMillis() - entity.doorEventAt()) * 60 / 1000 / DOOR_STEP_FRAMES);
         return angles[Math.min(step, angles.length - 1)];
+    }
+
+    /** The colour every textured vertex gets (white; less opaque while drawWhiteDoor fades a door in or out). */
+    private static int vertexColor = 0xFFFFFFFF;
+
+    /** The WHITE DOOR's swing {@code ticks} after it started opening ({@code opening}) or closing, as the room's does. */
+    public static float doorAngle(boolean opening, float ticks) {
+        float[] angles = opening ? DOOR_OPENING : DOOR_CLOSING;
+        int step = (int) (Math.max(0, ticks) * 3 / DOOR_STEP_FRAMES);
+        return angles[Math.min(step, angles.length - 1)];
+    }
+
+    /**
+     * The WHITE DOOR as the room's (battle/WhiteDoorEntity's renderer): its bottom middle at the pose, its front facing
+     * +z, swung open {@code angle} degrees (the black doorway behind), {@code alpha} opaque (it comes out of nothing).
+     */
+    public static void drawWhiteDoor(PoseStack pose, MultiBufferSource buffers, float angle, float alpha) {
+        int a = Math.round(Mth.clamp(alpha, 0, 1) * 255);
+        if (a < 4) {
+            return;
+        }
+        WhiteSpaceObject object = WhiteSpaceObject.WHITE_DOOR;
+        WhiteSpaceObject.Sheet sheet = object.sheet();
+        ResourceLocation texture = OmoriSprites.rl(sheet.texture);
+        int[] frame = object.frame(Util.getMillis());
+        boolean solid = a == 255;
+        pose.pushPose();
+        float pixel = 1 / sheet.pixelsPerBlock;
+        pose.scale(pixel, pixel, pixel);
+        int w = sheet.frameWidth, h = sheet.frameHeight;
+        pose.translate(-w / 2F, 0, 0);
+        vertexColor = a << 24 | 0xFFFFFF;
+        try {
+            if (angle > 0) {
+                Matrix4f matrix = pose.last().pose();
+                VertexConsumer doorway = buffers.getBuffer(solid ? RenderType.entitySolid(WHITE) : RenderType.entityTranslucent(WHITE));
+                colorVertex(doorway, pose, matrix, 0, h, 0, a << 24);
+                colorVertex(doorway, pose, matrix, 0, 0, 0, a << 24);
+                colorVertex(doorway, pose, matrix, w, 0, 0, a << 24);
+                colorVertex(doorway, pose, matrix, w, h, 0, a << 24);
+                float front = sheet.depthPixels / 2;
+                pose.translate(0, 0, front);
+                pose.mulPose(Axis.YP.rotationDegrees(-angle));
+                pose.translate(0, 0, -front);
+            }
+            drawCutOut(buffers.getBuffer(solid ? RenderType.entityCutoutNoCull(texture) : RenderType.entityTranslucent(texture)),
+                    pose, texture, sheet, frame[0], frame[1], w, h);
+        } finally {
+            vertexColor = 0xFFFFFFFF;
+        }
+        pose.popPose();
     }
 
     /** The black behind the open door, seen from the front only. */
@@ -560,7 +618,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
 
     private static void vertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float y, float z, float u, float v) {
         // Every face lit as if from above: no shading anywhere.
-        consumer.addVertex(matrix, x, y, z).setColor(0xFFFFFFFF).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+        consumer.addVertex(matrix, x, y, z).setColor(vertexColor).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
     }
 

@@ -136,6 +136,10 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.MariStory.act(player, action);
             return;
         }
+        if (action == WhiteSpaceActionPayload.Action.INTRO_DONE) {
+            com.omori.omorimod.battle.OmoriDefeat.introDone(player);
+            return;
+        }
         if (action == WhiteSpaceActionPayload.Action.PICNIC_EAT) {
             com.omori.omorimod.headspace.Headspace.picnicEaten(player);
             return;

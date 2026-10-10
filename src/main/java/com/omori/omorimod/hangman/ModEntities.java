@@ -49,6 +49,15 @@ public final class ModEntities {
                     .noSummon()
                     .build("mari_thrown"));
 
+    /** The WHITE DOOR come for a defeated OMORI, or WHITE SPACE's way back (battle/OmoriDefeat). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.battle.WhiteDoorEntity>> WHITE_DOOR = ENTITY_TYPES.register("white_door",
+            () -> EntityType.Builder.<com.omori.omorimod.battle.WhiteDoorEntity>of(com.omori.omorimod.battle.WhiteDoorEntity::new, MobCategory.MISC)
+                    .sized(0.8F, 2.0F)
+                    .clientTrackingRange(10)
+                    .updateInterval(20)
+                    .noSummon()
+                    .build("white_door"));
+
     private ModEntities() {
     }
 

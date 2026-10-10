@@ -96,5 +96,12 @@
   "mari.something": {"sounds": ["omori:mari/se_something"]},
   "mari.cook": {"sounds": ["omori:mari/ba_cook_1"]},
   "mari.munch": {"sounds": ["omori:mari/gen_munch"]},
-  "mari.heart_heal": {"sounds": ["omori:mari/ba_heart_heal"]}
+  "mari.heart_heal": {"sounds": ["omori:mari/ba_heart_heal"]},
+  "defeat.heartbeat": {"sounds": ["omori:defeat/heartbeat"]},
+  "defeat.heartbeat_loop": {"sounds": [{"name": "omori:defeat/heartbeat_loop", "stream": true}]},
+  "defeat.ekg_beep": {"sounds": ["omori:defeat/ekg_beep"]},
+  "defeat.red_hands": {"sounds": ["omori:defeat/red_hands"], "subtitle": "subtitles.omori.defeat.red_hands"},
+  "defeat.door_open": {"sounds": ["omori:defeat/door_open"], "subtitle": "subtitles.omori.defeat.door_open"},
+  "defeat.door_close": {"sounds": ["omori:defeat/door_close"], "subtitle": "subtitles.omori.defeat.door_close"},
+  "defeat.door_enter": {"sounds": ["omori:defeat/door_enter"]}
 }

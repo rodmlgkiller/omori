@@ -24,7 +24,8 @@ import java.util.function.Predicate;
 
 /**
  * Drawn over other living entities, as a camera-facing billboard just above the head (below
- * the name tag): the entity's damage props (for every player) and, for omori players only, an OMORI heart bar.
+ * the name tag): the entity's damage props (for every player) and an OMORI heart bar: over everyone for omori players,
+ * over omori players for everyone.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class EntityOverlays {
@@ -53,8 +54,9 @@ public final class EntityOverlays {
             return;
         }
         Predicate<Popup> shown = entity == me && omori ? popup -> popup == Popup.MISS : popup -> true;
-        // Health bars are an omori thing; damage props are seen by everyone.
-        boolean bar = omori && entity != me && showsHealthBar(entity, me);
+        // An omori sees health bars over everyone; everyone sees them over omori players. Damage props: everyone.
+        boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
+        boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
         boolean popups = DamagePopups.hasPopups(entity.getId(), shown);
         if (!bar && !popups) {
             return;

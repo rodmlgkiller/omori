@@ -334,8 +334,9 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.keyUse.setDown(false));
 
         section("death");
-        // Dying for real: a husk with AI kills omori; the death screen must show up and respawning must work.
-        commands(5, "emotion @s neutral", "effect clear @s", "tp @s 1000 -60 1000 0 0",
+        // Dying for real (not an omori: an omori is never killed, see section plot_armor): a husk with AI kills the
+        // player; the death screen must show up and respawning must work.
+        commands(5, "class @s none", "emotion @s neutral", "effect clear @s", "tp @s 1000 -60 1000 0 0",
                 "summon minecraft:husk 1000 -60 1001.5 {PersistenceRequired:1b}");
         // One husk hit must be enough (its AI sometimes stops attacking for a while).
         step(1, () -> withServerPlayer(player -> player.setHealth(1)));
@@ -348,7 +349,7 @@ public final class OmoriTestMod {
             }
         });
         serverCheck(30, "respawned with full HEART", player -> !player.isDeadOrDying() && player.getHealth() == player.getMaxHealth());
-        commands(1, "kill @e[type=husk,distance=..20]");
+        commands(1, "kill @e[type=husk,distance=..20]", "class @s omori");
         // /kill must work the same way.
         commands(5, "kill @s");
         step(20, () -> check("/kill: the death screen is shown", mc.screen instanceof DeathScreen));
@@ -2848,6 +2849,197 @@ public final class OmoriTestMod {
         step(1, () -> mc.setScreen(null));
         serverCheck(1, "(gone for good, for the next tests)", player -> {
             com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
+        section("plot_armor");
+        // PLOT ARMOR: a lethal blow leaves OMORI at 1 ("did not succumb", its face, the badge empty), nothing takes it
+        // lower for 3 s, it comes back out of combat. Without it: no death; on its knees, the WHITE DOOR, the red
+        // hands, WHITE SPACE (HEART, JUICE full, NEUTRAL), part of its things and EXP dropped (never the knife, this
+        // mod's things last), WHITE SPACE's way back after its arrival (skipped) and through it back where it fell.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "kill @e[type=item,distance=..30]",
+                "kill @e[type=experience_orb,distance=..30]");
+        serverCheck(20, "(config: back after 2 s, half the EXP and things, door open 8 s)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(2, "50%", "50%", 8);
+            com.omori.omorimod.battle.PlotArmor.restore(player);
+            return true;
+        });
+        step(2, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(5, "a lethal blow: 1 HEART left, PLOT ARMOR used", player -> {
+            player.setHealth(10);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+            LOGGER.info("[OMORITEST] after the blow {} ready {} defeated {}", player.getHealth(),
+                    com.omori.omorimod.battle.PlotArmor.ready(player), com.omori.omorimod.battle.OmoriDefeat.active(player));
+            return player.getHealth() == 1 && !com.omori.omorimod.battle.PlotArmor.ready(player) && !com.omori.omorimod.battle.OmoriDefeat.active(player);
+        });
+        step(3, () -> check("its heart drops off, falling down the screen", com.omori.omorimod.client.PlotArmorClient.falling()));
+        step(1, () -> screenshot("omoritest_plot_armor_fall_0.png"));
+        step(5, () -> screenshot("omoritest_plot_armor_fall_1.png"));
+        step(5, () -> screenshot("omoritest_plot_armor_fall_2.png"));
+        step(11, () -> check("\"OMORI did not succumb.\", its face", com.omori.omorimod.client.PlotArmorClient.justSaved()
+                && com.omori.omorimod.client.OmoriMessageBox.currentText() != null
+                && com.omori.omorimod.client.OmoriMessageBox.currentText().getContents() instanceof TranslatableContents t
+                && t.getKey().equals("battle.omori.did_not_succumb")));
+        step(1, () -> screenshot("omoritest_plot_armor_saved.png"));
+        serverCheck(1, "for 3 s, nothing takes it below 1", player -> {
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+            return player.getHealth() == 1 && !com.omori.omorimod.battle.OmoriDefeat.active(player);
+        });
+        step(1, () -> check("the badge: used", !com.omori.omorimod.client.PlotArmorClient.ready()));
+        step(70, () -> check("out of combat 2 s: back", com.omori.omorimod.client.PlotArmorClient.ready()));
+        step(3, () -> screenshot("omoritest_plot_armor_back.png"));
+        serverCheck(1, "(its things, its EXP; PLOT ARMOR used again)", player -> {
+            for (int i = 1; i < 36; i++) player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            player.getInventory().setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+            player.getInventory().setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 10));
+            player.getInventory().setItem(3, new net.minecraft.world.item.ItemStack(com.omori.omorimod.pocket.PocketItem.TOFU.item(), 5));
+            com.omori.omorimod.exp.OmoriExp.setTotalAndSync(player, com.omori.omorimod.exp.OmoriLevels.totalFor(3) + 40);
+            // (Not back before the next blow.)
+            com.omori.omorimod.battle.DefeatConfig.setForTests(600, "50%", "50%", 8);
+            player.setHealth(10);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+            return player.getHealth() == 1 && !com.omori.omorimod.battle.PlotArmor.ready(player);
+        });
+        int[] expBefore = {0};
+        serverCheck(100, "no PLOT ARMOR: no death, taken", player -> {
+            expBefore[0] = com.omori.omorimod.exp.OmoriExp.getTotal(player);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+            return player.isAlive() && player.getHealth() == 1 && com.omori.omorimod.battle.OmoriDefeat.active(player);
+        });
+        serverCheck(1, "...half its things dropped, Minecraft's first (40 of 79), the knife and its TOFU kept; the EXP of its level lost",
+                player -> {
+                    int dropped = player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(6)).stream()
+                            .mapToInt(item -> item.getItem().getCount()).sum();
+                    int tofu = player.getInventory().countItem(com.omori.omorimod.pocket.PocketItem.TOFU.item());
+                    int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player);
+                    long orbs = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class,
+                            player.getBoundingBox().inflate(6)).size();
+                    LOGGER.info("[OMORITEST] dropped {} tofu kept {} knife {} exp {} -> {} orbs {}", dropped, tofu, knifeOk(player),
+                            expBefore[0], exp, orbs);
+                    return dropped == 40 && tofu == 5 && knifeOk(player) && exp == expBefore[0] - 40 && orbs > 0;
+                });
+        serverCheck(1, "...the WHITE DOOR coming, at least 5 blocks away", player -> {
+            var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(12));
+            LOGGER.info("[OMORITEST] doors {}", doors.stream().map(d -> d.position() + " " + d.distanceTo(player)).toList());
+            return doors.size() == 1 && doors.get(0).distanceTo(player) >= 4.99;
+        });
+        step(6, () -> check("its own view: the defeat's screen", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
+        step(1, () -> screenshot("omoritest_defeat_0_knees.png"));
+        serverCheck(1, "nothing hurts it meanwhile", player -> {
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+            return player.getHealth() == 1 && com.omori.omorimod.battle.OmoriDefeat.active(player);
+        });
+        step(22, () -> screenshot("omoritest_defeat_1_door.png"));
+        step(18, () -> screenshot("omoritest_defeat_2_open.png"));
+        step(14, () -> screenshot("omoritest_defeat_3_hands.png"));
+        step(16, () -> screenshot("omoritest_defeat_4_dragged.png"));
+        step(14, () -> screenshot("omoritest_defeat_5_dragged.png"));
+        step(10, () -> screenshot("omoritest_defeat_6_in.png"));
+        step(25, () -> { });
+        serverCheck(1, "WHITE SPACE: the room's middle, HEART and JUICE full, NEUTRAL", player -> {
+            var juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+            LOGGER.info("[OMORITEST] arrived {} at {} health {} juice {} emotion {}", player.level().dimension().location(), player.position(),
+                    player.getHealth(), juice, EmotionUtil.get(player));
+            return WhiteSpace.isIn(player.level()) && player.position().distanceTo(WhiteSpace.SPAWN) < 1
+                    && player.getHealth() == player.getMaxHealth() && juice.current() == juice.max()
+                    && EmotionUtil.get(player) == com.omori.omorimod.emotion.Emotion.NEUTRAL;
+        });
+        step(30, () -> check("its arrival plays (with its skip button)", mc.screen instanceof WhiteSpaceIntroScreen));
+        step(1, () -> screenshot("omoritest_defeat_7_arrival_skip.png"));
+        step(1, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        step(50, () -> { });
+        Vec3[] exitAt = {Vec3.ZERO};
+        serverCheck(1, "arrival over: the way back, 4 to 10 blocks from the middle", player -> {
+            var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(14));
+            LOGGER.info("[OMORITEST] ways back {}", doors.stream().map(d -> d.position() + " " + d.position().distanceTo(WhiteSpace.SPAWN)).toList());
+            if (doors.size() != 1) return false;
+            exitAt[0] = doors.get(0).front(0.25);
+            double d = doors.get(0).position().distanceTo(WhiteSpace.SPAWN);
+            Vec3 to = doors.get(0).position().subtract(player.position());
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(), (float) Math.toDegrees(Math.atan2(-to.x, to.z)), 5);
+            return d >= 3.9 && d <= 10.1;
+        });
+        step(20, () -> screenshot("omoritest_defeat_8_way_back.png"));
+        serverCheck(1, "(through it)", player -> {
+            player.connection.teleport(exitAt[0].x, player.getY(), exitAt[0].z, player.getYRot(), 0);
+            return true;
+        });
+        step(20, () -> { });
+        serverCheck(1, "...back where it fell", player -> {
+            LOGGER.info("[OMORITEST] back at {} in {}", player.position(), player.level().dimension().location());
+            return player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                    && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 12;
+        });
+        step(5, () -> screenshot("omoritest_defeat_9_back.png"));
+        // Skipped: straight to WHITE SPACE.
+        serverCheck(1, "(defeated again)", player -> {
+            com.omori.omorimod.battle.PlotArmor.restore(player);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+            player.invulnerableTime = 0;
+            com.omori.omorimod.battle.DefeatConfig.setForTests(600, "0", "0", 8);
+            return true;
+        });
+        step(70, () -> withServerPlayer(player -> {
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 200);
+        }));
+        step(30, () -> {
+            check("(its screen)", mc.screen instanceof com.omori.omorimod.client.DefeatScreen);
+            if (mc.screen instanceof com.omori.omorimod.client.DefeatScreen screen) screen.skip();
+        });
+        step(10, () -> { });
+        serverCheck(1, "skipped: in WHITE SPACE at once", player -> WhiteSpace.isIn(player.level())
+                && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+        step(5, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        // The first arrival's camera coming down: the bulb's string seen from afar, no bounce at the end.
+        serverCheck(20, "(first arrival again)", player -> {
+            var p = player.getData(com.omori.omorimod.ModAttachments.WHITE_SPACE_PROGRESS);
+            player.setData(com.omori.omorimod.ModAttachments.WHITE_SPACE_PROGRESS,
+                    new com.omori.omorimod.whitespace.WhiteSpaceProgress(false, p.looked(), p.knifeFallen(), p.knifeFound(), p.meows()));
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+            return true;
+        });
+        step(20, () -> WhiteSpaceIntroScreen.speed = 10);
+        serverCheck(1, "(to WHITE SPACE)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.send(player);
+            return true;
+        });
+        step(168, () -> screenshot("omoritest_pan_string_far.png"));
+        step(4, () -> screenshot("omoritest_pan_string_far_2.png"));
+        // From 2 to 8 ticks after it is back (the camera as drawn then): never off its eyes (a bounce would be up to 1.6).
+        double[] eyeGap = {-1};
+        int[] since = {-1};
+        for (int i = 0; i < 400; i++) {
+            step(1, () -> {
+                if (since[0] < 0 && !(mc.screen instanceof WhiteSpaceIntroScreen) && !WhiteSpaceCameraPan.panning()) {
+                    since[0] = 0;
+                } else if (since[0] >= 0 && since[0] < 9 && mc.player != null) {
+                    since[0]++;
+                    if (since[0] >= 2) {
+                        double gap = Math.abs(mc.gameRenderer.getMainCamera().getPosition().y - mc.player.getEyeY());
+                        eyeGap[0] = Math.max(eyeGap[0], gap);
+                        LOGGER.info("[OMORITEST] camera back +{}: {} from the eyes", since[0], gap);
+                    }
+                }
+            });
+        }
+        step(1, () -> check("the camera back in its eyes, no bounce", eyeGap[0] >= 0 && eyeGap[0] < 0.05));
+        step(1, () -> WhiteSpaceIntroScreen.speed = 1);
+        serverCheck(1, "(defaults back)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(20, "10%", "25%", 20);
+            com.omori.omorimod.battle.PlotArmor.restore(player);
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
             return true;
         });
 

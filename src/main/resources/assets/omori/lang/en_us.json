@@ -630,5 +630,10 @@
   "headspace.omori.mari.advice.3": "Keep some snacks in your pockets. You never know when you'll need them.",
   "headspace.omori.mari.advice.4": "Feelings matter too: HAPPY makes you faster, SAD makes you tougher, and ANGRY hits harder.",
   "headspace.omori.mari.advice.5": "Your friends are stronger together. Don't try to do everything alone.",
-  "headspace.omori.mari.advice.6": "If you find a MAILBOX, take a look inside. Just don't forget to pay!"
+  "headspace.omori.mari.advice.6": "If you find a MAILBOX, take a look inside. Just don't forget to pay!",
+  "battle.omori.did_not_succumb": "OMORI did not succumb.",
+  "entity.omori.white_door": "WHITE DOOR",
+  "subtitles.omori.defeat.red_hands": "Red hands reach out",
+  "subtitles.omori.defeat.door_open": "The WHITE DOOR opens",
+  "subtitles.omori.defeat.door_close": "The WHITE DOOR closes"
 }

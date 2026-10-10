@@ -61,6 +61,12 @@ public final class EmotionPortraitLayer {
     private static final long FACE_FRAME_MS = 200;
     private static final Face HURT_FACE = new Face(1, 0);
 
+    /** OMORI's "did not succumb" and TOAST faces and their backgrounds (from OmoriSource, see tools/DefeatAssets.java). */
+    private static final ResourceLocation EXTRA_FACES = OmoriSprites.rl("textures/battle/omori_extra_faces.png");
+    private static final ResourceLocation EXTRA_BACKS = OmoriSprites.rl("textures/battle/faceset_extra.png");
+    /** The PLOT ARMOR badge's gap to the frame. */
+    private static final int BADGE_GAP = 2;
+
     /** Space between the top of the frame and the player's own damage props. */
     private static final int POPUP_GAP = 2;
 
@@ -105,13 +111,22 @@ public final class EmotionPortraitLayer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        graphics.blit(EMOTIONS, WINDOW_X, WINDOW_Y,
-                BG_COLUMN_U[sprites.bgColumn()] + BG_INSET_U, BG_ROW_V[sprites.bgRow()] + BG_INSET_V,
-                WINDOW_W, WINDOW_H, EMOTIONS_W, EMOTIONS_H);
-        graphics.blit(FACES, WINDOW_X, WINDOW_Y,
-                FACE_COLUMN_U[face.group() * FACE_FRAMES + animationFrame] + FACE_INSET_U,
-                FACE_ROW_V0 + FACE_ROW_STRIDE * face.row() + FACE_INSET_V,
-                WINDOW_W, WINDOW_H, FACES_W, FACES_H);
+        // Being taken back to WHITE SPACE: its TOAST face (UNCONSCIOUS); just saved by its PLOT ARMOR: "did not
+        // succumb" (OmoriSource: statusFaceIndex 3, statusBackIndex 11 while $gameTemp._secondChance).
+        int extra = DefeatClient.taken() ? 1 : PlotArmorClient.justSaved() ? 0 : -1;
+        if (extra >= 0) {
+            graphics.blit(EXTRA_BACKS, WINDOW_X, WINDOW_Y, extra * 100 + BG_INSET_U, BG_INSET_V, WINDOW_W, WINDOW_H, 200, 100);
+            graphics.blit(EXTRA_FACES, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, extra * 106 + FACE_INSET_V,
+                    WINDOW_W, WINDOW_H, 318, 212);
+        } else {
+            graphics.blit(EMOTIONS, WINDOW_X, WINDOW_Y,
+                    BG_COLUMN_U[sprites.bgColumn()] + BG_INSET_U, BG_ROW_V[sprites.bgRow()] + BG_INSET_V,
+                    WINDOW_W, WINDOW_H, EMOTIONS_W, EMOTIONS_H);
+            graphics.blit(FACES, WINDOW_X, WINDOW_Y,
+                    FACE_COLUMN_U[face.group() * FACE_FRAMES + animationFrame] + FACE_INSET_U,
+                    FACE_ROW_V0 + FACE_ROW_STRIDE * face.row() + FACE_INSET_V,
+                    WINDOW_W, WINDOW_H, FACES_W, FACES_H);
+        }
         // A skill being cast (SAD POEM's book...) plays over the face.
         SkillAnimations.drawOnPortrait(graphics, player.getId(), WINDOW_X, WINDOW_Y, WINDOW_W, WINDOW_H);
         graphics.blit(OmoriSprites.COMBAT, 0, 0, FRAME_U, FRAME_V, FRAME_W, FRAME_H, OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
@@ -125,6 +140,9 @@ public final class EmotionPortraitLayer {
         Juice juice = JuiceUtil.get(player);
         OmoriSprites.drawBar(sink, OmoriSprites.Bar.JUICE, SLOT_X, JUICE_SLOT_Y,
                 juice.ratio(), juice.current(), juice.max(), false);
+
+        // Its PLOT ARMOR, beside the frame's top right.
+        PlotArmorClient.drawBadge(graphics, FRAME_W + BADGE_GAP, WINDOW_Y);
 
         // Damage / heal / juice props on the player itself pop up above the frame.
         DamagePopups.drawOwn(sink, FRAME_W / 2, -POPUP_GAP);

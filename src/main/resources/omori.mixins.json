@@ -12,6 +12,9 @@
   ],
   "client": [
     "client.AbstractClientPlayerMixin",
+    "client.CameraAccessor",
+    "client.HumanoidModelMixin",
+    "client.LivingEntityRendererMixin",
     "client.ClientPacketListenerAccessor",
     "client.FontMixin",
     "client.ItemInHandLayerMixin",

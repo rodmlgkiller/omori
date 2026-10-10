@@ -58,7 +58,8 @@ public final class WhiteSpaceCameraPan {
             pitch = player.getXRot();
             simulated = arrival;
             arrived = false;
-            mc.setCameraEntity(camera);
+            // (At its own eye height at once, not eased down from the player's.)
+            CameraFix.cameraOn(camera);
         }
         // OMORI's frames, one at a time.
         while (simulated < frame) {
@@ -88,7 +89,8 @@ public final class WhiteSpaceCameraPan {
             camera = null;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                mc.setCameraEntity(mc.player);
+                // Straight at the player's eye height: eased up from the marker's (none), the view bounced off the floor.
+                CameraFix.cameraOn(mc.player);
             }
         }
     }
