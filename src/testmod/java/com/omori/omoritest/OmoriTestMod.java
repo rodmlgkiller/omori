@@ -2821,6 +2821,26 @@ public final class OmoriTestMod {
         step(25, () -> check("back after 5 s: \"Mari joined the game\"", chat.stream().anyMatch(OmoriTestMod::mariJoined)));
         step(1, () -> screenshot("omoritest_rejoin_chat.png"));
         serverCheck(1, "...and she is there", player -> maris(player).size() == 1);
+        // Joining again inside WHITE SPACE: she doesn't come back there, only 5 s after OMORI is out of it.
+        step(1, chat::clear);
+        serverCheck(1, "(OMORI leaves again; joins again in WHITE SPACE)", player -> {
+            com.omori.omorimod.headspace.MariStory.onLogout(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(player));
+            WhiteSpace.send(player);
+            com.omori.omorimod.headspace.MariStory.onLogin(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(player));
+            return true;
+        });
+        step(30, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        step(130, () -> check("in WHITE SPACE: she doesn't come back", chat.stream().noneMatch(OmoriTestMod::mariJoined)));
+        serverCheck(1, "...nor is she there", player -> WhiteSpace.isIn(player.level()) && maris(player).isEmpty());
+        serverCheck(1, "(out of WHITE SPACE)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+            return true;
+        });
+        step(80, () -> check("...not yet right after it is out", chat.stream().noneMatch(OmoriTestMod::mariJoined)));
+        step(45, () -> check("...back 5 s after it is out: \"Mari joined the game\"", chat.stream().anyMatch(OmoriTestMod::mariJoined)));
+        serverCheck(1, "...and she is there, out of WHITE SPACE", player -> !WhiteSpace.isIn(player.level()) && maris(player).size() == 1);
         serverCheck(1, "(gone for good, for the next tests)", player -> {
             com.omori.omorimod.headspace.MariStory.reset(player);
             return true;

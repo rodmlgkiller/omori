@@ -664,6 +664,7 @@ public final class MariStory {
             return;
         }
         TOLD.remove(player.getUUID());
+        COMING_BACK.remove(player.getUUID());
         Data data = data(player.server);
         if (!player.getUUID().equals(data.tiedTo) || data.away) {
             return;
@@ -679,7 +680,13 @@ public final class MariStory {
         data.setDirty();
     }
 
-    /** Her OMORI back: 5 s later she is next to it, with her glitch, and says hello. */
+    /** Each OMORI back in the game: its own coming back of "Mari?" (a newer one replaces it). */
+    private static final Map<UUID, Object> COMING_BACK = new HashMap<>();
+
+    /**
+     * Her OMORI back: 5 s later she is next to it, with her glitch, and says hello. Not while it is in WHITE SPACE (she
+     * never goes there): only 5 s after it is out of it.
+     */
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
@@ -689,27 +696,50 @@ public final class MariStory {
         if (!data.away || !player.getUUID().equals(data.tiedTo)) {
             return;
         }
-        UUID id = player.getUUID();
-        later(player.server, 100, () -> {
-            ServerPlayer back = player.server.getPlayerList().getPlayer(id);
-            if (back == null || !data.away) {
-                return;
+        Object token = new Object();
+        COMING_BACK.put(player.getUUID(), token);
+        comeBackWhenOut(player.server, player.getUUID(), token);
+    }
+
+    /** Once its OMORI is out of WHITE SPACE (checked every second), she comes back 5 s later. */
+    private static void comeBackWhenOut(MinecraftServer server, UUID id, Object token) {
+        ServerPlayer back = server.getPlayerList().getPlayer(id);
+        if (back == null || COMING_BACK.get(id) != token || !data(server).away) {
+            return;
+        }
+        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level())) {
+            later(server, 20, () -> comeBackWhenOut(server, id, token));
+            return;
+        }
+        later(server, 100, () -> comeBack(server, id, token));
+    }
+
+    private static void comeBack(MinecraftServer server, UUID id, Object token) {
+        Data data = data(server);
+        ServerPlayer back = server.getPlayerList().getPlayer(id);
+        if (back == null || COMING_BACK.get(id) != token || !data.away) {
+            return;
+        }
+        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level())) {
+            // Back in WHITE SPACE meanwhile: once it is out again.
+            comeBackWhenOut(server, id, token);
+            return;
+        }
+        COMING_BACK.remove(id);
+        Vec3 look = back.getLookAngle();
+        Vec3 at = safeSpot(back.serverLevel(), back.position().add(look.x * 2, 0, look.z * 2));
+        MariEntity mari = spawn(back.serverLevel(), at, yawTo(at, back.position()));
+        if (mari != null) {
+            mari.setOwner(id);
+            if (data.awayToast) {
+                mari.setToast(true);
+                mari.setHealth(1);
             }
-            Vec3 look = back.getLookAngle();
-            Vec3 at = safeSpot(back.serverLevel(), back.position().add(look.x * 2, 0, look.z * 2));
-            MariEntity mari = spawn(back.serverLevel(), at, yawTo(at, back.position()));
-            if (mari != null) {
-                mari.setOwner(id);
-                if (data.awayToast) {
-                    mari.setToast(true);
-                    mari.setHealth(1);
-                }
-                glitch(back.serverLevel(), at, mari);
-                // As when she first appeared (MariCinematic): "Mari joined the game", to her OMORI.
-                back.sendSystemMessage(Component.translatable("multiplayer.player.joined", "Mari").withStyle(net.minecraft.ChatFormatting.YELLOW));
-                OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "welcome." + back.getRandom().nextInt(3)));
-            }
-        });
+            glitch(back.serverLevel(), at, mari);
+            // As when she first appeared (MariCinematic): "Mari joined the game", to her OMORI.
+            back.sendSystemMessage(Component.translatable("multiplayer.player.joined", "Mari").withStyle(net.minecraft.ChatFormatting.YELLOW));
+            OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "welcome." + back.getRandom().nextInt(3)));
+        }
     }
 
     // ---------------------------------------------------------------- OMORI hitting her

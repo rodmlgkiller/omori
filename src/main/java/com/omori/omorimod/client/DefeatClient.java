@@ -38,7 +38,8 @@ import java.util.Set;
 /**
  * A defeated OMORI being taken back to WHITE SPACE (battle/OmoriDefeat), as everyone sees it: it sinks to its knees
  * (legs folded under it, slumped, its head hanging, trembling more and more), looks up as the WHITE DOOR opens, one of
- * OMORI's red hands reaches out of the doorway, seizes its wrists (its arms pulled straight out) and drags it in on its knees;
+ * OMORI's red hands reaches out of the doorway, seizes its hands (its arms pulled straight out; no more trembling) and
+ * drags it in on its knees;
  * it is gone once in the door. Its own player also gets DefeatScreen (the camera,
  * the dark, the skip button) and is moved along the drag here. Falling into the void, it falls instead, arms up, into
  * its door lying under it (on the way it was going), and on through it.
@@ -199,8 +200,9 @@ public final class DefeatClient {
             return;
         }
         float k = kneel(t), r = s.hasDoor ? reach(t) : 0;
-        // Trembling, more and more as the hands come.
-        float fear = 0.012F + 0.03F * Mth.clamp((t - OmoriDefeat.DOOR_OPENS) / 20, 0, 1) * (1 - r * 0.5F);
+        // Trembling, more and more as the hands come; still once it holds on to the red hand.
+        float held = s.hasDoor ? Mth.clamp((t - (OmoriDefeat.GRAB - 1)) / 2, 0, 1) : 0;
+        float fear = (0.012F + 0.03F * Mth.clamp((t - OmoriDefeat.DOOR_OPENS) / 20, 0, 1) * (1 - r * 0.5F)) * (1 - held);
         float shake = Mth.sin(ageInTicks * 2.7F) * fear, shake2 = Mth.cos(ageInTicks * 3.3F) * fear;
         float breath = Mth.sin(ageInTicks * 0.35F) * 0.04F;
 
@@ -369,10 +371,6 @@ public final class DefeatClient {
         Vec3 from = s.door.add(facing.scale(0.04)).add(0, 1.0, 0);
         Vec3 wrist = body.add(0, 0.98, 0).add(towardDoor.scale(0.23));
         Vec3 to = from.add(wrist.subtract(from).scale(Math.min(1, e + overshoot)));
-        // Gripping hard while dragging: a small jerk.
-        if (t >= OmoriDefeat.GRAB && t < OmoriDefeat.DRAG_END) {
-            to = to.add(0, Mth.sin(t * 1.9F) * 0.02, 0);
-        }
         drawArm(consumer, pose, camera, from, to, t, alpha, true);
     }
 
