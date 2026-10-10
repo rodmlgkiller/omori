@@ -39,7 +39,8 @@ import java.util.Set;
  * (legs folded under it, slumped, its head hanging, trembling more and more), looks up as the WHITE DOOR opens, one of
  * OMORI's red hands reaches out of the doorway, seizes its wrists (its arms pulled straight out) and drags it in on its knees;
  * it is a little see-through all along, and fades into the door. Its own player also gets DefeatScreen (the camera,
- * the dark, the skip button) and is moved along the drag here.
+ * the dark, the skip button) and is moved along the drag here. Falling into the void, it falls instead, arms up, into
+ * its door lying under it (on the way it was going), and on through it.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class DefeatClient {
@@ -55,7 +56,12 @@ public final class DefeatClient {
     private static final float GHOST = 0.62F;
 
     /** A defeat as the server told it (DefeatPayload). */
-    public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw) {
+    public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, boolean fall) {
+
+        /** When it is all over (all dark). */
+        float end() {
+            return fall ? OmoriDefeat.FALL_END : hasDoor ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
+        }
 
         /** The way the door faces (towards OMORI). */
         Vec3 doorFacing() {
@@ -73,8 +79,17 @@ public final class DefeatClient {
             return mc.level == null ? 0 : mc.level.getGameTime() - start + partialTick;
         }
 
-        /** Where it is (being dragged) at {@code t}. */
+        /** Where it is (being dragged, or falling into the door lying under it) at {@code t}. */
         Vec3 position(float t) {
+            if (fall) {
+                // Free fall: on the way it was going, faster and faster down, into the doorway's middle, and on through it.
+                float f = t / OmoriDefeat.FALL_IN;
+                Vec3 drop = door.subtract(origin);
+                if (f <= 1) {
+                    return origin.add(drop.x * f, drop.y * f * f, drop.z * f);
+                }
+                return door.add(0, drop.y * 2 * (f - 1), 0);
+            }
             if (!hasDoor || t < OmoriDefeat.GRAB) {
                 return origin;
             }
@@ -102,7 +117,8 @@ public final class DefeatClient {
         Minecraft mc = Minecraft.getInstance();
         boolean mine = mc.player != null && payload.playerId() == mc.player.getId();
         if (payload.active()) {
-            Sequence sequence = new Sequence(payload.start(), payload.origin(), payload.hasDoor(), payload.door(), payload.doorYaw());
+            Sequence sequence = new Sequence(payload.start(), payload.origin(), payload.hasDoor(), payload.door(), payload.doorYaw(),
+                    payload.fall());
             ACTIVE.put(payload.playerId(), sequence);
             if (mine) {
                 mc.setScreen(new DefeatScreen(sequence));
@@ -163,9 +179,19 @@ public final class DefeatClient {
         }
         float t = s.time(partialTick);
         float a = Mth.lerp(Mth.clamp(t / 8, 0, 1), 1, GHOST);
-        float end = s.hasDoor ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
+        if (s.fall) {
+            // Gone as it goes through its doorway (not seen under it).
+            return a * (1 - Mth.clamp((t - (OmoriDefeat.FALL_IN - 1)) / 4, 0, 1));
+        }
+        float end = s.end();
         float inDoor = s.hasDoor ? OmoriDefeat.DRAG_END : end - 12;
         return a * (1 - Mth.clamp((t - inDoor) / (end - 2 - inDoor), 0, 1));
+    }
+
+    /** Its light: falling into the void (no light there), lit as if by its door. */
+    public static int light(Entity entity, int light) {
+        Sequence s = of(entity);
+        return s != null && s.fall ? LightTexture.FULL_BRIGHT : light;
     }
 
     // ---------------------------------------------------------------- its pose
@@ -178,6 +204,10 @@ public final class DefeatClient {
         }
         float partial = ageInTicks - entity.tickCount;
         float t = s.time(partial);
+        if (s.fall) {
+            fallPose(model, t, ageInTicks);
+            return;
+        }
         float k = kneel(t), r = s.hasDoor ? reach(t) : 0;
         // Trembling, more and more as the hands come.
         float fear = 0.012F + 0.03F * Mth.clamp((t - OmoriDefeat.DOOR_OPENS) / 20, 0, 1) * (1 - r * 0.5F);
@@ -210,11 +240,38 @@ public final class DefeatClient {
         model.hat.copyFrom(model.head);
     }
 
+    /**
+     * Falling into the void: in free fall, both arms up in the air (flailing a little, more as it speeds up), its legs
+     * kicking, looking down at the door it falls into.
+     */
+    private static void fallPose(HumanoidModel<?> model, float t, float ageInTicks) {
+        float speed = Mth.clamp(t / OmoriDefeat.FALL_IN, 0, 1);
+        float flail = 0.08F + 0.14F * speed;
+        float wave = Mth.sin(ageInTicks * 1.3F), wave2 = Mth.cos(ageInTicks * 1.1F);
+        model.rightArm.xRot = -Mth.PI + 0.15F + wave * flail;
+        model.leftArm.xRot = -Mth.PI + 0.15F - wave2 * flail;
+        model.rightArm.yRot = 0;
+        model.leftArm.yRot = 0;
+        model.rightArm.zRot = 0.32F + wave2 * flail;
+        model.leftArm.zRot = -0.32F - wave * flail;
+        model.rightLeg.xRot = Mth.sin(ageInTicks * 0.9F) * 0.35F;
+        model.leftLeg.xRot = -Mth.sin(ageInTicks * 0.9F) * 0.35F;
+        model.rightLeg.yRot = 0;
+        model.leftLeg.yRot = 0;
+        model.rightLeg.zRot = 0.12F;
+        model.leftLeg.zRot = -0.12F;
+        model.body.xRot = 0.05F * wave;
+        model.head.xRot = 0.6F;
+        model.head.yRot = 0;
+        model.head.zRot = 0.04F * wave2;
+        model.hat.copyFrom(model.head);
+    }
+
     /** Sunk to its knees: the whole of it lower (its legs fold back under it). */
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
         Sequence s = of(event.getEntity());
-        if (s == null || event.isCanceled()) {
+        if (s == null || event.isCanceled() || s.fall) {
             return;
         }
         event.getPoseStack().pushPose();
@@ -243,6 +300,13 @@ public final class DefeatClient {
         float t = s.time(0);
         float yaw = (float) Math.toDegrees(Math.atan2(-(s.door.x - s.origin.x), s.door.z - s.origin.z));
         player.setDeltaMovement(Vec3.ZERO);
+        if (s.fall) {
+            // Falling into its door (its client moves it; the server just goes along).
+            Vec3 at = s.position(t);
+            player.setPos(at.x, at.y, at.z);
+            player.fallDistance = 0;
+            return;
+        }
         if (s.hasDoor && t >= OmoriDefeat.GRAB) {
             Vec3 at = s.position(t);
             player.setPos(at.x, at.y, at.z);
@@ -271,7 +335,7 @@ public final class DefeatClient {
         for (Map.Entry<Integer, Sequence> entry : ACTIVE.entrySet()) {
             Sequence s = entry.getValue();
             float t = s.time(partial);
-            if (!s.hasDoor || t < OmoriDefeat.HANDS_OUT || t > OmoriDefeat.END + 2) {
+            if (s.fall || !s.hasDoor || t < OmoriDefeat.HANDS_OUT || t > OmoriDefeat.END + 2) {
                 continue;
             }
             Entity entity = mc.level.getEntity(entry.getKey());

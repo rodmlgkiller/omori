@@ -349,12 +349,13 @@ public final class OmoriTestMod {
             }
         });
         serverCheck(30, "respawned with full HEART", player -> !player.isDeadOrDying() && player.getHealth() == player.getMaxHealth());
-        commands(1, "kill @e[type=husk,distance=..20]", "class @s omori");
-        // /kill must work the same way.
+        commands(1, "kill @e[type=husk,distance=..20]");
+        // /kill must work the same way (not on an OMORI: see section defeat_void).
         commands(5, "kill @s");
         step(20, () -> check("/kill: the death screen is shown", mc.screen instanceof DeathScreen));
         step(1, () -> mc.player.respawn());
-        serverCheck(30, "after respawning the knife is back in slot 1, none on the ground", player -> knifeOk(player)
+        commands(30, "class @s omori");
+        serverCheck(5, "an omori again: the knife in slot 1, none on the ground", player -> knifeOk(player)
                 && player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(64),
                         item -> KnifeRules.isKnife(item.getItem())).isEmpty());
 
@@ -3040,6 +3041,140 @@ public final class OmoriTestMod {
             com.omori.omorimod.battle.DefeatConfig.setForTests(20, "10%", "25%", 20);
             com.omori.omorimod.battle.PlotArmor.restore(player);
             com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+            return true;
+        });
+
+        section("defeat_void");
+        // /kill doesn't kill an OMORI either (PLOT ARMOR or not): taken back to WHITE SPACE the same way. Falling into the
+        // void: its WHITE DOOR shows up at once lying under it, ahead the way it was going, OMORI falls into it (arms up),
+        // WHITE SPACE; its things dropped where it last stood, and the way back leads there. The lying door's countdown
+        // lies flat, read from above whichever way one looks down at it.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "kill @e[type=item,distance=..30]",
+                "kill @e[type=experience_orb,distance=..30]");
+        serverCheck(20, "(config: nothing lost, door open 8 s; PLOT ARMOR ready)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(600, "0", "0", 8);
+            com.omori.omorimod.battle.PlotArmor.restore(player);
+            return com.omori.omorimod.battle.PlotArmor.ready(player);
+        });
+        step(2, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        commands(1, "kill @s");
+        serverCheck(5, "/kill: no death, taken (its PLOT ARMOR untouched)", player -> {
+            LOGGER.info("[OMORITEST] after /kill alive {} health {} taken {}", player.isAlive(), player.getHealth(),
+                    com.omori.omorimod.battle.OmoriDefeat.active(player));
+            return player.isAlive() && player.getHealth() >= 1 && com.omori.omorimod.battle.OmoriDefeat.active(player)
+                    && com.omori.omorimod.battle.PlotArmor.ready(player);
+        });
+        step(5, () -> check("...its defeat's screen, no death screen", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
+        step(1, () -> screenshot("omoritest_kill_0.png"));
+        step(1, () -> {
+            if (mc.screen instanceof com.omori.omorimod.client.DefeatScreen screen) screen.skip();
+        });
+        serverCheck(10, "...in WHITE SPACE", player -> WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+        step(30, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        // Into the void: it stands on the ground a while (where its things will go), then off the world's bottom, going east.
+        commands(20, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 -90 0", "kill @e[type=item,distance=..30]");
+        serverCheck(20, "(its things: 10 dirt, half of them lost)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(600, "0", "50%", 8);
+            for (int i = 1; i < 36; i++) player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            player.getInventory().setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 10));
+            return player.onGround();
+        });
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        commands(3, "execute in minecraft:overworld run tp @s 1000.5 -66 1000.5 -90 40");
+        step(3, () -> mc.player.setDeltaMovement(0.3, 0, 0));
+        long[] fell = {-1, -1};
+        Vec3[] fellFrom = {Vec3.ZERO};
+        int[] shot = {0};
+        int[] shots = {2, 9, 16, 22, 27, 31, 36};
+        for (int i = 0; i < 90; i++) {
+            step(1, () -> {
+                withServerPlayer(player -> {
+                    long start = com.omori.omorimod.battle.OmoriDefeat.startedAt(player);
+                    fell[1] = start < 0 ? -1 : player.level().getGameTime() - start;
+                    if (start < 0 || fell[0] >= 0) {
+                        return;
+                    }
+                    fell[0] = start;
+                    fellFrom[0] = player.position();
+                    var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class,
+                            player.getBoundingBox().inflate(8, 16, 8), com.omori.omorimod.battle.WhiteDoorEntity::lying);
+                    var dropped = player.serverLevel().getEntitiesOfClass(ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(1000.5, -60, 1000.5, 1000.5, -60, 1000.5).inflate(3));
+                    int count = dropped.stream().mapToInt(item -> item.getItem().getCount()).sum();
+                    LOGGER.info("[OMORITEST] fell from {} doors {} dropped at the ground {}", player.position(),
+                            doors.stream().map(d -> d.position() + " lying " + d.lying() + " yaw " + d.getYRot()).toList(), count);
+                    boolean ok = doors.size() == 1 && doors.get(0).lying() && doors.get(0).getY() < player.getY() - 5
+                            && doors.get(0).getX() > player.getX() + 0.5 && Math.abs(doors.get(0).getZ() - player.getZ()) < 0.5;
+                    if (!ok) failures++;
+                    LOGGER.info("[OMORITEST] {} into the void: taken, its door lying under it, ahead the way it went", ok ? "PASS" : "FAIL");
+                    boolean things = count == 5 && player.getInventory().countItem(net.minecraft.world.item.Items.DIRT) == 5;
+                    if (!things) failures++;
+                    LOGGER.info("[OMORITEST] {} ...half its things dropped where it last stood", things ? "PASS" : "FAIL");
+                });
+                if (fell[1] >= 1 && fell[1] < 3) {
+                    var s = mc.player == null ? null : com.omori.omorimod.client.DefeatClient.of(mc.player);
+                    check("...falling, as its client sees it; its defeat's screen", s != null && s.fall()
+                            && mc.screen instanceof com.omori.omorimod.client.DefeatScreen);
+                }
+                if (shot[0] < shots.length && fell[1] >= shots[shot[0]]) {
+                    screenshot("omoritest_void_" + shot[0] + "_t" + fell[1] + ".png");
+                    shot[0]++;
+                }
+            });
+        }
+        serverCheck(1, "...fallen into its door: WHITE SPACE, HEART full", player -> {
+            LOGGER.info("[OMORITEST] after the fall {} at {} health {}", player.level().dimension().location(), player.position(),
+                    player.getHealth());
+            return fell[0] >= 0 && WhiteSpace.isIn(player.level()) && player.getHealth() == player.getMaxHealth()
+                    && !com.omori.omorimod.battle.OmoriDefeat.active(player);
+        });
+        step(30, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        step(50, () -> { });
+        Vec3[] voidExit = {Vec3.ZERO};
+        serverCheck(1, "(the way back)", player -> {
+            var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(14));
+            if (doors.size() != 1) return false;
+            voidExit[0] = doors.get(0).front(0.25);
+            return true;
+        });
+        serverCheck(1, "(through it)", player -> {
+            player.connection.teleport(voidExit[0].x, player.getY(), voidExit[0].z, player.getYRot(), 0);
+            return true;
+        });
+        step(20, () -> { });
+        serverCheck(1, "...back where it last stood, not in the void", player -> {
+            LOGGER.info("[OMORITEST] back at {} in {}", player.position(), player.level().dimension().location());
+            return player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                    && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2;
+        });
+        // A lying door, looked down at from two sides: its countdown flat past its top end, the right way up for each.
+        commands(1, "gamemode spectator");
+        serverCheck(1, "(a lying door on the ground)", player -> {
+            var door = com.omori.omorimod.hangman.ModEntities.WHITE_DOOR.get().create(player.serverLevel());
+            if (door == null) return false;
+            long now = player.serverLevel().getGameTime();
+            door.setLying(true);
+            door.moveTo(1000.5, -59.95, 1004.5, 0, 0);
+            door.schedule(now, now + 2, now + 400);
+            player.serverLevel().addFreshEntity(door);
+            return true;
+        });
+        commands(1, "tp @s 1000.5 -56 1001.5 0 52");
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(35, () -> screenshot("omoritest_void_door_top_a.png"));
+        commands(1, "tp @s 997.5 -56 1005.5 -90 52");
+        step(5, () -> mc.gui.getChat().clearMessages(false));
+        step(5, () -> screenshot("omoritest_void_door_top_b.png"));
+        commands(1, "kill @e[type=omori:white_door]", "gamemode survival", "tp @s 1000.5 -60 1000.5 0 0",
+                "kill @e[type=item,distance=..30]");
+        serverCheck(1, "(defaults back)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(20, "10%", "25%", 20);
+            com.omori.omorimod.battle.PlotArmor.restore(player);
             return true;
         });
 

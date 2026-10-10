@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** A defeated OMORI being taken is a little see-through (DefeatClient.alpha), fading into the WHITE DOOR. */
+/** A defeated OMORI being taken is a little see-through (DefeatClient.alpha), fading into the WHITE DOOR (lit, falling into the void). */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin<T extends LivingEntity> {
 
@@ -26,6 +26,12 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity> {
             at = @At("HEAD"))
     private void omori$alphaOf(T entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
         omori$alpha = DefeatClient.alpha(entity, partialTick);
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private int omori$light(int light, T entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int same) {
+        return DefeatClient.light(entity, light);
     }
 
     @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

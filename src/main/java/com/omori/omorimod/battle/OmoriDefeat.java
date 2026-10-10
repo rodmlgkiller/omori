@@ -54,7 +54,9 @@ import java.util.UUID;
  * it, grab OMORI and drag it in, and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
  * NEUTRAL. Meanwhile nothing hurts it. The door stays open a while (DefeatConfig) for anyone to follow; once OMORI's
  * arrival is over, WHITE SPACE gets a way back to where it fell, open as long, somewhere within 10 blocks of the
- * room's middle. The clients play it all (client/DefeatClient) from {@link DefeatPayload}.
+ * room's middle. /kill takes it the same way. Falling into the void instead, its door shows up at once lying under it
+ * (ahead the way it was going), OMORI falls into it arms up, and it all goes where it last stood (its things, the way
+ * back). The clients play it all (client/DefeatClient) from {@link DefeatPayload}.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OmoriDefeat {
@@ -63,6 +65,16 @@ public final class OmoriDefeat {
     public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 62, DRAG_END = 96, END = 104;
     /** No room for the door: it just goes dark. */
     public static final int END_WITHOUT_DOOR = 70;
+    /**
+     * Falling into the void: the door shows up lying under it at once (this far below), opens, OMORI falls into it (in by
+     * FALL_IN), all dark by FALL_END.
+     */
+    public static final int FALL_OPENS = 6, FALL_IN = 30, FALL_END = 40;
+    public static final double FALL_DOOR_DEPTH = 10;
+    /** How far on (the way it was going) the lying door can be, at most. */
+    private static final double FALL_DOOR_AHEAD = 4;
+    /** This far under the world's bottom, an OMORI is falling into the void. */
+    private static final double VOID_BELOW = 6;
     private static final double MIN_DOOR_DISTANCE = 5;
     /** The way back out of WHITE SPACE: within this of the room's middle, not nearer than {@link #EXIT_MIN}. */
     private static final double EXIT_RADIUS = 10, EXIT_MIN = 4;
@@ -70,8 +82,21 @@ public final class OmoriDefeat {
     private static final int EXIT_WAIT_LIMIT = 20 * 120;
     private static final String PENDING_TAG = OmoriMod.MOD_ID + ":defeat_pending";
 
-    private record Sequence(ResourceKey<Level> level, long start, Vec3 origin, float yaw, @Nullable UUID door, Vec3 doorPos, float doorYaw) {
+    private record Sequence(ResourceKey<Level> level, long start, Vec3 origin, float yaw, @Nullable UUID door, Vec3 doorPos, float doorYaw,
+                            boolean fall) {
+
+        int end() {
+            return fall ? FALL_END : door != null ? END : END_WITHOUT_DOOR;
+        }
     }
+
+    /** Where each player last stood on something (where falling into the void takes it back, and its things go). */
+    private record Ground(ResourceKey<Level> level, Vec3 at, float yaw) {
+    }
+
+    private static final Map<UUID, Ground> LAST_GROUND = new HashMap<>();
+    /** Where each player was last tick, and how it moved since the one before (the way it falls into the void). */
+    private static final Map<UUID, Vec3> LAST_POSITION = new HashMap<>(), LAST_MOTION = new HashMap<>();
 
     /** Where WHITE SPACE's way back leads, once OMORI's arrival there is over. */
     private record WayBack(ResourceKey<Level> level, Vec3 to, float yaw, long since) {
@@ -89,19 +114,33 @@ public final class OmoriDefeat {
 
     // ---------------------------------------------------------------- the blow
 
+    /** Whether it is falling into the void (under the world's bottom). */
+    public static boolean belowWorld(ServerPlayer player) {
+        return player.getY() < player.level().getMinBuildHeight() - VOID_BELOW;
+    }
+
+    /** Defeated: falling into the void, its door under it; else on its knees, its door coming. */
     public static void start(ServerPlayer player) {
         if (active(player) || !(player.level() instanceof ServerLevel level)) {
             return;
         }
-        long now = level.getGameTime();
         player.setHealth(Math.max(1, player.getHealth()));
         player.stopRiding();
         player.closeContainer();
         player.stopUsingItem();
         player.setSprinting(false);
         player.clearFire();
+        if (belowWorld(player)) {
+            startFall(player, level);
+        } else {
+            startOnTheGround(player, level);
+        }
+    }
+
+    private static void startOnTheGround(ServerPlayer player, ServerLevel level) {
+        long now = level.getGameTime();
         player.setDeltaMovement(Vec3.ZERO);
-        dropLosses(player);
+        dropLosses(player, null);
         Vec3 origin = player.position();
         Vec3 spot = doorSpot(level, player);
         UUID doorId = null;
@@ -121,10 +160,57 @@ public final class OmoriDefeat {
             }
         }
         player.connection.teleport(origin.x, origin.y, origin.z, yaw, 15);
-        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot == null ? origin : spot, doorYaw);
+        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot == null ? origin : spot, doorYaw, false);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new DefeatPayload(player.getId(), true, now, origin, spot != null, sequence.doorPos, doorYaw));
+                new DefeatPayload(player.getId(), true, now, origin, spot != null, sequence.doorPos, doorYaw, false));
+    }
+
+    /**
+     * Falling into the void: its WHITE DOOR shows up at once lying under it (its doorway up, its top the way OMORI was
+     * going), opens, and OMORI falls into it, arms up. What it drops goes where it last stood.
+     */
+    private static void startFall(ServerPlayer player, ServerLevel level) {
+        long now = level.getGameTime();
+        Ground ground = lastGround(player, level);
+        dropLosses(player, ground.at);
+        Vec3 origin = player.position();
+        Vec3 motion = LAST_MOTION.getOrDefault(player.getUUID(), Vec3.ZERO).multiply(1, 0, 1);
+        float yaw = motion.lengthSqr() > 1e-4 ? yawTowards(Vec3.ZERO, motion) : player.getYRot();
+        // On the way it was going (as far as it would get falling that long), never so deep the void would take the
+        // door itself.
+        Vec3 ahead = motion.scale(FALL_IN);
+        if (ahead.length() > FALL_DOOR_AHEAD) {
+            ahead = ahead.normalize().scale(FALL_DOOR_AHEAD);
+        }
+        Vec3 spot = new Vec3(origin.x + ahead.x, Math.max(origin.y - FALL_DOOR_DEPTH, level.getMinBuildHeight() - 56), origin.z + ahead.z);
+        WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);
+        UUID doorId = null;
+        if (door != null) {
+            door.setLying(true);
+            door.moveTo(spot.x, spot.y, spot.z, yaw, 0);
+            door.setYHeadRot(yaw);
+            door.schedule(now, now + FALL_OPENS, now + FALL_OPENS + DefeatConfig.doorOpenTicks());
+            level.addFreshEntity(door);
+            doorId = door.getUUID();
+        }
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0;
+        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot, yaw, true);
+        ACTIVE.put(player.getUUID(), sequence);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                new DefeatPayload(player.getId(), true, now, origin, door != null, spot, yaw, true));
+    }
+
+    /** Where it last stood in this dimension (or, never there yet, the dimension's spawn). */
+    private static Ground lastGround(ServerPlayer player, ServerLevel level) {
+        Ground ground = LAST_GROUND.get(player.getUUID());
+        if (ground != null && ground.level == level.dimension()) {
+            return ground;
+        }
+        BlockPos spawn = level.getSharedSpawnPos();
+        return new Ground(level.dimension(), Vec3.atBottomCenterOf(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, spawn)),
+                level.getSharedSpawnAngle());
     }
 
     /** {@code from}'s yaw to look at {@code to} (Minecraft's: 0 south, 90 west). */
@@ -174,17 +260,14 @@ public final class OmoriDefeat {
     // ---------------------------------------------------------------- what it loses
 
     /**
-     * Some of what it carries (Minecraft's and other mods' things first, then this mod's; never the SHINY KNIFE; armor only
-     * if DefeatConfig says so) and of its OMORI EXP, as orbs, where it falls.
+     * Some of what it carries (Minecraft's and other mods' things first, then this mod's; never the SHINY KNIFE, nor what
+     * it wears) and of its OMORI EXP, as orbs: where it falls, or {@code at} (falling into the void: where it last stood).
      */
-    static void dropLosses(ServerPlayer player) {
+    static void dropLosses(ServerPlayer player, @Nullable Vec3 at) {
         Inventory inventory = player.getInventory();
         List<Integer> slots = new ArrayList<>();
         for (int i = 0; i < inventory.items.size(); i++) slots.add(i);
         slots.add(Inventory.SLOT_OFFHAND);
-        if (DefeatConfig.dropArmor()) {
-            for (int i = 0; i < inventory.armor.size(); i++) slots.add(inventory.items.size() + i);
-        }
         slots.removeIf(slot -> inventory.getItem(slot).isEmpty() || KnifeRules.isKnife(inventory.getItem(slot)));
         int carried = slots.stream().mapToInt(slot -> inventory.getItem(slot).getCount()).sum();
         int toDrop = DefeatConfig.itemsLost().of(carried);
@@ -197,7 +280,13 @@ public final class OmoriDefeat {
             int take = Math.min(stack.getCount(), toDrop);
             ItemStack dropped = stack.split(take);
             inventory.setChanged();
-            player.drop(dropped, true, false);
+            if (at == null) {
+                player.drop(dropped, true, false);
+            } else {
+                net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(player.serverLevel(), at.x, at.y + 0.5, at.z, dropped);
+                item.setDefaultPickUpDelay();
+                player.serverLevel().addFreshEntity(item);
+            }
             toDrop -= take;
         }
         int total = OmoriExp.getTotal(player);
@@ -207,7 +296,7 @@ public final class OmoriDefeat {
         }
         if (lost > 0) {
             OmoriExp.setTotalAndSync(player, total - lost);
-            ExperienceOrb.award(player.serverLevel(), player.position().add(0, 0.5, 0), lost);
+            ExperienceOrb.award(player.serverLevel(), (at != null ? at : player.position()).add(0, 0.5, 0), lost);
         }
     }
 
@@ -236,15 +325,15 @@ public final class OmoriDefeat {
             long t = player.level().getGameTime() - s.start;
             player.setDeltaMovement(Vec3.ZERO);
             player.fallDistance = 0;
-            if (t < GRAB && player.position().distanceToSqr(s.origin) > 0.09) {
+            if (!s.fall && t < GRAB && player.position().distanceToSqr(s.origin) > 0.09) {
                 // Kept on its knees where it fell (its client drags it along later, see client/DefeatClient).
                 player.connection.teleport(s.origin.x, s.origin.y, s.origin.z, s.yaw, player.getXRot());
             }
-            if (s.door != null && t == HANDS_OUT) {
+            if (!s.fall && s.door != null && t == HANDS_OUT) {
                 player.level().playSound(null, s.doorPos.x, s.doorPos.y + 1.2, s.doorPos.z, ModSounds.DEFEAT_RED_HANDS.get(),
                         SoundSource.NEUTRAL, 1, 1);
             }
-            if (t >= (s.door != null ? END : END_WITHOUT_DOOR)) {
+            if (t >= s.end()) {
                 it.remove();
                 finish(player, s);
             }
@@ -262,6 +351,28 @@ public final class OmoriDefeat {
         }
     }
 
+    /**
+     * Where each player last stood; an OMORI under the world's bottom (not flying, not in the Vast Forest, which sends
+     * OMORI back to its stump) is falling into the void: its door comes for it.
+     */
+    @SubscribeEvent
+    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator() || active(player)) {
+            return;
+        }
+        Vec3 last = LAST_POSITION.put(player.getUUID(), player.position());
+        if (last != null) {
+            LAST_MOTION.put(player.getUUID(), player.position().subtract(last));
+        }
+        if (player.onGround()) {
+            LAST_GROUND.put(player.getUUID(), new Ground(player.level().dimension(), player.position(), player.getYRot()));
+        }
+        if (JuiceUtil.isOmori(player) && belowWorld(player) && !player.getAbilities().flying
+                && !com.omori.omorimod.headspace.Headspace.isIn(player.level())) {
+            start(player);
+        }
+    }
+
     /** Skipped (its skip button): straight to WHITE SPACE. */
     public static void skip(ServerPlayer player) {
         Sequence s = ACTIVE.remove(player.getUUID());
@@ -274,10 +385,17 @@ public final class OmoriDefeat {
     private static void finish(ServerPlayer player, Sequence s) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
         restore(player);
+        Ground ground = s.fall && player.server.getLevel(s.level) instanceof ServerLevel fellIn ? lastGround(player, fellIn) : null;
         WhiteSpace.send(player);
         Vec3 back = s.origin;
         float backYaw = s.yaw;
-        if (s.door != null && player.server.getLevel(s.level) instanceof ServerLevel level
+        if (ground != null) {
+            // Fallen into the void: back where it last stood (leaving WHITE SPACE the usual way too).
+            back = ground.at;
+            backYaw = ground.yaw;
+            player.setData(com.omori.omorimod.ModAttachments.WHITE_SPACE_RETURN,
+                    new com.omori.omorimod.whitespace.ReturnPoint(s.level, back.x, back.y, back.z, backYaw, 0));
+        } else if (s.door != null && player.server.getLevel(s.level) instanceof ServerLevel level
                 && level.getEntity(s.door) instanceof WhiteDoorEntity door) {
             back = door.front(1.6);
             backYaw = door.getYRot();
@@ -381,11 +499,19 @@ public final class OmoriDefeat {
     /** Left the game while being taken: it wakes up in WHITE SPACE when it is back. */
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && ACTIVE.remove(player.getUUID()) != null) {
+        Sequence left = event.getEntity() instanceof ServerPlayer p ? ACTIVE.remove(p.getUUID()) : null;
+        if (left != null && event.getEntity() instanceof ServerPlayer player) {
+            if (left.fall && player.level() instanceof ServerLevel level) {
+                // Not left in the void: where it last stood.
+                Vec3 at = lastGround(player, level).at;
+                player.moveTo(at.x, at.y, at.z, player.getYRot(), 0);
+            }
             restore(player);
             player.getPersistentData().putBoolean(PENDING_TAG, true);
         }
         WAYS_BACK.remove(event.getEntity().getUUID());
+        LAST_POSITION.remove(event.getEntity().getUUID());
+        LAST_MOTION.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
@@ -396,12 +522,11 @@ public final class OmoriDefeat {
         }
     }
 
-    /** Killed through everything meanwhile (/kill, the void): no more of it. */
+    /** No longer an OMORI and killed through everything meanwhile: no more of it (an OMORI never dies, see PlotArmor). */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
-        // (Anything else is turned away by PlotArmor.)
-        if (event.getEntity() instanceof ServerPlayer player && event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
-                && ACTIVE.remove(player.getUUID()) != null) {
+        if (event.getEntity() instanceof ServerPlayer player && !JuiceUtil.isOmori(player)
+                && event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) && ACTIVE.remove(player.getUUID()) != null) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
         }
     }

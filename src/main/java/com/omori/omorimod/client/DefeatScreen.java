@@ -91,6 +91,10 @@ public class DefeatScreen extends Screen {
             camera = new Marker(EntityType.MARKER, mc.level);
             CameraFix.cameraOn(camera);
         }
+        if (sequence.fall()) {
+            placeFallCamera(t);
+            return;
+        }
         Vec3 origin = sequence.origin(), door = sequence.door();
         Vec3 dir = door.subtract(origin).multiply(1, 0, 1);
         dir = dir.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, mc.player.getYRot()) : dir.normalize();
@@ -126,6 +130,28 @@ public class DefeatScreen extends Screen {
             Vec3 back = hit.getLocation().subtract(look);
             eye = look.add(back.scale(Math.max(0, (back.length() - 0.3) / Math.max(back.length(), 1e-4))));
         }
+        aim(eye, look);
+    }
+
+    /**
+     * Falling into the void: from beside it and a little above (its arms up seen), looking down past it at the door lying
+     * under it, coming down after it, closer and higher over it, looking into the doorway as it goes in.
+     */
+    private void placeFallCamera(float t) {
+        Vec3 door = sequence.door(), body = sequence.position(Math.min(t, OmoriDefeat.FALL_IN));
+        Vec3 dir = sequence.doorFacing();
+        Vec3 side = new Vec3(dir.z, 0, -dir.x);
+        float f = OmoriDefeat.ease(t / OmoriDefeat.FALL_IN);
+        // (On the side away from the door's leaf, which stands up behind its doorway then.)
+        // Far at first (the door far under it), closing in as it gets there.
+        Vec3 eye = body.add(side.scale(-(8.0 - 5.0 * f))).add(dir.scale(-1.0)).add(0, 1.5 + 2.5 * f, 0);
+        // Halfway between the top of OMORI (its hands up) and its door: both seen whole.
+        Vec3 toTop = body.add(0, 2.4, 0).subtract(eye).normalize(), toDoor = door.subtract(eye).normalize();
+        Vec3 look = eye.add(toTop.add(toDoor));
+        aim(eye, look);
+    }
+
+    private void aim(Vec3 eye, Vec3 look) {
         Vec3 to = look.subtract(eye);
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z)));
@@ -139,9 +165,10 @@ public class DefeatScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         float t = sequence.time(partialTick);
         placeCamera(t);
-        float end = sequence.hasDoor() ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
-        // Darker and darker; all black as it goes through.
-        float dark = 0.42F * OmoriDefeat.ease(t / 30) + 0.58F * OmoriDefeat.ease((t - (end - 18)) / 14);
+        float end = sequence.end();
+        // Darker and darker; all black as it goes through (falling, fast: just as it goes in).
+        float into = sequence.fall() ? OmoriDefeat.FALL_IN - 3 : end - 18, intoTicks = sequence.fall() ? end - 3 - into : 14;
+        float dark = (sequence.fall() ? 0.15F : 0.42F) * OmoriDefeat.ease(t / 30) + 0.58F * OmoriDefeat.ease((t - into) / intoTicks);
         if (dark > 0) {
             graphics.fill(0, 0, width, height, Math.round(Mth.clamp(dark, 0, 1) * 255) << 24);
         }

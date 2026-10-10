@@ -11,7 +11,7 @@ public final class DefeatConfig {
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.IntValue PLOT_ARMOR_RECHARGE, PLOT_ARMOR_GRACE, DOOR_OPEN;
     private static final ModConfigSpec.ConfigValue<String> EXP_LOST, ITEMS_LOST;
-    private static final ModConfigSpec.BooleanValue KEEP_LEVEL, DROP_ARMOR;
+    private static final ModConfigSpec.BooleanValue KEEP_LEVEL;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -25,10 +25,9 @@ public final class DefeatConfig {
                 .define("expLost", "10%", DefeatConfig::validAmount);
         KEEP_LEVEL = builder.comment("Whether the EXP lost never takes a level away (only the EXP gathered towards the next one).")
                 .define("keepLevel", true);
-        ITEMS_LOST = builder.comment("Items dropped: how many, or a share of all it carries. Items of other mods and Minecraft's go",
+        ITEMS_LOST = builder.comment("Items dropped: how many, or a share of all it carries (not what it wears). Items of other mods and Minecraft's go",
                         "first, then this mod's; the SHINY KNIFE never.")
                 .define("itemsLost", "25%", DefeatConfig::validAmount);
-        DROP_ARMOR = builder.comment("Whether the armor worn can be dropped too.").define("dropArmor", false);
         DOOR_OPEN = builder.comment("Seconds the WHITE DOOR (and WHITE SPACE's way back) stays open after it opens; anyone can go through.")
                 .defineInRange("doorOpenSeconds", 20, 1, 3600);
         builder.pop();
@@ -97,10 +96,6 @@ public final class DefeatConfig {
     public static Amount itemsLost() {
         Amount amount = parse(get(ITEMS_LOST));
         return amount != null ? amount : new Amount(0, false);
-    }
-
-    public static boolean dropArmor() {
-        return get(DROP_ARMOR);
     }
 
     public static int doorOpenTicks() {

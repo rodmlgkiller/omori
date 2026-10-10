@@ -17,7 +17,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -35,10 +37,16 @@ import javax.annotation.Nullable;
 public class WhiteDoorEntity extends Entity {
 
     public static final int APPEAR_TICKS = 20, OPEN_TICKS = 16, CLOSE_TICKS = 18, FADE_TICKS = 20;
+    /** Lying (an OMORI falling onto it: no time), it comes out of nothing at once. */
+    public static final int APPEAR_TICKS_LYING = 5;
+    /** Lying: flat (its doorway up), about as wide as it is long. */
+    private static final EntityDimensions LYING_SIZE = EntityDimensions.fixed(1.4F, 0.25F);
 
     private static final EntityDataAccessor<Long> APPEAR_AT = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> OPEN_AT = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> CLOSE_AT = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.LONG);
+    /** Lying (for an OMORI falling into the void): its doorway facing up, its top towards its yaw, centred on its position. */
+    private static final EntityDataAccessor<Boolean> LYING = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.BOOLEAN);
 
     /** Where it leads: null for WHITE SPACE, else back out of it to there. */
     @Nullable
@@ -58,6 +66,7 @@ public class WhiteDoorEntity extends Entity {
         builder.define(APPEAR_AT, 0L);
         builder.define(OPEN_AT, 0L);
         builder.define(CLOSE_AT, 0L);
+        builder.define(LYING, false);
     }
 
     /** It shows up at {@code appearAt}, opens at {@code openAt} and closes at {@code closeAt} (game times). */
@@ -80,6 +89,32 @@ public class WhiteDoorEntity extends Entity {
 
     public long openAt() {
         return entityData.get(OPEN_AT);
+    }
+
+    public boolean lying() {
+        return entityData.get(LYING);
+    }
+
+    public void setLying(boolean lying) {
+        entityData.set(LYING, lying);
+    }
+
+    /** How long it takes to come out of nothing. */
+    public int appearTicks() {
+        return lying() ? APPEAR_TICKS_LYING : APPEAR_TICKS;
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        return lying() ? LYING_SIZE : super.getDimensions(pose);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (LYING.equals(key)) {
+            refreshDimensions();
+        }
     }
 
     public long closeAt() {
@@ -123,8 +158,9 @@ public class WhiteDoorEntity extends Entity {
             return;
         }
         if (isOpen()) {
-            // Walked into: through it.
-            AABB doorway = new AABB(front(0.25), front(0.25)).inflate(0.4, 0, 0.4).expandTowards(0, 1.8, 0);
+            // Walked into (or, lying, fallen into: deep enough under it not to be missed at full falling speed).
+            AABB doorway = lying() ? new AABB(position(), position()).inflate(0.9, 0, 0.9).expandTowards(0, 5.5, 0).move(0, -4.5, 0)
+                    : new AABB(front(0.25), front(0.25)).inflate(0.4, 0, 0.4).expandTowards(0, 1.8, 0);
             for (Player player : level.getEntitiesOfClass(Player.class, doorway)) {
                 if (player instanceof ServerPlayer serverPlayer && !player.isSpectator()) {
                     goThrough(serverPlayer);
@@ -206,6 +242,12 @@ public class WhiteDoorEntity extends Entity {
     @Override
     public boolean isPushable() {
         return false;
+    }
+
+    @Override
+    public AABB getBoundingBoxForCulling() {
+        // Its picture (lying: as long as it is tall) and its countdown.
+        return getBoundingBox().inflate(1.5, 1.0, 1.5);
     }
 
     @Override

@@ -9,7 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.damagesource.DamageSource;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -29,8 +29,8 @@ import java.util.UUID;
  * OMORI's PLOT ARMOR (OmoriSource state 300, "Second Chance"): the first blow that would defeat an OMORI leaves it at 1
  * HEART instead ("OMORI did not succumb.", its inverted face and grey background in the portrait), and for a few
  * seconds after (DefeatConfig: 3) nothing takes it below 1. Then it is gone until OMORI has been out of combat a while
- * (DefeatConfig: 20 s). Without it, the blow doesn't kill either: OmoriDefeat takes OMORI back to WHITE SPACE. What
- * kills through anything (/kill, the void) still kills.
+ * (DefeatConfig: 20 s). Without it, the blow doesn't kill either: OmoriDefeat takes OMORI back to WHITE SPACE. Nor do
+ * /kill (no PLOT ARMOR then) nor the void (its door comes under it): an OMORI never dies.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class PlotArmor {
@@ -86,15 +86,20 @@ public final class PlotArmor {
 
     // ---------------------------------------------------------------- the blow
 
-    /** What gets through anything (/kill, the void): no PLOT ARMOR, no WHITE SPACE. */
-    private static boolean unstoppable(DamageSource source) {
-        return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+    /** /kill: not death either, its door at once (no PLOT ARMOR against it). */
+    private static boolean killed(DamageSource source) {
+        return source.is(DamageTypes.GENERIC_KILL);
     }
 
-    /** While it is being taken back, nothing touches it. */
+    /** The void (an OMORI not caught by OmoriDefeat's watch, or deep down already): its door under it. */
+    private static boolean fellOut(DamageSource source) {
+        return source.is(DamageTypes.FELL_OUT_OF_WORLD);
+    }
+
+    /** While it is being taken back, nothing touches it (not /kill, not the void). */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onIncoming(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && OmoriDefeat.active(player) && !unstoppable(event.getSource())) {
+        if (event.getEntity() instanceof ServerPlayer player && OmoriDefeat.active(player)) {
             event.setCanceled(true);
         }
     }
@@ -102,11 +107,16 @@ public final class PlotArmor {
     /** The HEART it is about to lose (after armor and absorption): never all of it. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamage(LivingDamageEvent.Pre event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !JuiceUtil.isOmori(player) || unstoppable(event.getSource())) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !JuiceUtil.isOmori(player)) {
             return;
         }
         if (OmoriDefeat.active(player)) {
             event.setNewDamage(0);
+            return;
+        }
+        if (fellOut(event.getSource())) {
+            event.setNewDamage(0);
+            OmoriDefeat.start(player);
             return;
         }
         float health = player.getHealth(), damage = event.getNewDamage();
@@ -115,20 +125,27 @@ public final class PlotArmor {
         }
         // Down to 1, not below.
         event.setNewDamage(Math.max(0, health - 1));
-        if (!inGrace(player)) {
+        if (killed(event.getSource())) {
+            OmoriDefeat.start(player);
+        } else if (!inGrace(player)) {
             saveOrDefeat(player);
         }
     }
 
-    /** Whatever else would kill it (not through everything): the same. */
+    /** Whatever else would kill it: the same. An OMORI never dies. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !JuiceUtil.isOmori(player) || unstoppable(event.getSource())) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !JuiceUtil.isOmori(player)) {
             return;
         }
         event.setCanceled(true);
         player.setHealth(1);
-        if (!OmoriDefeat.active(player) && !inGrace(player)) {
+        if (OmoriDefeat.active(player)) {
+            return;
+        }
+        if (killed(event.getSource()) || fellOut(event.getSource()) || OmoriDefeat.belowWorld(player)) {
+            OmoriDefeat.start(player);
+        } else if (!inGrace(player)) {
             saveOrDefeat(player);
         }
     }
