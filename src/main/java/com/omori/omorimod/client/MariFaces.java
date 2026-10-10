@@ -1,0 +1,82 @@
+package com.omori.omorimod.client;
+
+import net.minecraft.Util;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * "Mari?"'s face over what she says (OmoriMessageBox): one of MARI's faces from OMORI, glitched like her menu portrait
+ * (textures/mari/faces, made by tools/MariFaces.java), picked for each of her lines: her blue HEADSPACE faces for what
+ * MARI would say, the white-eyed ones of the MARI that is only remembered when she slips, faceless when she can't see
+ * her friends' faces. 3 frames, flickering.
+ */
+public final class MariFaces {
+
+    public static final int SIZE = 106;
+    private static final Map<String, ResourceLocation> BY_LINE = new HashMap<>();
+
+    static {
+        // What she can do, talking, setting up a picnic.
+        line("mari.ask", "talk");
+        line("mari.busy", "content");
+        line("mari.sorry", "worried");
+        // Her lines (TALK): slipping more and more.
+        line("mari.line.0", "hollow_laugh");
+        line("mari.line.1", "real_smile");
+        line("mari.line.2", "faceless");
+        line("mari.line.3", "hollow_worried");
+        line("mari.line.4", "hollow_flat");
+        line("mari.line.5", "hollow_smile");
+        // ADVICE.
+        line("mari.advice.hurt", "worried");
+        line("mari.advice.0", "gentle");
+        line("mari.advice.1", "stern");
+        line("mari.advice.2", "worried");
+        line("mari.advice.3", "talk");
+        line("mari.advice.4", "smug");
+        line("mari.advice.5", "content");
+        line("mari.advice.6", "laugh");
+        // Her picnic.
+        line("mari.picnic.ok", "laugh");
+        line("mari.picnic.danger", "stern");
+        line("mari.picnic.no_room", "worried");
+        // OMORI hits her.
+        line("mari.angry.0", "stern");
+        line("mari.angry.1", "stern");
+        line("mari.angry.2", "hollow_o");
+        line("mari.angry.3", "hollow");
+        // Comings and goings.
+        line("mari.waits", "hollow_content");
+        line("mari.welcome.0", "laugh");
+        line("mari.welcome.1", "surprised");
+        line("mari.welcome.2", "content");
+        line("mari.blurry", "hollow_worried");
+        // The MAILBOX taken from for nothing.
+        line("mailbox.scold.0", "stern");
+        line("mailbox.scold.1", "worried");
+        line("mailbox.scold.2", "stern");
+    }
+
+    private MariFaces() {
+    }
+
+    private static void line(String key, String face) {
+        BY_LINE.put("headspace.omori." + key, OmoriSprites.rl("textures/mari/faces/" + face + ".png"));
+    }
+
+    /** Her face for this line of hers (a 3-frame strip), or null when it isn't one. */
+    @Nullable
+    public static ResourceLocation of(Component text) {
+        return text.getContents() instanceof TranslatableContents t ? BY_LINE.get(t.getKey()) : null;
+    }
+
+    /** The frame shown now (it flickers like her menu portrait). */
+    public static int frame() {
+        return (int) (Util.getMillis() / 120 % 3);
+    }
+}

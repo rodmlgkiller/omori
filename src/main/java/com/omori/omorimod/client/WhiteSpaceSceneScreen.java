@@ -783,7 +783,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             OmoriMessageBox.toBox(graphics);
             OmoriMessageBox.draw(graphics, null, message.text, message.typed(), message.openness());
             if (message.phase == Phase.WAITING && !message.choices.isEmpty()) {
-                OmoriMessageBox.drawChoices(graphics, message.choices, message.selected);
+                OmoriMessageBox.drawChoices(graphics, message.choices, message.selected, message.text);
             }
             graphics.pose().popPose();
         }

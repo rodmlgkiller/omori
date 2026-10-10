@@ -2802,6 +2802,33 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("mari_faces");
+        // "Mari?"'s glitched face over her lines (the one for each line), her name with it; her choices left of it.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 30, 30, 1, 180, 10));
+        step(40, () -> { });
+        for (String key : new String[]{"mari.line.2", "mari.angry.2", "mari.welcome.0", "mari.blurry", "mari.line.1", "mailbox.scold.0"}) {
+            step(1, () -> com.omori.omorimod.client.OmoriMessageBox.show(Component.literal("MARI?"),
+                    Component.translatable("headspace.omori." + key)));
+            step(45, () -> screenshot("omoritest_face_" + key.replace('.', '_') + ".png"));
+        }
+        step(1, () -> check("a line of hers has her face", com.omori.omorimod.client.MariFaces.of(
+                Component.translatable("headspace.omori.mari.line.2")) != null));
+        step(1, () -> check("...narration has none", com.omori.omorimod.client.MariFaces.of(
+                Component.translatable("headspace.omori.mari.follows")) == null));
+        serverCheck(1, "(talked to)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.summonFor(player);
+            mari.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        step(40, () -> screenshot("omoritest_face_ask.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
         section("mari_talk");
         // Talking to "Mari?" by a real right click, in the overworld too; at her picnic she turns to OMORI; with
         // mari.defendAgainst ALL a monster hurting OMORI makes her fight; TOAST, the red hand picks her for LIFE JAM.

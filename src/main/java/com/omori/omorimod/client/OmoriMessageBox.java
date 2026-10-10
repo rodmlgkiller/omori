@@ -40,6 +40,8 @@ public final class OmoriMessageBox {
     private static final int BOX_W = 608, BOX_H = 112, PADDING = 8, NEW_LINE_X = 10, ROW = 24, ROWS = 4;
     private static final int NAME_PADDING = 12, NAME_ROW = 20, NAME_GAP = 2;
     private static final int CHOICE_PADDING = 12, CHOICE_ROW = 28;
+    /** "Mari?"'s face box: her 106 px face and its border. */
+    private static final int FACE_PADDING = 6, FACE_BOX = MariFaces.SIZE + FACE_PADDING * 2;
     /** OMORI's message font (size 28): capitals about 18 of its pixels high. */
     private static final float TEXT_SCALE = 2.3F;
     /** Window skin text color 4: the name box, and words OMORI highlights. */
@@ -204,6 +206,19 @@ public final class OmoriMessageBox {
         graphics.pose().scale(open, open, 1);
         graphics.pose().translate(-BOX_W / 2F, -BOX_H / 2F, 0);
         OmoriMenuScreen.box(graphics, 0, 0, BOX_W, BOX_H);
+        // "Mari?" speaking: her face in its own box above the message box, at its right (as OMORI shows faces), and
+        // her name.
+        ResourceLocation face = MariFaces.of(text);
+        if (face != null) {
+            int faceY = -FACE_BOX - NAME_GAP;
+            OmoriMenuScreen.box(graphics, BOX_W - FACE_BOX, faceY, FACE_BOX, FACE_BOX);
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            graphics.blit(face, BOX_W - FACE_BOX + FACE_PADDING, faceY + FACE_PADDING, 0, MariFaces.frame() * MariFaces.SIZE,
+                    MariFaces.SIZE, MariFaces.SIZE, MariFaces.SIZE, MariFaces.SIZE * 3);
+            if (speaker == null) {
+                speaker = Component.literal("MARI?");
+            }
+        }
         if (speaker != null) {
             Component name = styled(speaker);
             int nameW = Math.round(font.width(name) * TEXT_SCALE) + NAME_PADDING * 2;
@@ -229,6 +244,11 @@ public final class OmoriMessageBox {
      * one row per choice, OMORI's hand on the one chosen.
      */
     static void drawChoices(GuiGraphics graphics, List<Component> choices, int selected) {
+        drawChoices(graphics, choices, selected, null);
+    }
+
+    /** Same, left of "Mari?"'s face when {@code text} (the line asking) is hers. */
+    static void drawChoices(GuiGraphics graphics, List<Component> choices, int selected, @Nullable Component text) {
         Font font = Minecraft.getInstance().font;
         int textW = 0;
         for (Component choice : choices) {
@@ -236,7 +256,7 @@ public final class OmoriMessageBox {
         }
         int handSpace = OmoriMenuScreen.HAND_W + 8;
         int w = CHOICE_PADDING * 2 + handSpace + textW, h = CHOICE_PADDING * 2 + choices.size() * CHOICE_ROW;
-        int x = BOX_W - w, y = -h - NAME_GAP;
+        int x = BOX_W - w - (text != null && MariFaces.of(text) != null ? FACE_BOX + NAME_GAP : 0), y = -h - NAME_GAP;
         OmoriMenuScreen.box(graphics, x, y, w, h);
         for (int i = 0; i < choices.size(); i++) {
             float rowY = y + CHOICE_PADDING + i * CHOICE_ROW;
