@@ -1,0 +1,63 @@
+package com.omori.omorimod.headspace;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.message.OmoriMessages;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * "Mari?" never fights at OMORI's side: while the OMORI she follows is in combat (OmoriBattle), she fades away with her
+ * glitch (unseen, untouchable, nobody's target, going along with OMORI where it goes); once the combat is over she is
+ * back next to it with her glitch (now and then as SOMETHING, as always) and, at most every two minutes, "I'm sorry,
+ * OMORI. Everything went... blurry." TOAST too. Not at her picnic (she defends it there, see MariPicnic).
+ */
+final class MariFade {
+
+    private static final String KEY = "headspace." + OmoriMod.MOD_ID + ".mari.";
+    /** Her line about it, at most this often (game ticks). */
+    private static final long LINE_EVERY = 2 * 60 * 20;
+
+    private MariFade() {
+    }
+
+    static void tick(MariEntity mari) {
+        if (!(mari.level() instanceof ServerLevel level)) {
+            return;
+        }
+        ServerPlayer owner = mari.owner() == null ? null : level.getServer().getPlayerList().getPlayer(mari.owner());
+        boolean fighting = owner != null && owner.level() == level && !owner.isSpectator()
+                && MariPicnic.stage(mari) == MariPicnic.Stage.NONE && OmoriBattle.get(owner).inCombat();
+        if (fighting && !mari.vanished()) {
+            MariStory.glitch(level, mari.position(), mari);
+            mari.getNavigation().stop();
+            mari.setVanished(true);
+        } else if (!fighting && mari.vanished()) {
+            mari.setVanished(false);
+            if (owner != null && owner.level() == level) {
+                // Beside it, a little behind (not inside OMORI).
+                Vec3 back = owner.getLookAngle().multiply(1, 0, 1);
+                back = back.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : back.normalize();
+                Vec3 at = MariStory.safeSpot(level, owner.position().subtract(back.scale(1.6)).add(back.z * 0.8, 0, -back.x * 0.8));
+                float yaw = (float) Math.toDegrees(Math.atan2(-(owner.getX() - at.x), owner.getZ() - at.z));
+                mari.moveTo(at.x, at.y, at.z, yaw, 0);
+                mari.setYHeadRot(yaw);
+                MariStory.glitch(level, at, mari);
+                long now = level.getGameTime();
+                if (now - mari.saidBlurry >= LINE_EVERY) {
+                    mari.saidBlurry = now;
+                    OmoriMessages.show(owner, Component.literal("MARI?"), Component.translatable(KEY + "blurry"));
+                }
+            } else {
+                MariStory.glitch(level, mari.position(), mari);
+            }
+        }
+        if (mari.vanished() && owner != null) {
+            // Along with OMORI, unseen (so she is where it is when the fight is over).
+            mari.setPos(owner.getX(), owner.getY(), owner.getZ());
+            mari.setDeltaMovement(Vec3.ZERO);
+        }
+    }
+}

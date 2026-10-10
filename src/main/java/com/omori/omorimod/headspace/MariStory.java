@@ -440,12 +440,16 @@ public final class MariStory {
     /** What each player's list was last told about its "Mari?" (present, TOAST). */
     private static final Map<UUID, Integer> TOLD = new HashMap<>();
 
-    /** Each OMORI's player list shows its "Mari?" (following or waiting for it, not away): told when that changes. */
+    /**
+     * Each OMORI's player list shows its "Mari?" (following it, waiting for it, at her picnic for it; not away), and while
+     * she is nobody's yet (just appeared), every OMORI's list: told when that changes.
+     */
     private static void tellLists(MinecraftServer server) {
         Data data = data(server);
         MariEntity mari = loaded(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            boolean present = !data.away && player.getUUID().equals(data.tiedTo) && JuiceUtil.isOmori(player);
+            boolean ours = player.getUUID().equals(data.tiedTo) || data.tiedTo == null && data.mariId != null;
+            boolean present = !data.away && ours && JuiceUtil.isOmori(player);
             boolean toast = present && mari != null && mari.isToast();
             int state = (present ? 1 : 0) | (toast ? 2 : 0);
             Integer before = TOLD.put(player.getUUID(), state);

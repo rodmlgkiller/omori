@@ -520,7 +520,7 @@ public final class MariPicnic {
         if (target == null || target.level().isClientSide) {
             return;
         }
-        if (target instanceof MariEntity mari && mari.isToast() || holding(target, true) != null) {
+        if (target instanceof MariEntity mari && (mari.isToast() || mari.vanished()) || holding(target, true) != null) {
             event.setCanceled(true);
         }
     }

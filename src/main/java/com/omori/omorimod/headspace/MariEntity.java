@@ -37,6 +37,7 @@ public class MariEntity extends PathfinderMob {
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     /** Ticks left of her seen as SOMETHING (a glitch, now and then). */
     private static final EntityDataAccessor<Integer> SOMETHING = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> VANISHED = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.BOOLEAN);
     public static final String NAME = "Mari?";
 
     public MariEntity(EntityType<? extends MariEntity> type, Level level) {
@@ -58,6 +59,7 @@ public class MariEntity extends PathfinderMob {
         builder.define(TOAST, false);
         builder.define(OWNER, Optional.empty());
         builder.define(SOMETHING, 0);
+        builder.define(VANISHED, false);
     }
 
     @Override
@@ -76,6 +78,28 @@ public class MariEntity extends PathfinderMob {
 
     public void setSomething(int ticks) {
         entityData.set(SOMETHING, ticks);
+    }
+
+    /** Faded away while her OMORI fights (MariFade): unseen, untouchable, nobody's target. */
+    public boolean vanished() {
+        return entityData.get(VANISHED);
+    }
+
+    void setVanished(boolean vanished) {
+        entityData.set(VANISHED, vanished);
+    }
+
+    /** When she last said, coming back from a fight, that it all went blurry (game time). */
+    long saidBlurry = Long.MIN_VALUE / 2;
+
+    @Override
+    public boolean isInvisible() {
+        return vanished() || super.isInvisible();
+    }
+
+    @Override
+    public boolean isPickable() {
+        return !vanished() && super.isPickable();
     }
 
     public boolean isToast() {
@@ -134,6 +158,7 @@ public class MariEntity extends PathfinderMob {
             setSomething(something() - 1);
         }
         MariPicnic.tick(this);
+        MariFade.tick(this);
         // (Sitting with no picnic: a seat left from one, after a reload: up, and the seat gone.)
         if (isPassenger() && picnic.stage() == MariPicnic.Stage.NONE) {
             net.minecraft.world.entity.Entity seat = getVehicle();
@@ -144,8 +169,8 @@ public class MariEntity extends PathfinderMob {
                 seat.discard();
             }
         }
-        // TOAST: mobs after her give up.
-        if (isToast() && tickCount % 20 == 0) {
+        // TOAST (or faded away): mobs after her give up.
+        if ((isToast() || vanished()) && tickCount % 20 == 0) {
             for (net.minecraft.world.entity.Mob mob : level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, getBoundingBox().inflate(32), m -> m.getTarget() == this)) {
                 mob.setTarget(null);
             }
@@ -206,7 +231,7 @@ public class MariEntity extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (isToast() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if ((isToast() || vanished()) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
         // At her picnic, made: nothing hurts her.
@@ -275,7 +300,7 @@ public class MariEntity extends PathfinderMob {
 
     @Override
     public boolean isPushable() {
-        return !isToast();
+        return !isToast() && !vanished();
     }
 
     @Override

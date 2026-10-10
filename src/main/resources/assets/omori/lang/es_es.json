@@ -604,6 +604,7 @@
   "command.omori.mari.stay.none": "\"¿Mari?\" no está aquí.",
   "command.omori.mari.restock": "El MAILBOX vuelve a tener existencias.",
   "command.omori.mari.restock.none": "No se pudo reponer el MAILBOX.",
+  "headspace.omori.mari.blurry": "Lo siento, OMORI. Todo se volvió... borroso.",
   "headspace.omori.mari.ask": "¿Qué pasa, OMORI?",
   "headspace.omori.mari.option.picnic": "Haz un picnic",
   "headspace.omori.mari.option.wait": "Espera aquí",

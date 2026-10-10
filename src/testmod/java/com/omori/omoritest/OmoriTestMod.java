@@ -2740,6 +2740,68 @@ public final class OmoriTestMod {
         step(1, () -> check("SPEED DOWN -30%: the bunny hop goes at most ~80% as far", hop[1] > 1 && hop[1] < hop[0] * 0.8));
         commands(1, "effect clear @s");
 
+        section("mari_fade");
+        // Following OMORI into a fight: she fades away (unseen, untouchable, nobody's target) and comes back when it
+        // is over, "Everything went... blurry". Her OMORI's list shows her all along; nobody's, every OMORI's.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(20, "(\"Mari?\" following)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        step(40, () -> { });
+        net.minecraft.world.entity.monster.Husk[] fadeFoe = {null};
+        serverCheck(1, "(OMORI hits a monster: a fight)", player -> {
+            fadeFoe[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            fadeFoe[0].moveTo(player.getX(), player.getY(), player.getZ() + 3, 180, 0);
+            fadeFoe[0].setNoAi(true);
+            fadeFoe[0].getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);
+            fadeFoe[0].setHealth(200);
+            player.serverLevel().addFreshEntity(fadeFoe[0]);
+            fadeFoe[0].hurt(player.damageSources().playerAttack(player), 1);
+            return com.omori.omorimod.battle.OmoriBattle.get(player).inCombat();
+        });
+        step(3, () -> { });
+        serverCheck(1, "in the fight: she fades away, untouchable, nobody's target", player -> {
+            var mari = maris(player).get(0);
+            float health = mari.getHealth();
+            mari.hurt(player.damageSources().mobAttack(fadeFoe[0]), 5);
+            fadeFoe[0].setTarget(mari);
+            LOGGER.info("[OMORITEST] faded {} at {} (OMORI at {}) target {}", mari.vanished(), mari.position(), player.position(), fadeFoe[0].getTarget());
+            return mari.vanished() && mari.getHealth() == health && fadeFoe[0].getTarget() == null && mari.distanceTo(player) < 1;
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(5, () -> screenshot("omoritest_fade_gone.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(1, () -> check("...still in her OMORI's list", com.omori.omorimod.client.MariTabList.listed()));
+        // Walking on while it lasts: she goes along.
+        commands(1, "tp @s 1006.5 -60 1000.5 90 0");
+        step(30, () -> { });
+        serverCheck(1, "...along with OMORI, unseen", player -> maris(player).get(0).vanished() && maris(player).get(0).distanceTo(player) < 1);
+        serverCheck(1, "(the monster gone)", player -> {
+            fadeFoe[0].discard();
+            return true;
+        });
+        step(215, () -> { });
+        serverCheck(1, "the fight over: back next to OMORI", player -> {
+            var mari = maris(player).get(0);
+            LOGGER.info("[OMORITEST] back {} at {} (OMORI at {})", !mari.vanished(), mari.position(), player.position());
+            return !com.omori.omorimod.battle.OmoriBattle.get(player).inCombat() && !mari.vanished() && mari.distanceTo(player) < 4 && mari.distanceTo(player) > 0.8;
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(25, () -> screenshot("omoritest_fade_back.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "(nobody's \"Mari?\")", player -> {
+            var mari = maris(player).get(0);
+            mari.setOwner(null);
+            mari.setWaitingFor(null);
+            return mari.tiedTo() == null;
+        });
+        step(50, () -> check("nobody's: in every OMORI's list", com.omori.omorimod.client.MariTabList.listed()));
+        step(1, () -> mc.options.keyPlayerList.setDown(true));
+        step(5, () -> screenshot("omoritest_fade_tab_nobodys.png"));
+        step(1, () -> mc.options.keyPlayerList.setDown(false));
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
         section("mari_talk");
         // Talking to "Mari?" by a real right click, in the overworld too; at her picnic she turns to OMORI; with
         // mari.defendAgainst ALL a monster hurting OMORI makes her fight; TOAST, the red hand picks her for LIFE JAM.

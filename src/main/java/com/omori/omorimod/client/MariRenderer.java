@@ -71,6 +71,10 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             afterOwnDrawing(entity, partialTick, pose, buffers, light);
             return;
         }
+        if (entity.vanished()) {
+            // Faded away while OMORI fights (MariFade): nothing of her.
+            return;
+        }
         if (!entity.isToast()) {
             super.render(entity, yaw, partialTick, pose, buffers, light);
             return;
