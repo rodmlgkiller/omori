@@ -2022,6 +2022,43 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("stage");
+        // The stage (map 105): its planks solid where they are drawn, half a block up; walked onto.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTpThing(9, 0, 3, 105));
+        step(40, () -> { });
+        serverCheck(1, "the stage's planks: blocks where it is drawn", player -> {
+            var at = HsWorld.placement(105);
+            for (var t : Headspace.map(105).things) {
+                if (!t.stage()) continue;
+                double left = at.blockX(0) + t.left() / 16.0, front = at.blockZ(0) + t.planeZ() / 16.0 + 6 / 16.0;
+                int n = 0;
+                StringBuilder sb = new StringBuilder();
+                for (int bz = (int) Math.floor(front - t.h() / 16.0); bz < front; bz++) {
+                    sb.setLength(0);
+                    for (int bx = (int) Math.floor(left); bx < left + t.w() / 16.0; bx++) {
+                        boolean s = player.level().getBlockState(new BlockPos(bx, 1, bz)).is(com.omori.omorimod.headspace.HeadspaceBlocks.STAGE.get());
+                        if (s) n++;
+                        sb.append(s ? "#" : player.level().getBlockState(new BlockPos(bx, 1, bz)).getBlock().getDescriptionId().replace("block.omori.hs_", "").substring(0, 2) + " ");
+                    }
+                    LOGGER.info("[OMORITEST] stage row {} {}", bz, sb);
+                }
+                return n > 10;
+            }
+            return false;
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        commands(1, forestTpThing(9, 2, 0, 105));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(25, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "walked up onto it", player -> {
+            LOGGER.info("[OMORITEST] on the stage at {}", player.position());
+            return player.getY() > 1.4 && player.getY() < 1.6;
+        });
+        step(5, () -> screenshot("omoritest_stage.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+
         section("mari");
         // MARI at the playground: the cinematic the first time an OMORI comes in from the stump, "Mari?" there after;
         // she follows (the party: the menu's TAG), is TOAST when beaten, a picnic brings her back.

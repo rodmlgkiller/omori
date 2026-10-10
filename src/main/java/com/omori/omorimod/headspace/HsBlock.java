@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class HsBlock extends Block {
 
     public enum Kind {
-        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE
     }
 
     private final Kind kind;
@@ -32,6 +32,8 @@ public class HsBlock extends Block {
     private static final VoxelShape FOOD = Block.box(3, 0, 3, 13, 16, 13);
     /** A bench's seat (0.55 blocks up). */
     private static final VoxelShape SEAT = Block.box(0, 0, 0, 16, 9, 16);
+    /** A stage's planks (half a block up, as drawn). */
+    private static final VoxelShape PLANKS = Block.box(0, 0, 0, 16, 8, 16);
 
     public HsBlock(Properties properties, boolean mirror) {
         this(properties, mirror ? Kind.MIRROR : Kind.PLAIN);
@@ -55,6 +57,7 @@ public class HsBlock extends Block {
             case SIGN -> POST;
             case PICNIC -> FOOD;
             case BENCH -> SEAT;
+            case STAGE -> PLANKS;
         };
     }
 
@@ -64,6 +67,7 @@ public class HsBlock extends Block {
             case SIGN -> POST;
             case PICNIC -> Shapes.empty();
             case BENCH -> SEAT;
+            case STAGE -> PLANKS;
             default -> Shapes.block();
         };
     }

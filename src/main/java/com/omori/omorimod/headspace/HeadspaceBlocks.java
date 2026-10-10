@@ -33,6 +33,7 @@ public final class HeadspaceBlocks {
     public static final DeferredBlock<HsBlock> PICNIC = BLOCKS.register("hs_picnic", () -> new HsBlock(forest(), HsBlock.Kind.PICNIC));
     public static final DeferredBlock<HsBlock> BENCH = BLOCKS.register("hs_bench", () -> new HsBlock(forest(), HsBlock.Kind.BENCH));
     public static final DeferredBlock<HsBlock> MAILBOX = BLOCKS.register("hs_mailbox", () -> new HsBlock(forest(), HsBlock.Kind.MAILBOX));
+    public static final DeferredBlock<HsBlock> STAGE = BLOCKS.register("hs_stage", () -> new HsBlock(forest(), HsBlock.Kind.STAGE));
     public static final DeferredBlock<HsStepBlock> STEP = BLOCKS.register("hs_step", () -> new HsStepBlock(forest()));
     public static final DeferredBlock<HsTrunkBlock> TRUNK = BLOCKS.register("hs_trunk", () -> new HsTrunkBlock(forest()));
     public static final DeferredBlock<HsLadderBlock> LADDER = BLOCKS.register("hs_ladder", () -> new HsLadderBlock(forest()));

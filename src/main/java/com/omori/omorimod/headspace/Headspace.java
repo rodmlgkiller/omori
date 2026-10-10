@@ -266,6 +266,29 @@ public final class Headspace {
             if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
                 continue;
             }
+            if (thing.stage() && HsWorld.owns(id, tileX, tileY)) {
+                // Its planks half a block up, where its picture (laid flat) is drawn: a block wherever most of it is.
+                boolean[] pic = thingMask(id, thing);
+                double left = at.blockX(0) + thing.left() / 16.0, front = at.blockZ(0) + thing.planeZ() / 16.0 + 6 / 16.0;
+                int y = 2 * map.level(tileX, tileY) + 1;
+                for (int bx = Mth.floor(left); bx < left + thing.w() / 16.0; bx++) {
+                    for (int bz = Mth.floor(front - thing.h() / 16.0); bz < front; bz++) {
+                        int filled = 0, all = 0;
+                        for (int sx = 0; sx < 16; sx++) for (int sz = 0; sz < 16; sz++) {
+                            int px = (int) Math.floor((bx + (sx + 0.5) / 16 - left) * 16);
+                            // (Its picture's top row lies furthest north, its bottom at its front.)
+                            int py = thing.h() - 1 - (int) Math.floor((front - (bz + (sz + 0.5) / 16)) * 16);
+                            if (px < 0 || py < 0 || px >= thing.w() || py >= thing.h()) continue;
+                            all++;
+                            if (pic[py * thing.w() + px]) filled++;
+                        }
+                        if (all > 0 && filled * 2 > 256) {
+                            blocks.put(new BlockPos(bx, y, bz), HeadspaceBlocks.STAGE.get().defaultBlockState());
+                        }
+                    }
+                }
+                continue;
+            }
             if (thing.sign()) {
                 // Its post, read where it stands (OMORI's event: a message).
                 int sx = Mth.floor(at.blockX(0) + (thing.left() + 15.5) / 16), sz = Mth.floor(at.blockZ(0) + thing.planeZ() / 16.0);
@@ -324,7 +347,11 @@ public final class Headspace {
                 for (int dz = 0; dz < 2; dz++) {
                     int sides = mask & ((dz == 0 ? 1 : 4) | (dx == 0 ? 8 : 2));
                     if (sides != 0) {
-                        blocks.put(new BlockPos(at.blockX(tx) + dx, 1 + 2 * map.level(tx, ty), at.blockZ(ty) + dz), HeadspaceBlocks.EDGE.get().withSides(sides));
+                        BlockPos edgeAt = new BlockPos(at.blockX(tx) + dx, 1 + 2 * map.level(tx, ty), at.blockZ(ty) + dz);
+                        // (Not over a stage's planks: they are its edge.)
+                        if (!(blocks.get(edgeAt) instanceof BlockState s && s.is(HeadspaceBlocks.STAGE.get()))) {
+                            blocks.put(edgeAt, HeadspaceBlocks.EDGE.get().withSides(sides));
+                        }
                     }
                 }
             }
@@ -776,6 +803,25 @@ public final class Headspace {
                 left.discard();
             }
         }
+    }
+
+    /** A thing's picture's shape (opaque pixels, row by row), from its map's things atlas. */
+    private static boolean[] thingMask(int id, HsMap.Thing t) {
+        boolean[] out = new boolean[t.w() * t.h()];
+        String path = "/assets/omori/textures/headspace/" + id + "_things.png";
+        try (java.io.InputStream in = Headspace.class.getResourceAsStream(path)) {
+            java.awt.image.BufferedImage atlas = in == null ? null : javax.imageio.ImageIO.read(in);
+            if (atlas == null) {
+                java.util.Arrays.fill(out, true);
+                return out;
+            }
+            for (int y = 0; y < t.h(); y++) for (int x = 0; x < t.w(); x++) {
+                out[y * t.w() + x] = (atlas.getRGB(t.u() + x, t.v() + y) >>> 24) >= 128;
+            }
+        } catch (java.io.IOException e) {
+            java.util.Arrays.fill(out, true);
+        }
+        return out;
     }
 
     /** The signpost out of the playground read (map 95's "Basil Sign": signs.message_100). */
