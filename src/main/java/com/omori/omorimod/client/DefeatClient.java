@@ -23,6 +23,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -238,29 +239,27 @@ public final class DefeatClient {
     }
 
     /**
-     * Falling into the void: in free fall, both arms up in the air (flailing a little, more as it speeds up), its legs
-     * kicking, looking down at the door it falls into.
+     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there (no
+     * waving), its legs kicking a little, looking down at the door it falls into.
      */
     private static void fallPose(HumanoidModel<?> model, float t, float ageInTicks) {
-        float speed = Mth.clamp(t / OmoriDefeat.FALL_IN, 0, 1);
-        float flail = 0.08F + 0.14F * speed;
-        float wave = Mth.sin(ageInTicks * 1.3F), wave2 = Mth.cos(ageInTicks * 1.1F);
-        model.rightArm.xRot = -Mth.PI + 0.15F + wave * flail;
-        model.leftArm.xRot = -Mth.PI + 0.15F - wave2 * flail;
+        float raise = OmoriDefeat.ease(t / 6);
+        model.rightArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.12F);
+        model.leftArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.12F);
         model.rightArm.yRot = 0;
         model.leftArm.yRot = 0;
-        model.rightArm.zRot = 0.32F + wave2 * flail;
-        model.leftArm.zRot = -0.32F - wave * flail;
+        model.rightArm.zRot = Mth.lerp(raise, 0.1F, 0.2F);
+        model.leftArm.zRot = Mth.lerp(raise, -0.1F, -0.2F);
         model.rightLeg.xRot = Mth.sin(ageInTicks * 0.9F) * 0.35F;
         model.leftLeg.xRot = -Mth.sin(ageInTicks * 0.9F) * 0.35F;
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
         model.rightLeg.zRot = 0.12F;
         model.leftLeg.zRot = -0.12F;
-        model.body.xRot = 0.05F * wave;
+        model.body.xRot = 0;
         model.head.xRot = 0.6F;
         model.head.yRot = 0;
-        model.head.zRot = 0.04F * wave2;
+        model.head.zRot = 0;
         model.hat.copyFrom(model.head);
     }
 
@@ -288,6 +287,14 @@ public final class DefeatClient {
     public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
         if (LOWERED.remove(event.getEntity().getId())) {
             event.getPoseStack().popPose();
+        }
+    }
+
+    /** Its own camera, placed each frame before the world is drawn. */
+    @SubscribeEvent
+    public static void onRenderFrame(RenderFrameEvent.Pre event) {
+        if (Minecraft.getInstance().screen instanceof DefeatScreen screen) {
+            screen.frame(event.getPartialTick().getGameTimeDeltaPartialTick(false));
         }
     }
 

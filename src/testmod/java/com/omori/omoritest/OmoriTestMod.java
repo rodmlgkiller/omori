@@ -3083,6 +3083,16 @@ public final class OmoriTestMod {
             return player.onGround();
         });
         step(1, () -> mc.gui.getChat().clearMessages(false));
+        // The camera each frame while it falls (smooth: no frames standing still between ticks' jumps).
+        List<Vec3> fallCamera = new ArrayList<>();
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.RenderLevelStageEvent event) -> {
+                    var s = mc.player == null ? null : com.omori.omorimod.client.DefeatClient.of(mc.player);
+                    if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY && s != null && s.fall()
+                            && mc.screen instanceof com.omori.omorimod.client.DefeatScreen) {
+                        fallCamera.add(event.getCamera().getPosition());
+                    }
+                }));
         commands(3, "execute in minecraft:overworld run tp @s 1000.5 -66 1000.5 -90 40");
         step(3, () -> mc.player.setDeltaMovement(0.3, 0, 0));
         long[] fell = {-1, -1};
@@ -3125,6 +3135,18 @@ public final class OmoriTestMod {
                 }
             });
         }
+        step(1, () -> {
+            // (Its first frames and the last ones, the camera standing over the doorway, left out.)
+            List<Double> moves = new ArrayList<>();
+            for (int i = 4; i + 1 < fallCamera.size() * 3 / 4; i++) moves.add(fallCamera.get(i + 1).distanceTo(fallCamera.get(i)));
+            // A stutter: a frame hardly moving next to one that jumps.
+            int still = 0;
+            for (int i = 1; i + 1 < moves.size(); i++) {
+                if (moves.get(i) < 0.3 * Math.max(moves.get(i - 1), moves.get(i + 1))) still++;
+            }
+            LOGGER.info("[OMORITEST] fall camera: {} frames, {} steps, {} stuck", fallCamera.size(), moves.size(), still);
+            check("the camera follows the fall smoothly", moves.size() >= 10 && still <= moves.size() / 10);
+        });
         serverCheck(1, "...fallen into its door: WHITE SPACE, HEART full", player -> {
             LOGGER.info("[OMORITEST] after the fall {} at {} health {}", player.level().dimension().location(), player.position(),
                     player.getHealth());

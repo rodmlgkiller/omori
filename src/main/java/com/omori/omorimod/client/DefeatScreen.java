@@ -29,6 +29,8 @@ public class DefeatScreen extends Screen {
     @Nullable
     private Marker camera;
     private boolean skipped;
+    /** Its time this frame (see frame). */
+    private float time;
 
     DefeatScreen(DefeatClient.Sequence sequence) {
         super(Component.empty());
@@ -82,6 +84,20 @@ public class DefeatScreen extends Screen {
 
     // ---------------------------------------------------------------- the camera
 
+    /**
+     * Each frame, before the world is drawn (DefeatClient), with that frame's partial tick: the camera where it is now
+     * (placed while drawing the screen, it was a frame late and moved by whole ticks).
+     */
+    void frame(float partialTick) {
+        time = sequence.time(partialTick);
+        placeCamera(time);
+    }
+
+    /** Where its OMORI is drawn at {@code t}: a tick behind (its client moves it at the end of each tick). */
+    private Vec3 drawnAt(float t) {
+        return sequence.position(Math.max(0, t - 1));
+    }
+
     private void placeCamera(float t) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
@@ -99,7 +115,7 @@ public class DefeatScreen extends Screen {
         Vec3 dir = door.subtract(origin).multiply(1, 0, 1);
         dir = dir.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, mc.player.getYRot()) : dir.normalize();
         Vec3 side = new Vec3(dir.z, 0, -dir.x);
-        Vec3 body = sequence.position(t);
+        Vec3 body = drawnAt(t);
         double gap = sequence.hasDoor() ? door.distanceTo(origin) : 5;
         // Close on OMORI, from beside and a little ahead, slowly closer as it sinks.
         float close = OmoriDefeat.ease(t / 26);
@@ -138,7 +154,7 @@ public class DefeatScreen extends Screen {
      * under it, coming down after it, closer and higher over it, looking into the doorway as it goes in.
      */
     private void placeFallCamera(float t) {
-        Vec3 door = sequence.door(), body = sequence.position(Math.min(t, OmoriDefeat.FALL_IN));
+        Vec3 door = sequence.door(), body = drawnAt(Math.min(t, OmoriDefeat.FALL_IN + 1));
         Vec3 dir = sequence.doorFacing();
         Vec3 side = new Vec3(dir.z, 0, -dir.x);
         float f = OmoriDefeat.ease(t / OmoriDefeat.FALL_IN);
@@ -163,8 +179,7 @@ public class DefeatScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        float t = sequence.time(partialTick);
-        placeCamera(t);
+        float t = time;
         float end = sequence.end();
         // Darker and darker; all black as it goes through (falling, fast: just as it goes in).
         float into = sequence.fall() ? OmoriDefeat.FALL_IN - 3 : end - 18, intoTicks = sequence.fall() ? end - 3 - into : 14;
