@@ -350,7 +350,13 @@ public final class MariStory {
         }
     }
 
-    /** For tests: "Mari?" there (as after her cinematic), following the player, next to it. */
+    /** The world's "Mari?" if she is loaded (for /mari). */
+    @Nullable
+    public static MariEntity find(MinecraftServer server) {
+        return loaded(server);
+    }
+
+    /** "Mari?" there (as after her cinematic), following the player, next to it (/mari summon, tests). */
     public static MariEntity summonFor(ServerPlayer player) {
         reset(player);
         Data data = data(player.server);
@@ -361,7 +367,7 @@ public final class MariStory {
         return mari;
     }
 
-    /** For tests: she can appear again (any "Mari?" gone for good first). */
+    /** She can appear again: any "Mari?" gone for good, her cinematic to come (/mari reset, tests). */
     public static void reset(ServerPlayer player) {
         for (ServerLevel level : player.server.getAllLevels()) {
             for (MariEntity mari : level.getEntities(ModEntities.MARI.get(), e -> true)) {

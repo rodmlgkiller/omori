@@ -2059,6 +2059,35 @@ public final class OmoriTestMod {
         step(5, () -> screenshot("omoritest_stage.png"));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
 
+        section("mari_command");
+        // /mari: reset, summon, revive, stay, follow, restock.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 30, 30, 1, 180, 10));
+        commands(20, "mari reset");
+        serverCheck(1, "/mari reset: none", player -> maris(player).isEmpty());
+        commands(1, "mari summon");
+        step(5, () -> { });
+        serverCheck(1, "/mari summon: next to the player, following", player -> maris(player).size() == 1
+                && player.getUUID().equals(maris(player).get(0).owner()) && maris(player).get(0).distanceTo(player) < 4);
+        serverCheck(1, "(TOAST)", player -> {
+            maris(player).get(0).hurt(player.damageSources().generic(), 1000);
+            return maris(player).get(0).isToast();
+        });
+        commands(1, "mari revive");
+        step(5, () -> { });
+        serverCheck(1, "/mari revive: on her feet", player -> !maris(player).get(0).isToast());
+        commands(1, "mari stay");
+        step(5, () -> { });
+        serverCheck(1, "/mari stay: waiting", player -> maris(player).get(0).owner() == null
+                && player.getUUID().equals(maris(player).get(0).waitingFor()));
+        commands(1, "mari follow");
+        step(5, () -> { });
+        serverCheck(1, "/mari follow: following", player -> player.getUUID().equals(maris(player).get(0).owner()));
+        commands(1, "mari restock");
+        commands(5, "mari reset");
+        serverCheck(1, "(reset again)", player -> maris(player).isEmpty());
+
         section("mari");
         // MARI at the playground: the cinematic the first time an OMORI comes in from the stump, "Mari?" there after;
         // she follows (the party: the menu's TAG), is TOAST when beaten, a picnic brings her back.

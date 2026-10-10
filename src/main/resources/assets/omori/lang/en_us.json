@@ -591,4 +591,17 @@
   "headspace.omori.mari.welcome.1": "There you are! I was starting to worry.",
   "headspace.omori.mari.welcome.2": "Hello again, OMORI. I saved you a seat at the picnic.",
   "block.omori.hs_mailbox": "MAILBOX"
+,
+  "command.omori.mari.reset": "\"Mari?\" reset: her cinematic will play again at the playground.",
+  "command.omori.mari.reset.none": "Couldn't reset \"Mari?\".",
+  "command.omori.mari.summon": "\"Mari?\" is next to %s, following.",
+  "command.omori.mari.summon.none": "Couldn't summon \"Mari?\".",
+  "command.omori.mari.revive": "\"Mari?\" is back on her feet.",
+  "command.omori.mari.revive.none": "\"Mari?\" isn't here, or isn't TOAST.",
+  "command.omori.mari.follow": "\"Mari?\" follows %s.",
+  "command.omori.mari.follow.none": "\"Mari?\" isn't here.",
+  "command.omori.mari.stay": "\"Mari?\" waits for %s here.",
+  "command.omori.mari.stay.none": "\"Mari?\" isn't here.",
+  "command.omori.mari.restock": "The MAILBOX is back in stock.",
+  "command.omori.mari.restock.none": "Couldn't restock the MAILBOX."
 }

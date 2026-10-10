@@ -1,0 +1,102 @@
+package com.omori.omorimod.commands;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.headspace.MailboxShop;
+import com.omori.omorimod.headspace.MariEntity;
+import com.omori.omorimod.headspace.MariStory;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/**
+ * /mari reset|summon|revive|follow|stay|restock [player]: the world's "Mari?" by command (the player: the one running
+ * it, if none is given).
+ * <ul>
+ * <li>reset: gone for good, as if she had never appeared (her cinematic comes again at the playground);</li>
+ * <li>summon: there next to the player, following it (no cinematic);</li>
+ * <li>revive: back on her feet from TOAST, HEART and JUICE full;</li>
+ * <li>follow / stay: she follows the player, or waits where she is for it;</li>
+ * <li>restock: the MAILBOX's things back in stock.</li>
+ * </ul>
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class MariCommand {
+
+    private static final String KEY = "command." + OmoriMod.MOD_ID + ".mari.";
+
+    private MariCommand() {
+    }
+
+    private interface Action {
+        boolean run(ServerPlayer player) throws CommandSyntaxException;
+    }
+
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("mari").requires(source -> source.hasPermission(2));
+        add(root, "reset", player -> {
+            MariStory.reset(player);
+            return true;
+        });
+        add(root, "summon", player -> MariStory.summonFor(player) != null);
+        add(root, "revive", player -> {
+            MariEntity mari = MariStory.find(player.server);
+            if (mari == null || !mari.isToast()) {
+                return false;
+            }
+            mari.revive();
+            return true;
+        });
+        add(root, "follow", player -> {
+            MariEntity mari = MariStory.find(player.server);
+            if (mari == null) {
+                return false;
+            }
+            mari.setOwner(player.getUUID());
+            return true;
+        });
+        add(root, "stay", player -> {
+            MariEntity mari = MariStory.find(player.server);
+            if (mari == null) {
+                return false;
+            }
+            mari.setOwner(null);
+            mari.setWaitingFor(player.getUUID());
+            mari.getNavigation().stop();
+            return true;
+        });
+        add(root, "restock", player -> {
+            MailboxShop.restock(player);
+            return true;
+        });
+        dispatcher.register(root);
+    }
+
+    private static void add(LiteralArgumentBuilder<CommandSourceStack> root, String name, Action action) {
+        root.then(Commands.literal(name)
+                .executes(ctx -> run(ctx, name, ctx.getSource().getPlayerOrException(), action))
+                .then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> run(ctx, name, EntityArgument.getPlayer(ctx, "player"), action))));
+    }
+
+    private static int run(CommandContext<CommandSourceStack> context, String name, ServerPlayer player, Action action)
+            throws CommandSyntaxException {
+        if (!action.run(player)) {
+            // (No "Mari?" loaded, or not TOAST for revive.)
+            context.getSource().sendFailure(Component.translatable(KEY + name + ".none"));
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(KEY + name, player.getDisplayName()), true);
+        return 1;
+    }
+}

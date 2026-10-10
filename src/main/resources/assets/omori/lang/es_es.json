@@ -591,4 +591,17 @@
   "headspace.omori.mari.welcome.1": "¡Ahí estás! Empezaba a preocuparme.",
   "headspace.omori.mari.welcome.2": "Hola otra vez, OMORI. Te guardé un sitio en el picnic.",
   "block.omori.hs_mailbox": "MAILBOX"
+,
+  "command.omori.mari.reset": "\"¿Mari?\" reiniciada: su cinemática volverá a salir en el playground.",
+  "command.omori.mari.reset.none": "No se pudo reiniciar a \"¿Mari?\".",
+  "command.omori.mari.summon": "\"¿Mari?\" está junto a %s, siguiéndole.",
+  "command.omori.mari.summon.none": "No se pudo invocar a \"¿Mari?\".",
+  "command.omori.mari.revive": "\"¿Mari?\" vuelve a estar en pie.",
+  "command.omori.mari.revive.none": "\"¿Mari?\" no está aquí, o no está TOAST.",
+  "command.omori.mari.follow": "\"¿Mari?\" sigue a %s.",
+  "command.omori.mari.follow.none": "\"¿Mari?\" no está aquí.",
+  "command.omori.mari.stay": "\"¿Mari?\" espera aquí a %s.",
+  "command.omori.mari.stay.none": "\"¿Mari?\" no está aquí.",
+  "command.omori.mari.restock": "El MAILBOX vuelve a tener existencias.",
+  "command.omori.mari.restock.none": "No se pudo reponer el MAILBOX."
 }
