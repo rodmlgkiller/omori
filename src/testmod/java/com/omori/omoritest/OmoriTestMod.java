@@ -2355,6 +2355,322 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("mari_picnic");
+        // "Mari?"'s picnic: refused with a monster near; made where OMORI doesn't look (only her basket while it does,
+        // "don't rush me" when talked to); then a safe place (nothing broken or built, no mob's target, she can't be
+        // hurt), its food; a bully (not OMORI) hitting OMORI: she shouts, throws things; her cookies; put away when she
+        // is told to follow; TOAST, no mob's target; seen as SOMETHING a moment.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 30, 30, 1, 180, 10));
+        step(30, () -> { });
+        serverCheck(1, "\"Mari?\" following", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        Vec3[] home = {Vec3.ZERO};
+        serverCheck(1, "a monster near: \"too dangerous\", she keeps following", player -> {
+            home[0] = player.position();
+            var mari = maris(player).get(0);
+            var husk = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            husk.moveTo(player.getX() + 4, player.getY(), player.getZ(), 0, 0);
+            husk.setNoAi(true);
+            husk.addTag("picnic_husk");
+            player.serverLevel().addFreshEntity(husk);
+            com.omori.omorimod.headspace.MariPicnic.start(player, mari);
+            return com.omori.omorimod.headspace.MariPicnic.stage(mari) == com.omori.omorimod.headspace.MariPicnic.Stage.NONE
+                    && player.getUUID().equals(mari.owner());
+        });
+        step(10, () -> screenshot("omoritest_picnic_danger.png"));
+        commands(1, "kill @e[tag=picnic_husk]");
+        serverCheck(1, "asked again: she goes to make it (no longer following)", player -> {
+            var mari = maris(player).get(0);
+            com.omori.omorimod.headspace.MariPicnic.start(player, mari);
+            LOGGER.info("[OMORITEST] picnic stage {} mari at {}", com.omori.omorimod.headspace.MariPicnic.stage(mari), mari.position());
+            return com.omori.omorimod.headspace.MariPicnic.stage(mari) == com.omori.omorimod.headspace.MariPicnic.Stage.GOING
+                    && mari.owner() == null;
+        });
+        step(5, () -> screenshot("omoritest_picnic_ok.png"));
+        // Watched all along: her basket, nothing more.
+        for (int i = 0; i < 30; i++) {
+            step(10, () -> faceMari(true));
+            if (i % 3 == 0) {
+                serverCheck(0, "(on her way)", player -> {
+                    var mari = maris(player).get(0);
+                    var nav = mari.getNavigation();
+                    LOGGER.info("[OMORITEST] going: stage {} at {} center {} nav done {} target {} path {} speed {} delta {}",
+                            com.omori.omorimod.headspace.MariPicnic.stage(mari), mari.position(),
+                            com.omori.omorimod.headspace.MariPicnic.state(mari).center(), nav.isDone(), nav.getTargetPos(),
+                            nav.getPath() == null ? null : nav.getPath().getNodeCount() + " nodes to " + nav.getPath().getTarget() + " reach " + nav.getPath().canReach(),
+                            mari.getSpeed(), mari.getDeltaMovement());
+                    return true;
+                });
+            }
+        }
+        serverCheck(1, "her basket down; watched, nothing more", player -> {
+            var mari = maris(player).get(0);
+            var picnics = picnics(player);
+            LOGGER.info("[OMORITEST] picnic stage {} mari at {} picnics {}", com.omori.omorimod.headspace.MariPicnic.stage(mari), mari.position(),
+                    picnics.stream().map(p -> p.position() + (p.complete() ? " complete" : "")).toList());
+            return com.omori.omorimod.headspace.MariPicnic.stage(mari) == com.omori.omorimod.headspace.MariPicnic.Stage.BASKET
+                    && picnics.size() == 1 && !picnics.get(0).complete();
+        });
+        step(1, () -> faceMari(true));
+        step(5, () -> screenshot("omoritest_picnic_basket.png"));
+        serverCheck(1, "(talked to)", player -> {
+            maris(player).get(0).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        step(15, () -> check("\"don't rush me\"", sceneLineIs("headspace.omori.mari.busy")));
+        step(10, () -> screenshot("omoritest_picnic_busy.png"));
+        step(1, () -> { if (scene() != null) scene().confirm(); });
+        step(5, () -> { if (scene() != null) scene().confirm(); });
+        step(10, () -> check("(the talk over)", scene() == null));
+        // Looked away: all of it at once; she sits.
+        for (int i = 0; i < 8; i++) {
+            step(10, () -> faceMari(false));
+        }
+        serverCheck(1, "not watched: all of it there, she sits on it", player -> {
+            var mari = maris(player).get(0);
+            var picnics = picnics(player);
+            return com.omori.omorimod.headspace.MariPicnic.stage(mari) == com.omori.omorimod.headspace.MariPicnic.Stage.COMPLETE
+                    && picnics.size() == 1 && picnics.get(0).complete() && mari.isPassenger();
+        });
+        step(1, () -> faceMari(true));
+        step(20, () -> screenshot("omoritest_picnic_made.png"));
+        serverCheck(1, "(a look from above)", player -> {
+            var p = picnics(player).get(0);
+            double side = 7;
+            double x = p.getX() + (p.alongX() ? 0 : side), z = p.getZ() + (p.alongX() ? side : 0);
+            player.connection.teleport(x, p.getY() + 5, z, p.alongX() ? 180 : 90, 35);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_picnic_above.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(10, () -> screenshot("omoritest_picnic_above_front.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "nothing broken or built in it", player -> {
+            var level = player.serverLevel();
+            var p = picnics(player).get(0);
+            BlockPos ground = p.blockPosition().below(), air = p.blockPosition().above();
+            boolean noBreak = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                    new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, ground, level.getBlockState(ground), player)).isCanceled();
+            boolean noBuild = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent(
+                    net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, air), level.getBlockState(ground), player)).isCanceled();
+            LOGGER.info("[OMORITEST] no break {} no build {}", noBreak, noBuild);
+            return noBreak && noBuild;
+        });
+        serverCheck(1, "she can't be hurt in it", player -> {
+            var mari = maris(player).get(0);
+            mari.setHealth(mari.getMaxHealth() - 5);
+            mari.hurt(player.damageSources().generic(), 1000);
+            return !mari.isToast() && mari.isAlive();
+        });
+        step(25, () -> { });
+        serverCheck(1, "...and is kept whole", player -> maris(player).get(0).getHealth() == maris(player).get(0).getMaxHealth());
+        net.minecraft.world.entity.monster.Husk[] husk = {null};
+        serverCheck(1, "(OMORI outside, a monster after it)", player -> {
+            var p = picnics(player).get(0);
+            Vec3 out = outsidePicnic(player, p);
+            player.connection.teleport(out.x, out.y, out.z, 0, 0);
+            husk[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            husk[0].moveTo(p.getX() + 9, p.getY(), p.getZ() + 9, 0, 0);
+            husk[0].setNoAi(true);
+            husk[0].addTag("picnic_husk");
+            player.serverLevel().addFreshEntity(husk[0]);
+            husk[0].setTarget(player);
+            return husk[0].getTarget() == player;
+        });
+        serverCheck(1, "(OMORI in it)", player -> {
+            var p = picnics(player).get(0);
+            double x = p.getX() + (p.alongX() ? 0 : 1.5), z = p.getZ() + (p.alongX() ? 1.5 : 0);
+            player.connection.teleport(x, p.getY(), z, 0, 0);
+            return p.holds(player);
+        });
+        step(25, () -> { });
+        serverCheck(1, "in it: the monster after OMORI gave up, nobody in it its target", player -> {
+            var mari = maris(player).get(0);
+            boolean gaveUp = husk[0].getTarget() == null;
+            husk[0].setTarget(player);
+            boolean notOmori = husk[0].getTarget() == null;
+            husk[0].setTarget(mari);
+            boolean notMari = husk[0].getTarget() == null;
+            LOGGER.info("[OMORITEST] gave up {} not omori {} not mari {}", gaveUp, notOmori, notMari);
+            husk[0].discard();
+            return gaveUp && notOmori && notMari;
+        });
+        serverCheck(1, "its food used: \"would you like to eat some?\"", player -> {
+            player.setHealth(6);
+            picnics(player).get(0).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        step(15, () -> check("...YES / NO", scene() != null && scene().choices().size() == 2));
+        step(1, () -> scene().choose(0));
+        step(60, () -> { });
+        serverCheck(1, "...OMORI well again", player -> player.getHealth() == player.getMaxHealth());
+        step(1, () -> mc.setScreen(null));
+        // A bully: a player who isn't OMORI (a fake one, among the level's players) hits OMORI where she sees it.
+        net.neoforged.neoforge.common.util.FakePlayer[] bully = {null};
+        serverCheck(1, "a bully hits OMORI: she stands up, angry", player -> {
+            var level = player.serverLevel();
+            var p = picnics(player).get(0);
+            var mari = maris(player).get(0);
+            Vec3 out = outsidePicnic(player, p);
+            player.connection.teleport(out.x, out.y, out.z, 0, 0);
+            bully[0] = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+                    new com.mojang.authlib.GameProfile(java.util.UUID.fromString("00000000-0000-0000-0000-00000000b011"), "Bully"));
+            Vec3 away = p.position().subtract(out).multiply(1, 0, 1).normalize().scale(7);
+            bully[0].moveTo(p.getX() + away.x, p.getY(), p.getZ() + away.z, 0, 0);
+            if (!level.players().contains(bully[0])) level.players().add(bully[0]);
+            player.hurt(player.damageSources().playerAttack(bully[0]), 2);
+            var s = com.omori.omorimod.headspace.MariPicnic.state(mari);
+            LOGGER.info("[OMORITEST] bully at {} omori at {} mari at {} sees {} {}", bully[0].position(), player.position(), mari.position(),
+                    mari.hasLineOfSight(player), mari.hasLineOfSight(bully[0]));
+            return s.fighting() && !mari.isPassenger() && com.omori.omorimod.emotion.EmotionUtil.get(mari) == com.omori.omorimod.emotion.Emotion.ANGRY;
+        });
+        step(1, () -> faceMari(true));
+        step(20, () -> screenshot("omoritest_picnic_angry.png"));
+        serverCheck(1, "OMORI in a fight: no eating", player -> {
+            player.setHealth(6);
+            picnics(player).get(0).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        step(15, () -> check("...no YES / NO", scene() == null));
+        step(5, () -> screenshot("omoritest_picnic_no_eating.png"));
+        serverCheck(1, "...HEART as it was", player -> player.getHealth() == 6);
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        for (int i = 0; i < 6; i++) {
+            int shot = i;
+            step(20, () -> {
+                faceMari(true);
+                screenshot("omoritest_picnic_throw_" + shot + ".png");
+            });
+        }
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "she throws things", player -> {
+            var s = com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0));
+            LOGGER.info("[OMORITEST] thrown {}", s.thrown());
+            return s.fighting() && s.thrown() >= 2;
+        });
+        net.minecraft.world.entity.animal.Pig[] pig = {null};
+        net.minecraft.world.entity.Entity[] milk = {null};
+        serverCheck(1, "(ROTTEN MILK at a pig: not undead, so poison takes)", player -> {
+            var mari = maris(player).get(0);
+            pig[0] = net.minecraft.world.entity.EntityType.PIG.create(player.serverLevel());
+            Vec3 at = mari.position().add(mari.getLookAngle().multiply(1, 0, 1).normalize().scale(2.5));
+            pig[0].moveTo(at.x, mari.getY(), at.z, 0, 0);
+            pig[0].setNoAi(true);
+            pig[0].addTag("picnic_husk");
+            player.serverLevel().addFreshEntity(pig[0]);
+            var t = new com.omori.omorimod.headspace.MariThrown(player.serverLevel(), mari, com.omori.omorimod.headspace.MariThrown.Kind.ROTTEN_MILK);
+            t.shoot(pig[0].getX() - t.getX(), pig[0].getY(0.5) - t.getY(), pig[0].getZ() - t.getZ(), 1.0F, 0);
+            player.serverLevel().addFreshEntity(t);
+            milk[0] = t;
+            LOGGER.info("[OMORITEST] milk from {} to pig at {} mari at {}", t.position(), pig[0].position(), mari.position());
+            return true;
+        });
+        step(20, () -> { });
+        serverCheck(1, "...hurt and poisoned", player -> {
+            boolean ok = pig[0].getHealth() < pig[0].getMaxHealth() && pig[0].hasEffect(net.minecraft.world.effect.MobEffects.POISON);
+            LOGGER.info("[OMORITEST] pig {} at {} effects {} removed {}; milk removed {} at {}", pig[0].getHealth(), pig[0].position(), pig[0].getActiveEffects(), pig[0].isRemoved(), milk[0].isRemoved(), milk[0].position());
+            pig[0].discard();
+            return ok;
+        });
+        serverCheck(1, "(JAM PACKETS on the screen)", player -> {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariJamPayload());
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_picnic_jam.png"));
+        step(70, () -> screenshot("omoritest_picnic_jam_fading.png"));
+        serverCheck(1, "(her cookies at OMORI, hurt)", player -> {
+            var mari = maris(player).get(0);
+            player.setHealth(4);
+            var t = new com.omori.omorimod.headspace.MariThrown(player.serverLevel(), mari, com.omori.omorimod.headspace.MariThrown.Kind.COOKIE);
+            Vec3 look = player.getLookAngle();
+            Vec3 from = player.getEyePosition().add(look.scale(1.5)).add(0, -0.4, 0);
+            t.moveTo(from.x, from.y, from.z, 0, 0);
+            t.shoot(player.getX() - from.x, player.getY(0.5) - from.y, player.getZ() - from.z, 0.8F, 0);
+            player.serverLevel().addFreshEntity(t);
+            return true;
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(12, () -> screenshot("omoritest_picnic_cookies_0.png"));
+        step(10, () -> screenshot("omoritest_picnic_cookies_1.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(4, () -> screenshot("omoritest_picnic_cookies_portrait.png"));
+        step(25, () -> { });
+        serverCheck(1, "...75% of OMORI's HEART back", player -> {
+            LOGGER.info("[OMORITEST] after the cookies {}/{}", player.getHealth(), player.getMaxHealth());
+            return player.getHealth() >= 4 + player.getMaxHealth() * 0.7F;
+        });
+        serverCheck(1, "(the bully gone)", player -> {
+            player.serverLevel().players().remove(bully[0]);
+            return true;
+        });
+        step(10, () -> { });
+        serverCheck(1, "the fight over: a word about it, calm, sitting again", player -> {
+            var mari = maris(player).get(0);
+            return !com.omori.omorimod.headspace.MariPicnic.state(mari).fighting() && mari.isPassenger()
+                    && com.omori.omorimod.emotion.EmotionUtil.get(mari) == com.omori.omorimod.emotion.Emotion.NEUTRAL;
+        });
+        step(1, () -> faceMari(true));
+        step(10, () -> screenshot("omoritest_picnic_fight_over.png"));
+        // Talked to at her picnic: FOLLOW ME puts it away.
+        serverCheck(1, "(talked to at her picnic)", player -> {
+            maris(player).get(0).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        step(15, () -> check("\"What is it, OMORI?\": FOLLOW ME, TALK, ADVICE, NOTHING", sceneLineIs("headspace.omori.mari.ask")
+                && scene().choices().size() == 4));
+        step(5, () -> screenshot("omoritest_picnic_menu.png"));
+        step(1, () -> scene().choose(0));
+        step(10, () -> { });
+        serverCheck(1, "FOLLOW ME: all of it gone, she follows", player -> {
+            var mari = maris(player).get(0);
+            return picnics(player).isEmpty() && com.omori.omorimod.headspace.MariPicnic.stage(mari) == com.omori.omorimod.headspace.MariPicnic.Stage.NONE
+                    && player.getUUID().equals(mari.owner()) && !mari.isPassenger();
+        });
+        step(1, () -> mc.setScreen(null));
+        step(20, () -> { });
+        serverCheck(1, "(talked to, following)", player -> {
+            maris(player).get(0).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        step(15, () -> check("...HAVE A PICNIC, WAIT HERE, TALK, ADVICE, NOTHING", sceneLineIs("headspace.omori.mari.ask")
+                && scene().choices().size() == 5));
+        step(5, () -> screenshot("omoritest_picnic_menu_following.png"));
+        step(1, () -> scene().choose(3));
+        step(10, () -> check("...ADVICE: one of hers", scene() != null && scene().line() != null
+                && scene().line().getContents() instanceof TranslatableContents t && t.getKey().startsWith("headspace.omori.mari.advice.")));
+        step(5, () -> screenshot("omoritest_picnic_advice.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "TOAST: no monster's target", player -> {
+            var mari = maris(player).get(0);
+            mari.hurt(player.damageSources().generic(), 1000);
+            husk[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            husk[0].moveTo(mari.getX() + 3, mari.getY(), mari.getZ(), 0, 0);
+            husk[0].setNoAi(true);
+            player.serverLevel().addFreshEntity(husk[0]);
+            husk[0].setTarget(mari);
+            boolean ok = mari.isToast() && husk[0].getTarget() == null;
+            husk[0].discard();
+            return ok;
+        });
+        serverCheck(1, "(seen as SOMETHING)", player -> {
+            var mari = maris(player).get(0);
+            mari.revive();
+            mari.setSomething(30);
+            return true;
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(4, () -> screenshot("omoritest_picnic_something.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(35, () -> { });
+        serverCheck(1, "...only a moment", player -> maris(player).get(0).something() == 0);
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
         section("vast_forest");
         // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
@@ -2682,6 +2998,50 @@ public final class OmoriTestMod {
     /** Every "Mari?" in the player's dimension. */
     private static java.util.List<com.omori.omorimod.headspace.MariEntity> maris(net.minecraft.server.level.ServerPlayer player) {
         return new java.util.ArrayList<>(player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(), e -> true));
+    }
+
+    /** Every "Mari?"'s picnic in the player's dimension. */
+    private static java.util.List<com.omori.omorimod.headspace.PicnicEntity> picnics(net.minecraft.server.level.ServerPlayer player) {
+        return new java.util.ArrayList<>(player.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.PICNIC.get(), e -> true));
+    }
+
+    /** A place to stand 6 to 10 blocks from a picnic, outside it: ground under it, room over it. */
+    private static Vec3 outsidePicnic(ServerPlayer player, com.omori.omorimod.headspace.PicnicEntity p) {
+        var level = player.serverLevel();
+        BlockPos c = p.blockPosition();
+        for (int r = 6; r <= 10; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    for (int dy : new int[]{0, 1, -1, 2, -2}) {
+                        BlockPos b = c.offset(dx, dy, dz);
+                        if (level.getBlockState(b.below()).isFaceSturdy(level, b.below(), Direction.UP) && level.getBlockState(b).isAir()
+                                && level.getBlockState(b.above()).isAir() && !p.holds(b)) {
+                            return Vec3.atBottomCenterOf(b);
+                        }
+                    }
+                }
+            }
+        }
+        return p.position().add(8, 0, 0);
+    }
+
+    /** The player (client side) turned to "Mari?", or away from her. */
+    private static void faceMari(boolean toward) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, mc.player.getBoundingBox().inflate(48)).stream().findFirst()
+                .ifPresent(mari -> {
+                    double dx = mari.getX() - mc.player.getX(), dz = mari.getZ() - mc.player.getZ();
+                    double dy = mari.getEyeY() - 0.6 - mc.player.getEyeY();
+                    float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)) + (toward ? 0 : 180);
+                    float pitch = toward ? (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))) : 0;
+                    mc.player.setYRot(yaw);
+                    mc.player.setXRot(pitch);
+                    mc.player.yRotO = yaw;
+                    mc.player.xRotO = pitch;
+                    mc.player.setYHeadRot(yaw);
+                });
     }
 
     private static WhiteSpaceSceneScreen scene() {

@@ -32,6 +32,23 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("mari"));
 
+    /** "Mari?"'s picnic (its basket, then all of it). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.PicnicEntity>> PICNIC = ENTITY_TYPES.register("picnic",
+            () -> EntityType.Builder.<com.omori.omorimod.headspace.PicnicEntity>of(com.omori.omorimod.headspace.PicnicEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 0.7F)
+                    .clientTrackingRange(10)
+                    .noSummon()
+                    .build("picnic"));
+
+    /** What "Mari?" throws from her picnic. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.MariThrown>> MARI_THROWN = ENTITY_TYPES.register("mari_thrown",
+            () -> EntityType.Builder.<com.omori.omorimod.headspace.MariThrown>of(com.omori.omorimod.headspace.MariThrown::new, MobCategory.MISC)
+                    .sized(0.25F, 0.25F)
+                    .clientTrackingRange(6)
+                    .updateInterval(10)
+                    .noSummon()
+                    .build("mari_thrown"));
+
     private ModEntities() {
     }
 

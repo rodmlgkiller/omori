@@ -35,6 +35,8 @@ public class MariEntity extends PathfinderMob {
 
     private static final EntityDataAccessor<Boolean> TOAST = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    /** Ticks left of her seen as SOMETHING (a glitch, now and then). */
+    private static final EntityDataAccessor<Integer> SOMETHING = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.INT);
     public static final String NAME = "Mari?";
 
     public MariEntity(EntityType<? extends MariEntity> type, Level level) {
@@ -55,6 +57,7 @@ public class MariEntity extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(TOAST, false);
         builder.define(OWNER, Optional.empty());
+        builder.define(SOMETHING, 0);
     }
 
     @Override
@@ -62,6 +65,17 @@ public class MariEntity extends PathfinderMob {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new FollowOwner());
         goalSelector.addGoal(2, new WatchOmori());
+    }
+
+    /** Her picnic (MariPicnic), if she is making one. */
+    final MariPicnic.State picnic = new MariPicnic.State();
+
+    public int something() {
+        return entityData.get(SOMETHING);
+    }
+
+    public void setSomething(int ticks) {
+        entityData.set(SOMETHING, ticks);
     }
 
     public boolean isToast() {
@@ -116,6 +130,26 @@ public class MariEntity extends PathfinderMob {
             MariStory.rescue(this);
             return;
         }
+        if (something() > 0) {
+            setSomething(something() - 1);
+        }
+        MariPicnic.tick(this);
+        // (Sitting with no picnic: a seat left from one, after a reload: up, and the seat gone.)
+        if (isPassenger() && picnic.stage() == MariPicnic.Stage.NONE) {
+            net.minecraft.world.entity.Entity seat = getVehicle();
+            stopRiding();
+            if (seat != null && MariPicnic.isSeat(seat)) {
+                // (Up on the ground the seat is under.)
+                moveTo(getX(), seat.getY() + 0.55, getZ(), getYRot(), getXRot());
+                seat.discard();
+            }
+        }
+        // TOAST: mobs after her give up.
+        if (isToast() && tickCount % 20 == 0) {
+            for (net.minecraft.world.entity.Mob mob : level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, getBoundingBox().inflate(32), m -> m.getTarget() == this)) {
+                mob.setTarget(null);
+            }
+        }
         if (tickCount % 40 == 0) {
             MariStory.track(this);
         }
@@ -139,7 +173,8 @@ public class MariEntity extends PathfinderMob {
 
     @Override
     protected boolean canRide(net.minecraft.world.entity.Entity vehicle) {
-        return false;
+        // (Only her own seat at her picnic.)
+        return MariPicnic.isSeat(vehicle);
     }
 
     @Override
@@ -172,6 +207,10 @@ public class MariEntity extends PathfinderMob {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (isToast() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
+        // At her picnic, made: nothing hurts her.
+        if (MariPicnic.safe(this) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
         // Nothing an OMORI does hurts her (its skills, toys, what it sets off).
@@ -209,6 +248,9 @@ public class MariEntity extends PathfinderMob {
     /** Killed or discarded (/kill): a second later she is back, TOAST (MariStory). */
     @Override
     public void remove(RemovalReason reason) {
+        if (!level().isClientSide) {
+            MariPicnic.cancel(this);
+        }
         if (!level().isClientSide && !forgotten && (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED)) {
             MariStory.backAsToast(this);
         }
@@ -324,7 +366,8 @@ public class MariEntity extends PathfinderMob {
 
         @Override
         public boolean canUse() {
-            if (isToast()) {
+            // (Making a picnic: her eyes on it, see MariPicnic.)
+            if (isToast() || picnic.stage() != MariPicnic.Stage.NONE) {
                 return false;
             }
             looked = level().getNearestPlayer(getX(), getY(), getZ(), 24, p -> !p.isSpectator() && JuiceUtil.isOmori((Player) p));
@@ -333,7 +376,7 @@ public class MariEntity extends PathfinderMob {
 
         @Override
         public boolean canContinueToUse() {
-            return !isToast() && looked != null && looked.isAlive() && distanceToSqr(looked) < 26 * 26;
+            return !isToast() && picnic.stage() == MariPicnic.Stage.NONE && looked != null && looked.isAlive() && distanceToSqr(looked) < 26 * 26;
         }
 
         @Override

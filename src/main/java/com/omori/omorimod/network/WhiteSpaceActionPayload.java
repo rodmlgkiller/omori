@@ -41,6 +41,10 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         MARI_FOLLOW,
         /** "Mari?": stay here. */
         MARI_STAY,
+        /** "Mari?": make a picnic. */
+        MARI_PICNIC,
+        /** "Mari?": the talk is over (she looks back at what she was doing). */
+        MARI_TALK_END,
         /** The Vast Forest: a picnic eaten (the screen white, its sounds over). */
         PICNIC_EAT
     }

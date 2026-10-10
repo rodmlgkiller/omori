@@ -194,7 +194,11 @@ public final class SkillAnimations {
     private static final Animation SOFT_HIT = new Animation(OmoriSprites.rl("textures/effect/soft_hit.png"),
             137, 136, repeat(80, 7), true, 65, 86, 0.6F, 0.25F);
     /** DYNAMITE: blasts popping all over (OmoriSource u_dynamite, animation 172, at half size), over each foe. */
-    private static final Animation DYNAMITE = new Animation(OmoriSprites.rl("textures/effect/dynamite.png"),
+    /** HERO's COOK (OMORI's animations 85 and 212: the cookie made, then eaten), 24 frames of 80 ms, over the head. */
+    private static final Animation COOKIES = new Animation(OmoriSprites.rl("textures/effect/cookies.png"),
+            127, 125, repeat(80, 24), false, 63, 110, 0.9F, 0);
+
+    private static final Animation DYNAMITE =new Animation(OmoriSprites.rl("textures/effect/dynamite.png"),
             299, 223, repeat(80, 32), true, 141, 114, 2.6F, 0.9F);
 
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
@@ -244,6 +248,8 @@ public final class SkillAnimations {
             case "toy:jacks" -> List.of(new Part(SOFT_HIT, 0));
             case "toy:big_rubber_band" -> List.of(new Part(SOLID_HIT, 0));
             case "toy:dynamite" -> List.of(new Part(DYNAMITE, 0));
+            // "Mari?"'s cookies (MariThrown): HERO's COOK over OMORI.
+            case "mari:cookies" -> List.of(new Part(COOKIES, 0));
             default -> List.of();
         };
     }

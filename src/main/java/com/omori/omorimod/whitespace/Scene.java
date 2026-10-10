@@ -15,6 +15,8 @@ public enum Scene {
     MIRROR,
     /** "Mari?": a few words, then follow or not; following, stay or not; TOAST. */
     MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST, MARI_SORRY,
+    /** "Mari?" at her picnic (what she can do there); setting one up ("don't rush me"). */
+    MARI_TALK_PICNIC, MARI_BUSY,
     /** A picnic: "Would you like to eat some?" YES: the screen white, eating, everyone well again. */
     PICNIC;
 

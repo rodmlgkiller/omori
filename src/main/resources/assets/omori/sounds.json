@@ -92,5 +92,9 @@
   "mari.glitch": {"sounds": ["omori:mari/se_glitches1", "omori:mari/se_glitches2", "omori:mari/se_glitches3"]},
   "mari.static": {"sounds": ["omori:mari/se_static"]},
   "mari.distort": {"sounds": ["omori:mari/ssfx_distort"]},
-  "mari.tv_off": {"sounds": ["omori:mari/se_tv_off"]}
+  "mari.tv_off": {"sounds": ["omori:mari/se_tv_off"]},
+  "mari.something": {"sounds": ["omori:mari/se_something"]},
+  "mari.cook": {"sounds": ["omori:mari/ba_cook_1"]},
+  "mari.munch": {"sounds": ["omori:mari/gen_munch"]},
+  "mari.heart_heal": {"sounds": ["omori:mari/ba_heart_heal"]}
 }

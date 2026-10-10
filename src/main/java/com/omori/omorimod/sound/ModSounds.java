@@ -117,6 +117,11 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_STATIC = register("mari.static");
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_DISTORT = register("mari.distort");
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_TV_OFF = register("mari.tv_off");
+    /** SOMETHING (SE_something_ALT); HERO's COOK: BA_cook_1, GEN_munch, BA_Heart_Heal. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_SOMETHING = register("mari.something");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_COOK = register("mari.cook");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_MUNCH = register("mari.munch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_HEART_HEAL = register("mari.heart_heal");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_EQUIP = register("menu.equip");
 
     private ModSounds() {

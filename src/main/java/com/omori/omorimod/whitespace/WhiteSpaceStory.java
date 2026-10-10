@@ -131,7 +131,8 @@ public final class WhiteSpaceStory {
     /** What came of a scene, or of the knife falling. */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
         if (action == WhiteSpaceActionPayload.Action.MARI_APPEARS || action == WhiteSpaceActionPayload.Action.MARI_FOLLOW
-                || action == WhiteSpaceActionPayload.Action.MARI_STAY) {
+                || action == WhiteSpaceActionPayload.Action.MARI_STAY || action == WhiteSpaceActionPayload.Action.MARI_PICNIC
+                || action == WhiteSpaceActionPayload.Action.MARI_TALK_END) {
             com.omori.omorimod.headspace.MariStory.act(player, action);
             return;
         }

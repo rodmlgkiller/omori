@@ -60,6 +60,16 @@ public final class EmotionUtil {
         return true;
     }
 
+    /** Server side: sets the emotion even if the entity can't feel it ("Mari?" angry, once), and syncs it. */
+    public static void forceAndSync(Entity entity, Emotion emotion) {
+        if (get(entity) == emotion) {
+            return;
+        }
+        entity.setData(ModAttachments.EMOTION, emotion);
+        sync(entity);
+        ModSounds.playAt(entity, ModSounds.forEmotion(emotion));
+    }
+
     /** Sends the entity's emotion to everyone tracking it (and to itself if it is a player). */
     public static void sync(Entity entity) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, SyncEmotionPayload.of(entity));

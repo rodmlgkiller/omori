@@ -198,13 +198,16 @@ public class WhiteSpaceSceneScreen extends Screen {
             case KEYHOLE -> keyhole();
             case LOCKED -> locked();
             case MIRROR -> mirror();
-            case MARI_TALK -> mari(false);
-            case MARI_TALK_FOLLOWING -> mari(true);
+            case MARI_TALK -> mari(MariPlace.WAITING);
+            case MARI_TALK_FOLLOWING -> mari(MariPlace.FOLLOWING);
+            case MARI_TALK_PICNIC -> mari(MariPlace.PICNIC);
             case MARI_SORRY -> {
-                // Come to the picnic instead of waiting: sorry, then the usual question.
+                // Come to the picnic instead of waiting: sorry, then what she can do.
                 then(message(mariLine("sorry")));
-                mari(false);
+                mari(MariPlace.WAITING);
             }
+            // Setting up a picnic: she looks at OMORI ("don't rush me"), then back at it.
+            case MARI_BUSY -> then(message(mariLine("busy")), send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
             case MARI_TOAST -> then(message(mariLine("toast")));
             case PICNIC -> picnic();
         }
@@ -237,16 +240,42 @@ public class WhiteSpaceSceneScreen extends Screen {
         return Component.translatable(MARI + key);
     }
 
-    /** One of her lines; then, following or not, whether she comes along (or stays). */
-    private void mari(boolean following) {
-        then(message(mariLine("line." + new java.util.Random().nextInt(MARI_LINES))));
-        List<Component> choices = List.of(Component.translatable(KEY + "yes"), Component.translatable(KEY + "no"));
-        then(message(mariLine(following ? "stay" : "follow"), choices, 1, choice -> {
-            if (choice == 0) {
-                now(send(following ? WhiteSpaceActionPayload.Action.MARI_STAY : WhiteSpaceActionPayload.Action.MARI_FOLLOW),
-                        message(mariLine(following ? "stays" : "follows")));
+    /** Where she is when talked to: waiting for OMORI, following it, or at her picnic. */
+    private enum MariPlace { WAITING, FOLLOWING, PICNIC }
+
+    /**
+     * "What is it, OMORI?": HAVE A PICNIC (not at one), FOLLOW ME / WAIT HERE, TALK (one of her lines), ADVICE, NOTHING.
+     */
+    private void mari(MariPlace place) {
+        List<String> options = new java.util.ArrayList<>();
+        if (place != MariPlace.PICNIC) options.add("picnic");
+        options.add(place == MariPlace.FOLLOWING ? "wait" : "follow_me");
+        options.add("talk");
+        options.add("advice");
+        options.add("nothing");
+        List<Component> choices = options.stream().map(o -> mariLine("option." + o)).toList();
+        then(message(mariLine("ask"), choices, options.size() - 1, choice -> {
+            switch (options.get(choice)) {
+                case "picnic" -> now(send(WhiteSpaceActionPayload.Action.MARI_PICNIC));
+                case "follow_me" -> now(send(WhiteSpaceActionPayload.Action.MARI_FOLLOW), message(mariLine("follows")));
+                case "wait" -> now(send(WhiteSpaceActionPayload.Action.MARI_STAY), message(mariLine("stays")));
+                case "talk" -> now(message(mariLine("line." + new java.util.Random().nextInt(MARI_LINES))));
+                case "advice" -> now(message(mariLine(advice())));
+                default -> {
+                }
             }
         }));
+    }
+
+    /** Her advice: about OMORI being hurt if it is, else one of her tips. */
+    private static final int MARI_ADVICE = 7;
+
+    private static String advice() {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && player.getHealth() < player.getMaxHealth() / 2) {
+            return "advice.hurt";
+        }
+        return "advice." + new java.util.Random().nextInt(MARI_ADVICE);
     }
 
     // ---------------------------------------------------------------- the Vast Forest

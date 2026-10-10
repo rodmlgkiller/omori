@@ -137,11 +137,10 @@ public final class MariStory {
                 data.setDirty();
             }
             case MARI_FOLLOW -> {
-                MariEntity mari = talkedTo(player, Scene.MARI_TALK);
-                if (mari == null) {
-                    mari = talkedTo(player, Scene.MARI_SORRY);
-                }
+                MariEntity mari = talkedTo(player, Scene.MARI_TALK, Scene.MARI_SORRY, Scene.MARI_TALK_PICNIC);
                 if (mari != null) {
+                    // (At her picnic: it is put away.)
+                    MariPicnic.cancel(mari);
                     mari.setOwner(player.getUUID());
                 }
             }
@@ -153,15 +152,36 @@ public final class MariStory {
                     mari.getNavigation().stop();
                 }
             }
+            case MARI_PICNIC -> {
+                MariEntity mari = talkedTo(player, Scene.MARI_TALK, Scene.MARI_SORRY, Scene.MARI_TALK_FOLLOWING);
+                if (mari != null) {
+                    MariPicnic.start(player, mari);
+                }
+            }
+            case MARI_TALK_END -> {
+                UUID id = TALKING.remove(player.getUUID());
+                WhiteSpaceStory.endScene(player, Scene.MARI_BUSY);
+                if (id != null && player.serverLevel().getEntity(id) instanceof MariEntity mari) {
+                    MariPicnic.talkOver(mari);
+                }
+            }
             default -> {
             }
         }
     }
 
+    /** The "Mari?" the player talked to, if the talk was one of those scenes (it is over then). */
     @Nullable
-    private static MariEntity talkedTo(ServerPlayer player, Scene scene) {
+    private static MariEntity talkedTo(ServerPlayer player, Scene... scenes) {
         UUID id = TALKING.get(player.getUUID());
-        if (id == null || !WhiteSpaceStory.endScene(player, scene)) {
+        if (id == null) {
+            return null;
+        }
+        boolean was = false;
+        for (Scene scene : scenes) {
+            was |= WhiteSpaceStory.endScene(player, scene);
+        }
+        if (!was) {
             return null;
         }
         TALKING.remove(player.getUUID());
@@ -169,7 +189,10 @@ public final class MariStory {
         return e instanceof MariEntity mari && !mari.isToast() ? mari : null;
     }
 
-    /** Talked to: a few words, and whether she follows (or stays). TOAST, she says nothing. */
+    /**
+     * Talked to: what she can do (have a picnic, wait or follow, talk, give advice); TOAST, nothing; setting up a picnic,
+     * "don't rush me" (looking at OMORI until the talk is over).
+     */
     static void talk(ServerPlayer player, MariEntity mari) {
         TALKING.put(player.getUUID(), mari.getUUID());
         if (!JuiceUtil.isOmori(player) && !mari.isToast()) {
@@ -181,6 +204,10 @@ public final class MariStory {
         Scene scene;
         if (mari.isToast()) {
             scene = Scene.MARI_TOAST;
+        } else if (MariPicnic.busy(mari, player)) {
+            scene = Scene.MARI_BUSY;
+        } else if (MariPicnic.stage(mari) == MariPicnic.Stage.COMPLETE) {
+            scene = Scene.MARI_TALK_PICNIC;
         } else if (player.getUUID().equals(mari.owner())) {
             scene = Scene.MARI_TALK_FOLLOWING;
         } else if (data.sorry && player.getUUID().equals(mari.waitingFor())) {
@@ -335,6 +362,17 @@ public final class MariStory {
     }
 
     /** Her glitch: its sound, its specks (cyan, magenta, purple, white), the camera shaking for those near. */
+    /**
+     * Her glitch where she appears: one time in ten she is seen as SOMETHING for 3 ticks (SOMETHING's sound).
+     */
+    static void glitch(ServerLevel level, Vec3 at, @Nullable MariEntity appearing) {
+        glitch(level, at);
+        if (appearing != null && level.getRandom().nextFloat() < 0.1F) {
+            appearing.setSomething(3);
+            level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_SOMETHING.get(), SoundSource.NEUTRAL, 1, 1);
+        }
+    }
+
     static void glitch(ServerLevel level, Vec3 at) {
         level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_GLITCH.get(), SoundSource.NEUTRAL, 1, 0.8F);
         level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_STATIC.get(), SoundSource.NEUTRAL, 0.6F, 1);
@@ -498,7 +536,7 @@ public final class MariStory {
                 if (owner == null) back.setWaitingFor(waiting);
                 back.setToast(toast);
                 back.setHealth(Math.max(1, health));
-                glitch(to, at);
+                glitch(to, at, back);
             }
         });
     }
@@ -533,7 +571,7 @@ public final class MariStory {
                 mari.setToast(true);
                 mari.setHealth(1);
             }
-            glitch(omori.serverLevel(), at);
+            glitch(omori.serverLevel(), at, mari);
         }
     }
 
@@ -565,7 +603,7 @@ public final class MariStory {
                 back.setOwner(owner);
                 back.setToast(true);
                 back.setHealth(1);
-                glitch(level, at);
+                glitch(level, at, back);
             }
         });
     }
@@ -606,7 +644,7 @@ public final class MariStory {
         MariEntity mari = spawn(player.serverLevel(), to, yawTo(to, player.position()));
         if (mari != null) {
             mari.setWaitingFor(player.getUUID());
-            glitch(player.serverLevel(), to);
+            glitch(player.serverLevel(), to, mari);
             data.sorry = true;
             data.setDirty();
         }
@@ -659,7 +697,7 @@ public final class MariStory {
                     mari.setToast(true);
                     mari.setHealth(1);
                 }
-                glitch(back.serverLevel(), at);
+                glitch(back.serverLevel(), at, mari);
                 OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "welcome." + back.getRandom().nextInt(3)));
             }
         });

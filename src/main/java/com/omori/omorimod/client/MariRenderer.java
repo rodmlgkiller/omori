@@ -37,6 +37,7 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
     private static final ResourceLocation SKIN = OmoriSprites.rl("textures/entity/mari.png");
     private static final ResourceLocation TOAST = OmoriSprites.rl("textures/entity/mari_toast.png");
     private static final ResourceLocation SHADOW = OmoriSprites.rl("textures/entity/mari_toast_shadow.png");
+    private static final ResourceLocation SOMETHING = OmoriSprites.rl("textures/entity/mari_something.png");
     /** The toast's 32 x 32 drawing: this many blocks across (OMORI: 32 px a tile, 2 blocks here would be too big). */
     private static final float SIZE = 1.1F, DEPTH = 2 / 32F * SIZE;
     private static boolean[] mask;
@@ -58,6 +59,17 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
     @Override
     public void render(MariEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         shadowRadius = entity.isToast() ? 0 : 0.5F;
+        if (entity.something() > 0) {
+            // A glitch's moment: SOMETHING standing where she is (its battle drawing, 73 x 233), turned to the camera.
+            Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            Vec3 at = entity.getPosition(partialTick);
+            float high = 2.4F, half = high * 73 / 233 / 2;
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
+            upright(buffers.getBuffer(RenderType.entityTranslucent(SOMETHING)), pose, -half, 0, half, high, 0, 0, 0, 1, 1, LightTexture.FULL_BRIGHT);
+            pose.popPose();
+            return;
+        }
         if (!entity.isToast()) {
             super.render(entity, yaw, partialTick, pose, buffers, light);
             return;
