@@ -1998,6 +1998,30 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("view105");
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(105, 6, 52, 14, -150, 38));
+        step(80, () -> screenshot("omoritest_v105_a.png"));
+        commands(1, forestTp(105, 10, 55, 22, 180, 50));
+        step(60, () -> screenshot("omoritest_v105_b.png"));
+        commands(1, forestTp(103, 18.5F, 13.5F, 6, 180, 40));
+        step(60, () -> screenshot("omoritest_v103_tree.png"));
+        serverCheck(1, "(owners round the station)", player -> {
+            for (int y = 36; y <= 53; y++) {
+                StringBuilder sb = new StringBuilder();
+                for (int x = 2; x <= 22; x++) {
+                    int o = HsWorld.owns(105, x, y) ? 105 : -1;
+                    var at = HsWorld.placement(105);
+                    int other = HsWorld.mapAt(at.blockX(x) + 1, at.blockZ(y) + 1);
+                    int lv = other < 0 ? -1 : Headspace.map(other).level((int) Headspace.tileX(other, at.blockX(x) + 1), (int) Headspace.tileY(other, at.blockZ(y) + 1));
+                    sb.append(other == 105 ? "." : other == 103 ? "3" : other < 0 ? " " : "?").append(lv).append(' ');
+                }
+                LOGGER.info("[OMORITEST] 105 row {} {}", y, sb);
+            }
+            return true;
+        });
+
         section("mari");
         // MARI at the playground: the cinematic the first time an OMORI comes in from the stump, "Mari?" there after;
         // she follows (the party: the menu's TAG), is TOAST when beaten, a picnic brings her back.

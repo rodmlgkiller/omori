@@ -838,7 +838,7 @@ public class Hs {
 
     static final Map<Integer, String> BGM = Map.of(92, "vf_stump");
 
-    static final int[][] NO_THINGS = {{92, 19, 10, 20, 11}, {92, 18, 9, 18, 9}, {92, 24, 9, 24, 9}, {92, 22, 7, 22, 7}, {92, 20, 7, 20, 7}};
+    static final int[][] NO_THINGS = {{92, 19, 10, 20, 11}, {92, 18, 9, 18, 9}, {92, 24, 9, 24, 9}, {92, 22, 7, 22, 7}, {92, 20, 7, 20, 7}, {103, 18, 12, 18, 12}};
 
     /** Pictures of the map to rub out (tiles x0, y0, x1, y1): the playground's hole by its entrance. */
     static final int[][] ERASE = {{92, 21, 6, 22, 7}, {90, 2, 13, 2, 13}};

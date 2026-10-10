@@ -212,11 +212,16 @@ public final class HsWorld {
         return !map.solid(pieceX - p.offX, pieceY - p.offY);
     }
 
-    /** Its tiles: those nobody has yet, and its walkable ground over another's forest. */
+    /**
+     * Its tiles: those nobody has yet, and its walkable ground over another's forest; and the solid bits standing in
+     * its walkable ground (rocks, bushes, a tree: solid tiles not joined to its edges by solid tiles) over another's
+     * forest too, so that forest's raised ground doesn't come up inside it (the TRAIN STATION's, map 105, over 103).
+     */
     private static void place(int id, int piece, int offX, int offY, int height) {
         HsMap map = Headspace.map(id);
         PLACED.put(id, new Placement(id, piece, offX, offY, height));
         Map<Long, Integer> owner = OWNER.computeIfAbsent(layer(piece, height), k -> new HashMap<>());
+        boolean[] inside = enclosedSolid(map);
         for (int y = 0; y < map.height; y++) {
             for (int x = 0; x < map.width; x++) {
                 if (map.cell(x, y) == ' ') {
@@ -224,11 +229,44 @@ public final class HsWorld {
                 }
                 long k = key(offX + x, offY + y);
                 Integer other = owner.get(k);
-                if (other == null || !map.solid(x, y) && !walkableOf(other, offX + x, offY + y)) {
+                boolean overForest = !walkableOf(other == null ? id : other, offX + x, offY + y);
+                if (other == null || (!map.solid(x, y) || inside[y * map.width + x]) && overForest) {
                     owner.put(k, id);
                 }
             }
         }
+    }
+
+    /** The map's solid tiles not joined to its edges by solid tiles (standing in its walkable ground). */
+    private static boolean[] enclosedSolid(HsMap map) {
+        int w = map.width, h = map.height;
+        boolean[] outer = new boolean[w * h];
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if ((x == 0 || y == 0 || x == w - 1 || y == h - 1) && map.solid(x, y)) {
+                    outer[y * w + x] = true;
+                    queue.add(y * w + x);
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            int i = queue.poll(), x = i % w, y = i / w;
+            int[][] around = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+            for (int[] p : around) {
+                if (p[0] < 0 || p[1] < 0 || p[0] >= w || p[1] >= h) continue;
+                int j = p[1] * w + p[0];
+                if (!outer[j] && map.solid(p[0], p[1])) {
+                    outer[j] = true;
+                    queue.add(j);
+                }
+            }
+        }
+        boolean[] inside = new boolean[w * h];
+        for (int i = 0; i < w * h; i++) {
+            inside[i] = map.solid(i % w, i / w) && !outer[i] && map.cell(i % w, i / w) != ' ';
+        }
+        return inside;
     }
 
     public static Placement placement(int id) {
