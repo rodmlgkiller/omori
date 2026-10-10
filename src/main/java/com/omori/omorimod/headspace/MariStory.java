@@ -705,6 +705,8 @@ public final class MariStory {
                     mari.setHealth(1);
                 }
                 glitch(back.serverLevel(), at, mari);
+                // As when she first appeared (MariCinematic): "Mari joined the game", to her OMORI.
+                back.sendSystemMessage(Component.translatable("multiplayer.player.joined", "Mari").withStyle(net.minecraft.ChatFormatting.YELLOW));
                 OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "welcome." + back.getRandom().nextInt(3)));
             }
         });

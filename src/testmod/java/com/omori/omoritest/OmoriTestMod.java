@@ -2802,6 +2802,28 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("mari_rejoin");
+        // OMORI leaves the game and joins again: 5 s later she is back, "Mari joined the game" in its chat.
+        java.util.List<Component> chat = new java.util.ArrayList<>();
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.ClientChatReceivedEvent event) -> chat.add(event.getMessage())));
+        commands(1, "class @s omori", "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(20, "(\"Mari?\" following)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        serverCheck(20, "OMORI leaves: she goes; joins again", player -> {
+            chat.clear();
+            com.omori.omorimod.headspace.MariStory.onLogout(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(player));
+            com.omori.omorimod.headspace.MariStory.onLogin(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(player));
+            return maris(player).isEmpty();
+        });
+        step(90, () -> check("...not yet after 4.5 s", chat.stream().noneMatch(OmoriTestMod::mariJoined)));
+        step(25, () -> check("back after 5 s: \"Mari joined the game\"", chat.stream().anyMatch(OmoriTestMod::mariJoined)));
+        step(1, () -> screenshot("omoritest_rejoin_chat.png"));
+        serverCheck(1, "...and she is there", player -> maris(player).size() == 1);
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
         section("mari_faces");
         // "Mari?"'s glitched face over her lines (the one for each line), her name with it; her choices left of it.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
@@ -3304,6 +3326,12 @@ public final class OmoriTestMod {
             }
         }
         return p.position().add(8, 0, 0);
+    }
+
+    /** Vanilla's "Mari joined the game". */
+    private static boolean mariJoined(Component message) {
+        return message.getContents() instanceof TranslatableContents t && t.getKey().equals("multiplayer.player.joined")
+                && t.getArgs().length > 0 && String.valueOf(t.getArgs()[0]).equals("Mari");
     }
 
     /** A right click on the nearest "Mari?", as the player's mouse does it (through the game's own interaction). */
