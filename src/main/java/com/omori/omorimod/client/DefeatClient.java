@@ -38,7 +38,7 @@ import java.util.Set;
  * A defeated OMORI being taken back to WHITE SPACE (battle/OmoriDefeat), as everyone sees it: it sinks to its knees
  * (legs folded under it, slumped, its head hanging, trembling more and more), looks up as the WHITE DOOR opens, one of
  * OMORI's red hands reaches out of the doorway, seizes its wrists (its arms pulled straight out) and drags it in on its knees;
- * it is a little see-through all along, and fades into the door. Its own player also gets DefeatScreen (the camera,
+ * it is gone once in the door. Its own player also gets DefeatScreen (the camera,
  * the dark, the skip button) and is moved along the drag here. Falling into the void, it falls instead, arms up, into
  * its door lying under it (on the way it was going), and on through it.
  */
@@ -52,8 +52,6 @@ public final class DefeatClient {
     private static final float ARM_WIDTH = 0.78F, HAND_LENGTH = 0.62F;
     /** How far it sinks on its knees (its legs folded back under it). */
     private static final float KNEEL_DROP = 0.62F;
-    /** Its opacity while it is taken. */
-    private static final float GHOST = 0.62F;
 
     /** A defeat as the server told it (DefeatPayload). */
     public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, boolean fall) {
@@ -171,21 +169,20 @@ public final class DefeatClient {
         return OmoriDefeat.ease((t - OmoriDefeat.HANDS_OUT) / (OmoriDefeat.GRAB - OmoriDefeat.HANDS_OUT));
     }
 
-    /** Its opacity: fading to see-through as it falls, out of sight into the door at the end. */
+    /**
+     * Its opacity: never see-through; just gone once it is in its door (dragged up to the doorway, or fallen through
+     * it far enough not to be seen under it).
+     */
     public static float alpha(Entity entity, float partialTick) {
         Sequence s = of(entity);
         if (s == null) {
             return 1;
         }
         float t = s.time(partialTick);
-        float a = Mth.lerp(Mth.clamp(t / 8, 0, 1), 1, GHOST);
         if (s.fall) {
-            // Gone as it goes through its doorway (not seen under it).
-            return a * (1 - Mth.clamp((t - (OmoriDefeat.FALL_IN - 1)) / 4, 0, 1));
+            return t >= OmoriDefeat.FALL_IN + 2 ? 0 : 1;
         }
-        float end = s.end();
-        float inDoor = s.hasDoor ? OmoriDefeat.DRAG_END : end - 12;
-        return a * (1 - Mth.clamp((t - inDoor) / (end - 2 - inDoor), 0, 1));
+        return s.hasDoor && t >= OmoriDefeat.DRAG_END ? 0 : 1;
     }
 
     /** Its light: falling into the void (no light there), lit as if by its door. */
@@ -271,7 +268,15 @@ public final class DefeatClient {
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
         Sequence s = of(event.getEntity());
-        if (s == null || event.isCanceled() || s.fall) {
+        if (s == null || event.isCanceled()) {
+            return;
+        }
+        if (alpha(event.getEntity(), event.getPartialTick()) <= 0) {
+            // In its door: not drawn at all (nor its knife, nor its name).
+            event.setCanceled(true);
+            return;
+        }
+        if (s.fall) {
             return;
         }
         event.getPoseStack().pushPose();

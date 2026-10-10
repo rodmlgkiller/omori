@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** A defeated OMORI being taken is a little see-through (DefeatClient.alpha), fading into the WHITE DOOR (lit, falling into the void). */
+/** A defeated OMORI being taken (DefeatClient): its opacity (DefeatClient.alpha), lit while falling into the void. */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin<T extends LivingEntity> {
 
