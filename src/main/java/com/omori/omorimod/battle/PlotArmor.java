@@ -165,7 +165,7 @@ public final class PlotArmor {
         GRACE.put(player.getUUID(), player.level().getGameTime() + grace);
         OmoriMessages.show(player, Component.translatable(OmoriDefeat.DID_NOT_SUCCUMB));
         // Over it too, for everyone around.
-        com.omori.omorimod.message.OverheadText.say(player, OmoriDefeat.DID_NOT_SUCCUMB);
+        com.omori.omorimod.message.OverheadText.say(player, OmoriDefeat.DID_NOT_SUCCUMB, Math.max(grace, 40));
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.DEFEAT_HEARTBEAT.get(), SoundSource.PLAYERS, 1, 1);
         sync(player, Math.max(grace, 40));
     }

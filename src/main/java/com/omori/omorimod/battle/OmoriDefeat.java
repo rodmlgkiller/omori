@@ -81,6 +81,20 @@ public final class OmoriDefeat {
      * again, HEART and JUICE (STAND_END).
      */
     public static final int STAND_SAYS = 12, STAND_RISES = 60, STAND_END = 74;
+    /**
+     * STAB from its menu (OmoriSource common event 174, "Stab: Animation", 3 of its frames a tick): it draws its knife
+     * (STAB_DRAWN), holds it (until STAB_GRIP), grips it with both hands, stabs itself (STAB_HIT, GEN_stab; the music
+     * stops), sinks to its knees (STAB_KNEES), falls on its face (STAB_DOWN to STAB_LYING) and lies there; the dark comes
+     * over it (STAB_DARKENS, all black by STAB_BLACK); at STAB_END it is in WHITE SPACE (no arrival): RISE, black a
+     * moment, the dark lifts (by RISE_LIGHT), it lies there a while, gets up off the floor (RISE_UP on), RISE_END.
+     */
+    public static final int STAB_DRAWN = 30, STAB_GRIP = 90, STAB_HIT = 98, STAB_KNEES = 102, STAB_DOWN = 132, STAB_LYING = 138,
+            STAB_DARKENS = 180, STAB_BLACK = 240, STAB_END = 250;
+    public static final int RISE_LIGHT = 36, RISE_UP = 56, RISE_END = 92;
+    /** STAB is there for an OMORI this long out of combat. */
+    public static final int STAB_CALM_TICKS = 40 * 20;
+    /** Whoever was after a taken OMORI forgets it, this far around it. */
+    private static final double FORGET_RADIUS = 48;
     /** The players it pushes away: within this, every few ticks. */
     private static final double STAND_PUSH_RADIUS = 2.5;
     private static final int STAND_PUSH_EVERY = 4;
@@ -97,10 +111,24 @@ public final class OmoriDefeat {
     public static final String DID_NOT_SUCCUMB = "battle." + OmoriMod.MOD_ID + ".did_not_succumb";
 
     private record Sequence(ResourceKey<Level> level, long start, Vec3 origin, float yaw, @Nullable UUID door, Vec3 doorPos, float doorYaw,
-                            boolean fall, int fallIn, boolean stand) {
+                            DefeatKind kind, int fallIn) {
 
         int end() {
-            return stand ? STAND_END : fall ? fallIn + FALL_AFTER : door != null ? END : END_WITHOUT_DOOR;
+            return switch (kind) {
+                case STAND -> STAND_END;
+                case FALL -> fallIn + FALL_AFTER;
+                case STAB -> STAB_END;
+                case RISE -> RISE_END;
+                case GROUND -> door != null ? END : END_WITHOUT_DOOR;
+            };
+        }
+
+        boolean fall() {
+            return kind == DefeatKind.FALL;
+        }
+
+        boolean stand() {
+            return kind == DefeatKind.STAND;
         }
     }
 
@@ -158,16 +186,16 @@ public final class OmoriDefeat {
         long now = level.getGameTime();
         player.setDeltaMovement(Vec3.ZERO);
         Vec3 origin = player.position();
-        Sequence sequence = new Sequence(level.dimension(), now, origin, player.getYRot(), null, origin, 0, false, 0, true);
+        Sequence sequence = new Sequence(level.dimension(), now, origin, player.getYRot(), null, origin, 0, DefeatKind.STAND, 0);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new DefeatPayload(player.getId(), true, now, origin, false, origin, 0, false, 0, true));
+                new DefeatPayload(player.getId(), true, now, origin, false, origin, 0, DefeatKind.STAND, 0));
     }
 
     /** On one knee: "OMORI did not succumb." over it, the players around it pushed away. */
     private static void stand(ServerPlayer player, Sequence s, long t) {
         if (t == STAND_SAYS) {
-            OverheadText.say(player, DID_NOT_SUCCUMB);
+            OverheadText.say(player, DID_NOT_SUCCUMB, STAND_RISES - STAND_SAYS);
             OmoriMessages.show(player, Component.translatable(DID_NOT_SUCCUMB));
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.DEFEAT_HEARTBEAT.get(), SoundSource.PLAYERS, 1, 1);
         }
@@ -186,6 +214,45 @@ public final class OmoriDefeat {
             other.knockback(0.55, -away.x, -away.z);
             other.hurtMarked = true;
         }
+    }
+
+    /** Whether {@code player} can STAB itself now: an OMORI long enough out of combat, not taken, not in WHITE SPACE. */
+    public static boolean canStab(ServerPlayer player) {
+        return JuiceUtil.isOmori(player) && !active(player) && !WhiteSpace.isIn(player.level()) && player.isAlive()
+                && OmoriBattle.ticksOutOfCombat(player) >= STAB_CALM_TICKS;
+    }
+
+    /**
+     * STAB, its own OMORI chosen as its target (its menu): it stabs itself, falls, WHITE SPACE, it gets up there. Its
+     * "Mari?" goes back to her picnic at once, with her glitch, without a word.
+     */
+    public static void stab(ServerPlayer player) {
+        if (!canStab(player) || !(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        com.omori.omorimod.headspace.MariStory.backToPicnic(player);
+        player.stopRiding();
+        player.closeContainer();
+        player.stopUsingItem();
+        player.setSprinting(false);
+        player.setDeltaMovement(Vec3.ZERO);
+        long now = level.getGameTime();
+        Vec3 origin = player.position();
+        Sequence sequence = new Sequence(level.dimension(), now, origin, player.getYRot(), null, origin, 0, DefeatKind.STAB, 0);
+        ACTIVE.put(player.getUUID(), sequence);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                new DefeatPayload(player.getId(), true, now, origin, false, origin, 0, DefeatKind.STAB, 0));
+    }
+
+    /** Stabbed itself: to WHITE SPACE (no arrival), where it gets up off the floor (RISE). */
+    private static Sequence afterStab(ServerPlayer player) {
+        WhiteSpace.skipNextArrival(player);
+        WhiteSpace.send(player);
+        long now = player.level().getGameTime();
+        Vec3 at = player.position();
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                new DefeatPayload(player.getId(), true, now, at, false, at, 0, DefeatKind.RISE, 0));
+        return new Sequence(player.level().dimension(), now, at, player.getYRot(), null, at, 0, DefeatKind.RISE, 0);
     }
 
     private static void startOnTheGround(ServerPlayer player, ServerLevel level) {
@@ -211,10 +278,10 @@ public final class OmoriDefeat {
             }
         }
         player.connection.teleport(origin.x, origin.y, origin.z, yaw, 15);
-        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot == null ? origin : spot, doorYaw, false, 0, false);
+        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot == null ? origin : spot, doorYaw, DefeatKind.GROUND, 0);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new DefeatPayload(player.getId(), true, now, origin, spot != null, sequence.doorPos, doorYaw, false, 0, false));
+                new DefeatPayload(player.getId(), true, now, origin, spot != null, sequence.doorPos, doorYaw, DefeatKind.GROUND, 0));
     }
 
     /**
@@ -251,10 +318,29 @@ public final class OmoriDefeat {
             doorId = door.getUUID();
         }
         player.fallDistance = 0;
-        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot, yaw, true, fallIn, false);
+        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot, yaw, DefeatKind.FALL, fallIn);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new DefeatPayload(player.getId(), true, now, origin, door != null, spot, yaw, true, fallIn, false));
+                new DefeatPayload(player.getId(), true, now, origin, door != null, spot, yaw, DefeatKind.FALL, fallIn));
+    }
+
+    /** Nothing is after a taken OMORI: whatever had it as its target forgets it (angry ones calm down). */
+    private static void forgottenBy(ServerPlayer player) {
+        for (net.minecraft.world.entity.Mob mob : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                player.getBoundingBox().inflate(FORGET_RADIUS), mob -> mob.getTarget() == player)) {
+            mob.setTarget(null);
+            if (mob instanceof net.minecraft.world.entity.NeutralMob neutral) {
+                neutral.stopBeingAngry();
+            }
+        }
+    }
+
+    /** Nor can anything take a taken OMORI as its target meanwhile. */
+    @SubscribeEvent
+    public static void onChangeTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && active(player)) {
+            event.setCanceled(true);
+        }
     }
 
     /** Where it last stood in this dimension (or, never there yet, the dimension's spawn). */
@@ -364,6 +450,7 @@ public final class OmoriDefeat {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        Map<UUID, Sequence> next = new HashMap<>();
         for (Iterator<Map.Entry<UUID, Sequence>> it = ACTIVE.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Sequence> entry = it.next();
             ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
@@ -378,35 +465,45 @@ public final class OmoriDefeat {
                 continue;
             }
             long t = player.level().getGameTime() - s.start;
-            if (!s.fall) {
+            if (!s.fall()) {
                 // (Falling, its client moves it on as it was.)
                 player.setDeltaMovement(Vec3.ZERO);
             }
             player.fallDistance = 0;
-            if (!s.fall && (s.stand || t < GRAB) && player.position().distanceToSqr(s.origin) > 0.09) {
+            boolean held = s.kind != DefeatKind.GROUND || t < GRAB;
+            if (!s.fall() && held && player.position().distanceToSqr(s.origin) > 0.09) {
                 // Kept on its knees where it fell (its client drags it along later, see client/DefeatClient).
                 player.connection.teleport(s.origin.x, s.origin.y, s.origin.z, s.yaw, player.getXRot());
             }
-            if (!s.fall && s.door != null && t == HANDS_OUT) {
+            if (!s.fall() && s.door != null && t == HANDS_OUT) {
                 player.level().playSound(null, s.doorPos.x, s.doorPos.y + 1.2, s.doorPos.z, ModSounds.DEFEAT_RED_HANDS.get(),
                         SoundSource.NEUTRAL, 1, 1);
             }
-            if (s.stand) {
+            if (s.stand()) {
                 stand(player, s, t);
             }
+            if (s.kind == DefeatKind.STAB && t == STAB_HIT) {
+                player.level().playSound(null, player.getX(), player.getY() + 1, player.getZ(), ModSounds.DEFEAT_SELF_STAB.get(),
+                        SoundSource.PLAYERS, 0.9F, 1);
+            }
+            forgottenBy(player);
             if (t >= s.end()) {
                 it.remove();
-                if (s.stand) {
-                    // Up again, whole.
-                    PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
-                    player.setHealth(player.getMaxHealth());
-                    Juice juice = JuiceUtil.get(player);
-                    JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
-                } else {
-                    finish(player, s);
+                switch (s.kind) {
+                    case STAND -> {
+                        // Up again, whole.
+                        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
+                        player.setHealth(player.getMaxHealth());
+                        Juice juice = JuiceUtil.get(player);
+                        JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+                    }
+                    case STAB -> next.put(entry.getKey(), afterStab(player));
+                    case RISE -> PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
+                    default -> finish(player, s);
                 }
             }
         }
+        ACTIVE.putAll(next);
         // WHITE SPACE's way back, for whoever's arrival never said it was over.
         for (Iterator<Map.Entry<UUID, WayBack>> it = WAYS_BACK.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, WayBack> entry = it.next();
@@ -446,7 +543,7 @@ public final class OmoriDefeat {
     private static void finish(ServerPlayer player, Sequence s) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
         restore(player);
-        Ground ground = s.fall && player.server.getLevel(s.level) instanceof ServerLevel fellIn ? lastGround(player, fellIn) : null;
+        Ground ground = s.fall() && player.server.getLevel(s.level) instanceof ServerLevel fellIn ? lastGround(player, fellIn) : null;
         WhiteSpace.send(player);
         Vec3 back = s.origin;
         float backYaw = s.yaw;
@@ -564,13 +661,13 @@ public final class OmoriDefeat {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         Sequence left = event.getEntity() instanceof ServerPlayer p ? ACTIVE.remove(p.getUUID()) : null;
         if (left != null && event.getEntity() instanceof ServerPlayer player) {
-            if (left.fall && player.level() instanceof ServerLevel level) {
+            if (left.fall() && player.level() instanceof ServerLevel level) {
                 // Not left in the void: where it last stood.
                 Vec3 at = lastGround(player, level).at;
                 player.moveTo(at.x, at.y, at.z, player.getYRot(), 0);
             }
             restore(player);
-            if (!left.stand) {
+            if (!left.stand() && left.kind != DefeatKind.RISE) {
                 // (Got up again in WHITE SPACE, it is there already.)
                 player.getPersistentData().putBoolean(PENDING_TAG, true);
             }

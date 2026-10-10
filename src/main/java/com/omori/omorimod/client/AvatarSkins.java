@@ -45,7 +45,11 @@ public final class AvatarSkins {
     }
 
     public static PlayerSkin of(Player player, PlayerSkin skin) {
-        OmoriAvatar avatar = player.getData(ModAttachments.AVATAR);
+        return of(player.getData(ModAttachments.AVATAR), skin);
+    }
+
+    /** {@code skin} as an OMORI player with {@code avatar} looks. */
+    public static PlayerSkin of(OmoriAvatar avatar, PlayerSkin skin) {
         if (avatar == OmoriAvatar.OMORI) {
             return new PlayerSkin(OMORI, null, skin.capeTexture(), skin.elytraTexture(), PlayerSkin.Model.SLIM, skin.secure());
         }
@@ -54,8 +58,19 @@ public final class AvatarSkins {
                 : new PlayerSkin(copy, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
     }
 
+    /** {@code skin} with its colours inverted (SuccumbBlink). */
+    public static PlayerSkin inverted(PlayerSkin skin) {
+        ResourceLocation copy = copy(skin.texture(), "inverted", AvatarSkins::invert);
+        return copy == skin.texture() ? skin
+                : new PlayerSkin(copy, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure());
+    }
+
     private static ResourceLocation copy(ResourceLocation skin, OmoriAvatar avatar) {
-        String key = skin + "/" + avatar.getSerializedName();
+        return copy(skin, avatar.getSerializedName(), image -> turn(image, avatar));
+    }
+
+    private static ResourceLocation copy(ResourceLocation skin, String name, java.util.function.Consumer<NativeImage> turn) {
+        String key = skin + "/" + name;
         ResourceLocation copy = COPIES.get(key);
         if (copy != null) {
             return copy;
@@ -71,15 +86,14 @@ public final class AvatarSkins {
                 NOT_READY.put(skin, Util.getMillis());
                 return skin;
             }
-            turn(image, avatar);
-            copy = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
-                    avatar.getSerializedName() + "_skin/" + skin.getNamespace() + "/" + skin.getPath());
+            turn.accept(image);
+            copy = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, name + "_skin/" + skin.getNamespace() + "/" + skin.getPath());
             Minecraft.getInstance().getTextureManager().register(copy, new DynamicTexture(image));
             COPIES.put(key, copy);
             NOT_READY.remove(skin);
             return copy;
         } catch (RuntimeException e) {
-            LOGGER.warn("Couldn't make a {} copy of skin {}", avatar.getSerializedName(), skin, e);
+            LOGGER.warn("Couldn't make a {} copy of skin {}", name, skin, e);
             COPIES.put(key, skin);
             return skin;
         }
@@ -117,6 +131,16 @@ public final class AvatarSkins {
                 float brightness = 0.299F * r + 0.587F * g + 0.114F * b;
                 int value = avatar == OmoriAvatar.MONOCHROME ? (brightness < THRESHOLD ? 0 : 0xFF) : Math.round(brightness);
                 image.setPixelRGBA(x, y, pixel & 0xFF000000 | value << 16 | value << 8 | value);
+            }
+        }
+    }
+
+    /** Each pixel's colour inverted (its transparency as it was). */
+    private static void invert(NativeImage image) {
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int pixel = image.getPixelRGBA(x, y);
+                image.setPixelRGBA(x, y, pixel & 0xFF000000 | ~pixel & 0x00FFFFFF);
             }
         }
     }

@@ -22,6 +22,9 @@ import javax.annotation.Nullable;
  */
 public class DefeatScreen extends Screen {
 
+    /** RISE: all black this long before the dark lifts. */
+    private static final int RISE_BLACK = 8;
+
     private final DefeatClient.Sequence sequence;
     @Nullable
     private Marker camera;
@@ -92,6 +95,10 @@ public class DefeatScreen extends Screen {
             placeFallCamera(mc, partialTick);
             return;
         }
+        if (sequence.stab() || sequence.rise()) {
+            placeStabCamera(mc, t, partialTick);
+            return;
+        }
         Vec3 origin = sequence.origin(), door = sequence.door();
         Vec3 dir = door.subtract(origin).multiply(1, 0, 1);
         dir = dir.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, mc.player.getYRot()) : dir.normalize();
@@ -148,6 +155,25 @@ public class DefeatScreen extends Screen {
         aim(eye, look);
     }
 
+    /**
+     * STAB (and RISE in WHITE SPACE): in front of OMORI, a little to its side (OMORI facing us, as its own game shows
+     * it), looking at its chest; higher and looking down at it once it lies on the floor.
+     */
+    private void placeStabCamera(Minecraft mc, float t, float partialTick) {
+        Vec3 body = mc.player.getPosition(partialTick);
+        float yaw = Mth.rotLerp(partialTick, mc.player.yBodyRotO, mc.player.yBodyRot) * Mth.DEG_TO_RAD;
+        Vec3 facing = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw)), side = new Vec3(facing.z, 0, -facing.x);
+        float l = DefeatClient.lying(sequence, t);
+        Vec3 eye = body.add(facing.scale(3.0)).add(side.scale(0.9)).add(0, 1.35 + 0.9 * l, 0);
+        Vec3 look = body.add(facing.scale(0.9 * l)).add(0, 1.0 - 0.8 * l, 0);
+        HitResult hit = mc.level.clip(new ClipContext(look, eye, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, camera));
+        if (hit.getType() != HitResult.Type.MISS) {
+            Vec3 back = hit.getLocation().subtract(look);
+            eye = look.add(back.scale(Math.max(0, (back.length() - 0.3) / Math.max(back.length(), 1e-4))));
+        }
+        aim(eye, look);
+    }
+
     private void aim(Vec3 eye, Vec3 look) {
         Vec3 to = look.subtract(eye);
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
@@ -165,6 +191,14 @@ public class DefeatScreen extends Screen {
         // Darker and darker; all black as it goes through (falling, fast: just as it goes in).
         float into = sequence.fall() ? sequence.fallIn() - 3 : end - 18, intoTicks = sequence.fall() ? end - 3 - into : 14;
         float dark = (sequence.fall() ? 0.15F : 0.42F) * OmoriDefeat.ease(t / 30) + 0.58F * OmoriDefeat.ease((t - into) / intoTicks);
+        if (sequence.stab()) {
+            // Dark coming over it as it lies there; black when it is taken.
+            dark = 0.15F * OmoriDefeat.ease(t / 30)
+                    + 0.85F * OmoriDefeat.ease((t - OmoriDefeat.STAB_DARKENS) / (OmoriDefeat.STAB_BLACK - OmoriDefeat.STAB_DARKENS));
+        } else if (sequence.rise()) {
+            // WHITE SPACE: black a moment, then the dark lifts.
+            dark = 1 - OmoriDefeat.ease((t - RISE_BLACK) / (OmoriDefeat.RISE_LIGHT - RISE_BLACK));
+        }
         if (dark > 0) {
             graphics.fill(0, 0, width, height, Math.round(Mth.clamp(dark, 0, 1) * 255) << 24);
         }

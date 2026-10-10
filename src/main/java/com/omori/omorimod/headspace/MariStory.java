@@ -765,6 +765,19 @@ public final class MariStory {
         }
     }
 
+    /** Her OMORI stabs itself (STAB): with her glitch she is back at her picnic at once, without a word, waiting for it. */
+    public static void backToPicnic(ServerPlayer player) {
+        ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
+        for (MariEntity mari : player.serverLevel().getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
+            glitch((ServerLevel) mari.level(), mari.position(), mari);
+            mari.setOwner(null);
+            mari.setWaitingFor(player.getUUID());
+            if (forest != null) {
+                send(mari, forest, picnic());
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- along with OMORI
 
     /**

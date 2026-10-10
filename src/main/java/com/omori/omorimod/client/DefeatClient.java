@@ -3,6 +3,7 @@ package com.omori.omorimod.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.DefeatKind;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.network.DefeatPayload;
 import net.minecraft.client.Minecraft;
@@ -54,15 +55,39 @@ public final class DefeatClient {
     private static final float ARM_WIDTH = 0.78F, HAND_LENGTH = 0.62F;
     /** How far it sinks on its knees (its legs folded back under it). */
     private static final float KNEEL_DROP = 0.62F;
+    /** Lying on its face: how far its middle is off the ground (half its depth). */
+    private static final float LYING_LIFT = 0.13F;
     /** How far it sinks on one knee (in WHITE SPACE). */
     private static final float STAND_DROP = 0.42F;
 
     /** A defeat as the server told it (DefeatPayload). */
-    public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, boolean fall, int fallIn, boolean stand) {
+    public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, DefeatKind kind, int fallIn) {
 
         /** When it is all over (all dark). */
         float end() {
-            return stand ? OmoriDefeat.STAND_END : fall ? fallIn + OmoriDefeat.FALL_AFTER : hasDoor ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
+            return switch (kind) {
+                case STAND -> OmoriDefeat.STAND_END;
+                case FALL -> fallIn + OmoriDefeat.FALL_AFTER;
+                case STAB -> OmoriDefeat.STAB_END;
+                case RISE -> OmoriDefeat.RISE_END;
+                case GROUND -> hasDoor ? OmoriDefeat.END : OmoriDefeat.END_WITHOUT_DOOR;
+            };
+        }
+
+        public boolean fall() {
+            return kind == DefeatKind.FALL;
+        }
+
+        public boolean stand() {
+            return kind == DefeatKind.STAND;
+        }
+
+        public boolean stab() {
+            return kind == DefeatKind.STAB;
+        }
+
+        public boolean rise() {
+            return kind == DefeatKind.RISE;
         }
 
         /** The way the door faces (towards OMORI). */
@@ -111,9 +136,9 @@ public final class DefeatClient {
         boolean mine = mc.player != null && payload.playerId() == mc.player.getId();
         if (payload.active()) {
             Sequence sequence = new Sequence(payload.start(), payload.origin(), payload.hasDoor(), payload.door(), payload.doorYaw(),
-                    payload.fall(), payload.fallIn(), payload.stand());
+                    payload.kind(), payload.fallIn());
             ACTIVE.put(payload.playerId(), sequence);
-            if (mine && !sequence.stand) {
+            if (mine && !sequence.stand()) {
                 mc.setScreen(new DefeatScreen(sequence));
             }
         } else {
@@ -174,7 +199,7 @@ public final class DefeatClient {
             return 1;
         }
         float t = s.time(partialTick);
-        if (s.fall) {
+        if (s.fall()) {
             // All of it under its doorway: gone in.
             return entity.getPosition(partialTick).y + entity.getBbHeight() < s.door.y ? 0 : 1;
         }
@@ -184,7 +209,7 @@ public final class DefeatClient {
     /** Its light: falling into the void (no light there), lit as if by its door. */
     public static int light(Entity entity, int light) {
         Sequence s = of(entity);
-        return s != null && s.fall ? LightTexture.FULL_BRIGHT : light;
+        return s != null && s.fall() ? LightTexture.FULL_BRIGHT : light;
     }
 
     // ---------------------------------------------------------------- its pose
@@ -193,16 +218,28 @@ public final class DefeatClient {
     public static void pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
         Sequence s = entity instanceof Player ? of(entity) : null;
         if (s == null) {
+            // (The model is shared: no bending left over from someone else's.)
+            if (model.body.z != 0 || model.head.z != 0) {
+                model.body.z = 0;
+                model.head.z = 0;
+                model.rightArm.z = 0;
+                model.leftArm.z = 0;
+                model.hat.copyFrom(model.head);
+            }
             return;
         }
         float partial = ageInTicks - entity.tickCount;
         float t = s.time(partial);
-        if (s.fall) {
+        if (s.fall()) {
             fallPose(model, s, t);
             return;
         }
-        if (s.stand) {
+        if (s.stand()) {
             standPose(model, t, ageInTicks);
+            return;
+        }
+        if (s.stab() || s.rise()) {
+            stabPose(model, s, t, ageInTicks);
             return;
         }
         float k = kneel(t), r = s.hasDoor ? reach(t) : 0;
@@ -264,6 +301,107 @@ public final class DefeatClient {
         model.hat.copyFrom(model.head);
     }
 
+    // ---------------------------------------------------------------- STAB (OmoriDefeat.STAB_*, RISE_*)
+
+    /** On its knees: 0 standing to 1 (STAB: after the blow; RISE: until it gets up). */
+    static float stabKneel(Sequence s, float t) {
+        if (s.stab()) {
+            return OmoriDefeat.ease((t - OmoriDefeat.STAB_KNEES) / 10);
+        }
+        return s.rise() ? 1 - OmoriDefeat.ease((t - (OmoriDefeat.RISE_UP + 16)) / 16) : 0;
+    }
+
+    /** On its face: 0 (on its knees) to 1 (lying flat). */
+    static float lying(Sequence s, float t) {
+        if (s.stab()) {
+            return OmoriDefeat.ease((t - OmoriDefeat.STAB_DOWN) / (OmoriDefeat.STAB_LYING - OmoriDefeat.STAB_DOWN));
+        }
+        return s.rise() ? 1 - OmoriDefeat.ease((t - OmoriDefeat.RISE_UP) / 16) : 0;
+    }
+
+    /** Whether {@code entity} is lying on the ground (its name tag not drawn then: it would lie down with it). */
+    public static boolean lyingDown(Entity entity, float partialTick) {
+        Sequence s = of(entity);
+        return s != null && lying(s, s.time(partialTick)) > 0.05F;
+    }
+
+    /**
+     * Its knife turned round in its hands (0 to 1), blade towards itself: both hands on it, from when it grips it to
+     * when it lies there.
+     */
+    public static float knifeTurn(LivingEntity entity, float partialTick) {
+        Sequence s = of(entity);
+        if (s == null || !s.stab()) {
+            return 0;
+        }
+        return OmoriDefeat.ease((s.time(partialTick) - OmoriDefeat.STAB_GRIP) / 5);
+    }
+
+    /**
+     * OMORI's STAB (OmoriSource's DW_OMORI frames): it draws its knife and holds it low, hesitating, head down; grips it
+     * with both hands at its chest, the blade towards itself; drives it in (hunched over it); sinks to its knees, falls
+     * on its face. RISE: from its face to its knees (hands pushing), then up.
+     */
+    private static void stabPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks) {
+        float k = stabKneel(s, t), l = lying(s, t);
+        float breath = Mth.sin(ageInTicks * 0.3F) * 0.03F;
+        float rx, lx, ry, ly, hunch, head;
+        if (s.stab()) {
+            float draw = OmoriDefeat.ease((t - 10) / 20), grip = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
+            float thrust = OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
+            rx = Mth.lerp(thrust, Mth.lerp(grip, Mth.lerp(draw, 0, -0.55F) + breath, -1.35F), -0.95F);
+            lx = Mth.lerp(thrust, Mth.lerp(grip, 0, -1.35F), -0.95F);
+            ry = Mth.lerp(grip, 0, -0.55F);
+            ly = Mth.lerp(grip, 0, 0.55F);
+            hunch = Mth.lerp(thrust, draw * 0.06F + breath, 0.45F);
+            head = Mth.lerp(thrust, Mth.lerp(grip, draw * 0.45F, 0.5F), 0.7F);
+        } else {
+            // Hands on the floor, pushing it up, then down at its sides.
+            float push = Math.max(l, k * 0.5F);
+            rx = lx = -1.3F * push;
+            ry = -0.1F * push;
+            ly = 0.1F * push;
+            hunch = 0.3F * k * (1 - l);
+            head = 0.3F * k;
+        }
+        model.rightArm.xRot = rx;
+        model.leftArm.xRot = lx;
+        model.rightArm.yRot = ry;
+        model.leftArm.yRot = ly;
+        model.rightArm.zRot = 0.05F;
+        model.leftArm.zRot = -0.05F;
+        bend(model, hunch);
+        model.head.xRot = head;
+        model.head.yRot = 0;
+        model.head.zRot = 0;
+        // On its knees: legs folded back under it; straightening as it lies down.
+        float fold = k * (1 - l);
+        model.rightLeg.xRot = fold * Mth.HALF_PI;
+        model.leftLeg.xRot = fold * Mth.HALF_PI;
+        model.rightLeg.yRot = 0;
+        model.leftLeg.yRot = 0;
+        model.rightLeg.zRot = 0.08F * fold;
+        model.leftLeg.zRot = -0.08F * fold;
+        model.hat.copyFrom(model.head);
+    }
+
+    /**
+     * Bent forward {@code angle} radians at its waist: its body, head and arms moved with it (bent round its neck, as
+     * the model would, its hips would swing out behind it, off its legs).
+     */
+    private static void bend(HumanoidModel<?> model, float angle) {
+        float sin = Mth.sin(angle), cos = Mth.cos(angle);
+        model.body.xRot = angle;
+        // Its neck where the body's top goes, bent round its hips (12 pixels under it).
+        model.body.y = 12 * (1 - cos);
+        model.body.z = -12 * sin;
+        model.head.y = model.body.y;
+        model.head.z = model.body.z;
+        // Its shoulders 2 pixels down the body.
+        model.rightArm.y = model.leftArm.y = model.body.y + 2 * cos;
+        model.rightArm.z = model.leftArm.z = model.body.z + 2 * sin;
+    }
+
     /** Defeated in WHITE SPACE: on one knee (0 standing to 1), then up again. */
     static float standKneel(float t) {
         return OmoriDefeat.ease(t / 8) * (1 - OmoriDefeat.ease((t - OmoriDefeat.STAND_RISES) / 12));
@@ -282,7 +420,7 @@ public final class DefeatClient {
         model.leftLeg.xRot = Mth.lerp(a, model.leftLeg.xRot, -1.2F);
         model.leftLeg.yRot = Mth.lerp(a, model.leftLeg.yRot, 0);
         model.leftLeg.zRot = Mth.lerp(a, model.leftLeg.zRot, -0.06F);
-        model.body.xRot = Mth.lerp(a, model.body.xRot, 0.35F + breath);
+        bend(model, Mth.lerp(a, 0, 0.35F + breath));
         model.head.xRot = Mth.lerp(a, model.head.xRot, 0.5F + breath * 0.5F);
         model.head.yRot = Mth.lerp(a, model.head.yRot, 0);
         model.rightArm.xRot = Mth.lerp(a, model.rightArm.xRot, -0.1F + breath);
@@ -305,12 +443,24 @@ public final class DefeatClient {
             event.setCanceled(true);
             return;
         }
-        if (s.fall) {
+        if (s.fall()) {
             return;
         }
         event.getPoseStack().pushPose();
         float t = s.time(event.getPartialTick());
-        event.getPoseStack().translate(0, s.stand ? -STAND_DROP * standKneel(t) : -KNEEL_DROP * Math.min(1, kneel(t)), 0);
+        if (s.stab() || s.rise()) {
+            // On its knees, then on its face (tipped forward round the ground under it, its legs straightening).
+            float k = stabKneel(s, t), l = lying(s, t);
+            float yaw = Mth.rotLerp(event.getPartialTick(), event.getEntity().yBodyRotO, event.getEntity().yBodyRot);
+            PoseStack pose = event.getPoseStack();
+            pose.translate(0, LYING_LIFT * l, 0);
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90 * l));
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+            pose.translate(0, -KNEEL_DROP * k * (1 - l), 0);
+        } else {
+            event.getPoseStack().translate(0, s.stand() ? -STAND_DROP * standKneel(t) : -KNEEL_DROP * Math.min(1, kneel(t)), 0);
+        }
         LOWERED.add(event.getEntity().getId());
     }
 
@@ -331,7 +481,7 @@ public final class DefeatClient {
         }
         // On one knee in WHITE SPACE: its own eyes lower too (back up as it gets up, the camera easing back after).
         Sequence s = mc.player == null ? null : of(mc.player);
-        if (s != null && s.stand && mc.getCameraEntity() == mc.player) {
+        if (s != null && s.stand() && mc.getCameraEntity() == mc.player) {
             float eye = mc.player.getEyeHeight() - STAND_DROP * standKneel(s.time(partial));
             com.omori.omorimod.mixin.client.CameraAccessor camera = (com.omori.omorimod.mixin.client.CameraAccessor) mc.gameRenderer.getMainCamera();
             camera.omori$setEyeHeight(eye);
@@ -339,11 +489,21 @@ public final class DefeatClient {
         }
     }
 
+    /** Stabbed itself, on its way to WHITE SPACE: its loading screen black too (all black from the dark to the light). */
+    @SubscribeEvent
+    public static void onScreenRender(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        Sequence s = mc.player == null ? null : of(mc.player);
+        if (event.getScreen() instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen && s != null && (s.stab() || s.rise())) {
+            event.getGuiGraphics().fill(0, 0, event.getScreen().width, event.getScreen().height, 0xFF000000);
+        }
+    }
+
     /** On one knee in WHITE SPACE: its player doesn't move (nor jump) meanwhile. */
     @SubscribeEvent
     public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
         Sequence s = of(event.getEntity());
-        if (s != null && s.stand) {
+        if (s != null && s.stand()) {
             event.getInput().forwardImpulse = 0;
             event.getInput().leftImpulse = 0;
             event.getInput().up = event.getInput().down = event.getInput().left = event.getInput().right = false;
@@ -365,12 +525,12 @@ public final class DefeatClient {
         }
         float t = s.time(0);
         float yaw = (float) Math.toDegrees(Math.atan2(-(s.door.x - s.origin.x), s.door.z - s.origin.z));
-        if (s.stand) {
+        if (s.stand()) {
             // On one knee where it is.
             player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
             return;
         }
-        if (s.fall) {
+        if (s.fall()) {
             // Falling into its door: on as it was falling (the door is where it will be), never slowed down.
             player.fallDistance = 0;
             return;
@@ -404,7 +564,7 @@ public final class DefeatClient {
         for (Map.Entry<Integer, Sequence> entry : ACTIVE.entrySet()) {
             Sequence s = entry.getValue();
             float t = s.time(partial);
-            if (s.fall || !s.hasDoor || t < OmoriDefeat.HANDS_OUT || t > OmoriDefeat.END + 2) {
+            if (s.fall() || !s.hasDoor || t < OmoriDefeat.HANDS_OUT || t > OmoriDefeat.END + 2) {
                 continue;
             }
             Entity entity = mc.level.getEntity(entry.getKey());

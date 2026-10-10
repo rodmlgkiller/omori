@@ -635,5 +635,7 @@
   "entity.omori.white_door": "WHITE DOOR",
   "subtitles.omori.defeat.red_hands": "Unas manos rojas se extienden",
   "subtitles.omori.defeat.door_open": "Se abre la WHITE DOOR",
-  "subtitles.omori.defeat.door_close": "Se cierra la WHITE DOOR"
+  "subtitles.omori.defeat.door_close": "Se cierra la WHITE DOOR",
+  "subtitles.omori.defeat.self_stab": "OMORI se apuñala",
+  "menu.omori.tab.stab": "STAB"
 }

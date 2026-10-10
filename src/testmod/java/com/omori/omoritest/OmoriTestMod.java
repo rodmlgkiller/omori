@@ -3280,6 +3280,16 @@ public final class OmoriTestMod {
             return near[0].getDeltaMovement().x > 0.2;
         });
         step(10, () -> check("\"OMORI did not succumb.\" typed over it", com.omori.omorimod.client.OverheadLines.typed(mc.player.getId()) > 0));
+        java.util.Set<String> standSkins = new java.util.HashSet<>();
+        for (int i = 0; i < 6; i++) {
+            step(1, () -> standSkins.add(mc.player.getSkin().texture().toString()));
+        }
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] skins while not succumbing {}", standSkins);
+            check("...its skin blinking, its colours inverted every other moment", standSkins.size() >= 2
+                    && standSkins.stream().anyMatch(skin -> skin.contains("inverted_skin")));
+            check("...the music and the world's sounds muffled meanwhile", com.omori.omorimod.client.SoundMuffle.muffled());
+        });
         step(10, () -> mc.options.hideGui = true);
         step(5, () -> screenshot("omoritest_ws_stand_knee.png"));
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
@@ -3325,6 +3335,9 @@ public final class OmoriTestMod {
                     && tab.getSiblings().get(0).getStyle().isStrikethrough()
                     && net.minecraft.network.chat.TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.GRAY).equals(tab.getSiblings().get(0).getStyle().getColor()));
             check("its name tag: \"Omori\"", nameTag().equals("Omori"));
+            var face = info == null ? null : com.omori.omorimod.client.OmoriNameTags.tabSkin(info, info.getSkin()).texture();
+            LOGGER.info("[OMORITEST] face in the list {}", face);
+            check("its face in the list: as it looks (OMORI's skin)", face != null && face.getPath().contains("omori_skin"));
         });
         step(1, () -> mc.options.keyPlayerList.setDown(true));
         step(5, () -> screenshot("omoritest_names_tab.png"));
@@ -3338,11 +3351,147 @@ public final class OmoriTestMod {
             var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
             check("...its own name in the list, over its head", (info == null || info.getTabListDisplayName() == null
                     || info.getTabListDisplayName().getString().equals(mc.player.getGameProfile().getName()))
-                    && nameTag().equals(mc.player.getGameProfile().getName()));
+                    && nameTag().equals(mc.player.getGameProfile().getName())
+                    && (info == null || com.omori.omorimod.client.OmoriNameTags.tabSkin(info, info.getSkin()).texture().equals(info.getSkin().texture())));
         });
         serverCheck(1, "(defaults back)", player -> {
             com.omori.omorimod.classes.OmoriNamesConfig.setForTests(true, true);
             com.omori.omorimod.classes.OmoriNames.refreshAll(player.server);
+            return true;
+        });
+
+        section("stab_self");
+        // STAB in the OMORI menu (out of combat a while), in TAG's place: its only target OMORI itself. It stabs itself
+        // (both hands on the knife, GEN_stab, the music cut), falls on its face, the dark; WHITE SPACE without the
+        // arrival, the dark lifts, it gets up, then WHITE SPACE's music. Meanwhile nothing hurts it, nothing goes after
+        // it. Its "Mari?" goes back to her picnic at once (her glitch, not a word). In combat: no STAB.
+        List<String> played = new ArrayList<>();
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) -> {
+                    if (event.getSound() != null) played.add(event.getSound().getLocation().toString());
+                }));
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(20, "(\"Mari?\" following; her picnic's chunk loaded, to see her there)", player -> {
+            forcePicnicChunk(player, true);
+            return com.omori.omorimod.headspace.MariStory.summonFor(player) != null;
+        });
+        step(40, () -> mc.setScreen(new com.omori.omorimod.client.OmoriMenuScreen()));
+        step(5, () -> {
+            check("out of combat: STAB in the menu, in TAG's place", com.omori.omorimod.client.OmoriMenuScreen.stabAvailable());
+            // From EQUIP, one to the left.
+            mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, 0, 0);
+        });
+        step(3, () -> screenshot("omoritest_stab_menu.png"));
+        step(1, () -> mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_Z, 0, 0));
+        step(3, () -> screenshot("omoritest_stab_target.png"));
+        long[] stabbedAt = {-1}, riseAt = {-1};
+        step(1, () -> mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_Z, 0, 0));
+        serverCheck(3, "OMORI chosen: it stabs itself", player -> {
+            stabbedAt[0] = com.omori.omorimod.battle.OmoriDefeat.startedAt(player);
+            return com.omori.omorimod.battle.OmoriDefeat.active(player) && stabbedAt[0] >= 0;
+        });
+        serverCheck(1, "...\"Mari?\" back at her picnic at once", player -> {
+            var forest = player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL);
+            boolean waits = forest != null && !forest.getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(),
+                    m -> player.getUUID().equals(m.waitingFor())).isEmpty();
+            LOGGER.info("[OMORITEST] maris here {}, waiting at her picnic {}", maris(player).size(), waits);
+            return maris(player).isEmpty() && waits;
+        });
+        step(1, () -> check("...its own view: the camera off its head", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
+        net.minecraft.world.entity.monster.Husk[] stabFoe = {null};
+        serverCheck(1, "...nothing hurts it, nothing can go after it", player -> {
+            float health = player.getHealth();
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 5);
+            stabFoe[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            stabFoe[0].moveTo(player.getX(), player.getY(), player.getZ() + 4, 180, 0);
+            stabFoe[0].setPersistenceRequired();
+            player.serverLevel().addFreshEntity(stabFoe[0]);
+            stabFoe[0].setTarget(player);
+            LOGGER.info("[OMORITEST] health {} -> {}, the husk after {}", health, player.getHealth(), stabFoe[0].getTarget());
+            return player.getHealth() == health && stabFoe[0].getTarget() == null;
+        });
+        int[] stabShot = {0}, riseShot = {0};
+        int[] stabShots = {20, 60, 93, 100, 118, 160, 215, 245}, riseShots = {4, 24, 46, 64, 78, 90};
+        String[] stabNames = {"draw", "hold", "grip", "stab", "knees", "lying", "darker", "black"};
+        String[] riseNames = {"black", "light", "lying", "push", "knees", "up"};
+        boolean[] cutChecked = {false}, riseChecked = {false};
+        String[] sidePending = {null};
+        net.minecraft.world.entity.Entity[] sideWas = {null};
+        for (int i = 0; i < 380; i++) {
+            step(1, () -> {
+                if (sidePending[0] != null) {
+                    screenshot(sidePending[0]);
+                    com.omori.omorimod.client.CameraFix.cameraOn(sideWas[0]);
+                    sidePending[0] = null;
+                }
+                long[] t = {-1, -1};
+                withServerPlayer(p -> {
+                    long start = com.omori.omorimod.battle.OmoriDefeat.startedAt(p);
+                    if (start >= 0 && start != stabbedAt[0] && riseAt[0] < 0) riseAt[0] = start;
+                    long now = p.level().getGameTime();
+                    t[0] = start >= 0 && start == stabbedAt[0] ? now - start : -1;
+                    t[1] = start >= 0 && start == riseAt[0] ? now - start : -1;
+                });
+                if (t[0] >= 0 && stabShot[0] < stabShots.length && t[0] >= stabShots[stabShot[0]]) {
+                    screenshot("omoritest_stab_" + stabShot[0] + "_" + stabNames[stabShot[0]] + ".png");
+                    if (stabNames[stabShot[0]].equals("stab") || stabNames[stabShot[0]].equals("knees")) {
+                        // And from its side, next tick.
+                        sideWas[0] = mc.getCameraEntity();
+                        sidePending[0] = "omoritest_stab_" + stabShot[0] + "_" + stabNames[stabShot[0]] + "_side.png";
+                        com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
+                    }
+                    stabShot[0]++;
+                }
+                if (t[0] >= com.omori.omorimod.battle.OmoriDefeat.STAB_HIT + 10 && !cutChecked[0]) {
+                    cutChecked[0] = true;
+                    check("...stabbed: the music cut, the rest muffled", com.omori.omorimod.client.SoundMuffle.musicCut()
+                            && com.omori.omorimod.client.SoundMuffle.muffled());
+                }
+                if (t[1] >= 10 && !riseChecked[0]) {
+                    riseChecked[0] = true;
+                    check("...in WHITE SPACE: no arrival, getting up (no music yet)", WhiteSpaceClient.inWhiteSpace()
+                            && mc.screen instanceof com.omori.omorimod.client.DefeatScreen && WhiteSpaceClient.musicWaits()
+                            && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
+                }
+                if (t[1] >= 0 && riseShot[0] < riseShots.length && t[1] >= riseShots[riseShot[0]]) {
+                    screenshot("omoritest_rise_" + riseShot[0] + "_" + riseNames[riseShot[0]] + ".png");
+                    riseShot[0]++;
+                }
+            });
+        }
+        serverCheck(1, "up in WHITE SPACE, no longer taken", player -> {
+            LOGGER.info("[OMORITEST] after the stab: in {} taken {} rose at {}", player.level().dimension().location(),
+                    com.omori.omorimod.battle.OmoriDefeat.active(player), riseAt[0]);
+            return WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player) && riseAt[0] >= 0;
+        });
+        step(5, () -> {
+            LOGGER.info("[OMORITEST] sounds {}", played.stream().filter(s -> s.startsWith("omori:defeat")).toList());
+            check("...GEN_stab was heard", played.contains("omori:defeat.self_stab"));
+            check("...WHITE SPACE's music now", !WhiteSpaceClient.musicWaits() && mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)
+                    && !(mc.screen instanceof WhiteSpaceIntroScreen));
+        });
+        serverCheck(1, "(out of WHITE SPACE: back where it stabbed itself)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+            return true;
+        });
+        serverCheck(20, "...back where it stabbed itself", player -> player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
+        serverCheck(1, "in combat: no STAB", player -> {
+            stabFoe[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            stabFoe[0].moveTo(player.getX(), player.getY(), player.getZ() + 4, 180, 0);
+            stabFoe[0].setNoAi(true);
+            player.serverLevel().addFreshEntity(stabFoe[0]);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().mobAttack(stabFoe[0]), 1);
+            return !com.omori.omorimod.battle.OmoriDefeat.canStab(player);
+        });
+        step(5, () -> check("...nor in its menu", !com.omori.omorimod.client.OmoriMenuScreen.stabAvailable()));
+        serverCheck(1, "(clean up)", player -> {
+            player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(16))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            forcePicnicChunk(player, false);
             return true;
         });
 
@@ -3806,6 +3955,17 @@ public final class OmoriTestMod {
                 doors.size() == 1 && doors.get(0).mayGoThrough(other));
         return WhiteSpace.isIn(player.level()) && doors.size() == 1 && doors.get(0).isOpen() && !doors.get(0).mayGoThrough(player)
                 && doors.get(0).mayGoThrough(other);
+    }
+
+    /** A camera 2.4 blocks to the local player's right, looking at it. */
+    private static net.minecraft.world.entity.Marker sideCamera() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.Marker side = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        Vec3 right = Vec3.directionFromRotation(0, mc.player.yBodyRot + 90);
+        Vec3 at = mc.player.position().add(right.scale(2.4)).add(0, 0.9, 0);
+        side.moveTo(at.x, at.y, at.z, mc.player.yBodyRot - 90, 5);
+        side.setOldPosAndRot();
+        return side;
     }
 
     /** What the name tag over the local player would read. */

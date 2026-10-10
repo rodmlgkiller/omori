@@ -59,6 +59,15 @@ public final class OmoriBattle {
         return player.getData(ModAttachments.BATTLE);
     }
 
+    /** How long {@code player} has been out of combat (never in one since the server started: forever). */
+    public static long ticksOutOfCombat(ServerPlayer player) {
+        if (get(player).inCombat()) {
+            return 0;
+        }
+        Long last = LAST_HIT.get(player.getUUID());
+        return last == null ? Long.MAX_VALUE : player.server.getTickCount() - last;
+    }
+
     /** The player's battle ENERGY (0 out of combat). Both sides (the client gets its own via SyncBattlePayload). */
     public static int energy(Player player) {
         return get(player).energy();

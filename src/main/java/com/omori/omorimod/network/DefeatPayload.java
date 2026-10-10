@@ -1,6 +1,7 @@
 package com.omori.omorimod.network;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.DefeatKind;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -15,13 +16,13 @@ import java.util.function.Consumer;
 /**
  * Server -> the defeated OMORI and everyone who sees it (battle/OmoriDefeat): its defeat started at game time
  * {@code start} ({@code active}), where it fell ({@code origin}) and where the WHITE DOOR comes for it ({@code door},
- * facing {@code doorYaw}; {@code hasDoor} false: no room for one; {@code fall}: falling into the void, the door lying
- * under it, its top towards {@code doorYaw}, OMORI in it {@code fallIn} ticks after the start; {@code stand}: in WHITE
- * SPACE already, it gets up again where it is), or it is over ({@code active} false).
+ * facing {@code doorYaw}; {@code hasDoor} false: no room for one), which way ({@code kind}: falling into the void, the
+ * door lies under it, its top towards {@code doorYaw}, OMORI in it {@code fallIn} ticks after the start), or it is over
+ * ({@code active} false).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record DefeatPayload(int playerId, boolean active, long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw,
-                            boolean fall, int fallIn, boolean stand)
+                            DefeatKind kind, int fallIn)
         implements CustomPacketPayload {
 
     public static final Type<DefeatPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "defeat"));
@@ -43,15 +44,14 @@ public record DefeatPayload(int playerId, boolean active, long start, Vec3 origi
                 buf.writeBoolean(p.hasDoor);
                 VEC3.encode(buf, p.door);
                 buf.writeFloat(p.doorYaw);
-                buf.writeBoolean(p.fall);
+                buf.writeVarInt(p.kind.ordinal());
                 buf.writeVarInt(p.fallIn);
-                buf.writeBoolean(p.stand);
             },
             buf -> new DefeatPayload(buf.readVarInt(), buf.readBoolean(), buf.readVarLong(), VEC3.decode(buf), buf.readBoolean(),
-                    VEC3.decode(buf), buf.readFloat(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean()));
+                    VEC3.decode(buf), buf.readFloat(), DefeatKind.values()[buf.readVarInt()], buf.readVarInt()));
 
     public static DefeatPayload over(int playerId) {
-        return new DefeatPayload(playerId, false, 0, Vec3.ZERO, false, Vec3.ZERO, 0, false, 0, false);
+        return new DefeatPayload(playerId, false, 0, Vec3.ZERO, false, Vec3.ZERO, 0, DefeatKind.GROUND, 0);
     }
 
     /** Set by the client code. */

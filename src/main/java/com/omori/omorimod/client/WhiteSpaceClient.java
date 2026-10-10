@@ -68,6 +68,18 @@ public final class WhiteSpaceClient {
         return mc.level != null && (WhiteSpace.isIn(mc.level) || NeighborsRoom.isIn(mc.level) || Headspace.isIn(mc.level));
     }
 
+    /** For tests: whether WHITE SPACE's music is still waiting for the arrival to be over. */
+    public static boolean musicWaits() {
+        return arrivalPending || WhiteSpaceIntroScreen.beforeArrival() || DefeatClient.taken();
+    }
+
+    /** Music in WHITE SPACE once its arrival is over (see onSelectMusic). */
+    @javax.annotation.Nullable
+    private static net.minecraft.world.level.Level musicLevel;
+    private static boolean arrivalPending, sawIntro;
+    private static int quietTicks;
+    private static final int QUIET_TICKS = 40;
+
     @SubscribeEvent
     public static void onSelectMusic(SelectMusicEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -75,8 +87,27 @@ public final class WhiteSpaceClient {
             event.setMusic(NEIGHBORS_MUSIC);
             return;
         }
-        if (inWhiteSpace() && Minecraft.getInstance().player != null) {
-            event.setMusic(WhiteSpaceIntroScreen.beforeArrival() ? null : MUSIC);
+        if (inWhiteSpace() && mc.player != null) {
+            // Just there (its loading screen too): no music until its arrival says so (OMORI's intro reaching WHITE SPACE,
+            // or getting up after its STAB); a little while for anyone who gets no arrival.
+            if (mc.level != musicLevel) {
+                musicLevel = mc.level;
+                arrivalPending = true;
+                quietTicks = 0;
+                sawIntro = false;
+            }
+            boolean intro = mc.screen instanceof WhiteSpaceIntroScreen, arriving = intro || DefeatClient.taken();
+            sawIntro |= arriving;
+            if (intro && !WhiteSpaceIntroScreen.beforeArrival() || !arriving && sawIntro) {
+                // (Its intro reached WHITE SPACE or was skipped, or it is up again after its STAB.)
+                arrivalPending = false;
+            } else if (!intro && !DefeatClient.taken() && !(mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen)
+                    && ++quietTicks > QUIET_TICKS) {
+                arrivalPending = false;
+            }
+            event.setMusic(arrivalPending || WhiteSpaceIntroScreen.beforeArrival() || DefeatClient.taken() ? null : MUSIC);
+        } else {
+            musicLevel = null;
         }
     }
 

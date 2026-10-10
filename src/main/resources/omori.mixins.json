@@ -22,6 +22,8 @@
     "client.LocalPlayerMixin",
     "client.NativeImageMixin",
     "client.PlayerRendererMixin",
+    "client.PlayerTabOverlayMixin",
+    "client.SoundEngineMixin",
     "client.TrueTypeGlyphProviderDefinitionMixin",
     "client.TrueTypeGlyphProviderMixin"
   ],

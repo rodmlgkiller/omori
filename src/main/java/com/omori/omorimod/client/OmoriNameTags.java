@@ -11,15 +11,35 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 
-/** The name tag over an OMORI player shows the name OMORI players go by (OmoriNamesConfig.nameTag), not the player's. */
+/**
+ * The name tag over an OMORI player shows the name OMORI players go by (OmoriNamesConfig.nameTag), not the player's;
+ * the player list shows its face as it looks (OmoriNamesConfig.tabListFace).
+ */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class OmoriNameTags {
 
     private OmoriNameTags() {
     }
 
+    /** PlayerTabOverlayMixin: an OMORI player's face in the list, as it looks (its avatar; OmoriRosterPayload). */
+    public static net.minecraft.client.resources.PlayerSkin tabSkin(net.minecraft.client.multiplayer.PlayerInfo info,
+                                                                  net.minecraft.client.resources.PlayerSkin skin) {
+        com.omori.omorimod.classes.OmoriAvatar avatar = com.omori.omorimod.network.OmoriRosterPayload.clientAvatar(info.getProfile().getId());
+        return avatar != null && OmoriNamesConfig.tabListFace() ? AvatarSkins.of(avatar, skin) : skin;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        com.omori.omorimod.network.OmoriRosterPayload.clientClear();
+    }
+
     @SubscribeEvent
     public static void onNameTag(RenderNameTagEvent event) {
+        if (com.omori.omorimod.client.DefeatClient.lyingDown(event.getEntity(), event.getPartialTick())) {
+            // (Lying on its face: it would lie down with it.)
+            event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+            return;
+        }
         if (event.getEntity() instanceof Player player && OmoriNamesConfig.nameTag() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             event.setContent(Component.literal(OmoriNamesConfig.name()));
         }

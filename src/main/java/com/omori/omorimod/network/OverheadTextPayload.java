@@ -12,14 +12,18 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.function.Consumer;
 
-/** Server -> whoever sees {@code entityId} (message/OverheadText): a line ({@code key}) typed out over it. */
+/**
+ * Server -> whoever sees {@code entityId} (message/OverheadText): a line ({@code key}) typed out over it; for
+ * {@code blinkTicks} its skin blinks, its colours turned inside out (client/SuccumbBlink).
+ */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record OverheadTextPayload(int entityId, String key) implements CustomPacketPayload {
+public record OverheadTextPayload(int entityId, String key, int blinkTicks) implements CustomPacketPayload {
 
     public static final Type<OverheadTextPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "overhead_text"));
     public static final StreamCodec<FriendlyByteBuf, OverheadTextPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, OverheadTextPayload::entityId,
             ByteBufCodecs.STRING_UTF8, OverheadTextPayload::key,
+            ByteBufCodecs.VAR_INT, OverheadTextPayload::blinkTicks,
             OverheadTextPayload::new);
 
     /** Set by the client code. */

@@ -50,8 +50,10 @@ public final class OverheadLines {
     private static final Map<Integer, Line> LINES = new HashMap<>();
 
     static {
-        OverheadTextPayload.clientHandler = payload ->
-                LINES.put(payload.entityId(), new Line(OmoriMenuScreen.text(Component.translatable(payload.key())), Util.getMillis()));
+        OverheadTextPayload.clientHandler = payload -> {
+            LINES.put(payload.entityId(), new Line(OmoriMenuScreen.text(Component.translatable(payload.key())), Util.getMillis()));
+            SuccumbBlink.start(payload.entityId(), payload.blinkTicks());
+        };
     }
 
     private OverheadLines() {

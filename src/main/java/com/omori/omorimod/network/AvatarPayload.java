@@ -40,6 +40,7 @@ public record AvatarPayload(int playerId, OmoriAvatar avatar) implements CustomP
     /** To the player and everyone who sees it. */
     public static void sync(ServerPlayer player) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, of(player));
+        com.omori.omorimod.classes.OmoriRoster.broadcast(player.server);
     }
 
     @Override

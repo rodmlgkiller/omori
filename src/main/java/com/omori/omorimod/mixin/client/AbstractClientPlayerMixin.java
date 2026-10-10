@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Omori players are drawn as OMORI is: with OMORI's skin, or their own in black and white or in grays (their choice,
- * ModAttachments.AVATAR).
+ * ModAttachments.AVATAR); blinking with their colours inverted while they don't succumb (client/SuccumbBlink).
  */
 @Mixin(AbstractClientPlayer.class)
 public abstract class AbstractClientPlayerMixin {
@@ -20,7 +20,9 @@ public abstract class AbstractClientPlayerMixin {
     private void omori$avatarSkin(CallbackInfoReturnable<PlayerSkin> cir) {
         AbstractClientPlayer player = (AbstractClientPlayer) (Object) this;
         if (KnifeRules.isOmori(player)) {
-            cir.setReturnValue(AvatarSkins.of(player, cir.getReturnValue()));
+            PlayerSkin skin = AvatarSkins.of(player, cir.getReturnValue());
+            // Not succumbing: blinking, its colours inverted every other moment.
+            cir.setReturnValue(com.omori.omorimod.client.SuccumbBlink.inverted(player) ? AvatarSkins.inverted(skin) : skin);
         }
     }
 }

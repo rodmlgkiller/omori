@@ -15,6 +15,11 @@ public final class OverheadText {
 
     /** {@code key} (a translation key) typed out over {@code entity}. */
     public static void say(Entity entity, String key) {
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, new OverheadTextPayload(entity.getId(), key));
+        say(entity, key, 0);
+    }
+
+    /** And meanwhile, for {@code blinkTicks}, its skin blinks with its colours inverted (OMORI not succumbing). */
+    public static void say(Entity entity, String key, int blinkTicks) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, new OverheadTextPayload(entity.getId(), key, blinkTicks));
     }
 }

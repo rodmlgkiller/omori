@@ -89,7 +89,7 @@ public class OmoriMenuScreen extends Screen {
         }
     }
 
-    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS }
+    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS, STAB_TARGET }
 
     private enum Option {
         SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE, AVATAR;
@@ -290,6 +290,12 @@ public class OmoriMenuScreen extends Screen {
     private void confirm() {
         switch (focus) {
             case TABS -> {
+                if (tab == Tab.TAG && stabAvailable()) {
+                    // STAB: whom? (Only OMORI itself.)
+                    focus = Focus.STAB_TARGET;
+                    play(ModSounds.MENU_SELECT);
+                    return;
+                }
                 if (!enabled(tab) || tab == Tab.TAG) {
                     play(ModSounds.MENU_BUZZER);
                     return;
@@ -307,6 +313,16 @@ public class OmoriMenuScreen extends Screen {
                     skillSlot = 0;
                 }
                 play(ModSounds.MENU_SELECT);
+            }
+            case STAB_TARGET -> {
+                if (!stabAvailable()) {
+                    play(ModSounds.MENU_BUZZER);
+                    focus = Focus.TABS;
+                    return;
+                }
+                PacketDistributor.sendToServer(new com.omori.omorimod.network.StabSelfPayload());
+                play(ModSounds.MENU_SELECT);
+                onClose();
             }
             case SKILL_SLOTS -> {
                 if (skillEntries().isEmpty()) {
@@ -462,6 +478,7 @@ public class OmoriMenuScreen extends Screen {
             case OPTIONS -> optionIndex;
             case SKILL_SLOTS -> skillSlot;
             case SKILL_LIST -> listIndex;
+            case STAB_TARGET -> 0;
         };
     }
 
@@ -475,6 +492,8 @@ public class OmoriMenuScreen extends Screen {
             case OPTIONS -> optionIndex = index;
             case SKILL_SLOTS -> skillSlot = index;
             case SKILL_LIST -> listIndex = index;
+            case STAB_TARGET -> {
+            }
         }
     }
 
@@ -538,6 +557,11 @@ public class OmoriMenuScreen extends Screen {
             case TAG -> {
                 drawCharacter(graphics);
                 drawMari(graphics);
+                if (focus == Focus.STAB_TARGET) {
+                    // Its only target: OMORI.
+                    hand(graphics, 27 - HAND_W - 2, 237 - PORTRAIT_SIZE / 2F, true);
+                    hits.add(new Hit(10, 237 - PORTRAIT_SIZE, 165, 345, Focus.STAB_TARGET, 0));
+                }
             }
             case EQUIP -> drawEquip(graphics);
             case POCKET -> drawPocket(graphics);
@@ -551,7 +575,8 @@ public class OmoriMenuScreen extends Screen {
     private void drawTabs(GuiGraphics graphics) {
         box(graphics, 10, 11, 620, 54);
         for (Tab each : Tab.values()) {
-            Component label = text(Component.translatable(KEY + "tab." + each.name().toLowerCase()));
+            String name = each == Tab.TAG && stabAvailable() ? "stab" : each.name().toLowerCase();
+            Component label = text(Component.translatable(KEY + "tab." + name));
             int center = TAB_CENTER_X[each.ordinal()];
             int textW = width(label);
             drawText(graphics, label, center - textW / 2F, 31, enabled(each) ? WHITE : GREY);
@@ -598,9 +623,19 @@ public class OmoriMenuScreen extends Screen {
         drawRight(graphics, text(Component.literal(String.valueOf(ClamsUtil.get(player)))), 620 - CLAM_ICON_SIZE - 4, 85, WHITE);
     }
 
-    /** TAG has a party once "Mari?" follows (it shows the party; nothing to choose in it yet). */
+    /**
+     * TAG has a party once "Mari?" follows (it shows the party; nothing to choose in it yet). Once OMORI has been out of
+     * combat a while (not in WHITE SPACE), STAB is there instead: OMORI can stab itself, as in OMORI.
+     */
     private boolean enabled(Tab each) {
-        return each.enabled || each == Tab.TAG && mari() != null;
+        return each.enabled || each == Tab.TAG && (mari() != null || stabAvailable());
+    }
+
+    /** STAB in place of TAG: OMORI out of combat for OmoriDefeat.STAB_CALM_TICKS, not in WHITE SPACE, not being taken. */
+    public static boolean stabAvailable() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && mc.level != null && !WhiteSpaceClient.inWhiteSpace() && !DefeatClient.taken()
+                && CombatClock.ticksOutOfCombat() >= com.omori.omorimod.battle.OmoriDefeat.STAB_CALM_TICKS;
     }
 
     private static final ResourceLocation MARI_PORTRAIT = OmoriSprites.rl("textures/mari/portrait.png");

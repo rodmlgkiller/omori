@@ -44,5 +44,6 @@ public final class ClassUtil {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, SyncClassPayload.of(player));
         // (An OMORI's name in the player list: OmoriNames.)
         player.refreshTabListName();
+        OmoriRoster.broadcast(player.server);
     }
 }

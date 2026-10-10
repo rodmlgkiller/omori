@@ -10,7 +10,7 @@ public final class OmoriNamesConfig {
 
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.ConfigValue<String> NAME;
-    private static final ModConfigSpec.BooleanValue NAME_TAG, TAB_LIST;
+    private static final ModConfigSpec.BooleanValue NAME_TAG, TAB_LIST, TAB_LIST_FACE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -20,6 +20,8 @@ public final class OmoriNamesConfig {
                 .define("nameTag", true);
         TAB_LIST = builder.comment("Whether the player list shows an OMORI player's own name struck through in gray, that name after it.")
                 .define("tabList", true);
+        TAB_LIST_FACE = builder.comment("Whether the player list shows an OMORI player's face as it looks (OMORI's skin, or its avatar), not its own skin's.")
+                .define("tabListFace", true);
         builder.pop();
         SPEC = builder.build();
     }
@@ -43,9 +45,18 @@ public final class OmoriNamesConfig {
         return get(TAB_LIST);
     }
 
+    public static boolean tabListFace() {
+        return get(TAB_LIST_FACE);
+    }
+
     /** For tests. */
     public static void setForTests(boolean nameTag, boolean tabList) {
+        setForTests(nameTag, tabList, tabList);
+    }
+
+    public static void setForTests(boolean nameTag, boolean tabList, boolean tabListFace) {
         NAME_TAG.set(nameTag);
         TAB_LIST.set(tabList);
+        TAB_LIST_FACE.set(tabListFace);
     }
 }

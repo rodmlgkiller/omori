@@ -20,6 +20,32 @@ public abstract class ItemInHandLayerMixin {
         return KnifeDisplay.shown(entity, InteractionHand.MAIN_HAND, original.call(entity));
     }
 
+    /**
+     * OMORI's STAB (client/DefeatClient.knifeTurn): the knife turned round in its hand, about where it holds it, the
+     * blade towards itself.
+     */
+    @WrapOperation(method = "renderArmWithItem",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
+    private void omori$knifeTurned(net.minecraft.client.renderer.ItemInHandRenderer renderer, LivingEntity entity, ItemStack stack,
+                                   net.minecraft.world.item.ItemDisplayContext context, boolean left, com.mojang.blaze3d.vertex.PoseStack pose,
+                                   net.minecraft.client.renderer.MultiBufferSource buffers, int light, Operation<Void> original) {
+        float turn = left ? 0 : com.omori.omorimod.client.DefeatClient.knifeTurn(entity,
+                net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+        if (turn <= 0) {
+            original.call(renderer, entity, stack, context, left, pose, buffers, light);
+            return;
+        }
+        pose.pushPose();
+        // About its hand (where ItemInHandLayer put it), round the arm's side axis.
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(KNIFE_TURN * turn));
+        original.call(renderer, entity, stack, context, left, pose, buffers, light);
+        pose.popPose();
+    }
+
+    /** How far the knife turns in its hand for the STAB. */
+    @org.spongepowered.asm.mixin.Unique
+    private static final float KNIFE_TURN = 150;
+
     @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getOffhandItem()Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack omori$offHand(LivingEntity entity, Operation<ItemStack> original) {
