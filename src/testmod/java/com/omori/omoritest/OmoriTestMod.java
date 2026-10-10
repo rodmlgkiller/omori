@@ -2938,11 +2938,11 @@ public final class OmoriTestMod {
             return player.getHealth() == 1 && com.omori.omorimod.battle.OmoriDefeat.active(player);
         });
         step(22, () -> screenshot("omoritest_defeat_1_door.png"));
-        step(18, () -> screenshot("omoritest_defeat_2_open.png"));
-        step(14, () -> screenshot("omoritest_defeat_3_hands.png"));
-        step(16, () -> screenshot("omoritest_defeat_4_dragged.png"));
-        step(14, () -> screenshot("omoritest_defeat_5_dragged.png"));
-        step(10, () -> screenshot("omoritest_defeat_6_in.png"));
+        step(10, () -> screenshot("omoritest_defeat_2_open.png"));
+        step(10, () -> screenshot("omoritest_defeat_3_hands.png"));
+        step(7, () -> screenshot("omoritest_defeat_4_dragged.png"));
+        step(7, () -> screenshot("omoritest_defeat_5_dragged.png"));
+        step(8, () -> screenshot("omoritest_defeat_6_in.png"));
         step(25, () -> { });
         serverCheck(1, "WHITE SPACE: the room's middle, HEART and JUICE full, NEUTRAL", player -> {
             var juice = com.omori.omorimod.juice.JuiceUtil.get(player);
@@ -2987,29 +2987,6 @@ public final class OmoriTestMod {
                     && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 12;
         });
         step(5, () -> screenshot("omoritest_defeat_9_back.png"));
-        // Skipped: straight to WHITE SPACE.
-        serverCheck(1, "(defeated again)", player -> {
-            com.omori.omorimod.battle.PlotArmor.restore(player);
-            player.invulnerableTime = 0;
-            player.hurt(player.damageSources().generic(), 200);
-            player.invulnerableTime = 0;
-            com.omori.omorimod.battle.DefeatConfig.setForTests(600, "0", "0", 8);
-            return true;
-        });
-        step(70, () -> withServerPlayer(player -> {
-            player.invulnerableTime = 0;
-            player.hurt(player.damageSources().generic(), 200);
-        }));
-        step(30, () -> {
-            check("(its screen)", mc.screen instanceof com.omori.omorimod.client.DefeatScreen);
-            if (mc.screen instanceof com.omori.omorimod.client.DefeatScreen screen) screen.skip();
-        });
-        step(10, () -> { });
-        serverCheck(1, "skipped: in WHITE SPACE at once", player -> WhiteSpace.isIn(player.level())
-                && !com.omori.omorimod.battle.OmoriDefeat.active(player));
-        step(5, () -> {
-            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
-        });
         // The first arrival's camera coming down: the bulb's string seen from afar, no bounce at the end.
         serverCheck(20, "(first arrival again)", player -> {
             var p = player.getData(com.omori.omorimod.ModAttachments.WHITE_SPACE_PROGRESS);
@@ -3080,10 +3057,8 @@ public final class OmoriTestMod {
         step(5, () -> check("...its defeat's screen, no death screen", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
         serverCheck(1, "...\"Mari?\" fades away meanwhile", player -> maris(player).size() == 1 && maris(player).get(0).vanished());
         step(1, () -> screenshot("omoritest_kill_0.png"));
-        step(1, () -> {
-            if (mc.screen instanceof com.omori.omorimod.client.DefeatScreen screen) screen.skip();
-        });
-        serverCheck(10, "...in WHITE SPACE", player -> WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+        // (No skipping it: only WHITE SPACE's welcome can be skipped.)
+        serverCheck(100, "...in WHITE SPACE", player -> WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player));
         serverCheck(5, "...without \"Mari?\": she waits at her picnic", player -> {
             var forest = player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL);
             boolean waits = forest != null && !forest.getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(),
@@ -3116,6 +3091,8 @@ public final class OmoriTestMod {
                 }));
         commands(3, "execute in minecraft:overworld run tp @s 1000.5 -66 1000.5 -90 40");
         step(3, () -> mc.player.setDeltaMovement(0.3, 0, 0));
+        // Its height each tick while it falls to its door (never slowed down: it drops more each tick).
+        List<Double> fallHeights = new ArrayList<>();
         long[] fell = {-1, -1};
         Vec3[] fellFrom = {Vec3.ZERO};
         int[] shot = {0};
@@ -3131,7 +3108,7 @@ public final class OmoriTestMod {
                     fell[0] = start;
                     fellFrom[0] = player.position();
                     var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class,
-                            player.getBoundingBox().inflate(8, 16, 8), com.omori.omorimod.battle.WhiteDoorEntity::lying);
+                            player.getBoundingBox().inflate(8, 64, 8), com.omori.omorimod.battle.WhiteDoorEntity::lying);
                     var dropped = player.serverLevel().getEntitiesOfClass(ItemEntity.class,
                             new net.minecraft.world.phys.AABB(1000.5, -60, 1000.5, 1000.5, -60, 1000.5).inflate(3));
                     int count = dropped.stream().mapToInt(item -> item.getItem().getCount()).sum();
@@ -3145,6 +3122,10 @@ public final class OmoriTestMod {
                     if (!things) failures++;
                     LOGGER.info("[OMORITEST] {} ...half its things dropped where it last stood", things ? "PASS" : "FAIL");
                 });
+                var falling = mc.player == null ? null : com.omori.omorimod.client.DefeatClient.of(mc.player);
+                if (falling != null && falling.fall() && mc.player.getY() > falling.door().y) {
+                    fallHeights.add(mc.player.getY());
+                }
                 if (fell[1] >= 1 && fell[1] < 3) {
                     var s = mc.player == null ? null : com.omori.omorimod.client.DefeatClient.of(mc.player);
                     check("...falling, as its client sees it; its defeat's screen", s != null && s.fall()
@@ -3167,6 +3148,13 @@ public final class OmoriTestMod {
             }
             LOGGER.info("[OMORITEST] fall camera: {} frames, {} steps, {} stuck", fallCamera.size(), moves.size(), still);
             check("the camera follows the fall smoothly", moves.size() >= 10 && still <= moves.size() / 10);
+            boolean faster = fallHeights.size() >= 6;
+            for (int i = 0; i + 2 < fallHeights.size(); i++) {
+                double drop = fallHeights.get(i) - fallHeights.get(i + 1), next = fallHeights.get(i + 1) - fallHeights.get(i + 2);
+                faster &= next >= drop - 0.02;
+            }
+            LOGGER.info("[OMORITEST] fall heights {}", fallHeights);
+            check("...never slowed down on its way to its door: faster and faster", faster);
         });
         serverCheck(1, "...fallen into its door: WHITE SPACE, HEART full", player -> {
             LOGGER.info("[OMORITEST] after the fall {} at {} health {}", player.level().dimension().location(), player.position(),

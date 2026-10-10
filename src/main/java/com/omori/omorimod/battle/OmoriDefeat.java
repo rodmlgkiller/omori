@@ -63,17 +63,17 @@ import java.util.UUID;
 public final class OmoriDefeat {
 
     /** Its timeline, in ticks from the blow. */
-    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 62, DRAG_END = 96, END = 104;
+    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 72, END = 80;
     /** No room for the door: it just goes dark. */
     public static final int END_WITHOUT_DOOR = 70;
     /**
-     * Falling into the void: the door shows up lying under it at once (this far below), opens, OMORI falls into it (in by
-     * FALL_IN), all dark by FALL_END.
+     * Falling into the void: the door shows up lying under it at once and opens (FALL_OPENS); OMORI just goes on falling
+     * as it was (never slowed down) and is in it after at most FALL_MOST ticks (where it will be by then, or above the
+     * void that would take the door itself); all dark FALL_AFTER ticks later.
      */
-    public static final int FALL_OPENS = 6, FALL_IN = 30, FALL_END = 40;
-    public static final double FALL_DOOR_DEPTH = 10;
-    /** How far on (the way it was going) the lying door can be, at most. */
-    private static final double FALL_DOOR_AHEAD = 4;
+    public static final int FALL_OPENS = 2, FALL_MOST = 30, FALL_AFTER = 10;
+    /** The lying door never lower than this under the world's bottom (the void takes what goes 64 under it). */
+    private static final double FALL_DOOR_LOWEST = 58;
     /** This far under the world's bottom, an OMORI is falling into the void. */
     private static final double VOID_BELOW = 6;
     private static final double MIN_DOOR_DISTANCE = 5;
@@ -84,10 +84,10 @@ public final class OmoriDefeat {
     private static final String PENDING_TAG = OmoriMod.MOD_ID + ":defeat_pending";
 
     private record Sequence(ResourceKey<Level> level, long start, Vec3 origin, float yaw, @Nullable UUID door, Vec3 doorPos, float doorYaw,
-                            boolean fall) {
+                            boolean fall, int fallIn) {
 
         int end() {
-            return fall ? FALL_END : door != null ? END : END_WITHOUT_DOOR;
+            return fall ? fallIn + FALL_AFTER : door != null ? END : END_WITHOUT_DOOR;
         }
     }
 
@@ -161,10 +161,10 @@ public final class OmoriDefeat {
             }
         }
         player.connection.teleport(origin.x, origin.y, origin.z, yaw, 15);
-        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot == null ? origin : spot, doorYaw, false);
+        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot == null ? origin : spot, doorYaw, false, 0);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new DefeatPayload(player.getId(), true, now, origin, spot != null, sequence.doorPos, doorYaw, false));
+                new DefeatPayload(player.getId(), true, now, origin, spot != null, sequence.doorPos, doorYaw, false, 0));
     }
 
     /**
@@ -176,15 +176,20 @@ public final class OmoriDefeat {
         Ground ground = lastGround(player, level);
         dropLosses(player, ground.at);
         Vec3 origin = player.position();
-        Vec3 motion = LAST_MOTION.getOrDefault(player.getUUID(), Vec3.ZERO).multiply(1, 0, 1);
-        float yaw = motion.lengthSqr() > 1e-4 ? yawTowards(Vec3.ZERO, motion) : player.getYRot();
-        // On the way it was going (as far as it would get falling that long), never so deep the void would take the
-        // door itself.
-        Vec3 ahead = motion.scale(FALL_IN);
-        if (ahead.length() > FALL_DOOR_AHEAD) {
-            ahead = ahead.normalize().scale(FALL_DOOR_AHEAD);
+        Vec3 moved = LAST_MOTION.getOrDefault(player.getUUID(), Vec3.ZERO);
+        Vec3 heading = moved.multiply(1, 0, 1);
+        float yaw = heading.lengthSqr() > 1e-4 ? yawTowards(Vec3.ZERO, heading) : player.getYRot();
+        // Where it will be, falling on as it is (as its client moves it: the air slows it, gravity pulls it), when it gets
+        // low enough or after FALL_MOST ticks: the door there.
+        double lowest = level.getMinBuildHeight() - FALL_DOOR_LOWEST, gravity = player.getGravity();
+        Vec3 velocity = new Vec3(moved.x * 0.91, (moved.y - gravity) * 0.98, moved.z * 0.91);
+        Vec3 spot = origin;
+        int fallIn = 0;
+        while (fallIn < FALL_MOST && (fallIn == 0 || spot.y > lowest)) {
+            spot = spot.add(velocity);
+            velocity = new Vec3(velocity.x * 0.91, (velocity.y - gravity) * 0.98, velocity.z * 0.91);
+            fallIn++;
         }
-        Vec3 spot = new Vec3(origin.x + ahead.x, Math.max(origin.y - FALL_DOOR_DEPTH, level.getMinBuildHeight() - 56), origin.z + ahead.z);
         WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);
         UUID doorId = null;
         if (door != null) {
@@ -195,12 +200,11 @@ public final class OmoriDefeat {
             level.addFreshEntity(door);
             doorId = door.getUUID();
         }
-        player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0;
-        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot, yaw, true);
+        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot, yaw, true, fallIn);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new DefeatPayload(player.getId(), true, now, origin, door != null, spot, yaw, true));
+                new DefeatPayload(player.getId(), true, now, origin, door != null, spot, yaw, true, fallIn));
     }
 
     /** Where it last stood in this dimension (or, never there yet, the dimension's spawn). */
@@ -324,7 +328,10 @@ public final class OmoriDefeat {
                 continue;
             }
             long t = player.level().getGameTime() - s.start;
-            player.setDeltaMovement(Vec3.ZERO);
+            if (!s.fall) {
+                // (Falling, its client moves it on as it was.)
+                player.setDeltaMovement(Vec3.ZERO);
+            }
             player.fallDistance = 0;
             if (!s.fall && t < GRAB && player.position().distanceToSqr(s.origin) > 0.09) {
                 // Kept on its knees where it fell (its client drags it along later, see client/DefeatClient).
@@ -371,14 +378,6 @@ public final class OmoriDefeat {
         if (JuiceUtil.isOmori(player) && belowWorld(player) && !player.getAbilities().flying
                 && !com.omori.omorimod.headspace.Headspace.isIn(player.level())) {
             start(player);
-        }
-    }
-
-    /** Skipped (its skip button): straight to WHITE SPACE. */
-    public static void skip(ServerPlayer player) {
-        Sequence s = ACTIVE.remove(player.getUUID());
-        if (s != null) {
-            finish(player, s);
         }
     }
 
