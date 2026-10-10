@@ -28,7 +28,7 @@ public final class MariFaces {
         // Her lines (TALK): slipping more and more.
         line("mari.line.0", "hollow_laugh");
         line("mari.line.1", "real_smile");
-        line("mari.line.2", "faceless");
+        line("mari.line.2", "hollow");
         line("mari.line.3", "hollow_worried");
         line("mari.line.4", "hollow_flat");
         line("mari.line.5", "hollow_smile");
@@ -48,7 +48,7 @@ public final class MariFaces {
         // OMORI hits her.
         line("mari.angry.0", "stern");
         line("mari.angry.1", "stern");
-        line("mari.angry.2", "hollow_o");
+        line("mari.angry.2", "worried");
         line("mari.angry.3", "hollow");
         // Comings and goings.
         line("mari.waits", "hollow_content");

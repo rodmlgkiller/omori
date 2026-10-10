@@ -60,6 +60,8 @@ neoForge {
             loadedMods = [mods."${mod_id}", mods.omoritest]
             // ./gradlew runTestClient -Psections=skills,menu runs only those parts of the scenario (default: all).
             systemProperty 'omoritest.sections', (project.findProperty('sections') ?: '').toString()
+            // ./gradlew runTestClient -Pbackground=false keeps its window in front (default: behind, see BackgroundWindow).
+            systemProperty 'omoritest.background', (project.findProperty('background') ?: 'true').toString()
         }
     }
 

@@ -2808,7 +2808,7 @@ public final class OmoriTestMod {
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         commands(20, forestTp(92, 30, 30, 1, 180, 10));
         step(40, () -> { });
-        for (String key : new String[]{"mari.line.2", "mari.angry.2", "mari.welcome.0", "mari.blurry", "mari.line.1", "mailbox.scold.0"}) {
+        for (String key : new String[]{"mari.line.2", "mari.angry.2"}) {
             step(1, () -> com.omori.omorimod.client.OmoriMessageBox.show(Component.literal("MARI?"),
                     Component.translatable("headspace.omori." + key)));
             step(45, () -> screenshot("omoritest_face_" + key.replace('.', '_') + ".png"));
