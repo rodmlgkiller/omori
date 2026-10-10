@@ -259,10 +259,11 @@ public class WhiteSpaceSceneScreen extends Screen {
                 case "picnic" -> now(send(WhiteSpaceActionPayload.Action.MARI_PICNIC));
                 case "follow_me" -> now(send(WhiteSpaceActionPayload.Action.MARI_FOLLOW), message(mariLine("follows")));
                 case "wait" -> now(send(WhiteSpaceActionPayload.Action.MARI_STAY), message(mariLine("stays")));
-                case "talk" -> now(message(mariLine("line." + new java.util.Random().nextInt(MARI_LINES))));
-                case "advice" -> now(message(mariLine(advice())));
-                default -> {
-                }
+                // (Over: she looks back at what she was doing.)
+                case "talk" -> now(message(mariLine("line." + new java.util.Random().nextInt(MARI_LINES))),
+                        send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
+                case "advice" -> now(message(mariLine(advice())), send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
+                default -> now(send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
             }
         }));
     }
@@ -591,7 +592,7 @@ public class WhiteSpaceSceneScreen extends Screen {
     @Override
     public void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !WhiteSpaceClient.inOmoriPlace() || !mc.player.isAlive()) {
+        if (mc.player == null || !scene.anywhere() && !WhiteSpaceClient.inOmoriPlace() || !mc.player.isAlive()) {
             onClose();
             return;
         }

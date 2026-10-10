@@ -20,6 +20,14 @@ public enum Scene {
     /** A picnic: "Would you like to eat some?" YES: the screen white, eating, everyone well again. */
     PICNIC;
 
+    /** Whether it plays in any dimension ("Mari?" goes along with OMORI, her picnic with her); else only OMORI's places. */
+    public boolean anywhere() {
+        return switch (this) {
+            case MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST, MARI_SORRY, MARI_TALK_PICNIC, MARI_BUSY, PICNIC -> true;
+            default -> false;
+        };
+    }
+
     /** The scene a thing plays when used, if any. */
     @Nullable
     public static Scene of(WhiteSpaceObject object) {

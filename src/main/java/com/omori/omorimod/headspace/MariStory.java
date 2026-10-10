@@ -160,7 +160,9 @@ public final class MariStory {
             }
             case MARI_TALK_END -> {
                 UUID id = TALKING.remove(player.getUUID());
-                WhiteSpaceStory.endScene(player, Scene.MARI_BUSY);
+                for (Scene talk : new Scene[]{Scene.MARI_BUSY, Scene.MARI_TALK, Scene.MARI_TALK_FOLLOWING, Scene.MARI_TALK_PICNIC, Scene.MARI_SORRY}) {
+                    WhiteSpaceStory.endScene(player, talk);
+                }
                 if (id != null && player.serverLevel().getEntity(id) instanceof MariEntity mari) {
                     MariPicnic.talkOver(mari);
                 }
@@ -207,6 +209,7 @@ public final class MariStory {
         } else if (MariPicnic.busy(mari, player)) {
             scene = Scene.MARI_BUSY;
         } else if (MariPicnic.stage(mari) == MariPicnic.Stage.COMPLETE) {
+            MariPicnic.listen(mari, player);
             scene = Scene.MARI_TALK_PICNIC;
         } else if (player.getUUID().equals(mari.owner())) {
             scene = Scene.MARI_TALK_FOLLOWING;

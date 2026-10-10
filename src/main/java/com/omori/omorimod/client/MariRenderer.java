@@ -68,6 +68,7 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
             upright(buffers.getBuffer(RenderType.entityTranslucent(SOMETHING)), pose, -half, 0, half, high, 0, 0, 0, 1, 1, LightTexture.FULL_BRIGHT);
             pose.popPose();
+            afterOwnDrawing(entity, partialTick, pose, buffers, light);
             return;
         }
         if (!entity.isToast()) {
@@ -95,6 +96,16 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             renderNameTag(entity, entity.getDisplayName(), pose, buffers, light, partialTick);
             pose.popPose();
         }
+        afterOwnDrawing(entity, partialTick, pose, buffers, light);
+    }
+
+    /**
+     * Drawn her own way (TOAST, SOMETHING), not by the model's renderer: still what is drawn on a living entity after
+     * it (the red hand picking her for a skill or a reviving snack, skill animations), as the model's renderer would.
+     */
+    private void afterOwnDrawing(MariEntity entity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                new net.neoforged.neoforge.client.event.RenderLivingEvent.Post<>(entity, this, partialTick, pose, buffers, light));
     }
 
     /** The toast's drawing front and back, and its pixels' edges between (a slice two pixels thick). */

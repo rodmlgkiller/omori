@@ -8,6 +8,7 @@ import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.headspace.PicnicEntity;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -72,17 +73,17 @@ public class PicnicRenderer extends EntityRenderer<PicnicEntity> {
             VertexConsumer c = buffers.getBuffer(RenderType.entityCutoutNoCull(BLANKET));
             // (Its 128 px along the 7 blocks: the picture turned a quarter, its long side down the place.)
             float hw = 2.5F, hl = 3.33F;
-            vertex(c, pose, m, -hw, -hl, 0, 1, light);
-            vertex(c, pose, m, hw, -hl, 0, 0, light);
-            vertex(c, pose, m, hw, hl, 1, 0, light);
-            vertex(c, pose, m, -hw, hl, 1, 1, light);
+            flatVertex(c, pose, m, -hw, -hl, 0, 1);
+            flatVertex(c, pose, m, hw, -hl, 0, 0);
+            flatVertex(c, pose, m, hw, hl, 1, 0);
+            flatVertex(c, pose, m, -hw, hl, 1, 1);
             pose.popPose();
-            standing(buffers, pose, FOOD, Vec3.ZERO, at, camera, 1.1F, 0, 1, light);
+            standing(buffers, pose, FOOD, Vec3.ZERO, at, camera, 1.1F, 0, 1, LightTexture.FULL_BRIGHT);
             // The sparkles over the food (3 drawings, stepping 0 1 2 1).
             int frame = new int[]{0, 1, 2, 1}[(int) (Util.getMillis() / 180 % 4)];
             standing(buffers, pose, SPARKLE, new Vec3(0, 0.55, 0), at, camera, 1.6F, frame / 3F, (frame + 1) / 3F, 0xF000F0);
         }
-        standing(buffers, pose, BASKET, basket, at, camera, 1.4F, 0, 1, light);
+        standing(buffers, pose, BASKET, basket, at, camera, 1.4F, 0, 1, LightTexture.FULL_BRIGHT);
         super.render(picnic, yaw, partialTick, pose, buffers, light);
     }
 
@@ -100,6 +101,15 @@ public class PicnicRenderer extends EntityRenderer<PicnicEntity> {
         vertex(c, pose, m, h, 0, u1, 1, light);
         vertex(c, pose, m, h, size, u1, 0, light);
         pose.popPose();
+    }
+
+    /**
+     * The blanket, lit as the Vast Forest's own pictures are (full light, facing up: its colours as drawn). Its picture
+     * is turned a quarter onto the ground, so up is its -z.
+     */
+    private static void flatVertex(VertexConsumer c, PoseStack pose, Matrix4f m, float x, float y, float u, float v) {
+        c.addVertex(m, x, y, 0).setColor(0xFFFFFFFF).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 0, -1);
     }
 
     private static void vertex(VertexConsumer c, PoseStack pose, Matrix4f m, float x, float y, float u, float v, int light) {

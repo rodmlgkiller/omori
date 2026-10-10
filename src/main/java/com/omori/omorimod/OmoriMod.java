@@ -33,5 +33,6 @@ public class OmoriMod {
         ModEffects.EFFECTS.register(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, OmoriStatsConfig.SPEC);
+        container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.headspace.MariConfig.SPEC, "omori-mari-server.toml");
     }
 }

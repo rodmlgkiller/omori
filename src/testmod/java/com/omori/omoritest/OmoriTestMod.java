@@ -2671,6 +2671,128 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("mari_talk");
+        // Talking to "Mari?" by a real right click, in the overworld too; at her picnic she turns to OMORI; with
+        // mari.defendAgainst ALL a monster hurting OMORI makes her fight; TOAST, the red hand picks her for LIFE JAM.
+        commands(1, "class @s omori", "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "\"Mari?\" in the overworld", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        step(20, () -> faceMari(true));
+        step(2, () -> {
+            LOGGER.info("[OMORITEST] right click on her: {}", clickMari());
+        });
+        step(15, () -> check("overworld: right click opens her talk", sceneLineIs("headspace.omori.mari.ask")));
+        step(5, () -> screenshot("omoritest_talk_overworld.png"));
+        step(1, () -> { if (scene() != null) scene().choose(scene().choices().size() - 1); });
+        step(10, () -> check("(NOTHING: closed)", scene() == null));
+        commands(1, "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 30, 30, 1, 180, 10));
+        step(60, () -> { });
+        serverCheck(1, "(her picnic asked for)", player -> {
+            var mari = maris(player).get(0);
+            mari.teleportTo(player.getX() + 1, player.getY(), player.getZ() + 1);
+            com.omori.omorimod.headspace.MariPicnic.start(player, mari);
+            return com.omori.omorimod.headspace.MariPicnic.stage(mari) == com.omori.omorimod.headspace.MariPicnic.Stage.GOING;
+        });
+        for (int i = 0; i < 40; i++) {
+            step(10, () -> faceMari(false));
+        }
+        serverCheck(1, "(made)", player -> com.omori.omorimod.headspace.MariPicnic.stage(maris(player).get(0))
+                == com.omori.omorimod.headspace.MariPicnic.Stage.COMPLETE);
+        serverCheck(1, "(OMORI to her side)", player -> {
+            var mari = maris(player).get(0);
+            var p = picnics(player).get(0);
+            // Across from where she faces (the basket): she has to turn round.
+            double x = mari.getX() + (p.alongX() ? 0 : 2.2), z = mari.getZ() + (p.alongX() ? 2.2 : 0);
+            player.connection.teleport(x, p.getY(), z, 0, 0);
+            return true;
+        });
+        step(5, () -> faceMari(true));
+        step(2, () -> LOGGER.info("[OMORITEST] right click at the picnic: {}", clickMari()));
+        step(30, () -> check("at her picnic: her talk", sceneLineIs("headspace.omori.mari.ask")));
+        serverCheck(1, "...she looks OMORI in the eyes", player -> {
+            var mari = maris(player).get(0);
+            double want = Math.toDegrees(Math.atan2(-(player.getX() - mari.getX()), player.getZ() - mari.getZ()));
+            float off = Math.abs(net.minecraft.util.Mth.wrapDegrees((float) want - mari.getYHeadRot()));
+            LOGGER.info("[OMORITEST] head {} body {} want {} pitch {}", mari.getYHeadRot(), mari.yBodyRot, want, mari.getXRot());
+            return off < 20 && mari.isPassenger();
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(5, () -> screenshot("omoritest_talk_picnic_eyes_back.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(2, () -> screenshot("omoritest_talk_picnic_eyes.png"));
+        step(1, () -> { if (scene() != null) scene().choose(scene().choices().size() - 1); });
+        step(40, () -> screenshot("omoritest_talk_picnic_after.png"));
+        serverCheck(1, "talk over: back to her basket", player -> {
+            var mari = maris(player).get(0);
+            double want = Math.toDegrees(Math.atan2(-(player.getX() - mari.getX()), player.getZ() - mari.getZ()));
+            return Math.abs(net.minecraft.util.Mth.wrapDegrees((float) want - mari.getYHeadRot())) > 45;
+        });
+        net.minecraft.world.entity.monster.Husk[] brute = {null};
+        serverCheck(1, "defendAgainst PLAYERS: a monster hurting OMORI, she stays put", player -> {
+            com.omori.omorimod.headspace.MariConfig.DEFEND_AGAINST.set(com.omori.omorimod.headspace.MariConfig.DefendAgainst.PLAYERS);
+            brute[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            brute[0].moveTo(player.getX() + 2, player.getY(), player.getZ(), 0, 0);
+            brute[0].setNoAi(true);
+            brute[0].addTag("picnic_husk");
+            player.serverLevel().addFreshEntity(brute[0]);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().mobAttack(brute[0]), 1);
+            return !com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).fighting();
+        });
+        serverCheck(1, "defendAgainst ALL: she fights it", player -> {
+            com.omori.omorimod.headspace.MariConfig.DEFEND_AGAINST.set(com.omori.omorimod.headspace.MariConfig.DefendAgainst.ALL);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().mobAttack(brute[0]), 1);
+            return com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).fighting();
+        });
+        step(100, () -> { });
+        serverCheck(1, "...throws at it", player -> {
+            var s = com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0));
+            LOGGER.info("[OMORITEST] at the monster: thrown {} its health {}", s.thrown(), brute[0].getHealth());
+            return s.thrown() >= 1;
+        });
+        serverCheck(1, "(it gone; PLAYERS again)", player -> {
+            brute[0].discard();
+            com.omori.omorimod.headspace.MariConfig.DEFEND_AGAINST.set(com.omori.omorimod.headspace.MariConfig.DefendAgainst.PLAYERS);
+            return true;
+        });
+        step(10, () -> { });
+        serverCheck(1, "...the fight over", player -> !com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).fighting());
+        serverCheck(1, "(a look at the picnic)", player -> {
+            var p = picnics(player).get(0);
+            player.connection.teleport(p.getX() + (p.alongX() ? 0 : 6), p.getY() + 3, p.getZ() + (p.alongX() ? 6 : 0), p.alongX() ? 180 : 90, 30);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_talk_picnic_blanket.png"));
+        serverCheck(1, "(TOAST, away from the picnic)", player -> {
+            var mari = maris(player).get(0);
+            com.omori.omorimod.headspace.MariPicnic.cancel(mari);
+            mari.hurt(player.damageSources().generic(), 1000);
+            // (Staying where she is, a few blocks in front of OMORI.)
+            mari.setOwner(null);
+            mari.getNavigation().stop();
+            player.connection.teleport(mari.getX() + 4, mari.getY(), mari.getZ(), 90, 0);
+            return mari.isToast();
+        });
+        step(10, () -> faceMari(true));
+        step(1, () -> SkillTargeting.useToy(Toy.LIFE_JAM, true));
+        step(5, () -> faceMari(true));
+        step(5, () -> check("LIFE JAM: TOAST \"Mari?\" picked", SkillTargeting.targets().stream()
+                .anyMatch(e -> e instanceof com.omori.omorimod.headspace.MariEntity)));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(3, () -> screenshot("omoritest_talk_toast_hand_front.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(3, () -> screenshot("omoritest_talk_toast_hand.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_ESCAPE));
+        step(2, () -> mc.setScreen(null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
         section("vast_forest");
         // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
@@ -3026,6 +3148,19 @@ public final class OmoriTestMod {
         return p.position().add(8, 0, 0);
     }
 
+    /** A right click on the nearest "Mari?", as the player's mouse does it (through the game's own interaction). */
+    private static String clickMari() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return "no player";
+        var found = mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, mc.player.getBoundingBox().inflate(8)).stream().findFirst();
+        if (found.isEmpty()) return "no Mari near";
+        // (The use key pressed once: the game picks what is under the crosshair.)
+        net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey());
+        String what = mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult e ? "entity " + e.getEntity()
+                : mc.hitResult == null ? "nothing" : mc.hitResult.getType().toString();
+        return "aiming at " + what + ", holding " + mc.player.getMainHandItem() + ", Mari at " + found.get().position();
+    }
+
     /** The player (client side) turned to "Mari?", or away from her. */
     private static void faceMari(boolean toward) {
         Minecraft mc = Minecraft.getInstance();
@@ -3033,7 +3168,7 @@ public final class OmoriTestMod {
         mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, mc.player.getBoundingBox().inflate(48)).stream().findFirst()
                 .ifPresent(mari -> {
                     double dx = mari.getX() - mc.player.getX(), dz = mari.getZ() - mc.player.getZ();
-                    double dy = mari.getEyeY() - 0.6 - mc.player.getEyeY();
+                    double dy = mari.getBoundingBox().getCenter().y - mc.player.getEyeY();
                     float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)) + (toward ? 0 : 180);
                     float pitch = toward ? (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))) : 0;
                     mc.player.setYRot(yaw);

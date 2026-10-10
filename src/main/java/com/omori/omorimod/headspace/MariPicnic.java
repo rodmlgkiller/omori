@@ -284,9 +284,14 @@ public final class MariPicnic {
                 if (s.fighting) {
                     fight(mari, level, picnic, now);
                 } else if (talking) {
-                    mari.getLookControl().setLookAt(omori, 30, 30);
+                    // Sitting, she turns to OMORI and looks it in the eyes.
+                    turnTo(mari, omori.getX(), omori.getZ());
+                    mari.getLookControl().setLookAt(omori.getX(), omori.getEyeY(), omori.getZ(), 40, 60);
                 } else {
                     Vec3 b = basket(s);
+                    if (mari.isPassenger()) {
+                        turnTo(mari, b.x, b.z);
+                    }
                     mari.getLookControl().setLookAt(b.x, b.y + 0.3, b.z, 20, 40);
                     if (!mari.isPassenger()) {
                         sit(mari, level);
@@ -307,6 +312,23 @@ public final class MariPicnic {
         s.talker = player.getUUID();
         s.talkUntil = player.level().getGameTime() + 400;
         return true;
+    }
+
+    /** Talked to at her picnic, made: she turns to OMORI until the talk is over. */
+    static void listen(MariEntity mari, ServerPlayer player) {
+        State s = mari.picnic;
+        if (s.stage == Stage.COMPLETE) {
+            s.talker = player.getUUID();
+            s.talkUntil = player.level().getGameTime() + 400;
+        }
+    }
+
+    /** Her body (sitting: all of her) a little more towards a place, 15 degrees a tick at most. */
+    private static void turnTo(MariEntity mari, double x, double z) {
+        float want = (float) Math.toDegrees(Math.atan2(-(x - mari.getX()), z - mari.getZ()));
+        float body = net.minecraft.util.Mth.approachDegrees(mari.yBodyRot, want, 15);
+        mari.setYBodyRot(body);
+        mari.setYRot(body);
     }
 
     static void talkOver(MariEntity mari) {
@@ -564,22 +586,35 @@ public final class MariPicnic {
         return !foes.isEmpty();
     }
 
-    /** A player hitting another: an OMORI and one who isn't? A fight (and "Mari?" may see it). */
+    /**
+     * A player hitting another: an OMORI and one who isn't? A fight (and "Mari?" may see it). With MariConfig ALL, any
+     * other creature hurting an OMORI is a bully to her too.
+     */
     @SubscribeEvent
     public static void onDamage(LivingIncomingDamageEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer victim) || !(event.getSource().getEntity() instanceof ServerPlayer attacker)
-                || victim == attacker) {
+        if (!(event.getEntity().level() instanceof ServerLevel level) || !(event.getSource().getEntity() instanceof LivingEntity attacker)) {
             return;
         }
-        boolean vo = JuiceUtil.isOmori(victim), ao = JuiceUtil.isOmori(attacker);
-        if (vo == ao) {
+        LivingEntity victim = event.getEntity();
+        if (victim == attacker || victim instanceof MariEntity || attacker instanceof MariEntity) {
             return;
         }
-        ServerPlayer omori = vo ? victim : attacker, bully = vo ? attacker : victim;
-        long now = victim.level().getGameTime();
-        FIGHTS.computeIfAbsent(omori.getUUID(), k -> new HashMap<>()).put(bully.getUUID(), now);
-        MariEntity mari = MariStory.find(victim.server);
-        if (mari == null || mari.level() != victim.level() || mari.picnic.stage != Stage.COMPLETE) {
+        long now = level.getGameTime();
+        LivingEntity bully;
+        if (victim instanceof ServerPlayer v && attacker instanceof ServerPlayer a) {
+            boolean vo = JuiceUtil.isOmori(v), ao = JuiceUtil.isOmori(a);
+            if (vo == ao) {
+                return;
+            }
+            bully = vo ? a : v;
+            FIGHTS.computeIfAbsent((vo ? v : a).getUUID(), k -> new HashMap<>()).put(bully.getUUID(), now);
+        } else if (JuiceUtil.isOmori(victim) && !(attacker instanceof Player) && MariConfig.defendAgainst() == MariConfig.DefendAgainst.ALL) {
+            bully = attacker;
+        } else {
+            return;
+        }
+        MariEntity mari = MariStory.find(level.getServer());
+        if (mari == null || mari.level() != level || mari.picnic.stage != Stage.COMPLETE) {
             return;
         }
         boolean seen = mari.distanceTo(victim) <= 32 && mari.hasLineOfSight(victim) || mari.distanceTo(attacker) <= 32 && mari.hasLineOfSight(attacker);
@@ -614,7 +649,7 @@ public final class MariPicnic {
     private static void fight(MariEntity mari, ServerLevel level, PicnicEntity picnic, long now) {
         State s = mari.picnic;
         s.bullies.entrySet().removeIf(e -> {
-            Player p = level.getPlayerByUUID(e.getKey());
+            LivingEntity p = bully(level, e.getKey());
             return now - e.getValue() > 200 || p == null || !p.isAlive() || p.level() != level || p.distanceTo(mari) > 32;
         });
         if (s.bullies.isEmpty()) {
@@ -671,19 +706,29 @@ public final class MariPicnic {
         if (mari.getRandom().nextFloat() < 0.2F) {
             for (ServerPlayer p : level.players()) {
                 if (JuiceUtil.isOmori(p) && p.isAlive() && p.getHealth() <= p.getMaxHealth() / 2 && p.distanceTo(mari) <= 32
-                        && mari.hasLineOfSight(p) && inFight(p)) {
+                        && mari.hasLineOfSight(p)) {
                     return p;
                 }
             }
         }
-        Player nearest = null;
+        LivingEntity nearest = null;
         for (UUID id : s.bullies.keySet()) {
-            Player p = level.getPlayerByUUID(id);
+            LivingEntity p = bully(level, id);
             if (p != null && p.level() == level && mari.hasLineOfSight(p) && (nearest == null || mari.distanceTo(p) < mari.distanceTo(nearest))) {
                 nearest = p;
             }
         }
         return nearest;
+    }
+
+    /** A bully by its id: a player of the level, or (MariConfig ALL) any creature there. */
+    @Nullable
+    private static LivingEntity bully(ServerLevel level, UUID id) {
+        Player p = level.getPlayerByUUID(id);
+        if (p != null) {
+            return p;
+        }
+        return level.getEntity(id) instanceof LivingEntity l ? l : null;
     }
 
     private static void throwAt(MariEntity mari, ServerLevel level, LivingEntity target, MariThrown.Kind kind) {

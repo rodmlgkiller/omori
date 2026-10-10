@@ -251,7 +251,9 @@ public final class SkillTargeting {
         float width = HAND_W * HAND_SCALE, height = HAND_H * HAND_SCALE;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(0, entity.getBbHeight() + HAND_GAP + bob, 0);
+        // (Over a TOAST "Mari?": over the toast, not where her head would be.)
+        float top = entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast() ? 1.45F : entity.getBbHeight();
+        pose.translate(0, top + HAND_GAP + bob, 0);
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
                 .subtract(entity.getPosition(event.getPartialTick()));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
