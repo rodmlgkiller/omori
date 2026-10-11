@@ -4620,22 +4620,27 @@ public final class OmoriTestMod {
         step(1, () -> filmChecks("the ride"));
         List<String> rideSaid = new ArrayList<>();
         int[] rideShots = {0};
-        for (int i = 0; i < 130; i++) {
+        // (Till it is over, and OMORI back in the room: as long as it takes, at most 100 s.)
+        boolean[] roomAgain = {false};
+        for (int i = 0; i < 200; i++) {
             int n = i;
             step(10, () -> {
+                if (roomAgain[0] || com.omori.omorimod.blackspace.BlackSpace.isIn(mc.level)) {
+                    roomAgain[0] = true;
+                    return;
+                }
                 Component text = scene() == null ? null : scene().line();
                 if (text != null && text.getContents() instanceof TranslatableContents sayingNow) {
                     rideSaid.add(sayingNow.getKey().replace("blackspace.omori.basils_deathtrap.message_", ""));
                     com.omori.omorimod.client.BlackSpaceClient.hush();
-                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && n % 8 == 0 && rideShots[0] < 14) {
-                    // (Now and then looking along the river, the way the raft goes, and back.)
-                    mc.player.setYRot(rideShots[0] % 3 == 1 ? 135 : rideShots[0] % 3 == 2 ? 225 : 180);
-                    mc.player.setXRot(5);
+                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && n % 8 == 0 && rideShots[0] < 16) {
                     screenshot("omoritest_bs14_ride_" + String.format("%02d", rideShots[0]++) + ".png");
                 }
             });
         }
         step(1, () -> check("...BASIL said " + rideSaid, rideSaid.equals(List.of("90", "91", "92"))));
+        step(1, () -> check("...seen to its end (the raft at the river's end) before OMORI is taken back",
+                com.omori.omorimod.client.BlackSpaceScene.rideSeenToEnd()));
         serverCheck(1, "...back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
         freedAfterFilm("the ride");
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);

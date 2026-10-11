@@ -137,7 +137,7 @@ public final class BlackSpaceScene {
         @Nullable
         String camera;
         int cameraBack, ends, elapsed;
-        boolean blacked;
+        boolean blacked, reported;
 
         Played(int map, String key, JsonObject scene) {
             this.map = map;
@@ -216,7 +216,17 @@ public final class BlackSpaceScene {
                 || Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ()) != p.map) {
             return false;
         }
-        return p.ends > 0 ? p.elapsed < p.ends : !p.over;
+        return p.ends > 0 ? !rideDone(p) : !p.over;
+    }
+
+    /** For tests: whether the last ride was played to its end (before OMORI was taken back to the room). */
+    public static boolean rideSeenToEnd() {
+        return played != null && played.ends > 0 && played.reported;
+    }
+
+    /** A ride played to its end: the raft at the river's far end, all of it said. */
+    private static boolean rideDone(Played p) {
+        return p.elapsed >= p.ends && p.pc >= p.ops.size() && p.wait <= 0 && !p.saying;
     }
 
     public static boolean over(int map) {
@@ -377,6 +387,11 @@ public final class BlackSpaceScene {
             // (The ride at its end: OMORI's Fadeout Screen.)
             p.blacked = true;
             BlackSpaceClient.blackOut();
+        }
+        if (p.ends > 0 && !p.reported && rideDone(p)) {
+            // (Seen to its end, all of it said: back to the room now, the screen black.)
+            p.reported = true;
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.omori.omorimod.network.RideOverPayload());
         }
         if (p.pc >= p.ops.size() && p.wait <= 0 && !p.saying && p.waitingFor == null
                 && p.actors.values().stream().allMatch(a -> a.routeDone() || a.repeat)) {

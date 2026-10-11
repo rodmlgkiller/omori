@@ -187,6 +187,7 @@ public final class BlackSpace {
         LATER.remove(player.getUUID());
         KEY_IN.remove(player.getUUID());
         SPIDER.remove(player.getUUID());
+        RIDING.remove(player.getUUID());
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -430,6 +431,7 @@ public final class BlackSpace {
                 new Vec3(sequence.map(), -1, -1)));
         MEWO_YES.remove(player.getUUID());
         SPIDER.remove(player.getUUID());
+        RIDING.remove(player.getUUID());
         if (sequence.spider() != null) {
             SPIDER.put(player.getUUID(), new long[SPIDER_STATE]);
         }
@@ -778,22 +780,44 @@ public final class BlackSpace {
 
     /**
      * A way out ridden first (RAFT's raft down RAFT STUMP's river: BlackSpaceScene plays it), OMORI watching from the
-     * river's south bank as OMORI's screen shows it; then, the raft at the river's far end, back to the room.
+     * river's south bank as OMORI's screen shows it; then, the raft at the river's far end, back to the room: once its
+     * player has seen it all (RideOverPayload: it starts there only once the map is in and nothing is said, and waits
+     * on what is said in it), or, should that never come, well after it should have.
      */
     private static void ride(ServerPlayer player, BlackSpaceSequence sequence) {
         BlackSpaceSequence.Ride ride = sequence.ride();
         FOLLOWING.remove(player.getUUID());
+        RIDING.put(player.getUUID(), ride.map());
         Headspace.go(player, ride.map(), ride.watch()[0], ride.watch()[1], 8);
         PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.RIDE, new Vec3(sequence.map(), 0, 0)));
-        later(player, ride.ends() / 3 + RIDE_AFTER, () -> {
+        later(player, ride.ends() / 3 + RIDE_LATEST, () -> rideOver(player));
+    }
+
+    /** Who is on a ride, and on which map. */
+    private static final Map<UUID, Integer> RIDING = new HashMap<>();
+    /** A ride's end at the latest (ticks after the raft should be at the river's far end): its player never said. */
+    private static final int RIDE_LATEST = 60 * 20;
+    /** Its screen black so long (ticks) after the ride, before the room. */
+    private static final int RIDE_AFTER = 10;
+
+    /** The ride played to its end (RideOverPayload) or no longer waited for: back to the room, once. */
+    public static void rideOver(ServerPlayer player) {
+        Integer map = RIDING.remove(player.getUUID());
+        if (map == null || !player.isAlive() || !inSequences(player.level())
+                || Headspace.mapAt(player.getX(), player.getY(), player.getZ()) != map) {
+            return;
+        }
+        later(player, RIDE_AFTER, () -> {
             if (player.isAlive() && inSequences(player.level())) {
                 backToRoom(player, false);
             }
         });
     }
 
-    /** The ride over: so long after (ticks) the raft is at the river's far end, the screen gone black. */
-    private static final int RIDE_AFTER = 20;
+    /** For tests: whether the player is on a ride still. */
+    public static boolean riding(ServerPlayer player) {
+        return RIDING.containsKey(player.getUUID());
+    }
 
     /** For tests: the ride of that sequence, now (as the raft's yes does). */
     public static void rideNow(ServerPlayer player, int sequenceIndex) {
