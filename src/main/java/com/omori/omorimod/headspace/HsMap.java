@@ -100,6 +100,11 @@ public final class HsMap {
         public boolean decor() {
             return style == 14;
         }
+
+        /** A cloud (BLACK SPACE's sequences): up in the sky, lying flat over where it is drawn, out of reach. */
+        public boolean sky() {
+            return style == 15;
+        }
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;

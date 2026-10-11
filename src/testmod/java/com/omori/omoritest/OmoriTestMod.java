@@ -3588,6 +3588,103 @@ public final class OmoriTestMod {
         serverCheck(20, "...back where it was", player -> player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
                 && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
 
+        section("bs_sequence_2");
+        // SUBCONSCIOUS SPILL (map 445): its drawings standing (the houses, the trees, the cat), its clouds up in the sky;
+        // the LOQUACIOUS CAT asks what OMORI wants to know and answers with one of its lines; BASIL's shadow by the key.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 2");
+        serverCheck(40, "in SUBCONSCIOUS SPILL (map 445)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 445);
+        step(60, () -> mc.setScreen(null));
+        commands(1, "gamemode spectator");
+        serverCheck(1, "its houses", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            player.connection.teleport(at.blockX(22), at.y() + 8, at.blockZ(31), 180, 22);
+            return true;
+        });
+        step(30, () -> mc.gui.getChat().clearMessages(false));
+        step(10, () -> screenshot("omoritest_bs2_houses.png"));
+        serverCheck(1, "the LOQUACIOUS CAT (its drawing)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            player.connection.teleport(at.blockX(44), at.y() + 5, at.blockZ(29), 180, 8);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_bs2_cat.png"));
+        serverCheck(1, "...from their side", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            player.connection.teleport(at.blockX(46), at.y() + 5, at.blockZ(12), 110, 10);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_bs2_houses_side.png"));
+        serverCheck(1, "its clouds in the sky", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            player.connection.teleport(at.blockX(64), at.y() + 3, at.blockZ(30), 180, -35);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_bs2_clouds.png"));
+        serverCheck(1, "the cereal field and the trees", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            player.connection.teleport(at.blockX(18), at.y() + 6, at.blockZ(52), 180, 15);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_bs2_south.png"));
+        commands(1, "gamemode survival");
+        // The LOQUACIOUS CAT (its event at 40, 19, behind its drawing standing at row 20.6): aimed at from in front of
+        // it (row 21, where OMORI stands to talk to it), and asked.
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "in front of the LOQUACIOUS CAT", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            int ground = 2 * com.omori.omorimod.headspace.Headspace.map(445).level(40, 21);
+            player.connection.teleport(at.blockX(40) + 1, at.y() + 1 + ground, at.blockZ(21) + 1, 180, 25);
+            return true;
+        });
+        step(10, () -> {
+            var hit = mc.hitResult;
+            boolean talk = hit instanceof BlockHitResult b && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                    && mc.level.getBlockState(b.getBlockPos()).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+            LOGGER.info("[OMORITEST] aiming at {}", hit instanceof BlockHitResult b ? mc.level.getBlockState(b.getBlockPos()) : hit);
+            check("...aimed at, it can be talked to", talk);
+            if (talk) {
+                mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, (BlockHitResult) hit);
+            }
+        });
+        step(10, () -> check("...\"HI IM LOQUACIOUS CAT ASK ME ANYTHING\", 8 choices",
+                sceneLineIs("blackspace.omori.black_space_rev.message_90") && scene().choices().size() == 8));
+        step(1, () -> screenshot("omoritest_bs2_cat_ask.png"));
+        step(1, () -> scene().choose(6));
+        step(10, () -> {
+            Component line = scene() == null ? null : scene().line();
+            String key = line != null && line.getContents() instanceof TranslatableContents t ? t.getKey() : "";
+            LOGGER.info("[OMORITEST] the cat answers {}", key);
+            check("...answered with one of its lines", key.matches("blackspace\\.omori\\.black_space_rev\\.message_9[1-8]"));
+        });
+        step(1, () -> screenshot("omoritest_bs2_cat_reply.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "...NEVERMIND just ends it", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            int ground = 2 * com.omori.omorimod.headspace.Headspace.map(445).level(40, 19);
+            BlockPos pos = new BlockPos(at.blockX(40), at.y() + 1 + ground, at.blockZ(19));
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> scene().choose(7));
+        step(10, () -> check("...closed", mc.screen == null));
+        // BASIL's shadow (51, 61), by the BLACK KEY.
+        serverCheck(1, "BASIL's shadow used", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(445);
+            int ground = 2 * com.omori.omorimod.headspace.Headspace.map(445).level(51, 61);
+            player.connection.teleport(at.blockX(51) + 1, at.y() + 1 + ground, at.blockZ(59), 0, 20);
+            BlockPos pos = new BlockPos(at.blockX(51), at.y() + 1 + ground, at.blockZ(61));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+        });
+        step(10, () -> check("...\"Lost in this confusion lies the root of everything.\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_20")));
+        step(1, () -> screenshot("omoritest_bs2_basil.png"));
+        step(1, () -> mc.setScreen(null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

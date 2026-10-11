@@ -157,15 +157,63 @@ public class Bs {
             if (message(cmd) != null) indent = Math.min(indent, cmd.get("indent").getAsInt());
         }
         JsonArray lines = new JsonArray();
+        JsonObject ask = ask(page);
         for (JsonElement c : page.getAsJsonArray("list")) {
             JsonObject cmd = c.getAsJsonObject();
             String m = message(cmd);
-            if (m == null || cmd.get("indent").getAsInt() != indent) continue;
+            if (ask != null || m == null || cmd.get("indent").getAsInt() != indent) continue;
             JsonArray line = line(m);
             if (line != null) lines.add(line);
         }
         out.add("lines", lines);
-        return drawn || lines.size() > 0 ? out : null;
+        if (ask != null) out.add("ask", ask);
+        return drawn || lines.size() > 0 || ask != null ? out : null;
+    }
+
+    /**
+     * A question with choices (TDS' AddChoice ... ShowMessage ... ShowChoices): the question, its choices, which of them
+     * just end it (their label isn't the first choice's), and the lines that may answer (after the first label; one of
+     * them, as OMORI picks by a random variable). Null if the page asks nothing.
+     */
+    static JsonObject ask(JsonObject page) throws Exception {
+        JsonArray list = page.getAsJsonArray("list");
+        JsonArray choices = new JsonArray(), ends = new JsonArray(), replies = new JsonArray();
+        String answerLabel = null, question = null;
+        int choice = 0;
+        boolean afterLabel = false;
+        for (JsonElement c : list) {
+            JsonObject cmd = c.getAsJsonObject();
+            int code = cmd.get("code").getAsInt();
+            String p = cmd.getAsJsonArray("parameters").size() > 0 && cmd.getAsJsonArray("parameters").get(0).isJsonPrimitive()
+                    ? cmd.getAsJsonArray("parameters").get(0).getAsString() : "";
+            if (code == 356 && p.startsWith("AddChoice ")) {
+                String[] parts = p.split(" ");
+                String id = parts[1], label = parts.length > 2 ? parts[2] : "";
+                if (answerLabel == null) answerLabel = label;
+                if (!label.equals(answerLabel)) ends.add(choice);
+                int dot = id.indexOf('.');
+                String text = yamlText(id.substring(0, dot), id.substring(dot + 1));
+                if (text == null) return null;
+                String key = "blackspace.omori." + id.substring(0, dot) + "." + id.substring(dot + 1);
+                LANG.put(key, clean(text));
+                choices.add(key);
+                choice++;
+            } else if (message(cmd) != null && choices.size() > 0 && !afterLabel && question == null) {
+                question = message(cmd);
+            } else if (code == 118 && answerLabel != null) {
+                afterLabel = p.equals(answerLabel);
+            } else if (afterLabel && message(cmd) != null) {
+                JsonArray line = line(message(cmd));
+                if (line != null) replies.add(line);
+            }
+        }
+        if (choices.size() == 0 || question == null) return null;
+        JsonObject out = new JsonObject();
+        out.add("question", line(question));
+        out.add("choices", choices);
+        out.add("ends", ends);
+        out.add("replies", replies);
+        return out;
     }
 
     static boolean unconditional(JsonObject page) {

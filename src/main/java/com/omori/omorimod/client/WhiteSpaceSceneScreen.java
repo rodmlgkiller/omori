@@ -2,6 +2,7 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.network.DialoguePayload;
 import com.omori.omorimod.network.WhiteSpaceActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.Scene;
@@ -237,12 +238,30 @@ public class WhiteSpaceSceneScreen extends Screen {
         }));
     }
 
-    /** Lines said (DialoguePayload: BLACK SPACE's sequences), one after the other, each with its speaker's name. */
-    public WhiteSpaceSceneScreen(List<com.omori.omorimod.network.DialoguePayload.Line> lines) {
+    /**
+     * Lines said (DialoguePayload: BLACK SPACE's sequences), one after the other, each with its speaker's name; then maybe
+     * a question: a choice that doesn't just end it is answered by one of its replies, at random.
+     */
+    public WhiteSpaceSceneScreen(List<DialoguePayload.Line> lines, java.util.Optional<DialoguePayload.Ask> ask) {
         this(Scene.DIALOGUE, false);
         for (var line : lines) {
-            then(message(line.speaker().isEmpty() ? null : Component.translatable(line.speaker()), Component.translatable(line.text())));
+            then(message(speaker(line), Component.translatable(line.text())));
         }
+        ask.ifPresent(a -> {
+            List<Component> choices = a.choices().stream().<Component>map(Component::translatable).toList();
+            int cancel = a.ends().isEmpty() ? -1 : a.ends().get(a.ends().size() - 1);
+            then(message(speaker(a.question()), Component.translatable(a.question().text()), choices, cancel, choice -> {
+                if (!a.ends().contains(choice) && !a.replies().isEmpty()) {
+                    DialoguePayload.Line reply = a.replies().get(new java.util.Random().nextInt(a.replies().size()));
+                    now(message(speaker(reply), Component.translatable(reply.text())));
+                }
+            }));
+        });
+    }
+
+    @Nullable
+    private static Component speaker(DialoguePayload.Line line) {
+        return line.speaker().isEmpty() ? null : Component.translatable(line.speaker());
     }
 
     // ---------------------------------------------------------------- "Mari?" (the playground's picnic)
@@ -575,7 +594,11 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /** A line someone says (their name over the box). */
     private Step message(@Nullable Component speaker, Component text) {
-        Step step = message(text, List.of(), -1, null);
+        return message(speaker, text, List.of(), -1, null);
+    }
+
+    private Step message(@Nullable Component speaker, Component text, List<Component> choices, int cancel, @Nullable IntConsumer chosen) {
+        Step step = message(text, choices, cancel, chosen);
         return f -> {
             boolean done = step.update(f);
             if (message != null && message.text == text) {

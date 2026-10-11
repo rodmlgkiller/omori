@@ -30,10 +30,18 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * One of its events: its tile, how it is set off (OMORI's trigger: 0 used, 1 / 2 touched, 3 when coming in), whether
      * it stands in the way, what it looks like (or nothing), and what it says ([speaker lang key or "", text lang key]).
      */
-    public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines) {
+    public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
+                        @Nullable Ask ask) {
         public boolean talks() {
-            return !lines.isEmpty();
+            return !lines.isEmpty() || ask != null;
         }
+    }
+
+    /**
+     * A question asked (its [speaker, text]), its choices (lang keys), which of them just end it, and the lines that may
+     * answer the others (one of them, at random, as OMORI does).
+     */
+    public record Ask(String[] question, List<String> choices, List<Integer> ends, List<String[]> replies) {
     }
 
     /**
@@ -122,8 +130,20 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
             JsonArray a = l.getAsJsonArray();
             lines.add(new String[]{a.get(0).getAsString(), a.get(1).getAsString()});
         }
+        Ask ask = null;
+        if (o.has("ask")) {
+            JsonObject a = o.getAsJsonObject("ask");
+            List<String> choices = new ArrayList<>();
+            a.getAsJsonArray("choices").forEach(c -> choices.add(c.getAsString()));
+            List<Integer> ends = new ArrayList<>();
+            a.getAsJsonArray("ends").forEach(c -> ends.add(c.getAsInt()));
+            List<String[]> replies = new ArrayList<>();
+            a.getAsJsonArray("replies").forEach(r -> replies.add(new String[]{r.getAsJsonArray().get(0).getAsString(), r.getAsJsonArray().get(1).getAsString()}));
+            JsonArray q = a.getAsJsonArray("question");
+            ask = new Ask(new String[]{q.get(0).getAsString(), q.get(1).getAsString()}, List.copyOf(choices), List.copyOf(ends), List.copyOf(replies));
+        }
         return new Event(o.get("name").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("trigger").getAsInt(),
-                o.get("solid").getAsBoolean(), sprite, List.copyOf(lines));
+                o.get("solid").getAsBoolean(), sprite, List.copyOf(lines), ask);
     }
 
     private static int[] ints(JsonArray array) {

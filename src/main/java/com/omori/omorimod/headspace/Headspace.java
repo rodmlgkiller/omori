@@ -264,8 +264,8 @@ public final class Headspace {
         // The trunks (and things' feet): boxes round where they stand.
         for (int index = 0; index < map.things.size(); index++) {
             HsMap.Thing thing = map.things.get(index);
-            if (thing.decor()) {
-                // Grass and flowers: walked through.
+            if (thing.decor() || thing.sky()) {
+                // Grass and flowers: walked through; clouds: up in the sky.
                 continue;
             }
             int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, 32), 0, map.width - 1);
@@ -380,8 +380,10 @@ public final class Headspace {
             int ground = 2 * map.level(event.x(), event.y());
             double cx = at.blockX(event.x()) + 1, cz = at.blockZ(event.y()) + 1;
             if (event.talks() && event.trigger() == 0) {
-                // What says something: used where it stands (its tile's blocks, two high); walked through, but in a wall.
-                BlockState talk = (map.solid(event.x(), event.y()) ? HeadspaceBlocks.TALK_WALL : HeadspaceBlocks.TALK).get().defaultBlockState();
+                // What says something: used where it stands (its tile's blocks, two high); walked through, but in a wall
+                // or someone standing there.
+                boolean inWay = map.solid(event.x(), event.y()) || event.solid() && event.sprite() != null;
+                BlockState talk = (inWay ?HeadspaceBlocks.TALK_WALL : HeadspaceBlocks.TALK).get().defaultBlockState();
                 for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + 2; y++) {
                     blocks.put(new BlockPos(at.blockX(event.x()) + dx, y, at.blockZ(event.y()) + dz), talk);
                 }
@@ -565,7 +567,7 @@ public final class Headspace {
         if (c == 'o') {
             // Only if something stands there (a lying thing, like the picnic blanket, stays solid).
             for (HsMap.Thing thing : map.things) {
-                if (!thing.decor() && Math.floorDiv(thing.left() + thing.w() / 2, 32) == tx && Math.floorDiv(thing.planeZ(), 32) == ty) {
+                if (!thing.decor() && !thing.sky() && Math.floorDiv(thing.left() + thing.w() / 2, 32) == tx && Math.floorDiv(thing.planeZ(), 32) == ty) {
                     return true;
                 }
             }

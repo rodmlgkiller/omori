@@ -53,6 +53,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -464,15 +465,25 @@ public final class BlackSpace {
         BlackSpaceSequence.Event event = sequence.talkerAt(Mth.floor(Headspace.tileX(map, pos.getX() + 0.5)),
                 Mth.floor(Headspace.tileY(map, pos.getZ() + 0.5)));
         if (event != null) {
-            say(player, event.lines());
+            say(player, event.lines(), event.ask());
         }
     }
 
-    /** Lines said to the player, one after the other (its message box waits for it). */
     private static void say(ServerPlayer player, List<String[]> lines) {
-        if (!lines.isEmpty()) {
-            PacketDistributor.sendToPlayer(player, new DialoguePayload(lines.stream().map(l -> new DialoguePayload.Line(l[0], l[1])).toList()));
+        say(player, lines, null);
+    }
+
+    /** Lines said to the player, one after the other (its message box waits for it), then maybe a question. */
+    private static void say(ServerPlayer player, List<String[]> lines, @Nullable BlackSpaceSequence.Ask ask) {
+        if (!lines.isEmpty() || ask != null) {
+            Optional<DialoguePayload.Ask> asked = Optional.ofNullable(ask).map(a -> new DialoguePayload.Ask(line(a.question()), a.choices(),
+                    a.ends(), a.replies().stream().map(BlackSpace::line).toList()));
+            PacketDistributor.sendToPlayer(player, new DialoguePayload(lines.stream().map(BlackSpace::line).toList(), asked));
         }
+    }
+
+    private static DialoguePayload.Line line(String[] line) {
+        return new DialoguePayload.Line(line[0], line[1]);
     }
 
     /** Whether the sequence's BLACK KEY is still there for that player. */

@@ -74,7 +74,7 @@ public final class BlackSpaceClient {
 
     static {
         BlackSpaceEffectPayload.clientHandler = BlackSpaceClient::effect;
-        com.omori.omorimod.network.DialoguePayload.clientHandler = lines -> Minecraft.getInstance().setScreen(new WhiteSpaceSceneScreen(lines));
+        com.omori.omorimod.network.DialoguePayload.clientHandler = (lines, ask) -> Minecraft.getInstance().setScreen(new WhiteSpaceSceneScreen(lines, ask));
     }
 
     private BlackSpaceClient() {

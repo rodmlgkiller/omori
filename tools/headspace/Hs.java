@@ -30,6 +30,72 @@ public class Hs {
                     "2,6", "3,6", "4,6", "5,6", "2,7", "3,7", "4,7", "5,7", "2,8", "3,8", "4,8", "13,2", "14,2", "15,2", "13,3", "14,3",
                     "15,3", "15,5"));
 
+    /**
+     * BLACK SPACE's sequences' areas (map, tiles x0, y0, x1, y1 inclusive) whose drawings stay on the floor (puddles, rugs,
+     * what lies there), and whose drawings float up in the sky, lying flat (clouds: style 15).
+     */
+    static final int[][] FLAT_AREAS = {
+            // SUBCONSCIOUS SPILL: its rainbow puddles, the blue pond, the dog asleep; the glitch.
+            {445, 39, 41, 67, 62}, {445, 44, 60, 79, 71}, {445, 44, 72, 72, 79}};
+    static final int[][] SKY_AREAS = {
+            // SUBCONSCIOUS SPILL: its clouds.
+            {445, 52, 3, 64, 9}, {445, 58, 14, 70, 19}, {445, 53, 18, 69, 23}, {445, 68, 23, 79, 29}, {445, 17, 37, 26, 41}};
+
+    static boolean inArea(int[][] areas, int id, int tx, int ty) {
+        for (int[] a : areas) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return true;
+        return false;
+    }
+
+    /**
+     * BLACK SPACE's sequences: their drawings (on nothing: black where nothing is drawn) stand up, as the forests'
+     * trees do: each drawing (its bits within 2 px of each other together) of at least 24 x 24 px, turning to the camera
+     * or, wider than 3 tiles, upright facing south; but what fills its box in one colour (glitch squares) and what is
+     * in FLAT_AREAS stay on the floor, and what is in SKY_AREAS floats up, lying (style 15).
+     */
+    static void standUp(int id, BufferedImage flat, int pw, int ph, List<Sprite> sprites) {
+        boolean[] seen = new boolean[pw * ph];
+        int stood = 0;
+        for (int i = 0; i < pw * ph; i++) {
+            if (seen[i] || (flat.getRGB(i % pw, i / pw) >>> 24) == 0) continue;
+            List<Integer> part = new ArrayList<>();
+            Deque<Integer> q = new ArrayDeque<>(List.of(i));
+            seen[i] = true;
+            while (!q.isEmpty()) {
+                int c = q.poll();
+                part.add(c);
+                int cx = c % pw, cy = c / pw;
+                for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) {
+                    int nx = cx + dx, ny = cy + dy;
+                    if (nx < 0 || ny < 0 || nx >= pw || ny >= ph) continue;
+                    int n = ny * pw + nx;
+                    if (!seen[n] && (flat.getRGB(nx, ny) >>> 24) > 0) { seen[n] = true; q.add(n); }
+                }
+            }
+            int x0 = pw, y0 = ph, x1 = -1, y1 = -1;
+            Map<Integer, Integer> colours = new HashMap<>();
+            for (int c : part) {
+                x0 = Math.min(x0, c % pw); x1 = Math.max(x1, c % pw); y0 = Math.min(y0, c / pw); y1 = Math.max(y1, c / pw);
+                colours.merge(flat.getRGB(c % pw, c / pw), 1, Integer::sum);
+            }
+            int w = x1 - x0 + 1, h = y1 - y0 + 1;
+            if (w < 24 || h < 24) continue;
+            int top = Collections.max(colours.values());
+            if (part.size() >= 0.8 * w * h && top >= 0.85 * part.size()) continue;
+            int tx = (x0 + x1) / 2 / T, ty = (y0 + y1) / 2 / T;
+            if (inArea(FLAT_AREAS, id, tx, ty)) continue;
+            int style = inArea(SKY_AREAS, id, tx, ty) ? 15 : w > 3 * T ? 1 : 0;
+            BufferedImage pic = img(w, h);
+            for (int c : part) {
+                pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
+                flat.setRGB(c % pw, c / pw, 0);
+            }
+            STYLE.put(pic, style);
+            sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
+            stood++;
+        }
+        System.out.println(id + ": " + stood + " drawings stand up");
+    }
+
     static boolean decor(Tiled.Ts ts, int local) {
         Set<String> tiles = DECOR.get(ts.name());
         return tiles != null && ts.img() != null && tiles.contains(local % ts.cols() + "," + local / ts.cols());
@@ -564,6 +630,7 @@ public class Hs {
             STYLE.put(pic, r[5]);
             sprites.add(new Sprite(pic, bx0, by0, by1, by1 + 1));
         }
+        if (BLACK_SPACE.contains(id)) standUp(id, flat, pw, ph, sprites);
 
         // Grass and flowers (DECOR): left out of the pictures (see draw); each tuft or flower stands up on its own
         // (style 14: turning like the trees, walked through), its bits within 2 px of each other together.

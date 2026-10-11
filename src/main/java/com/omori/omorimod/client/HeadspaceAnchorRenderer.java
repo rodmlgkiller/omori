@@ -96,7 +96,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /** A thing standing at (x, y, z) from the anchor (y from the world's 0), drawn with its own picture's buffer. */
-    private record Standing(VertexBuffer mesh, float x, float y, float z, boolean fixed) {
+    private record Standing(VertexBuffer mesh, float x, float y, float z, boolean fixed, boolean sky) {
     }
 
     /** A part of a map: its ground, and its things (they turn to the camera). */
@@ -111,6 +111,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static final Map<ResourceLocation, int[]> DARK = new HashMap<>();
     /** Things further than this aren't drawn (blocks). */
     private static final double THING_DISTANCE = 112;
+    /** How high clouds float over the ground (blocks). */
+    private static final float SKY_HEIGHT = 9;
 
     private static ResourceLocation texture(int id, String kind) {
         return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/headspace/" + id + kind + ".png");
@@ -155,7 +157,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     bound = thing.mesh;
                 }
                 Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y, thing.z);
-                if (!thing.fixed) {
+                if (thing.sky) {
+                    // Lying flat up there, over where it is drawn (its top to the north).
+                    matrix.rotateX((float) (-Math.PI / 2));
+                } else if (!thing.fixed) {
                     matrix.rotateY((float) Math.atan2(dx, dz));
                 }
                 thing.mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
@@ -623,8 +628,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     return quads.upload();
                 });
                 if (mesh != null) {
-                    standing.add(new Standing(mesh, bx + (thing.left() + thing.w() / 2F) / PX, 1 + 2 * map.level(tileX, tileY),
-                            bz + thing.planeZ() / PX, thing.fixed()));
+                    standing.add(new Standing(mesh, bx + (thing.left() + thing.w() / 2F) / PX,
+                            1 + 2 * map.level(tileX, tileY) + (thing.sky() ? SKY_HEIGHT : 0), bz + thing.planeZ() / PX, thing.fixed(), thing.sky()));
                 }
             }
         }
