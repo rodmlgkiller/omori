@@ -4605,7 +4605,7 @@ public final class OmoriTestMod {
                 && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 506);
         step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
-        for (int[] view : new int[][]{{36, 22, 180, -10, 3}, {10, 21, 180, 0, 3}}) {
+        for (int[] view : new int[][]{{36, 22, 180, -10, 3}, {10, 21, 180, 0, 3}, {14, 22, 140, 15, 4}, {20, 27, 180, 55, 16}, {1, 19, 270, 10, 3}}) {
             serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(506);
                 player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);

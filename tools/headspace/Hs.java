@@ -208,8 +208,8 @@ public class Hs {
     static final int[][] STAND = {
             // SUSPENSE: the window, its curtains and the moon in it.
             {448, 288, 192, 512, 384, 1},
-            // INCUBATION CHAMBER: its wall of flesh behind the tanks, up to their tops.
-            {506, 0, 0, 2560, 352, 1},
+            // INCUBATION CHAMBER: its wall of flesh behind the tanks, down to the floor.
+            {506, 0, 0, 2560, 516, 1},
             // PLAYGROUND: the static over it, the hedge and the big cat looking over it.
             {464, 0, 0, 672, 512, 1},
     };
@@ -231,12 +231,19 @@ public class Hs {
         return (c >>> 24) == 0xFF && (c >> 16 & 0xFF) < 20 && (c >> 8 & 0xFF) > 80 && (c & 0xFF) > 140;
     }
 
-    /** BLACK SPACE's layers whose drawings stand up each on its own: map, layer, style (0 turning, 1 upright). */
+    /**
+     * BLACK SPACE's layers whose drawings stand up each on its own: map, layer (or layers, "a|b"), style (0 turning, 1
+     * upright), and optionally the least height (px; then only what shows, not what other layers cover) and how far in
+     * front of its foot (px).
+     */
     static final Object[][] LAYER_STAND = {
             // CAT DISSECTION: the BUTLER, by the shelves. WATERMELON: its clouds (that layer has nothing else), up in the sky.
             {451, "Tile Layer 4", 0}, {458, "ABOVE ALL - V", 15},
             // RAFT: the reeds along its path, each clump.
-            {463, "Tile Layer 13", 0}};
+            {463, "Tile Layer 13", 0},
+            // INCUBATION CHAMBER: its tanks with the faces in them (at least that tall, half a block in front of its wall),
+            // and the vines and the plant at the wall's foot.
+            {506, "Copy of GROUND - I|GROUND- IV|GROUND - V", 1, 64, 8}, {506, "GROUND - V|ABOVE ALL - I", 0, 24}};
 
     /** When set, the only tiles {@link #draw} draws. */
     static Set<Long> ONLY_GIDS;
@@ -778,32 +785,6 @@ public class Hs {
             if (!any) cells[i] = ' ';
         }
 
-        // BLACK SPACE's big drawings that stand up (STAND): cut out of the ground, upright where their foot is.
-        for (int[] r : STAND) {
-            if (r[0] != id) continue;
-            int x0 = r[1], y0 = r[2], x1 = Math.min(pw, r[3]), y1 = Math.min(ph, r[4]);
-            int bx0 = x1, by0 = y1, bx1 = -1, by1 = -1;
-            for (int py = y0; py < y1; py++) for (int px = x0; px < x1; px++) if ((flat.getRGB(px, py) >>> 24) > 0) {
-                bx0 = Math.min(bx0, px); by0 = Math.min(by0, py); bx1 = Math.max(bx1, px); by1 = Math.max(by1, py);
-            }
-            if (bx1 < 0) continue;
-            // (In slices side by side as wide as the things' atlas takes: INCUBATION CHAMBER's wall.)
-            for (int sx = bx0; sx <= bx1; sx += SLICE) {
-                int ex = Math.min(bx1, sx + SLICE - 1);
-                BufferedImage pic = img(ex - sx + 1, by1 - by0 + 1);
-                boolean any = false;
-                for (int py = by0; py <= by1; py++) for (int px = sx; px <= ex; px++) {
-                    int c = flat.getRGB(px, py);
-                    if ((c >>> 24) == 0) continue;
-                    pic.setRGB(px - sx, py - by0, c);
-                    flat.setRGB(px, py, 0);
-                    any = true;
-                }
-                if (!any) continue;
-                STYLE.put(pic, r[5]);
-                sprites.add(new Sprite(pic, sx, by0, by1, by1 + 1));
-            }
-        }
         if (BLACK_SPACE.contains(id)) {
             // What is laid over and over (a lot's ground, the streets and their lines): what those tiles draw is floor.
             Map<Long, Integer> uses = new HashMap<>();
@@ -852,13 +833,15 @@ public class Hs {
             // Layers whose drawings stand up on their own, whatever touches them (the BUTLER by his shelves).
             for (Object[] ls : LAYER_STAND) {
                 if ((int) ls[0] != id) continue;
-                for (Layer l : layers) {
-                    if (!l.json.get("name").getAsString().equals(ls[1])) continue;
+                // (Several layers together, "a|b": INCUBATION CHAMBER's tanks and the faces in them.)
+                Set<String> names = Set.of(((String) ls[1]).split("\\|"));
+                List<Layer> standing = layers.stream().filter(l -> names.contains(l.json.get("name").getAsString())).toList();
+                if (!standing.isEmpty()) {
                     BufferedImage only = img(pw, ph);
-                    draw(only, l.json, tss, w, h, null);
+                    for (Layer l : standing) draw(only, l.json, tss, w, h, null);
                     // (What the other layers draw where it was, left there: the shelves behind the BUTLER's head.)
                     BufferedImage others = img(pw, ph);
-                    for (Layer o : layers) if (o != l && o.json.has("data")) draw(others, o.json, tss, w, h, null);
+                    for (Layer o : layers) if (!standing.contains(o) && o.json.has("data")) draw(others, o.json, tss, w, h, null);
                     boolean[] seenL = new boolean[pw * ph];
                     for (int i = 0; i < pw * ph; i++) {
                         if (seenL[i] || (only.getRGB(i % pw, i / pw) >>> 24) < 128) continue;
@@ -875,16 +858,25 @@ public class Hs {
                                 q.add(n);
                             }
                         }
+                        // (With a least height: not where another layer is laid over it, the tanks' feet under INCUBATION
+                        // CHAMBER's floor.)
+                        if (ls.length > 3) part.removeIf(c -> (only.getRGB(c % pw, c / pw) >>> 24) == 0xFF && flat.getRGB(c % pw, c / pw) != only.getRGB(c % pw, c / pw));
+                        if (part.isEmpty()) continue;
                         int x0 = pw, y0 = ph, x1 = -1, y1 = -1;
                         for (int c : part) { x0 = Math.min(x0, c % pw); x1 = Math.max(x1, c % pw); y0 = Math.min(y0, c / pw); y1 = Math.max(y1, c / pw); }
+                        // (Only what is at least that tall: not the low strips of floor's edge between the tanks.)
+                        if (ls.length > 3 && y1 - y0 + 1 < (int) ls[3]) continue;
                         BufferedImage pic = img(x1 - x0 + 1, y1 - y0 + 1);
                         for (int c : part) {
                             pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
                             int under = floorTiles.getRGB(c % pw, c / pw), behind = others.getRGB(c % pw, c / pw);
-                            flat.setRGB(c % pw, c / pw, (behind >>> 24) == 0xFF ? behind : (under >>> 24) == 0xFF ? under : base.getRGB(c % pw, c / pw));
+                            // (With a least height, only what the others draw: not the tanks' own tiles left on the wall.)
+                            flat.setRGB(c % pw, c / pw, (behind >>> 24) == 0xFF ? behind : ls.length > 3 ? 0 : (under >>> 24) == 0xFF ? under : base.getRGB(c % pw, c / pw));
                         }
                         STYLE.put(pic, (int) ls[2]);
-                        sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
+                        // (And that far in front of where its foot is: the tanks before the wall they stand against.)
+                        int ahead = ls.length > 4 ? (int) ls[4] : 0;
+                        sprites.add(new Sprite(pic, x0, y0, y1 + ahead, y1 + 1));
                     }
                 }
             }
@@ -923,6 +915,33 @@ public class Hs {
                             sprites.add(new Sprite(pic, tx * T, r0 * T, (ty + 1) * T - 1, (ty + 1) * T));
                         }
                     }
+                }
+            }
+            // BLACK SPACE's big drawings that stand up (STAND): cut out of the ground, upright where their foot is (after
+            // the layers standing on their own: INCUBATION CHAMBER's tanks in front of its wall).
+            for (int[] r : STAND) {
+                if (r[0] != id) continue;
+                int x0 = r[1], y0 = r[2], x1 = Math.min(pw, r[3]), y1 = Math.min(ph, r[4]);
+                int bx0 = x1, by0 = y1, bx1 = -1, by1 = -1;
+                for (int py = y0; py < y1; py++) for (int px = x0; px < x1; px++) if ((flat.getRGB(px, py) >>> 24) > 0) {
+                    bx0 = Math.min(bx0, px); by0 = Math.min(by0, py); bx1 = Math.max(bx1, px); by1 = Math.max(by1, py);
+                }
+                if (bx1 < 0) continue;
+                // (In slices side by side as wide as the things' atlas takes: INCUBATION CHAMBER's wall.)
+                for (int sx = bx0; sx <= bx1; sx += SLICE) {
+                    int ex = Math.min(bx1, sx + SLICE - 1);
+                    BufferedImage pic = img(ex - sx + 1, by1 - by0 + 1);
+                    boolean any = false;
+                    for (int py = by0; py <= by1; py++) for (int px = sx; px <= ex; px++) {
+                        int c = flat.getRGB(px, py);
+                        if ((c >>> 24) == 0) continue;
+                        pic.setRGB(px - sx, py - by0, c);
+                        flat.setRGB(px, py, 0);
+                        any = true;
+                    }
+                    if (!any) continue;
+                    STYLE.put(pic, r[5]);
+                    sprites.add(new Sprite(pic, sx, by0, by1, by1 + 1));
                 }
             }
             ImageIO.write(flat, "png", dbg.resolve("pre" + id + ".png").toFile());
