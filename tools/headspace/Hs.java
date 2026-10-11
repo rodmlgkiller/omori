@@ -45,6 +45,19 @@ public class Hs {
             // NEIGHBORHOOD: the clouds over it (not the rope hanging down at column 14).
             {505, 0, 0, 12, 9}, {505, 16, 0, 95, 9}};
 
+    /**
+     * BLACK SPACE's areas whose drawings get a style of their own: map, tiles x0, y0, x1, y1, style (1: upright against
+     * a wall; 16: a table, its top lying flat at its height, its front and legs standing).
+     */
+    static final int[][] STYLE_AREAS = {
+            // CAT DISSECTION: the shelves along its back wall, MEWO's table.
+            {451, 6, 9, 12, 11, 1}, {451, 7, 13, 11, 15, 16}};
+
+    static int areaStyle(int id, int tx, int ty, int otherwise) {
+        for (int[] a : STYLE_AREAS) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return a[5];
+        return otherwise;
+    }
+
     static boolean inArea(int[][] areas, int id, int tx, int ty) {
         for (int[] a : areas) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return true;
         return false;
@@ -76,6 +89,8 @@ public class Hs {
         for (var e : floorColours.entrySet()) if (e.getValue() >= 0.05 * laid) floorish.add(e.getKey());
         java.util.function.IntPredicate empty = p -> {
             int c = flat.getRGB(p % pw, p / pw), under = floorTiles.getRGB(p % pw, p / pw);
+            // (A small room in the black: both its black and its floor's tiles.)
+            if (WHOLE_DRAWINGS.contains(id) && drawnFloor) return (c >>> 24) == 0 || under == c || (under >>> 24) == 0 && near(c, floor, 8);
             return (c >>> 24) == 0 || (drawnFloor ? near(c, floor, 8) : under == c || (under >>> 24) == 0 && floorish.contains(c));
         };
         boolean[] seen = new boolean[pw * ph];
@@ -110,14 +125,15 @@ public class Hs {
             int tx = (x0 + x1) / 2 / T, ty = (y0 + y1) / 2 / T;
             if (inArea(FLAT_AREAS, id, tx, ty)) continue;
             // (In the sky: all of it, its foot too; a fence's posts reach up among the clouds.)
-            int style = inArea(SKY_AREAS, id, tx, ty) && inArea(SKY_AREAS, id, tx, y1 / T) ? 15 : w > 3 * T ? 1 : 0;
+            int style = areaStyle(id, tx, ty, inArea(SKY_AREAS, id, tx, ty) && inArea(SKY_AREAS, id, tx, y1 / T) ? 15 : w > 3 * T ? 1 : 0);
             BufferedImage pic = img(w, h);
             for (int c : part) {
                 pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
                 // (Not the drawing itself again, laid as often as the floor.)
                 int under = floorTiles.getRGB(c % pw, c / pw), was = pic.getRGB(c % pw - x0, c / pw - y0);
                 boolean floorUnder = WHOLE_DRAWINGS.contains(id) ? (under >>> 24) == 0xFF : floorish.contains(under);
-                flat.setRGB(c % pw, c / pw, drawnFloor ? floor : tiledFloor && floorUnder && under != was ? under : 0);
+                boolean tileUnder = WHOLE_DRAWINGS.contains(id) && (under >>> 24) == 0xFF && under != was;
+                flat.setRGB(c % pw, c / pw, tileUnder ? under : drawnFloor ? floor : tiledFloor && floorUnder && under != was ? under : 0);
             }
             STYLE.put(pic, style);
             sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
@@ -133,6 +149,19 @@ public class Hs {
         int local = (int) (gid - ts.first()), sx = local % ts.cols() * ts.tw(), sy = local / ts.cols() * ts.th(), opaque = 0;
         for (int y = 0; y < ts.th(); y++) for (int x = 0; x < ts.tw(); x++) if ((ts.img().getRGB(sx + x, sy + y) >>> 24) >= 128) opaque++;
         return opaque >= 0.9 * ts.tw() * ts.th();
+    }
+
+    /** Whether a tile is shade laid over things: what it draws mostly see-through. */
+    static boolean shadeTile(List<Tiled.Ts> tss, long gid) {
+        Tiled.Ts ts = Tiled.find(tss, gid);
+        if (ts == null || ts.img() == null) return false;
+        int local = (int) (gid - ts.first()), sx = local % ts.cols() * ts.tw(), sy = local / ts.cols() * ts.th(), drawn = 0, through = 0;
+        for (int y = 0; y < ts.th(); y++) for (int x = 0; x < ts.tw(); x++) {
+            int a = ts.img().getRGB(sx + x, sy + y) >>> 24;
+            if (a > 0) drawn++;
+            if (a > 0 && a < 200) through++;
+        }
+        return drawn > 0 && through >= 0.8 * drawn;
     }
 
     /** Whether two colours are within d of each other in every channel. */
@@ -160,6 +189,11 @@ public class Hs {
      * arms are taller than the search there). (The first sequences' maps were made before: they stay as they are.)
      */
     static final Set<Integer> WHOLE_DRAWINGS = Set.of(454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455);
+
+    /** BLACK SPACE's layers whose drawings stand up each on its own: map, layer, style (0 turning, 1 upright). */
+    static final Object[][] LAYER_STAND = {
+            // CAT DISSECTION: the BUTLER, by the shelves.
+            {451, "Tile Layer 4", 0}};
 
     /** When set, the only tiles {@link #draw} draws. */
     static Set<Long> ONLY_GIDS;
@@ -717,7 +751,12 @@ public class Hs {
                 }
             }
             ONLY_GIDS = new HashSet<>();
-            uses.forEach((gid, n) -> { if (n >= FLOOR_REPEATS && (!WHOLE_DRAWINGS.contains(id) || fullTile(tss, gid))) ONLY_GIDS.add(gid); });
+            // (On the later maps: full tiles laid a few times (a small room's floor), and shade laid over it.)
+            uses.forEach((gid, n) -> {
+                boolean floorTile = WHOLE_DRAWINGS.contains(id)
+                        ? n >= 8 && fullTile(tss, gid) || n >= FLOOR_REPEATS && shadeTile(tss, gid) : n >= FLOOR_REPEATS;
+                if (floorTile) ONLY_GIDS.add(gid);
+            });
             // (And the bands along its edges, a layer's row laid nearly all across: FOREST OF STUMPS' trees and bushes,
             // out of which its arms reach.)
             for (Layer l : layers) {
@@ -746,6 +785,42 @@ public class Hs {
             BufferedImage floorTiles = img(pw, ph);
             for (Layer l : layers) draw(floorTiles, l.json, tss, w, h, null);
             ONLY_GIDS = null;
+            // Layers whose drawings stand up on their own, whatever touches them (the BUTLER by his shelves).
+            for (Object[] ls : LAYER_STAND) {
+                if ((int) ls[0] != id) continue;
+                for (Layer l : layers) {
+                    if (!l.json.get("name").getAsString().equals(ls[1])) continue;
+                    BufferedImage only = img(pw, ph);
+                    draw(only, l.json, tss, w, h, null);
+                    boolean[] seenL = new boolean[pw * ph];
+                    for (int i = 0; i < pw * ph; i++) {
+                        if (seenL[i] || (only.getRGB(i % pw, i / pw) >>> 24) < 128) continue;
+                        List<Integer> part = new ArrayList<>();
+                        Deque<Integer> q = new ArrayDeque<>(List.of(i));
+                        seenL[i] = true;
+                        while (!q.isEmpty()) {
+                            int c = q.poll();
+                            part.add(c);
+                            for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) {
+                                int nx = c % pw + dx, ny = c / pw + dy, n = ny * pw + nx;
+                                if (nx < 0 || ny < 0 || nx >= pw || ny >= ph || seenL[n] || (only.getRGB(nx, ny) >>> 24) < 128) continue;
+                                seenL[n] = true;
+                                q.add(n);
+                            }
+                        }
+                        int x0 = pw, y0 = ph, x1 = -1, y1 = -1;
+                        for (int c : part) { x0 = Math.min(x0, c % pw); x1 = Math.max(x1, c % pw); y0 = Math.min(y0, c / pw); y1 = Math.max(y1, c / pw); }
+                        BufferedImage pic = img(x1 - x0 + 1, y1 - y0 + 1);
+                        for (int c : part) {
+                            pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
+                            int under = floorTiles.getRGB(c % pw, c / pw);
+                            flat.setRGB(c % pw, c / pw, (under >>> 24) == 0xFF ? under : base.getRGB(c % pw, c / pw));
+                        }
+                        STYLE.put(pic, (int) ls[2]);
+                        sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
+                    }
+                }
+            }
             ImageIO.write(flat, "png", dbg.resolve("pre" + id + ".png").toFile());
             standUp(id, flat, floorTiles, pw, ph, sprites);
         }

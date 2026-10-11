@@ -26,11 +26,19 @@ public record DialoguePayload(List<Line> lines, Optional<Ask> ask) implements Cu
                 ByteBufCodecs.STRING_UTF8, Line::speaker, ByteBufCodecs.STRING_UTF8, Line::text, Line::new);
     }
 
-    /** A question, its choices (lang keys), those that just end it, and the replies one of which answers the others. */
-    public record Ask(Line question, List<String> choices, List<Integer> ends, List<Line> replies) {
+    /**
+     * A question, its choices (lang keys), those that just end it, and the replies one of which answers the others; or,
+     * answerTo set (a BLACK SPACE event, "map:x,y"), the choice sent back for the server to answer (DialogueChoicePayload).
+     */
+    public record Ask(Line question, List<String> choices, List<Integer> ends, List<Line> replies, String answerTo) {
+        public Ask(Line question, List<String> choices, List<Integer> ends, List<Line> replies) {
+            this(question, choices, ends, replies, "");
+        }
+
         static final StreamCodec<FriendlyByteBuf, Ask> CODEC = StreamCodec.composite(
                 Line.CODEC, Ask::question, ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Ask::choices,
-                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Ask::ends, Line.CODEC.apply(ByteBufCodecs.list()), Ask::replies, Ask::new);
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), Ask::ends, Line.CODEC.apply(ByteBufCodecs.list()), Ask::replies,
+                ByteBufCodecs.STRING_UTF8, Ask::answerTo, Ask::new);
     }
 
     public static final Type<DialoguePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "dialogue"));

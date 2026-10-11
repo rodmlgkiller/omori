@@ -251,7 +251,10 @@ public class WhiteSpaceSceneScreen extends Screen {
             List<Component> choices = a.choices().stream().<Component>map(Component::translatable).toList();
             int cancel = a.ends().isEmpty() ? -1 : a.ends().get(a.ends().size() - 1);
             then(message(speaker(a.question()), Component.translatable(a.question().text()), choices, cancel, choice -> {
-                if (!a.ends().contains(choice) && !a.replies().isEmpty()) {
+                if (!a.answerTo().isEmpty()) {
+                    // (The server answers: MEWO's.)
+                    PacketDistributor.sendToServer(new com.omori.omorimod.network.DialogueChoicePayload(a.answerTo(), choice));
+                } else if (!a.ends().contains(choice) && !a.replies().isEmpty()) {
                     DialoguePayload.Line reply = a.replies().get(new java.util.Random().nextInt(a.replies().size()));
                     now(message(speaker(reply), Component.translatable(reply.text())));
                 }

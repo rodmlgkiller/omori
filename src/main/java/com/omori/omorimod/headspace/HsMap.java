@@ -105,6 +105,21 @@ public final class HsMap {
         public boolean sky() {
             return style == 15;
         }
+
+        /** A table (BLACK SPACE's sequences): its top lying flat at its height, its front and legs standing. */
+        public boolean table() {
+            return style == 16;
+        }
+
+        /** The rows of a table's picture that are its top (lying flat), the rest its front and legs. */
+        public int tableTopRows() {
+            return Math.round(h * 0.7F);
+        }
+
+        /** How high a table's top is (blocks): its front and legs standing (16 px a block). */
+        public float tableHeight() {
+            return (h - tableTopRows()) / 16F;
+        }
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;

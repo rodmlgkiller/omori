@@ -91,7 +91,11 @@ public class Bs {
                     }
                 }
             }
-            if (!seq.has("key") && (givesKey != null || basil != null)) seq.add("key", givesKey != null ? givesKey : basil);
+            if (!seq.has("key") && (givesKey != null || basil != null)) {
+                // (Given by someone there once talked to, not lying about.)
+                seq.add("key", givesKey != null ? givesKey : basil);
+                seq.addProperty("keyGiven", true);
+            }
             seq.add("hands", hands);
             seq.add("events", events);
             all.add(seq);
@@ -155,10 +159,13 @@ public class Bs {
         }
         Matcher square = Pattern.compile("<Activation Square: (\\d+)>").matcher(list);
         if (square.find() && fades) out.addProperty("vanish", Integer.parseInt(square.group(1)));
-        if (list.contains("\"parameters\":[\"A\",0]") || list.contains("'A'], true")) {
+        // (The self switch it turns on: A mostly; MEWO, cut open, B.)
+        Matcher turned = Pattern.compile("\"parameters\":\\[\"([A-D])\",0\\]|'([A-D])'\\], true").matcher(list);
+        String letter = turned.find() ? (turned.group(1) != null ? turned.group(1) : turned.group(2)) : null;
+        if (letter != null) {
             for (JsonElement p : pages) {
                 JsonObject c = p.getAsJsonObject().getAsJsonObject("conditions");
-                if (!c.get("selfSwitchValid").getAsBoolean() || !c.get("selfSwitchCh").getAsString().equals("A")) continue;
+                if (!c.get("selfSwitchValid").getAsBoolean() || !c.get("selfSwitchCh").getAsString().equals(letter)) continue;
                 JsonObject after = new JsonObject();
                 JsonObject then = sprite(p.getAsJsonObject());
                 if (then != null) after.add("sprite", then);
@@ -181,6 +188,36 @@ public class Bs {
                 out.add("sound", sound);
                 SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
             }
+        }
+        // CAT DISSECTION's BUTLER: what his later pages say, in order (once he has given the key, once MEWO is cut
+        // open and after).
+        if (ev.get("name").getAsString().equals("BUTLER")) {
+            JsonArray later = new JsonArray();
+            boolean past = false;
+            for (JsonElement p : pages) {
+                if (p.getAsJsonObject() == page) { past = true; continue; }
+                if (!past) continue;
+                JsonObject said = new JsonObject();
+                if (says(p.getAsJsonObject(), said)) later.add(said.getAsJsonArray("lines"));
+            }
+            out.add("later", later);
+        }
+        // CAT DISSECTION's MEWO: how she stares each time OMORI is asked (if variable 1000 = n), and the question.
+        if (ev.get("name").getAsString().equals("MEWO")) {
+            JsonArray stares = new JsonArray();
+            JsonArray question = null;
+            for (JsonElement c : page.getAsJsonArray("list")) {
+                JsonObject cmd = c.getAsJsonObject();
+                if (cmd.toString().contains("ShowChoices")) break;
+                String m = message(cmd);
+                if (m == null) continue;
+                JsonArray line = line(m);
+                if (line == null) continue;
+                if (cmd.get("indent").getAsInt() > 0) stares.add(line);
+                else question = line;
+            }
+            out.add("stares", stares);
+            if (question != null) out.add("question", question);
         }
         return sprite != null || says || out.has("after") ? out : null;
     }

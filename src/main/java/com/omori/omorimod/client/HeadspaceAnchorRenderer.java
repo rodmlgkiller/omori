@@ -665,6 +665,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         addBars(quads, mask, map, thing);
                     } else if (thing.bench()) {
                         addBench(quads, mask, map, thing);
+                    } else if (thing.table()) {
+                        addTable(quads, mask, map, thing);
                     } else {
                         addThing(quads, mask, map, thing, -thing.w() / PX / 2, 0, 0);
                     }
@@ -1025,6 +1027,24 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 quads.upright(lx, lz - s, lx, lz, 0, seatY, lu0, lv0, lu1, lv1);
                 quads.upright(lx + s, lz - s, lx + s, lz, 0, seatY, lu0, lv0, lu1, lv1);
             }
+        }
+    }
+
+    /**
+     * A table (BLACK SPACE's): its picture's top rows (its top, what lies on it) laid flat at its height, north of its
+     * front; the rest (its front edge and legs) standing under that front.
+     */
+    private static void addTable(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float w = t.w() / PX, left = -w / 2, height = t.tableHeight();
+        int topRows = t.tableTopRows();
+        addPicture(quads, mask, new Pic(t.u(), t.v() + topRows, t.w(), t.h() - topRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
+        int from = quads.size;
+        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), topRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
+        // Laid flat: the picture's up goes north, its depth up.
+        for (int i = from; i < quads.size; i += 5) {
+            float y = quads.data[i + 1], z = quads.data[i + 2];
+            quads.data[i + 1] = height + z;
+            quads.data[i + 2] = -y;
         }
     }
 

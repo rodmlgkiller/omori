@@ -218,8 +218,9 @@ public final class OmoriDefeat {
 
     /** Whether {@code player} can STAB itself now: an OMORI long enough out of combat, not taken, not in WHITE SPACE. */
     public static boolean canStab(ServerPlayer player) {
+        // (BLACK SPACE's CAT DISSECTION: there it is the way out, at any time.)
         return JuiceUtil.isOmori(player) && !active(player) && !WhiteSpace.isIn(player.level()) && player.isAlive()
-                && OmoriBattle.ticksOutOfCombat(player) >= STAB_CALM_TICKS;
+                && (OmoriBattle.ticksOutOfCombat(player) >= STAB_CALM_TICKS || com.omori.omorimod.blackspace.BlackSpace.stabWayOut(player));
     }
 
     /**
@@ -246,8 +247,13 @@ public final class OmoriDefeat {
 
     /** Stabbed itself: to WHITE SPACE (no arrival), where it gets up off the floor (RISE). */
     private static Sequence afterStab(ServerPlayer player) {
-        WhiteSpace.skipNextArrival(player);
-        WhiteSpace.send(player);
+        if (com.omori.omorimod.blackspace.BlackSpace.stabWayOut(player)) {
+            // (CAT DISSECTION's way out: back in BLACK SPACE's room, getting up there.)
+            com.omori.omorimod.blackspace.BlackSpace.stabbedOut(player);
+        } else {
+            WhiteSpace.skipNextArrival(player);
+            WhiteSpace.send(player);
+        }
         long now = player.level().getGameTime();
         Vec3 at = player.position();
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,

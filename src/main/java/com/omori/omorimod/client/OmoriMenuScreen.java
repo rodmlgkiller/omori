@@ -638,7 +638,8 @@ public class OmoriMenuScreen extends Screen {
     public static boolean stabAvailable() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && mc.level != null && !WhiteSpaceClient.inWhiteSpace() && !DefeatClient.taken()
-                && CombatClock.ticksOutOfCombat() >= com.omori.omorimod.battle.OmoriDefeat.STAB_CALM_TICKS;
+                && (CombatClock.ticksOutOfCombat() >= com.omori.omorimod.battle.OmoriDefeat.STAB_CALM_TICKS
+                || com.omori.omorimod.blackspace.BlackSpace.stabWayOut(mc.player));
     }
 
     private static final ResourceLocation MARI_PORTRAIT = OmoriSprites.rl("textures/mari/portrait.png");

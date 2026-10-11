@@ -181,6 +181,9 @@ public final class BlackSpace {
         SWITCHED.remove(player.getUUID());
         FOLLOWING.remove(player.getUUID());
         REPEATING.remove(player.getUUID());
+        MEWO_YES.remove(player.getUUID());
+        BUTLER_TALKS.remove(player.getUUID());
+        LATER.remove(player.getUUID());
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -354,7 +357,7 @@ public final class BlackSpace {
         }
         heard(player, ModSounds.BLACK_SPACE_UNLOCK);
         // The key used up; the door is gone for it once gone through.
-        set(player, new BlackSpaceProgress(progress.roomKeyTaken(), false, sequence + 1, progress.usedDoors(), progress.keysFound()));
+        set(player, new BlackSpaceProgress(progress.roomKeyTaken(), false, sequence + 1, progress.usedDoors(), progress.keysFound(), progress.mewoCut()));
         ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, player.level().getGameTime()));
     }
 
@@ -390,7 +393,7 @@ public final class BlackSpace {
             if (entering.doorIndex != SNOWY_HILL_DOOR) {
                 BlackSpaceProgress progress = progress(player);
                 set(player, new BlackSpaceProgress(progress.roomKeyTaken(), progress.hasKey(), progress.next(),
-                        progress.usedDoors() | 1 << entering.doorIndex, progress.keysFound()));
+                        progress.usedDoors() | 1 << entering.doorIndex, progress.keysFound(), progress.mewoCut()));
             }
             goTo(player, BlackSpaceSequence.ALL.get(entering.sequence));
             doorEvent(room, entering.door, WhiteSpaceObjectBlockEntity.CLOSE);
@@ -421,7 +424,12 @@ public final class BlackSpace {
         // What it used there before: so already (after forgetting what it knew of the map: (map, -1, -1)).
         PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
                 new Vec3(sequence.map(), -1, -1)));
+        MEWO_YES.remove(player.getUUID());
         for (BlackSpaceSequence.Event event : sequence.events()) {
+            // (MEWO cut open stays so: for good.)
+            if (!event.stares().isEmpty() && progress(player).mewoCut()) {
+                SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(event.key(sequence.map()));
+            }
             if (event.after() != null && switched(player, sequence.map(), event)) {
                 PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
                         new Vec3(sequence.map(), event.x(), event.y())));
@@ -441,6 +449,16 @@ public final class BlackSpace {
             return false;
         }
         repeat(player, sequence, x);
+        List<Later> due = LATER.get(player.getUUID());
+        if (due != null) {
+            long now = player.level().getGameTime();
+            for (Later l : List.copyOf(due)) {
+                if (now >= l.at()) {
+                    due.remove(l);
+                    l.action().run();
+                }
+            }
+        }
         // Stepped on what does something when touched (once, until stepped off); bumped into, if it stands in the way.
         int tx = Mth.floor(x), ty = Mth.floor(y);
         BlackSpaceSequence.Event touched = null;
@@ -461,7 +479,7 @@ public final class BlackSpace {
             }
         }
         BlackSpaceProgress progress = progress(player);
-        if (keyThere(progress, sequence) && near(x, y, sequence.key(), KEY_REACH)) {
+        if (keyThere(progress, sequence) && !sequence.keyGiven() && near(x, y, sequence.key(), KEY_REACH)) {
             set(player, progress.withKeyFound(sequence.index()));
             keySound(player);
             return false;
@@ -496,6 +514,14 @@ public final class BlackSpace {
      * then, for that player (its drawing for it too, maybe the screen tinted), and says what it says after from then on.
      */
     private static void act(ServerPlayer player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
+        if (!event.later().isEmpty()) {
+            butler(player, sequence, event);
+            return;
+        }
+        if (!event.stares().isEmpty()) {
+            mewo(player, sequence, event);
+            return;
+        }
         Set<String> switched = SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
         if (event.goesOnceUsed() && switched.contains(event.key(sequence.map()))) {
             // (Gone from there: nothing left to use.)
@@ -532,6 +558,104 @@ public final class BlackSpace {
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.FOLLOW,
                     new Vec3(sequence.map(), event.x(), event.y())));
         }
+    }
+
+    // ---------------------------------------------------------------- CAT DISSECTION
+
+    /** The closed room where OMORI's way out is to STAB itself (its BUTLER says so). */
+    public static final int CAT_DISSECTION = 451;
+    /** How many times each player has said yes to cutting MEWO open, this time there (OMORI's variable 1000). */
+    private static final Map<UUID, Integer> MEWO_YES = new HashMap<>();
+    /** How many times each player has talked to the BUTLER since MEWO was cut open (his self switches A, B, C). */
+    private static final Map<UUID, Integer> BUTLER_TALKS = new HashMap<>();
+
+    /** Something done a little later (game time). */
+    private record Later(long at, Runnable action) {
+    }
+
+    private static final Map<UUID, List<Later>> LATER = new HashMap<>();
+
+    private static void later(ServerPlayer player, int ticks, Runnable action) {
+        LATER.computeIfAbsent(player.getUUID(), u -> new java.util.ArrayList<>()).add(new Later(player.level().getGameTime() + ticks, action));
+    }
+
+    /**
+     * The BUTLER (event 2): "MEWO has been very, very bad." and the BLACK KEY ("You got a KEY.", CE 230); then that
+     * again; once MEWO is cut open, "Waiting for something to happen?" twice, the way out ("If you want a way out... There
+     * always is one... but..."), then "Waiting..." on.
+     */
+    private static void butler(ServerPlayer player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
+        BlackSpaceProgress progress = progress(player);
+        List<List<String[]>> later = event.later();
+        if (sequence.keyGiven() && !progress.keyFound(sequence.index())) {
+            say(player, event.lines());
+            set(player, progress.withKeyFound(sequence.index()));
+            keySound(player);
+        } else if (!progress.mewoCut()) {
+            say(player, later.get(0));
+        } else {
+            int talks = BUTLER_TALKS.merge(player.getUUID(), 1, Integer::sum) - 1;
+            say(player, later.get(Math.min(1 + talks, later.size() - 1)));
+        }
+    }
+
+    /**
+     * MEWO on the table (event 3): how she stares (more and more afraid each time), "Do you want to cut open MEWO?";
+     * each yes asks again, the seventh cuts her open (GEN_stab), for good: "You cut open MEWO."
+     */
+    private static void mewo(ServerPlayer player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
+        if (progress(player).mewoCut()) {
+            say(player, event.after() != null ? event.after().lines() : List.of());
+            return;
+        }
+        int yes = MEWO_YES.getOrDefault(player.getUUID(), 0);
+        String[] stare = event.stares().get(Math.min(yes, event.stares().size() - 1));
+        BlackSpaceSequence.Ask asked = event.ask();
+        String[] question = event.question() != null ? event.question() : stare;
+        PacketDistributor.sendToPlayer(player, new DialoguePayload(List.of(line(stare)), Optional.of(new DialoguePayload.Ask(line(question),
+                asked != null ? asked.choices() : List.of(), List.of(1), List.of(), event.key(sequence.map())))));
+    }
+
+    /** A question the server answers (DialogueChoicePayload): MEWO's. */
+    public static void answered(ServerPlayer player, String eventKey, int choice) {
+        int map;
+        try {
+            map = Integer.parseInt(eventKey.substring(0, eventKey.indexOf(':')));
+        } catch (RuntimeException e) {
+            return;
+        }
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        BlackSpaceSequence.Event event = sequence == null ? null
+                : sequence.events().stream().filter(e -> e.key(map).equals(eventKey)).findFirst().orElse(null);
+        if (event == null || event.stares().isEmpty() || progress(player).mewoCut() || choice != 0) {
+            return;
+        }
+        int yes = MEWO_YES.merge(player.getUUID(), 1, Integer::sum);
+        if (yes < event.stares().size()) {
+            mewo(player, sequence, event);
+            return;
+        }
+        // The seventh: (60 frames) GEN_stab, her drawing cut open, (180 frames) "You cut open MEWO." For good.
+        MEWO_YES.remove(player.getUUID());
+        set(player, progress(player).withMewoCut());
+        later(player, 24, () -> player.playNotifySound(ModSounds.DEFEAT_SELF_STAB.value(), SoundSource.PLAYERS, 0.9F, 1));
+        later(player, 28, () -> {
+            SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(eventKey);
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
+                    new Vec3(map, event.x(), event.y())));
+        });
+        later(player, 88, () -> say(player, event.after() != null ? event.after().lines() : List.of()));
+    }
+
+    /** Whether a player is where STAB is its way out (CAT DISSECTION): there at any time, back to BLACK SPACE's room. */
+    public static boolean stabWayOut(Player player) {
+        return inSequences(player.level()) && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == CAT_DISSECTION;
+    }
+
+    /** STABbed itself there: back in BLACK SPACE's room (where it gets up), its BLACK KEY with it. */
+    public static void stabbedOut(ServerPlayer player) {
+        MEWO_YES.remove(player.getUUID());
+        backToRoom(player, false);
     }
 
     /** What goes along with a player in a sequence (on that map), and when it next says its lines (game time). */

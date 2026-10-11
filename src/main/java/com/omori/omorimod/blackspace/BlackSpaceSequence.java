@@ -16,11 +16,11 @@ import java.util.List;
  * One of BLACK SPACE's sequences, in the order its doors lead to them (assets/omori/blackspace/sequences.json, made by
  * tools/headspace/Bs.java from OmoriSource's CE 217 and the maps' events): its map (laid out as the Vast Forest's are,
  * see headspace/Headspace, in BlackSpace.SEQUENCES), where OMORI comes in and facing, its parallax (all round it), the
- * door that closes behind it, its BLACK KEY, the RED HANDS that take it back once it holds a key (tiles, and their
- * direction: 2, 4, 6, 8), and its other events.
+ * door that closes behind it, its BLACK KEY (or who gives it, once talked to), the RED HANDS that take it back once it
+ * holds a key (tiles, and their direction: 2, 4, 6, 8), and its other events.
  */
 public record BlackSpaceSequence(int index, int map, int x, int y, int dir, String name, @Nullable Parallax parallax,
-                                 @Nullable int[] door, @Nullable int[] key, List<int[]> hands, List<Event> events) {
+                                 @Nullable int[] door, @Nullable int[] key, boolean keyGiven, List<int[]> hands, List<Event> events) {
 
     /** A parallax (textures/blackspace/parallax/&lt;name&gt;.png) and how it scrolls (OMORI's parallaxSx, Sy). */
     public record Parallax(String name, int sx, int sy) {
@@ -35,11 +35,13 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * (OMORI's tone: red, green, blue, grey); how near OMORI makes it fade away (tiles; 0: never); whether it lies on
      * the floor (below characters: a footprint); how often (frames) it goes along with OMORI once used, saying its lines
      * again (an extra follower: SOMETHING; 0: never); how often (frames) it says them while OMORI is there (a parallel
-     * page; 0: never), the line said the one for how many of those columns OMORI has passed.
+     * page; 0: never), the line said the one for how many of those columns OMORI has passed. CAT DISSECTION's: what the
+     * BUTLER says later (his later pages, in order), how MEWO stares each time OMORI is asked, and the question.
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
-                        @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages) {
+                        @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
+                        List<List<String[]>> later, List<String[]> stares, @Nullable String[] question) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -132,7 +134,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 }
                 out.add(new BlackSpaceSequence(index++, s.get("map").getAsInt(), s.get("x").getAsInt(), s.get("y").getAsInt(),
                         s.get("dir").getAsInt(), s.get("name").getAsString(), parallax, s.has("door") ? ints(s.getAsJsonArray("door")) : null,
-                        s.has("key") ? ints(s.getAsJsonArray("key")) : null, List.copyOf(hands), List.copyOf(events)));
+                        s.has("key") ? ints(s.getAsJsonArray("key")) : null, s.has("keyGiven") && s.get("keyGiven").getAsBoolean(),
+                        List.copyOf(hands), List.copyOf(events)));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
@@ -151,7 +154,28 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 sound(o), after, o.has("fade") && o.get("fade").getAsBoolean(), o.has("tint") ? ints(o.getAsJsonArray("tint")) : null,
                 o.has("vanish") ? o.get("vanish").getAsInt() : 0, o.has("below") && o.get("below").getAsBoolean(),
                 o.has("follows") ? o.get("follows").getAsInt() : 0, o.has("every") ? o.get("every").getAsInt() : 0,
-                o.has("stages") ? ints(o.getAsJsonArray("stages")) : new int[0]);
+                o.has("stages") ? ints(o.getAsJsonArray("stages")) : new int[0], later(o), o.has("stares") ? lines(o, "stares") : List.of(),
+                o.has("question") ? pair(o.getAsJsonArray("question")) : null);
+    }
+
+    private static List<List<String[]>> later(JsonObject o) {
+        List<List<String[]>> out = new ArrayList<>();
+        for (JsonElement page : o.has("later") ? o.getAsJsonArray("later") : new JsonArray()) {
+            List<String[]> lines = new ArrayList<>();
+            page.getAsJsonArray().forEach(l -> lines.add(pair(l.getAsJsonArray())));
+            out.add(List.copyOf(lines));
+        }
+        return List.copyOf(out);
+    }
+
+    private static String[] pair(JsonArray a) {
+        return new String[]{a.get(0).getAsString(), a.get(1).getAsString()};
+    }
+
+    private static List<String[]> lines(JsonObject o, String key) {
+        List<String[]> lines = new ArrayList<>();
+        o.getAsJsonArray(key).forEach(l -> lines.add(pair(l.getAsJsonArray())));
+        return List.copyOf(lines);
     }
 
     @Nullable
