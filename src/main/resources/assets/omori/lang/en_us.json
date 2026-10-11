@@ -824,5 +824,15 @@
   "blackspace.omori.black_space_rev.message_368": "Maaaaaaannnnnnnnnnnnn...\nAUBREY always gets what she wants...",
   "blackspace.omori.basils_deathtrap.message_90": "OMORI... I don't like this place at all...\nIt doesn't feel very safe here.",
   "blackspace.omori.basils_deathtrap.message_91": "But... at least we have each other. Haha...",
-  "blackspace.omori.basils_deathtrap.message_92": "Actually... There's something that's been really bothering me...\nWould you care to hear me out?"
+  "blackspace.omori.basils_deathtrap.message_92": "Actually... There's something that's been really bothering me...\nWould you care to hear me out?",
+  "entity.omori.glitch_sprout_mole": "LOST SPROUT CREEPER?",
+  "entity.omori.glitch_forest_bunny": "FOREST RABBIT?",
+  "entity.omori.glitch_dust_bunny": "DUST SLIME?",
+  "entity.omori.glitch_bug_bunny": "SPIDER BUNNY?",
+  "entity.omori.glitch_ghost_bunny": "GHOST VEX?",
+  "item.omori.glitch_sprout_mole_spawn_egg": "LOST SPROUT CREEPER? Spawn Egg",
+  "item.omori.glitch_forest_bunny_spawn_egg": "FOREST RABBIT? Spawn Egg",
+  "item.omori.glitch_dust_bunny_spawn_egg": "DUST SLIME? Spawn Egg",
+  "item.omori.glitch_bug_bunny_spawn_egg": "SPIDER BUNNY? Spawn Egg",
+  "item.omori.glitch_ghost_bunny_spawn_egg": "GHOST VEX? Spawn Egg"
 }

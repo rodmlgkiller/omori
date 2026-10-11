@@ -79,6 +79,18 @@ public final class ModItems {
         }
     }
 
+    /** The Vast Forest's glitches (glitch/GlitchKind), in the order they come: their OMORI enemy's colour, their mob's. */
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_SPROUT_MOLE_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SPROUT_MOLE, 0xD9A46C, 0x0DA70B);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_FOREST_BUNNY_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.FOREST_BUNNY, 0xFBE7F0, 0x995F40);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_DUST_BUNNY_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.DUST_BUNNY, 0xB5AC9E, 0x7EBF6E);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_BUG_BUNNY_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.BUG_BUNNY, 0xFFDDEE, 0xA80E0E);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_GHOST_BUNNY_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.GHOST_BUNNY, 0x3A1A6E, 0x8C9DB6);
+
     /** OMORI's own creative tab, with the SHINY KNIFE on it: every item of the mod. */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("omori", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup." + OmoriMod.MOD_ID))
@@ -96,5 +108,12 @@ public final class ModItems {
 
     private static DeferredItem<ToyItem> toy(String id, Supplier<Toy> toy) {
         return ITEMS.register(id, () -> new ToyItem(toy));
+    }
+
+    private static DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> glitchEgg(
+            net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.entity.EntityType<?>, ? extends net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob>> type,
+            int back, int spots) {
+        return ITEMS.register(type.getId().getPath() + "_spawn_egg",
+                () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(type, back, spots, new net.minecraft.world.item.Item.Properties()));
     }
 }

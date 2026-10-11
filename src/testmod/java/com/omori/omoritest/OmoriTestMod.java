@@ -5750,6 +5750,199 @@ public final class OmoriTestMod {
         step(4, () -> mc.gui.getChat().clearMessages(false));
         step(1, () -> screenshot("omoritest_juice_prop_not_omori.png"));
         commands(1, "kill @e[type=husk,distance=..40]");
+
+        section("glitch_mobs");
+        // The Vast Forest's glitches (OMORI enemy + Minecraft mob): each kind in a row of different seeds, seen from the
+        // front and from three quarters; then how they behave (after everyone but "Mari?" and each other; the dust one
+        // coming apart; the mole bursting without breaking anything; the ghost floating); then coming out in the Vast
+        // Forest where their enemy was.
+        String[] difficultyWas = {"normal"};
+        serverCheck(1, "(difficulty normal)", player -> {
+            difficultyWas[0] = player.server.getWorldData().getDifficulty().getKey();
+            return true;
+        });
+        // (The player out of the pictures, behind the cameras.)
+        commands(1, "difficulty normal", "class @s none", "gamemode creative", "time set noon", "weather clear",
+                "tp @s 1000.5 -60 994.5 0 0");
+        int[][] seeds = {{11, 2024, -7, 90210, 31337, 4}, {5, 77, 1234, -999, 8080, 42}, {3, 18, 600, -42, 7777, 1}, {9, 64, 2048, -5, 4096, 12},
+                {2, 21, 3333, -77, 5150, 8}};
+        com.omori.omorimod.glitch.GlitchKind[] kinds = com.omori.omorimod.glitch.GlitchKind.values();
+        for (com.omori.omorimod.glitch.GlitchKind kind : kinds) {
+            serverCheck(1, "(a row of " + kind + ")", player -> {
+                discardGlitches(player);
+                int[] row = seeds[kind.ordinal()];
+                for (int i = 0; i < row.length; i++) {
+                    spawnGlitch(player.serverLevel(), kind, row[i], 995.5 + i * 2.6, -60, 1006.5, 180, false);
+                }
+                return true;
+            });
+            step(30, () -> {
+                mc.options.hideGui = true;
+                com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002, -58.2, 999.5), new Vec3(1002, -59.4, 1006.5)));
+            });
+            step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_row.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1009, -57.8, 1013), new Vec3(1002, -59.4, 1006.5))));
+            step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_row_back.png"));
+            // Each close: from its front, a little to one side and over it.
+            for (int i = 0; i < seeds[kind.ordinal()].length; i++) {
+                double x = 995.5 + i * 2.6;
+                float side = i % 2 == 0 ? 1.1F : -1.1F, back = kind == com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY ? 1.6F : 0;
+                step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(x + side, -58.6 + back / 3, 1004.2 - back), new Vec3(x, -59.45, 1006.5))));
+                int n = i;
+                step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_" + n + ".png"));
+            }
+            step(0, () -> {
+                com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+                mc.options.hideGui = false;
+            });
+            serverCheck(1, kind + ": all drawn (none failed to be made)", player ->
+                    player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(30)).size() == seeds[kind.ordinal()].length);
+        }
+        // After everyone and everything alive: a cow yes; "Mari?" and another glitch never.
+        serverCheck(1, "(a bunny, a spider, a cow and \"Mari?\")", player -> {
+            discardGlitches(player);
+            var level = player.serverLevel();
+            spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, 5, 1000.5, -60, 1008.5, 0, true).addTag("bunny");
+            spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY, 9, 1003.5, -60, 1008.5, 0, true).addTag("spider");
+            var mari = com.omori.omorimod.hangman.ModEntities.MARI.get().create(level);
+            mari.moveTo(1001.5, -60, 1010.5, 0, 0);
+            mari.addTag("glitchmari");
+            level.addFreshEntity(mari);
+            return true;
+        });
+        serverCheck(60, "glitches go after neither \"Mari?\" nor each other", player -> {
+            var glitches = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(30));
+            var mari = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(30));
+            LOGGER.info("[OMORITEST] glitch targets: {}", glitches.stream().map(g -> g.getType().getDescriptionId() + "->" + g.getTarget()).toList());
+            return glitches.size() == 2 && mari.size() == 1 && glitches.stream().allMatch(g -> g.getTarget() == null && !g.canAttack(mari.get(0))
+                    && glitches.stream().noneMatch(o -> o != g && g.canAttack(o)));
+        });
+        commands(1, "summon minecraft:cow 1002 -60 1012 {Tags:[\"glitchcow\"]}");
+        // (Looked at each tick: it may be killed soon after.)
+        boolean[] afterCow = {false};
+        for (int t = 0; t < 80; t++) {
+            step(1, () -> withServerPlayer(player -> afterCow[0] |= player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class,
+                    player.getBoundingBox().inflate(30)).stream().anyMatch(g -> g.getTarget() instanceof net.minecraft.world.entity.animal.Cow)));
+        }
+        serverCheck(1, "a glitch goes after a cow", player -> afterCow[0]);
+        commands(1, "kill @e[type=cow,distance=..40]", "gamemode survival", "effect give @s minecraft:resistance 60 4 true");
+        serverCheck(40, "and after a player in survival", player -> {
+            var glitches = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(30));
+            return glitches.stream().anyMatch(g -> g.getTarget() == player);
+        });
+        commands(1, "gamemode creative", "effect clear @s");
+        serverCheck(1, "(\"Mari?\" gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(30)).forEach(
+                    com.omori.omorimod.headspace.MariEntity::forget);
+            discardGlitches(player);
+            return true;
+        });
+        // A big DUST SLIME? beaten: two to four middling ones.
+        serverCheck(1, "(a big dust slime)", player -> {
+            var dust = (com.omori.omorimod.glitch.GlitchDustBunny) spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.DUST_BUNNY, 3, 1000.5, -60, 1007.5, 180, false);
+            dust.setSize(3, true);
+            return dust.getBbWidth() > 1.4F;
+        });
+        serverCheck(1, "(beaten)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchDustBunny.class, player.getBoundingBox().inflate(30)).forEach(
+                    net.minecraft.world.entity.LivingEntity::kill);
+            return true;
+        });
+        serverCheck(30, "a beaten big dust slime comes apart in 2 to 4 middling ones", player -> {
+            var dust = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchDustBunny.class, player.getBoundingBox().inflate(30));
+            LOGGER.info("[OMORITEST] dust after: {}", dust.stream().map(d -> d.size() + (d.isAlive() ? "" : " dead")).toList());
+            return dust.size() >= 2 && dust.size() <= 4 && dust.stream().allMatch(d -> d.size() == 2 && d.isAlive());
+        });
+        // The LOST SPROUT CREEPER? next to a husk: swells, bursts; the husk hurt, the ground whole, the mole gone.
+        serverCheck(1, "(a mole and a husk)", player -> {
+            discardGlitches(player);
+            var huskThere = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            huskThere.moveTo(1000.5, -60, 1009.5, 180, 0);
+            huskThere.setNoAi(true);
+            huskThere.addTag("glitchhusk");
+            player.serverLevel().addFreshEntity(huskThere);
+            spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE, 11, 1000.5, -60, 1007.5, 0, true);
+            return true;
+        });
+        step(20, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1004, -58, 1004), new Vec3(1000.5, -59.2, 1008.5)));
+        });
+        step(2, () -> screenshot("omoritest_glitch_mole_swelling.png"));
+        serverCheck(80, "the mole burst: the husk hurt, nothing of the ground broken, the mole gone", player -> {
+            var level = player.serverLevel();
+            var husks = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(30));
+            boolean moleGone = level.getEntitiesOfClass(com.omori.omorimod.glitch.GlitchSproutMole.class, player.getBoundingBox().inflate(30)).isEmpty();
+            boolean ground = !level.getBlockState(new BlockPos(1000, -61, 1008)).isAir() && !level.getBlockState(new BlockPos(1000, -61, 1007)).isAir();
+            LOGGER.info("[OMORITEST] burst: mole gone {}, husk {}, ground {}", moleGone, husks.stream().map(h -> h.getHealth()).toList(), ground);
+            return moleGone && ground && husks.size() == 1 && husks.get(0).getHealth() < husks.get(0).getMaxHealth();
+        });
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]");
+        // The GHOST VEX? floats.
+        serverCheck(1, "(a ghost)", player -> {
+            spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.GHOST_BUNNY, 2, 1000.5, -58, 1008.5, 180, true);
+            return true;
+        });
+        serverCheck(60, "the ghost floats (no falling)", player -> {
+            var ghosts = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchGhostBunny.class, player.getBoundingBox().inflate(30));
+            LOGGER.info("[OMORITEST] ghost at {}", ghosts.stream().map(g -> g.position()).toList());
+            return ghosts.size() == 1 && ghosts.get(0).isNoGravity() && ghosts.get(0).getY() > -60.5;
+        });
+        serverCheck(1, "(gone)", player -> {
+            discardGlitches(player);
+            return true;
+        });
+        // Where they come: in PINWHEEL FOREST (map 99) bunnies and moles; never at the playground.
+        commands(1, "gamemode survival", "effect give @s minecraft:resistance 120 4 true",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(40, forestTpWalkable(99));
+        serverCheck(1, "nothing comes at the playground; at PINWHEEL FOREST, its bunnies and moles",
+                player -> com.omori.omorimod.glitch.GlitchSpawner.at(92).length == 0
+                        && java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(99)).containsAll(
+                        java.util.List.of(com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE)));
+        serverCheck(1, "glitches come out round a player in PINWHEEL FOREST, of its own", player -> {
+            java.util.List<com.omori.omorimod.glitch.GlitchMob> made = new java.util.ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                var glitch = com.omori.omorimod.glitch.GlitchSpawner.spawnNear(player.serverLevel(), player, player.getRandom());
+                if (glitch != null) {
+                    made.add(glitch);
+                }
+            }
+            LOGGER.info("[OMORITEST] came: {}", made.stream().map(g -> g.kind() + " map " + Headspace.mapAt(g.getX(), g.getY(), g.getZ()) + " at " + g.blockPosition()).toList());
+            return made.size() >= 6 && made.stream().allMatch(g -> java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(
+                    Headspace.mapAt(g.getX(), g.getY(), g.getZ()))).contains(g.kind()));
+        });
+        serverCheck(1, "(three in sight)", player -> {
+            discardGlitches(player);
+            Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot());
+            com.omori.omorimod.glitch.GlitchKind[] shown = {com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE,
+                    com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY};
+            for (int i = 0; i < 3; i++) {
+                Vec3 at = player.position().add(ahead.scale(5 + i)).add(ahead.z * (i - 1) * 2.5, 0, -ahead.x * (i - 1) * 2.5);
+                var glitch = com.omori.omorimod.glitch.GlitchSpawner.spawn(player.serverLevel(), shown[i], at.x, player.getBlockY(), at.z, player.getRandom());
+                if (glitch != null) {
+                    glitch.setNoAi(true);
+                    glitch.setYRot(player.getYRot() + 180);
+                    glitch.setYBodyRot(player.getYRot() + 180);
+                    glitch.setYHeadRot(player.getYRot() + 180);
+                }
+            }
+            return true;
+        });
+        step(30, () -> mc.options.hideGui = true);
+        step(2, () -> screenshot("omoritest_glitch_in_the_forest.png"));
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(1, "(all glitches gone, the difficulty as it was)", player -> {
+            discardGlitches(player);
+            player.server.setDifficulty(net.minecraft.world.Difficulty.byName(difficultyWas[0]), true);
+            return true;
+        });
+        commands(1, "effect clear @s", "gamemode creative", "tp @s 1000 -60 1000 0 0");
         section("end");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
@@ -5990,6 +6183,40 @@ public final class OmoriTestMod {
         side.moveTo(at.x, at.y, at.z, mc.player.yBodyRot - 90, 5);
         side.setOldPosAndRot();
         return side;
+    }
+
+    /** A glitch of a kind with that seed (a middling DUST SLIME?), turned to yaw, moving by itself or not. */
+    private static com.omori.omorimod.glitch.GlitchMob spawnGlitch(net.minecraft.server.level.ServerLevel level, com.omori.omorimod.glitch.GlitchKind kind,
+                                                                  int seed, double x, double y, double z, float yaw, boolean ai) {
+        com.omori.omorimod.glitch.GlitchMob glitch = com.omori.omorimod.glitch.GlitchEntities.type(kind).create(level);
+        glitch.setSeed(seed);
+        if (glitch instanceof com.omori.omorimod.glitch.GlitchDustBunny dust) {
+            dust.setSize(2, true);
+        }
+        glitch.setNoAi(!ai);
+        glitch.setPersistenceRequired();
+        glitch.moveTo(x, y, z, yaw, 0);
+        glitch.setYHeadRot(yaw);
+        glitch.setYBodyRot(yaw);
+        level.addFreshEntity(glitch);
+        return glitch;
+    }
+
+    /** Every glitch in the player's level gone (not beaten: nothing comes apart). */
+    private static void discardGlitches(ServerPlayer player) {
+        player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(256))
+                .forEach(net.minecraft.world.entity.Entity::discard);
+    }
+
+    /** A camera at {@code at}, looking at {@code target}. */
+    private static net.minecraft.world.entity.Marker lookCamera(Vec3 at, Vec3 target) {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.Marker camera = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        Vec3 to = target.subtract(at);
+        camera.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
+                (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
+        camera.setOldPosAndRot();
+        return camera;
     }
 
     /** From its right, low and near, looking up under its raised arms at its chest. */

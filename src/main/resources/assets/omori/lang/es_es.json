@@ -820,5 +820,15 @@
   "blackspace.omori.black_space_rev.message_666": "Bueno... Siempre hay otra... pero...",
   "blackspace.omori.basils_deathtrap.message_90": "OMORI... Este sitio no me gusta nada...\nAquí no me siento muy seguro.",
   "blackspace.omori.basils_deathtrap.message_91": "Pero... al menos nos tenemos el uno al otro. Jaja...",
-  "blackspace.omori.basils_deathtrap.message_92": "La verdad... Hay algo que me ha estado preocupando mucho...\n¿Te importaría escucharme?"
+  "blackspace.omori.basils_deathtrap.message_92": "La verdad... Hay algo que me ha estado preocupando mucho...\n¿Te importaría escucharme?",
+  "entity.omori.glitch_sprout_mole": "¿TOPO BROTE CREEPER?",
+  "entity.omori.glitch_forest_bunny": "¿CONEJO DEL BOSQUE?",
+  "entity.omori.glitch_dust_bunny": "¿SLIME DE POLVO?",
+  "entity.omori.glitch_bug_bunny": "¿CONEJITO ARAÑA?",
+  "entity.omori.glitch_ghost_bunny": "¿VEX FANTASMA?",
+  "item.omori.glitch_sprout_mole_spawn_egg": "Huevo de ¿TOPO BROTE CREEPER?",
+  "item.omori.glitch_forest_bunny_spawn_egg": "Huevo de ¿CONEJO DEL BOSQUE?",
+  "item.omori.glitch_dust_bunny_spawn_egg": "Huevo de ¿SLIME DE POLVO?",
+  "item.omori.glitch_bug_bunny_spawn_egg": "Huevo de ¿CONEJITO ARAÑA?",
+  "item.omori.glitch_ghost_bunny_spawn_egg": "Huevo de ¿VEX FANTASMA?"
 }

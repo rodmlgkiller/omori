@@ -31,6 +31,7 @@ public class OmoriMod {
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
         ModEntities.ENTITY_TYPES.register(modBus);
+        com.omori.omorimod.glitch.GlitchEntities.ENTITY_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModEffects.EFFECTS.register(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);
@@ -38,5 +39,6 @@ public class OmoriMod {
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.headspace.MariConfig.SPEC, "omori-mari-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.battle.DefeatConfig.SPEC, "omori-defeat-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.classes.OmoriNamesConfig.SPEC, "omori-names-server.toml");
+        container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.glitch.GlitchConfig.SPEC, "omori-glitch-server.toml");
     }
 }
