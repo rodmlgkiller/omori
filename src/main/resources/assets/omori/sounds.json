@@ -127,5 +127,9 @@
   "defeat.door_close": {"sounds": ["omori:defeat/door_close"], "subtitle": "subtitles.omori.defeat.door_close"},
   "defeat.door_enter": {"sounds": ["omori:defeat/door_enter"]},
   "defeat.self_stab": {"sounds": ["omori:defeat/self_stab"], "subtitle": "subtitles.omori.defeat.self_stab"},
-  "defeat.something": {"sounds": ["omori:defeat/something"], "subtitle": "subtitles.omori.defeat.something"}
+  "defeat.something": {"sounds": ["omori:defeat/something"], "subtitle": "subtitles.omori.defeat.something"},
+  "blackspace.se.se_bs_strange_movement": {"sounds": ["omori:blackspace/se/se_bs_strange_movement"]},
+  "blackspace.se.se_bs_weird_cat": {"sounds": ["omori:blackspace/se/se_bs_weird_cat"]},
+  "blackspace.se.se_locked_door": {"sounds": ["omori:blackspace/se/se_locked_door"]},
+  "blackspace.se.se_tree_rustle": {"sounds": ["omori:blackspace/se/se_tree_rustle"]}
 }

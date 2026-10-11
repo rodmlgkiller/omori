@@ -3685,6 +3685,62 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_3");
+        // EMPTY FIELD (map 265): on its black floor, its stick figures standing (giant) and bent over (arcs), its bells;
+        // the SCRIBBLES say one line each time in turn (shared), after SE_bs_strange_movement.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 3");
+        serverCheck(40, "in EMPTY FIELD (map 265)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 265);
+        step(60, () -> mc.setScreen(null));
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{52, 22, 0, 6}, {47, 72, 180, 4}, {86, 66, 180, 12}, {6, 82, 180, 15}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(265);
+                player.connection.teleport(at.blockX(view[0]), at.y() + 4, at.blockZ(view[1]), view[2], view[3]);
+                return true;
+            });
+            step(view[0] == 52 ? 40 : 15, () -> screenshot("omoritest_bs3_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> {
+            WhiteSpaceSceneScreen.speed = 10;
+            check("SE_bs_strange_movement known", mc.getSoundManager().getSoundEvent(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("omori", "blackspace.se.se_bs_strange_movement")) != null);
+        });
+        // Two SCRIBBLES (42, 34 and 23, 16): the first line, the second (counted for both), then the third.
+        String[] scribbleLines = {"message_60", "message_61", "message_62"};
+        int[][] scribbles = {{42, 34}, {42, 34}, {23, 16}};
+        for (int i = 0; i < 3; i++) {
+            int[] s = scribbles[i];
+            String line = scribbleLines[i];
+            serverCheck(1, "a SCRIBBLE used (" + s[0] + ", " + s[1] + ")", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(265);
+                int ground = 2 * com.omori.omorimod.headspace.Headspace.map(265).level(s[0], s[1]);
+                player.connection.teleport(at.blockX(s[0]) + 1, at.y() + 1 + ground, at.blockZ(s[1] + 2) + 1, 180, 20);
+                BlockPos pos = new BlockPos(at.blockX(s[0]), at.y() + 1 + ground, at.blockZ(s[1]));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+            });
+            step(12, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev." + line)));
+            if (i == 0) step(1, () -> screenshot("omoritest_bs3_scribble.png"));
+            step(1, () -> mc.setScreen(null));
+        }
+        // A bell (84, 56).
+        serverCheck(1, "a bell rung", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(265);
+            BlockPos pos = new BlockPos(at.blockX(84), at.y() + 1, at.blockZ(56));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(12, () -> check("...\"You ring the bell... but it doesn't make a sound.\"",
+                sceneLineIs("blackspace.omori.black_space_flavor_text.message_28")));
+        step(1, () -> mc.setScreen(null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

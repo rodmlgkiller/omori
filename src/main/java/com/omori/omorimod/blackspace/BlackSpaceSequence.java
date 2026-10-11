@@ -28,13 +28,19 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
 
     /**
      * One of its events: its tile, how it is set off (OMORI's trigger: 0 used, 1 / 2 touched, 3 when coming in), whether
-     * it stands in the way, what it looks like (or nothing), and what it says ([speaker lang key or "", text lang key]).
+     * it stands in the way, what it looks like (or nothing), what it says ([speaker lang key or "", text lang key]) and
+     * asks; the variable that picks which of its lines it says, one each time in turn (shared with the events counting
+     * by the same one; 0: all of them), and the sound it makes first.
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
-                        @Nullable Ask ask) {
+                        @Nullable Ask ask, int counter, @Nullable Sound sound) {
         public boolean talks() {
             return !lines.isEmpty() || ask != null;
         }
+    }
+
+    /** A sound (the mod's "blackspace.se.&lt;name&gt;") and OMORI's volume and pitch for it (100: as it is). */
+    public record Sound(String name, int volume, int pitch) {
     }
 
     /**
@@ -142,8 +148,13 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
             JsonArray q = a.getAsJsonArray("question");
             ask = new Ask(new String[]{q.get(0).getAsString(), q.get(1).getAsString()}, List.copyOf(choices), List.copyOf(ends), List.copyOf(replies));
         }
+        Sound sound = null;
+        if (o.has("sound")) {
+            JsonObject s = o.getAsJsonObject("sound");
+            sound = new Sound(s.get("name").getAsString(), s.get("volume").getAsInt(), s.get("pitch").getAsInt());
+        }
         return new Event(o.get("name").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("trigger").getAsInt(),
-                o.get("solid").getAsBoolean(), sprite, List.copyOf(lines), ask);
+                o.get("solid").getAsBoolean(), sprite, List.copyOf(lines), ask, o.has("counter") ? o.get("counter").getAsInt() : 0, sound);
     }
 
     private static int[] ints(JsonArray array) {

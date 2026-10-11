@@ -123,6 +123,8 @@ public final class BlackSpace {
     private static final int AUTORUN_AFTER = 40;
     /** The touched event each player stands on ("map:x,y"). */
     private static final Map<UUID, String> TOUCHED = new HashMap<>();
+    /** OMORI's variables counting what events have said to each player (BlackSpaceSequence.Event.counter -> said). */
+    private static final Map<UUID, Map<Integer, Integer>> COUNTERS = new HashMap<>();
     /** Omori players on their way in from WHITE SPACE's LAPTOP (until their screen says it is time). */
     private static final Set<UUID> COMING = new HashSet<>();
 
@@ -171,6 +173,7 @@ public final class BlackSpace {
     public static void reset(ServerPlayer player) {
         set(player, BlackSpaceProgress.NEW);
         ENTERING.remove(player.getUUID());
+        COUNTERS.remove(player.getUUID());
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -464,9 +467,23 @@ public final class BlackSpace {
         }
         BlackSpaceSequence.Event event = sequence.talkerAt(Mth.floor(Headspace.tileX(map, pos.getX() + 0.5)),
                 Mth.floor(Headspace.tileY(map, pos.getZ() + 0.5)));
-        if (event != null) {
-            say(player, event.lines(), event.ask());
+        if (event == null) {
+            return;
         }
+        if (event.sound() != null) {
+            var sound = event.sound();
+            player.playNotifySound(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                    "blackspace.se." + sound.name())), SoundSource.PLAYERS, sound.volume() / 100F, sound.pitch() / 100F);
+        }
+        List<String[]> lines = event.lines();
+        if (event.counter() != 0) {
+            // One line each time, in turn (the last one again after that), counted for all who count by the same.
+            Map<Integer, Integer> counted = COUNTERS.computeIfAbsent(player.getUUID(), u -> new HashMap<>());
+            int said = counted.getOrDefault(event.counter(), 0);
+            lines = java.util.Collections.singletonList(lines.get(Math.min(said, lines.size() - 1)));
+            counted.put(event.counter(), said + 1);
+        }
+        say(player, lines, event.ask());
     }
 
     private static void say(ServerPlayer player, List<String[]> lines) {

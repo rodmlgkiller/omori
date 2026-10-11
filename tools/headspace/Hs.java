@@ -53,10 +53,16 @@ public class Hs {
      * in FLAT_AREAS stay on the floor, and what is in SKY_AREAS floats up, lying (style 15).
      */
     static void standUp(int id, BufferedImage flat, int pw, int ph, List<Sprite> sprites) {
+        // (Some are drawn on a black floor of their own (EMPTY FIELD): that black, and what is all but it, is nothing.)
+        Map<Integer, Integer> all = new HashMap<>();
+        for (int y = 0; y < ph; y++) for (int x = 0; x < pw; x++) all.merge(flat.getRGB(x, y), 1, Integer::sum);
+        int floor = Collections.max(all.entrySet(), Map.Entry.comparingByValue()).getKey();
+        boolean drawnFloor = (floor >>> 24) == 0xFF && all.get(floor) > pw * ph / 2;
+        java.util.function.IntPredicate empty = c -> (c >>> 24) == 0 || drawnFloor && near(c, floor, 8);
         boolean[] seen = new boolean[pw * ph];
         int stood = 0;
         for (int i = 0; i < pw * ph; i++) {
-            if (seen[i] || (flat.getRGB(i % pw, i / pw) >>> 24) == 0) continue;
+            if (seen[i] || empty.test(flat.getRGB(i % pw, i / pw))) continue;
             List<Integer> part = new ArrayList<>();
             Deque<Integer> q = new ArrayDeque<>(List.of(i));
             seen[i] = true;
@@ -68,7 +74,7 @@ public class Hs {
                     int nx = cx + dx, ny = cy + dy;
                     if (nx < 0 || ny < 0 || nx >= pw || ny >= ph) continue;
                     int n = ny * pw + nx;
-                    if (!seen[n] && (flat.getRGB(nx, ny) >>> 24) > 0) { seen[n] = true; q.add(n); }
+                    if (!seen[n] && !empty.test(flat.getRGB(nx, ny))) { seen[n] = true; q.add(n); }
                 }
             }
             int x0 = pw, y0 = ph, x1 = -1, y1 = -1;
@@ -87,13 +93,19 @@ public class Hs {
             BufferedImage pic = img(w, h);
             for (int c : part) {
                 pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
-                flat.setRGB(c % pw, c / pw, 0);
+                flat.setRGB(c % pw, c / pw, drawnFloor ? floor : 0);
             }
             STYLE.put(pic, style);
             sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
             stood++;
         }
         System.out.println(id + ": " + stood + " drawings stand up");
+    }
+
+    /** Whether two colours are within d of each other in every channel. */
+    static boolean near(int a, int b, int d) {
+        for (int s = 0; s < 24; s += 8) if (Math.abs((a >> s & 0xFF) - (b >> s & 0xFF)) > d) return false;
+        return true;
     }
 
     static boolean decor(Tiled.Ts ts, int local) {

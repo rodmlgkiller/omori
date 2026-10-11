@@ -32,6 +32,10 @@ public class Bs {
     static Path chars, langs;
     /** Lines said: lang key -> text; speakers: key -> name. */
     static final Map<String, String> LANG = new TreeMap<>();
+    /** The sounds events make (OMORI's SE names), fetched into chars' sibling "se" and given to the mod. */
+    static final Set<String> SOUNDS = new TreeSet<>();
+    /** Their names in the mod -> OMORI's. */
+    static final Map<String, String> SE_NAMES = new HashMap<>();
 
     public static void main(String[] a) throws Exception {
         Path vf = Path.of(a[0]);
@@ -101,6 +105,7 @@ public class Bs {
         Files.createDirectories(out.getParent());
         Files.writeString(out, new GsonBuilder().create().toJson(all));
         mergeLang(res.resolve("assets/omori/lang/en_us.json"));
+        sounds(res);
         System.out.println(all.size() + " sequences, " + LANG.size() + " lines");
     }
 
@@ -167,7 +172,81 @@ public class Bs {
         }
         out.add("lines", lines);
         if (ask != null) out.add("ask", ask);
+        int counter = counter(page, indent);
+        if (counter != 0 && lines.size() > 1) out.addProperty("counter", counter);
+        JsonObject sound = sound(page);
+        if (sound != null && (lines.size() > 0 || ask != null)) {
+            out.add("sound", sound);
+            SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
+        }
         return drawn || lines.size() > 0 || ask != null ? out : null;
+    }
+
+    /**
+     * The variable its lines are said by, one each time in turn (each in "if variable V = n", V counting up: SCRIBBLE's
+     * lines), or 0 if they are all said.
+     */
+    static int counter(JsonObject page, int indent) {
+        int variable = 0;
+        JsonObject last = null;
+        for (JsonElement c : page.getAsJsonArray("list")) {
+            JsonObject cmd = c.getAsJsonObject();
+            if (message(cmd) != null && cmd.get("indent").getAsInt() == indent) {
+                JsonArray p = last == null ? null : last.getAsJsonArray("parameters");
+                if (p == null || last.get("code").getAsInt() != 111 || p.get(0).getAsInt() != 1) return 0;
+                if (variable != 0 && variable != p.get(1).getAsInt()) return 0;
+                variable = p.get(1).getAsInt();
+            }
+            if (cmd.get("code").getAsInt() == 111 && cmd.get("indent").getAsInt() == indent - 1) last = cmd;
+        }
+        return variable;
+    }
+
+    /** The sound it plays before saying anything (Play SE: its name, volume and pitch), or null. */
+    static JsonObject sound(JsonObject page) {
+        for (JsonElement c : page.getAsJsonArray("list")) {
+            JsonObject cmd = c.getAsJsonObject();
+            if (message(cmd) != null) return null;
+            if (cmd.get("code").getAsInt() != 250) continue;
+            JsonObject se = cmd.getAsJsonArray("parameters").get(0).getAsJsonObject();
+            String name = se.get("name").getAsString();
+            if (name.isEmpty()) continue;
+            SE_NAMES.put(sheetName(name), name);
+            JsonObject out = new JsonObject();
+            out.addProperty("name", sheetName(name));
+            out.addProperty("volume", se.get("volume").getAsInt());
+            out.addProperty("pitch", se.get("pitch").getAsInt());
+            return out;
+        }
+        return null;
+    }
+
+    /**
+     * The sounds events make: fetched (audio/se), as the mod's sounds/blackspace/se/&lt;name&gt;.ogg, and in its
+     * sounds.json as "blackspace.se.&lt;name&gt;" (added before its last line when missing).
+     */
+    static void sounds(Path res) throws Exception {
+        Path cache = chars.resolveSibling("se"), to = res.resolve("assets/omori/sounds/blackspace/se");
+        Files.createDirectories(cache);
+        Files.createDirectories(to);
+        Path json = res.resolve("assets/omori/sounds.json");
+        String text = Files.readString(json);
+        StringBuilder added = new StringBuilder();
+        for (String name : SOUNDS) {
+            Path p = cache.resolve(name + ".ogg");
+            if (!Files.exists(p)) fetch("audio/se/" + name + ".ogg", p);
+            if (!Files.exists(p)) continue;
+            String id = sheetName(name);
+            Files.copy(p, to.resolve(id + ".ogg"), StandardCopyOption.REPLACE_EXISTING);
+            if (!text.contains("\"blackspace.se." + id + "\"")) {
+                added.append(",\n  \"blackspace.se.").append(id).append("\": {\"sounds\": [\"omori:blackspace/se/").append(id).append("\"]}");
+            }
+        }
+        if (!added.isEmpty()) {
+            int end = text.lastIndexOf('}');
+            String head = text.substring(0, end).stripTrailing();
+            Files.writeString(json, head + added + "\n}\n");
+        }
     }
 
     /**
@@ -251,8 +330,17 @@ public class Bs {
         return out;
     }
 
-    /** OMORI's message codes out: names, fonts, colours, icons, waits; actors' names in. */
+    /** OMORI's message codes out: names, fonts, colours, icons, waits; actors' names in; &lt;br&gt;: a new line. */
     static String clean(String s) {
+        StringBuilder out = new StringBuilder();
+        for (String part : s.split("<br>")) {
+            String line = cleanLine(part);
+            if (!line.isEmpty()) out.append(out.isEmpty() ? "" : "\n").append(line);
+        }
+        return out.toString();
+    }
+
+    static String cleanLine(String s) {
         s = s.replaceAll("\\\\n<[^>]*>", "").replaceAll("\\\\fn<[^>]*>", "");
         s = s.replace("\\n[1]", "OMORI").replace("\\n[8]", "SUNNY").replaceAll("\\\\n\\[\\d+\\]", "OMORI");
         s = s.replaceAll("\\\\[A-Za-z]{1,3}\\[[^\\]]*\\]", "").replaceAll("\\\\[!|.^<>{}]", "");
