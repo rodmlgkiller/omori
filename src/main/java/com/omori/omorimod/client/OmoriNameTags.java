@@ -43,5 +43,9 @@ public final class OmoriNameTags {
         if (event.getEntity() instanceof Player player && OmoriNamesConfig.nameTag() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             event.setContent(Component.literal(OmoriNamesConfig.name()));
         }
+        if (event.getEntity() == net.minecraft.client.Minecraft.getInstance().player && Cinematic.playing()) {
+            // (Its own film: no name over it.)
+            event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+        }
     }
 }

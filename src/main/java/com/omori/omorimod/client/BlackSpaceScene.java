@@ -20,6 +20,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Marker;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -34,8 +37,8 @@ import java.util.Set;
  * A sequence's scene played out as OMORI's event page did (Bs.scene: PLAYGROUND's end, KEL's balls and AUBREY's hammer
  * for BASIL): its actors (the map's events in it, the one going along with OMORI, OMORI) standing as before it, then
  * moving, jumping, turning and through their pictures' frames at OMORI's 60 frames a second, its lines said (waited
- * for), its sounds, the screen shaken; and as it left them once over (or when coming back after it). OMORI stays put
- * meanwhile.
+ * for), its sounds, the screen shaken; and as it left them once over (or when coming back after it). Played as a film
+ * (cinematic): its own camera, the player's HUD gone and nothing of his to do till it is over.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class BlackSpaceScene {
@@ -196,9 +199,24 @@ public final class BlackSpaceScene {
         played.ends = ride.ends();
     }
 
-    /** For tests: whether a scene is being played now (or watched, the screen following someone), and whether this map's is over. */
+    /** For tests: whether a scene is being played now (cinematic), and whether this map's is over. */
     public static boolean running() {
-        return played != null && played.started && (!played.over || played.camera != null && played.actors.values().stream().anyMatch(a -> a.repeat));
+        return cinematic();
+    }
+
+    /**
+     * Whether a scene is being played as a film now: started and not over (a ride: until its end, the raft going on and
+     * on till then), OMORI still on its map. Meanwhile its own camera (OMORI's screen, {@link #onRenderFrame}), and
+     * nothing of the player's to do (CinematicScreen) nor shown (Cinematic).
+     */
+    public static boolean cinematic() {
+        Played p = played;
+        Minecraft mc = Minecraft.getInstance();
+        if (p == null || !p.started || mc.player == null || !BlackSpaceClient.inSequence()
+                || Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ()) != p.map) {
+            return false;
+        }
+        return p.ends > 0 ? p.elapsed < p.ends : !p.over;
     }
 
     public static boolean over(int map) {
@@ -440,9 +458,8 @@ public final class BlackSpaceScene {
                 p.camera = op.has("who") && p.actors.containsKey(op.get("who").getAsString()) ? op.get("who").getAsString() : null;
                 p.cameraBack = op.has("back") ? op.get("back").getAsInt() : 0;
                 if (p.camera != null && mc.player != null && !quietly) {
-                    // (Watched from the south, facing north, as OMORI's screen shows it.)
+                    // (OMORI watching it, facing north, as OMORI's screen shows it.)
                     mc.player.setYRot(180);
-                    mc.player.setXRot(5);
                 }
             }
             default -> {
@@ -583,29 +600,26 @@ public final class BlackSpaceScene {
         a.jumpCount = a.jumpPeak * 2;
     }
 
-    /**
-     * OMORI himself where his actor is now, facing its way (he walks there in it); a little way back from there, to see
-     * it all as OMORI's screen shows it.
-     */
+    /** OMORI himself where his actor is now, facing its way (he walks there in it; seen walking, from the film's camera). */
     private static void place(Played p, Actor a, Minecraft mc) {
-        if (!a.id.equals("player") || mc.player == null || p.camera != null) {
+        if (!a.id.equals("player") || mc.player == null || p.ends > 0) {
             return;
         }
         HsWorld.Placement place = HsWorld.placement(p.map);
-        float backX = a.dir == 4 ? CAMERA_BACK : a.dir == 6 ? -CAMERA_BACK : 0, backY = a.dir == 8 ? CAMERA_BACK : a.dir == 2 ? -CAMERA_BACK : 0;
-        mc.player.setPos(place.blockX(0) + 2 * (a.realX + backX + 0.5), mc.player.getY(), place.blockZ(0) + 2 * (a.realY + backY + 0.5));
+        mc.player.setPos(place.blockX(0) + 2 * (a.realX + 0.5), mc.player.getY(), place.blockZ(0) + 2 * (a.realY + 0.5));
         mc.player.setYRot(a.dir == 8 ? 180 : a.dir == 2 ? 0 : a.dir == 4 ? 90 : -90);
     }
 
-    /** How far back from where OMORI stands in it he watches it (tiles). */
-    private static final float CAMERA_BACK = 3;
     /** A ride's screen black so long (frames) before its end. */
     private static final int BLACK_BEFORE = 30;
 
-    /** OMORI watching whoever the screen is on, from a little way south of them (Bs.WATCH_BACK). */
+    /**
+     * A ride: OMORI carried along under the camera (out of its sight), the world about it kept there (what is far from
+     * him isn't sent to him). Walking pace: the server takes it as his own moving.
+     */
     private static void watch(Played p, Minecraft mc) {
         Actor on = p.camera == null ? null : p.actors.get(p.camera);
-        if (on == null || mc.player == null || !running()) {
+        if (on == null || mc.player == null || p.ends <= 0 || !cinematic()) {
             return;
         }
         HsWorld.Placement place = HsWorld.placement(p.map);
@@ -614,15 +628,81 @@ public final class BlackSpaceScene {
         mc.player.setDeltaMovement(Vec3.ZERO);
     }
 
+    // ---------------------------------------------------------------- the film's camera
+
+    /** OMORI's screen on the scene: a camera of its own, the player left where he is (CameraFix). */
+    @Nullable
+    private static Marker eye;
+    /** With no one else's to be on: on OMORI, from so far south (tiles). */
+    private static final int FILM_BACK = 6;
+    /** The camera so high over the ground where whoever it is on stands, looking at them this high (blocks). */
+    private static final float EYE_UP = 2.6F, LOOK_UP = 1.0F;
+
+    /**
+     * Each frame, before the world is drawn: while a scene is played as a film, its camera where OMORI's screen is now
+     * (south of whoever it is on, looking north at them), nothing to do meanwhile (CinematicScreen; a line said shows
+     * over it, then it again); once over, back in OMORI's own eyes, his to move again.
+     */
+    @SubscribeEvent
+    public static void onRenderFrame(RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            eye = null;
+            return;
+        }
+        Played p = played;
+        if (!cinematic() || p == null) {
+            if (eye != null) {
+                if (mc.getCameraEntity() == eye) {
+                    CameraFix.cameraOn(mc.player);
+                }
+                eye = null;
+                if (mc.screen instanceof CinematicScreen) {
+                    mc.setScreen(null);
+                }
+            }
+            return;
+        }
+        if (eye == null || eye.level() != mc.level) {
+            eye = new Marker(EntityType.MARKER, mc.level);
+        }
+        if (mc.getCameraEntity() == mc.player) {
+            // (Unless a test looks from elsewhere.)
+            CameraFix.cameraOn(eye);
+        }
+        if (mc.screen == null) {
+            mc.setScreen(new CinematicScreen());
+        }
+        Actor on = p.camera != null ? p.actors.get(p.camera) : p.actors.get("player");
+        if (on == null) {
+            return;
+        }
+        int back = p.camera != null ? p.cameraBack : FILM_BACK;
+        HsWorld.Placement place = HsWorld.placement(p.map);
+        double x = place.blockX(0) + 2 * (on.realX + 0.5), z = place.blockZ(0) + 2 * (on.realY + 0.5);
+        double ground = place.y() + 1 + 2 * Headspace.map(p.map).level(Math.round(on.realX), Math.round(on.realY));
+        Vec3 from = new Vec3(x, ground + EYE_UP, z + 2 * back), look = new Vec3(x, ground + LOOK_UP, z);
+        Vec3 to = look.subtract(from);
+        eye.moveTo(from.x, from.y, from.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
+                (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
+        eye.setOldPosAndRot();
+    }
+
+    /** For tests: whether the film's camera is the one looked through. */
+    public static boolean filmed() {
+        Minecraft mc = Minecraft.getInstance();
+        return eye != null && mc.getCameraEntity() == eye;
+    }
+
     private static void play(Minecraft mc, JsonObject sound) {
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
                 "blackspace.se." + sound.get("name").getAsString())), sound.get("pitch").getAsInt() / 100F, sound.get("volume").getAsInt() / 100F));
     }
 
-    /** OMORI stays put while it plays. */
+    /** OMORI stays put while it plays (only his actor moves him). */
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
-        if (!running()) {
+        if (!cinematic()) {
             return;
         }
         net.minecraft.client.player.Input input = event.getInput();

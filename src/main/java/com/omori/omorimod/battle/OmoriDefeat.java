@@ -88,7 +88,7 @@ public final class OmoriDefeat {
      * over it (STAB_DARKENS, all black by STAB_BLACK); at STAB_END it is in WHITE SPACE (no arrival): RISE, black a
      * moment, the dark lifts (by RISE_LIGHT), it lies there a while, gets up off the floor (RISE_UP on), RISE_END.
      */
-    public static final int STAB_DRAWN = 30, STAB_GRIP = 90, STAB_HIT = 98, STAB_KNEES = 102, STAB_DOWN = 132, STAB_LYING = 138,
+    public static final int STAB_DRAWN = 30, STAB_GRIP = 84, STAB_HIT = 98, STAB_KNEES = 102, STAB_DOWN = 132, STAB_LYING = 138,
             STAB_DARKENS = 180, STAB_BLACK = 240, STAB_END = 250;
     public static final int RISE_LIGHT = 36, RISE_UP = 56, RISE_END = 100;
     /** STAB is there for an OMORI this long out of combat. */

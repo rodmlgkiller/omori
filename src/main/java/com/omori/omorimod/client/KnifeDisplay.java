@@ -27,6 +27,10 @@ public final class KnifeDisplay {
         if (hand == InteractionHand.MAIN_HAND) {
             return KnifeRules.knifeOf(player);
         }
+        if (DefeatClient.stabbing(player)) {
+            // (Its STAB: both hands on its knife.)
+            return ItemStack.EMPTY;
+        }
         ItemStack selected = player.getMainHandItem();
         ItemStack offHand = player.getOffhandItem();
         return offHand.isEmpty() && !KnifeRules.isKnife(selected) ? selected : offHand;

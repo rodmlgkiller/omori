@@ -102,6 +102,9 @@ public final class DefeatClient {
         }
 
         float time(float partialTick) {
+            if (timeForTests != null) {
+                return timeForTests;
+            }
             Minecraft mc = Minecraft.getInstance();
             return mc.level == null ? 0 : mc.level.getGameTime() - start + partialTick;
         }
@@ -219,17 +222,21 @@ public final class DefeatClient {
         Sequence s = entity instanceof Player ? of(entity) : null;
         if (s == null) {
             // (The model is shared: no bending left over from someone else's.)
-            if (model.body.z != 0 || model.head.z != 0) {
+            if (model.body.z != 0 || model.head.z != 0 || model.rightArm.x != -5 || model.leftArm.x != 5) {
                 model.body.z = 0;
                 model.head.z = 0;
                 model.rightArm.z = 0;
                 model.leftArm.z = 0;
+                model.rightArm.x = -5;
+                model.leftArm.x = 5;
                 model.hat.copyFrom(model.head);
             }
             return;
         }
         float partial = ageInTicks - entity.tickCount;
         float t = s.time(partial);
+        model.rightArm.x = -5;
+        model.leftArm.x = 5;
         if (s.fall()) {
             fallPose(model, s, t);
             return;
@@ -319,78 +326,66 @@ public final class DefeatClient {
         return s.rise() ? 1 - OmoriDefeat.ease((t - OmoriDefeat.RISE_UP) / 16) : 0;
     }
 
+    /** Whether {@code entity} is in its STAB with its knife out (both its hands on it: nothing else in its other hand). */
+    public static boolean stabbing(Entity entity) {
+        Sequence s = of(entity);
+        return s != null && s.stab();
+    }
+
     /** Whether {@code entity} is lying on the ground (its name tag not drawn then: it would lie down with it). */
     public static boolean lyingDown(Entity entity, float partialTick) {
         Sequence s = of(entity);
         return s != null && lying(s, s.time(partialTick)) > 0.05F;
     }
 
-    /** Its arms gripping the knife at its chest, then driving it in. */
-    private static final float GRIP_ARM = -1.6F, THRUST_ARM = -1.2F;
-
-    /** Its right arm's angle in its STAB at {@code t} (stabPose; its breathing aside). */
-    private static float stabArm(float t) {
-        float draw = OmoriDefeat.ease((t - 10) / 20), grip = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
-        float thrust = OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
-        return Mth.lerp(thrust, Mth.lerp(grip, Mth.lerp(draw, 0, -0.55F), GRIP_ARM), THRUST_ARM);
-    }
-
     /**
-     * How far its knife turns round in its hand (degrees, about its hand, ItemInHandLayerMixin), from when it grips it
-     * with both hands: held as it holds it, its blade goes on from its hand along its arm; turned so it points from its
-     * hands at its stomach (back at it, a little down), whatever its arm's angle then.
+     * Its arms gripping the knife (radians: raised forward, turned in): both fists touching before it, a little over
+     * its chest, the knife between them pointing down at it (StabKnife). Worked out from the model (scratchpad
+     * lp/StabSim3): the fists touching (4 px apart, 3 slim), their middle 3 px above where its chest is aimed at (the
+     * blade going down 40 degrees into it: seen under its fists from in front, under its arms from the side).
      */
-    public static float knifeAngle(LivingEntity entity, float partialTick) {
-        Sequence s = of(entity);
-        if (s == null || !s.stab()) {
-            return 0;
-        }
-        float t = s.time(partialTick);
-        float down = OmoriDefeat.ease((t - 10) / 20), turn = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 5);
-        if (down <= 0) {
-            return 0;
-        }
-        if (knifeAngleForTests != null) {
-            return knifeAngleForTests;
-        }
-        // Where its blade points, seen from its side (degrees up from straight ahead): drawn, hanging in its hand by its
-        // side, down (its STAB frames: held low); gripped with both hands up before it, down and back into its chest.
-        return down * bladeTurn(stabArm(t), Mth.lerp(turn, DRAWN_BLADE, GRIPPED_BLADE));
+    private static final float GRIP_RAISE = -1.870F, GRIP_IN = 0.452F;
+    /**
+     * Driving it in: its fists 2.75 px nearer its chest along the knife, together, its shoulders drawn back (and in)
+     * to reach (its arms can't bend): the tip 1.75 px into it.
+     */
+    private static final float THRUST_RAISE = -1.334F, THRUST_IN = 0.628F, THRUST_BACK = 2.0F, THRUST_SHOULDERS_IN = 0.3F;
+    /**
+     * The knife's size in its STAB (of what it is held at anyway): its blade from the middle of its handle as long as
+     * from between its fists to its chest less 1 px (its tip just short of its chest, gripped).
+     */
+    public static final float KNIFE_SCALE = 0.544F;
+
+    /** The knife's size in its STAB (KNIFE_SCALE; for tests, gripForTests' third). */
+    static float knifeScale() {
+        return gripForTests != null && gripForTests.length > 2 ? gripForTests[2] : KNIFE_SCALE;
     }
 
-    /** Where the knife's blade points drawn, then gripped (degrees up from straight ahead, seen from OMORI's side). */
-    private static final float DRAWN_BLADE = -95, GRIPPED_BLADE = -135;
-    /** How much more up than its arm is raised forward the knife points, held as it is (degrees; test stab_knife). */
-    private static final float KNIFE_HELD = 13.5F;
+    /** Drawn: its right arm raised a little forward, the knife hanging from it. */
+    private static final float DRAWN_RAISE = -0.55F;
 
-    /** The knife's turn in its hand (degrees) pointing its blade {@code pointing} degrees up from ahead, its arm at a. */
-    private static float bladeTurn(float a, float pointing) {
-        return Mth.wrapDegrees(pointing + a * Mth.RAD_TO_DEG - KNIFE_HELD);
+    /** Its knife: 0 as held anyway, 1 drawn (StabKnife). */
+    static float knifeDrawn(float t) {
+        return OmoriDefeat.ease((t - 10) / 20);
     }
 
-    /** How far the knife moves across in its hand (blocks, its hand's own x): to between both hands once gripped. */
-    public static float knifeShift(LivingEntity entity) {
-        if (knifeShiftForTests != null) {
-            return knifeShiftForTests;
-        }
-        Sequence s = of(entity);
-        if (s == null || !s.stab()) {
-            return 0;
-        }
-        float t = s.time(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
-        return GRIPPED_SHIFT * OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 5);
+    /** Its knife: 0 in its one hand, 1 gripped with both (StabKnife), as its arms move. */
+    static float knifeGripped(float t) {
+        return OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
     }
 
-    /** The knife gripped: from where its right hand holds it to between both its hands, before its chest (test stab_knife). */
-    private static final float GRIPPED_SHIFT = -0.2F;
+    /** Driving it in: 0 to 1. */
+    private static float stabThrust(float t) {
+        return OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
+    }
 
-    /** For tests: the knife's shift across its hand. */
+    /** For tests: its arms gripping the knife {raise, in} (and the knife's size), whatever the above. */
     @Nullable
-    public static Float knifeShiftForTests;
+    public static float[] gripForTests;
 
-    /** For tests: the knife's angle while it is turned, whatever knifeAngle would make it. */
+    /** For tests: every defeat's time held at this. */
     @Nullable
-    public static Float knifeAngleForTests;
+    public static Float timeForTests;
 
     /** RISE: from both knees to one (its left foot ahead), before it is up: 0 to 1. */
     static float riseOneKnee(float t) {
@@ -407,13 +402,16 @@ public final class DefeatClient {
         float k = stabKneel(s, t), l = lying(s, t), oneKnee = s.rise() ? riseOneKnee(t) : 0;
         float breath = Mth.sin(ageInTicks * 0.3F) * 0.03F;
         float rx, lx, ry, ly, hunch, head;
+        float back = 0, shouldersIn = 0;
         if (s.stab()) {
-            float draw = OmoriDefeat.ease((t - 10) / 20), grip = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
-            float thrust = OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
-            rx = stabArm(t) + breath * (1 - grip);
-            lx = Mth.lerp(thrust, Mth.lerp(grip, 0, GRIP_ARM), THRUST_ARM);
-            ry = Mth.lerp(grip, 0, -0.55F);
-            ly = Mth.lerp(grip, 0, 0.55F);
+            float draw = knifeDrawn(t), grip = knifeGripped(t), thrust = stabThrust(t);
+            float gripRaise = gripForTests != null ? gripForTests[0] : GRIP_RAISE, gripIn = gripForTests != null ? gripForTests[1] : GRIP_IN;
+            rx = Mth.lerp(thrust, Mth.lerp(grip, draw * DRAWN_RAISE + breath, gripRaise), THRUST_RAISE);
+            lx = Mth.lerp(thrust, Mth.lerp(grip, 0, gripRaise), THRUST_RAISE);
+            ry = -Mth.lerp(thrust, grip * gripIn, THRUST_IN);
+            ly = -ry;
+            back = thrust * THRUST_BACK;
+            shouldersIn = thrust * THRUST_SHOULDERS_IN;
             hunch = Mth.lerp(thrust, draw * 0.06F + breath, 0.45F);
             head = Mth.lerp(thrust, Mth.lerp(grip, draw * 0.45F, 0.5F), 0.7F);
             // Lying: its arms in under it.
@@ -439,6 +437,15 @@ public final class DefeatClient {
         model.rightArm.zRot = 0.05F;
         model.leftArm.zRot = -0.05F;
         bend(model, hunch);
+        // Driving the knife in: its shoulders drawn back into it, and in (as its body leans: back is along it).
+        back *= 1 - l;
+        shouldersIn *= 1 - l;
+        model.rightArm.x = -5 + shouldersIn;
+        model.leftArm.x = 5 - shouldersIn;
+        model.rightArm.y -= back * Mth.sin(hunch);
+        model.leftArm.y -= back * Mth.sin(hunch);
+        model.rightArm.z += back * Mth.cos(hunch);
+        model.leftArm.z += back * Mth.cos(hunch);
         model.head.xRot = head;
         model.head.yRot = 0;
         model.head.zRot = 0;

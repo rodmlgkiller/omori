@@ -2,17 +2,33 @@ package com.omori.omorimod.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.omori.omorimod.client.KnifeDisplay;
+import com.omori.omorimod.client.StabKnife;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Third person (any omori player seen by anyone): the hands show what {@link KnifeDisplay} says. */
 @Mixin(ItemInHandLayer.class)
 public abstract class ItemInHandLayerMixin {
+
+    /** (StabKnife: the model's own space, where its hands and chest are.) */
+    @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
+            at = @At("HEAD"))
+    private void omori$modelPose(PoseStack pose, MultiBufferSource buffers, int light, LivingEntity entity, float limbSwing,
+                                 float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
+        StabKnife.modelPose(pose);
+    }
 
     @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getMainHandItem()Lnet/minecraft/world/item/ItemStack;"))
@@ -20,27 +36,16 @@ public abstract class ItemInHandLayerMixin {
         return KnifeDisplay.shown(entity, InteractionHand.MAIN_HAND, original.call(entity));
     }
 
-    /**
-     * OMORI's STAB (client/DefeatClient.knifeAngle): the knife turned round in its hand, about where it holds it, the
-     * blade towards itself.
-     */
+    /** OMORI's STAB: its knife where StabKnife puts it (in its hand, then between both hands, aimed at its chest). */
     @WrapOperation(method = "renderArmWithItem",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
-    private void omori$knifeTurned(net.minecraft.client.renderer.ItemInHandRenderer renderer, LivingEntity entity, ItemStack stack,
-                                   net.minecraft.world.item.ItemDisplayContext context, boolean left, com.mojang.blaze3d.vertex.PoseStack pose,
-                                   net.minecraft.client.renderer.MultiBufferSource buffers, int light, Operation<Void> original) {
-        float angle = left ? 0 : com.omori.omorimod.client.DefeatClient.knifeAngle(entity,
-                net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
-        if (angle == 0) {
+    private void omori$stabKnife(ItemInHandRenderer renderer, LivingEntity entity, ItemStack stack, ItemDisplayContext context, boolean left,
+                                 PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
+        Object model = ((RenderLayer<?, ?>) (Object) this).getParentModel();
+        if (!StabKnife.render(model, entity, stack, context, left, pose, buffers,
+                into -> original.call(renderer, entity, stack, context, left, pose, into, light))) {
             original.call(renderer, entity, stack, context, left, pose, buffers, light);
-            return;
         }
-        pose.pushPose();
-        // About its hand (where ItemInHandLayer put it), round the arm's side axis; gripped, between both its hands.
-        pose.translate(com.omori.omorimod.client.DefeatClient.knifeShift(entity), 0, 0);
-        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(angle));
-        original.call(renderer, entity, stack, context, left, pose, buffers, light);
-        pose.popPose();
     }
 
     @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",

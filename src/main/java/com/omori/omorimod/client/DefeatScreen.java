@@ -37,6 +37,11 @@ public class DefeatScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        CinematicScreen.hideCursor();
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return false;
     }
@@ -156,16 +161,20 @@ public class DefeatScreen extends Screen {
     }
 
     /**
-     * STAB (and RISE in WHITE SPACE): in front of OMORI, a little to its side (OMORI facing us, as its own game shows
-     * it), looking at its chest; higher and looking down at it once it lies on the floor.
+     * STAB (and RISE in WHITE SPACE): in front of OMORI, a little to its right (OMORI facing us, as its own game shows
+     * it; its knife in that hand), looking at its chest; nearer and low, looking up at it, while it holds the knife
+     * to itself and drives it in (the blade seen under its fists, going into its chest); higher and looking down at it
+     * once it lies on the floor.
      */
     private void placeStabCamera(Minecraft mc, float t, float partialTick) {
         Vec3 body = mc.player.getPosition(partialTick);
         float yaw = Mth.rotLerp(partialTick, mc.player.yBodyRotO, mc.player.yBodyRot) * Mth.DEG_TO_RAD;
-        Vec3 facing = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw)), side = new Vec3(facing.z, 0, -facing.x);
+        Vec3 facing = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw)), right = new Vec3(-facing.z, 0, facing.x);
         float l = DefeatClient.lying(sequence, t);
-        Vec3 eye = body.add(facing.scale(3.0)).add(side.scale(0.9)).add(0, 1.35 + 0.9 * l, 0);
-        Vec3 look = body.add(facing.scale(0.9 * l)).add(0, 1.0 - 0.8 * l, 0);
+        float near = sequence.stab() ? OmoriDefeat.ease((t - (OmoriDefeat.STAB_GRIP - 4)) / 10)
+                * (1 - OmoriDefeat.ease((t - (OmoriDefeat.STAB_KNEES + 8)) / 16)) : 0;
+        Vec3 eye = body.add(facing.scale(3.0 - 1.1 * near)).add(right.scale(0.9 - 0.3 * near)).add(0, 1.35 - 0.6 * near + 0.9 * l, 0);
+        Vec3 look = body.add(facing.scale(0.9 * l)).add(0, 1.0 + 0.25 * near - 0.8 * l, 0);
         HitResult hit = mc.level.clip(new ClipContext(look, eye, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, camera));
         if (hit.getType() != HitResult.Type.MISS) {
             Vec3 back = hit.getLocation().subtract(look);
