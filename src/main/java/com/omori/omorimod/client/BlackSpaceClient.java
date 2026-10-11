@@ -125,6 +125,7 @@ public final class BlackSpaceClient {
                     darken = null;
                     spidersGone();
                     chaserGone();
+                    BlackSpaceScene.clear();
                 } else {
                     SWITCHED_AT.put(key(at), 0L);
                 }
@@ -149,6 +150,16 @@ public final class BlackSpaceClient {
             }
             case SPIDERS -> spiders((int) at.x, (int) at.y);
             case EATEN -> eatenAt = PENDING;
+            case SCENE -> {
+                BlackSpaceSequence here = sequence();
+                if (here != null && here.map() == (int) at.x) {
+                    for (BlackSpaceSequence.Event e : here.events()) {
+                        if (e.x() == (int) at.y && e.y() == (int) at.z && e.scene() != null) {
+                            BlackSpaceScene.start(here, e);
+                        }
+                    }
+                }
+            }
             case DARKEN -> {
                 darken = at;
                 BlackSpaceSequence here = sequence();
@@ -391,6 +402,7 @@ public final class BlackSpaceClient {
             long now = Util.getMillis();
             drawEvents(pose, buffers, camera, sequence, now);
             drawFollower(pose, buffers, camera, sequence, now);
+            BlackSpaceScene.draw(pose, buffers, camera, sequence);
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(SHEET));
             // (Not one given by someone there: the BUTLER's.)
             if (BlackSpace.keyThere(progress, sequence) && !sequence.keyGiven()) {
@@ -478,7 +490,8 @@ public final class BlackSpaceClient {
                     continue;
                 }
             }
-            if (sprite == null) {
+            if (sprite == null || BlackSpaceScene.hides(sequence, event.name())) {
+                // (Nothing to see, or one of its scene's: PLAYGROUND's friends.)
                 continue;
             }
             if (event.vanish() > 0 && mc.player != null) {
@@ -690,6 +703,10 @@ public final class BlackSpaceClient {
             followKey = null;
             return;
         }
+        if (BlackSpaceScene.ownsFollower(sequence.map())) {
+            // (In its scene now: see BlackSpaceScene.)
+            return;
+        }
         BlackSpaceSequence.Event event = null;
         for (BlackSpaceSequence.Event e : sequence.events()) {
             if (e.key(sequence.map()).equals(followKey)) {
@@ -790,9 +807,17 @@ public final class BlackSpaceClient {
     private static void standingFrame(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Vec3 feet, ResourceLocation texture,
                                       int tw, int th, int u, int v, int w, int h, float right, float up, float toward, float depth,
                                       boolean mirrored, float alpha) {
+        standingFrame(pose, buffers, camera, feet, texture, tw, th, u, v, w, h, right, up, toward, depth, mirrored, alpha, 1);
+    }
+
+    /** The same, so bright (1: as drawn; less: darker, OMORI's subtractive blend). */
+    static void standingFrame(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Vec3 feet, ResourceLocation texture,
+                              int tw, int th, int u, int v, int w, int h, float right, float up, float toward, float depth,
+                              boolean mirrored, float alpha, float bright) {
         RenderType type = alpha < 1 ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
         VertexConsumer consumer = buffers.getBuffer(type);
-        int color = Math.round(Mth.clamp(alpha, 0, 1) * 255) << 24 | 0xFFFFFF;
+        int grey = Math.round(Mth.clamp(bright, 0, 1) * 255);
+        int color = Math.round(Mth.clamp(alpha, 0, 1) * 255) << 24 | grey << 16 | grey << 8 | grey;
         standing(pose, camera, feet, () -> {
             pose.translate(right, up, toward);
             if (mirrored) {
@@ -952,6 +977,34 @@ public final class BlackSpaceClient {
 
     public static boolean eatenSeen() {
         return eatenAt != NONE && eatenAt != PENDING && Util.getMillis() > eatenAt + 2000;
+    }
+
+    /** Whether nothing is being said, nor waiting to be. */
+    static boolean quiet() {
+        Minecraft mc = Minecraft.getInstance();
+        return SAID.isEmpty() && !(mc.screen instanceof WhiteSpaceSceneScreen);
+    }
+
+    /** Lines said here (a scene's), as the server's are. */
+    static void sayHere(List<String[]> lines) {
+        said(lines.stream().map(l -> new com.omori.omorimod.network.DialoguePayload.Line(l[0], l[1])).toList(), java.util.Optional.empty());
+    }
+
+    /** Whether that event was used before OMORI came there this time. */
+    static boolean wasSwitched(String key) {
+        Long at = SWITCHED_AT.get(key);
+        return at != null && at == 0;
+    }
+
+    /** How what goes along with OMORI there looks (its own follower picture, or its event's), or null. */
+    @javax.annotation.Nullable
+    static BlackSpaceSequence.Sprite followerLooks(BlackSpaceSequence sequence) {
+        for (BlackSpaceSequence.Event e : sequence.events()) {
+            if (e.key(sequence.map()).equals(followKey)) {
+                return e.follower() != null ? e.follower() : e.sprite();
+            }
+        }
+        return null;
     }
 
     /** For tests: whether the music is gone here (BASIL eaten). */

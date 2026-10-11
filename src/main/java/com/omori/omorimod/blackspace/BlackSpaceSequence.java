@@ -86,7 +86,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * stump), and what goes along with OMORI looks like, if not like it (him, out of the stump). Whether the
      * screen's tint it makes stays (TWOSIDE's mirrors), and what sounds over and over till it is used (TIME's phone
      * ringing), or null; whether what goes along with OMORI is left there once it has said its lines (PLAYGROUND's BASIL). How
-     * opaque it is drawn (0-255: TIME's light, over its phone). How it chases OMORI (TWOSIDE's MARI), or null.
+     * opaque it is drawn (0-255: TIME's light, over its phone). How it chases OMORI (TWOSIDE's MARI), or null. The scene it
+     * plays out once set off (PLAYGROUND's end: Bs.scene's actors and ops, played by BlackSpaceScene), or null.
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
@@ -94,7 +95,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                         List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
                         @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey, int[] hitbox,
                         @Nullable Sprite follower, boolean tintStays, @Nullable Sound loop, boolean leaves, int opacity,
-                        @Nullable Chase chase) {
+                        @Nullable Chase chase, @Nullable JsonObject scene) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -239,7 +240,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("hitbox") ? ints(o.getAsJsonArray("hitbox")) : new int[4], o.has("follower") ? sprite(o, "follower") : null,
                 o.has("tintStays") && o.get("tintStays").getAsBoolean(), o.has("loop") ? sound(o, "loop") : null,
                 o.has("leaves") && o.get("leaves").getAsBoolean(),
-                o.has("opacity") ? o.get("opacity").getAsInt() : 255, o.has("chase") ? chase(o.getAsJsonObject("chase")) : null);
+                o.has("opacity") ? o.get("opacity").getAsInt() : 255, o.has("chase") ? chase(o.getAsJsonObject("chase")) : null,
+                o.has("scene") ? o.getAsJsonObject("scene") : null);
     }
 
     private static Chase chase(JsonObject c) {

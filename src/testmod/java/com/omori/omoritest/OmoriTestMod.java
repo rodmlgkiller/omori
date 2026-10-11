@@ -4784,8 +4784,8 @@ public final class OmoriTestMod {
         step(10, () -> check("...\"OMORI, you're here!\"", sceneLineIs("blackspace.omori.black_space_rev.message_350")));
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         step(10, () -> check("...comes along", com.omori.omorimod.client.BlackSpaceClient.following()));
-        // (Up the way with him: his PHOTO ALBUM, HERO, KEL and AUBREY.)
-        int[][] stops = {{87, 355}, {74, 359}, {24, 362}};
+        // (Up the way with him: his PHOTO ALBUM, HERO.)
+        int[][] stops = {{87, 355}, {74, 359}};
         for (int[] stop : stops) {
             serverCheck(1, "up to " + stop[0], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(464);
@@ -4793,12 +4793,71 @@ public final class OmoriTestMod {
                 return true;
             });
             step(10, () -> check("...says " + stop[1], sceneLineIs("blackspace.omori.black_space_rev.message_" + stop[1])));
-            if (stop[0] == 24) {
-                step(1, () -> screenshot("omoritest_bs18_friends.png"));
-            }
             step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         }
-        serverCheck(5, "...BASIL left there", player -> !com.omori.omorimod.blackspace.BlackSpace.accompanied(player));
+        step(10, () -> check("...walking along, as he walks (not taking pictures)", com.omori.omorimod.client.BlackSpaceClient.following()));
+        step(1, () -> {
+            mc.player.setYRot(0);
+            mc.player.setXRot(20);
+        });
+        step(5, () -> screenshot("omoritest_bs18_basil_walking.png"));
+        // At the playground: KEL, AUBREY and HERO there, their backs turned; its scene (KEL's balls, AUBREY's hammer).
+        serverCheck(1, "up to the playground", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(27) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_bs18_before.png"));
+        serverCheck(1, "on to 24", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(24) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...the scene plays", com.omori.omorimod.client.BlackSpaceScene.running()));
+        serverCheck(1, "...BASIL in it, not along", player -> !com.omori.omorimod.blackspace.BlackSpace.accompanied(player));
+        List<String> sceneSaid = new ArrayList<>();
+        int[] sceneShots = {0};
+        for (int i = 0; i < 100; i++) {
+            step(8, () -> {
+                Component text = scene() == null ? null : scene().line();
+                if (text != null && text.getContents() instanceof TranslatableContents sayingNow) {
+                    sceneSaid.add(sayingNow.getKey().replace("blackspace.omori.black_space_rev.message_", ""));
+                    com.omori.omorimod.client.BlackSpaceClient.hush();
+                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && sceneShots[0] < 40) {
+                    mc.player.setXRot(12);
+                    screenshot("omoritest_bs18_scene_" + String.format("%02d", sceneShots[0]++) + ".png");
+                }
+            });
+        }
+        step(1, () -> check("...said " + sceneSaid + " in turn", sceneSaid.indexOf("362") >= 0 && sceneSaid.indexOf("364") > sceneSaid.indexOf("362")
+                && sceneSaid.indexOf("365") > sceneSaid.indexOf("364")));
+        step(1, () -> check("...over: BASIL dead there", com.omori.omorimod.client.BlackSpaceScene.over(464)
+                && com.omori.omorimod.client.BlackSpaceScene.shown().contains("Dead Basil") && !com.omori.omorimod.client.BlackSpaceScene.shown().contains("follower")));
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{10, 26, 180, 15, 3}, {14, 21, 90, 15, 3}, {6, 25, 225, 20, 4}, {10, 24, 180, 60, 10}}) {
+            serverCheck(1, "looking at them from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(10, () -> screenshot("omoritest_bs18_after_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        // Then KEL, AUBREY and HERO can be talked to.
+        String[][] friends = {{"9", "19", "368"}, {"11", "19", "366"}, {"10", "18", "367"}};
+        for (String[] f : friends) {
+            int fx = Integer.parseInt(f[0]), fy = Integer.parseInt(f[1]);
+            serverCheck(1, "talking to the one at " + fx + ", " + fy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(fx) + 1, at.y() + 1, at.blockZ(fy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(fx), at.y() + 1, at.blockZ(fy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + f[2], sceneLineIs("blackspace.omori.black_space_rev.message_" + f[2])));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
         serverCheck(1, "the BLACK KEY", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(464);
             player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(37) + 1, 0, 10);

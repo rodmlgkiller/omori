@@ -583,6 +583,15 @@ public final class BlackSpace {
             // (Gone from there: nothing left to use.)
             return;
         }
+        if (event.scene() != null) {
+            // Played out as a scene there (BlackSpaceScene: what is said in it too); who went along with OMORI is in it,
+            // and not along any more (PLAYGROUND's BASIL).
+            switched.add(event.key(sequence.map()));
+            FOLLOWING.remove(player.getUUID());
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SCENE,
+                    new Vec3(sequence.map(), event.x(), event.y())));
+            return;
+        }
         int stage = stage(switched, sequence.map(), event);
         BlackSpaceSequence.After now = stage == 0 ? null : event.after().stage(stage);
         boolean after = now != null;

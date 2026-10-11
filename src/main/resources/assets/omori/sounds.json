@@ -147,5 +147,13 @@
   "blackspace.se.se_bs_scare2": {"sounds": ["omori:blackspace/se/se_bs_scare2"]},
   "blackspace.se.credits_phone_ring": {"sounds": ["omori:blackspace/se/credits_phone_ring"]},
   "blackspace.se.se_evilbugs3": {"sounds": ["omori:blackspace/se/se_evilbugs3"]},
-  "blackspace.se.se_bs_shocking": {"sounds": ["omori:blackspace/se/se_bs_shocking"]}
+  "blackspace.se.se_bs_shocking": {"sounds": ["omori:blackspace/se/se_bs_shocking"]},
+  "blackspace.se.ba_basic_attack_kel": {"sounds": ["omori:blackspace/se/ba_basic_attack_kel"]},
+  "blackspace.se.gen_jump": {"sounds": ["omori:blackspace/se/gen_jump"]},
+  "blackspace.se.gen_swish": {"sounds": ["omori:blackspace/se/gen_swish"]},
+  "blackspace.se.se_bed_shuffle": {"sounds": ["omori:blackspace/se/se_bed_shuffle"]},
+  "blackspace.se.se_impact2": {"sounds": ["omori:blackspace/se/se_impact2"]},
+  "blackspace.se.se_whistle_ems": {"sounds": ["omori:blackspace/se/se_whistle_ems"]},
+  "blackspace.se.se_impact_double": {"sounds": ["omori:blackspace/se/se_impact_double"]},
+  "blackspace.se.ba_scatter": {"sounds": ["omori:blackspace/se/ba_scatter"]}
 }

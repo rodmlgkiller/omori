@@ -49,15 +49,19 @@ public class Bs {
     /**
      * Events read from one of their pages (-1: as usual), needing someone along to do anything (an event's name, or
      * null), and whether they take OMORI back (map -> name -> [page, who, exit]): the ELEVATOR, with BASIL (switch 21);
-     * RAFT's BASIL on its path, the raft (yes: away on it).
+     * RAFT's BASIL on its path, the raft (yes: away on it); PLAYGROUND's friends, as they are once BASIL is gone (their
+     * last page, switch 234).
      */
     static final Map<Integer, Map<String, Object[]>> NEEDS = Map.of(460, Map.of("Elevator", new Object[]{1, "Basil", true}),
-            463, Map.of("Dialogue", new Object[]{-1, "INIT", false}, "Board", new Object[]{-1, null, true}));
+            463, Map.of("Dialogue", new Object[]{-1, "INIT", false}, "Board", new Object[]{-1, null, true}),
+            464, Map.of("HERO", new Object[]{1, null, false}, "KEL", new Object[]{1, null, false}, "AUBREY", new Object[]{1, null, false}));
     /**
      * Events moved to another tile and drawn see-through (map -> name -> [x, y, opacity 0-255]): TIME's light, over
      * its phone (in OMORI it hangs over it, drawn above characters), a quarter see-through.
      */
-    static final Map<Integer, Map<String, int[]>> LOOKS = Map.of(511, Map.of("EV003", new int[]{14, 7, 191}));
+    static final Map<Integer, Map<String, int[]>> LOOKS = Map.of(511, Map.of("EV003", new int[]{14, 7, 191}),
+            // (PLAYGROUND's HERO where his scene leaves him, to be talked to there.)
+            464, Map.of("HERO", new int[]{10, 18, 255}));
     /** Events drawn lying on the floor, whatever their priority (map -> names): RAFT's raft, on the water. */
     static final Map<Integer, Set<String>> LYING = Map.of(463, Set.of("Board"));
     /** Sequences whose BLACK KEY is in one of their events (map -> name): one of WATERMELON's melons. */
@@ -162,7 +166,7 @@ public class Bs {
                         if (ev.toString().contains("\"code\":117,\"indent\":0,\"parameters\":[230]") && givesKey == null) givesKey = at;
                         else if (name.equals("Basil") && basil == null) basil = at;
                         if (MOVING.containsKey(id) && name.equals(MOVING.get(id)[0])) {
-                            moving(ev, MOVING.get(id)[1]).forEach(events::add);
+                            moving(ev, MOVING.get(id)[1], map, id).forEach(events::add);
                             continue;
                         }
                         JsonObject out = event(ev, id);
@@ -319,6 +323,11 @@ public class Bs {
             }
             out.addProperty("follows", every > 0 ? every : 600);
             if (every == 0) out.addProperty("quiet", true);
+            // (Looking otherwise going along: PLAYGROUND's BASIL walking, not taking pictures.)
+            JsonObject drawn = followerLooks(list);
+            if (drawn != null && sprite != null && !(drawn.get("sheet").equals(sprite.get("sheet")) && drawn.get("frames").equals(sprite.get("frames")))) {
+                out.add("follower", drawn);
+            }
         }
         Matcher square = Pattern.compile("<Activation Square: (\\d+)>").matcher(list);
         if (square.find() && fades) out.addProperty("vanish", Integer.parseInt(square.group(1)));
@@ -338,17 +347,8 @@ public class Bs {
                 // it says, then it is gone; someone going along with OMORI from there on: RAFT's BASIL, out of the stump.)
                 out.add("lines", after.getAsJsonArray("lines"));
                 if (after.has("sound") && !out.has("sound")) out.add("sound", after.get("sound"));
-                Matcher follower = Pattern.compile("addExtraFollower\\('([^']*)', '([^']*)', (\\d+)").matcher(next.getAsJsonArray("list").toString());
-                if (follower.find()) {
-                    JsonObject image = new JsonObject();
-                    image.addProperty("characterName", follower.group(2));
-                    image.addProperty("characterIndex", Integer.parseInt(follower.group(3)));
-                    image.addProperty("direction", 2);
-                    image.addProperty("pattern", 1);
-                    JsonObject looks = new JsonObject();
-                    looks.add("image", image);
-                    looks.addProperty("stepAnime", false);
-                    JsonObject drawn = sprite(looks);
+                if (next.getAsJsonArray("list").toString().contains("addExtraFollower(")) {
+                    JsonObject drawn = followerLooks(next.getAsJsonArray("list").toString());
                     if (drawn != null) out.add("follower", drawn);
                     out.addProperty("follows", 600);
                     out.addProperty("quiet", true);
@@ -494,7 +494,7 @@ public class Bs {
      * An event moving on after each of its pages (MOVING): an event for each page that says something, where it stands
      * then (touched within 3 tiles across the way), once, with that one along; the last leaves him there.
      */
-    static List<JsonObject> moving(JsonObject ev, String who) throws Exception {
+    static List<JsonObject> moving(JsonObject ev, String who, JsonObject map, int mapId) throws Exception {
         List<JsonObject> out = new ArrayList<>();
         int x = ev.get("x").getAsInt(), y = ev.get("y").getAsInt(), n = 0;
         Pattern moves = Pattern.compile("\\$gameMap\\.event\\(this\\._eventId\\)\\.setPosition\\((\\d+), (\\d+)\\)");
@@ -514,6 +514,8 @@ public class Bs {
             JsonObject gone = new JsonObject();
             gone.add("lines", new JsonArray());
             e.add("after", gone);
+            // (Played out as a scene, its friends' routes and all: PLAYGROUND's end.)
+            if (page.getAsJsonArray("list").toString().contains("setCustomFrameXY")) e.add("scene", scene(page, map, ev.get("id").getAsInt(), mapId));
             if (says && page.get("trigger").getAsInt() != 3 && page.get("trigger").getAsInt() != 4) out.add(e);
             Matcher m = moves.matcher(page.getAsJsonArray("list").toString());
             while (m.find()) {
@@ -522,6 +524,270 @@ public class Bs {
             }
         }
         if (!out.isEmpty()) out.get(out.size() - 1).addProperty("leaves", true);
+        return out;
+    }
+
+    /**
+     * A page played out as a scene (PLAYGROUND's end): who is in it ("actors": the map's events its commands move or
+     * place, or that a switch it turns on shows, as their first page has them: picture, facing, tile, move speed, and
+     * the variable (at least so much) or switch they need to be seen) and what happens, in order ("ops"): waiting
+     * (frames), lines said (each group waited for), sounds, the screen shaken, someone put on a tile, someone's move
+     * route (see route; waited for or not), a variable or switch set, the follower there again or gone. The one going
+     * along with OMORI is "follower", OMORI "player"; the variables the page needs start as so much ("vars").
+     */
+    static JsonObject scene(JsonObject page, JsonObject map, int self, int mapId) throws Exception {
+        JsonArray ops = new JsonArray();
+        Set<Integer> who = new TreeSet<>(), shownBy = new TreeSet<>();
+        boolean instructed = false;
+        JsonArray said = null;
+        Pattern placed = Pattern.compile("\\$gameMap\\.event\\((\\d+)\\)\\.setPosition\\((\\d+), (\\d+)\\)");
+        Pattern located = Pattern.compile("follower\\(0\\)\\.locate\\((\\d+), (\\d+)\\)");
+        for (JsonElement c : page.getAsJsonArray("list")) {
+            JsonObject cmd = c.getAsJsonObject();
+            int code = cmd.get("code").getAsInt();
+            JsonArray p = cmd.getAsJsonArray("parameters");
+            String m = message(cmd);
+            if (m != null) {
+                JsonArray line = line(m);
+                if (line != null) {
+                    if (said == null) {
+                        said = new JsonArray();
+                        ops.add(op("say", "lines", said));
+                    }
+                    said.add(line);
+                }
+                continue;
+            }
+            if (code == 0 || code == 108 || code == 408) continue;
+            said = null;
+            switch (code) {
+                case 230 -> ops.add(op("wait", "frames", p.get(0)));
+                case 250 -> ops.add(op("se", "sound", seSound(p.get(0).getAsJsonObject())));
+                case 225 -> {
+                    JsonObject shake = op("shake", "power", p.get(0));
+                    shake.add("speed", p.get(1));
+                    shake.add("frames", p.get(2));
+                    ops.add(shake);
+                }
+                case 121 -> {
+                    for (int id = p.get(0).getAsInt(); id <= p.get(1).getAsInt(); id++) {
+                        JsonObject set = op("switch", "id", new JsonPrimitive(id));
+                        set.addProperty("on", p.get(2).getAsInt() == 0);
+                        ops.add(set);
+                        if (p.get(2).getAsInt() == 0) shownBy.add(id);
+                    }
+                }
+                case 122 -> {
+                    if (p.get(2).getAsInt() != 0 || p.get(3).getAsInt() != 0) break;
+                    for (int id = p.get(0).getAsInt(); id <= p.get(1).getAsInt(); id++) {
+                        JsonObject set = op("var", "id", new JsonPrimitive(id));
+                        set.add("value", p.get(4));
+                        ops.add(set);
+                    }
+                }
+                case 203 -> {
+                    int id = p.get(0).getAsInt();
+                    if (id > 0 && id != self && p.get(1).getAsInt() == 0) {
+                        ops.add(place(String.valueOf(id), p.get(2).getAsInt(), p.get(3).getAsInt()));
+                        who.add(id);
+                    }
+                }
+                case 205 -> {
+                    int id = p.get(0).getAsInt();
+                    if (id == 0 || id == self) break;
+                    JsonObject route = op("route", "who", new JsonPrimitive(id < 0 ? instructed ? "follower" : "player" : String.valueOf(id)));
+                    JsonObject list = p.get(1).getAsJsonObject();
+                    route.add("moves", route(list.getAsJsonArray("list")));
+                    route.addProperty("wait", list.get("wait").getAsBoolean());
+                    route.addProperty("repeat", list.get("repeat").getAsBoolean());
+                    ops.add(route);
+                    if (id > 0) who.add(id);
+                }
+                case 355, 655 -> {
+                    String script = p.get(0).getAsString();
+                    Matcher at = placed.matcher(script);
+                    if (at.find() && Integer.parseInt(at.group(1)) != self) {
+                        ops.add(place(at.group(1), Integer.parseInt(at.group(2)), Integer.parseInt(at.group(3))));
+                        who.add(Integer.parseInt(at.group(1)));
+                    }
+                    Matcher there = located.matcher(script);
+                    if (there.find()) ops.add(place("follower", Integer.parseInt(there.group(1)), Integer.parseInt(there.group(2))));
+                    if (script.contains("clearExtraFollowers")) ops.add(op("followerGone", null, null));
+                    if (script.contains("addExtraFollower")) ops.add(op("followerThere", null, null));
+                }
+                case 356 -> {
+                    String plugin = p.get(0).getAsString();
+                    if (plugin.startsWith("exaFC.followerInstruct true")) instructed = true;
+                    else if (plugin.startsWith("exaFC.clearAll")) instructed = false;
+                }
+                default -> {
+                }
+            }
+        }
+        JsonObject out = new JsonObject();
+        JsonArray actors = new JsonArray();
+        for (JsonElement e : map.getAsJsonArray("events")) {
+            if (e == null || e.isJsonNull()) continue;
+            JsonObject ev = e.getAsJsonObject(), first = ev.getAsJsonArray("pages").get(0).getAsJsonObject(), c = first.getAsJsonObject("conditions");
+            int id = ev.get("id").getAsInt();
+            boolean shown = c.get("switch1Valid").getAsBoolean() && shownBy.contains(c.get("switch1Id").getAsInt());
+            // (Not what is there anyway, as an event of its own or its BLACK KEY: the footprints to it.)
+            String named = ev.get("name").getAsString();
+            if (shown && !who.contains(id) && (named.equals("Black Key") || !NO_EVENTS.getOrDefault(mapId, Set.of()).contains(named) && event(ev, mapId) != null)) continue;
+            if (!who.contains(id) && !shown) continue;
+            JsonObject image = first.getAsJsonObject("image");
+            String sheet = image.get("characterName").getAsString();
+            if (sheet.isEmpty() || SKIP_SHEETS.contains(sheet)) continue;
+            JsonObject actor = looks(sheet, image.get("characterIndex").getAsInt());
+            if (actor == null) continue;
+            actor.addProperty("id", String.valueOf(id));
+            actor.addProperty("name", ev.get("name").getAsString());
+            actor.addProperty("dir", image.get("direction").getAsInt());
+            actor.addProperty("pattern", image.get("pattern").getAsInt());
+            actor.addProperty("x", ev.get("x").getAsInt());
+            actor.addProperty("y", ev.get("y").getAsInt());
+            actor.addProperty("speed", first.get("moveSpeed").getAsInt());
+            actor.addProperty("walks", first.get("walkAnime").getAsBoolean());
+            if (c.get("variableValid").getAsBoolean()) {
+                JsonArray needs = new JsonArray();
+                needs.add(c.get("variableId").getAsInt());
+                needs.add(c.get("variableValue").getAsInt());
+                actor.add("needsVar", needs);
+            }
+            if (c.get("switch1Valid").getAsBoolean()) actor.addProperty("needsSwitch", c.get("switch1Id").getAsInt());
+            actors.add(actor);
+        }
+        out.add("actors", actors);
+        JsonObject needs = page.getAsJsonObject("conditions"), vars = new JsonObject();
+        if (needs.get("variableValid").getAsBoolean()) vars.add(needs.get("variableId").getAsString(), needs.get("variableValue"));
+        out.add("vars", vars);
+        out.add("ops", ops);
+        return out;
+    }
+
+    static JsonObject op(String op, String key, JsonElement value) {
+        JsonObject o = new JsonObject();
+        o.addProperty("op", op);
+        if (key != null) o.add(key, value);
+        return o;
+    }
+
+    static JsonObject place(String who, int x, int y) {
+        JsonObject o = op("place", "who", new JsonPrimitive(who));
+        o.addProperty("x", x);
+        o.addProperty("y", y);
+        return o;
+    }
+
+    /** A sound (OMORI's SE: name, volume, pitch), given to the mod. */
+    static JsonObject seSound(JsonObject se) {
+        String name = se.get("name").getAsString();
+        SE_NAMES.put(sheetName(name), name);
+        SOUNDS.add(name);
+        JsonObject out = new JsonObject();
+        out.addProperty("name", sheetName(name));
+        out.addProperty("volume", se.get("volume").getAsInt());
+        out.addProperty("pitch", se.get("pitch").getAsInt());
+        return out;
+    }
+
+    /** A character's picture: its sheet's frame size and where its block starts (by its index), or null. */
+    static JsonObject looks(String sheet, int index) throws Exception {
+        BufferedImage img = sheet(sheet);
+        if (img == null) return null;
+        int w = img.getWidth(), h = img.getHeight(), fw, fh, bx = 0, by = 0;
+        String bare = sheet.replace("!", "");
+        if (bare.startsWith("[SF]")) {
+            fw = w;
+            fh = h;
+        } else if (bare.startsWith("$")) {
+            fw = w / 3;
+            fh = h / 4;
+        } else {
+            fw = w / 12;
+            fh = h / 8;
+            bx = index % 4 * 3 * fw;
+            by = index / 4 * 4 * fh;
+        }
+        JsonObject out = new JsonObject();
+        out.addProperty("sheet", sheetName(sheet));
+        out.addProperty("sw", w);
+        out.addProperty("sh", h);
+        out.addProperty("fw", fw);
+        out.addProperty("fh", fh);
+        out.addProperty("bx", bx);
+        out.addProperty("by", by);
+        return out;
+    }
+
+    /**
+     * A move route as the mod plays it, each move one of: step (facing 2, 4, 6, 8), back, jump (dx, dy), jumpTo (x, y),
+     * to (x, y: walking there), wait (frames), face (2, 4, 6, 8), facePlayer, speed, image (another picture), frame
+     * (col, row of its sheet, or none: as it walks), opacity, blend (0 normal, else darker), fade (frames), tremble (on),
+     * lower (px), se.
+     */
+    static JsonArray route(JsonArray list) throws Exception {
+        JsonArray out = new JsonArray();
+        Pattern xy = Pattern.compile("setCustomFrameXY\\((null|\\d+),\\s*(null|\\d+)\\)"), to = Pattern.compile("(MOVE|JUMP) TO: (\\d+), (\\d+)"),
+                steps = Pattern.compile("^(UP|DOWN|LEFT|RIGHT): (\\d+)"), fade = Pattern.compile("fadeOut\\((\\d+)\\)"),
+                lower = Pattern.compile("_spriteOffsetY \\+= (\\d+)");
+        for (JsonElement r : list) {
+            JsonObject move = r.getAsJsonObject();
+            int code = move.get("code").getAsInt();
+            JsonArray p = move.has("parameters") ? move.getAsJsonArray("parameters") : new JsonArray();
+            switch (code) {
+                case 1, 2, 3, 4 -> out.add(op("step", "dir", new JsonPrimitive(new int[]{2, 4, 6, 8}[code - 1])));
+                case 13 -> out.add(op("back", null, null));
+                case 14 -> {
+                    JsonObject jump = op("jump", "dx", p.get(0));
+                    jump.add("dy", p.get(1));
+                    out.add(jump);
+                }
+                case 15 -> out.add(op("wait", "frames", p.get(0)));
+                case 16, 17, 18, 19 -> out.add(op("face", "dir", new JsonPrimitive(new int[]{2, 4, 6, 8}[code - 16])));
+                case 25 -> out.add(op("facePlayer", null, null));
+                case 29 -> out.add(op("speed", "speed", p.get(0)));
+                case 41 -> {
+                    JsonObject looks = looks(p.get(0).getAsString(), p.get(1).getAsInt());
+                    if (looks != null) {
+                        looks.addProperty("op", "image");
+                        out.add(looks);
+                    }
+                }
+                case 42 -> out.add(op("opacity", "value", p.get(0)));
+                case 43 -> out.add(op("blend", "mode", p.get(0)));
+                case 44 -> out.add(op("se", "sound", seSound(p.get(0).getAsJsonObject())));
+                case 45 -> {
+                    String script = p.get(0).getAsString();
+                    Matcher m;
+                    if ((m = xy.matcher(script)).find()) {
+                        JsonObject frame = op("frame", null, null);
+                        if (!m.group(1).equals("null")) {
+                            frame.addProperty("col", Integer.parseInt(m.group(1)));
+                            frame.addProperty("row", Integer.parseInt(m.group(2)));
+                        }
+                        out.add(frame);
+                    } else if ((m = to.matcher(script)).find()) {
+                        JsonObject there = op(m.group(1).equals("MOVE") ? "to" : "jumpTo", "x", new JsonPrimitive(Integer.parseInt(m.group(2))));
+                        there.addProperty("y", Integer.parseInt(m.group(3)));
+                        out.add(there);
+                    } else if ((m = steps.matcher(script)).find()) {
+                        int dir = Map.of("DOWN", 2, "LEFT", 4, "RIGHT", 6, "UP", 8).get(m.group(1));
+                        for (int i = 0; i < Integer.parseInt(m.group(2)); i++) out.add(op("step", "dir", new JsonPrimitive(dir)));
+                    } else if ((m = fade.matcher(script)).find()) {
+                        out.add(op("fade", "frames", new JsonPrimitive(Integer.parseInt(m.group(1)))));
+                    } else if ((m = lower.matcher(script)).find()) {
+                        out.add(op("lower", "px", new JsonPrimitive(Integer.parseInt(m.group(1)))));
+                    } else if (script.contains("EventTremble.start")) {
+                        out.add(op("tremble", "on", new JsonPrimitive(true)));
+                    } else if (script.contains("EventTremble.stop")) {
+                        out.add(op("tremble", "on", new JsonPrimitive(false)));
+                    }
+                }
+                default -> {
+                }
+            }
+        }
         return out;
     }
 
@@ -691,6 +957,21 @@ public class Bs {
             out.addProperty("many", needs.get("variableValue").getAsInt());
         }
         return out;
+    }
+
+    /** How an extra follower looks (addExtraFollower's sheet and index, facing down), or null. */
+    static JsonObject followerLooks(String list) throws Exception {
+        Matcher follower = Pattern.compile("addExtraFollower\\('([^']*)', '([^']*)', (\\d+)").matcher(list);
+        if (!follower.find()) return null;
+        JsonObject image = new JsonObject();
+        image.addProperty("characterName", follower.group(2));
+        image.addProperty("characterIndex", Integer.parseInt(follower.group(3)));
+        image.addProperty("direction", 2);
+        image.addProperty("pattern", 1);
+        JsonObject looks = new JsonObject();
+        looks.add("image", image);
+        looks.addProperty("stepAnime", false);
+        return sprite(looks);
     }
 
     /** OMORI's animations (Animations.json, next to chars), once read. */
@@ -920,6 +1201,8 @@ public class Bs {
         for (String name : SOUNDS) {
             Path p = cache.resolve(name + ".ogg");
             if (!Files.exists(p)) fetch((MUSIC.contains(name) ? "audio/bgm/" : "audio/se/") + name + ".ogg", p);
+            // (Named otherwise in its files than where it is played: BA_Scatter, BA_scatter.ogg.)
+            if (!Files.exists(p)) fetch("audio/se/" + name.substring(0, name.indexOf('_') + 1) + name.substring(name.indexOf('_') + 1).toLowerCase(Locale.ROOT) + ".ogg", p);
             if (!Files.exists(p)) continue;
             String id = sheetName(name);
             Files.copy(p, to.resolve(id + ".ogg"), StandardCopyOption.REPLACE_EXISTING);
@@ -1032,8 +1315,11 @@ public class Bs {
         // (Quotes in what is said: TIME's MOM on the phone.)
         s = s.replace("\\\"", "\"").replaceAll("\\\\$", "\"");
         s = s.replaceAll("\\\\n<[^>]*>", "").replaceAll("\\\\fn<[^>]*>", "");
-        s = s.replace("\\n[1]", "OMORI").replace("\\n[8]", "SUNNY").replaceAll("\\\\n\\[\\d+\\]", "OMORI");
-        s = s.replaceAll("\\\\[A-Za-z]{1,3}\\[[^\\]]*\\]", "").replaceAll("\\\\[!|.^<>{}]", "");
+        // (OMORI's actors' names: OMORI, AUBREY, KEL, HERO, and the player's, SUNNY.)
+        s = s.replace("\\n[1]", "OMORI").replace("\\n[2]", "AUBREY").replace("\\n[3]", "KEL").replace("\\n[4]", "HERO")
+                .replace("\\n[8]", "SUNNY").replaceAll("\\\\n\\[\\d+\\]", "OMORI");
+        // (And its text effects: \SINV[1], KEL's wavy "Maaaaaaannnnn...".)
+        s = s.replaceAll("\\\\[A-Za-z]{1,4}\\[[^\\]]*\\]", "").replaceAll("\\\\[!|.^<>{}]", "");
         s = s.replaceAll("\\\\[a-z]{2,4}(?=[A-Z])", "");
         // (A friend's name box and nothing said: the BLANK FACES.)
         s = s.replaceAll("^\\s*\\\\(bas|kel|aub|her|mar|omo|sun)\\s*$", "");
