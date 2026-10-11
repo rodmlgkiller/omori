@@ -707,7 +707,7 @@ public final class MariStory {
         if (back == null || COMING_BACK.get(id) != token || !data(server).away) {
             return;
         }
-        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level()) || com.omori.omorimod.blackspace.BlackSpace.anywhere(back.level())) {
+        if (noMari(back.level().dimension())) {
             later(server, 20, () -> comeBackWhenOut(server, id, token));
             return;
         }
@@ -720,7 +720,7 @@ public final class MariStory {
         if (back == null || COMING_BACK.get(id) != token || !data.away) {
             return;
         }
-        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level()) || com.omori.omorimod.blackspace.BlackSpace.anywhere(back.level())) {
+        if (noMari(back.level().dimension())) {
             // Back in WHITE SPACE meanwhile: once it is out again.
             comeBackWhenOut(server, id, token);
             return;
@@ -781,8 +781,8 @@ public final class MariStory {
     // ---------------------------------------------------------------- along with OMORI
 
     /**
-     * OMORI goes to another dimension: she goes along (TOAST too), except into WHITE SPACE: then she says she will
-     * wait at the picnic, and goes back there (waiting for it).
+     * OMORI goes to another dimension: she goes along (TOAST too), beside it, except where she never goes (see
+     * {@link #noMari}): then she says she will wait at the picnic, and goes back there (waiting for it).
      */
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
@@ -794,8 +794,7 @@ public final class MariStory {
             return;
         }
         for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
-            if (event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || event.getTo() == com.omori.omorimod.blackspace.BlackSpace.LEVEL
-                    || event.getTo() == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES) {
+            if (noMari(event.getTo())) {
                 OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
                 mari.setOwner(null);
                 mari.setWaitingFor(player.getUUID());
@@ -804,9 +803,17 @@ public final class MariStory {
                     send(mari, forest, picnic());
                 }
             } else {
-                send(mari, player.serverLevel(), player.position());
+                // Beside OMORI (a little behind it), not where it stands: its camera would be in her head.
+                Vec3 look = player.getLookAngle();
+                send(mari, player.serverLevel(), safeSpot(player.serverLevel(), player.position().add(-look.x * 1.5, 0, -look.z * 1.5)));
             }
         }
+    }
+
+    /** Where "Mari?" never goes along: WHITE SPACE, BLACK SPACE (its room and its sequences), RED SPACE. */
+    private static boolean noMari(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level) {
+        return level == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || level == com.omori.omorimod.blackspace.BlackSpace.LEVEL
+                || level == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES || level == com.omori.omorimod.redspace.RedSpace.LEVEL;
     }
 
     private static void send(MariEntity mari, ServerLevel to, Vec3 at) {

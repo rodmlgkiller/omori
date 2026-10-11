@@ -55,6 +55,9 @@ public final class BlackSpaceClient {
     private static final float PIXELS_PER_BLOCK = 16;
     /** The RED HANDS (character 3) and the BLACK KEY (character 5, facing left), stepping through their frames. */
     private static final int HANDS_COLUMN = 9, KEY_COLUMN = 3, KEY_ROW = 5, HANDS_MS = 200, KEY_MS = 250;
+    private static final int HANDS_UP = 3;
+    /** The RED HANDS' arm this high (pixels of 16 a block: about a player's chest). */
+    private static final float HANDS_HEIGHT_PX = 20;
     /** Events stepping through their frames (OMORI's step animation, move speed 3: 300 ms), drawn this near (blocks). */
     private static final int STEP_MS = 300, EVENTS_DISTANCE = 96;
 
@@ -181,8 +184,13 @@ public final class BlackSpaceClient {
             if (progress.hasKey()) {
                 int step = new int[]{0, 1, 2, 1}[(int) (now / HANDS_MS % 4)];
                 for (int[] hand : sequence.hands()) {
-                    int row = Mth.clamp(hand[2] / 2 - 1, 0, 3);
-                    standing(pose, camera, BlackSpace.tileCentre(map, hand), () -> RedHandsModel.draw(consumer, pose, HANDS_COLUMN + step, row));
+                    // Reaching out at whoever looks: the drawing with its hand up (row 3) laid level, its arm at chest
+                    // height, its hand forward, towards the camera.
+                    standing(pose, camera, BlackSpace.tileCentre(map, hand), () -> {
+                        pose.translate(0, HANDS_HEIGHT_PX, -FRAME / 2);
+                        pose.mulPose(Axis.XP.rotationDegrees(90));
+                        RedHandsModel.draw(consumer, pose, HANDS_COLUMN + step, HANDS_UP);
+                    });
                 }
             }
             buffers.endBatch(RenderType.entityCutoutNoCull(SHEET));

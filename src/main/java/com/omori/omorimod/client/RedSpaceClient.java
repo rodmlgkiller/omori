@@ -45,7 +45,7 @@ public final class RedSpaceClient {
 
     /** The sky: a box this far round the camera, its picture this many times along each side, drifting this fast. */
     private static final float SKY_SIZE = 60, SKY_DRIFT = 0.0004F;
-    private static final int SKY_REPEAT = 3;
+    private static final int SKY_REPEAT = 2;
     /** The hands and arms: how many of each, the space they fill round the camera (they wrap round it), how near they may come. */
     private static final int HAND_COUNT = 36, ARM_COUNT = 24;
     private static final float FIELD_W = 260, FIELD_H = 160, NEAREST = 26, FULL_FROM = 40;
@@ -117,8 +117,8 @@ public final class RedSpaceClient {
         Matrix4f m = pose.last().pose();
         float s = SKY_SIZE, drift = time * SKY_DRIFT % 1;
         int color = 0xFFFFFFFF;
-        // (679 x 816: the parallax and itself upside down, so it goes on up and down without a seam.)
-        float v1 = 679 / 816F;
+        // (679 x 408: the parallax blended into itself at its edges, so it goes on every way without a seam.)
+        float v1 = 679 / 408F;
         // Each side: its corners, going round.
         float[][][] sides = {
                 {{-s, -s, -s}, {s, -s, -s}, {s, s, -s}, {-s, s, -s}},
