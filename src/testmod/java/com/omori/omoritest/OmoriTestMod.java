@@ -4973,7 +4973,29 @@ public final class OmoriTestMod {
             });
             step(20, () -> screenshot("omoritest_bs19_" + view[0] + "_" + view[1] + ".png"));
         }
+        // Its church, built in 3D: seen from before it, either side, its sides, behind, close under its tower.
+        step(1, () -> check("SNOWY HILL's church built in 3D (style 17)", com.omori.omorimod.headspace.Headspace.map(455).things.stream()
+                .anyMatch(com.omori.omorimod.headspace.HsMap.Thing::church)));
+        for (int[] view : new int[][]{{20, 17, 180, 0, 2}, {15, 15, 230, 5, 3}, {25, 15, 130, 5, 3}, {25, 10, 90, 8, 3}, {14, 10, 270, 8, 3},
+                {20, 4, 0, 30, 90}, {20, 15, 180, -25, 2}, {34, 22, 125, 20, 90}}) {
+            serverCheck(1, "the church from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs19_church_" + view[0] + "_" + view[1] + ".png"));
+        }
         commands(1, "gamemode survival");
+        serverCheck(1, "onto the landing before its doors", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 14), at.blockZ(14) + 1, 180, 10);
+            return true;
+        });
+        step(2, () -> mc.options.keyUp.setDown(true));
+        step(8, () -> mc.options.keyUp.setDown(false));
+        serverCheck(15, "...standing on it, half a block up", player -> player.onGround()
+                && Math.abs(player.getY() - (floorY(455, 20, 13) + com.omori.omorimod.headspace.HsMap.LANDING_HEIGHT)) < 0.05
+                && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
         serverCheck(1, "a statue", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
@@ -5051,6 +5073,30 @@ public final class OmoriTestMod {
         serverCheck(15, "...taken back", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs19_views");
+        // SNOWY HILL all over, nothing over the screen: each terrace, its stairs, its cliffs close, from its sides, from
+        // over it (to look its pictures over).
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "in SNOWY HILL (map 455)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        for (int[] view : new int[][]{{18, 76, 180, 5, 2}, {28, 75, 180, -5, 2}, {16, 73, 180, -30, 1}, {20, 64, 180, 5, 2}, {12, 63, 150, 0, 2},
+                {13, 62, 180, -10, 2}, {16, 55, 180, 0, 2}, {22, 54, 180, -10, 2}, {18, 46, 180, 0, 2}, {18, 44, 180, -10, 2},
+                {20, 35, 180, -5, 2}, {20, 33, 180, -20, 2}, {36, 50, 90, 15, 50}, {4, 40, 270, 15, 60}, {20, 79, 180, 35, 60},
+                {33, 68, 90, 0, 14}, {6, 58, 270, 5, 25}, {30, 30, 90, 10, 60}, {20, 31, 180, -10, 2}, {16, 71, 180, 10, 3}}) {
+            serverCheck(1, "SNOWY HILL from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs19v_" + view[0] + "_" + view[1] + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted

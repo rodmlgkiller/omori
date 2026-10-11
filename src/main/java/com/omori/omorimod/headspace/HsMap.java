@@ -120,6 +120,30 @@ public final class HsMap {
         public float tableHeight() {
             return (h - tableTopRows()) / 16F;
         }
+
+        /** SNOWY HILL's church (BLACK SPACE's last sequence): built in 3D (client HeadspaceAnchorRenderer.Church). */
+        public boolean church() {
+            return style == 17;
+        }
+    }
+
+    /**
+     * A church's landing before its doors (HeadspaceAnchorRenderer.Church: so wide either side of its middle, from so far
+     * north of where it stands to so far), pixels; and how high it is (blocks).
+     */
+    private static final float LANDING_HALF = 34, LANDING_NORTH = 54, LANDING_SOUTH = 22;
+    public static final float LANDING_HEIGHT = 0.5F;
+
+    /** How high the ground is raised over tile (tx, ty) by what is built on it (a church's landing), blocks; or 0. */
+    public float raised(int tx, int ty) {
+        float px = tx * 32 + 16, pz = ty * 32 + 16;
+        for (Thing t : things) {
+            if (t.church() && Math.abs(px - (t.left() + t.w() / 2F)) < LANDING_HALF
+                    && pz > t.planeZ() - LANDING_NORTH && pz < t.planeZ() - LANDING_SOUTH) {
+                return LANDING_HEIGHT;
+            }
+        }
+        return 0;
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;

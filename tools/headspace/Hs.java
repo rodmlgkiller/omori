@@ -57,11 +57,14 @@ public class Hs {
 
     /**
      * BLACK SPACE's areas whose drawings get a style of their own: map, tiles x0, y0, x1, y1, style (1: upright against
-     * a wall; 16: a table, its top lying flat at its height, its front and legs standing).
+     * a wall; 16: a table, its top lying flat at its height, its front and legs standing; 17: SNOWY HILL's church, built
+     * in 3D).
      */
     static final int[][] STYLE_AREAS = {
             // CAT DISSECTION: the shelves along its back wall, MEWO's table.
-            {451, 6, 9, 12, 11, 1}, {451, 7, 13, 11, 15, 16}};
+            {451, 6, 9, 12, 11, 1}, {451, 7, 13, 11, 15, 16},
+            // SNOWY HILL's church, built in 3D.
+            {455, 19, 9, 19, 9, 17}};
 
     static int areaStyle(int id, int tx, int ty, int otherwise) {
         for (int[] a : STYLE_AREAS) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return a[5];
@@ -1013,7 +1016,7 @@ public class Hs {
         if (DECKS.contains(id)) {
             // (Decks' scaffolding: under their south edge, up to them; the decks' heights as climb makes them.)
             int[] decks = new int[w * h];
-            climb(layers, tss, w, h, decks, new char[w * h], true);
+            climb(layers, tss, w, h, decks, new char[w * h], true, null, null);
             stilts(sprites, decks, w);
         }
         // The atlas: each stamp once, then the cut-out things.
@@ -1187,7 +1190,7 @@ public class Hs {
             if (side > l && levels[i + 1] == side && levels[i + w] == side && levels[i - w] > l
                     && kinds[i - 1] != 'r' && kinds[i + 1] != 'r' && kinds[i + w] != 'r') levels[i] = side;
         }
-        if (CLIMBED.contains(id)) climb(layers, tss, w, h, levels, kinds, DECKS.contains(id));
+        if (CLIMBED.contains(id)) climb(layers, tss, w, h, levels, kinds, DECKS.contains(id), cells, flat);
         // The tile over stairs (their top, drawn with them): 't'.
         for (int i = w; i < w * h; i++) {
             if (kinds[i] == 'r' && levels[i - w] == levels[i] && kinds[i - w] == '.') kinds[i - w] = 't';
@@ -1613,9 +1616,11 @@ public class Hs {
      * under it as the faces or stairs between them in a column are long (the most of its columns say so; the lowest
      * terrace, at the map's foot, on the ground); its faces part of the terrace over them (its edge a cliff, standing
      * where the face ends: see HeadspaceAnchorRenderer, "sheer"), its stairs going up a tile each row from the one to
-     * the other, the faces by stairs as the stairs; nothing else raised.
+     * the other, the rock either side of them up to the terrace over them; what of a face is walked on (snow at its foot)
+     * the ground under it; nothing else raised.
      */
-    static void climb(List<Layer> layers, List<Tiled.Ts> tss, int w, int h, int[] levels, char[] kinds, boolean decks) {
+    static void climb(List<Layer> layers, List<Tiled.Ts> tss, int w, int h, int[] levels, char[] kinds, boolean decks, char[] cells,
+                      BufferedImage picture) {
         char[] kind = new char[w * h];
         Arrays.fill(kind, ' ');
         for (Layer l : layers) {
@@ -1692,6 +1697,7 @@ public class Hs {
         Arrays.fill(kinds, '.');
         for (int i = 0; i < w * h; i++) if (terrace[i] >= 0) levels[i] = height[terrace[i]];
         // Faces and stairs: by the terraces over and under them, in their column.
+        int[] underOf = new int[w * h];
         for (int x = 0; x < w; x++) {
             for (int y = 0; y < h; y++) {
                 int i = y * w + x;
@@ -1723,25 +1729,56 @@ public class Hs {
                         }
                     }
                 } else {
-                    // (On decks: the scaffolding under them stands on the ground.)
+                    // (On decks: the scaffolding under them stands on the ground.) Beside stairs too: the rock either
+                    // side of them standing up to the terrace over them, the whole of its picture on its face, as
+                    // OMORI draws it (a column as tall as the stairs climb).
                     levels[i] = decks ? 0 : Math.max(over, under);
+                    underOf[i] = under;
                 }
             }
         }
-        if (decks) return;
-        // Faces beside stairs (two tiles of them, their sides): as the stairs there.
-        int[] beside = levels.clone();
+        if (decks || cells == null) return;
+        // What of a face is walked on from the ground under it, or drawn as snow beside that (its snow piled against
+        // its foot): that ground. (Not what is walkable but reached from nowhere: rock, as drawn.)
+        Deque<Integer> walked = new ArrayDeque<>();
+        boolean[] done = new boolean[w * h];
         for (int i = 0; i < w * h; i++) {
-            if (kind[i] != 'f') continue;
-            int x = i % w;
-            for (int dx : new int[]{-1, 1, -2, 2}) {
-                int nx = x + dx;
-                if (nx < 0 || nx >= w || kinds[i + dx] != 'r' || Math.abs(dx) == 2 && kind[i + dx / 2] != 'f') continue;
-                beside[i] = levels[i + dx];
-                break;
+            if (kind[i] != 'f' && kind[i] != 'r' && walkable(cells[i])) {
+                walked.add(i);
+                done[i] = true;
             }
         }
-        System.arraycopy(beside, 0, levels, 0, w * h);
+        while (!walked.isEmpty()) {
+            int c = walked.poll(), cx = c % w, cy = c / w;
+            for (int[] n : new int[][]{{cx - 1, cy}, {cx + 1, cy}, {cx, cy - 1}, {cx, cy + 1}}) {
+                if (n[0] < 0 || n[1] < 0 || n[0] >= w || n[1] >= h) continue;
+                int j = n[1] * w + n[0];
+                if (done[j] || kind[j] != 'f' || !snowy(picture, j % w, j / w) || underOf[j] != levels[c]) continue;
+                levels[j] = underOf[j];
+                done[j] = true;
+                walked.add(j);
+            }
+        }
+    }
+
+    private static boolean walkable(char cell) {
+        return cell == '.' || cell == ',';
+    }
+
+    /** Whether tile (tx, ty) of the map's picture is mostly snow (light: snow ~ 160 to 235, shrubs on it ~ 100), not rock (~ 30 to 55). */
+    private static boolean snowy(BufferedImage picture, int tx, int ty) {
+        if (picture == null) return false;
+        long sum = 0;
+        int n = 0;
+        for (int y = ty * T; y < (ty + 1) * T; y += 2) {
+            for (int x = tx * T; x < (tx + 1) * T; x += 2) {
+                int c = picture.getRGB(x, y);
+                if ((c >>> 24) < 128) continue;
+                sum += ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10;
+                n++;
+            }
+        }
+        return n > 0 && sum / n >= 100;
     }
 
     /**

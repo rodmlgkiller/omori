@@ -518,7 +518,8 @@ public final class BlackSpaceClient {
             if (alpha <= 0) {
                 continue;
             }
-            Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()});
+            // (On what is built there: the church's landing.)
+            Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()}).add(0, Headspace.map(map).raised(event.x(), event.y()), 0);
             if (event.chase() != null) {
                 // (Chasing OMORI: there only once so many of those are used.)
                 at = chaser(mc, sequence, event, at);

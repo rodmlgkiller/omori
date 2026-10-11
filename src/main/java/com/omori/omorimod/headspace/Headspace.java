@@ -285,6 +285,21 @@ public final class Headspace {
             }
             int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, 32), 0, map.width - 1);
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), 32), 0, map.height - 1);
+            if (thing.church()) {
+                // Its walls are where OMORI's are (solid tiles); before its doors, its landing, half a block up.
+                for (int ty = 0; ty < map.height; ty++) {
+                    for (int tx = 0; tx < map.width; tx++) {
+                        if (map.raised(tx, ty) <= 0 || !HsWorld.owns(id, tx, ty)) continue;
+                        for (int dx = 0; dx < 2; dx++) {
+                            for (int dz = 0; dz < 2; dz++) {
+                                blocks.put(new BlockPos(at.blockX(tx) + dx, 2 * map.level(tx, ty) + 1, at.blockZ(ty) + dz),
+                                        HeadspaceBlocks.STAGE.get().defaultBlockState());
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             if (thing.bench() && HsWorld.owns(id, tileX, tileY)) {
                 // Its seat, sat on (its picture's lower half lies flat 0.55 up, north of where it stands).
                 double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, w = thing.w() / 16.0;
