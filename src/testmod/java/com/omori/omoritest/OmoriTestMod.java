@@ -5234,7 +5234,7 @@ public final class OmoriTestMod {
         // Each moment held still (its time), seen from all round, measured each time: drawn (in its right hand, the blade
         // down); gripped (between both hands, aimed at its chest, its tip just short of it); driven in; on its knees.
         // (The film: what its player sees, its own camera.)
-        String[] cameras = {"film", "front", "side", "diagonal", "top"};
+        String[] cameras = {"film", "front", "side", "under", "diagonal", "top"};
         // {time, grip variant (-1: as it is)}; a variant: {raise, in, knife's size} (DefeatClient.gripForTests).
         float[][] gripVariants = {};
         Object[][] moments = {{"drawn", 60F, -1}, {"grip", 94F, -1}, {"in", 100F, -1}, {"knees", 118F, -1}};
@@ -5251,6 +5251,7 @@ public final class OmoriTestMod {
                     case "film" -> knifeCamera[0];
                     case "front" -> frontCamera();
                     case "side" -> sideCamera();
+                    case "under" -> underCamera();
                     case "diagonal" -> diagonalCamera();
                     default -> topCamera();
                 }));
@@ -5267,6 +5268,10 @@ public final class OmoriTestMod {
                     check("knife " + name + " (" + camera + "): drawn as meant (tip " + measured.predicted() + " px off)", measured.predicted() < 0.2F);
                     check("knife " + name + " (" + camera + "): handle's middle " + measured.handleOff() + " px from "
                             + (name.equals("drawn") ? "its fist's" : "between its fists"), measured.handleOff() < 0.2F);
+                    // Its edge as a knife's held: gripped, down (as far as its blade lets it: its flat upright); drawn,
+                    // hanging, out from its leg.
+                    check("knife " + name + " (" + camera + "): its edge " + (name.equals("drawn") ? "out from its leg" : "down")
+                            + " (" + measured.edgeOff() + " deg off; " + measured.edgeDown() + " deg from straight down)", measured.edgeOff() < 1);
                     switch (name) {
                         case "drawn" -> check("knife drawn (" + camera + "): in its one hand, hanging " + measured.downAngle() + " deg off straight down",
                                 measured.gripped() == 0 && Math.abs(measured.downAngle() - 6.84F) < 0.5F);
@@ -5985,6 +5990,19 @@ public final class OmoriTestMod {
         side.moveTo(at.x, at.y, at.z, mc.player.yBodyRot - 90, 5);
         side.setOldPosAndRot();
         return side;
+    }
+
+    /** From its right, low and near, looking up under its raised arms at its chest. */
+    private static net.minecraft.world.entity.Marker underCamera() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.Marker under = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        Vec3 right = Vec3.directionFromRotation(0, mc.player.yBodyRot + 90), facing = Vec3.directionFromRotation(0, mc.player.yBodyRot);
+        Vec3 at = mc.player.position().add(right.scale(1.3)).add(facing.scale(0.3)).add(0, 0.55, 0);
+        Vec3 to = mc.player.position().add(facing.scale(0.2)).add(0, 1.35, 0).subtract(at);
+        under.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
+                (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
+        under.setOldPosAndRot();
+        return under;
     }
 
     /** What the name tag over the local player would read. */

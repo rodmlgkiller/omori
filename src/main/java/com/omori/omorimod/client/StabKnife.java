@@ -24,7 +24,8 @@ import java.util.function.Consumer;
 
 /**
  * OMORI's knife in its STAB (DefeatClient), put exactly where it must be rather than turned by eye: the middle of its
- * handle in its hand (drawn) or between both its hands (gripped), its blade from there straight at its chest. Each
+ * handle in its hand (drawn) or between both its hands (gripped), its blade from there straight at its chest, its edge
+ * down (as a knife is held in a fist: its flat upright; drawn, hanging, its edge out from its leg). Each
  * frame, from where the model's parts are (its hands, its chest) and where the knife's own model puts its handle and
  * tip (its picture, shiny_knife_hand.png, through its third person transform), the one turn and move that takes them
  * there (ItemInHandLayerMixin).
@@ -36,6 +37,11 @@ public final class StabKnife {
 
     /** shiny_knife_hand.png's size, the middle of its handle (its dark pixels' centre) and its tip (the pixel farthest along it). */
     private static final float SIZE = 108, HANDLE_X = 22.13F, HANDLE_Y = 86.61F, TIP_X = 90.5F, TIP_Y = 14.5F;
+    /**
+     * Its edge's side in the picture: square to the knife (handle to tip), towards its curved cutting edge (lower right;
+     * its straight back, a dark line along it, upper left), x right and y down.
+     */
+    private static final float EDGE_X = 0.726F, EDGE_Y = 0.688F;
     /** A model pixel, in the model's blocks. */
     private static final float PX = 1 / 16F;
 
@@ -64,14 +70,19 @@ public final class StabKnife {
      * @param bladeLength from the middle of its handle to its tip
      * @param predicted   from its tip as drawn to where this class meant it to be
      * @param gripped     how far gripped with both hands (0 drawn, in one hand, to 1)
+     * @param downAngle   degrees between its blade and straight down
+     * @param edgeOff     degrees between the way its edge looks and the way it must (gripped: down, as far as its blade
+     *                    lets it; drawn: out from its leg)
+     * @param edgeDown    degrees between the way its edge looks and straight down
      */
     public record Measure(float t, float handleOff, float handsGap, float aimError, float tipDepth, float incidence,
-                          float bladeLength, float predicted, float gripped, float downAngle) {
+                          float bladeLength, float predicted, float gripped, float downAngle, float edgeOff, float edgeDown) {
         @Override
         public String toString() {
             return String.format(java.util.Locale.ROOT, "t %.1f gripped %.2f: handle off %.3f px, hands %.2f px apart, aim error %.3f deg, "
-                            + "tip depth %+.2f px, incidence %.1f deg, blade %.2f px, predicted off %.3f px, blade %.1f deg from straight down",
-                    t, gripped, handleOff, handsGap, aimError, tipDepth, incidence, bladeLength, predicted, downAngle);
+                            + "tip depth %+.2f px, incidence %.1f deg, blade %.2f px, predicted off %.3f px, blade %.1f deg from straight down, "
+                            + "edge %.2f deg off, %.1f deg from straight down",
+                    t, gripped, handleOff, handsGap, aimError, tipDepth, incidence, bladeLength, predicted, downAngle, edgeOff, edgeDown);
         }
     }
 
@@ -108,8 +119,8 @@ public final class StabKnife {
         Vector3f handle0 = item.transformPosition(new Vector3f(HANDLE_X / SIZE, 1 - HANDLE_Y / SIZE, 0.5F));
         Vector3f tip0 = item.transformPosition(new Vector3f(TIP_X / SIZE, 1 - TIP_Y / SIZE, 0.5F));
         Vector3f blade0 = new Vector3f(tip0).sub(handle0).normalize();
-        Vector3f flat0 = item.transformDirection(new Vector3f(1, 0, 0)).cross(item.transformDirection(new Vector3f(0, 1, 0)));
-        orthonormal(flat0, blade0);
+        Vector3f edge0 = item.transformDirection(new Vector3f(EDGE_X, -EDGE_Y, 0));
+        orthonormal(edge0, blade0);
 
         // Where it must be (the model's space): its hands, its chest.
         HumanoidArm arm = left ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
@@ -117,34 +128,33 @@ public final class StabKnife {
         Vector3f between = new Vector3f(own).lerp(other, 0.5F);
         Vector3f chest = at(model.body, 0, 4, -2);
         float outward = arm == HumanoidArm.RIGHT ? -1 : 1;
-        // Drawn: hanging in its hand, the blade down (a little out from its leg), its flat towards what is in front of it.
+        // Drawn: hanging in its hand, the blade down (a little out from its leg), its edge outward (its flat towards
+        // what is in front of it).
         Vector3f drawnBlade = new Vector3f(outward * DRAWN_OUT, 1, 0).normalize();
-        Vector3f drawnFlat = new Vector3f(0, 0, -1);
-        // Gripped: between both hands, the blade straight at its chest, its flat lying across (as between ribs).
+        Vector3f drawnEdge = edgeTowards(new Vector3f(outward, 0, 0), drawnBlade);
+        // Gripped: between both hands, the blade straight at its chest, its edge down (as held in a fist, its flat
+        // upright).
         Vector3f grippedBlade = new Vector3f(chest).sub(between).normalize();
-        Vector3f grippedFlat = new Vector3f(grippedBlade).cross(1, 0, 0);
-        if (grippedFlat.dot(drawnFlat) < 0) {
-            grippedFlat.negate();
-        }
+        Vector3f grippedEdge = edgeTowards(new Vector3f(0, 1, 0), grippedBlade);
         Vector3f handle = new Vector3f(own).lerp(between, gripped);
         Vector3f blade = new Vector3f(drawnBlade).lerp(grippedBlade, gripped).normalize();
-        Vector3f flat = new Vector3f(drawnFlat).lerp(grippedFlat, gripped);
+        Vector3f edge = new Vector3f(drawnEdge).lerp(grippedEdge, gripped);
         float scale = DefeatClient.knifeScale();
         if (shown < 1) {
             // Being drawn: from as it is held anyway.
             handle = handToModel.transformPosition(new Vector3f(handle0)).lerp(handle, shown);
             blade = handToModel.transformDirection(new Vector3f(blade0)).lerp(blade, shown).normalize();
-            flat = handToModel.transformDirection(new Vector3f(flat0)).lerp(flat, shown);
+            edge = handToModel.transformDirection(new Vector3f(edge0)).lerp(edge, shown);
             scale = 1 + (scale - 1) * shown;
         }
-        orthonormal(flat, blade);
+        orthonormal(edge, blade);
 
-        // The same in its hand's space: the turn taking (blade0, flat0) to (blade, flat), about its handle.
+        // The same in its hand's space: the turn taking (blade0, edge0) to (blade, edge), about its handle.
         Vector3f handleInHand = modelToHand.transformPosition(new Vector3f(handle));
         Vector3f bladeInHand = modelToHand.transformDirection(new Vector3f(blade)).normalize();
-        Vector3f flatInHand = modelToHand.transformDirection(new Vector3f(flat));
-        orthonormal(flatInHand, bladeInHand);
-        Matrix3f from = frame(blade0, flat0), to = frame(bladeInHand, flatInHand);
+        Vector3f edgeInHand = modelToHand.transformDirection(new Vector3f(edge));
+        orthonormal(edgeInHand, bladeInHand);
+        Matrix3f from = frame(blade0, edge0), to = frame(bladeInHand, edgeInHand);
         Quaternionf turn = to.mul(from.transpose()).getNormalizedRotation(new Quaternionf());
 
         pose.pushPose();
@@ -161,8 +171,10 @@ public final class StabKnife {
         draw.accept(recording);
         pose.popPose();
 
-        // Read back: its picture's two faces (the quads covering all of it), its handle's and tip's pixels on them.
-        Vector3f[] drawn = recording.pointsOf(new float[][]{{HANDLE_X / SIZE, HANDLE_Y / SIZE}, {TIP_X / SIZE, TIP_Y / SIZE}});
+        // Read back: its picture's two faces (the quads covering all of it), its handle's and tip's pixels on them, and a
+        // pixel off its handle towards its edge (which way its edge looks).
+        Vector3f[] drawn = recording.pointsOf(new float[][]{{HANDLE_X / SIZE, HANDLE_Y / SIZE}, {TIP_X / SIZE, TIP_Y / SIZE},
+                {(HANDLE_X + 10 * EDGE_X) / SIZE, (HANDLE_Y + 10 * EDGE_Y) / SIZE}});
         if (drawn == null) {
             return true;
         }
@@ -172,13 +184,18 @@ public final class StabKnife {
         Vector3f bladeDrawn = new Vector3f(tipDrawn).sub(handleDrawn);
         float bladeLength = bladeDrawn.length();
         bladeDrawn.normalize();
+        Vector3f edgeDrawn = cameraToModel.transformPosition(new Vector3f(drawn[2])).sub(handleDrawn);
+        orthonormal(edgeDrawn, bladeDrawn);
+        // (Gripped, straight down as far as its blade lets it; drawn, out from its leg.)
+        Vector3f edgeMeant = gripped >= 1 ? edgeTowards(new Vector3f(0, 1, 0), bladeDrawn) : edgeTowards(new Vector3f(outward, 0, 0), bladeDrawn);
         Vector3f tipMeant = new Vector3f(handle).add(new Vector3f(blade).mul(bladeLength));
         Vector3f toChest = new Vector3f(chest).sub(handleDrawn).normalize();
         Vector3f into = at(model.body, 0, 0, 1).sub(at(model.body, 0, 0, 0)).normalize();
         Vector3f down = new Vector3f(0, 1, 0);
         last = new Measure(t, handleDrawn.distance(handle) / PX, own.distance(other) / PX,
                 degrees(bladeDrawn, toChest), new Vector3f(tipDrawn).sub(chest).dot(bladeDrawn) / PX, degrees(bladeDrawn, into),
-                bladeLength / PX, tipDrawn.distance(tipMeant) / PX, gripped, degrees(bladeDrawn, down));
+                bladeLength / PX, tipDrawn.distance(tipMeant) / PX, gripped, degrees(bladeDrawn, down), degrees(edgeDrawn, edgeMeant),
+                degrees(edgeDrawn, down));
         if (laser) {
             drawLaser(buffers, modelToCamera, tipDrawn, bladeDrawn, chest, between, handleDrawn);
         }
@@ -212,15 +229,22 @@ public final class StabKnife {
         return new Matrix4f(transform.last().pose());
     }
 
+    /** The way square to {@code blade} (a unit vector) nearest {@code toward}: where an edge looks, turned that way. */
+    private static Vector3f edgeTowards(Vector3f toward, Vector3f blade) {
+        Vector3f edge = new Vector3f(toward);
+        orthonormal(edge, blade);
+        return edge;
+    }
+
     /** {@code v} made square to {@code axis} (a unit vector) and of length 1. */
     private static void orthonormal(Vector3f v, Vector3f axis) {
         v.sub(new Vector3f(axis).mul(v.dot(axis))).normalize();
     }
 
-    /** Columns: the blade, the flat's normal, and the third way square to both. */
-    private static Matrix3f frame(Vector3f blade, Vector3f flat) {
-        Vector3f third = new Vector3f(blade).cross(flat);
-        return new Matrix3f(blade, flat, third);
+    /** Columns: the blade, the way its edge looks, and the third way square to both (its flat's normal). */
+    private static Matrix3f frame(Vector3f blade, Vector3f edge) {
+        Vector3f third = new Vector3f(blade).cross(edge);
+        return new Matrix3f(blade, edge, third);
     }
 
     private static float degrees(Vector3f a, Vector3f b) {
