@@ -780,38 +780,75 @@ public final class BlackSpace {
 
     /**
      * A way out ridden first (RAFT's raft down RAFT STUMP's river: BlackSpaceScene plays it), OMORI watching from the
-     * river's south bank as OMORI's screen shows it; then, the raft at the river's far end, back to the room: once its
-     * player has seen it all (RideOverPayload: it starts there only once the map is in and nothing is said, and waits
-     * on what is said in it), or, should that never come, well after it should have.
+     * river's south bank as OMORI's screen shows it, down it twice (BASIL along, then beheaded); then its arrival, the
+     * raft coming in to the landing of the sequence's own map, OMORI left standing there (or, with no arrival, back to
+     * the room). Each part once its player has seen it all (RideOverPayload: it starts only once the map is in and
+     * nothing is said, and waits on what is said in it), or, should that never come, well after it should have.
      */
     private static void ride(ServerPlayer player, BlackSpaceSequence sequence) {
         BlackSpaceSequence.Ride ride = sequence.ride();
         FOLLOWING.remove(player.getUUID());
-        RIDING.put(player.getUUID(), ride.map());
+        RIDING.put(player.getUUID(), new int[]{sequence.index(), 0});
         Headspace.go(player, ride.map(), ride.watch()[0], ride.watch()[1], 8);
         PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.RIDE, new Vec3(sequence.map(), 0, 0)));
-        later(player, ride.ends() / 3 + RIDE_LATEST, () -> rideOver(player));
+        later(player, ride.ends() / 3 + RIDE_LATEST, () -> rideOver(player, 0));
     }
 
-    /** Who is on a ride, and on which map. */
-    private static final Map<UUID, Integer> RIDING = new HashMap<>();
+    /** Who is on a ride: which sequence's, and how far (0 the ride, 1 its arrival). */
+    private static final Map<UUID, int[]> RIDING = new HashMap<>();
     /** A ride's end at the latest (ticks after the raft should be at the river's far end): its player never said. */
-    private static final int RIDE_LATEST = 60 * 20;
+    private static final int RIDE_LATEST = 120 * 20, ARRIVAL_LATEST = 60 * 20;
     /** Its screen black so long (ticks) after the ride, before the room. */
     private static final int RIDE_AFTER = 10;
 
-    /** The ride played to its end (RideOverPayload) or no longer waited for: back to the room, once. */
-    public static void rideOver(ServerPlayer player) {
-        Integer map = RIDING.remove(player.getUUID());
-        if (map == null || !player.isAlive() || !inSequences(player.level())
-                || Headspace.mapAt(player.getX(), player.getY(), player.getZ()) != map) {
+    /**
+     * The ride going down its river again (RideBackPayload): OMORI back to where it is watched from first, under its
+     * camera (on its own, the client would have him jump there: not taken as moving).
+     */
+    public static void rideBack(ServerPlayer player) {
+        int[] riding = RIDING.get(player.getUUID());
+        if (riding == null || riding[1] != 0 || !player.isAlive() || !inSequences(player.level())) {
             return;
         }
-        later(player, RIDE_AFTER, () -> {
-            if (player.isAlive() && inSequences(player.level())) {
-                backToRoom(player, false);
-            }
-        });
+        BlackSpaceSequence.Ride ride = BlackSpaceSequence.ALL.get(riding[0]).ride();
+        if (Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == ride.map()) {
+            Headspace.go(player, ride.map(), ride.watch()[0], ride.watch()[1], 8);
+        }
+    }
+
+    /** This part of the ride played to its end (RideOverPayload): on to the next. */
+    public static void rideOver(ServerPlayer player) {
+        int[] riding = RIDING.get(player.getUUID());
+        if (riding != null) {
+            rideOver(player, riding[1]);
+        }
+    }
+
+    /** That part of the ride over (or no longer waited for): on to its arrival, or back to the room; once. */
+    private static void rideOver(ServerPlayer player, int part) {
+        int[] riding = RIDING.get(player.getUUID());
+        if (riding == null || riding[1] != part || !player.isAlive() || !inSequences(player.level())) {
+            return;
+        }
+        BlackSpaceSequence sequence = BlackSpaceSequence.ALL.get(riding[0]);
+        BlackSpaceSequence.Ride ride = sequence.ride();
+        if (part == 0 && ride.arrival() != null && ride.landing() != null) {
+            // On to the landing, the raft coming in.
+            riding[1] = 1;
+            Headspace.go(player, ride.arrival().map(), ride.landing()[0], ride.landing()[1], ride.landing()[2]);
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.RIDE, new Vec3(sequence.map(), 1, 0)));
+            later(player, ARRIVAL_LATEST, () -> rideOver(player, 1));
+            return;
+        }
+        RIDING.remove(player.getUUID());
+        if (ride.arrival() == null) {
+            later(player, RIDE_AFTER, () -> {
+                if (player.isAlive() && inSequences(player.level())) {
+                    backToRoom(player, false);
+                }
+            });
+        }
+        // (Else OMORI is on the landing: his to walk on from there.)
     }
 
     /** For tests: whether the player is on a ride still. */

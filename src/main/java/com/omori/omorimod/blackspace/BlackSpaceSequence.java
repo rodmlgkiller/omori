@@ -29,9 +29,11 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
     /**
      * Where a way out takes OMORI first, watched (RAFT's raft down RAFT STUMP's river): its map (laid out with the
      * sequences), its scene (Bs.scene, played by BlackSpaceScene), the tile it is watched from first (south of what the
-     * screen is on), and how long it goes on (OMORI's frames) till the raft is at the river's far end.
+     * screen is on), and how long it goes on (OMORI's frames) till the raft is at the river's far end; then OMORI's
+     * arrival (the raft coming in to the landing on the sequence's own map: a scene there, its map, no watch nor end) and
+     * where OMORI is left standing ({x, y, facing}), or none (back to the room).
      */
-    public record Ride(int map, JsonObject scene, int[] watch, int ends) {
+    public record Ride(int map, JsonObject scene, int[] watch, int ends, @Nullable Ride arrival, @Nullable int[] landing) {
     }
 
     /**
@@ -238,8 +240,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                         s.has("spider") ? spider(s.getAsJsonObject("spider")) : null, s.has("rain") ? s.get("rain").getAsInt() : 0,
                         s.has("overlay") ? new Overlay(s.getAsJsonObject("overlay").get("name").getAsString(),
                                 s.getAsJsonObject("overlay").get("opacity").getAsInt()) : null, s.has("snow") ? s.get("snow").getAsInt() : 0,
-                        s.has("ride") ? new Ride(s.getAsJsonObject("ride").get("map").getAsInt(), s.getAsJsonObject("ride").getAsJsonObject("scene"),
-                                ints(s.getAsJsonObject("ride").getAsJsonArray("watch")), s.getAsJsonObject("ride").get("ends").getAsInt()) : null));
+                        s.has("ride") ? ride(s.getAsJsonObject("ride")) : null));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
@@ -391,6 +392,13 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
             ask = new Ask(new String[]{q.get(0).getAsString(), q.get(1).getAsString()}, List.copyOf(choices), List.copyOf(ends), List.copyOf(replies));
         }
         return ask;
+    }
+
+    /** A ride (and its arrival, if any: a scene on its own map, no watch nor end). */
+    private static Ride ride(JsonObject r) {
+        return new Ride(r.get("map").getAsInt(), r.getAsJsonObject("scene"), r.has("watch") ? ints(r.getAsJsonArray("watch")) : null,
+                r.has("ends") ? r.get("ends").getAsInt() : 0, r.has("arrival") ? ride(r.getAsJsonObject("arrival")) : null,
+                r.has("landing") ? ints(r.getAsJsonArray("landing")) : null);
     }
 
     private static int[] ints(JsonArray array) {

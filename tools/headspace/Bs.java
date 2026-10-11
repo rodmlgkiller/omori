@@ -728,9 +728,155 @@ public class Bs {
                     out.addProperty("ends", waited + far * 256 / (1 << speed));
                 }
             }
+            if (id == 304) rideOn(map, scene, out, vf);
             return out;
         }
         return null;
+    }
+
+    /**
+     * RAFT STUMP's ride as OMORI's "Boat Ride" plays it to its end, not only its first page.
+     * <p>
+     * The raft goes as it does with BASIL along (switch 231: its picture's second row). Its second page waits for the
+     * raft at the river's far end (event 3's x 99), then the Fadeout Screen. Then ("next") it goes down the river again
+     * from the start with BASIL no longer along: the raft's first page, its picture's first row, BASIL beheaded. That
+     * runs 480 frames between a Fadein and a Fadeout. Then OMORI's arrival on CONSTRUCTION IN THE LAKE (map 463's own
+     * "Boat Ride", switch 1607): the raft comes in from the west to the landing (event 4 to 10, 24, the screen on
+     * event 6 to 10, 21), the screen goes black, and OMORI stands on the landing (10, 30, facing up).
+     */
+    static void rideOn(JsonObject map, JsonObject scene, JsonObject out, Path vf) throws Exception {
+        JsonArray ops = scene.getAsJsonArray("ops");
+        for (JsonElement a : scene.getAsJsonArray("actors")) {
+            JsonObject actor = a.getAsJsonObject();
+            JsonObject along = page(map, Integer.parseInt(actor.get("id").getAsString()), 231);
+            if (along != null) actor.add("dir", along.getAsJsonObject("image").get("direction"));
+        }
+        JsonObject until = op("until", "who", new JsonPrimitive("3"));
+        until.addProperty("x", 99);
+        ops.add(until);
+        ops.add(op("wait", "frames", new JsonPrimitive(45)));
+        ops.add(fade(true));
+        JsonObject cam = op("camera", "who", new JsonPrimitive("1"));
+        cam.addProperty("back", RIDE_WATCH_BACK);
+        ops.add(cam);
+        ops.add(turn("3", 2));
+        ops.add(place("1", 0, 22));
+        ops.add(place("3", 0, 25));
+        ops.add(op("wait", "frames", new JsonPrimitive(120)));
+        ops.add(fade(false));
+        ops.add(op("wait", "frames", new JsonPrimitive(120)));
+        for (String who : new String[]{"1", "3"}) {
+            JsonObject on = op("route", "who", new JsonPrimitive(who));
+            JsonArray moves = new JsonArray();
+            JsonObject right = op("step", "dir", new JsonPrimitive(6));
+            moves.add(right);
+            on.add("moves", moves);
+            on.addProperty("wait", false);
+            on.addProperty("repeat", true);
+            ops.add(on);
+        }
+        ops.add(op("wait", "frames", new JsonPrimitive(480)));
+        ops.add(fade(true));
+
+        // The arrival, on CONSTRUCTION IN THE LAKE.
+        JsonObject lake = JsonParser.parseString(Files.readString(vf.resolve("D463.json"))).getAsJsonObject();
+        JsonObject arrival = new JsonObject(), there = new JsonObject();
+        JsonArray actors = new JsonArray(), steps = new JsonArray();
+        for (int id : new int[]{6, 4}) {
+            JsonObject ev = eventById(lake, id), first = ev.getAsJsonArray("pages").get(0).getAsJsonObject(), image = first.getAsJsonObject("image");
+            String sheet = image.get("characterName").getAsString();
+            JsonObject actor = sheet.isEmpty() || SKIP_SHEETS.contains(sheet) ? new JsonObject() : looks(sheet, image.get("characterIndex").getAsInt());
+            actor.addProperty("id", String.valueOf(id));
+            actor.addProperty("name", ev.get("name").getAsString());
+            actor.addProperty("dir", image.get("direction").getAsInt());
+            actor.addProperty("pattern", image.get("pattern").getAsInt());
+            actor.addProperty("x", ev.get("x").getAsInt());
+            actor.addProperty("y", ev.get("y").getAsInt());
+            actor.addProperty("speed", first.get("moveSpeed").getAsInt());
+            actor.addProperty("walks", first.get("walkAnime").getAsBoolean());
+            actor.addProperty("fixed", first.get("directionFix").getAsBoolean());
+            actor.addProperty("steps", first.get("stepAnime").getAsBoolean());
+            actors.add(actor);
+        }
+        JsonObject watched = op("camera", "who", new JsonPrimitive("6"));
+        watched.addProperty("back", RIDE_WATCH_BACK);
+        steps.add(watched);
+        steps.add(op("wait", "frames", new JsonPrimitive(120)));
+        steps.add(fade(false));
+        steps.add(op("wait", "frames", new JsonPrimitive(120)));
+        steps.add(moveTo("6", 10, 21, false));
+        steps.add(moveTo("4", 10, 24, true));
+        steps.add(op("wait", "frames", new JsonPrimitive(75)));
+        steps.add(fade(true));
+        there.add("actors", actors);
+        there.add("vars", new JsonObject());
+        there.add("ops", steps);
+        // (Its landing's raft, there before it: not there meanwhile, as OMORI's is not, switch 1607 on.)
+        JsonArray hides = new JsonArray();
+        hides.add("Board");
+        there.add("hides", hides);
+        arrival.addProperty("map", 463);
+        arrival.add("scene", there);
+        out.add("arrival", arrival);
+        JsonArray landing = new JsonArray();
+        landing.add(10);
+        landing.add(30);
+        landing.add(8);
+        out.add("landing", landing);
+    }
+
+    /** That event of a map's. */
+    static JsonObject eventById(JsonObject map, int id) {
+        for (JsonElement e : map.getAsJsonArray("events")) {
+            if (e != null && !e.isJsonNull() && e.getAsJsonObject().get("id").getAsInt() == id) return e.getAsJsonObject();
+        }
+        throw new IllegalArgumentException("No event " + id);
+    }
+
+    /** That event's page shown with that switch on, or null. */
+    static JsonObject page(JsonObject map, int id, int switchId) {
+        for (JsonElement e : map.getAsJsonArray("events")) {
+            if (e == null || e.isJsonNull() || e.getAsJsonObject().get("id").getAsInt() != id) continue;
+            for (JsonElement p : e.getAsJsonObject().getAsJsonArray("pages")) {
+                JsonObject c = p.getAsJsonObject().getAsJsonObject("conditions");
+                if (c.get("switch1Valid").getAsBoolean() && c.get("switch1Id").getAsInt() == switchId) return p.getAsJsonObject();
+            }
+        }
+        return null;
+    }
+
+    /** OMORI's Fadeout Screen (out) or Fadein Screen: 24 frames. */
+    static JsonObject fade(boolean out) {
+        JsonObject o = op("fade", "out", new JsonPrimitive(out));
+        o.addProperty("frames", 24);
+        return o;
+    }
+
+    /** Someone (facing fixed) turned that way, fixed again. */
+    static JsonObject turn(String who, int dir) {
+        JsonObject route = op("route", "who", new JsonPrimitive(who));
+        JsonArray moves = new JsonArray();
+        JsonObject free = op("fix", "on", new JsonPrimitive(false)), face = op("face", "dir", new JsonPrimitive(dir)), fixed = op("fix", "on", new JsonPrimitive(true));
+        moves.add(free);
+        moves.add(face);
+        moves.add(fixed);
+        route.add("moves", moves);
+        route.addProperty("wait", true);
+        route.addProperty("repeat", false);
+        return route;
+    }
+
+    /** Someone's "MOVE TO: x, y" (waited for or not). */
+    static JsonObject moveTo(String who, int x, int y, boolean wait) {
+        JsonObject route = op("route", "who", new JsonPrimitive(who));
+        JsonArray moves = new JsonArray();
+        JsonObject to = op("to", "x", new JsonPrimitive(x));
+        to.addProperty("y", y);
+        moves.add(to);
+        route.add("moves", moves);
+        route.addProperty("wait", wait);
+        route.addProperty("repeat", false);
+        return route;
     }
 
     static JsonObject op(String op, String key, JsonElement value) {

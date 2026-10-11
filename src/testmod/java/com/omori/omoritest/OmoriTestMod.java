@@ -4613,35 +4613,51 @@ public final class OmoriTestMod {
                 && scene().choices().size() == 2));
         step(1, () -> screenshot("omoritest_bs14_raft.png"));
         step(1, () -> scene().choose(0));
-        // Away on it: down RAFT STUMP's river (map 304), watched from its south bank; BASIL's lines on the way; then
-        // back in BLACK SPACE's room.
+        // Away on it: down RAFT STUMP's river (map 304), watched from its south bank, BASIL's lines on the way; at its
+        // far end black, then down it again from the start, BASIL beheaded; black; then the raft coming in to the
+        // landing of CONSTRUCTION IN THE LAKE, OMORI left standing there (10, 30), his to walk on.
         serverCheck(60, "...on the raft, down RAFT STUMP's river", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 304);
         step(20, () -> check("...the ride plays", com.omori.omorimod.client.BlackSpaceScene.running()));
         step(1, () -> filmChecks("the ride"));
         List<String> rideSaid = new ArrayList<>();
-        int[] rideShots = {0};
-        // (Till it is over, and OMORI back in the room: as long as it takes, at most 100 s.)
-        boolean[] roomAgain = {false};
-        for (int i = 0; i < 200; i++) {
+        int[] rideShots = {0}, blacks = {com.omori.omorimod.client.BlackSpaceClient.fadesOut};
+        boolean[] arrived = {false};
+        step(0, () -> blacks[0] = com.omori.omorimod.client.BlackSpaceClient.fadesOut);
+        // (Till its arrival is over: as long as it takes, at most 150 s; a picture every 4 s, and each time it goes black.)
+        for (int i = 0; i < 300; i++) {
             int n = i;
             step(10, () -> {
-                if (roomAgain[0] || com.omori.omorimod.blackspace.BlackSpace.isIn(mc.level)) {
-                    roomAgain[0] = true;
+                if (arrived[0]) {
+                    return;
+                }
+                boolean black = com.omori.omorimod.client.BlackSpaceClient.fadedOut();
+                if (com.omori.omorimod.client.BlackSpaceScene.arriving() && com.omori.omorimod.client.BlackSpaceScene.rideSeenToEnd()) {
+                    arrived[0] = true;
                     return;
                 }
                 Component text = scene() == null ? null : scene().line();
                 if (text != null && text.getContents() instanceof TranslatableContents sayingNow) {
                     rideSaid.add(sayingNow.getKey().replace("blackspace.omori.basils_deathtrap.message_", ""));
                     com.omori.omorimod.client.BlackSpaceClient.hush();
-                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && n % 8 == 0 && rideShots[0] < 16) {
-                    screenshot("omoritest_bs14_ride_" + String.format("%02d", rideShots[0]++) + ".png");
+                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && !black && n % 8 == 0 && rideShots[0] < 30) {
+                    screenshot("omoritest_bs14_ride_" + String.format("%02d", rideShots[0]++)
+                            + (com.omori.omorimod.client.BlackSpaceScene.arriving() ? "_arriving" : "") + ".png");
                 }
             });
         }
         step(1, () -> check("...BASIL said " + rideSaid, rideSaid.equals(List.of("90", "91", "92"))));
-        step(1, () -> check("...seen to its end (the raft at the river's end) before OMORI is taken back",
-                com.omori.omorimod.client.BlackSpaceScene.rideSeenToEnd()));
-        serverCheck(1, "...back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> check("...black at the river's end, after the second time down it, and at the landing ("
+                + (com.omori.omorimod.client.BlackSpaceClient.fadesOut - blacks[0]) + " times)", com.omori.omorimod.client.BlackSpaceClient.fadesOut - blacks[0] == 3));
+        step(1, () -> check("...the raft come in to the landing, seen to its end", arrived[0]));
+        serverCheck(20, "...OMORI on the landing of CONSTRUCTION IN THE LAKE (10, 30), not taken anywhere else", player ->
+                com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 463
+                        && !com.omori.omorimod.blackspace.BlackSpace.riding(player)
+                        && Math.abs(com.omori.omorimod.headspace.Headspace.tileX(463, player.getX()) - 10.5) < 1
+                        && Math.abs(com.omori.omorimod.headspace.Headspace.tileY(463, player.getZ()) - 30.5) < 1);
+        step(30, () -> {
+            check("...the screen back from the black", com.omori.omorimod.client.BlackSpaceClient.fadeNow() < 0.05F);
+            screenshot("omoritest_bs14_landed.png");
+        });
         freedAfterFilm("the ride");
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
@@ -5743,6 +5759,31 @@ public final class OmoriTestMod {
 
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(OmoriTestMod::skipExperimentalWarning);
+        NeoForge.EVENT_BUS.addListener(OmoriTestMod::quietAway);
+    }
+
+    /** Whether the test client is silent now (its window minimised or in the background). */
+    private static boolean silent;
+
+    /**
+     * The test client heard only while its window is the one in front (minimised or behind others, it runs on unheard):
+     * the listener's gain down, the sounds themselves played on as ever (what the tests check of them unchanged).
+     */
+    private static void quietAway(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        long window = mc.getWindow().getWindow();
+        boolean away = !mc.isWindowActive() || org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) != 0;
+        try {
+            if (away) {
+                // (Each tick: nothing of Minecraft's turns it back up meanwhile.)
+                org.lwjgl.openal.AL10.alListenerf(org.lwjgl.openal.AL10.AL_GAIN, 0);
+            } else if (silent) {
+                org.lwjgl.openal.AL10.alListenerf(org.lwjgl.openal.AL10.AL_GAIN, mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER));
+            }
+        } catch (RuntimeException e) {
+            // (No sound at all: nothing to quieten.)
+        }
+        silent = away;
     }
 
     /**

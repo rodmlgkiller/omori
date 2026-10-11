@@ -151,9 +151,10 @@ public final class BlackSpaceClient {
             case SPIDERS -> spiders((int) at.x, (int) at.y);
             case EATEN -> eatenAt = PENDING;
             case RIDE -> {
+                // (Its first part, or (1) its arrival.)
                 for (BlackSpaceSequence s : BlackSpaceSequence.ALL) {
                     if (s.map() == (int) at.x && s.ride() != null) {
-                        BlackSpaceScene.startRide(s.ride());
+                        BlackSpaceScene.startRide((int) at.y == 1 && s.ride().arrival() != null ? s.ride().arrival() : s.ride());
                     }
                 }
             }
@@ -999,6 +1000,38 @@ public final class BlackSpaceClient {
         blackStays = true;
     }
 
+    /** A scene's Fadeout / Fadein Screen: how black the screen was when it started, how black it goes, when, how long (ms). */
+    private static float fadeFrom, fadeTo;
+    private static long fadeSince = -1, fadeMs;
+
+    /** The screen going black (out) or back from black, over so many ms (a scene's Fadeout / Fadein Screen). */
+    static void fade(boolean out, long ms) {
+        if (out) {
+            fadesOut++;
+        }
+        fadeFrom = fadeNow();
+        fadeTo = out ? 1 : 0;
+        fadeSince = Util.getMillis();
+        fadeMs = Math.max(1, ms);
+    }
+
+    /** How black a scene has the screen now (0 to 1). */
+    public static float fadeNow() {
+        if (fadeSince < 0) {
+            return fadeTo;
+        }
+        float k = Mth.clamp((Util.getMillis() - fadeSince) / (float) fadeMs, 0, 1);
+        return fadeFrom + (fadeTo - fadeFrom) * k;
+    }
+
+    /** For tests: how many times a scene has had the screen go black. */
+    public static int fadesOut;
+
+    /** For tests: whether a scene has the screen black (or going so). */
+    public static boolean fadedOut() {
+        return fadeTo > 0;
+    }
+
     /** Whether nothing is being said, nor waiting to be. */
     static boolean quiet() {
         Minecraft mc = Minecraft.getInstance();
@@ -1238,6 +1271,15 @@ public final class BlackSpaceClient {
             // (Out of the ride, back in the room: the screen black no more.)
             blackStays = false;
             blackSince = Util.getMillis() - BLACK_IN_MS - BLACK_HOLD_MS;
+        }
+        if (fadeTo > 0 && (inBlackSpace() || !inSequence())) {
+            // (Out of the sequences, the scene's black with it.)
+            fade(false, BLACK_OUT_MS);
+        }
+        float faded = fadeNow();
+        if (faded > 0) {
+            // (A scene's Fadeout Screen, as long as it lasts.)
+            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), Math.round(Mth.clamp(faded, 0, 1) * 255) << 24);
         }
         if (blackSince >= 0) {
             // (OMORI's Fadeout Screen, Fadein Screen.)

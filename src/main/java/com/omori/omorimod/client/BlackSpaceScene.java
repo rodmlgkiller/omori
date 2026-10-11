@@ -137,12 +137,29 @@ public final class BlackSpaceScene {
         @Nullable
         String camera;
         int cameraBack, ends, elapsed;
-        boolean blacked, reported;
+        /**
+         * A ride or its arrival (its end told to the server, OMORI drawn on the raft and not where he is meanwhile, its
+         * actors gone once it is over); whether its arrival follows (the screen kept black after it); told already.
+         */
+        boolean film, continues, reported;
+        /** Map events not there while it plays (its landing's raft, the raft coming in instead). */
+        final Set<String> hiding = new HashSet<>();
+        /** Waiting for someone to be at least so far east (tiles), or null. */
+        @Nullable
+        String untilWho;
+        float untilX;
+        /** Its arrival: where OMORI is kept meanwhile; a ride: the server asked to take him back to its start. */
+        @Nullable
+        Vec3 pin;
+        boolean backAsked;
 
         Played(int map, String key, JsonObject scene) {
             this.map = map;
             this.key = key;
             this.ops = scene.getAsJsonArray("ops");
+            if (scene.has("hides")) {
+                scene.getAsJsonArray("hides").forEach(h -> hiding.add(h.getAsString()));
+            }
             for (Map.Entry<String, JsonElement> v : scene.getAsJsonObject("vars").entrySet()) {
                 vars.put(Integer.parseInt(v.getKey()), v.getValue().getAsInt());
             }
@@ -192,11 +209,13 @@ public final class BlackSpaceScene {
         played.pending = true;
     }
 
-    /** A sequence's ride (BlackSpaceEffectPayload.RIDE): its scene, on its own map, so long. */
+    /** A sequence's ride (BlackSpaceEffectPayload.RIDE), or its arrival: its scene, on its own map, so long. */
     public static void startRide(BlackSpaceSequence.Ride ride) {
         played = new Played(ride.map(), "ride", ride.scene());
         played.pending = true;
         played.ends = ride.ends();
+        played.film = true;
+        played.continues = ride.arrival() != null;
     }
 
     /** For tests: whether a scene is being played now (cinematic), and whether this map's is over. */
@@ -216,17 +235,22 @@ public final class BlackSpaceScene {
                 || Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ()) != p.map) {
             return false;
         }
-        return p.ends > 0 ? !rideDone(p) : !p.over;
+        return p.film ? !filmDone(p) : !p.over;
     }
 
-    /** For tests: whether the last ride was played to its end (before OMORI was taken back to the room). */
+    /** For tests: whether the last ride (or its arrival) was played to its end before the server went on. */
     public static boolean rideSeenToEnd() {
-        return played != null && played.ends > 0 && played.reported;
+        return played != null && played.film && played.reported;
     }
 
-    /** A ride played to its end: the raft at the river's far end, all of it said. */
-    private static boolean rideDone(Played p) {
-        return p.elapsed >= p.ends && p.pc >= p.ops.size() && p.wait <= 0 && !p.saying;
+    /** For tests: whether what is played now is a ride's arrival (on the sequence's own map, OMORI coming in on the raft). */
+    public static boolean arriving() {
+        return played != null && played.film && played.ends <= 0;
+    }
+
+    /** A ride (or its arrival) played to its end: the raft at the river's far end (or in), all of it said and done. */
+    private static boolean filmDone(Played p) {
+        return p.elapsed >= p.ends && p.pc >= p.ops.size() && p.wait <= 0 && !p.saying && p.untilWho == null && p.waitingFor == null;
     }
 
     public static boolean over(int map) {
@@ -251,6 +275,9 @@ public final class BlackSpaceScene {
         Played p = forMap(sequence);
         if (p == null) {
             return false;
+        }
+        if (p.film && p.hiding.contains(name) && !filmDone(p)) {
+            return true;
         }
         for (Actor a : p.actors.values()) {
             if (a.name.equals(name)) {
@@ -345,7 +372,8 @@ public final class BlackSpaceScene {
         }
         HsWorld.Placement place = HsWorld.placement(p.map);
         for (Actor a : p.actors.values()) {
-            if (!p.shown(a) || a.sheet == null) {
+            // (A ride's raft gone with it, once over.)
+            if (!p.shown(a) || a.sheet == null || p.film && p.reported) {
                 continue;
             }
             int u, v;
@@ -375,7 +403,10 @@ public final class BlackSpaceScene {
         if (p.waitingFor != null && (p.actors.get(p.waitingFor) == null || p.actors.get(p.waitingFor).routeDone())) {
             p.waitingFor = null;
         }
-        while (p.pc < p.ops.size() && p.wait <= 0 && !p.saying && p.waitingFor == null) {
+        if (p.untilWho != null && (p.actors.get(p.untilWho) == null || p.actors.get(p.untilWho).realX >= p.untilX)) {
+            p.untilWho = null;
+        }
+        while (p.pc < p.ops.size() && p.wait <= 0 && !p.saying && p.waitingFor == null && p.untilWho == null) {
             run(p, p.ops.get(p.pc++).getAsJsonObject(), mc, false);
         }
         for (Actor a : p.actors.values()) {
@@ -383,17 +414,12 @@ public final class BlackSpaceScene {
         }
         watch(p, mc);
         p.elapsed++;
-        if (p.ends > 0 && !p.blacked && p.elapsed >= p.ends - BLACK_BEFORE) {
-            // (The ride at its end: OMORI's Fadeout Screen.)
-            p.blacked = true;
-            BlackSpaceClient.blackOut();
-        }
-        if (p.ends > 0 && !p.reported && rideDone(p)) {
-            // (Seen to its end, all of it said: back to the room now, the screen black.)
+        if (p.film && !p.reported && filmDone(p)) {
+            // (Seen to its end, all of it said, the screen black: the server goes on, to its arrival or the room.)
             p.reported = true;
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.omori.omorimod.network.RideOverPayload());
         }
-        if (p.pc >= p.ops.size() && p.wait <= 0 && !p.saying && p.waitingFor == null
+        if (p.pc >= p.ops.size() && p.wait <= 0 && !p.saying && p.waitingFor == null && p.untilWho == null
                 && p.actors.values().stream().allMatch(a -> a.routeDone() || a.repeat)) {
             p.over = true;
         }
@@ -469,6 +495,19 @@ public final class BlackSpaceScene {
             }
             case "followerGone" -> p.followerThere = false;
             case "followerThere" -> p.followerThere = true;
+            case "until" -> {
+                // (Waiting till someone is so far east: the raft at the river's far end.)
+                if (!quietly) {
+                    p.untilWho = op.get("who").getAsString();
+                    p.untilX = op.get("x").getAsFloat();
+                }
+            }
+            case "fade" -> {
+                // (OMORI's Fadeout Screen / Fadein Screen.)
+                if (!quietly) {
+                    BlackSpaceClient.fade(op.get("out").getAsBoolean(), (long) (op.get("frames").getAsInt() * FRAME_MS));
+                }
+            }
             case "camera" -> {
                 p.camera = op.has("who") && p.actors.containsKey(op.get("who").getAsString()) ? op.get("who").getAsString() : null;
                 p.cameraBack = op.has("back") ? op.get("back").getAsInt() : 0;
@@ -625,23 +664,46 @@ public final class BlackSpaceScene {
         mc.player.setYRot(a.dir == 8 ? 180 : a.dir == 2 ? 0 : a.dir == 4 ? 90 : -90);
     }
 
-    /** A ride's screen black so long (frames) before its end. */
-    private static final int BLACK_BEFORE = 30;
-
     /**
      * A ride: OMORI carried along under the camera (out of its sight), the world about it kept there (what is far from
-     * him isn't sent to him). Walking pace: the server takes it as his own moving.
+     * him isn't sent to him). Walking pace: the server takes it as his own moving; back to the river's start (its
+     * second time down it), the server takes him there (RideBackPayload). Its arrival: OMORI kept still on the landing
+     * the server put him on (not falling through it before it is there for him).
      */
     private static void watch(Played p, Minecraft mc) {
+        if (mc.player == null || !p.film || !cinematic()) {
+            return;
+        }
+        if (p.ends <= 0) {
+            if (p.pin == null) {
+                p.pin = mc.player.position();
+            }
+            mc.player.setPos(p.pin);
+            mc.player.setDeltaMovement(Vec3.ZERO);
+            mc.player.resetFallDistance();
+            return;
+        }
         Actor on = p.camera == null ? null : p.actors.get(p.camera);
-        if (on == null || mc.player == null || p.ends <= 0 || !cinematic()) {
+        if (on == null) {
             return;
         }
         HsWorld.Placement place = HsWorld.placement(p.map);
-        mc.player.setPos(place.blockX(0) + 2 * (on.realX + 0.5), mc.player.getY(),
-                place.blockZ(0) + 2 * (on.realY + p.cameraBack + 0.5));
+        Vec3 under = new Vec3(place.blockX(0) + 2 * (on.realX + 0.5), mc.player.getY(), place.blockZ(0) + 2 * (on.realY + p.cameraBack + 0.5));
+        if (under.distanceTo(mc.player.position()) > FAR) {
+            if (!p.backAsked) {
+                p.backAsked = true;
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.omori.omorimod.network.RideBackPayload());
+            }
+            mc.player.setDeltaMovement(Vec3.ZERO);
+            return;
+        }
+        p.backAsked = false;
+        mc.player.setPos(under);
         mc.player.setDeltaMovement(Vec3.ZERO);
     }
+
+    /** Further than this (blocks) from under the camera: not walked there (the server takes him). */
+    private static final double FAR = 16;
 
     // ---------------------------------------------------------------- the film's camera
 
@@ -675,6 +737,11 @@ public final class BlackSpaceScene {
                 if (mc.screen instanceof CinematicScreen) {
                     mc.setScreen(null);
                 }
+                if (BlackSpaceClient.fadedOut() && !(p != null && p.film && p.continues)) {
+                    // (Over, its screen gone black: back from the black, OMORI where it left him. Not between a ride
+                    // and its arrival.)
+                    BlackSpaceClient.fade(false, (long) (FADE_BACK * FRAME_MS));
+                }
             }
             return;
         }
@@ -701,6 +768,18 @@ public final class BlackSpaceScene {
         eye.moveTo(from.x, from.y, from.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
                 (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
         eye.setOldPosAndRot();
+    }
+
+    /** The screen back from a scene's black after it, so long (OMORI's frames: its Fadein Screen, slow). */
+    private static final int FADE_BACK = 60;
+
+    /** A ride (or its arrival) played: OMORI is on the raft (its picture), not where he is left meanwhile. */
+    @SubscribeEvent
+    public static void onRenderPlayer(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre event) {
+        Played p = played;
+        if (p != null && p.film && event.getEntity() == Minecraft.getInstance().player && cinematic()) {
+            event.setCanceled(true);
+        }
     }
 
     /** For tests: whether the film's camera is the one looked through. */
