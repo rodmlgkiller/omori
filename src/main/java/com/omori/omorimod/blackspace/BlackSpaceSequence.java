@@ -45,12 +45,15 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * the floor (below characters: a footprint); how often (frames) it goes along with OMORI once used, saying its lines
      * again (an extra follower: SOMETHING; 0: never); how often (frames) it says them while OMORI is there (a parallel
      * page; 0: never), the line said the one for how many of those columns OMORI has passed. CAT DISSECTION's: what the
-     * BUTLER says later (his later pages, in order), how MEWO stares each time OMORI is asked, and the question.
+     * BUTLER says later (his later pages, in order), how MEWO stares each time OMORI is asked, and the question. Who has to
+     * be along with OMORI for it to do anything, and whether it takes OMORI back then (the ELEVATOR, with BASIL); whether
+     * what goes along says nothing more (BASIL).
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
                         @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
-                        List<List<String[]>> later, List<String[]> stares, @Nullable String[] question) {
+                        List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
+                        @Nullable String needs, boolean exit, boolean quiet) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -179,7 +182,9 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("vanish") ? o.get("vanish").getAsInt() : 0, o.has("below") && o.get("below").getAsBoolean(),
                 o.has("follows") ? o.get("follows").getAsInt() : 0, o.has("every") ? o.get("every").getAsInt() : 0,
                 o.has("stages") ? ints(o.getAsJsonArray("stages")) : new int[0], later(o), o.has("stares") ? lines(o, "stares") : List.of(),
-                o.has("question") ? pair(o.getAsJsonArray("question")) : null);
+                o.has("question") ? pair(o.getAsJsonArray("question")) : null,
+                o.has("needs") ? o.get("needs").getAsString() : null, o.has("exit") && o.get("exit").getAsBoolean(),
+                o.has("quiet") && o.get("quiet").getAsBoolean());
     }
 
     private static After after(JsonObject a) {

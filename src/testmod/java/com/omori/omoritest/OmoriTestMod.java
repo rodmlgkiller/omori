@@ -4309,6 +4309,65 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_12");
+        // CONSTRUCTION IN THE LAKE (map 460): BASIL's tower, its decks on scaffolding standing up out of the lake, ladders
+        // between them; the ELEVATOR does nothing alone; BASIL at the top ("Ah... OMORI! Is it really you?") comes along,
+        // saying nothing more, and gives the key; with him, the ELEVATOR ("Maybe it can take us back home!") takes OMORI
+        // back.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 12");
+        serverCheck(40, "in CONSTRUCTION IN THE LAKE (map 460), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 460);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{27, 84, 180, 5, 4}, {22, 41, 180, 10, 3}, {24, 15, 180, 10, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs12_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "onto the ELEVATOR alone", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(20) + 1, at.y() + 1, at.blockZ(38) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...nothing", scene() == null));
+        serverCheck(1, "BASIL at the top", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(24) + 1, at.y() + 1, at.blockZ(12) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(24), at.y() + 1, at.blockZ(10));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"Ah... OMORI! Is it really you?\"", sceneLineIs("blackspace.omori.black_space_rev.message_290")
+                && com.omori.omorimod.client.MariFaces.blackSpace(scene().line()) != null));
+        step(1, () -> screenshot("omoritest_bs12_basil.png"));
+        serverCheck(20, "...gives the key", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(11));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...comes along", com.omori.omorimod.client.BlackSpaceClient.following()));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "with him onto the ELEVATOR", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(20) + 1, at.y() + 1, at.blockZ(37) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(5, "...on it", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(20) + 1, at.y() + 1, at.blockZ(38) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...\"An elevator? ... Maybe it can take us back home!\"", sceneLineIs("blackspace.omori.black_space_rev.message_295")));
+        step(1, () -> screenshot("omoritest_bs12_elevator.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(120, "...back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

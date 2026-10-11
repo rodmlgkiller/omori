@@ -33,7 +33,14 @@ public class Bs {
     /** Events left out of a sequence (map -> names): WATERMELON without BASIL (nor what he does there). */
     static final Map<Integer, Set<String>> NO_EVENTS = Map.of(458, Set.of("Basil", "initialize", "INIT", "Dialogue"),
             // (SPIDER: BASIL freed, going along, left behind: the "spider" scene.)
-            459, Set.of("Basil2 The Second", "Basil Follower", "Scene"));
+            459, Set.of("Basil2 The Second", "Basil Follower", "Scene"),
+            // (ELEVATOR: what is only so on the way back there, BASIL's head.)
+            460, Set.of("Beheading", "EV034"));
+    /**
+     * Events read from one of their pages, needing someone along to do anything (map -> name -> [page, who]): the
+     * ELEVATOR, with BASIL (switch 21) - and taking OMORI back from there.
+     */
+    static final Map<Integer, Map<String, Object[]>> NEEDS = Map.of(460, Map.of("Elevator", new Object[]{1, "Basil"}));
     /** Sequences whose BLACK KEY is in one of their events (map -> name): one of WATERMELON's melons. */
     static final Map<Integer, String> KEY_IN = Map.of(458, "Melon");
 
@@ -116,7 +123,7 @@ public class Bs {
                     } else {
                         if (ev.toString().contains("\"code\":117,\"indent\":0,\"parameters\":[230]") && givesKey == null) givesKey = at;
                         else if (name.equals("Basil") && basil == null) basil = at;
-                        JsonObject out = event(ev);
+                        JsonObject out = event(ev, id);
                         if (out != null) events.add(out);
                     }
                 }
@@ -162,7 +169,7 @@ public class Bs {
      * it fades away doing so ("fade"), the screen's tint it makes ("tint": OMORI's tone); and if it fades away once OMORI
      * comes near (Activation Square), how near ("vanish", tiles).
      */
-    static JsonObject event(JsonObject ev) throws Exception {
+    static JsonObject event(JsonObject ev, int map) throws Exception {
         JsonArray pages = ev.getAsJsonArray("pages");
         JsonObject page = pages.get(0).getAsJsonObject();
         for (JsonElement p : pages) if (unconditional(p.getAsJsonObject())) page = p.getAsJsonObject();
@@ -170,6 +177,13 @@ public class Bs {
         out.addProperty("x", ev.get("x").getAsInt());
         out.addProperty("y", ev.get("y").getAsInt());
         out.addProperty("name", ev.get("name").getAsString());
+        // (Read from the page it does something on, with someone along: the ELEVATOR, with BASIL, the way out.)
+        Object[] needs = NEEDS.getOrDefault(map, Map.of()).get(ev.get("name").getAsString());
+        if (needs != null) {
+            page = pages.get((int) needs[0]).getAsJsonObject();
+            out.addProperty("needs", (String) needs[1]);
+            out.addProperty("exit", true);
+        }
         out.addProperty("trigger", page.get("trigger").getAsInt());
         out.addProperty("solid", page.get("priorityType").getAsInt() == 1 && !page.get("through").getAsBoolean());
         JsonObject sprite = sprite(page);
@@ -190,15 +204,17 @@ public class Bs {
             if (!stages.isEmpty()) out.add("stages", stages);
         }
         // Going along with OMORI once used (an extra follower: SOMETHING), saying its lines again every so often (the
-        // wait of its page that does, in frames).
+        // wait of its page that does, in frames); or saying nothing more
+        // ("quiet": BASIL, at the top of his tower).
         if (list.contains("addExtraFollower(")) {
-            int every = 600;
+            int every = 0;
             for (JsonElement p : pages) {
                 if (p.getAsJsonObject() == page || p.getAsJsonObject().get("trigger").getAsInt() != 4) continue;
                 int wait = firstWait(p.getAsJsonObject());
                 if (wait > 0) every = wait;
             }
-            out.addProperty("follows", every);
+            out.addProperty("follows", every > 0 ? every : 600);
+            if (every == 0) out.addProperty("quiet", true);
         }
         Matcher square = Pattern.compile("<Activation Square: (\\d+)>").matcher(list);
         if (square.find() && fades) out.addProperty("vanish", Integer.parseInt(square.group(1)));

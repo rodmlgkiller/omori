@@ -41,7 +41,10 @@ public class Hs {
             {505, 83, 31, 91, 36}, {505, 44, 85, 52, 89},
             // SAFE SPOT: its pale puddles.
             {507, 49, 37, 49, 37}, {507, 63, 40, 63, 40}, {507, 83, 49, 83, 49}, {507, 61, 60, 61, 60}, {507, 64, 48, 64, 48},
-            {507, 58, 30, 58, 30}, {507, 62, 41, 62, 41}, {507, 53, 56, 53, 56}};
+            {507, 58, 30, 58, 30}, {507, 62, 41, 62, 41}, {507, 53, 56, 53, 56},
+            // ELEVATOR: the ladders between its decks (walked along).
+            {460, 23, 15, 23, 24}, {460, 20, 29, 20, 35}, {460, 23, 41, 23, 46}, {460, 30, 52, 30, 77},
+            {460, 22, 33, 22, 33}, {460, 22, 44, 22, 44}, {460, 29, 64, 29, 64}};
     static final int[][] SKY_AREAS = {
             // SUBCONSCIOUS SPILL: its clouds.
             {445, 52, 3, 64, 9}, {445, 58, 14, 70, 19}, {445, 53, 18, 69, 23}, {445, 68, 23, 79, 29}, {445, 17, 37, 26, 41},
@@ -224,6 +227,11 @@ public class Hs {
     static final int T = 32, OBJ_MAX_CELLS = 6, OBJ_MAX_SIDE = 3, MIN_SPRITE_PIXELS = 40;
 
     record Layer(JsonObject json, int z, int order) {}
+    /** BLACK SPACE's layers whose tiles that aren't whole stand up a column at a time (map, layer). */
+    static final Object[][] COLUMN_STAND = {
+            // ELEVATOR: BASIL's tower, the scaffolding under its decks.
+            {460, "Copy of GROUND - II"}};
+
     record Sprite(BufferedImage img, int left, int top, int planeZ, int baseY) {}
 
     public static void main(String[] a) throws Exception {
@@ -833,6 +841,42 @@ public class Hs {
                         }
                         STYLE.put(pic, (int) ls[2]);
                         sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
+                    }
+                }
+            }
+            // Layers whose tiles that aren't whole (not floor) stand up a column at a time, each run of them down a column
+            // one upright picture standing at its foot (BASIL's tower: the scaffolding under its decks).
+            for (Object[] cs : COLUMN_STAND) {
+                if ((int) cs[0] != id) continue;
+                for (Layer l : layers) {
+                    if (!l.json.get("name").getAsString().equals(cs[1])) continue;
+                    BufferedImage only = img(pw, ph);
+                    draw(only, l.json, tss, w, h, null);
+                    JsonArray d = l.json.getAsJsonArray("data");
+                    for (int tx = 0; tx < w; tx++) {
+                        for (int ty = 0; ty < h; ty++) {
+                            long gid = d.get(ty * w + tx).getAsLong() & 0x1FFFFFFFL;
+                            if (gid == 0 || fullTile(tss, gid)) continue;
+                            int r0 = ty;
+                            while (ty + 1 < h) {
+                                long next = d.get((ty + 1) * w + tx).getAsLong() & 0x1FFFFFFFL;
+                                if (next == 0 || fullTile(tss, next)) break;
+                                ty++;
+                            }
+                            if (ty - r0 + 1 < 2) continue;
+                            BufferedImage pic = img(T, (ty - r0 + 1) * T);
+                            boolean any = false;
+                            for (int py = r0 * T; py < (ty + 1) * T; py++) for (int px = tx * T; px < (tx + 1) * T; px++) {
+                                if ((only.getRGB(px, py) >>> 24) < 128) continue;
+                                pic.setRGB(px - tx * T, py - r0 * T, flat.getRGB(px, py));
+                                int under = floorTiles.getRGB(px, py);
+                                flat.setRGB(px, py, (under >>> 24) == 0xFF ? under : base.getRGB(px, py));
+                                any = true;
+                            }
+                            if (!any) continue;
+                            STYLE.put(pic, 1);
+                            sprites.add(new Sprite(pic, tx * T, r0 * T, (ty + 1) * T - 1, (ty + 1) * T));
+                        }
                     }
                 }
             }

@@ -139,5 +139,6 @@
   "blackspace.se.se_glass_break": {"sounds": ["omori:blackspace/se/se_glass_break"]},
   "blackspace.se.se_red_hands": {"sounds": ["omori:blackspace/se/se_red_hands"]},
   "blackspace.se.ft_gross": {"sounds": ["omori:blackspace/se/ft_gross"]},
-  "blackspace.se.sys_chalk": {"sounds": ["omori:blackspace/se/sys_chalk"]}
+  "blackspace.se.sys_chalk": {"sounds": ["omori:blackspace/se/sys_chalk"]},
+  "blackspace.se.se_elevator_ding": {"sounds": ["omori:blackspace/se/se_elevator_ding"]}
 }

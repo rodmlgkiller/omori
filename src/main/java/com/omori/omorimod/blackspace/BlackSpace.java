@@ -543,6 +543,10 @@ public final class BlackSpace {
             spider(player, sequence, event);
             return;
         }
+        if (event.needs() != null && !along(player, event.needs())) {
+            // (Nothing without who has to be along: the ELEVATOR without BASIL.)
+            return;
+        }
         Set<String> switched = SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
         if (event.goesOnceUsed() && switched.contains(event.key(sequence.map()))) {
             // (Gone from there: nothing left to use.)
@@ -605,9 +609,35 @@ public final class BlackSpace {
             // It goes along with OMORI from now on (the screen black a moment), saying its lines again every so often.
             switched.add(event.key(sequence.map()));
             FOLLOWING.put(player.getUUID(), new Following(sequence.map(), event, player.level().getGameTime() + event.follows() / 3 + READING));
-            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.FOLLOW,
-                    new Vec3(sequence.map(), event.x(), event.y())));
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(event.quiet() ? BlackSpaceEffectPayload.Effect.FOLLOW_ALONG
+                    : BlackSpaceEffectPayload.Effect.FOLLOW, new Vec3(sequence.map(), event.x(), event.y())));
         }
+        if (sequence.keyGiven() && sequence.key() != null && event.x() == sequence.key()[0] && event.y() == sequence.key()[1]
+                && !progress(player).keyFound(sequence.index())) {
+            // Who gives the BLACK KEY there, once talked to (BASIL at the top of his tower): "You got a KEY."
+            later(player, 15, () -> {
+                set(player, progress(player).withKeyFound(sequence.index()));
+                keySound(player);
+                say(player, List.<String[]>of(KEY_LINE));
+            });
+        }
+        if (event.exit() && progress(player).hasKey()) {
+            // The way back from there, once read (the ELEVATOR: "Maybe it can take us back home!").
+            later(player, EXIT_AFTER, () -> {
+                if (player.isAlive() && inSequences(player.level())) {
+                    backToRoom(player, false);
+                }
+            });
+        }
+    }
+
+    /** How long the ELEVATOR waits before taking OMORI back (ticks: its line read). */
+    private static final int EXIT_AFTER = 100;
+
+    /** Whether that one (an event's name) goes along with the player now. */
+    private static boolean along(ServerPlayer player, String name) {
+        Following following = FOLLOWING.get(player.getUUID());
+        return following != null && following.event().name().equals(name);
     }
 
     // ---------------------------------------------------------------- CAT DISSECTION
@@ -812,7 +842,7 @@ public final class BlackSpace {
         Following following = FOLLOWING.get(player.getUUID());
         if (following != null && following.map() != sequence.map()) {
             FOLLOWING.remove(player.getUUID());
-        } else if (following != null && now >= following.next()) {
+        } else if (following != null && now >= following.next() && !following.event().quiet()) {
             say(player, following.event().lines());
             FOLLOWING.put(player.getUUID(), new Following(following.map(), following.event(), now + following.event().follows() / 3 + READING));
         }
