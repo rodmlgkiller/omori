@@ -4064,6 +4064,58 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_8");
+        // SCRIBBLES (map 508): a beach between two seas, its creatures, coral and balloons standing; a chalk scribble
+        // used is drawn again (SYS_chalk); BASIL's shadow, the blue girl ("Don't talk to me."), TAKO touched: a scare.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 8");
+        serverCheck(40, "in SCRIBBLES (map 508), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 508);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{31, 15, 0, 10, 3}, {31, 9, 180, 5, 3}, {20, 60, 0, 8, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(508);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs8_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        int[][] used = {{41, 70}, {38, 12}, {41, 79}};
+        String[] said = {null, "blackspace.omori.bs_basils_shadow.message_11", "blackspace.omori.basils_deathtrap.message_186"};
+        for (int i = 0; i < used.length; i++) {
+            int[] u = used[i];
+            String line = said[i];
+            serverCheck(1, "used " + u[0] + ", " + u[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(508);
+                player.connection.teleport(at.blockX(u[0]) + 1, at.y() + 1, at.blockZ(u[1] + 2) + 1, 180, 20);
+                BlockPos pos = new BlockPos(at.blockX(u[0]), at.y() + 1, at.blockZ(u[1]));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            if (line == null) {
+                step(10, () -> check("...the chalk scribble drawn again", com.omori.omorimod.client.BlackSpaceClient.switched(508,
+                        com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(508).events().stream().filter(e -> e.x() == 41 && e.y() == 70).findFirst().orElseThrow())));
+                step(1, () -> screenshot("omoritest_bs8_scribble.png"));
+            } else {
+                step(12, () -> check("...says " + line, sceneLineIs(line)));
+                step(1, () -> screenshot("omoritest_bs8_" + u[0] + "_" + u[1] + "_said.png"));
+                step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            }
+        }
+        // TAKO (30, 25), bumped into: the screen red, gone.
+        serverCheck(1, "into TAKO", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(508);
+            player.connection.teleport(at.blockX(30) + 1, at.y() + 1, at.blockZ(24) + 1.5, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...the screen red", com.omori.omorimod.client.BlackSpaceClient.tinted()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

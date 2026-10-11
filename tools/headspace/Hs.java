@@ -119,7 +119,9 @@ public class Hs {
             }
             int w = x1 - x0 + 1, h = y1 - y0 + 1;
             // (Or thin and tall: NEIGHBORHOOD's street lamps.)
-            if ((w < 24 || h < 24) && (w < 12 || h < 64)) continue;
+            // (On the later maps, small upright things too: SCRIBBLES' balloons; still not what lies low and wide.)
+            boolean small = WHOLE_DRAWINGS.contains(id) && !EARLY_WHOLE.contains(id) && h >= 24 && w >= 6;
+            if ((w < 24 || h < 24) && (w < 12 || h < 64) && !small) continue;
             int top = Collections.max(colours.values());
             if (part.size() >= 0.8 * w * h && top >= 0.85 * part.size()) continue;
             int tx = (x0 + x1) / 2 / T, ty = (y0 + y1) / 2 / T;
@@ -189,6 +191,8 @@ public class Hs {
      * arms are taller than the search there). (The first sequences' maps were made before: they stay as they are.)
      */
     static final Set<Integer> WHOLE_DRAWINGS = Set.of(454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455);
+    /** The first of those, made before small upright things stood up too (they stay as they are). */
+    static final Set<Integer> EARLY_WHOLE = Set.of(454, 451, 458);
 
     /** BLACK SPACE's layers whose drawings stand up each on its own: map, layer, style (0 turning, 1 upright). */
     static final Object[][] LAYER_STAND = {
