@@ -4503,6 +4503,47 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_15");
+        // TWOSIDE (map 512): the red stumps all round and under, dark round the edges; its mirrors, used, break (glass on
+        // the floor) and the screen stays darker each one; the shadows standing about, the mannequin.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 15");
+        serverCheck(40, "in TWOSIDE (map 512), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 512);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        var mirrors = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(512);
+        var mirror1 = mirrors.events().stream().filter(e -> e.name().equals("EV001")).findFirst().orElseThrow();
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{14, 3, 0, 10, 3}, {14, 18, 180, 5, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs15_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        for (int[] m : new int[][]{{2, 10}, {7, 2}}) {
+            serverCheck(1, "the mirror at " + m[0] + ", " + m[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+                player.connection.teleport(at.blockX(m[0]) + 1, at.y() + 1, at.blockZ(m[1] + 2) + 1, 180, 30);
+                BlockPos pos = new BlockPos(at.blockX(m[0]), at.y() + 1, at.blockZ(m[1]));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(10, () -> check("...broken, the screen darker", com.omori.omorimod.client.BlackSpaceClient.darkened()));
+        }
+        step(1, () -> check("...the first one's glass on the floor", com.omori.omorimod.client.BlackSpaceClient.switched(512, mirror1)));
+        step(5, () -> screenshot("omoritest_bs15_broken.png"));
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(14) + 1, at.y() + 1, at.blockZ(14) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(14));
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

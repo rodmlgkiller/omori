@@ -144,6 +144,26 @@ public class Bs {
                 }
             }
             if (id == 459 && Files.exists(data)) seq.add("spider", spider(JsonParser.parseString(Files.readString(data)).getAsJsonObject()));
+            // A picture shown over it all the time (a parallel event's Show Picture of an overlay: TWOSIDE's darkness round the
+            // edges), and how opaque.
+            if (Files.exists(data)) {
+                Matcher shown = Pattern.compile("\"code\":231,\"indent\":\\d+,\"parameters\":\\[\\d+,\"([^\"]*overlay[^\"]*)\",(?:-?\\d+,){6}(\\d+)")
+                        .matcher(Files.readString(data));
+                if (shown.find() && Integer.parseInt(shown.group(2)) > 0) {
+                    JsonObject overlay = new JsonObject();
+                    overlay.addProperty("name", sheetName(shown.group(1)));
+                    overlay.addProperty("opacity", Integer.parseInt(shown.group(2)));
+                    Path pic = chars.resolveSibling("pictures").resolve(shown.group(1) + ".png");
+                    Files.createDirectories(pic.getParent());
+                    if (!Files.exists(pic)) fetch("img/pictures/" + shown.group(1) + ".png", pic);
+                    if (Files.exists(pic)) {
+                        Path to = facesOut.resolveSibling("pictures").resolve(sheetName(shown.group(1)) + ".png");
+                        Files.createDirectories(to.getParent());
+                        Files.copy(pic, to, StandardCopyOption.REPLACE_EXISTING);
+                        seq.add("overlay", overlay);
+                    }
+                }
+            }
             if (KEY_IN.containsKey(id)) {
                 // (In one of those events, found once it is used: WATERMELON's melons. Without BASIL to lead the way
                 // out, the RED HANDS come where OMORI came in.)
@@ -288,6 +308,10 @@ public class Bs {
                 JsonArray tone = cmd.getAsJsonArray("parameters").get(0).getAsJsonArray();
                 if (tone.get(0).getAsInt() == 0 && tone.get(1).getAsInt() == 0 && tone.get(2).getAsInt() == 0) continue;
                 out.add("tint", tone);
+                // (Kept so if nothing tints it back: TWOSIDE's mirrors, darker each one broken.)
+                if (!page.getAsJsonArray("list").toString().contains("[[0,0,0,0]")) {
+                    out.addProperty("tintStays", true);
+                }
                 break;
             }
             // (Something that only changes, saying nothing: its sound is what it does.)
@@ -366,6 +390,8 @@ public class Bs {
             JsonObject after = new JsonObject();
             JsonObject then = sprite(page);
             if (then != null) after.add("sprite", then);
+            // (Lying on the floor, below characters: TWOSIDE's broken mirrors' glass.)
+            if (then != null && page.get("priorityType").getAsInt() == 0) after.addProperty("below", true);
             JsonArray list = page.getAsJsonArray("list");
             JsonObject first = list.get(0).getAsJsonObject();
             JsonArray cond = first.getAsJsonArray("parameters");

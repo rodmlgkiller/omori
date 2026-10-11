@@ -18,17 +18,24 @@ import java.util.List;
  * see headspace/Headspace, in BlackSpace.SEQUENCES), where OMORI comes in and facing, its parallax (all round it), the
  * door that closes behind it, its BLACK KEY (or who gives it, once talked to; or the events it is in one of, found once
  * used: WATERMELON's melons), the RED HANDS that take it back once it holds a key (tiles, and their direction: 2, 4,
- * 6, 8), its other events, and how hard it rains there (OMORI's weather power; 0: it does not).
+ * 6, 8), its other events, how hard it rains there (OMORI's weather power; 0: it does not) and what is shown over
+ * it all (or null).
  */
 public record BlackSpaceSequence(int index, int map, int x, int y, int dir, String name, @Nullable Parallax parallax,
                                  @Nullable int[] door, @Nullable int[] key, boolean keyGiven, @Nullable String keyIn, List<int[]> hands,
-                                 List<Event> events, @Nullable Spider spider, int rain) {
+                                 List<Event> events, @Nullable Spider spider, int rain,
+                                 @Nullable Overlay overlay) {
 
     /**
      * SPIDER's scene: what BASIL says once cut out of the web, what he says going along with OMORI (a group each time),
      * and when the spiders get him and he is left behind.
      */
     public record Spider(List<String[]> freed, List<List<String[]>> chatter, List<String[]> left) {
+    }
+
+    /** A picture shown over the screen all the time there (textures/blackspace/pictures/&lt;name&gt;.png, OMORI's 640 x 544 from
+     * 32 px above the top) and how opaque (0-255): TWOSIDE's darkness round the edges. */
+    public record Overlay(String name, int opacity) {
     }
 
     /** A parallax (textures/blackspace/parallax/&lt;name&gt;.png) and how it scrolls (OMORI's parallaxSx, Sy). */
@@ -57,7 +64,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                         @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
                         List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
                         @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey, int[] hitbox,
-                        @Nullable Sprite follower) {
+                        @Nullable Sprite follower, boolean tintStays) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -90,7 +97,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * used like this (its next self switch: SAFE SPOT's MARI?, her mind expanding), or null.
      */
     public record After(@Nullable Sprite sprite, List<String[]> lines, @Nullable Ask ask, @Nullable Sound sound,
-                        int counter, int until, List<String[]> reached, @Nullable After next) {
+                        int counter, int until, List<String[]> reached, @Nullable After next, boolean below) {
         /** What it is at that stage (1: this one, 2: its next...), or null past its last. */
         @Nullable
         public After stage(int stage) {
@@ -177,7 +184,9 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                         s.get("dir").getAsInt(), s.get("name").getAsString(), parallax, s.has("door") ? ints(s.getAsJsonArray("door")) : null,
                         s.has("key") ? ints(s.getAsJsonArray("key")) : null, s.has("keyGiven") && s.get("keyGiven").getAsBoolean(),
                         s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events),
-                        s.has("spider") ? spider(s.getAsJsonObject("spider")) : null, s.has("rain") ? s.get("rain").getAsInt() : 0));
+                        s.has("spider") ? spider(s.getAsJsonObject("spider")) : null, s.has("rain") ? s.get("rain").getAsInt() : 0,
+                        s.has("overlay") ? new Overlay(s.getAsJsonObject("overlay").get("name").getAsString(),
+                                s.getAsJsonObject("overlay").get("opacity").getAsInt()) : null));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
@@ -197,13 +206,14 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("needs") ? o.get("needs").getAsString() : null, o.has("exit") && o.get("exit").getAsBoolean(),
                 o.has("quiet") && o.get("quiet").getAsBoolean(),
                 o.has("withKey") ? after(o.getAsJsonObject("withKey")) : null,
-                o.has("hitbox") ? ints(o.getAsJsonArray("hitbox")) : new int[4], o.has("follower") ? sprite(o, "follower") : null);
+                o.has("hitbox") ? ints(o.getAsJsonArray("hitbox")) : new int[4], o.has("follower") ? sprite(o, "follower") : null,
+                o.has("tintStays") && o.get("tintStays").getAsBoolean());
     }
 
     private static After after(JsonObject a) {
         return new After(sprite(a), lines(a), ask(a), sound(a), a.has("counter") ? a.get("counter").getAsInt() : 0,
                 a.has("until") ? a.get("until").getAsInt() : 0, a.has("reached") ? lines(a, "reached") : List.of(),
-                a.has("next") ? after(a.getAsJsonObject("next")) : null);
+                a.has("next") ? after(a.getAsJsonObject("next")) : null, a.has("below") && a.get("below").getAsBoolean());
     }
 
     private static Spider spider(JsonObject o) {

@@ -120,6 +120,7 @@ public final class BlackSpaceClient {
                     String map = (int) at.x + ":";
                     SWITCHED_AT.keySet().removeIf(k -> k.startsWith(map));
                     VANISHING.keySet().removeIf(k -> k.startsWith(map));
+                    darken = null;
                 } else {
                     SWITCHED_AT.put(key(at), 0L);
                 }
@@ -139,6 +140,11 @@ public final class BlackSpaceClient {
                 TRAIL.clear();
             }
             case STAY -> followStays = true;
+            case DARKEN -> {
+                darken = at;
+                BlackSpaceSequence here = sequence();
+                darkenMap = here == null ? -1 : here.map();
+            }
         }
     }
 
@@ -179,6 +185,10 @@ public final class BlackSpaceClient {
     /** The screen's tint: since when (ms, or -1), OMORI's tone (red, green, blue: -255 to 255), held then cut. */
     private static long tintSince = -1;
     private static Vec3 tint = Vec3.ZERO;
+    /** The screen's tint kept while on a map (DARKEN: TWOSIDE's mirrors broken), and that map, or null. */
+    @javax.annotation.Nullable
+    private static Vec3 darken;
+    private static int darkenMap = -1;
     private static final long TINT_IN_MS = 1000, TINT_HOLD_MS = 200;
 
     /** For tests: whether that event has changed for this player (and shows so). */
@@ -367,6 +377,7 @@ public final class BlackSpaceClient {
         for (BlackSpaceSequence.Event event : sequence.events()) {
             BlackSpaceSequence.Sprite sprite = event.sprite();
             float alpha = 1;
+            boolean flat = event.below();
             Long switchedAt = SWITCHED_AT.get(event.key(map));
             if (switchedAt != null && switchedAt == PENDING && mc.screen == null) {
                 SWITCHED_AT.put(event.key(map), switchedAt = Util.getMillis());
@@ -394,6 +405,7 @@ public final class BlackSpaceClient {
                 BlackSpaceSequence.After after = event.after().stage(stage(map, event, mc.screen == null));
                 if (after.sprite() != null) {
                     sprite = after.sprite();
+                    flat |= after.below();
                 } else if (event.fade() && switchedAt > 0 && Util.getMillis() - switchedAt < FADE_MS) {
                     alpha = 1 - (Util.getMillis() - switchedAt) / (float) FADE_MS;
                 } else {
@@ -431,12 +443,13 @@ public final class BlackSpaceClient {
             int[] uv = drawn.frames()[frame];
             int color = Math.round(alpha * 255) << 24 | 0xFFFFFF;
             float table = tableUnder(map, event);
+            boolean lies = flat;
             Runnable draw = () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
-                    drawn.fw(), drawn.fh(), event.below() || table >= 0 ? 1 : 2, color);
+                    drawn.fw(), drawn.fh(), lies || table >= 0 ? 1 : 2, color);
             if (table >= 0) {
                 // (On a table: lying on its top (over its thickness), MEWO.)
                 lying(pose, camera, at.add(0, table + 2 / PIXELS_PER_BLOCK, 0), drawn.fh(), draw);
-            } else if (event.below()) {
+            } else if (flat) {
                 lying(pose, camera, at, drawn.fh(), draw);
             } else {
                 standing(pose, camera, at, draw);
@@ -659,8 +672,42 @@ public final class BlackSpaceClient {
         return drop;
     }
 
+    /**
+     * What is shown over a sequence all the time (its picture: OMORI's 640 x 544 from 32 px above, stretched over this
+     * screen) and the tint kept there (TWOSIDE's mirrors broken).
+     */
+    private static void renderOverlay(GuiGraphics graphics) {
+        BlackSpaceSequence sequence = sequence();
+        if (sequence == null) {
+            return;
+        }
+        if (darken != null && sequence.map() == darkenMap) {
+            int r = Mth.clamp((int) (128 + darken.x / 2), 0, 255), g = Mth.clamp((int) (128 + darken.y / 2), 0, 255),
+                    b = Mth.clamp((int) (128 + darken.z / 2), 0, 255);
+            float strength = (float) (Math.max(Math.abs(darken.x), Math.max(Math.abs(darken.y), Math.abs(darken.z))) / 255.0);
+            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), Math.round(strength * 0.75F * 255) << 24 | r << 16 | g << 8 | b);
+        }
+        BlackSpaceSequence.Overlay overlay = sequence.overlay();
+        if (overlay != null) {
+            float sx = graphics.guiWidth() / 640F, sy = graphics.guiHeight() / 480F;
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            graphics.setColor(1, 1, 1, overlay.opacity() / 255F);
+            graphics.pose().pushPose();
+            graphics.pose().scale(sx, sy, 1);
+            graphics.blit(OmoriSprites.rl("textures/blackspace/pictures/" + overlay.name() + ".png"), 0, -32, 0, 0, 640, 544, 640, 544);
+            graphics.pose().popPose();
+            graphics.setColor(1, 1, 1, 1);
+        }
+    }
+
+    /** For tests: whether the screen is kept tinted there (TWOSIDE's mirrors). */
+    public static boolean darkened() {
+        return darken != null;
+    }
+
     /** CE 219's white; an event's tint (Tint Screen to its tone over a second, then back at once). */
     private static void renderFlash(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        renderOverlay(graphics);
         renderRain(graphics);
         if (blackSince >= 0) {
             // (OMORI's Fadeout Screen, Fadein Screen.)

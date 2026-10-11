@@ -438,6 +438,8 @@ public final class BlackSpace {
                 KEY_IN.put(player.getUUID(), in.get(player.getRandom().nextInt(in.size())).key(sequence.map()));
             }
         }
+        // (The screen as dark as the darkest of its mirrors broken: TWOSIDE.)
+        int[] darkest = null;
         for (BlackSpaceSequence.Event event : sequence.events()) {
             // (MEWO cut open stays so: for good.)
             if (!event.stares().isEmpty() && progress(player).mewoCut()) {
@@ -450,11 +452,19 @@ public final class BlackSpace {
                             new Vec3(sequence.map(), event.x(), event.y() + (s > 1 ? BlackSpaceSequence.STAGE_STEP * s : 0))));
                 }
             }
+            if (event.tintStays() && event.tint() != null && switched(player, sequence.map(), event)
+                    && (darkest == null || event.tint()[0] < darkest[0])) {
+                darkest = event.tint();
+            }
             if (event.withKey() != null && SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>())
                     .contains(event.key(sequence.map(), BlackSpaceSequence.KEYED_STAGE))) {
                 PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
                         new Vec3(sequence.map(), event.x(), event.y() + BlackSpaceSequence.STAGE_STEP * BlackSpaceSequence.KEYED_STAGE)));
             }
+        }
+        if (darkest != null) {
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.DARKEN,
+                    new Vec3(darkest[0], darkest[1], darkest[2])));
         }
     }
 
@@ -608,7 +618,8 @@ public final class BlackSpace {
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
                     new Vec3(sequence.map(), event.x(), event.y())));
             if (event.tint() != null) {
-                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.TINT,
+                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(event.tintStays()
+                        ? BlackSpaceEffectPayload.Effect.DARKEN : BlackSpaceEffectPayload.Effect.TINT,
                         new Vec3(event.tint()[0], event.tint()[1], event.tint()[2])));
             }
         }

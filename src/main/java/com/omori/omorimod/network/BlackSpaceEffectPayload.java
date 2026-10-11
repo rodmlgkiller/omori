@@ -35,7 +35,9 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** The same, walking along at once (BASIL out of the web). */
         FOLLOW_ALONG,
         /** What went along with OMORI stays where it is (BASIL, the spiders all over him). */
-        STAY
+        STAY,
+        /** The screen tinted (red, green, blue of OMORI's tone) and kept so while there (TWOSIDE's mirrors broken). */
+        DARKEN
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =
