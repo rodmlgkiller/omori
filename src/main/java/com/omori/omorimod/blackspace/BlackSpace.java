@@ -108,6 +108,8 @@ public final class BlackSpace {
     private static final int OPENS_AFTER = 30, THROUGH_AFTER = 70;
     /** How near (tiles) a BLACK KEY is picked up, and the RED HANDS take OMORI. */
     private static final float KEY_REACH = 0.9F, HANDS_REACH = 0.8F;
+    /** How near (tiles) one bumps into what stands in the way and does something when touched. */
+    private static final float TOUCH_REACH = 1.0F;
 
     /** The client's own player's (BlackSpaceStatePayload). */
     public static volatile BlackSpaceProgress clientProgress = BlackSpaceProgress.NEW;
@@ -125,6 +127,8 @@ public final class BlackSpace {
     private static final Map<UUID, String> TOUCHED = new HashMap<>();
     /** OMORI's variables counting what events have said to each player (BlackSpaceSequence.Event.counter -> said). */
     private static final Map<UUID, Map<Integer, Integer>> COUNTERS = new HashMap<>();
+    /** The events each player has used that changed (their self switch A on: BlackSpaceSequence.Event.key). */
+    private static final Map<UUID, Set<String>> SWITCHED = new HashMap<>();
     /** Omori players on their way in from WHITE SPACE's LAPTOP (until their screen says it is time). */
     private static final Set<UUID> COMING = new HashSet<>();
 
@@ -174,6 +178,7 @@ public final class BlackSpace {
         set(player, BlackSpaceProgress.NEW);
         ENTERING.remove(player.getUUID());
         COUNTERS.remove(player.getUUID());
+        SWITCHED.remove(player.getUUID());
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -411,6 +416,15 @@ public final class BlackSpace {
             Vec3 door = new Vec3(at.blockX(tx) + 1, at.y() + 1 + 2 * Headspace.map(sequence.map()).level(tx, ty), at.blockZ(ty) + 1);
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.CLOSING_DOOR, door));
         }
+        // What it used there before: so already (after forgetting what it knew of the map: (map, -1, -1)).
+        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
+                new Vec3(sequence.map(), -1, -1)));
+        for (BlackSpaceSequence.Event event : sequence.events()) {
+            if (event.after() != null && switched(player, sequence.map(), event)) {
+                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
+                        new Vec3(sequence.map(), event.x(), event.y())));
+            }
+        }
     }
 
     // ---------------------------------------------------------------- in a sequence
@@ -424,21 +438,23 @@ public final class BlackSpace {
         if (sequence == null || player.isSpectator()) {
             return false;
         }
-        // Stepped on what speaks when touched (once, until stepped off).
+        // Stepped on what does something when touched (once, until stepped off); bumped into, if it stands in the way.
         int tx = Mth.floor(x), ty = Mth.floor(y);
         BlackSpaceSequence.Event touched = null;
         for (BlackSpaceSequence.Event event : sequence.events()) {
-            if ((event.trigger() == 1 || event.trigger() == 2) && event.talks() && event.x() == tx && event.y() == ty) {
+            if ((event.trigger() == 1 || event.trigger() == 2) && event.talks()
+                    && (event.x() == tx && event.y() == ty || event.solid() && near(x, y, new int[]{event.x(), event.y()}, TOUCH_REACH))
+                    && !(event.after() != null && event.after().sprite() == null && switched(player, map, event))) {
                 touched = event;
             }
         }
-        String on = touched == null ? null : sequence.map() + ":" + tx + "," + ty;
+        String on = touched == null ? null : touched.key(sequence.map());
         if (!java.util.Objects.equals(on, TOUCHED.get(player.getUUID()))) {
             if (on == null) {
                 TOUCHED.remove(player.getUUID());
             } else {
                 TOUCHED.put(player.getUUID(), on);
-                say(player, touched.lines());
+                act(player, sequence, touched);
             }
         }
         BlackSpaceProgress progress = progress(player);
@@ -467,23 +483,47 @@ public final class BlackSpace {
         }
         BlackSpaceSequence.Event event = sequence.talkerAt(Mth.floor(Headspace.tileX(map, pos.getX() + 0.5)),
                 Mth.floor(Headspace.tileY(map, pos.getZ() + 0.5)));
-        if (event == null) {
-            return;
+        if (event != null) {
+            act(player, sequence, event);
         }
-        if (event.sound() != null) {
-            var sound = event.sound();
+    }
+
+    /**
+     * An event used or stepped on: its sound, what it says; one that changes once used (its self switch A) does so
+     * then, for that player (its drawing for it too, maybe the screen tinted), and says what it says after from then on.
+     */
+    private static void act(ServerPlayer player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
+        Set<String> switched = SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
+        boolean after = event.after() != null && switched.contains(event.key(sequence.map()));
+        BlackSpaceSequence.Sound sound = after ? event.after().sound() : event.sound();
+        if (sound != null) {
             player.playNotifySound(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
                     "blackspace.se." + sound.name())), SoundSource.PLAYERS, sound.volume() / 100F, sound.pitch() / 100F);
         }
-        List<String[]> lines = event.lines();
-        if (event.counter() != 0) {
+        List<String[]> lines = after ? event.after().lines() : event.lines();
+        if (event.counter() != 0 && !after) {
             // One line each time, in turn (the last one again after that), counted for all who count by the same.
             Map<Integer, Integer> counted = COUNTERS.computeIfAbsent(player.getUUID(), u -> new HashMap<>());
             int said = counted.getOrDefault(event.counter(), 0);
             lines = java.util.Collections.singletonList(lines.get(Math.min(said, lines.size() - 1)));
             counted.put(event.counter(), said + 1);
         }
-        say(player, lines, event.ask());
+        say(player, lines, after ? event.after().ask() : event.ask());
+        if (event.after() != null && !after) {
+            switched.add(event.key(sequence.map()));
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
+                    new Vec3(sequence.map(), event.x(), event.y())));
+            if (event.tint() != null) {
+                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.TINT,
+                        new Vec3(event.tint()[0], event.tint()[1], event.tint()[2])));
+            }
+        }
+    }
+
+    /** Whether that event has been used by that player (it is what it is after). */
+    public static boolean switched(Player player, int map, BlackSpaceSequence.Event event) {
+        Set<String> switched = SWITCHED.get(player.getUUID());
+        return switched != null && switched.contains(event.key(map));
     }
 
     private static void say(ServerPlayer player, List<String[]> lines) {

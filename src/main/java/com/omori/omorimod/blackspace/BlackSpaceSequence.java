@@ -30,13 +30,26 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * One of its events: its tile, how it is set off (OMORI's trigger: 0 used, 1 / 2 touched, 3 when coming in), whether
      * it stands in the way, what it looks like (or nothing), what it says ([speaker lang key or "", text lang key]) and
      * asks; the variable that picks which of its lines it says, one each time in turn (shared with the events counting
-     * by the same one; 0: all of them), and the sound it makes first.
+     * by the same one; 0: all of them), and the sound it makes first; what it is once used or touched (OMORI's self
+     * switch A: another drawing or none, other lines) and whether it fades away then, the screen's tint it makes then
+     * (OMORI's tone: red, green, blue, grey); how near OMORI makes it fade away (tiles; 0: never).
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
-                        @Nullable Ask ask, int counter, @Nullable Sound sound) {
+                        @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
+                        @Nullable int[] tint, int vanish) {
+        /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
-            return !lines.isEmpty() || ask != null;
+            return !lines.isEmpty() || ask != null || after != null;
         }
+
+        /** Its key in what is remembered of it ("map:x,y"). */
+        public String key(int map) {
+            return map + ":" + x + "," + y;
+        }
+    }
+
+    /** What an event is once used: its drawing (or none) and what it says then. */
+    public record After(@Nullable Sprite sprite, List<String[]> lines, @Nullable Ask ask, @Nullable Sound sound) {
     }
 
     /** A sound (the mod's "blackspace.se.&lt;name&gt;") and OMORI's volume and pitch for it (100: as it is). */
@@ -120,22 +133,52 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
     }
 
     private static Event event(JsonObject o) {
-        Sprite sprite = null;
-        if (o.has("sprite")) {
-            JsonObject s = o.getAsJsonObject("sprite");
-            JsonArray f = s.getAsJsonArray("frames");
-            int[][] frames = new int[f.size()][];
-            for (int i = 0; i < frames.length; i++) {
-                frames[i] = ints(f.get(i).getAsJsonArray());
-            }
-            sprite = new Sprite(s.get("sheet").getAsString(), s.get("sw").getAsInt(), s.get("sh").getAsInt(), s.get("fw").getAsInt(),
-                    s.get("fh").getAsInt(), frames, s.get("pattern").getAsInt(), s.get("step").getAsBoolean());
+        After after = null;
+        if (o.has("after")) {
+            JsonObject a = o.getAsJsonObject("after");
+            after = new After(sprite(a), lines(a), ask(a), sound(a));
         }
+        return new Event(o.get("name").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("trigger").getAsInt(),
+                o.get("solid").getAsBoolean(), sprite(o), lines(o), ask(o), o.has("counter") ? o.get("counter").getAsInt() : 0,
+                sound(o), after, o.has("fade") && o.get("fade").getAsBoolean(), o.has("tint") ? ints(o.getAsJsonArray("tint")) : null,
+                o.has("vanish") ? o.get("vanish").getAsInt() : 0);
+    }
+
+    @Nullable
+    private static Sprite sprite(JsonObject o) {
+        if (!o.has("sprite")) {
+            return null;
+        }
+        JsonObject s = o.getAsJsonObject("sprite");
+        JsonArray f = s.getAsJsonArray("frames");
+        int[][] frames = new int[f.size()][];
+        for (int i = 0; i < frames.length; i++) {
+            frames[i] = ints(f.get(i).getAsJsonArray());
+        }
+        return new Sprite(s.get("sheet").getAsString(), s.get("sw").getAsInt(), s.get("sh").getAsInt(), s.get("fw").getAsInt(),
+                s.get("fh").getAsInt(), frames, s.get("pattern").getAsInt(), s.get("step").getAsBoolean());
+    }
+
+    private static List<String[]> lines(JsonObject o) {
         List<String[]> lines = new ArrayList<>();
         for (JsonElement l : o.getAsJsonArray("lines")) {
             JsonArray a = l.getAsJsonArray();
             lines.add(new String[]{a.get(0).getAsString(), a.get(1).getAsString()});
         }
+        return List.copyOf(lines);
+    }
+
+    @Nullable
+    private static Sound sound(JsonObject o) {
+        if (!o.has("sound")) {
+            return null;
+        }
+        JsonObject s = o.getAsJsonObject("sound");
+        return new Sound(s.get("name").getAsString(), s.get("volume").getAsInt(), s.get("pitch").getAsInt());
+    }
+
+    @Nullable
+    private static Ask ask(JsonObject o) {
         Ask ask = null;
         if (o.has("ask")) {
             JsonObject a = o.getAsJsonObject("ask");
@@ -148,13 +191,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
             JsonArray q = a.getAsJsonArray("question");
             ask = new Ask(new String[]{q.get(0).getAsString(), q.get(1).getAsString()}, List.copyOf(choices), List.copyOf(ends), List.copyOf(replies));
         }
-        Sound sound = null;
-        if (o.has("sound")) {
-            JsonObject s = o.getAsJsonObject("sound");
-            sound = new Sound(s.get("name").getAsString(), s.get("volume").getAsInt(), s.get("pitch").getAsInt());
-        }
-        return new Event(o.get("name").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("trigger").getAsInt(),
-                o.get("solid").getAsBoolean(), sprite, List.copyOf(lines), ask, o.has("counter") ? o.get("counter").getAsInt() : 0, sound);
+        return ask;
     }
 
     private static int[] ints(JsonArray array) {

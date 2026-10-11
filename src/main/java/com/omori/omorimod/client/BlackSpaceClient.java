@@ -36,7 +36,9 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * BLACK SPACE on the client: its room's look (WHITE SPACE's, black: WhiteSpaceEffects with its black biome; the things
@@ -111,7 +113,55 @@ public final class BlackSpaceClient {
             case CLOSING_DOOR -> DOORS.add(new ClosingDoor(at, Util.getMillis()));
             case WHITE_FLASH -> flashSince = Util.getMillis();
             case ENTRY -> mc.setScreen(new BlackSpaceEntryScreen());
+            // (Changed once what it says is over: no screen open.)
+            case SWITCHED -> SWITCHED_AT.put(key(at), PENDING);
+            case WAS_SWITCHED -> {
+                if (at.y < 0) {
+                    String map = (int) at.x + ":";
+                    SWITCHED_AT.keySet().removeIf(k -> k.startsWith(map));
+                    VANISHING.keySet().removeIf(k -> k.startsWith(map));
+                } else {
+                    SWITCHED_AT.put(key(at), 0L);
+                }
+            }
+            case TINT -> {
+                tintSince = Util.getMillis();
+                tint = at;
+            }
         }
+    }
+
+    /** An event's key (BlackSpaceSequence.Event.key) from (map, x, y). */
+    private static String key(Vec3 at) {
+        return (int) at.x + ":" + (int) at.y + "," + (int) at.z;
+    }
+
+    /** When the events this player used changed (ms; 0: before coming; PENDING: once nothing is said any more). */
+    private static final Map<String, Long> SWITCHED_AT = new HashMap<>();
+    private static final long PENDING = -1;
+    /** When the events that fade away as OMORI comes near began to (ms). */
+    private static final Map<String, Long> VANISHING = new HashMap<>();
+    /** OMORI's fadeOut(120): two seconds. */
+    private static final long FADE_MS = 2000;
+    /** The screen's tint: since when (ms, or -1), OMORI's tone (red, green, blue: -255 to 255), held then cut. */
+    private static long tintSince = -1;
+    private static Vec3 tint = Vec3.ZERO;
+    private static final long TINT_IN_MS = 1000, TINT_HOLD_MS = 200;
+
+    /** For tests: whether that event has changed for this player (and shows so). */
+    public static boolean switched(int map, BlackSpaceSequence.Event event) {
+        Long at = SWITCHED_AT.get(event.key(map));
+        return at != null && at != PENDING;
+    }
+
+    /** For tests: whether that event has begun to fade away (OMORI came near). */
+    public static boolean vanishing(int map, BlackSpaceSequence.Event event) {
+        return VANISHING.containsKey(event.key(map));
+    }
+
+    /** For tests: whether the screen is tinted. */
+    public static boolean tinted() {
+        return tintSince >= 0;
     }
 
     /** bs_entrance in the room; nothing while the way in is shown (after WHITE SPACE's own choice). */
@@ -214,26 +264,62 @@ public final class BlackSpaceClient {
         pose.popPose();
     }
 
-    /** Its events' drawings, standing where they are, stepping through their frames if they do. */
+    /**
+     * Its events' drawings, standing where they are, stepping through their frames if they do; once used, what they are
+     * after (or gone, maybe fading away); those that fade away as OMORI comes near doing so.
+     */
     private static void drawEvents(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, BlackSpaceSequence sequence, long now) {
+        Minecraft mc = Minecraft.getInstance();
+        int map = sequence.map();
         for (BlackSpaceSequence.Event event : sequence.events()) {
             BlackSpaceSequence.Sprite sprite = event.sprite();
+            float alpha = 1;
+            Long switchedAt = SWITCHED_AT.get(event.key(map));
+            if (switchedAt != null && switchedAt == PENDING && mc.screen == null) {
+                SWITCHED_AT.put(event.key(map), switchedAt = Util.getMillis());
+            }
+            if (switchedAt != null && switchedAt != PENDING && event.after() != null) {
+                if (event.after().sprite() != null) {
+                    sprite = event.after().sprite();
+                } else if (event.fade() && switchedAt > 0 && Util.getMillis() - switchedAt < FADE_MS) {
+                    alpha = 1 - (Util.getMillis() - switchedAt) / (float) FADE_MS;
+                } else {
+                    continue;
+                }
+            }
             if (sprite == null) {
                 continue;
             }
-            Vec3 at = BlackSpace.tileCentre(sequence.map(), new int[]{event.x(), event.y()});
+            if (event.vanish() > 0 && mc.player != null) {
+                // (OMORI's Activation Square: within so many tiles each way.)
+                double tx = Headspace.tileX(map, mc.player.getX()), ty = Headspace.tileY(map, mc.player.getZ());
+                if (Math.max(Math.abs(tx - event.x() - 0.5), Math.abs(ty - event.y() - 0.5)) <= event.vanish()) {
+                    VANISHING.putIfAbsent(event.key(map), Util.getMillis());
+                }
+                Long since = VANISHING.get(event.key(map));
+                if (since != null) {
+                    alpha = Math.min(alpha, 1 - (Util.getMillis() - since) / (float) FADE_MS);
+                }
+            }
+            if (alpha <= 0) {
+                continue;
+            }
+            Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()});
             if (at.distanceToSqr(camera) > EVENTS_DISTANCE * EVENTS_DISTANCE) {
                 continue;
             }
-            int frame = sprite.step() && sprite.frames().length > 1
-                    ? new int[]{0, 1, 2, 1}[(int) (now / STEP_MS % 4)] % sprite.frames().length
-                    : Mth.clamp(sprite.pattern(), 0, sprite.frames().length - 1);
-            ResourceLocation texture = OmoriSprites.rl("textures/blackspace/characters/" + sprite.sheet() + ".png");
-            VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
-            int[] uv = sprite.frames()[frame];
-            standing(pose, camera, at, () -> CutOutSprites.draw(consumer, pose, texture, sprite.sw(), sprite.sh(), uv[0], uv[1],
-                    sprite.fw(), sprite.fh(), 2, 0xFFFFFFFF));
-            buffers.endBatch(RenderType.entityCutoutNoCull(texture));
+            BlackSpaceSequence.Sprite drawn = sprite;
+            int frame = drawn.step() && drawn.frames().length > 1
+                    ? new int[]{0, 1, 2, 1}[(int) (now / STEP_MS % 4)] % drawn.frames().length
+                    : Mth.clamp(drawn.pattern(), 0, drawn.frames().length - 1);
+            ResourceLocation texture = OmoriSprites.rl("textures/blackspace/characters/" + drawn.sheet() + ".png");
+            RenderType type = alpha < 1 ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+            VertexConsumer consumer = buffers.getBuffer(type);
+            int[] uv = drawn.frames()[frame];
+            int color = Math.round(alpha * 255) << 24 | 0xFFFFFF;
+            standing(pose, camera, at, () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
+                    drawn.fw(), drawn.fh(), 2, color));
+            buffers.endBatch(type);
         }
     }
     /** CE 218's door: black (BLACK SPACE's), facing south, open, closing, then gone. */
@@ -282,8 +368,22 @@ public final class BlackSpaceClient {
         }
     }
 
-    /** CE 219's white. */
+    /** CE 219's white; an event's tint (Tint Screen to its tone over a second, then back at once). */
     private static void renderFlash(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        if (tintSince >= 0) {
+            long t = Util.getMillis() - tintSince;
+            if (t > TINT_IN_MS + TINT_HOLD_MS) {
+                tintSince = -1;
+            } else {
+                // (A tone takes colour away: what is left of each, laid over darker as more is taken.)
+                float k = Mth.clamp(t / (float) TINT_IN_MS, 0, 1);
+                int r = Mth.clamp((int) (128 + tint.x / 2), 0, 255), g = Mth.clamp((int) (128 + tint.y / 2), 0, 255),
+                        b = Mth.clamp((int) (128 + tint.z / 2), 0, 255);
+                float strength = (float) (Math.max(Math.abs(tint.x), Math.max(Math.abs(tint.y), Math.abs(tint.z))) / 255.0);
+                int alpha = Math.round(k * strength * 0.75F * 255);
+                graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), alpha << 24 | r << 16 | g << 8 | b);
+            }
+        }
         if (flashSince < 0) {
             return;
         }

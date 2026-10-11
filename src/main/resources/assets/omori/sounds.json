@@ -131,5 +131,13 @@
   "blackspace.se.se_bs_strange_movement": {"sounds": ["omori:blackspace/se/se_bs_strange_movement"]},
   "blackspace.se.se_bs_weird_cat": {"sounds": ["omori:blackspace/se/se_bs_weird_cat"]},
   "blackspace.se.se_locked_door": {"sounds": ["omori:blackspace/se/se_locked_door"]},
-  "blackspace.se.se_tree_rustle": {"sounds": ["omori:blackspace/se/se_tree_rustle"]}
+  "blackspace.se.se_tree_rustle": {"sounds": ["omori:blackspace/se/se_tree_rustle"]},
+  "blackspace.se.se_watermelon": {"sounds": ["omori:blackspace/se/se_watermelon"]},
+  "blackspace.se.se_bs_creature": {"sounds": ["omori:blackspace/se/se_bs_creature"]},
+  "blackspace.se.se_bs_glitchyoop": {"sounds": ["omori:blackspace/se/se_bs_glitchyoop"]},
+  "blackspace.se.se_bs_little_scream": {"sounds": ["omori:blackspace/se/se_bs_little_scream"]},
+  "blackspace.se.se_glass_break": {"sounds": ["omori:blackspace/se/se_glass_break"]},
+  "blackspace.se.se_red_hands": {"sounds": ["omori:blackspace/se/se_red_hands"]},
+  "blackspace.se.ft_gross": {"sounds": ["omori:blackspace/se/ft_gross"]},
+  "blackspace.se.sys_chalk": {"sounds": ["omori:blackspace/se/sys_chalk"]}
 }

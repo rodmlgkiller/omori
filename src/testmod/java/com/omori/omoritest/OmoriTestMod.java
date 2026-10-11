@@ -3741,6 +3741,84 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_4");
+        // NEIGHBORHOOD (map 505): its houses, fences and street lamps standing, its clouds in the sky; a tree used turns
+        // upside down (then says so); BASIL's shadow fades away once it has spoken; the ghosts fade as OMORI comes near;
+        // the maid touched screams, the screen red, and is gone.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 4");
+        serverCheck(40, "in NEIGHBORHOOD (map 505)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 505);
+        step(60, () -> mc.setScreen(null));
+        commands(1, "gamemode spectator");
+        int[][] bs4Views = {{30, 21, 180, 8, 3}, {30, 46, 180, 8, 3}, {30, 15, 0, 8, 3}, {48, 33, 0, 6, 3}, {40, 14, 180, -40, 2}, {30, 89, 0, 5, 3},
+                {30, 19, 180, 0, 3}, {30, 25, 180, 0, 3}, {30, 21, 180, -25, 3}, {30, 33, 180, 0, 3}, {42, 86, 180, 8, 3}};
+        for (int v = 0; v < bs4Views.length; v++) {
+            int[] view = bs4Views[v];
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(505);
+                player.connection.teleport(at.blockX(view[0]), at.y() + view[4], at.blockZ(view[1]), view[2], view[3]);
+                return true;
+            });
+            step(v == 0 ? 40 : 15, () -> screenshot("omoritest_bs4_" + view[0] + "_" + view[1] + ".png"));
+        }
+        // (The ghost at 42, 77 seen from 9 tiles off: still there.)
+        step(1, () -> check("a ghost far off: there", !com.omori.omorimod.client.BlackSpaceClient.vanishing(505, bs4Event(42, 77))));
+        serverCheck(1, "near the ghost", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(505);
+            player.connection.teleport(at.blockX(42) + 1, at.y() + 3, at.blockZ(80) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.vanishing(505, bs4Event(42, 77))));
+        step(5, () -> screenshot("omoritest_bs4_ghost_fading.png"));
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // A tree (33, 12): used, upside down; used again, "Upside down."
+        serverCheck(1, "a tree used", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(505);
+            player.connection.teleport(at.blockX(33) + 1, at.y() + 1, at.blockZ(15) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(33), at.y() + 1, at.blockZ(12));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+        });
+        step(10, () -> check("...turned upside down", com.omori.omorimod.client.BlackSpaceClient.switched(505, bs4Event(33, 12))));
+        step(5, () -> screenshot("omoritest_bs4_tree_upside_down.png"));
+        serverCheck(1, "...used again", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(505);
+            BlockPos pos = new BlockPos(at.blockX(33), at.y() + 1, at.blockZ(12));
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(12, () -> check("...\"Upside down.\"", sceneLineIs("blackspace.omori.basils_deathtrap.message_188")));
+        step(1, () -> mc.setScreen(null));
+        // BASIL's shadow (48, 85): its lines, then it fades away.
+        serverCheck(1, "BASIL's shadow used", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(505);
+            player.connection.teleport(at.blockX(48) + 1, at.y() + 1, at.blockZ(88) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(48), at.y() + 1, at.blockZ(85));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+        });
+        step(12, () -> check("...\"When you hid the truth...\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_4")));
+        step(1, () -> check("...still there while it speaks", !com.omori.omorimod.client.BlackSpaceClient.switched(505, bs4Event(48, 85))));
+        step(1, () -> screenshot("omoritest_bs4_basil.png"));
+        step(1, () -> mc.setScreen(null));
+        step(15, () -> check("...then fading away", com.omori.omorimod.client.BlackSpaceClient.switched(505, bs4Event(48, 85))));
+        step(5, () -> screenshot("omoritest_bs4_basil_fading.png"));
+        // The maid (36, 95): bumped into, a scream, the screen red; gone.
+        serverCheck(1, "into the maid", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(505);
+            player.connection.teleport(at.blockX(36) + 1, at.y() + 1, at.blockZ(94) + 1.5, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...the screen red", com.omori.omorimod.client.BlackSpaceClient.tinted()));
+        step(5, () -> screenshot("omoritest_bs4_maid.png"));
+        step(30, () -> check("...gone", com.omori.omorimod.client.BlackSpaceClient.switched(505, bs4Event(36, 95))));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
@@ -4562,6 +4640,12 @@ public final class OmoriTestMod {
 
     private static WhiteSpaceSceneScreen scene() {
         return Minecraft.getInstance().screen instanceof WhiteSpaceSceneScreen scene ? scene : null;
+    }
+
+    /** NEIGHBORHOOD's event on that tile. */
+    private static com.omori.omorimod.blackspace.BlackSpaceSequence.Event bs4Event(int x, int y) {
+        return com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(505).events().stream()
+                .filter(e -> e.x() == x && e.y() == y).findFirst().orElseThrow();
     }
 
     /** Whether the scene's message box shows this line (by its lang key). */

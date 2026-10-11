@@ -36,10 +36,14 @@ public class Hs {
      */
     static final int[][] FLAT_AREAS = {
             // SUBCONSCIOUS SPILL: its rainbow puddles, the blue pond, the dog asleep; the glitch.
-            {445, 39, 41, 67, 62}, {445, 44, 60, 79, 71}, {445, 44, 72, 72, 79}};
+            {445, 39, 41, 67, 62}, {445, 44, 60, 79, 71}, {445, 44, 72, 72, 79},
+            // NEIGHBORHOOD: the hopscotch chalked on the road, the dark pile by BASIL.
+            {505, 83, 31, 91, 36}, {505, 44, 85, 52, 89}};
     static final int[][] SKY_AREAS = {
             // SUBCONSCIOUS SPILL: its clouds.
-            {445, 52, 3, 64, 9}, {445, 58, 14, 70, 19}, {445, 53, 18, 69, 23}, {445, 68, 23, 79, 29}, {445, 17, 37, 26, 41}};
+            {445, 52, 3, 64, 9}, {445, 58, 14, 70, 19}, {445, 53, 18, 69, 23}, {445, 68, 23, 79, 29}, {445, 17, 37, 26, 41},
+            // NEIGHBORHOOD: the clouds over it (not the rope hanging down at column 14).
+            {505, 0, 0, 12, 9}, {505, 16, 0, 95, 9}};
 
     static boolean inArea(int[][] areas, int id, int tx, int ty) {
         for (int[] a : areas) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return true;
@@ -52,17 +56,30 @@ public class Hs {
      * or, wider than 3 tiles, upright facing south; but what fills its box in one colour (glitch squares) and what is
      * in FLAT_AREAS stay on the floor, and what is in SKY_AREAS floats up, lying (style 15).
      */
-    static void standUp(int id, BufferedImage flat, int pw, int ph, List<Sprite> sprites) {
-        // (Some are drawn on a black floor of their own (EMPTY FIELD): that black, and what is all but it, is nothing.)
+    static void standUp(int id, BufferedImage flat, BufferedImage floorTiles, int pw, int ph, List<Sprite> sprites) {
+        // (Some are drawn on a black floor of their own (EMPTY FIELD): that black, and what is all but it, is nothing;
+        // and so is what the floor's tiles draw (NEIGHBORHOOD's lots and streets).)
         Map<Integer, Integer> all = new HashMap<>();
         for (int y = 0; y < ph; y++) for (int x = 0; x < pw; x++) all.merge(flat.getRGB(x, y), 1, Integer::sum);
         int floor = Collections.max(all.entrySet(), Map.Entry.comparingByValue()).getKey();
         boolean drawnFloor = (floor >>> 24) == 0xFF && all.get(floor) > pw * ph / 2;
-        java.util.function.IntPredicate empty = c -> (c >>> 24) == 0 || drawnFloor && near(c, floor, 8);
+        // (Where no floor tile is laid, the floor's own colours are floor too: NEIGHBORHOOD's street round its holes.)
+        Map<Integer, Integer> floorColours = new HashMap<>();
+        int laid = 0;
+        for (int y = 0; y < ph; y++) for (int x = 0; x < pw; x++) {
+            int c = floorTiles.getRGB(x, y);
+            if ((c >>> 24) == 0xFF) { floorColours.merge(c, 1, Integer::sum); laid++; }
+        }
+        Set<Integer> floorish = new HashSet<>();
+        for (var e : floorColours.entrySet()) if (e.getValue() >= 0.05 * laid) floorish.add(e.getKey());
+        java.util.function.IntPredicate empty = p -> {
+            int c = flat.getRGB(p % pw, p / pw), under = floorTiles.getRGB(p % pw, p / pw);
+            return (c >>> 24) == 0 || (drawnFloor ? near(c, floor, 8) : under == c || (under >>> 24) == 0 && floorish.contains(c));
+        };
         boolean[] seen = new boolean[pw * ph];
         int stood = 0;
         for (int i = 0; i < pw * ph; i++) {
-            if (seen[i] || empty.test(flat.getRGB(i % pw, i / pw))) continue;
+            if (seen[i] || empty.test(i)) continue;
             List<Integer> part = new ArrayList<>();
             Deque<Integer> q = new ArrayDeque<>(List.of(i));
             seen[i] = true;
@@ -74,7 +91,7 @@ public class Hs {
                     int nx = cx + dx, ny = cy + dy;
                     if (nx < 0 || ny < 0 || nx >= pw || ny >= ph) continue;
                     int n = ny * pw + nx;
-                    if (!seen[n] && !empty.test(flat.getRGB(nx, ny))) { seen[n] = true; q.add(n); }
+                    if (!seen[n] && !empty.test(n)) { seen[n] = true; q.add(n); }
                 }
             }
             int x0 = pw, y0 = ph, x1 = -1, y1 = -1;
@@ -84,12 +101,14 @@ public class Hs {
                 colours.merge(flat.getRGB(c % pw, c / pw), 1, Integer::sum);
             }
             int w = x1 - x0 + 1, h = y1 - y0 + 1;
-            if (w < 24 || h < 24) continue;
+            // (Or thin and tall: NEIGHBORHOOD's street lamps.)
+            if ((w < 24 || h < 24) && (w < 12 || h < 64)) continue;
             int top = Collections.max(colours.values());
             if (part.size() >= 0.8 * w * h && top >= 0.85 * part.size()) continue;
             int tx = (x0 + x1) / 2 / T, ty = (y0 + y1) / 2 / T;
             if (inArea(FLAT_AREAS, id, tx, ty)) continue;
-            int style = inArea(SKY_AREAS, id, tx, ty) ? 15 : w > 3 * T ? 1 : 0;
+            // (In the sky: all of it, its foot too; a fence's posts reach up among the clouds.)
+            int style = inArea(SKY_AREAS, id, tx, ty) && inArea(SKY_AREAS, id, tx, y1 / T) ? 15 : w > 3 * T ? 1 : 0;
             BufferedImage pic = img(w, h);
             for (int c : part) {
                 pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
@@ -122,6 +141,11 @@ public class Hs {
             {448, 288, 192, 512, 384, 1},
     };
 
+    /** When set, the only tiles {@link #draw} draws. */
+    static Set<Long> ONLY_GIDS;
+    /** Tiles laid at least this often on a BLACK SPACE map are its floor (lots, streets and their lines), not drawings. */
+    static final int FLOOR_REPEATS = 30;
+
     /** BLACK SPACE's sequences (the mod's blackspace/BlackSpaceSequence): black ground wherever nothing is drawn. */
     static final Set<Integer> BLACK_SPACE = Set.of(448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512,
             511, 506, 464, 455);
@@ -145,7 +169,11 @@ public class Hs {
         for (int i = 3; i < a.length; i++) map(Integer.parseInt(a[i]), vf, res, dbg);
     }
 
+    /** The map being made. */
+    static int MAP_ID;
+
     static void map(int id, Path vf, Path res, Path dbg) throws Exception {
+        MAP_ID = id;
         JsonObject map = Tiled.json(vf.resolve("map" + id + ".json"));
         int w = map.get("width").getAsInt(), h = map.get("height").getAsInt(), pw = w * T, ph = h * T;
         List<Tiled.Ts> tss = Tiled.tilesets(map);
@@ -218,6 +246,19 @@ public class Hs {
         // up whole, as a sprite of its own (instance of a stamp).
         boolean[] claimed = new boolean[pw * ph];
         List<Stamp> stamps = stamps(tss);
+        TILE_SPOTS.clear();
+        for (Layer l : layers) {
+            if (!l.json.has("data")) continue;
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                Tiled.Ts ts = gid == 0 ? null : Tiled.find(tss, gid);
+                if (ts == null) continue;
+                int local = (int) (gid - ts.first());
+                String name = ts.name() + "@" + local % ts.cols() + "," + local / ts.cols();
+                if (UPRIGHT.contains(name)) TILE_SPOTS.computeIfAbsent(name, k -> new ArrayList<>()).add(new int[]{i % w, i / w});
+            }
+        }
         List<int[]> instances = findStamps(full, stamps, claimed, pw, ph);
         int groundColor = commonColor(base);
         groundFringes(stamps, instances, base, claimed, pw);
@@ -477,6 +518,8 @@ public class Hs {
             // Over nothing (the ladder to OTHERWORLD over the void): nothing.
             int cell = p / pw / T * w + p % pw / T;
             if (water[cell] && cells[cell] == '#') c = groundColor;
+            // (BLACK SPACE's houses are drawn on ground layers too: only the first is under them.)
+            if (BLACK_SPACE.contains(id)) c = base.getRGB(p % pw, p / pw);
             flat.setRGB(p % pw, p / pw, (c >>> 24) >= 128 ? c : base.getRGB(p % pw, p / pw));
         }
         // OMORI's events' sprites kept (the tether ball).
@@ -642,7 +685,34 @@ public class Hs {
             STYLE.put(pic, r[5]);
             sprites.add(new Sprite(pic, bx0, by0, by1, by1 + 1));
         }
-        if (BLACK_SPACE.contains(id)) standUp(id, flat, pw, ph, sprites);
+        if (BLACK_SPACE.contains(id)) {
+            // What is laid over and over (a lot's ground, the streets and their lines): what those tiles draw is floor.
+            Map<Long, Integer> uses = new HashMap<>();
+            for (Layer l : layers) {
+                if (!l.json.has("data")) continue;
+                for (JsonElement e : l.json.getAsJsonArray("data")) {
+                    long gid = e.getAsLong() & 0x1FFFFFFFL;
+                    if (gid != 0) uses.merge(gid, 1, Integer::sum);
+                }
+            }
+            ONLY_GIDS = new HashSet<>();
+            uses.forEach((gid, n) -> { if (n >= FLOOR_REPEATS) ONLY_GIDS.add(gid); });
+            // (Not the standing stamps' tiles: the houses are laid over and over too.)
+            for (Object[] st : STAMPS) {
+                if (!UPRIGHT.contains(st[0] + "@" + st[1] + "," + st[2])) continue;
+                for (Tiled.Ts ts : tss) {
+                    if (!ts.name().equals(st[0])) continue;
+                    for (int y = 0; y < (int) st[4]; y++) for (int x = 0; x < (int) st[3]; x++) {
+                        ONLY_GIDS.remove(ts.first() + ((int) st[2] + y) * (long) ts.cols() + (int) st[1] + x);
+                    }
+                }
+            }
+            BufferedImage floorTiles = img(pw, ph);
+            for (Layer l : layers) draw(floorTiles, l.json, tss, w, h, null);
+            ONLY_GIDS = null;
+            ImageIO.write(flat, "png", dbg.resolve("pre" + id + ".png").toFile());
+            standUp(id, flat, floorTiles, pw, ph, sprites);
+        }
 
         // Grass and flowers (DECOR): left out of the pictures (see draw); each tuft or flower stands up on its own
         // (style 14: turning like the trees, walked through), its bits within 2 px of each other together.
@@ -926,7 +996,7 @@ public class Hs {
             int[] p = uv.get(in[0]);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("DW_VastForest.json@19,10") ? 9 : s.name.equals("DW_VastForest.json@0,6") ? 10 : s.name.endsWith(".json@13,21") && !s.name.startsWith("DW_VastForest") ? 6 : s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) ? 1 : 0);
+            t.add(in[1]); t.add(in[2]); t.add(in[2] + s.img.getHeight() - 6); t.add(trunk(s.img)); t.add(s.name.equals("DW_VastForest.json@19,10") ? 9 : s.name.equals("DW_VastForest.json@0,6") ? 10 : s.name.endsWith(".json@13,21") && !s.name.startsWith("DW_VastForest") ? 6 : s.name.equals("DW_VastForest.json@0,4") ? 3 : s.name.equals("general_use.json@6,0") || s.name.equals("general_use.json@8,0") ? 2 : FIXED.contains(s.name) || UPRIGHT.contains(s.name) ? 1 : 0);
             things2.add(t);
         }
         for (int i = 0; i < sprites.size(); i++) {
@@ -1063,7 +1133,12 @@ public class Hs {
             // The TRAIN STATION sign on its two posts.
             {"DW_VastForest.json", 11, 15, 5, 3},
             {"DW_VastForest.json", 0, 6, 2, 3}, {"DW_Junkyard.json", 13, 21, 4, 5}, {"DW_Otherworld.json", 13, 21, 4, 5}, {"DW_OTHERWORLD.json", 13, 21, 4, 5},
+            // BLACK SPACE's NEIGHBORHOOD: its house (walls and roof on two layers), its fence (a piece of four posts),
+            // and the fence's tops along its north edge.
+            {"BS_Blackspace.json", 0, 19, 5, 6}, {"BS_BasilDeathTrap.json", 28, 21, 4, 6}, {"BS_BasilDeathTrap.json", 28, 21, 4, 2},
     };
+    /** Stamps that stand upright facing south as drawn (style 1) but are no benches (see FIXED). */
+    static final Set<String> UPRIGHT = Set.of("BS_Blackspace.json@0,19", "BS_BasilDeathTrap.json@28,21");
 
     static List<Stamp> stamps(List<Tiled.Ts> tss) {
         List<Stamp> out = new ArrayList<>();
@@ -1105,6 +1180,8 @@ public class Hs {
      */
     /** The pixels the stamps took (a tile object's parts may still be taken by it, not the trees'). */
     static boolean[] stampTaken;
+    /** Where the UPRIGHT stamps' first tile is laid in the map being made (stamp name -> tiles x, y). */
+    static final Map<String, List<int[]>> TILE_SPOTS = new HashMap<>();
 
     static List<int[]> findStamps(BufferedImage full, List<Stamp> stamps, boolean[] claimed, int pw, int ph) {
         int[] f = full.getRGB(0, 0, pw, ph, null, 0, pw);
@@ -1116,10 +1193,13 @@ public class Hs {
             if (n < 40) continue;
             int[] samples = new int[16];
             for (int k = 0; k < 16; k++) samples[k] = s.opaque[k * n / 16];
-            // Every 2 pixels (trees in forests drawn anywhere), and exactly on the tiles' grid (where tiles lie).
+            // Every 2 pixels (trees in forests drawn anywhere), and exactly on the tiles' grid (where tiles lie). (BLACK
+            // SPACE's: only where their first tile is laid, their black matching any black floor.)
             List<int[]> spots = new ArrayList<>();
-            for (int py = -sh / 2; py + sh / 2 <= ph; py += 2) for (int px = -sw / 2; px + sw / 2 <= pw; px += 2) spots.add(new int[]{px, py});
-            if (s.trimX % 2 != 0 || s.trimY % 2 != 0) {
+            if (UPRIGHT.contains(s.name)) {
+                for (int[] t : TILE_SPOTS.getOrDefault(s.name, List.of())) spots.add(new int[]{t[0] * T + s.trimX, t[1] * T + s.trimY});
+            } else for (int py = -sh / 2; py + sh / 2 <= ph; py += 2) for (int px = -sw / 2; px + sw / 2 <= pw; px += 2) spots.add(new int[]{px, py});
+            if (!UPRIGHT.contains(s.name) && (s.trimX % 2 != 0 || s.trimY % 2 != 0)) {
                 for (int ty = -1; ty * T < ph; ty++) for (int tx = -1; tx * T < pw; tx++) spots.add(new int[]{tx * T + s.trimX, ty * T + s.trimY});
             }
             for (int[] spot : spots) {
@@ -1139,7 +1219,9 @@ public class Hs {
                         if (f[p] == s.rgb[k]) match++;
                     }
                     // (The tree in water shares its top with the others: all of it must be there.)
-                    double need = s.name.endsWith("@1,22") ? 0.75 : 0.3;
+                    // (BLACK SPACE's are drawn whole, and much of them is black like the floor round them.)
+                    // (The fence's pieces leave a few of its tiles out.)
+                    double need = s.name.startsWith("BS_BasilDeathTrap") ? 0.6 : UPRIGHT.contains(s.name) ? 0.9 : s.name.endsWith("@1,22") ? 0.75 : 0.3;
                     if (inside >= n / 2 && match >= need * inside) found.add(new int[]{si, px, py, match, inside});
                 }
             }
@@ -1708,6 +1790,7 @@ public class Hs {
             for (int i = 0; i < w * h; i++) {
                 long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
                 if (gid == 0) continue;
+                if (ONLY_GIDS != null && !ONLY_GIDS.contains(gid)) continue;
                 Tiled.Ts ts = Tiled.find(tss, gid);
                 if (ts == null || ts.name().equals(skipTileset) || ts.name().startsWith("Tile_")) continue;
                 int local = (int) (gid - ts.first());

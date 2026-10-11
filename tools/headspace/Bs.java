@@ -109,53 +109,99 @@ public class Bs {
         System.out.println(all.size() + " sequences, " + LANG.size() + " lines");
     }
 
-    /** An event as the mod needs it (its first page that needs nothing to be on), or null if nothing to see or say. */
+    /**
+     * An event as the mod needs it (its last page that needs nothing to be on), or null if nothing to see or say. If
+     * that page turns its self switch A on, what it is then ("after": its drawing, or none, and what it says), whether
+     * it fades away doing so ("fade"), the screen's tint it makes ("tint": OMORI's tone); and if it fades away once OMORI
+     * comes near (Activation Square), how near ("vanish", tiles).
+     */
     static JsonObject event(JsonObject ev) throws Exception {
         JsonArray pages = ev.getAsJsonArray("pages");
         JsonObject page = pages.get(0).getAsJsonObject();
         for (JsonElement p : pages) if (unconditional(p.getAsJsonObject())) page = p.getAsJsonObject();
-        JsonObject image = page.getAsJsonObject("image");
-        String sheet = image.get("characterName").getAsString();
         JsonObject out = new JsonObject();
         out.addProperty("x", ev.get("x").getAsInt());
         out.addProperty("y", ev.get("y").getAsInt());
         out.addProperty("name", ev.get("name").getAsString());
         out.addProperty("trigger", page.get("trigger").getAsInt());
         out.addProperty("solid", page.get("priorityType").getAsInt() == 1 && !page.get("through").getAsBoolean());
-        boolean drawn = !sheet.isEmpty() && !SKIP_SHEETS.contains(sheet);
-        if (drawn) {
-            BufferedImage img = sheet(sheet);
-            if (img == null) drawn = false;
-            else {
-                int w = img.getWidth(), h = img.getHeight(), fw, fh, bx = 0, by = 0, frames = 3;
-                String bare = sheet.replace("!", "");
-                // (TDS: "%(N)" N frames a row instead of 3.)
-                Matcher many = Pattern.compile("%\\((\\d+)\\)").matcher(bare);
-                int across = many.find() ? Integer.parseInt(many.group(1)) : 3;
-                if (bare.startsWith("[SF]")) { fw = w; fh = h; frames = 1; }
-                else if (bare.startsWith("$")) { fw = w / across; fh = h / 4; frames = across; }
-                else { fw = w / 12; fh = h / 8; int i = image.get("characterIndex").getAsInt(); bx = i % 4 * 3 * fw; by = i / 4 * 4 * fh; }
-                int row = Math.max(0, image.get("direction").getAsInt() / 2 - 1);
-                JsonObject sprite = new JsonObject();
-                sprite.addProperty("sheet", sheetName(sheet));
-                sprite.addProperty("sw", w);
-                sprite.addProperty("sh", h);
-                sprite.addProperty("fw", fw);
-                sprite.addProperty("fh", fh);
-                JsonArray uv = new JsonArray();
-                for (int f = 0; f < frames; f++) {
-                    JsonArray one = new JsonArray();
-                    one.add(bx + f * fw);
-                    one.add(frames == 1 ? 0 : by + row * fh);
-                    uv.add(one);
-                }
-                sprite.add("frames", uv);
-                sprite.addProperty("pattern", frames == 1 ? 0 : image.get("pattern").getAsInt());
-                sprite.addProperty("step", page.get("stepAnime").getAsBoolean());
-                out.add("sprite", sprite);
+        JsonObject sprite = sprite(page);
+        if (sprite != null) out.add("sprite", sprite);
+        boolean says = says(page, out);
+        String list = page.getAsJsonArray("list").toString();
+        boolean fades = list.contains("fadeOut(");
+        Matcher square = Pattern.compile("<Activation Square: (\\d+)>").matcher(list);
+        if (square.find() && fades) out.addProperty("vanish", Integer.parseInt(square.group(1)));
+        if (list.contains("\"parameters\":[\"A\",0]") || list.contains("'A'], true")) {
+            for (JsonElement p : pages) {
+                JsonObject c = p.getAsJsonObject().getAsJsonObject("conditions");
+                if (!c.get("selfSwitchValid").getAsBoolean() || !c.get("selfSwitchCh").getAsString().equals("A")) continue;
+                JsonObject after = new JsonObject();
+                JsonObject then = sprite(p.getAsJsonObject());
+                if (then != null) after.add("sprite", then);
+                says(p.getAsJsonObject(), after);
+                out.add("after", after);
+                if (fades) out.addProperty("fade", true);
+                break;
+            }
+            for (JsonElement c : page.getAsJsonArray("list")) {
+                JsonObject cmd = c.getAsJsonObject();
+                if (cmd.get("code").getAsInt() != 223) continue;
+                JsonArray tone = cmd.getAsJsonArray("parameters").get(0).getAsJsonArray();
+                if (tone.get(0).getAsInt() == 0 && tone.get(1).getAsInt() == 0 && tone.get(2).getAsInt() == 0) continue;
+                out.add("tint", tone);
+                break;
+            }
+            // (Something that only changes, saying nothing: its sound is what it does.)
+            JsonObject sound = sound(page);
+            if (sound != null && !out.has("sound")) {
+                out.add("sound", sound);
+                SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
             }
         }
-        // What it says: its ShowMessage lines at their shallowest depth (the lines always said).
+        return sprite != null || says || out.has("after") ? out : null;
+    }
+
+    /** A page's drawing (a character sheet's frames), or null. */
+    static JsonObject sprite(JsonObject page) throws Exception {
+        JsonObject image = page.getAsJsonObject("image");
+        String sheet = image.get("characterName").getAsString();
+        if (sheet.isEmpty() || SKIP_SHEETS.contains(sheet)) return null;
+        BufferedImage img = sheet(sheet);
+        if (img == null) return null;
+        int w = img.getWidth(), h = img.getHeight(), fw, fh, bx = 0, by = 0, frames = 3;
+        String bare = sheet.replace("!", "");
+        // (TDS: "%(N)" N frames a row instead of 3.)
+        Matcher many = Pattern.compile("%\\((\\d+)\\)").matcher(bare);
+        int across = many.find() ? Integer.parseInt(many.group(1)) : 3;
+        if (bare.startsWith("[SF]")) { fw = w; fh = h; frames = 1; }
+        else if (bare.startsWith("$")) { fw = w / across; fh = h / 4; frames = across; }
+        else { fw = w / 12; fh = h / 8; int i = image.get("characterIndex").getAsInt(); bx = i % 4 * 3 * fw; by = i / 4 * 4 * fh; }
+        int row = Math.max(0, image.get("direction").getAsInt() / 2 - 1);
+        JsonObject sprite = new JsonObject();
+        sprite.addProperty("sheet", sheetName(sheet));
+        sprite.addProperty("sw", w);
+        sprite.addProperty("sh", h);
+        sprite.addProperty("fw", fw);
+        sprite.addProperty("fh", fh);
+        JsonArray uv = new JsonArray();
+        for (int f = 0; f < frames; f++) {
+            JsonArray one = new JsonArray();
+            one.add(bx + f * fw);
+            one.add(frames == 1 ? 0 : by + row * fh);
+            uv.add(one);
+        }
+        sprite.add("frames", uv);
+        sprite.addProperty("pattern", frames == 1 ? 0 : image.get("pattern").getAsInt());
+        sprite.addProperty("step", page.get("stepAnime").getAsBoolean());
+        return sprite;
+    }
+
+    /**
+     * What a page says, into out: its ShowMessage lines at their shallowest depth (the lines always said), or its
+     * question; the variable picking one of them each time ("counter"); the sound before them. Whether it says anything.
+     */
+    static boolean says(JsonObject page, JsonObject out) throws Exception {
         int indent = Integer.MAX_VALUE;
         for (JsonElement c : page.getAsJsonArray("list")) {
             JsonObject cmd = c.getAsJsonObject();
@@ -179,7 +225,7 @@ public class Bs {
             out.add("sound", sound);
             SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
         }
-        return drawn || lines.size() > 0 || ask != null ? out : null;
+        return lines.size() > 0 || ask != null;
     }
 
     /**

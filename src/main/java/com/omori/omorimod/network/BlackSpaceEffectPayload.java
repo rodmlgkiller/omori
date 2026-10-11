@@ -23,7 +23,13 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** Taken by the RED HANDS: the screen white, fading (CE 219). */
         WHITE_FLASH,
         /** WHITE SPACE's LAPTOP used once the HANGMAN is done: the way into BLACK SPACE (map 87's event 3, page 6). */
-        ENTRY
+        ENTRY,
+        /** A sequence's event used: what it is after (BlackSpaceSequence.After), at {@code at} = (map, x, y). */
+        SWITCHED,
+        /** One used before: so already when OMORI comes back (map, x, y); (map, -1, -1): none of that map's yet. */
+        WAS_SWITCHED,
+        /** The screen tinted (OMORI's Tint Screen: red, green, blue of its tone), then back. */
+        TINT
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =
