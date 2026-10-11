@@ -3431,6 +3431,22 @@ public final class OmoriTestMod {
         step(1, () -> check("...bs_entrance", mc.getMusicManager().isPlayingMusic(com.omori.omorimod.client.BlackSpaceClient.MUSIC)));
         commands(1, "tp @s 0.5 1 -9.5 0 12");
         step(10, () -> screenshot("omoritest_black_space_room_back.png"));
+        // Its SKETCHBOOK: BLACK SPACE's own drawings (SKETCHBOOKATLAS_BS).
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "BLACK SPACE's SKETCHBOOK used", player -> {
+            BlockPos pos = com.omori.omorimod.blackspace.BlackSpace.ROOM.get(WhiteSpaceObject.SKETCHBOOK).pos();
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player,
+                    new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(8, () -> check("...\"Take a look inside?\"", sceneLineIs("whitespace.omori.sketchbook") && scene().choices().size() == 2));
+        step(1, () -> scene().choose(0));
+        step(8, () -> check("...its first page", scene() != null && scene().page() == 0));
+        step(1, () -> scene().turn(1));
+        step(3, () -> screenshot("omoritest_black_space_sketchbook.png"));
+        step(1, () -> scene().cancel());
+        step(3, () -> check("...closed", mc.screen == null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         serverCheck(1, "a door without a BLACK KEY: locked", player -> {
             var door = com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3);
             com.omori.omorimod.blackspace.BlackSpace.use(player, com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR, door,

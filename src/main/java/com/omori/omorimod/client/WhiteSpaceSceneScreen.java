@@ -69,6 +69,8 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /** SKETCHBOOKATLAS: its pages (two sheets and the spiral) 404 x 265, 3 across, in a window 424 x 285. */
     private static final ResourceLocation SKETCHBOOK = OmoriSprites.rl("textures/whitespace/sketchbook.png");
+    /** BLACK SPACE's (SKETCHBOOKATLAS_BS, map 264's event 3: the same window, its own drawings). */
+    private static final ResourceLocation SKETCHBOOK_BS = OmoriSprites.rl("textures/blackspace/sketchbook.png");
     private static final int PAGE_W = 404, PAGE_H = 265, ATLAS_W = 1212, ATLAS_H = 1060, PAGES = 9;
     /** ACSArrows: 32 x 29 frames, right at (32, 0), left at (64, 0). */
     private static final ResourceLocation ARROWS = OmoriSprites.rl("textures/whitespace/arrows.png");
@@ -806,7 +808,7 @@ public class WhiteSpaceSceneScreen extends Screen {
         graphics.pose().scale(unit, unit, 1);
         graphics.pose().translate(-windowW / 2F, -windowH / 2F, 0);
         OmoriMenuScreen.box(graphics, 0, 0, windowW, windowH);
-        graphics.blit(SKETCHBOOK, 10, 10, page % 3 * PAGE_W, page / 3 * PAGE_H, PAGE_W, PAGE_H, ATLAS_W, ATLAS_H);
+        graphics.blit(BlackSpaceClient.inBlackSpace() ? SKETCHBOOK_BS : SKETCHBOOK, 10, 10, page % 3 * PAGE_W, page / 3 * PAGE_H, PAGE_W, PAGE_H, ATLAS_W, ATLAS_H);
         // The arrows sway out and back (anchor x 0.5 -+ sin(frame * 0.2) * 0.1).
         float sway = Mth.sin(frame() * 0.2F) * 0.1F * 32;
         RenderSystem.enableBlend();
