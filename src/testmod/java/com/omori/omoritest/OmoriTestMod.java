@@ -4642,6 +4642,64 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_18");
+        // PLAYGROUND (map 464): the long pink way up to the playground, the static and the big cat over its hedge standing
+        // behind it; nothing further on alone; BASIL ("OMORI, you're here!") comes along, talks of his PHOTO ALBUM, sees
+        // HERO, then KEL and AUBREY ("W-Wait... What are you guys doing?") and is left there with them.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 18");
+        serverCheck(40, "in PLAYGROUND (map 464), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 464);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{10, 160, 180, 5, 3}, {10, 30, 180, 0, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs18_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "further on alone", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(87) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...nothing", scene() == null));
+        serverCheck(1, "BASIL", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(121) + 0.4, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...\"OMORI, you're here!\"", sceneLineIs("blackspace.omori.black_space_rev.message_350")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...comes along", com.omori.omorimod.client.BlackSpaceClient.following()));
+        // (Up the way with him: his PHOTO ALBUM, HERO, KEL and AUBREY.)
+        int[][] stops = {{87, 355}, {74, 359}, {24, 362}};
+        for (int[] stop : stops) {
+            serverCheck(1, "up to " + stop[0], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(stop[0]) + 1, 180, 10);
+                return true;
+            });
+            step(10, () -> check("...says " + stop[1], sceneLineIs("blackspace.omori.black_space_rev.message_" + stop[1])));
+            if (stop[0] == 24) {
+                step(1, () -> screenshot("omoritest_bs18_friends.png"));
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        serverCheck(5, "...BASIL left there", player -> !com.omori.omorimod.blackspace.BlackSpace.accompanied(player));
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(37) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(17));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

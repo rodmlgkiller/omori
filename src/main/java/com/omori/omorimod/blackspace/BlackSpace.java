@@ -649,6 +649,10 @@ public final class BlackSpace {
                 say(player, List.<String[]>of(KEY_LINE));
             });
         }
+        if (event.leaves() && FOLLOWING.remove(player.getUUID()) != null) {
+            // Who went along is left there (PLAYGROUND's BASIL, by his friends).
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.STAY, Vec3.ZERO));
+        }
         if (event.exit() && event.ask() == null && progress(player).hasKey()) {
             // The way back from there, once read (the ELEVATOR: "Maybe it can take us back home!").
             later(player, EXIT_AFTER, () -> {
@@ -684,6 +688,11 @@ public final class BlackSpace {
 
     /** How long the ELEVATOR waits before taking OMORI back (ticks: its line read). */
     private static final int EXIT_AFTER = 100;
+
+    /** For tests: whether anything goes along with that player now. */
+    public static boolean accompanied(Player player) {
+        return FOLLOWING.containsKey(player.getUUID());
+    }
 
     /** Whether that one (an event's name) goes along with the player now. */
     private static boolean along(ServerPlayer player, String name) {

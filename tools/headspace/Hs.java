@@ -197,6 +197,8 @@ public class Hs {
             {448, 288, 192, 512, 384, 1},
             // INCUBATION CHAMBER: its wall of flesh behind the tanks, up to their tops.
             {506, 0, 0, 2560, 352, 1},
+            // PLAYGROUND: the static over it, the hedge and the big cat looking over it.
+            {464, 0, 0, 672, 512, 1},
     };
 
     /**

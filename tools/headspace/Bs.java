@@ -37,7 +37,15 @@ public class Bs {
             // (ELEVATOR: what is only so on the way back there, BASIL's head.)
             460, Set.of("Beheading", "EV034"),
             // (RAFT: the raft of the ride away, off its edge.)
-            463, Set.of("Raft"));
+            463, Set.of("Raft"),
+            // (PLAYGROUND: what is only so once BASIL is gone, or on the way back.)
+            464, Set.of("Dead Basil", "Ball 1", "Ball 2", "Block", "Initialize", "EV047"));
+    /**
+     * Events that move on after each of their pages (setting their own position), each page said where it stands then
+     * (map -> name), with someone along (who): PLAYGROUND's friends, waiting further on along BASIL's way; the last
+     * where he is left.
+     */
+    static final Map<Integer, String[]> MOVING = Map.of(464, new String[]{"Friends", "Basil"});
     /**
      * Events read from one of their pages (-1: as usual), needing someone along to do anything (an event's name, or
      * null), and whether they take OMORI back (map -> name -> [page, who, exit]): the ELEVATOR, with BASIL (switch 21);
@@ -145,6 +153,10 @@ public class Bs {
                     } else {
                         if (ev.toString().contains("\"code\":117,\"indent\":0,\"parameters\":[230]") && givesKey == null) givesKey = at;
                         else if (name.equals("Basil") && basil == null) basil = at;
+                        if (MOVING.containsKey(id) && name.equals(MOVING.get(id)[0])) {
+                            moving(ev, MOVING.get(id)[1]).forEach(events::add);
+                            continue;
+                        }
                         JsonObject out = event(ev, id);
                         if (out != null && name.equals(RINGING.get(id))) {
                             // (Ringing meanwhile: the music a parallel event plays, till it is used.)
@@ -451,6 +463,41 @@ public class Bs {
             return after;
         }
         return null;
+    }
+
+    /**
+     * An event moving on after each of its pages (MOVING): an event for each page that says something, where it stands
+     * then (touched within 3 tiles across the way), once, with that one along; the last leaves him there.
+     */
+    static List<JsonObject> moving(JsonObject ev, String who) throws Exception {
+        List<JsonObject> out = new ArrayList<>();
+        int x = ev.get("x").getAsInt(), y = ev.get("y").getAsInt(), n = 0;
+        Pattern moves = Pattern.compile("\\$gameMap\\.event\\(this\\._eventId\\)\\.setPosition\\((\\d+), (\\d+)\\)");
+        for (JsonElement p : ev.getAsJsonArray("pages")) {
+            JsonObject page = p.getAsJsonObject();
+            JsonObject e = new JsonObject();
+            e.addProperty("x", x);
+            e.addProperty("y", y);
+            e.addProperty("name", ev.get("name").getAsString() + " " + n++);
+            e.addProperty("needs", who);
+            JsonArray hitbox = new JsonArray();
+            for (int side : new int[]{3, 3, 0, 0}) hitbox.add(side);
+            e.add("hitbox", hitbox);
+            e.addProperty("trigger", 1);
+            e.addProperty("solid", false);
+            boolean says = says(page, e);
+            JsonObject gone = new JsonObject();
+            gone.add("lines", new JsonArray());
+            e.add("after", gone);
+            if (says && page.get("trigger").getAsInt() != 3 && page.get("trigger").getAsInt() != 4) out.add(e);
+            Matcher m = moves.matcher(page.getAsJsonArray("list").toString());
+            while (m.find()) {
+                x = Integer.parseInt(m.group(1));
+                y = Integer.parseInt(m.group(2));
+            }
+        }
+        if (!out.isEmpty()) out.get(out.size() - 1).addProperty("leaves", true);
+        return out;
     }
 
     /** What the BLACK KEY's place says once it is picked up (its page for self switch A), as an event; or null. */
