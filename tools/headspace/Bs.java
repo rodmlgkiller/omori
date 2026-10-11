@@ -35,12 +35,18 @@ public class Bs {
             // (SPIDER: BASIL freed, going along, left behind: the "spider" scene.)
             459, Set.of("Basil2 The Second", "Basil Follower", "Scene"),
             // (ELEVATOR: what is only so on the way back there, BASIL's head.)
-            460, Set.of("Beheading", "EV034"));
+            460, Set.of("Beheading", "EV034"),
+            // (RAFT: the raft of the ride away, off its edge.)
+            463, Set.of("Raft"));
     /**
-     * Events read from one of their pages, needing someone along to do anything (map -> name -> [page, who]): the
-     * ELEVATOR, with BASIL (switch 21) - and taking OMORI back from there.
+     * Events read from one of their pages (-1: as usual), needing someone along to do anything (an event's name, or
+     * null), and whether they take OMORI back (map -> name -> [page, who, exit]): the ELEVATOR, with BASIL (switch 21);
+     * RAFT's BASIL on its path, the raft (yes: away on it).
      */
-    static final Map<Integer, Map<String, Object[]>> NEEDS = Map.of(460, Map.of("Elevator", new Object[]{1, "Basil"}));
+    static final Map<Integer, Map<String, Object[]>> NEEDS = Map.of(460, Map.of("Elevator", new Object[]{1, "Basil", true}),
+            463, Map.of("Dialogue", new Object[]{-1, "INIT", false}, "Board", new Object[]{-1, null, true}));
+    /** Events drawn lying on the floor, whatever their priority (map -> names): RAFT's raft, on the water. */
+    static final Map<Integer, Set<String>> LYING = Map.of(463, Set.of("Board"));
     /** Sequences whose BLACK KEY is in one of their events (map -> name): one of WATERMELON's melons. */
     static final Map<Integer, String> KEY_IN = Map.of(458, "Melon");
 
@@ -189,16 +195,27 @@ public class Bs {
         // (Read from the page it does something on, with someone along: the ELEVATOR, with BASIL, the way out.)
         Object[] needs = NEEDS.getOrDefault(map, Map.of()).get(ev.get("name").getAsString());
         if (needs != null) {
-            page = pages.get((int) needs[0]).getAsJsonObject();
-            out.addProperty("needs", (String) needs[1]);
-            out.addProperty("exit", true);
+            if ((int) needs[0] >= 0) page = pages.get((int) needs[0]).getAsJsonObject();
+            if (needs[1] != null) out.addProperty("needs", (String) needs[1]);
+            if ((boolean) needs[2]) out.addProperty("exit", true);
         }
+        // (Its hitbox: OMORI's "<Hitbox Left: n>" and so on, tiles round it that set it off too: left, right, up, down.)
+        JsonArray hitbox = new JsonArray();
+        boolean wider = false;
+        for (String side : new String[]{"Left", "Right", "Up", "Down"}) {
+            Matcher m = Pattern.compile("<Hitbox " + side + ": (\\d+)>").matcher(page.getAsJsonArray("list").toString());
+            int n = m.find() ? Integer.parseInt(m.group(1)) : 0;
+            hitbox.add(n);
+            wider |= n > 0;
+        }
+        if (wider) out.add("hitbox", hitbox);
         out.addProperty("trigger", page.get("trigger").getAsInt());
         out.addProperty("solid", page.get("priorityType").getAsInt() == 1 && !page.get("through").getAsBoolean());
         JsonObject sprite = sprite(page);
         if (sprite != null) out.add("sprite", sprite);
         // (Below characters: lying on the floor, a footprint.)
-        if (sprite != null && page.get("priorityType").getAsInt() == 0) out.addProperty("below", true);
+        if (sprite != null && page.get("priorityType").getAsInt() == 0
+                || sprite != null && LYING.getOrDefault(map, Set.of()).contains(ev.get("name").getAsString())) out.addProperty("below", true);
         boolean says = says(page, out);
         String list = page.getAsJsonArray("list").toString();
         boolean fades = list.contains("fadeOut(");
@@ -232,6 +249,35 @@ public class Bs {
         String letter = turned.find() ? (turned.group(1) != null ? turned.group(1) : turned.group(2)) : null;
         if (letter != null) {
             JsonObject after = after(pages, letter, new HashSet<>(Set.of(letter)));
+            JsonObject next = null;
+            for (JsonElement p : pages) {
+                JsonObject c = p.getAsJsonObject().getAsJsonObject("conditions");
+                if (c.get("selfSwitchValid").getAsBoolean() && c.get("selfSwitchCh").getAsString().equals(letter)) next = p.getAsJsonObject();
+            }
+            if (after != null && next != null && next.get("trigger").getAsInt() == 3 && !says && !out.has("ask")
+                    && !after.getAsJsonArray("lines").isEmpty()) {
+                // (Set off, saying nothing, then going on at once by itself (an autorun page): what that says is what
+                // it says, then it is gone; someone going along with OMORI from there on: RAFT's BASIL, out of the stump.)
+                out.add("lines", after.getAsJsonArray("lines"));
+                if (after.has("sound") && !out.has("sound")) out.add("sound", after.get("sound"));
+                Matcher follower = Pattern.compile("addExtraFollower\\('([^']*)', '([^']*)', (\\d+)").matcher(next.getAsJsonArray("list").toString());
+                if (follower.find()) {
+                    JsonObject image = new JsonObject();
+                    image.addProperty("characterName", follower.group(2));
+                    image.addProperty("characterIndex", Integer.parseInt(follower.group(3)));
+                    image.addProperty("direction", 2);
+                    image.addProperty("pattern", 1);
+                    JsonObject looks = new JsonObject();
+                    looks.add("image", image);
+                    looks.addProperty("stepAnime", false);
+                    JsonObject drawn = sprite(looks);
+                    if (drawn != null) out.add("follower", drawn);
+                    out.addProperty("follows", 600);
+                    out.addProperty("quiet", true);
+                }
+                after = new JsonObject();
+                after.add("lines", new JsonArray());
+            }
             if (after != null) {
                 out.add("after", after);
                 if (fades) out.addProperty("fade", true);

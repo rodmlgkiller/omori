@@ -44,7 +44,9 @@ public class Hs {
             {507, 58, 30, 58, 30}, {507, 62, 41, 62, 41}, {507, 53, 56, 53, 56},
             // ELEVATOR: the ladders between its decks (walked along).
             {460, 23, 15, 23, 24}, {460, 20, 29, 20, 35}, {460, 23, 41, 23, 46}, {460, 30, 52, 30, 77},
-            {460, 22, 33, 22, 33}, {460, 22, 44, 22, 44}, {460, 29, 64, 29, 64}};
+            {460, 22, 33, 22, 33}, {460, 22, 44, 22, 44}, {460, 29, 64, 29, 64},
+            // RAFT: the leaves along its path's edges and the shore (not the stump in the middle, nor the rocks off it).
+            {463, 3, 25, 9, 88}, {463, 11, 25, 17, 88}, {463, 18, 25, 20, 32}};
     static final int[][] SKY_AREAS = {
             // SUBCONSCIOUS SPILL: its clouds.
             {445, 52, 3, 64, 9}, {445, 58, 14, 70, 19}, {445, 53, 18, 69, 23}, {445, 68, 23, 79, 29}, {445, 17, 37, 26, 41},
@@ -211,7 +213,9 @@ public class Hs {
     /** BLACK SPACE's layers whose drawings stand up each on its own: map, layer, style (0 turning, 1 upright). */
     static final Object[][] LAYER_STAND = {
             // CAT DISSECTION: the BUTLER, by the shelves. WATERMELON: its clouds (that layer has nothing else), up in the sky.
-            {451, "Tile Layer 4", 0}, {458, "ABOVE ALL - V", 15}};
+            {451, "Tile Layer 4", 0}, {458, "ABOVE ALL - V", 15},
+            // RAFT: the reeds along its path, each clump.
+            {463, "Tile Layer 13", 0}};
 
     /** When set, the only tiles {@link #draw} draws. */
     static Set<Long> ONLY_GIDS;
@@ -227,10 +231,17 @@ public class Hs {
     static final int T = 32, OBJ_MAX_CELLS = 6, OBJ_MAX_SIDE = 3, MIN_SPRITE_PIXELS = 40;
 
     record Layer(JsonObject json, int z, int order) {}
-    /** BLACK SPACE's layers whose tiles that aren't whole stand up a column at a time (map, layer). */
+    /**
+     * BLACK SPACE's layers whose tiles that aren't whole stand up a column at a time (map, layer), or each on its own
+     * (map, layer, true: turning, walked through, as grass does).
+     */
     static final Object[][] COLUMN_STAND = {
             // ELEVATOR: BASIL's tower, the scaffolding under its decks.
-            {460, "Copy of GROUND - II"}};
+            {460, "Copy of GROUND - II"},
+            // RAFT: the reeds and leaves along its path and its shore.
+            {463, "GROUND - II", true}};
+    /** Tiles those leave where they are (map, tiles x0, y0, x1, y1): RAFT's stump, standing up whole. */
+    static final int[][] COLUMN_KEEP = {{463, 9, 49, 11, 50}};
 
     record Sprite(BufferedImage img, int left, int top, int planeZ, int baseY) {}
 
@@ -856,14 +867,15 @@ public class Hs {
                     for (int tx = 0; tx < w; tx++) {
                         for (int ty = 0; ty < h; ty++) {
                             long gid = d.get(ty * w + tx).getAsLong() & 0x1FFFFFFFL;
-                            if (gid == 0 || fullTile(tss, gid)) continue;
+                            if (gid == 0 || fullTile(tss, gid) || inArea(COLUMN_KEEP, id, tx, ty)) continue;
                             int r0 = ty;
-                            while (ty + 1 < h) {
+                            boolean single = cs.length > 2;
+                            while (!single && ty + 1 < h) {
                                 long next = d.get((ty + 1) * w + tx).getAsLong() & 0x1FFFFFFFL;
                                 if (next == 0 || fullTile(tss, next)) break;
                                 ty++;
                             }
-                            if (ty - r0 + 1 < 2) continue;
+                            if (!single && ty - r0 + 1 < 2) continue;
                             BufferedImage pic = img(T, (ty - r0 + 1) * T);
                             boolean any = false;
                             for (int py = r0 * T; py < (ty + 1) * T; py++) for (int px = tx * T; px < (tx + 1) * T; px++) {
@@ -874,7 +886,7 @@ public class Hs {
                                 any = true;
                             }
                             if (!any) continue;
-                            STYLE.put(pic, 1);
+                            STYLE.put(pic, single ? 14 : 1);
                             sprites.add(new Sprite(pic, tx * T, r0 * T, (ty + 1) * T - 1, (ty + 1) * T));
                         }
                     }

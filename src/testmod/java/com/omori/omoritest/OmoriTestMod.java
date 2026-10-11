@@ -4439,6 +4439,70 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_14");
+        // RAFT (map 463): a dark path between reeds to the water; near the stump BASIL pops out ("OMORI... Psst...") and
+        // comes along; further on "H-Hey, OMORI... You're acting kind of cold."; the raft: "Do you want to take the raft?",
+        // yes: away on it, back to the room.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 14");
+        serverCheck(40, "in RAFT (map 463), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 463);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{10, 85, 180, 5, 3}, {10, 55, 180, 10, 3}, {10, 33, 180, 5, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs14_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "near the stump", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(53) + 1, 180, 10);
+            return true;
+        });
+        step(8, () -> check("...BASIL: \"OMORI... Psst... OMORI! I'm right here!\"", sceneLineIs("blackspace.omori.black_space_rev.message_320")));
+        step(1, () -> screenshot("omoritest_bs14_basil.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...comes along", com.omori.omorimod.client.BlackSpaceClient.following()));
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(51) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(13));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "up the path with him", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(33) + 1, 180, 10);
+            return true;
+        });
+        step(8, () -> check("...\"H-Hey, OMORI... You're acting kind of cold.\"", sceneLineIs("blackspace.omori.black_space_rev.message_325")));
+        step(1, () -> {
+            mc.player.setYRot(0);
+            mc.player.setXRot(10);
+        });
+        step(5, () -> screenshot("omoritest_bs14_along.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the raft", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(31) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(10), at.y() + 1, at.blockZ(29));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(10, () -> check("...\"Do you want to take the raft?\"", sceneLineIs("blackspace.omori.black_space_rev.message_326")
+                && scene().choices().size() == 2));
+        step(1, () -> screenshot("omoritest_bs14_raft.png"));
+        step(1, () -> scene().choose(0));
+        serverCheck(60, "...away on it, back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

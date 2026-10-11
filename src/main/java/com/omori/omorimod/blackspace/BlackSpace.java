@@ -486,7 +486,7 @@ public final class BlackSpace {
         BlackSpaceSequence.Event touched = null;
         for (BlackSpaceSequence.Event event : sequence.events()) {
             if ((event.trigger() == 1 || event.trigger() == 2) && event.talks()
-                    && (event.x() == tx && event.y() == ty || event.solid() && near(x, y, new int[]{event.x(), event.y()}, TOUCH_REACH))
+                    && (event.covers(tx, ty) || event.solid() && near(x, y, new int[]{event.x(), event.y()}, TOUCH_REACH))
                     && stillThere(player, sequence, event)) {
                 touched = event;
             }
@@ -592,7 +592,12 @@ public final class BlackSpace {
             lines = java.util.Collections.singletonList(lines.get(Math.min(said, lines.size() - 1)));
             counted.put(event.counter(), said + 1);
         }
-        say(player, lines, after ? now.ask() : event.ask());
+        if (event.exit() && !after && event.ask() != null) {
+            // (Asked whether to go: the answer comes back to it, see answered.)
+            say(player, lines, event.ask(), event.key(sequence.map()));
+        } else {
+            say(player, lines, after ? now.ask() : event.ask());
+        }
         if (onward) {
             switched.add(event.key(sequence.map(), stage + 1));
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
@@ -633,7 +638,7 @@ public final class BlackSpace {
                 say(player, List.<String[]>of(KEY_LINE));
             });
         }
-        if (event.exit() && progress(player).hasKey()) {
+        if (event.exit() && event.ask() == null && progress(player).hasKey()) {
             // The way back from there, once read (the ELEVATOR: "Maybe it can take us back home!").
             later(player, EXIT_AFTER, () -> {
                 if (player.isAlive() && inSequences(player.level())) {
@@ -742,6 +747,17 @@ public final class BlackSpace {
         BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
         BlackSpaceSequence.Event event = sequence == null ? null
                 : sequence.events().stream().filter(e -> e.key(map).equals(eventKey)).findFirst().orElse(null);
+        if (event != null && event.exit() && event.ask() != null) {
+            // Yes, to go (RAFT's raft): away, back to the room, once the key is held.
+            if (choice == 0 && progress(player).hasKey()) {
+                later(player, 30, () -> {
+                    if (player.isAlive() && inSequences(player.level())) {
+                        backToRoom(player, false);
+                    }
+                });
+            }
+            return;
+        }
         if (event == null || event.stares().isEmpty() || progress(player).mewoCut() || choice != 0) {
             return;
         }
@@ -931,11 +947,16 @@ public final class BlackSpace {
         say(player, lines, null);
     }
 
-    /** Lines said to the player, one after the other (its message box waits for it), then maybe a question. */
     private static void say(ServerPlayer player, List<String[]> lines, @Nullable BlackSpaceSequence.Ask ask) {
+        say(player, lines, ask, null);
+    }
+
+    /** Lines said to the player, one after the other (its message box waits for it), then maybe a question (its answer sent back for that event, if any). */
+    private static void say(ServerPlayer player, List<String[]> lines, @Nullable BlackSpaceSequence.Ask ask, @Nullable String answerTo) {
         if (!lines.isEmpty() || ask != null) {
-            Optional<DialoguePayload.Ask> asked = Optional.ofNullable(ask).map(a -> new DialoguePayload.Ask(line(a.question()), a.choices(),
-                    a.ends(), a.replies().stream().map(BlackSpace::line).toList()));
+            Optional<DialoguePayload.Ask> asked = Optional.ofNullable(ask).map(a -> answerTo == null
+                    ? new DialoguePayload.Ask(line(a.question()), a.choices(), a.ends(), a.replies().stream().map(BlackSpace::line).toList())
+                    : new DialoguePayload.Ask(line(a.question()), a.choices(), a.ends(), a.replies().stream().map(BlackSpace::line).toList(), answerTo));
             PacketDistributor.sendToPlayer(player, new DialoguePayload(lines.stream().map(BlackSpace::line).toList(), asked));
         }
     }

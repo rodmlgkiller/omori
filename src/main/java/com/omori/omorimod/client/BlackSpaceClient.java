@@ -488,7 +488,7 @@ public final class BlackSpaceClient {
                 event = e;
             }
         }
-        if (event == null || event.sprite() == null) {
+        if (event == null || event.sprite() == null && event.follower() == null) {
             return;
         }
         if (followSince == PENDING) {
@@ -536,7 +536,7 @@ public final class BlackSpaceClient {
             followMoved = Util.getMillis();
         }
         lastFollowAt = at;
-        BlackSpaceSequence.Sprite sprite = event.sprite();
+        BlackSpaceSequence.Sprite sprite = event.follower() != null ? event.follower() : event.sprite();
         int frame = Util.getMillis() - followMoved < 250 && sprite.frames().length > 1
                 ? new int[]{0, 1, 2, 1}[(int) (now / STEP_MS % 4)] % sprite.frames().length
                 : Mth.clamp(sprite.pattern(), 0, sprite.frames().length - 1);

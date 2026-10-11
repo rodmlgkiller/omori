@@ -46,16 +46,18 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * again (an extra follower: SOMETHING; 0: never); how often (frames) it says them while OMORI is there (a parallel
      * page; 0: never), the line said the one for how many of those columns OMORI has passed. CAT DISSECTION's: what the
      * BUTLER says later (his later pages, in order), how MEWO stares each time OMORI is asked, and the question. Who has to
-     * be along with OMORI for it to do anything, and whether it takes OMORI back then (the ELEVATOR, with BASIL); whether
-     * what goes along says nothing more (BASIL). What it is once the
-     * BLACK KEY there is picked up (another drawing or none, its lines, its sound; fading away once used: FISH OUT OF
-     * WATER's MARI), or null.
+     * be along with OMORI for it to do anything, and whether it takes OMORI back then (the ELEVATOR, with BASIL; once
+     * answered yes, if it asks: RAFT's raft); whether what goes along says nothing more (BASIL). What it is once the BLACK
+     * KEY there is picked up (another drawing or none, its lines, its sound; fading away once used: FISH OUT OF WATER's
+     * MARI), or null. How many tiles round it (left, right, up, down) set it off too (OMORI's Hitbox: RAFT's BASIL in the
+     * stump), and what goes along with OMORI looks like, if not like it (him, out of the stump).
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
                         @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
                         List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
-                        @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey) {
+                        @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey, int[] hitbox,
+                        @Nullable Sprite follower) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -64,6 +66,11 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
         /** Whether, once used, it is gone from where it was (nothing after it, or it follows OMORI). */
         public boolean goesOnceUsed() {
             return after != null && after.sprite() == null || follows > 0;
+        }
+
+        /** Whether OMORI on that tile sets it off (its own, or within its hitbox). */
+        public boolean covers(int tx, int ty) {
+            return tx >= x - hitbox[0] && tx <= x + hitbox[1] && ty >= y - hitbox[2] && ty <= y + hitbox[3];
         }
 
         /** Its key in what is remembered of it ("map:x,y"). */
@@ -189,7 +196,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("question") ? pair(o.getAsJsonArray("question")) : null,
                 o.has("needs") ? o.get("needs").getAsString() : null, o.has("exit") && o.get("exit").getAsBoolean(),
                 o.has("quiet") && o.get("quiet").getAsBoolean(),
-                o.has("withKey") ? after(o.getAsJsonObject("withKey")) : null);
+                o.has("withKey") ? after(o.getAsJsonObject("withKey")) : null,
+                o.has("hitbox") ? ints(o.getAsJsonArray("hitbox")) : new int[4], o.has("follower") ? sprite(o, "follower") : null);
     }
 
     private static After after(JsonObject a) {
@@ -230,10 +238,11 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
 
     @Nullable
     private static Sprite sprite(JsonObject o) {
-        if (!o.has("sprite")) {
-            return null;
-        }
-        JsonObject s = o.getAsJsonObject("sprite");
+        return o.has("sprite") ? sprite(o, "sprite") : null;
+    }
+
+    private static Sprite sprite(JsonObject o, String key) {
+        JsonObject s = o.getAsJsonObject(key);
         JsonArray f = s.getAsJsonArray("frames");
         int[][] frames = new int[f.size()][];
         for (int i = 0; i < frames.length; i++) {
