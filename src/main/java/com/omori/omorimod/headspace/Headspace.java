@@ -230,8 +230,10 @@ public final class Headspace {
                     continue;
                 }
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
-                // Trees and things at the forest's edge stop players at their trunks, not a whole tile.
-                boolean solid = edge || blockedWay(map, tx, ty) || map.solid(tx, ty) && !trunksOnly(map, tx, ty);
+                // Trees and things at the forest's edge stop players at their trunks, not a whole tile; but not where
+                // the ground beside it is higher (a deck's or a terrace's edge): a drop, walled.
+                boolean solid = edge || blockedWay(map, tx, ty) || map.solid(tx, ty)
+                        && (!trunksOnly(map, tx, ty) || own && highestBeside(id, map, tx, ty) > 2 * map.level(tx, ty));
                 // Raised ground: floor up to its height (stairs: half steps up to it, going north).
                 int ground = own ? 2 * map.level(tx, ty) : 0;
                 boolean stairs = own && map.kind(tx, ty) == 'r' && ground > 0;
@@ -256,9 +258,17 @@ public final class Headspace {
                                 }
                                 blocks.put(new BlockPos(x, dz == 0 ? ground : ground - 1, z), HeadspaceBlocks.STEP.get().defaultBlockState());
                             }
+                            if (dz == 0 && map.ladderUp(tx, ty)) {
+                                // A deck's ladder on its north side, climbed straight up to the deck over it.
+                                for (int y = ground + 1; y <= 2 * map.level(tx, ty - 1); y++) {
+                                    blocks.put(new BlockPos(x, y, z), HeadspaceBlocks.LADDER.get().defaultBlockState());
+                                }
+                            }
                         }
                         if (solid) {
-                            for (int y = ground + 1; y <= ground + (edge ? WALL_HEIGHT + 2 * maxLevel(map) : WALL_HEIGHT); y++) {
+                            // (Up over the highest ground walked beside it: nobody walks off a deck or a terrace.)
+                            int beside = edge ? 2 * maxLevel(map) : Math.max(0, highestBeside(id, map, tx, ty) - ground);
+                            for (int y = ground + 1; y <= ground + beside + WALL_HEIGHT; y++) {
                                 blocks.put(new BlockPos(x, y, z), wall);
                             }
                         }
@@ -369,8 +379,8 @@ public final class Headspace {
                     int sides = mask & ((dz == 0 ? 1 : 4) | (dx == 0 ? 8 : 2));
                     if (sides != 0) {
                         BlockPos edgeAt = new BlockPos(at.blockX(tx) + dx, 1 + 2 * map.level(tx, ty), at.blockZ(ty) + dz);
-                        // (Not over a stage's planks: they are its edge.)
-                        if (!(blocks.get(edgeAt) instanceof BlockState s && s.is(HeadspaceBlocks.STAGE.get()))) {
+                        // (Not over a stage's planks: they are its edge; nor a ladder's foot.)
+                        if (!(blocks.get(edgeAt) instanceof BlockState s && (s.is(HeadspaceBlocks.STAGE.get()) || s.is(HeadspaceBlocks.LADDER.get())))) {
                             blocks.put(edgeAt, HeadspaceBlocks.EDGE.get().withSides(sides));
                         }
                     }
@@ -453,6 +463,21 @@ public final class Headspace {
                 }
             }
         }
+    }
+
+    /** The highest ground walked on round that tile (its eight neighbours of this map's, not solid), in blocks; or 0. */
+    private static int highestBeside(int id, HsMap map, int tx, int ty) {
+        int high = 0;
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int nx = tx + dx, ny = ty + dy;
+                if ((dx != 0 || dy != 0) && nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && HsWorld.owns(id, nx, ny)
+                        && !map.solid(nx, ny)) {
+                    high = Math.max(high, 2 * map.level(nx, ny));
+                }
+            }
+        }
+        return high;
     }
 
     /** The map's highest ground, in tiles. */

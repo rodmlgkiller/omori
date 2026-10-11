@@ -511,6 +511,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 } else if (kind == 't' && level > 0) {
                     // Over the stairs (drawn with them): grass.
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
+                } else if (kind == 'l') {
+                    // A deck's ladder: where it is drawn, plain planks (walked to it); the ladder itself standing up.
+                    ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
+                    if (map.ladderUp(tx, ty) && map.ladderX >= 0) {
+                        addDeckLadder(ground, (map.ladderX + 0.5F) / tw, (map.ladderY + 0.5F) / th, x, z, top, 1 + 2 * map.level(tx, ty - 1));
+                    }
                 } else if (kind == 'f' && level > 0) {
                     // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
@@ -944,6 +950,20 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      * The ladder up to OTHERWORLD (map 117; general_use's ladder, 15 px wide: rails of 4 px either side, a rung every
      * 7 px): its two rails standing up the whole height, rungs across them, in its pink, outlined.
      */
+    /**
+     * A deck's ladder (ELEVATOR's, BASIL's tower): straight up against the north side of its tile (x, z its north-west
+     * corner), from its floor (y0) to the deck over it (y1); two rails and rungs between, OMORI's white (u, v of the
+     * ground picture), as Minecraft's are spaced (where HsLadderBlock climbs it).
+     */
+    private static void addDeckLadder(Quads q, float u, float v, float x, float z, float y0, float y1) {
+        float left = x + 0.4F, right = x + 1.6F, rail = 0.12F, d = 0.14F;
+        boxUv(q, u, v, left, y0, z, left + rail, y1 + 0.6F, z + d);
+        boxUv(q, u, v, right - rail, y0, z, right, y1 + 0.6F, z + d);
+        for (float y = y0 + 0.25F; y < y1 + 0.3F; y += 0.5F) {
+            boxUv(q, u, v, left + rail, y, z + 0.02F, right - rail, y + 0.08F, z + d - 0.02F);
+        }
+    }
+
     private static void addLadder(Quads q, HsMap map, HsMap.Thing t) {
         float w = t.w() / PX, left = -w / 2, high = t.h() / PX, rail = 4 / PX, d = 0.1F;
         int u = 1, v = t.h() / 2;

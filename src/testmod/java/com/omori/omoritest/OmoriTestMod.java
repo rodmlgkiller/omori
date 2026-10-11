@@ -4387,7 +4387,62 @@ public final class OmoriTestMod {
             });
             step(20, () -> screenshot("omoritest_bs12_" + view[0] + "_" + view[1] + ".png"));
         }
+        // Its ladders straight up, not stairs: each one's floor where it is drawn, standing on its top row's north side
+        // up to the deck over it; the decks whole (none of them made part of a ladder).
+        step(1, () -> {
+            var m = com.omori.omorimod.headspace.Headspace.map(460);
+            int stairs = 0;
+            for (int ty = 0; ty < m.height; ty++) for (int tx = 0; tx < m.width; tx++) if (m.kind(tx, ty) == 'r' || m.kind(tx, ty) == 't') stairs++;
+            check("CONSTRUCTION IN THE LAKE: no stairs (" + stairs + " tiles)", stairs == 0);
+            check("...its ladders: the ground up to the first deck, and on up deck by deck", m.ladderUp(30, 52) && m.level(30, 52) == 0
+                    && m.level(30, 51) == 18 && m.ladderUp(23, 41) && m.ladderUp(20, 29) && m.ladderUp(23, 15) && m.ladderX >= 0);
+            check("...straight: each ladder's rows its floor, level (" + m.level(30, 76) + ", " + m.level(30, 60) + ", " + m.level(23, 22) + ")",
+                    m.level(30, 76) == 0 && m.level(30, 60) == 0 && m.level(23, 22) == m.level(23, 25) && m.level(20, 33) == m.level(20, 37));
+            check("...the decks over them whole", m.level(23, 14) == m.level(22, 14) && m.level(23, 12) == m.level(22, 12)
+                    && m.level(23, 40) == m.level(22, 40) && m.level(23, 38) == m.level(22, 38) && m.level(20, 28) == m.level(19, 28));
+        });
+        serverCheck(1, "...climbed (ladder blocks the whole way up)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            for (int y = at.y() + 1; y <= at.y() + 36; y++) {
+                if (!player.level().getBlockState(new BlockPos(at.blockX(30), y, at.blockZ(52))).is(com.omori.omorimod.headspace.HeadspaceBlocks.LADDER.get())) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        for (int[] view : new int[][]{{25, 60, 225, -20, 4}, {26, 47, 220, 5, 42}, {17, 33, 140, 10, 60}, {19, 20, 225, 15, 72}}) {
+            serverCheck(1, "the ladder seen from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(460, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs12_ladder_" + view[0] + "_" + view[1] + ".png"));
+        }
         commands(1, "gamemode survival");
+        // Up the first one, walking into it: from the ground at its foot to the first deck.
+        serverCheck(1, "at the first ladder's foot", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(30) + 1, floorY(460, 30, 54), at.blockZ(54) + 1, 180, -10);
+            return true;
+        });
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(100, () -> screenshot("omoritest_bs12_climbing.png"));
+        // (Up: a step onto the deck, then still; at most 30 s, as long as such a ladder takes.)
+        for (int i = 0; i < 60; i++) {
+            step(10, () -> {
+                if (mc.player.onGround() && mc.player.getY() > floorY(460, 30, 51) - 0.5) {
+                    mc.options.keyUp.setDown(false);
+                }
+            });
+        }
+        step(1, () -> mc.options.keyUp.setDown(false));
+        serverCheck(10, "...up on the first deck", player -> player.onGround() && Math.abs(player.getY() - floorY(460, 30, 51)) < 0.6
+                && com.omori.omorimod.headspace.Headspace.tileY(460, player.getZ()) < 52);
+        step(1, () -> screenshot("omoritest_bs12_climbed.png"));
+        // On across it, as far as it goes: its far edge stops OMORI (not off it into the lake).
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(100, () -> mc.options.keyUp.setDown(false));
+        serverCheck(20, "...not walked off the deck's far edge", player -> Math.abs(player.getY() - floorY(460, 30, 51)) < 0.6);
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
         serverCheck(1, "onto the ELEVATOR alone", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(460);
@@ -4562,6 +4617,7 @@ public final class OmoriTestMod {
         // back in BLACK SPACE's room.
         serverCheck(60, "...on the raft, down RAFT STUMP's river", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 304);
         step(20, () -> check("...the ride plays", com.omori.omorimod.client.BlackSpaceScene.running()));
+        step(1, () -> filmChecks("the ride"));
         List<String> rideSaid = new ArrayList<>();
         int[] rideShots = {0};
         for (int i = 0; i < 130; i++) {
@@ -4581,6 +4637,7 @@ public final class OmoriTestMod {
         }
         step(1, () -> check("...BASIL said " + rideSaid, rideSaid.equals(List.of("90", "91", "92"))));
         serverCheck(1, "...back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        freedAfterFilm("the ride");
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
@@ -4836,6 +4893,7 @@ public final class OmoriTestMod {
             return true;
         });
         step(10, () -> check("...the scene plays", com.omori.omorimod.client.BlackSpaceScene.running()));
+        step(1, () -> filmChecks("PLAYGROUND's end"));
         serverCheck(1, "...BASIL in it, not along", player -> !com.omori.omorimod.blackspace.BlackSpace.accompanied(player));
         List<String> sceneSaid = new ArrayList<>();
         int[] sceneShots = {0};
@@ -4855,6 +4913,7 @@ public final class OmoriTestMod {
                 && sceneSaid.indexOf("365") > sceneSaid.indexOf("364")));
         step(1, () -> check("...over: BASIL dead there", com.omori.omorimod.client.BlackSpaceScene.over(464)
                 && com.omori.omorimod.client.BlackSpaceScene.shown().contains("Dead Basil") && !com.omori.omorimod.client.BlackSpaceScene.shown().contains("follower")));
+        freedAfterFilm("PLAYGROUND's end");
         commands(1, "gamemode spectator");
         for (int[] view : new int[][]{{10, 26, 180, 15, 3}, {14, 21, 90, 15, 3}, {6, 25, 225, 20, 4}, {10, 24, 180, 60, 10}}) {
             serverCheck(1, "looking at them from " + view[0] + ", " + view[1], player -> {
@@ -5052,25 +5111,76 @@ public final class OmoriTestMod {
             return com.omori.omorimod.battle.OmoriDefeat.active(player);
         });
         net.minecraft.world.entity.Entity[] knifeCamera = {null};
-        step(1, () -> knifeCamera[0] = mc.getCameraEntity());
-        // (Ticks into the STAB at each moment: drawn about 50, gripped 93, driven in 98.)
-        int[] knifeWaits = {49, 39, 1};
-        String[] momentNames = {"drawn", "grip", "in"};
-        String[] cameras = {"front", "side", "diagonal", "top"};
-        for (int m = 0; m < knifeWaits.length; m++) {
-            String name = momentNames[m];
-            step(knifeWaits[m], () -> { });
+        step(1, () -> {
+            knifeCamera[0] = mc.getCameraEntity();
+            // Where the knife really is, read back from what was drawn (StabKnife), and its laser out of its tip.
+            com.omori.omorimod.client.StabKnife.measuring = true;
+            com.omori.omorimod.client.StabKnife.laser = true;
+        });
+        step(5, () -> check("a film: no crosshair, no hotbar, nothing over it", com.omori.omorimod.client.Cinematic.playing()));
+        // Each moment held still (its time), seen from all round, measured each time: drawn (in its right hand, the blade
+        // down); gripped (between both hands, aimed at its chest, its tip just short of it); driven in; on its knees.
+        // (The film: what its player sees, its own camera.)
+        String[] cameras = {"film", "front", "side", "diagonal", "top"};
+        // {time, grip variant (-1: as it is)}; a variant: {raise, in, knife's size} (DefeatClient.gripForTests).
+        float[][] gripVariants = {};
+        Object[][] moments = {{"drawn", 60F, -1}, {"grip", 94F, -1}, {"in", 100F, -1}, {"knees", 118F, -1}};
+        for (Object[] moment : moments) {
+            String name = (String) moment[0];
+            float time = (Float) moment[1];
+            int variant = (Integer) moment[2];
+            step(1, () -> {
+                com.omori.omorimod.client.DefeatClient.timeForTests = time;
+                com.omori.omorimod.client.DefeatClient.gripForTests = variant < 0 ? null : gripVariants[variant];
+            });
             for (String camera : cameras) {
                 step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(switch (camera) {
+                    case "film" -> knifeCamera[0];
                     case "front" -> frontCamera();
                     case "side" -> sideCamera();
                     case "diagonal" -> diagonalCamera();
                     default -> topCamera();
                 }));
-                step(1, () -> screenshot("omoritest_knife_" + name + "_" + camera + ".png"));
+                step(2, () -> {
+                    screenshot("omoritest_knife_" + name + "_" + camera + ".png");
+                    var measured = com.omori.omorimod.client.StabKnife.last;
+                    LOGGER.info("[OMORITEST] knife {} {}: {}", name, camera, measured);
+                    check("knife " + name + " (" + camera + ") measured", measured != null && Math.abs(measured.t() - time) < 0.01F);
+                    if (measured == null) {
+                        return;
+                    }
+                    // Objective: the knife drawn where it was meant to be (its tip within a fifth of a pixel), the middle
+                    // of its handle in its hand / between its hands, its blade aimed at its chest.
+                    check("knife " + name + " (" + camera + "): drawn as meant (tip " + measured.predicted() + " px off)", measured.predicted() < 0.2F);
+                    check("knife " + name + " (" + camera + "): handle's middle " + measured.handleOff() + " px from "
+                            + (name.equals("drawn") ? "its fist's" : "between its fists"), measured.handleOff() < 0.2F);
+                    switch (name) {
+                        case "drawn" -> check("knife drawn (" + camera + "): in its one hand, hanging " + measured.downAngle() + " deg off straight down",
+                                measured.gripped() == 0 && Math.abs(measured.downAngle() - 6.84F) < 0.5F);
+                        case "in", "knees" -> {
+                            check("knife " + name + " (" + camera + "): aimed at its chest (" + measured.aimError() + " deg off)", measured.aimError() < 0.3F);
+                            check("knife " + name + " (" + camera + "): in its chest " + measured.tipDepth() + " px", measured.tipDepth() > 1F && measured.tipDepth() < 3F);
+                            check("knife " + name + " (" + camera + "): its fists together (" + measured.handsGap() + " px)", measured.handsGap() < 1.6F);
+                        }
+                        default -> {
+                            check("knife " + name + " (" + camera + "): gripped with both hands", measured.gripped() == 1);
+                            check("knife " + name + " (" + camera + "): aimed at its chest (" + measured.aimError() + " deg off)", measured.aimError() < 0.3F);
+                            check("knife " + name + " (" + camera + "): its tip just short of its chest (" + measured.tipDepth() + " px)",
+                                    measured.tipDepth() < -0.5F && measured.tipDepth() > -1.5F);
+                            check("knife " + name + " (" + camera + "): its fists touching (" + measured.handsGap() + " px apart)",
+                                    measured.handsGap() > 2.9F && measured.handsGap() < 4.3F);
+                        }
+                    }
+                });
             }
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(knifeCamera[0]));
         }
+        step(1, () -> {
+            com.omori.omorimod.client.DefeatClient.timeForTests = null;
+            com.omori.omorimod.client.DefeatClient.gripForTests = null;
+            com.omori.omorimod.client.StabKnife.measuring = false;
+            com.omori.omorimod.client.StabKnife.laser = false;
+        });
         serverCheck(1, "(over)", player -> {
             com.omori.omorimod.battle.OmoriDefeat.endForTests(player);
             return true;
@@ -5837,6 +5947,40 @@ public final class OmoriTestMod {
     /** The y a map's tile is walked at (its ground, raised as high as its level). */
     private static int floorY(int map, int tx, int ty) {
         return com.omori.omorimod.headspace.HsWorld.placement(map).y() + 1 + 2 * com.omori.omorimod.headspace.Headspace.map(map).level(tx, ty);
+    }
+
+    /** A scene played as a film: its own camera, nothing over it (no crosshair, no hotbar), nothing of the player's to do. */
+    private void filmChecks(String what) {
+        Minecraft mc = Minecraft.getInstance();
+        check(what + " as a film: its own camera, the player left where he is", com.omori.omorimod.client.BlackSpaceScene.filmed());
+        check(what + " ...nothing over it (no HUD, no crosshair)", com.omori.omorimod.client.Cinematic.playing());
+        check(what + " ...nothing of the player's to do (" + (mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName()) + ")",
+                mc.screen instanceof com.omori.omorimod.client.CinematicScreen || mc.screen instanceof WhiteSpaceSceneScreen);
+    }
+
+    /** Once a film is over: back in OMORI's own eyes, his to move again (not held where it left him). */
+    private void freedAfterFilm(String what) {
+        Minecraft mc = Minecraft.getInstance();
+        double[] from = new double[3];
+        step(5, () -> {
+            check(what + " over: no film any more", !com.omori.omorimod.client.BlackSpaceScene.cinematic() && !com.omori.omorimod.client.Cinematic.playing());
+            check(what + " ...back in OMORI's eyes", mc.getCameraEntity() == mc.player);
+            check(what + " ...nothing over the screen (" + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName()) + ")", mc.screen == null);
+            from[0] = mc.player.getX();
+            from[1] = mc.player.getY();
+            from[2] = mc.player.getZ();
+            // (Back the way it came: whatever was ahead of it in the scene, nothing behind.)
+            mc.options.keyDown.setDown(true);
+        });
+        step(20, () -> {
+            mc.options.keyDown.setDown(false);
+            double moved = Math.sqrt(mc.player.distanceToSqr(from[0], from[1], from[2]));
+            check(what + " ...his to move: walked " + String.format(java.util.Locale.ROOT, "%.2f", moved) + " blocks", moved > 1);
+        });
+        step(20, () -> {
+            double back = Math.sqrt(mc.player.distanceToSqr(from[0], from[1], from[2]));
+            check(what + " ...and stays where he walked (not pulled back): " + String.format(java.util.Locale.ROOT, "%.2f", back), back > 1);
+        });
     }
 
     /** The camera on what goes along with OMORI in BLACK SPACE (BASIL), at his middle. */

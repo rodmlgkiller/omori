@@ -136,8 +136,10 @@ public final class HsMap {
     public final boolean sheer;
     /** Whether its raised ground is decks, slabs open under them (BASIL's tower, on its scaffolding). */
     public final boolean hollow;
+    /** Its ladders' colour: a pixel of its ground picture (its ladders' white), or -1. */
+    public final int ladderX, ladderY;
     private final char[] cells;
-    /** Heights in tiles, and 'f' cliff faces / 'r' stairs (else '.'). */
+    /** Heights in tiles, and 'f' cliff faces / 'r' stairs / 'l' ladders (else '.'). */
     private final byte[] levels;
     private final char[] kinds;
     /** x, y and the sides (1 up, 2 right, 4 down, 8 left) that can't be crossed. */
@@ -163,6 +165,8 @@ public final class HsMap {
         wallY = json.has("wall") ? json.getAsJsonArray("wall").get(1).getAsInt() : -1;
         sheer = json.has("sheer") && json.get("sheer").getAsBoolean();
         hollow = json.has("hollow") && json.get("hollow").getAsBoolean();
+        ladderX = json.has("ladder") ? json.getAsJsonArray("ladder").get(0).getAsInt() : -1;
+        ladderY = json.has("ladder") ? json.getAsJsonArray("ladder").get(1).getAsInt() : -1;
         levels = new byte[width * height];
         kinds = new char[width * height];
         java.util.Arrays.fill(kinds, '.');
@@ -215,7 +219,10 @@ public final class HsMap {
         return x < 0 || y < 0 || x >= width || y >= height ? 0 : levels[y * width + x];
     }
 
-    /** 'f' a cliff's face (it stands on the tile's south side), 'r' stairs going up north, else '.'. */
+    /**
+     * 'f' a cliff's face (it stands on the tile's south side), 'r' stairs going up north, 'l' a deck's ladder (its floor;
+     * where the tile north of it is higher, the ladder standing on its north side straight up to it), else '.'.
+     */
     public char kind(int x, int y) {
         return x < 0 || y < 0 || x >= width || y >= height ? '.' : kinds[y * width + x];
     }
@@ -223,6 +230,11 @@ public final class HsMap {
     /** A cave's roof over walkable ground ('c': the mound's top going on over its way in), in tiles; else 0. */
     public int roof(int x, int y) {
         return kind(x, y) == 'c' ? 2 : 0;
+    }
+
+    /** Whether a deck's ladder stands on that tile's north side, up to the higher ground north of it. */
+    public boolean ladderUp(int x, int y) {
+        return kind(x, y) == 'l' && level(x, y - 1) > level(x, y);
     }
 
     public boolean solid(int x, int y) {

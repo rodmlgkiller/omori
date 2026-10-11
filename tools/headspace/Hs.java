@@ -1237,6 +1237,20 @@ public class Hs {
             out.add("wall", wall);
             // (Or decks: slabs, open under them.)
             if (DECKS.contains(id)) out.addProperty("hollow", true);
+            // Their ladders' colour (the brightest of their pictures' pixels: OMORI's white rungs), built of it.
+            int best = -1, bx = -1, by = -1;
+            for (int i = 0; i < w * h; i++) {
+                if (kinds[i] != 'l') continue;
+                for (int py = 0; py < T; py++) for (int px = 0; px < T; px++) {
+                    int c = flat.getRGB(i % w * T + px, i / w * T + py), luma = (c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255);
+                    if ((c >>> 24) >= 128 && luma > best) { best = luma; bx = i % w * T + px; by = i / w * T + py; }
+                }
+            }
+            if (bx >= 0) {
+                JsonArray ladder = new JsonArray();
+                ladder.add(bx); ladder.add(by);
+                out.add("ladder", ladder);
+            }
         }
         JsonArray levelRows = new JsonArray(), kindRows = new JsonArray();
         for (int r = 0; r < h; r++) {
@@ -1687,6 +1701,14 @@ public class Hs {
                 while (bottom + 1 < h && (kind[(bottom + 1) * w + x] == 'f' || kind[(bottom + 1) * w + x] == 'r')) bottom++;
                 int over = top > 0 && terrace[(top - 1) * w + x] >= 0 ? height[terrace[(top - 1) * w + x]] : -1;
                 int under = bottom + 1 < h && terrace[(bottom + 1) * w + x] >= 0 ? height[terrace[(bottom + 1) * w + x]] : 0;
+                if (kind[i] == 'r' && decks) {
+                    // A deck's ladder (ELEVATOR's): not stairs. Straight up, standing on its top row's north side, from
+                    // the floor it starts from to the deck over it ('l', the rows drawn of it that floor, walked to it;
+                    // the deck over it as it is, none of it made part of the ladder).
+                    levels[i] = under;
+                    kinds[i] = 'l';
+                    continue;
+                }
                 if (kind[i] == 'r') {
                     // (Up a tile each row, from the terrace under them: flat on at the top, if longer than its rise.)
                     int up = under + bottom - y + 1;
