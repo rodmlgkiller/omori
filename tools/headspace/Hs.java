@@ -221,6 +221,8 @@ public class Hs {
     static final Set<Integer> WHOLE_DRAWINGS = Set.of(454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455);
     /** The first of those, made before small upright things stood up too (they stay as they are). */
     static final Set<Integer> EARLY_WHOLE = Set.of(454, 451, 458);
+    /** BLACK SPACE's maps whose drawings cut by the map's side stand upright (NEIGHBORHOOD's houses half there). */
+    static final Set<Integer> EDGE_UPRIGHT = Set.of(505);
     /** BLACK SPACE's maps whose ponds lie on the floor (their water, its rim): only the trees in them and the lamp stand. */
     static final Set<Integer> WATER_FLOOR = Set.of(507);
 
@@ -1219,7 +1221,9 @@ public class Hs {
             int[] p = uv.get(stamps.size() + i);
             JsonArray t = new JsonArray();
             t.add(p[0]); t.add(p[1]); t.add(s.img.getWidth()); t.add(s.img.getHeight());
-            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img)); t.add(STYLE.getOrDefault(s.img, 0));
+            // (Cut by the map's side: upright, as the rest of it would be: NEIGHBORHOOD's houses there.)
+            boolean cut = EDGE_UPRIGHT.contains(id) && STYLE.getOrDefault(s.img, 0) != 15 && (s.left <= 0 || s.left + s.img.getWidth() >= w * T);
+            t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img)); t.add(cut ? 1 : STYLE.getOrDefault(s.img, 0));
             things2.add(t);
         }
         out.add("things", things2);
