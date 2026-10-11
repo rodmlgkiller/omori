@@ -4558,7 +4558,29 @@ public final class OmoriTestMod {
                 && scene().choices().size() == 2));
         step(1, () -> screenshot("omoritest_bs14_raft.png"));
         step(1, () -> scene().choose(0));
-        serverCheck(60, "...away on it, back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        // Away on it: down RAFT STUMP's river (map 304), watched from its south bank; BASIL's lines on the way; then
+        // back in BLACK SPACE's room.
+        serverCheck(60, "...on the raft, down RAFT STUMP's river", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 304);
+        step(20, () -> check("...the ride plays", com.omori.omorimod.client.BlackSpaceScene.running()));
+        List<String> rideSaid = new ArrayList<>();
+        int[] rideShots = {0};
+        for (int i = 0; i < 130; i++) {
+            int n = i;
+            step(10, () -> {
+                Component text = scene() == null ? null : scene().line();
+                if (text != null && text.getContents() instanceof TranslatableContents sayingNow) {
+                    rideSaid.add(sayingNow.getKey().replace("blackspace.omori.basils_deathtrap.message_", ""));
+                    com.omori.omorimod.client.BlackSpaceClient.hush();
+                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && n % 8 == 0 && rideShots[0] < 14) {
+                    // (Now and then looking along the river, the way the raft goes, and back.)
+                    mc.player.setYRot(rideShots[0] % 3 == 1 ? 135 : rideShots[0] % 3 == 2 ? 225 : 180);
+                    mc.player.setXRot(5);
+                    screenshot("omoritest_bs14_ride_" + String.format("%02d", rideShots[0]++) + ".png");
+                }
+            });
+        }
+        step(1, () -> check("...BASIL said " + rideSaid, rideSaid.equals(List.of("90", "91", "92"))));
+        serverCheck(1, "...back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 

@@ -43,7 +43,9 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** The spiders eat BASIL, left behind (once what he said is over), the music gone. */
         EATEN,
         /** A sequence's event (map, x, y) plays out its scene (PLAYGROUND's end; BlackSpaceScene). */
-        SCENE
+        SCENE,
+        /** A sequence's way out ridden first ({@code at}: its map), watched (RAFT's raft; BlackSpaceScene). */
+        RIDE
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =

@@ -703,7 +703,9 @@ public final class Headspace {
                 on = facing == t.face() && t.contains(Mth.floor(ax), Mth.floor(ay));
             }
             // Where maps meet, the way is walked; up a ladder, climbed.
-            if (on && !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) || t.map() == NEIGHBORS_ROOM)) {
+            // (Not in BLACK SPACE's sequences: their ways out are their own, RAFT's raft asking first.)
+            if (on && !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) || t.map() == NEIGHBORS_ROOM)
+                    && !com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())) {
                 way = t;
             }
         }

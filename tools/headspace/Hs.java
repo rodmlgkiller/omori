@@ -37,6 +37,8 @@ public class Hs {
     static final int[][] FLAT_AREAS = {
             // SUBCONSCIOUS SPILL: its rainbow puddles, the blue pond, the dog asleep; the glitch.
             {445, 39, 41, 67, 62}, {445, 44, 60, 79, 71}, {445, 44, 72, 72, 79},
+            // RAFT STUMP: its river and banks.
+            {304, 0, 23, 99, 34},
             // NEIGHBORHOOD: the hopscotch chalked on the road, the dark pile by BASIL.
             {505, 83, 31, 91, 36}, {505, 44, 85, 52, 89},
             // SAFE SPOT: its pale puddles.
@@ -65,6 +67,12 @@ public class Hs {
         for (int[] a : STYLE_AREAS) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return a[5];
         return otherwise;
     }
+
+    /**
+     * Areas (map, tiles x0, y0, x1, y1 inclusive) walked on whatever OMORI's collision says: RAFT STUMP's river and its
+     * banks, where its ride is watched from.
+     */
+    static final int[][] OPEN = {{304, 0, 24, 99, 34}};
 
     static boolean inArea(int[][] areas, int id, int tx, int ty) {
         for (int[] a : areas) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return true;
@@ -212,6 +220,8 @@ public class Hs {
             {506, 0, 0, 2560, 516, 1},
             // PLAYGROUND: the static over it, the hedge and the big cat looking over it.
             {464, 0, 0, 672, 512, 1},
+            // RAFT STUMP: its sky, mountains and forest behind the river; the stump at each end, down to the water.
+            {304, 86, 0, 3114, 736, 1}, {304, 0, 0, 86, 832, 1}, {304, 3114, 0, 3200, 832, 1},
     };
 
     /**
@@ -252,7 +262,9 @@ public class Hs {
 
     /** BLACK SPACE's sequences (the mod's blackspace/BlackSpaceSequence): black ground wherever nothing is drawn. */
     static final Set<Integer> BLACK_SPACE = Set.of(448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512,
-            511, 506, 464, 455);
+            511, 506, 464, 455,
+            // (And RAFT STUMP, where RAFT's raft takes OMORI.)
+            304);
 
     /** The maps made (their ways stay open). */
     static final Set<Integer> ALL = new HashSet<>();
@@ -775,6 +787,11 @@ public class Hs {
         for (int[] tall : TALL) {
             if (tall[0] != id) continue;
             for (int ty = tall[2]; ty < tall[3]; ty++) if (cells[ty * w + tall[1]] == '.') cells[ty * w + tall[1]] = '#';
+        }
+        // Floor walked on whatever OMORI's collision says (OPEN).
+        for (int[] o : OPEN) {
+            if (o[0] != id) continue;
+            for (int ty = o[2]; ty <= o[4]; ty++) for (int tx = o[1]; tx <= o[3]; tx++) cells[ty * w + tx] = '.';
         }
         // Nothing at all there (outside the map's picture). (BLACK SPACE's sequences are black where nothing is drawn,
         // and walked on.)
@@ -2047,7 +2064,26 @@ public class Hs {
             }
         } else if (l.has("objects")) {
             Tiled.drawObjects(g, l, tss);
+        } else if (l.has("image") && ONLY_GIDS == null) {
+            // (A picture laid as a layer: RAFT STUMP's sky, mountains and trees.)
+            BufferedImage im = layerImage(l.get("image").getAsString());
+            if (im != null) g.drawImage(im, l.has("offsetx") ? l.get("offsetx").getAsInt() : 0, l.has("offsety") ? l.get("offsety").getAsInt() : 0, null);
         }
         g.dispose();
+    }
+
+    private static final Map<String, BufferedImage> LAYER_IMAGES = new HashMap<>();
+
+    /** An image layer's picture: OMORI's of that name ("!" off) in the maps' sibling "pictures" (as img/pictures has them). */
+    static BufferedImage layerImage(String path) {
+        String name = Path.of(path.replace('\\', '/')).getFileName().toString().replace("!", "");
+        return LAYER_IMAGES.computeIfAbsent(name, n -> {
+            try {
+                Path p = Tiled.dir.resolveSibling("pictures").resolve(n);
+                return Files.exists(p) ? ImageIO.read(p.toFile()) : null;
+            } catch (Exception e) {
+                return null;
+            }
+        });
     }
 }

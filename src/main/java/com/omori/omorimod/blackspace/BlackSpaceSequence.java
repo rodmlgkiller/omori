@@ -19,12 +19,20 @@ import java.util.List;
  * door that closes behind it, its BLACK KEY (or who gives it, once talked to; or the events it is in one of, found once
  * used: WATERMELON's melons), the RED HANDS that take it back once it holds a key (tiles, and their direction: 2, 4,
  * 6, 8), its other events, how hard it rains there (OMORI's weather power; 0: it does not), what is shown over
- * it all (or null) and how hard it snows there (SNOWY HILL).
+ * it all (or null), how hard it snows there (SNOWY HILL) and the ride its way out takes first (RAFT's), or null.
  */
 public record BlackSpaceSequence(int index, int map, int x, int y, int dir, String name, @Nullable Parallax parallax,
                                  @Nullable int[] door, @Nullable int[] key, boolean keyGiven, @Nullable String keyIn, List<int[]> hands,
                                  List<Event> events, @Nullable Spider spider, int rain,
-                                 @Nullable Overlay overlay, int snow) {
+                                 @Nullable Overlay overlay, int snow, @Nullable Ride ride) {
+
+    /**
+     * Where a way out takes OMORI first, watched (RAFT's raft down RAFT STUMP's river): its map (laid out with the
+     * sequences), its scene (Bs.scene, played by BlackSpaceScene), the tile it is watched from first (south of what the
+     * screen is on), and how long it goes on (OMORI's frames) till the raft is at the river's far end.
+     */
+    public record Ride(int map, JsonObject scene, int[] watch, int ends) {
+    }
 
     /**
      * SPIDER's scene: what BASIL says once cut out of the web, what he says going along with OMORI (a group each time),
@@ -172,9 +180,21 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
         return null;
     }
 
-    /** The Vast Forest's maps BLACK SPACE's sequences are on. */
+    /** The Vast Forest's maps BLACK SPACE's sequences are on, and those their rides go along (RAFT STUMP). */
     public static int[] maps() {
-        return ALL.stream().mapToInt(BlackSpaceSequence::map).toArray();
+        return java.util.stream.IntStream.concat(ALL.stream().mapToInt(BlackSpaceSequence::map),
+                ALL.stream().filter(s -> s.ride() != null).mapToInt(s -> s.ride().map())).distinct().toArray();
+    }
+
+    /** The sequence whose ride goes along that map, or null. */
+    @Nullable
+    public static BlackSpaceSequence riddenOn(int map) {
+        for (BlackSpaceSequence s : ALL) {
+            if (s.ride() != null && s.ride().map() == map) {
+                return s;
+            }
+        }
+        return null;
     }
 
     /** Its event on tile (tx, ty) that says something, or null. */
@@ -217,7 +237,9 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                         s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events),
                         s.has("spider") ? spider(s.getAsJsonObject("spider")) : null, s.has("rain") ? s.get("rain").getAsInt() : 0,
                         s.has("overlay") ? new Overlay(s.getAsJsonObject("overlay").get("name").getAsString(),
-                                s.getAsJsonObject("overlay").get("opacity").getAsInt()) : null, s.has("snow") ? s.get("snow").getAsInt() : 0));
+                                s.getAsJsonObject("overlay").get("opacity").getAsInt()) : null, s.has("snow") ? s.get("snow").getAsInt() : 0,
+                        s.has("ride") ? new Ride(s.getAsJsonObject("ride").get("map").getAsInt(), s.getAsJsonObject("ride").getAsJsonObject("scene"),
+                                ints(s.getAsJsonObject("ride").getAsJsonArray("watch")), s.getAsJsonObject("ride").get("ends").getAsInt()) : null));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);

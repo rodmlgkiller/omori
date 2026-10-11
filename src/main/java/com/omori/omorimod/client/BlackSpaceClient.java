@@ -150,6 +150,13 @@ public final class BlackSpaceClient {
             }
             case SPIDERS -> spiders((int) at.x, (int) at.y);
             case EATEN -> eatenAt = PENDING;
+            case RIDE -> {
+                for (BlackSpaceSequence s : BlackSpaceSequence.ALL) {
+                    if (s.map() == (int) at.x && s.ride() != null) {
+                        BlackSpaceScene.startRide(s.ride());
+                    }
+                }
+            }
             case SCENE -> {
                 BlackSpaceSequence here = sequence();
                 if (here != null && here.map() == (int) at.x) {
@@ -424,6 +431,9 @@ public final class BlackSpaceClient {
                 }
             }
             buffers.endBatch(RenderType.entityCutoutNoCull(SHEET));
+        } else {
+            // (A ride's map, no sequence's own: RAFT STUMP.)
+            BlackSpaceScene.drawRide(pose, buffers, camera, Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
         }
         drawClosingDoors(pose, buffers, camera);
         buffers.endBatch();
@@ -979,6 +989,15 @@ public final class BlackSpaceClient {
         return eatenAt != NONE && eatenAt != PENDING && Util.getMillis() > eatenAt + 2000;
     }
 
+    /** Whether the screen stays black (a ride over, till out of it). */
+    private static boolean blackStays;
+
+    /** The screen going black and staying so till OMORI is out of the sequences (a ride at its end). */
+    static void blackOut() {
+        blackSince = Util.getMillis();
+        blackStays = true;
+    }
+
     /** Whether nothing is being said, nor waiting to be. */
     static boolean quiet() {
         Minecraft mc = Minecraft.getInstance();
@@ -1214,10 +1233,15 @@ public final class BlackSpaceClient {
         renderOverlay(graphics);
         renderSpiderScreen(graphics);
         renderRain(graphics);
+        if (blackStays && (inBlackSpace() || !inSequence())) {
+            // (Out of the ride, back in the room: the screen black no more.)
+            blackStays = false;
+            blackSince = Util.getMillis() - BLACK_IN_MS - BLACK_HOLD_MS;
+        }
         if (blackSince >= 0) {
             // (OMORI's Fadeout Screen, Fadein Screen.)
             long t = Util.getMillis() - blackSince;
-            float a = t < BLACK_IN_MS ? t / (float) BLACK_IN_MS : t < BLACK_IN_MS + BLACK_HOLD_MS ? 1
+            float a = t < BLACK_IN_MS ? t / (float) BLACK_IN_MS : t < BLACK_IN_MS + BLACK_HOLD_MS || blackStays ? 1
                     : 1 - (t - BLACK_IN_MS - BLACK_HOLD_MS) / (float) BLACK_OUT_MS;
             if (a <= 0 && t > BLACK_IN_MS) {
                 blackSince = -1;

@@ -192,6 +192,8 @@ public class Bs {
                 }
             }
             if (id == 459 && Files.exists(data)) seq.add("spider", spider(JsonParser.parseString(Files.readString(data)).getAsJsonObject()));
+            // (Its way out, ridden first: RAFT's raft.)
+            if (RIDES.containsKey(id)) seq.add("ride", ride(vf, RIDES.get(id)));
             // A picture shown over it all the time (a parallel event's Show Picture of an overlay: TWOSIDE's darkness round the
             // edges), and how opaque.
             if (Files.exists(data)) {
@@ -619,6 +621,16 @@ public class Bs {
                     String plugin = p.get(0).getAsString();
                     if (plugin.startsWith("exaFC.followerInstruct true")) instructed = true;
                     else if (plugin.startsWith("exaFC.clearAll")) instructed = false;
+                    // (The screen on someone: watched from a little way south of them.)
+                    Matcher cam = Pattern.compile("^CAM EVENT (\\d+)").matcher(plugin);
+                    if (cam.find() && Integer.parseInt(cam.group(1)) != self) {
+                        JsonObject watched = op("camera", "who", new JsonPrimitive(cam.group(1)));
+                        watched.addProperty("back", WATCH_BACK);
+                        ops.add(watched);
+                        who.add(Integer.parseInt(cam.group(1)));
+                    } else if (plugin.startsWith("CAM PLAYER") || plugin.startsWith("CAM DISABLE")) {
+                        ops.add(op("camera", null, null));
+                    }
                 }
                 default -> {
                 }
@@ -637,8 +649,10 @@ public class Bs {
             if (!who.contains(id) && !shown) continue;
             JsonObject image = first.getAsJsonObject("image");
             String sheet = image.get("characterName").getAsString();
-            if (sheet.isEmpty() || SKIP_SHEETS.contains(sheet)) continue;
-            JsonObject actor = looks(sheet, image.get("characterIndex").getAsInt());
+            // (Unseen ones too, moved about or followed by the screen: RAFT STUMP's camera.)
+            boolean unseen = sheet.isEmpty() || SKIP_SHEETS.contains(sheet);
+            if (unseen && !who.contains(id)) continue;
+            JsonObject actor = unseen ? new JsonObject() : looks(sheet, image.get("characterIndex").getAsInt());
             if (actor == null) continue;
             actor.addProperty("id", String.valueOf(id));
             actor.addProperty("name", ev.get("name").getAsString());
@@ -648,6 +662,9 @@ public class Bs {
             actor.addProperty("y", ev.get("y").getAsInt());
             actor.addProperty("speed", first.get("moveSpeed").getAsInt());
             actor.addProperty("walks", first.get("walkAnime").getAsBoolean());
+            // (Facing as it is whatever way it goes: a ball, the raft; stepping through its frames standing still: the raft.)
+            actor.addProperty("fixed", first.get("directionFix").getAsBoolean());
+            actor.addProperty("steps", first.get("stepAnime").getAsBoolean());
             if (c.get("variableValid").getAsBoolean()) {
                 JsonArray needs = new JsonArray();
                 needs.add(c.get("variableId").getAsInt());
@@ -663,6 +680,57 @@ public class Bs {
         out.add("vars", vars);
         out.add("ops", ops);
         return out;
+    }
+
+    /**
+     * Where a sequence's way out takes OMORI first (map -> [the map, its event, the page played]): RAFT's raft down the
+     * river of RAFT STUMP.
+     */
+    static final Map<Integer, Object[]> RIDES = Map.of(463, new Object[]{304, "Boat Ride", 1});
+    /**
+     * How far south (tiles) of who OMORI's screen is on a scene is watched from (what happens round them in view, as on
+     * OMORI's screen): PLAYGROUND's; a ride's, further (the raft, its picture as tall as three of OMORI's, a little south).
+     */
+    static final int WATCH_BACK = 6, RIDE_WATCH_BACK = 9;
+
+    /**
+     * That ride: its map, its scene (that event's page), the tile it is watched from first (WATCH_BACK south of the one
+     * the screen follows), and how long (frames) till the one riding (what moves on and on, seen) is at the map's far end.
+     */
+    static JsonObject ride(Path vf, Object[] ride) throws Exception {
+        int id = (int) ride[0];
+        JsonObject map = JsonParser.parseString(Files.readString(vf.resolve(String.format("D%03d.json", id)))).getAsJsonObject();
+        for (JsonElement e : map.getAsJsonArray("events")) {
+            if (e == null || e.isJsonNull() || !e.getAsJsonObject().get("name").getAsString().equals(ride[1])) continue;
+            JsonObject ev = e.getAsJsonObject();
+            JsonObject scene = scene(ev.getAsJsonArray("pages").get((int) ride[2]).getAsJsonObject(), map, ev.get("id").getAsInt(), id);
+            JsonObject out = new JsonObject();
+            out.addProperty("map", id);
+            out.add("scene", scene);
+            Map<String, JsonObject> actors = new HashMap<>();
+            for (JsonElement a : scene.getAsJsonArray("actors")) actors.put(a.getAsJsonObject().get("id").getAsString(), a.getAsJsonObject());
+            int waited = 0;
+            for (JsonElement o : scene.getAsJsonArray("ops")) {
+                JsonObject op = o.getAsJsonObject();
+                String kind = op.get("op").getAsString();
+                if (kind.equals("camera") && op.has("who")) op.addProperty("back", RIDE_WATCH_BACK);
+                if (kind.equals("camera") && op.has("who") && !out.has("watch")) {
+                    JsonObject cam = actors.get(op.get("who").getAsString());
+                    JsonArray at = new JsonArray();
+                    at.add(cam.get("x"));
+                    at.add(cam.get("y").getAsInt() + RIDE_WATCH_BACK);
+                    out.add("watch", at);
+                }
+                if (kind.equals("wait")) waited += op.get("frames").getAsInt();
+                JsonObject rider = kind.equals("route") && op.get("repeat").getAsBoolean() ? actors.get(op.get("who").getAsString()) : null;
+                if (rider != null && rider.has("sheet") && !out.has("ends")) {
+                    int speed = rider.get("speed").getAsInt(), far = map.get("width").getAsInt() - 1 - rider.get("x").getAsInt();
+                    out.addProperty("ends", waited + far * 256 / (1 << speed));
+                }
+            }
+            return out;
+        }
+        return null;
     }
 
     static JsonObject op(String op, String key, JsonElement value) {
@@ -722,9 +790,9 @@ public class Bs {
 
     /**
      * A move route as the mod plays it, each move one of: step (facing 2, 4, 6, 8), back, jump (dx, dy), jumpTo (x, y),
-     * to (x, y: walking there), wait (frames), face (2, 4, 6, 8), facePlayer, speed, image (another picture), frame
-     * (col, row of its sheet, or none: as it walks), opacity, blend (0 normal, else darker), fade (frames), tremble (on),
-     * lower (px), se.
+     * to (x, y: walking there), wait (frames), face (2, 4, 6, 8), facePlayer, fix (its facing kept or not), speed, image
+     * (another picture), frame (col, row of its sheet, or none: as it walks), opacity, blend (0 normal, else darker), fade
+     * (frames), tremble (on), lower (px), se.
      */
     static JsonArray route(JsonArray list) throws Exception {
         JsonArray out = new JsonArray();
@@ -746,6 +814,7 @@ public class Bs {
                 case 15 -> out.add(op("wait", "frames", p.get(0)));
                 case 16, 17, 18, 19 -> out.add(op("face", "dir", new JsonPrimitive(new int[]{2, 4, 6, 8}[code - 16])));
                 case 25 -> out.add(op("facePlayer", null, null));
+                case 35, 36 -> out.add(op("fix", "on", new JsonPrimitive(code == 35)));
                 case 29 -> out.add(op("speed", "speed", p.get(0)));
                 case 41 -> {
                     JsonObject looks = looks(p.get(0).getAsString(), p.get(1).getAsInt());

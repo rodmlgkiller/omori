@@ -155,7 +155,8 @@ public final class BlackSpace {
 
     /** Whether a map of the Vast Forest's dimension is one of BLACK SPACE's sequences. */
     public static boolean isSequence(int map) {
-        return BlackSpaceSequence.onMap(map) != null;
+        // (Or one a sequence's ride goes along: RAFT STUMP.)
+        return BlackSpaceSequence.onMap(map) != null || BlackSpaceSequence.riddenOn(map) != null;
     }
 
     // ---------------------------------------------------------------- what each player has
@@ -476,12 +477,7 @@ public final class BlackSpace {
      * RED HANDS touched take OMORI back to the room (CE 219). Whether the player was taken away.
      */
     public static boolean sequenceTick(ServerPlayer player, int map, float x, float y) {
-        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
-        if (sequence == null || player.isSpectator()) {
-            return false;
-        }
-        repeat(player, sequence, x);
-        spiderTick(player, sequence);
+        // What was to happen by now (on a ride's map too: back to the room at its end).
         List<Later> due = LATER.get(player.getUUID());
         if (due != null) {
             long now = player.level().getGameTime();
@@ -492,6 +488,12 @@ public final class BlackSpace {
                 }
             }
         }
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        if (sequence == null || player.isSpectator() || !inSequences(player.level())) {
+            return !inSequences(player.level());
+        }
+        repeat(player, sequence, x);
+        spiderTick(player, sequence);
         // Stepped on what does something when touched (once, until stepped off); bumped into, if it stands in the way.
         int tx = Mth.floor(x), ty = Mth.floor(y);
         BlackSpaceSequence.Event touched = null;
@@ -774,6 +776,30 @@ public final class BlackSpace {
                 asked != null ? asked.choices() : List.of(), List.of(1), List.of(), event.key(sequence.map())))));
     }
 
+    /**
+     * A way out ridden first (RAFT's raft down RAFT STUMP's river: BlackSpaceScene plays it), OMORI watching from the
+     * river's south bank as OMORI's screen shows it; then, the raft at the river's far end, back to the room.
+     */
+    private static void ride(ServerPlayer player, BlackSpaceSequence sequence) {
+        BlackSpaceSequence.Ride ride = sequence.ride();
+        FOLLOWING.remove(player.getUUID());
+        Headspace.go(player, ride.map(), ride.watch()[0], ride.watch()[1], 8);
+        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.RIDE, new Vec3(sequence.map(), 0, 0)));
+        later(player, ride.ends() / 3 + RIDE_AFTER, () -> {
+            if (player.isAlive() && inSequences(player.level())) {
+                backToRoom(player, false);
+            }
+        });
+    }
+
+    /** The ride over: so long after (ticks) the raft is at the river's far end, the screen gone black. */
+    private static final int RIDE_AFTER = 20;
+
+    /** For tests: the ride of that sequence, now (as the raft's yes does). */
+    public static void rideNow(ServerPlayer player, int sequenceIndex) {
+        ride(player, BlackSpaceSequence.ALL.get(sequenceIndex));
+    }
+
     /** A question the server answers (DialogueChoicePayload): MEWO's. */
     public static void answered(ServerPlayer player, String eventKey, int choice) {
         int map;
@@ -790,7 +816,11 @@ public final class BlackSpace {
             if (choice == 0 && progress(player).keyFound(sequence.index())) {
                 later(player, 30, () -> {
                     if (player.isAlive() && inSequences(player.level())) {
-                        backToRoom(player, false);
+                        if (sequence.ride() != null) {
+                            ride(player, sequence);
+                        } else {
+                            backToRoom(player, false);
+                        }
                     }
                 });
             }

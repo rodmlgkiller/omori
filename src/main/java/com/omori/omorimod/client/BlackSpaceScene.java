@@ -74,6 +74,8 @@ public final class BlackSpaceScene {
         /** A jump: frames left, its peak (OMORI's jumpPeak); how far through their walk's frames. */
         int jumpCount, jumpPeak;
         float walked;
+        /** Facing as it is whatever way it goes (OMORI's Direction Fix); stepping through its frames standing still. */
+        boolean fixed, steps;
         float opacity = 255, fading;
         boolean darker, trembling;
         int lowered;
@@ -128,6 +130,11 @@ public final class BlackSpaceScene {
         @Nullable
         String waitingFor;
         long ticked;
+        /** Who OMORI's screen is on (watched from so many tiles south of them), or null; a ride's length (frames, or 0), how far in. */
+        @Nullable
+        String camera;
+        int cameraBack, ends, elapsed;
+        boolean blacked;
 
         Played(int map, String key, JsonObject scene) {
             this.map = map;
@@ -139,11 +146,15 @@ public final class BlackSpaceScene {
             for (JsonElement e : scene.getAsJsonArray("actors")) {
                 JsonObject o = e.getAsJsonObject();
                 Actor a = new Actor(o.get("id").getAsString(), o.get("name").getAsString(), o.get("walks").getAsBoolean());
-                a.looks(o);
+                if (o.has("sheet")) {
+                    a.looks(o);
+                }
                 a.dir = o.get("dir").getAsInt();
                 a.pattern = a.standing = o.get("pattern").getAsInt();
                 a.at(o.get("x").getAsInt(), o.get("y").getAsInt());
                 a.speed = o.get("speed").getAsInt();
+                a.fixed = o.has("fixed") && o.get("fixed").getAsBoolean();
+                a.steps = o.has("steps") && o.get("steps").getAsBoolean();
                 if (o.has("needsVar")) {
                     a.needsVar = new int[]{o.getAsJsonArray("needsVar").get(0).getAsInt(), o.getAsJsonArray("needsVar").get(1).getAsInt()};
                 }
@@ -178,9 +189,16 @@ public final class BlackSpaceScene {
         played.pending = true;
     }
 
-    /** For tests: whether a scene is being played now, and whether this map's is over. */
+    /** A sequence's ride (BlackSpaceEffectPayload.RIDE): its scene, on its own map, so long. */
+    public static void startRide(BlackSpaceSequence.Ride ride) {
+        played = new Played(ride.map(), "ride", ride.scene());
+        played.pending = true;
+        played.ends = ride.ends();
+    }
+
+    /** For tests: whether a scene is being played now (or watched, the screen following someone), and whether this map's is over. */
     public static boolean running() {
-        return played != null && played.started && !played.over;
+        return played != null && played.started && (!played.over || played.camera != null && played.actors.values().stream().anyMatch(a -> a.repeat));
     }
 
     public static boolean over(int map) {
@@ -243,8 +261,21 @@ public final class BlackSpaceScene {
     /** The scene's actors where they are now, its next frames played first. */
     static void draw(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, BlackSpaceSequence sequence) {
         Played p = forMap(sequence);
+        if (p != null) {
+            draw(pose, buffers, camera, p, sequence);
+        }
+    }
+
+    /** The same on a map with no sequence of its own, a ride's (RAFT STUMP). */
+    static void drawRide(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, int map) {
+        if (played != null && played.map == map) {
+            draw(pose, buffers, camera, played, null);
+        }
+    }
+
+    private static void draw(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Played p, @Nullable BlackSpaceSequence sequence) {
         Minecraft mc = Minecraft.getInstance();
-        if (p == null || mc.player == null) {
+        if (mc.player == null) {
             return;
         }
         long now = Util.getMillis();
@@ -253,7 +284,7 @@ public final class BlackSpaceScene {
             p.started = true;
             p.ticked = now;
             Actor follower = new Actor("follower", "", true);
-            BlackSpaceSequence.Sprite looks = BlackSpaceClient.followerLooks(sequence);
+            BlackSpaceSequence.Sprite looks = sequence == null ? null : BlackSpaceClient.followerLooks(sequence);
             if (looks != null) {
                 follower.sheet = looks.sheet();
                 follower.sw = looks.sw();
@@ -276,10 +307,11 @@ public final class BlackSpaceScene {
             player.dir = 8;
             p.actors.put("player", player);
         }
-        if (p.started && !p.over) {
+        if (p.started && (!p.over || p.actors.values().stream().anyMatch(a -> a.repeat))) {
+            // (Over, but someone going on and on: RAFT STUMP's raft down its river.)
             int frames = (int) Math.min(30, (now - p.ticked) / FRAME_MS);
             p.ticked += (long) (frames * FRAME_MS);
-            for (int f = 0; f < frames && !p.over; f++) {
+            for (int f = 0; f < frames; f++) {
                 frame(p, mc);
             }
         }
@@ -320,6 +352,13 @@ public final class BlackSpaceScene {
         }
         for (Actor a : p.actors.values()) {
             move(p, a, mc, false);
+        }
+        watch(p, mc);
+        p.elapsed++;
+        if (p.ends > 0 && !p.blacked && p.elapsed >= p.ends - BLACK_BEFORE) {
+            // (The ride at its end: OMORI's Fadeout Screen.)
+            p.blacked = true;
+            BlackSpaceClient.blackOut();
         }
         if (p.pc >= p.ops.size() && p.wait <= 0 && !p.saying && p.waitingFor == null
                 && p.actors.values().stream().allMatch(a -> a.routeDone() || a.repeat)) {
@@ -397,6 +436,15 @@ public final class BlackSpaceScene {
             }
             case "followerGone" -> p.followerThere = false;
             case "followerThere" -> p.followerThere = true;
+            case "camera" -> {
+                p.camera = op.has("who") && p.actors.containsKey(op.get("who").getAsString()) ? op.get("who").getAsString() : null;
+                p.cameraBack = op.has("back") ? op.get("back").getAsInt() : 0;
+                if (p.camera != null && mc.player != null && !quietly) {
+                    // (Watched from the south, facing north, as OMORI's screen shows it.)
+                    mc.player.setYRot(180);
+                    mc.player.setXRot(5);
+                }
+            }
             default -> {
             }
         }
@@ -407,6 +455,14 @@ public final class BlackSpaceScene {
         a.frames++;
         if (a.fading > 0) {
             a.opacity = Math.max(0, a.opacity - a.fading);
+        }
+        if (a.steps && !a.moving()) {
+            // (OMORI's Stepping: through its frames standing still, the raft on the water.)
+            a.walked += 1;
+            if (a.walked >= (9 - a.speed) * 3) {
+                a.walked = 0;
+                a.pattern = (a.pattern + 1) % 4;
+            }
         }
         if (a.jumpCount > 0) {
             a.jumpCount = quietly ? 0 : a.jumpCount - 1;
@@ -419,7 +475,7 @@ public final class BlackSpaceScene {
             float step = quietly ? 1000 : (float) (Math.pow(2, a.speed) / 256);
             a.realX = a.realX < a.x ? Math.min(a.x, a.realX + step) : Math.max(a.x, a.realX - step);
             a.realY = a.realY < a.y ? Math.min(a.y, a.realY + step) : Math.max(a.y, a.realY - step);
-            if (a.walks) {
+            if (a.walks || a.steps) {
                 // (OMORI's walk: its frames 0, 1, 2, 1 on, each (9 - speed) * 3 frames, half again as fast walking.)
                 a.walked += 1.5F;
                 if (a.walked >= (9 - a.speed) * 3) {
@@ -430,7 +486,7 @@ public final class BlackSpaceScene {
             place(p, a, mc);
             return;
         }
-        if (a.walks && a.pattern != a.standing && a.walkingTo == null) {
+        if (a.walks && !a.steps && a.pattern != a.standing && a.walkingTo == null) {
             a.pattern = a.standing;
         }
         if (a.walkingTo != null) {
@@ -461,10 +517,15 @@ public final class BlackSpaceScene {
                 case "jumpTo" -> jump(a, m.get("x").getAsInt() - Math.round(a.x), m.get("y").getAsInt() - Math.round(a.y));
                 case "to" -> a.walkingTo = new int[]{m.get("x").getAsInt(), m.get("y").getAsInt()};
                 case "wait" -> a.wait = quietly ? 0 : m.get("frames").getAsInt();
-                case "face" -> a.dir = m.get("dir").getAsInt();
+                case "face" -> {
+                    if (!a.fixed) {
+                        a.dir = m.get("dir").getAsInt();
+                    }
+                }
+                case "fix" -> a.fixed = m.get("on").getAsBoolean();
                 case "facePlayer" -> {
                     Actor omori = p.actors.get("player");
-                    if (omori != null) {
+                    if (omori != null && !a.fixed) {
                         float dx = omori.x - a.x, dy = omori.y - a.y;
                         a.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 6 : 4 : dy > 0 ? 2 : 8;
                     }
@@ -503,7 +564,7 @@ public final class BlackSpaceScene {
 
     /** A tile on that way (turning that way, or backing away facing as before). */
     private static void step(Actor a, int dir, boolean turning) {
-        if (turning) {
+        if (turning && !a.fixed) {
             a.dir = dir;
         }
         a.x += dir == 6 ? 1 : dir == 4 ? -1 : 0;
@@ -512,7 +573,7 @@ public final class BlackSpaceScene {
 
     /** OMORI's jump: so high and so long by how far and how fast. */
     private static void jump(Actor a, int dx, int dy) {
-        if (dx != 0 || dy != 0) {
+        if ((dx != 0 || dy != 0) && !a.fixed) {
             a.dir = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 6 : 4 : dy > 0 ? 2 : 8;
         }
         a.x += dx;
@@ -527,7 +588,7 @@ public final class BlackSpaceScene {
      * it all as OMORI's screen shows it.
      */
     private static void place(Played p, Actor a, Minecraft mc) {
-        if (!a.id.equals("player") || mc.player == null) {
+        if (!a.id.equals("player") || mc.player == null || p.camera != null) {
             return;
         }
         HsWorld.Placement place = HsWorld.placement(p.map);
@@ -538,6 +599,20 @@ public final class BlackSpaceScene {
 
     /** How far back from where OMORI stands in it he watches it (tiles). */
     private static final float CAMERA_BACK = 3;
+    /** A ride's screen black so long (frames) before its end. */
+    private static final int BLACK_BEFORE = 30;
+
+    /** OMORI watching whoever the screen is on, from a little way south of them (Bs.WATCH_BACK). */
+    private static void watch(Played p, Minecraft mc) {
+        Actor on = p.camera == null ? null : p.actors.get(p.camera);
+        if (on == null || mc.player == null || !running()) {
+            return;
+        }
+        HsWorld.Placement place = HsWorld.placement(p.map);
+        mc.player.setPos(place.blockX(0) + 2 * (on.realX + 0.5), mc.player.getY(),
+                place.blockZ(0) + 2 * (on.realY + p.cameraBack + 0.5));
+        mc.player.setDeltaMovement(Vec3.ZERO);
+    }
 
     private static void play(Minecraft mc, JsonObject sound) {
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
