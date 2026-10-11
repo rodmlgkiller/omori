@@ -60,6 +60,8 @@ public class Bs {
      */
     static final Map<String, String> FACES = new TreeMap<>();
     static Path facesOut;
+    /** The switch the BLACK KEY of the map being read turns on (0: none). */
+    static int keySwitch;
 
     public static void main(String[] a) throws Exception {
         Path vf = Path.of(a[0]);
@@ -88,6 +90,13 @@ public class Bs {
             Path data = vf.resolve(String.format("D%03d.json", id));
             if (Files.exists(data)) {
                 JsonObject map = JsonParser.parseString(Files.readString(data)).getAsJsonObject();
+                // The switch its BLACK KEY turns on, picked up (what is so from then on: FISH OUT OF WATER's MARI).
+                keySwitch = 0;
+                for (JsonElement e : map.getAsJsonArray("events")) {
+                    if (e == null || e.isJsonNull() || !e.getAsJsonObject().get("name").getAsString().equals("Black Key")) continue;
+                    Matcher on = Pattern.compile("\"code\":121,\"indent\":\\d+,\"parameters\":\\[(\\d+),\\1,0\\]").matcher(e.toString());
+                    if (on.find()) keySwitch = Integer.parseInt(on.group(1));
+                }
                 String parallax = map.get("parallaxName").getAsString();
                 if (!parallax.isEmpty()) {
                     JsonObject p = new JsonObject();
@@ -277,6 +286,23 @@ public class Bs {
             }
             out.add("stares", stares);
             if (question != null) out.add("question", question);
+        }
+        // What it is once the BLACK KEY is picked up (its page for the switch the key turns on): another drawing or none,
+        // what it says, its sound; fading away once used then ("withKey").
+        for (JsonElement p : pages) {
+            JsonObject c = p.getAsJsonObject().getAsJsonObject("conditions");
+            if (keySwitch == 0 || !c.get("switch1Valid").getAsBoolean() || c.get("switch1Id").getAsInt() != keySwitch
+                    || c.get("selfSwitchValid").getAsBoolean()) continue;
+            JsonObject keyed = new JsonObject();
+            JsonObject then = sprite(p.getAsJsonObject());
+            if (then != null) keyed.add("sprite", then);
+            says(p.getAsJsonObject(), keyed);
+            JsonObject sound = sound(p.getAsJsonObject());
+            if (sound != null && !keyed.has("sound")) {
+                keyed.add("sound", sound);
+                SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
+            }
+            out.add("withKey", keyed);
         }
         return sprite != null || says || out.has("after") ? out : null;
     }

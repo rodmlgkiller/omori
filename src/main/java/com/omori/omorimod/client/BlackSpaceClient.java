@@ -206,6 +206,11 @@ public final class BlackSpaceClient {
         }
     }
 
+    /** For tests: whether that event, as it is with the BLACK KEY picked up, has been used (and fades away). */
+    public static boolean usedWithKey(int map, BlackSpaceSequence.Event event) {
+        return SWITCHED_AT.containsKey(event.key(map, BlackSpaceSequence.KEYED_STAGE));
+    }
+
     /** For tests: which stage of what it is after that event shows (0: not changed). */
     public static int stage(int map, BlackSpaceSequence.Event event) {
         return switched(map, event) ? stage(map, event, false) : 0;
@@ -371,7 +376,21 @@ public final class BlackSpaceClient {
                 // (With OMORI now: see drawFollower.)
                 continue;
             }
-            if (switchedAt != null && switchedAt != PENDING && event.after() != null) {
+            if (event.withKey() != null && BlackSpace.clientProgress.keyFound(sequence.index())) {
+                // As it is with the BLACK KEY picked up (gone, or another drawing), fading away once used.
+                sprite = event.withKey().sprite();
+                String usedKey = event.key(map, BlackSpaceSequence.KEYED_STAGE);
+                Long usedAt = SWITCHED_AT.get(usedKey);
+                if (usedAt != null && usedAt == PENDING && mc.screen == null) {
+                    SWITCHED_AT.put(usedKey, usedAt = Util.getMillis());
+                }
+                if (usedAt != null && usedAt != PENDING) {
+                    if (usedAt == 0 || Util.getMillis() - usedAt >= FADE_MS) {
+                        continue;
+                    }
+                    alpha = 1 - (Util.getMillis() - usedAt) / (float) FADE_MS;
+                }
+            } else if (switchedAt != null && switchedAt != PENDING && event.after() != null) {
                 BlackSpaceSequence.After after = event.after().stage(stage(map, event, mc.screen == null));
                 if (after.sprite() != null) {
                     sprite = after.sprite();

@@ -450,6 +450,11 @@ public final class BlackSpace {
                             new Vec3(sequence.map(), event.x(), event.y() + (s > 1 ? BlackSpaceSequence.STAGE_STEP * s : 0))));
                 }
             }
+            if (event.withKey() != null && SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>())
+                    .contains(event.key(sequence.map(), BlackSpaceSequence.KEYED_STAGE))) {
+                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
+                        new Vec3(sequence.map(), event.x(), event.y() + BlackSpaceSequence.STAGE_STEP * BlackSpaceSequence.KEYED_STAGE)));
+            }
         }
     }
 
@@ -482,7 +487,7 @@ public final class BlackSpace {
         for (BlackSpaceSequence.Event event : sequence.events()) {
             if ((event.trigger() == 1 || event.trigger() == 2) && event.talks()
                     && (event.x() == tx && event.y() == ty || event.solid() && near(x, y, new int[]{event.x(), event.y()}, TOUCH_REACH))
-                    && !(event.after() != null && event.after().sprite() == null && switched(player, map, event))) {
+                    && stillThere(player, sequence, event)) {
                 touched = event;
             }
         }
@@ -547,6 +552,17 @@ public final class BlackSpace {
             // (Nothing without who has to be along: the ELEVATOR without BASIL.)
             return;
         }
+        if (keyed(player, sequence, event)) {
+            // As it is with the BLACK KEY picked up: gone, or used once (then fading away: FISH OUT OF WATER's MARI).
+            if (stillThere(player, sequence, event)) {
+                play(player, event.withKey().sound());
+                say(player, event.withKey().lines());
+                SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(event.key(sequence.map(), BlackSpaceSequence.KEYED_STAGE));
+                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
+                        new Vec3(sequence.map(), event.x(), event.y() + BlackSpaceSequence.STAGE_STEP * BlackSpaceSequence.KEYED_STAGE)));
+            }
+            return;
+        }
         Set<String> switched = SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
         if (event.goesOnceUsed() && switched.contains(event.key(sequence.map()))) {
             // (Gone from there: nothing left to use.)
@@ -555,11 +571,7 @@ public final class BlackSpace {
         int stage = stage(switched, sequence.map(), event);
         BlackSpaceSequence.After now = stage == 0 ? null : event.after().stage(stage);
         boolean after = now != null;
-        BlackSpaceSequence.Sound sound = after ? now.sound() : event.sound();
-        if (sound != null) {
-            player.playNotifySound(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
-                    "blackspace.se." + sound.name())), SoundSource.PLAYERS, sound.volume() / 100F, sound.pitch() / 100F);
-        }
+        play(player, after ? now.sound() : event.sound());
         List<String[]> lines = after ? now.lines() : event.lines();
         // (Once used like this, on to what it is next; one counting up, only once it has counted up to so many.)
         boolean onward = after && now.next() != null;
@@ -629,6 +641,29 @@ public final class BlackSpace {
                 }
             });
         }
+    }
+
+    /** An event's sound (OMORI's Play SE), if it has one. */
+    private static void play(ServerPlayer player, @Nullable BlackSpaceSequence.Sound sound) {
+        if (sound != null) {
+            player.playNotifySound(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                    "blackspace.se." + sound.name())), SoundSource.PLAYERS, sound.volume() / 100F, sound.pitch() / 100F);
+        }
+    }
+
+    /** Whether that event is as it is with the BLACK KEY there picked up, for that player. */
+    private static boolean keyed(Player player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
+        return event.withKey() != null && progress(player).keyFound(sequence.index());
+    }
+
+    /** Whether that event is still there to use or step on, for that player (not gone once used, or with the key). */
+    private static boolean stillThere(Player player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
+        if (keyed(player, sequence, event)) {
+            Set<String> switched = SWITCHED.get(player.getUUID());
+            return (event.withKey().sprite() != null || !event.withKey().lines().isEmpty())
+                    && (switched == null || !switched.contains(event.key(sequence.map(), BlackSpaceSequence.KEYED_STAGE)));
+        }
+        return !(event.after() != null && event.after().sprite() == null && switched(player, sequence.map(), event));
     }
 
     /** How long the ELEVATOR waits before taking OMORI back (ticks: its line read). */

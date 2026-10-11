@@ -47,13 +47,15 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * page; 0: never), the line said the one for how many of those columns OMORI has passed. CAT DISSECTION's: what the
      * BUTLER says later (his later pages, in order), how MEWO stares each time OMORI is asked, and the question. Who has to
      * be along with OMORI for it to do anything, and whether it takes OMORI back then (the ELEVATOR, with BASIL); whether
-     * what goes along says nothing more (BASIL).
+     * what goes along says nothing more (BASIL). What it is once the
+     * BLACK KEY there is picked up (another drawing or none, its lines, its sound; fading away once used: FISH OUT OF
+     * WATER's MARI), or null.
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
                         @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
                         List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
-                        @Nullable String needs, boolean exit, boolean quiet) {
+                        @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -109,6 +111,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
 
     /** An event's later stages sent to the client as (map, x, y + STAGE_STEP * stage). */
     public static final int STAGE_STEP = 1000;
+    /** The stage an event once used as it is with the BLACK KEY picked up is kept as ("map:x,y#99"). */
+    public static final int KEYED_STAGE = 99;
 
     public static final List<BlackSpaceSequence> ALL = load();
 
@@ -184,7 +188,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("stages") ? ints(o.getAsJsonArray("stages")) : new int[0], later(o), o.has("stares") ? lines(o, "stares") : List.of(),
                 o.has("question") ? pair(o.getAsJsonArray("question")) : null,
                 o.has("needs") ? o.get("needs").getAsString() : null, o.has("exit") && o.get("exit").getAsBoolean(),
-                o.has("quiet") && o.get("quiet").getAsBoolean());
+                o.has("quiet") && o.get("quiet").getAsBoolean(),
+                o.has("withKey") ? after(o.getAsJsonObject("withKey")) : null);
     }
 
     private static After after(JsonObject a) {

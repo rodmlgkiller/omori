@@ -4368,6 +4368,77 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_13");
+        // FISH OUT OF WATER (map 510): pale, its hanging figures; "An empty fish bowl."; the fish on the floor, stepped on,
+        // gone; BASIL's shadow ("Back then... I wanted to save what was left."), fading away; once the BLACK KEY is
+        // picked up, the bowl gone and MARI lying where the fish was, fading away once touched.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 13");
+        serverCheck(40, "in FISH OUT OF WATER (map 510), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 510);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        var fishMap = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(510);
+        var fish = fishMap.events().stream().filter(e -> e.name().equals("EV002")).findFirst().orElseThrow();
+        var shadow510 = fishMap.events().stream().filter(e -> e.name().equals("NEIGHBORHOOD BASIL")).findFirst().orElseThrow();
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{34, 36, 180, 10, 3}, {19, 24, 180, 15, 4}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs13_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Used from two tiles south: the bowl, BASIL's shadow; then the bowl again, with the key.)
+        String[][] used510 = {{"19", "17", "blackspace.omori.bs_basils_shadow.message_23"}, {"18", "18", "blackspace.omori.bs_basils_shadow.message_15"}};
+        for (String[] u : used510) {
+            int ux = Integer.parseInt(u[0]), uy = Integer.parseInt(u[1]);
+            serverCheck(1, "used " + ux + ", " + uy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+                player.connection.teleport(at.blockX(ux) + 1, at.y() + 1, at.blockZ(uy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(ux), at.y() + 1, at.blockZ(uy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + u[2], sceneLineIs(u[2])));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        step(10, () -> check("...BASIL's shadow fading away", com.omori.omorimod.client.BlackSpaceClient.switched(510, shadow510)));
+        serverCheck(1, "onto the fish", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(18) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...gone", com.omori.omorimod.client.BlackSpaceClient.switched(510, fish)));
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(1) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(12));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the bowl again", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(21) + 1, 180, 25);
+            BlockPos pos = new BlockPos(at.blockX(19), at.y() + 1, at.blockZ(17));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(8, () -> check("...gone: nothing said", scene() == null));
+        step(5, () -> screenshot("omoritest_bs13_mari.png"));
+        serverCheck(1, "onto MARI", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(18) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.usedWithKey(510, fish)));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
