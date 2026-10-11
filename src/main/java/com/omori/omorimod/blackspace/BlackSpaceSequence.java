@@ -18,11 +18,11 @@ import java.util.List;
  * see headspace/Headspace, in BlackSpace.SEQUENCES), where OMORI comes in and facing, its parallax (all round it), the
  * door that closes behind it, its BLACK KEY (or who gives it, once talked to; or the events it is in one of, found once
  * used: WATERMELON's melons), the RED HANDS that take it back once it holds a key (tiles, and their direction: 2, 4,
- * 6, 8), and its other events.
+ * 6, 8), its other events, and how hard it rains there (OMORI's weather power; 0: it does not).
  */
 public record BlackSpaceSequence(int index, int map, int x, int y, int dir, String name, @Nullable Parallax parallax,
                                  @Nullable int[] door, @Nullable int[] key, boolean keyGiven, @Nullable String keyIn, List<int[]> hands,
-                                 List<Event> events, @Nullable Spider spider) {
+                                 List<Event> events, @Nullable Spider spider, int rain) {
 
     /**
      * SPIDER's scene: what BASIL says once cut out of the web, what he says going along with OMORI (a group each time),
@@ -65,10 +65,25 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
         public String key(int map) {
             return map + ":" + x + "," + y;
         }
+
+        /** Its key once at that stage of what it is after (2 on: "map:x,y#stage"; 1: its key). */
+        public String key(int map, int stage) {
+            return stage <= 1 ? key(map) : key(map) + "#" + stage;
+        }
     }
 
-    /** What an event is once used: its drawing (or none) and what it says then. */
-    public record After(@Nullable Sprite sprite, List<String[]> lines, @Nullable Ask ask, @Nullable Sound sound) {
+    /**
+     * What an event is once used: its drawing (or none) and what it says then; if it says that until a variable has
+     * counted up to so many (each time one more), the variable, how many and what it says then; and what it is once
+     * used like this (its next self switch: SAFE SPOT's MARI?, her mind expanding), or null.
+     */
+    public record After(@Nullable Sprite sprite, List<String[]> lines, @Nullable Ask ask, @Nullable Sound sound,
+                        int counter, int until, List<String[]> reached, @Nullable After next) {
+        /** What it is at that stage (1: this one, 2: its next...), or null past its last. */
+        @Nullable
+        public After stage(int stage) {
+            return stage <= 1 ? this : next == null ? null : next.stage(stage - 1);
+        }
     }
 
     /** A sound (the mod's "blackspace.se.&lt;name&gt;") and OMORI's volume and pitch for it (100: as it is). */
@@ -88,6 +103,9 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      */
     public record Sprite(String sheet, int sw, int sh, int fw, int fh, int[][] frames, int pattern, boolean step) {
     }
+
+    /** An event's later stages sent to the client as (map, x, y + STAGE_STEP * stage). */
+    public static final int STAGE_STEP = 1000;
 
     public static final List<BlackSpaceSequence> ALL = load();
 
@@ -145,7 +163,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                         s.get("dir").getAsInt(), s.get("name").getAsString(), parallax, s.has("door") ? ints(s.getAsJsonArray("door")) : null,
                         s.has("key") ? ints(s.getAsJsonArray("key")) : null, s.has("keyGiven") && s.get("keyGiven").getAsBoolean(),
                         s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events),
-                        s.has("spider") ? spider(s.getAsJsonObject("spider")) : null));
+                        s.has("spider") ? spider(s.getAsJsonObject("spider")) : null, s.has("rain") ? s.get("rain").getAsInt() : 0));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
@@ -154,11 +172,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
     }
 
     private static Event event(JsonObject o) {
-        After after = null;
-        if (o.has("after")) {
-            JsonObject a = o.getAsJsonObject("after");
-            after = new After(sprite(a), lines(a), ask(a), sound(a));
-        }
+        After after = o.has("after") ? after(o.getAsJsonObject("after")) : null;
         return new Event(o.get("name").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("trigger").getAsInt(),
                 o.get("solid").getAsBoolean(), sprite(o), lines(o), ask(o), o.has("counter") ? o.get("counter").getAsInt() : 0,
                 sound(o), after, o.has("fade") && o.get("fade").getAsBoolean(), o.has("tint") ? ints(o.getAsJsonArray("tint")) : null,
@@ -166,6 +180,12 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("follows") ? o.get("follows").getAsInt() : 0, o.has("every") ? o.get("every").getAsInt() : 0,
                 o.has("stages") ? ints(o.getAsJsonArray("stages")) : new int[0], later(o), o.has("stares") ? lines(o, "stares") : List.of(),
                 o.has("question") ? pair(o.getAsJsonArray("question")) : null);
+    }
+
+    private static After after(JsonObject a) {
+        return new After(sprite(a), lines(a), ask(a), sound(a), a.has("counter") ? a.get("counter").getAsInt() : 0,
+                a.has("until") ? a.get("until").getAsInt() : 0, a.has("reached") ? lines(a, "reached") : List.of(),
+                a.has("next") ? after(a.getAsJsonObject("next")) : null);
     }
 
     private static Spider spider(JsonObject o) {

@@ -89,8 +89,16 @@ public class Bs {
                     at.add(ev.get("x").getAsInt());
                     at.add(ev.get("y").getAsInt());
                     JsonObject image = ev.getAsJsonArray("pages").get(0).getAsJsonObject().getAsJsonObject("image");
+                    // (Its weather: SAFE SPOT's rain, so strong.)
+                    Matcher rain = Pattern.compile("\"code\":236,\"indent\":\\d+,\"parameters\":\\[\"rain\",(\\d+)").matcher(ev.toString());
+                    if (rain.find()) seq.addProperty("rain", Integer.parseInt(rain.group(1)));
                     if (name.equals("Closing Door")) seq.add("door", at);
-                    else if (name.equals("Black Key")) seq.add("key", at);
+                    else if (name.equals("Black Key")) {
+                        seq.add("key", at);
+                        // (What is there once it is picked up: SAFE SPOT's daisy.)
+                        JsonObject there = keySpot(ev);
+                        if (there != null) events.add(there);
+                    }
                     else if (name.startsWith("RED HANDS") && image.get("characterName").getAsString().equals("DW_OBJECTS_WSNB")) {
                         at.add(image.get("direction").getAsInt());
                         hands.add(at);
@@ -189,16 +197,10 @@ public class Bs {
         Matcher turned = Pattern.compile("\"parameters\":\\[\"([A-D])\",0\\]|'([A-D])'\\], true").matcher(list);
         String letter = turned.find() ? (turned.group(1) != null ? turned.group(1) : turned.group(2)) : null;
         if (letter != null) {
-            for (JsonElement p : pages) {
-                JsonObject c = p.getAsJsonObject().getAsJsonObject("conditions");
-                if (!c.get("selfSwitchValid").getAsBoolean() || !c.get("selfSwitchCh").getAsString().equals(letter)) continue;
-                JsonObject after = new JsonObject();
-                JsonObject then = sprite(p.getAsJsonObject());
-                if (then != null) after.add("sprite", then);
-                says(p.getAsJsonObject(), after);
+            JsonObject after = after(pages, letter, new HashSet<>(Set.of(letter)));
+            if (after != null) {
                 out.add("after", after);
                 if (fades) out.addProperty("fade", true);
-                break;
             }
             for (JsonElement c : page.getAsJsonArray("list")) {
                 JsonObject cmd = c.getAsJsonObject();
@@ -252,6 +254,69 @@ public class Bs {
             if (question != null) out.add("question", question);
         }
         return sprite != null || says || out.has("after") ? out : null;
+    }
+
+    /**
+     * What an event is once its self switch (letter) is on: that page's drawing (or none) and what it says; if it says
+     * one line until a variable counts up to n ("if variable V = n": that line then, the other till then, counting),
+     * which ("until" n, "counter" V, "reached": the line then); and what it is once that page turns another self
+     * switch on ("next", the same way: SAFE SPOT's MARI?, her mind expanding). Null if no page needs that one.
+     */
+    static JsonObject after(JsonArray pages, String letter, Set<String> seen) throws Exception {
+        for (JsonElement p : pages) {
+            JsonObject page = p.getAsJsonObject(), c = page.getAsJsonObject("conditions");
+            if (!c.get("selfSwitchValid").getAsBoolean() || !c.get("selfSwitchCh").getAsString().equals(letter)) continue;
+            JsonObject after = new JsonObject();
+            JsonObject then = sprite(page);
+            if (then != null) after.add("sprite", then);
+            JsonArray list = page.getAsJsonArray("list");
+            JsonObject first = list.get(0).getAsJsonObject();
+            JsonArray cond = first.getAsJsonArray("parameters");
+            if (first.get("code").getAsInt() == 111 && cond.get(0).getAsInt() == 1 && cond.get(2).getAsInt() == 0
+                    && cond.get(4).getAsInt() == 0 && list.toString().contains("\"code\":411")) {
+                JsonArray reached = new JsonArray(), till = new JsonArray();
+                boolean otherwise = false;
+                for (JsonElement e : list) {
+                    JsonObject cmd = e.getAsJsonObject();
+                    if (cmd.get("code").getAsInt() == 411 && cmd.get("indent").getAsInt() == 0) otherwise = true;
+                    String m = message(cmd);
+                    JsonArray line = m == null ? null : line(m);
+                    if (line != null) (otherwise ? till : reached).add(line);
+                }
+                after.add("lines", till);
+                after.add("reached", reached);
+                after.addProperty("until", cond.get(3).getAsInt());
+                after.addProperty("counter", cond.get(1).getAsInt());
+            } else {
+                says(page, after);
+            }
+            Matcher turned = Pattern.compile("\"code\":123,\"indent\":\\d+,\"parameters\":\\[\"([A-D])\",0\\]").matcher(list.toString());
+            while (turned.find()) {
+                String next = turned.group(1);
+                if (!seen.add(next)) continue;
+                JsonObject more = after(pages, next, seen);
+                if (more != null) after.add("next", more);
+                break;
+            }
+            return after;
+        }
+        return null;
+    }
+
+    /** What the BLACK KEY's place says once it is picked up (its page for self switch A), as an event; or null. */
+    static JsonObject keySpot(JsonObject ev) throws Exception {
+        for (JsonElement p : ev.getAsJsonArray("pages")) {
+            JsonObject page = p.getAsJsonObject(), c = page.getAsJsonObject("conditions");
+            if (!c.get("selfSwitchValid").getAsBoolean()) continue;
+            JsonObject out = new JsonObject();
+            out.addProperty("x", ev.get("x").getAsInt());
+            out.addProperty("y", ev.get("y").getAsInt());
+            out.addProperty("name", ev.get("name").getAsString());
+            out.addProperty("trigger", 0);
+            out.addProperty("solid", false);
+            return says(page, out) ? out : null;
+        }
+        return null;
     }
 
     /**

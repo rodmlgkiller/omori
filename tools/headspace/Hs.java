@@ -38,7 +38,10 @@ public class Hs {
             // SUBCONSCIOUS SPILL: its rainbow puddles, the blue pond, the dog asleep; the glitch.
             {445, 39, 41, 67, 62}, {445, 44, 60, 79, 71}, {445, 44, 72, 72, 79},
             // NEIGHBORHOOD: the hopscotch chalked on the road, the dark pile by BASIL.
-            {505, 83, 31, 91, 36}, {505, 44, 85, 52, 89}};
+            {505, 83, 31, 91, 36}, {505, 44, 85, 52, 89},
+            // SAFE SPOT: its pale puddles.
+            {507, 49, 37, 49, 37}, {507, 63, 40, 63, 40}, {507, 83, 49, 83, 49}, {507, 61, 60, 61, 60}, {507, 64, 48, 64, 48},
+            {507, 58, 30, 58, 30}, {507, 62, 41, 62, 41}, {507, 53, 56, 53, 56}};
     static final int[][] SKY_AREAS = {
             // SUBCONSCIOUS SPILL: its clouds.
             {445, 52, 3, 64, 9}, {445, 58, 14, 70, 19}, {445, 53, 18, 69, 23}, {445, 68, 23, 79, 29}, {445, 17, 37, 26, 41},
@@ -90,6 +93,7 @@ public class Hs {
         java.util.function.IntPredicate empty = p -> {
             int c = flat.getRGB(p % pw, p / pw), under = floorTiles.getRGB(p % pw, p / pw);
             // (A small room in the black: both its black and its floor's tiles.)
+            if (WATER_FLOOR.contains(id) && drawnFloor && (water(c) || near(c, floor, 12))) return true;
             if (WHOLE_DRAWINGS.contains(id) && drawnFloor) return (c >>> 24) == 0 || under == c || (under >>> 24) == 0 && near(c, floor, 8);
             return (c >>> 24) == 0 || (drawnFloor ? near(c, floor, 8) : under == c || (under >>> 24) == 0 && floorish.contains(c));
         };
@@ -193,6 +197,13 @@ public class Hs {
     static final Set<Integer> WHOLE_DRAWINGS = Set.of(454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455);
     /** The first of those, made before small upright things stood up too (they stay as they are). */
     static final Set<Integer> EARLY_WHOLE = Set.of(454, 451, 458);
+    /** BLACK SPACE's maps whose ponds lie on the floor (their water, its rim): only the trees in them and the lamp stand. */
+    static final Set<Integer> WATER_FLOOR = Set.of(507);
+
+    /** A pond's water (or the grass in it): deep blue. */
+    static boolean water(int c) {
+        return (c >>> 24) == 0xFF && (c >> 16 & 0xFF) < 20 && (c >> 8 & 0xFF) > 80 && (c & 0xFF) > 140;
+    }
 
     /** BLACK SPACE's layers whose drawings stand up each on its own: map, layer, style (0 turning, 1 upright). */
     static final Object[][] LAYER_STAND = {

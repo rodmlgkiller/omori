@@ -804,5 +804,12 @@
   "blackspace.omori.speaker.basil": "BASIL",
   "blackspace.omori.speaker.hero": "HERO",
   "blackspace.omori.speaker.kel": "KEL",
-  "blackspace.omori.speaker.mari": "MARI"
+  "blackspace.omori.speaker.mari": "MARI",
+  "blackspace.omori.basils_deathtrap.message_183": "Expand, OMORI!",
+  "blackspace.omori.basils_deathtrap.message_184": "Expand...",
+  "blackspace.omori.basils_deathtrap.message_185": "Expand...",
+  "blackspace.omori.black_space_rev.message_507": "\\mar",
+  "blackspace.omori.black_space_rev.message_665": "Do you want to be asleep or awake?\nThere are only two options.",
+  "blackspace.omori.black_space_rev.message_666": "Well... There always is another... but...",
+  "blackspace.omori.bs_basils_shadow.message_46": "A single daisy."
 }

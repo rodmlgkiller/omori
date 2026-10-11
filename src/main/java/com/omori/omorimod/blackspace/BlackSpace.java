@@ -444,8 +444,11 @@ public final class BlackSpace {
                 SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(event.key(sequence.map()));
             }
             if (event.after() != null && switched(player, sequence.map(), event)) {
-                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
-                        new Vec3(sequence.map(), event.x(), event.y())));
+                int stage = stage(SWITCHED.get(player.getUUID()), sequence.map(), event);
+                for (int s = 1; s <= stage; s++) {
+                    PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
+                            new Vec3(sequence.map(), event.x(), event.y() + (s > 1 ? BlackSpaceSequence.STAGE_STEP * s : 0))));
+                }
             }
         }
     }
@@ -545,13 +548,27 @@ public final class BlackSpace {
             // (Gone from there: nothing left to use.)
             return;
         }
-        boolean after = event.after() != null && switched.contains(event.key(sequence.map()));
-        BlackSpaceSequence.Sound sound = after ? event.after().sound() : event.sound();
+        int stage = stage(switched, sequence.map(), event);
+        BlackSpaceSequence.After now = stage == 0 ? null : event.after().stage(stage);
+        boolean after = now != null;
+        BlackSpaceSequence.Sound sound = after ? now.sound() : event.sound();
         if (sound != null) {
             player.playNotifySound(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
                     "blackspace.se." + sound.name())), SoundSource.PLAYERS, sound.volume() / 100F, sound.pitch() / 100F);
         }
-        List<String[]> lines = after ? event.after().lines() : event.lines();
+        List<String[]> lines = after ? now.lines() : event.lines();
+        // (Once used like this, on to what it is next; one counting up, only once it has counted up to so many.)
+        boolean onward = after && now.next() != null;
+        if (after && now.until() > 0) {
+            Map<Integer, Integer> counted = COUNTERS.computeIfAbsent(player.getUUID(), u -> new HashMap<>());
+            int said = counted.getOrDefault(now.counter(), 0);
+            if (said >= now.until()) {
+                lines = now.reached();
+            } else {
+                counted.put(now.counter(), said + 1);
+                onward = false;
+            }
+        }
         if (event.counter() != 0 && !after) {
             // One line each time, in turn (the last one again after that), counted for all who count by the same.
             Map<Integer, Integer> counted = COUNTERS.computeIfAbsent(player.getUUID(), u -> new HashMap<>());
@@ -559,7 +576,12 @@ public final class BlackSpace {
             lines = java.util.Collections.singletonList(lines.get(Math.min(said, lines.size() - 1)));
             counted.put(event.counter(), said + 1);
         }
-        say(player, lines, after ? event.after().ask() : event.ask());
+        say(player, lines, after ? now.ask() : event.ask());
+        if (onward) {
+            switched.add(event.key(sequence.map(), stage + 1));
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
+                    new Vec3(sequence.map(), event.x(), event.y() + BlackSpaceSequence.STAGE_STEP * (stage + 1))));
+        }
         if (event.after() != null && !after) {
             switched.add(event.key(sequence.map()));
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
@@ -822,6 +844,22 @@ public final class BlackSpace {
     public static boolean switched(Player player, int map, BlackSpaceSequence.Event event) {
         Set<String> switched = SWITCHED.get(player.getUUID());
         return switched != null && switched.contains(event.key(map));
+    }
+
+    /** Which stage of what it is after that event is at for that player (0: not used yet; 1: its after; 2: its next...). */
+    public static int stage(Player player, int map, BlackSpaceSequence.Event event) {
+        return stage(SWITCHED.get(player.getUUID()), map, event);
+    }
+
+    private static int stage(@Nullable Set<String> switched, int map, BlackSpaceSequence.Event event) {
+        if (switched == null || event.after() == null || !switched.contains(event.key(map))) {
+            return 0;
+        }
+        int stage = 1;
+        while (switched.contains(event.key(map, stage + 1))) {
+            stage++;
+        }
+        return stage;
     }
 
     private static void say(ServerPlayer player, List<String[]> lines) {

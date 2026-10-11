@@ -4191,6 +4191,78 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_10");
+        // SAFE SPOT (map 507): raining; its ponds lie on the pink ground, the trees in them and the lamp standing; MARI?
+        // ("Expand your mind, OMORI!") says "Expand!" five times, then her mind expands, more each time she is talked
+        // to; the BLACK KEY on the daisy ("A single daisy." once picked up); BASIL's shadow by it, fading away.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 10");
+        serverCheck(40, "in SAFE SPOT (map 507), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 507);
+        step(10, () -> check("...raining", com.omori.omorimod.client.BlackSpaceClient.raining() == 90));
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{78, 80, 180, 10, 3}, {55, 58, 180, 20, 6}, {18, 26, 180, 0, 4}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs10_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        var expanding = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(507).events().stream().filter(e -> e.name().equals("EV011")).findFirst().orElseThrow();
+        String[] expand = {"180", "181", "181", "181", "181", "181", "182", "183", "184", "185"};
+        int[] stages = {1, 1, 1, 1, 1, 1, 2, 3, 4, 4};
+        for (int i = 0; i < expand.length; i++) {
+            String line = expand[i];
+            int stage = stages[i];
+            serverCheck(1, "MARI? talked to", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+                player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(16) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(18), at.y() + 1, at.blockZ(14));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.basils_deathtrap.message_" + line)));
+            serverCheck(1, "...at stage " + stage, player -> com.omori.omorimod.blackspace.BlackSpace.stage(player, 507, expanding) == stage);
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        step(5, () -> check("...her mind expanded", com.omori.omorimod.client.BlackSpaceClient.stage(507, expanding) == 4));
+        step(5, () -> screenshot("omoritest_bs10_mari.png"));
+        serverCheck(1, "onto the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+            player.connection.teleport(at.blockX(55) + 1, at.y() + 1, at.blockZ(48) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(9));
+        serverCheck(1, "the daisy", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+            player.connection.teleport(at.blockX(55) + 1, at.y() + 1, at.blockZ(50) + 1, 180, 20);
+            BlockPos pos = new BlockPos(at.blockX(55), at.y() + 1, at.blockZ(48));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"A single daisy.\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_46")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        var shadow = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(507).events().stream().filter(e -> e.name().equals("NEIGHBORHOOD BASIL")).findFirst().orElseThrow();
+        serverCheck(1, "BASIL's shadow", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+            player.connection.teleport(at.blockX(56) + 1, at.y() + 1, at.blockZ(50) + 1, 180, 20);
+            BlockPos pos = new BlockPos(at.blockX(56), at.y() + 1, at.blockZ(48));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"I miss you, SUNNY.\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_8")));
+        step(1, () -> screenshot("omoritest_bs10_shadow.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.switched(507, shadow)));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

@@ -164,7 +164,9 @@ public final class BlackSpaceClient {
 
     /** An event's key (BlackSpaceSequence.Event.key) from (map, x, y). */
     private static String key(Vec3 at) {
-        return (int) at.x + ":" + (int) at.y + "," + (int) at.z;
+        // (A later stage of what it is after: y + STAGE_STEP * stage.)
+        int z = (int) at.z, stage = z / BlackSpaceSequence.STAGE_STEP;
+        return (int) at.x + ":" + (int) at.y + "," + z % BlackSpaceSequence.STAGE_STEP + (stage > 1 ? "#" + stage : "");
     }
 
     /** When the events this player used changed (ms; 0: before coming; PENDING: once nothing is said any more). */
@@ -183,6 +185,30 @@ public final class BlackSpaceClient {
     public static boolean switched(int map, BlackSpaceSequence.Event event) {
         Long at = SWITCHED_AT.get(event.key(map));
         return at != null && at != PENDING;
+    }
+
+    /**
+     * Which stage of what it is after that event shows (1: its after; 2: its next...), once it has changed; the later
+     * ones changing once nothing is said any more (now: whether that is so).
+     */
+    private static int stage(int map, BlackSpaceSequence.Event event, boolean now) {
+        int stage = 1;
+        while (true) {
+            String key = event.key(map, stage + 1);
+            Long at = SWITCHED_AT.get(key);
+            if (at != null && at == PENDING && now) {
+                SWITCHED_AT.put(key, at = Util.getMillis());
+            }
+            if (at == null || at == PENDING) {
+                return stage;
+            }
+            stage++;
+        }
+    }
+
+    /** For tests: which stage of what it is after that event shows (0: not changed). */
+    public static int stage(int map, BlackSpaceSequence.Event event) {
+        return switched(map, event) ? stage(map, event, false) : 0;
     }
 
     /** For tests: whether that event has begun to fade away (OMORI came near). */
@@ -346,8 +372,9 @@ public final class BlackSpaceClient {
                 continue;
             }
             if (switchedAt != null && switchedAt != PENDING && event.after() != null) {
-                if (event.after().sprite() != null) {
-                    sprite = event.after().sprite();
+                BlackSpaceSequence.After after = event.after().stage(stage(map, event, mc.screen == null));
+                if (after.sprite() != null) {
+                    sprite = after.sprite();
                 } else if (event.fade() && switchedAt > 0 && Util.getMillis() - switchedAt < FADE_MS) {
                     alpha = 1 - (Util.getMillis() - switchedAt) / (float) FADE_MS;
                 } else {
@@ -552,8 +579,70 @@ public final class BlackSpaceClient {
         }
     }
 
+    /**
+     * A sequence's rain (RPG Maker's weather: power x 10 drops, each a white line 1 x 60 leaning a sixteenth of a turn,
+     * falling 6 px a frame along it as it fades 6 a frame, born again once faint; the screen dimmed power x 6), on
+     * OMORI's 640 x 480 screen stretched over this one.
+     */
+    private static final int RAIN_W = 640, RAIN_H = 480, DROP_LENGTH = 60;
+    private static final float RAIN_LEAN = Mth.PI / 16;
+    /** Its drops: x, y, opacity (0-255). */
+    private static final List<float[]> DROPS = new ArrayList<>();
+    private static long rainedAt;
+    private static final java.util.Random RAIN_RANDOM = new java.util.Random();
+
+    /** For tests: how many drops are falling now. */
+    public static int raining() {
+        return DROPS.size();
+    }
+
+    private static void renderRain(GuiGraphics graphics) {
+        BlackSpaceSequence sequence = sequence();
+        int power = sequence == null ? 0 : sequence.rain();
+        if (power <= 0) {
+            DROPS.clear();
+            return;
+        }
+        long now = Util.getMillis();
+        int frames = DROPS.isEmpty() ? 0 : (int) Math.min(30, (now - rainedAt) * 60 / 1000);
+        if (frames > 0 || DROPS.isEmpty()) {
+            rainedAt = now;
+        }
+        while (DROPS.size() < power * 10) {
+            DROPS.add(rebornDrop(new float[3]));
+        }
+        for (float[] drop : DROPS) {
+            for (int f = 0; f < frames; f++) {
+                drop[0] -= 6 * Mth.sin(RAIN_LEAN);
+                drop[1] += 6 * Mth.cos(RAIN_LEAN);
+                drop[2] -= 6;
+                if (drop[2] < 40) {
+                    rebornDrop(drop);
+                }
+            }
+        }
+        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), Math.min(255, power * 6) << 24);
+        float sx = graphics.guiWidth() / (float) RAIN_W, sy = graphics.guiHeight() / (float) RAIN_H;
+        for (float[] drop : DROPS) {
+            graphics.pose().pushPose();
+            graphics.pose().scale(sx, sy, 1);
+            graphics.pose().translate(drop[0], drop[1], 0);
+            graphics.pose().mulPose(Axis.ZP.rotation(RAIN_LEAN));
+            graphics.fill(0, 0, 1, DROP_LENGTH, Math.round(drop[2]) << 24 | 0xFFFFFF);
+            graphics.pose().popPose();
+        }
+    }
+
+    private static float[] rebornDrop(float[] drop) {
+        drop[0] = RAIN_RANDOM.nextInt(RAIN_W + 100) - 100;
+        drop[1] = RAIN_RANDOM.nextInt(RAIN_H + 200) - 200;
+        drop[2] = 160 + RAIN_RANDOM.nextInt(60);
+        return drop;
+    }
+
     /** CE 219's white; an event's tint (Tint Screen to its tone over a second, then back at once). */
     private static void renderFlash(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        renderRain(graphics);
         if (blackSince >= 0) {
             // (OMORI's Fadeout Screen, Fadein Screen.)
             long t = Util.getMillis() - blackSince;
