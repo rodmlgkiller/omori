@@ -62,7 +62,8 @@ public final class Headspace {
     public static final int MAILBOX_X = 20, MAILBOX_Y = 39;
 
     private static final Map<Integer, HsMap> LOADED = new ConcurrentHashMap<>();
-    private static final Set<Integer> BUILT = new HashSet<>();
+    /** The maps laid out this server run ("dimension:map"). */
+    private static final Set<String> BUILT = new HashSet<>();
     /** Players who came in on a way out: it won't take them until they have stepped off it. */
     private static final Set<UUID> ON_ARRIVAL = new HashSet<>();
     private static final Map<UUID, Long> SAID_AFRAID = new HashMap<>();
@@ -207,7 +208,8 @@ public final class Headspace {
      * maps meet, the other's are the other's), invisible walls round where no map goes on.
      */
     public static void ensure(ServerLevel level, int id) {
-        if (!BUILT.add(id)) {
+        // (Only in its own dimension: a BLACK SPACE sequence met by a Vast Forest map isn't laid out there.)
+        if (levelOf(id) != level.dimension() || !BUILT.add(level.dimension().location() + ":" + id)) {
             return;
         }
         ensureMap(level, id);

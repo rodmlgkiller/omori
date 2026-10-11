@@ -16,11 +16,13 @@ import java.util.List;
  * One of BLACK SPACE's sequences, in the order its doors lead to them (assets/omori/blackspace/sequences.json, made by
  * tools/headspace/Bs.java from OmoriSource's CE 217 and the maps' events): its map (laid out as the Vast Forest's are,
  * see headspace/Headspace, in BlackSpace.SEQUENCES), where OMORI comes in and facing, its parallax (all round it), the
- * door that closes behind it, its BLACK KEY (or who gives it, once talked to), the RED HANDS that take it back once it
- * holds a key (tiles, and their direction: 2, 4, 6, 8), and its other events.
+ * door that closes behind it, its BLACK KEY (or who gives it, once talked to; or the events it is in one of, found once
+ * used: WATERMELON's melons), the RED HANDS that take it back once it holds a key (tiles, and their direction: 2, 4,
+ * 6, 8), and its other events.
  */
 public record BlackSpaceSequence(int index, int map, int x, int y, int dir, String name, @Nullable Parallax parallax,
-                                 @Nullable int[] door, @Nullable int[] key, boolean keyGiven, List<int[]> hands, List<Event> events) {
+                                 @Nullable int[] door, @Nullable int[] key, boolean keyGiven, @Nullable String keyIn, List<int[]> hands,
+                                 List<Event> events) {
 
     /** A parallax (textures/blackspace/parallax/&lt;name&gt;.png) and how it scrolls (OMORI's parallaxSx, Sy). */
     public record Parallax(String name, int sx, int sy) {
@@ -135,7 +137,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 out.add(new BlackSpaceSequence(index++, s.get("map").getAsInt(), s.get("x").getAsInt(), s.get("y").getAsInt(),
                         s.get("dir").getAsInt(), s.get("name").getAsString(), parallax, s.has("door") ? ints(s.getAsJsonArray("door")) : null,
                         s.has("key") ? ints(s.getAsJsonArray("key")) : null, s.has("keyGiven") && s.get("keyGiven").getAsBoolean(),
-                        List.copyOf(hands), List.copyOf(events)));
+                        s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events)));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);

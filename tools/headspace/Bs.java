@@ -26,6 +26,11 @@ public class Bs {
             {511, 20, 22, 2, "Time"}, {506, 36, 19, 2, "Incubation Chamber"}, {464, 10, 159, 8, "Playground"},
             {455, 18, 73, 2, "Snowy Hill"}};
     static final String RAW = "https://raw.githubusercontent.com/Escartem/OmoriSource/master/project/";
+    /** Events left out of a sequence (map -> names): WATERMELON without BASIL (nor what he does there). */
+    static final Map<Integer, Set<String>> NO_EVENTS = Map.of(458, Set.of("Basil", "initialize", "INIT", "Dialogue"));
+    /** Sequences whose BLACK KEY is in one of their events (map -> name): one of WATERMELON's melons. */
+    static final Map<Integer, String> KEY_IN = Map.of(458, "Melon");
+
     /** Events handled on their own, or never seen (OMORI's debug markers). */
     static final Set<String> SKIP_SHEETS = Set.of("DEV_TEST", "!OBJ_DW_DOORS");
 
@@ -83,6 +88,9 @@ public class Bs {
                     else if (name.startsWith("RED HANDS") && image.get("characterName").getAsString().equals("DW_OBJECTS_WSNB")) {
                         at.add(image.get("direction").getAsInt());
                         hands.add(at);
+                    } else if (NO_EVENTS.getOrDefault(id, Set.of()).contains(name)) {
+                        // (Left out: BASIL in WATERMELON.)
+                        continue;
                     } else {
                         if (ev.toString().contains("\"code\":117,\"indent\":0,\"parameters\":[230]") && givesKey == null) givesKey = at;
                         else if (name.equals("Basil") && basil == null) basil = at;
@@ -91,7 +99,18 @@ public class Bs {
                     }
                 }
             }
-            if (!seq.has("key") && (givesKey != null || basil != null)) {
+            if (KEY_IN.containsKey(id)) {
+                // (In one of those events, found once it is used: WATERMELON's melons. Without BASIL to lead the way
+                // out, the RED HANDS come where OMORI came in.)
+                seq.addProperty("keyIn", KEY_IN.get(id));
+                if (hands.isEmpty()) {
+                    JsonArray in = new JsonArray();
+                    in.add((int) s[1]);
+                    in.add((int) s[2]);
+                    in.add(2);
+                    hands.add(in);
+                }
+            } else if (!seq.has("key") && (givesKey != null || basil != null)) {
                 // (Given by someone there once talked to, not lying about.)
                 seq.add("key", givesKey != null ? givesKey : basil);
                 seq.addProperty("keyGiven", true);

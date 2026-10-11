@@ -184,6 +184,7 @@ public final class BlackSpace {
         MEWO_YES.remove(player.getUUID());
         BUTLER_TALKS.remove(player.getUUID());
         LATER.remove(player.getUUID());
+        KEY_IN.remove(player.getUUID());
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -425,6 +426,13 @@ public final class BlackSpace {
         PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
                 new Vec3(sequence.map(), -1, -1)));
         MEWO_YES.remove(player.getUUID());
+        if (sequence.keyIn() != null) {
+            // Which of them the BLACK KEY is in, this time.
+            List<BlackSpaceSequence.Event> in = sequence.events().stream().filter(e -> e.name().equals(sequence.keyIn())).toList();
+            if (!in.isEmpty()) {
+                KEY_IN.put(player.getUUID(), in.get(player.getRandom().nextInt(in.size())).key(sequence.map()));
+            }
+        }
         for (BlackSpaceSequence.Event event : sequence.events()) {
             // (MEWO cut open stays so: for good.)
             if (!event.stares().isEmpty() && progress(player).mewoCut()) {
@@ -551,6 +559,16 @@ public final class BlackSpace {
                         new Vec3(event.tint()[0], event.tint()[1], event.tint()[2])));
             }
         }
+        if (event.after() != null && !after && event.key(sequence.map()).equals(KEY_IN.get(player.getUUID()))
+                && !progress(player).keyFound(sequence.index())) {
+            // The one the BLACK KEY was in: once broken open, "You got a KEY."
+            KEY_IN.remove(player.getUUID());
+            later(player, 15, () -> {
+                set(player, progress(player).withKeyFound(sequence.index()));
+                keySound(player);
+                say(player, List.<String[]>of(KEY_LINE));
+            });
+        }
         if (event.follows() > 0) {
             // It goes along with OMORI from now on (the screen black a moment), saying its lines again every so often.
             switched.add(event.key(sequence.map()));
@@ -645,6 +663,17 @@ public final class BlackSpace {
                     new Vec3(map, event.x(), event.y())));
         });
         later(player, 88, () -> say(player, event.after() != null ? event.after().lines() : List.of()));
+    }
+
+    /** Which event each player's BLACK KEY is in this time (WATERMELON: one of its melons; BlackSpaceSequence.keyIn). */
+    private static final Map<UUID, String> KEY_IN = new HashMap<>();
+    /** "You got a KEY." */
+    private static final String[] KEY_LINE = {"", "blackspace.omori.dw_map_of_truth.message_53"};
+
+    /** For tests: which event the player's BLACK KEY is in, or null. */
+    @Nullable
+    public static String keyIn(Player player) {
+        return KEY_IN.get(player.getUUID());
     }
 
     /** Whether a player is where STAB is its way out (CAT DISSECTION): there at any time, back to BLACK SPACE's room. */

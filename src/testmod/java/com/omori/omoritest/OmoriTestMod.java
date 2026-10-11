@@ -3994,6 +3994,76 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_7");
+        // WATERMELON (map 458): no BASIL; its trees standing, its clouds in the sky; its melons break open when used, the
+        // BLACK KEY in one of them ("You got a KEY."); then the RED HANDS where OMORI came in take it back.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 7");
+        // (Standing on its ground: once laid out in the Vast Forest as a map's neighbour, it wasn't laid out here.)
+        serverCheck(40, "in WATERMELON (map 458), standing, without BASIL", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround()
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 458
+                && com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(458).events().stream().noneMatch(e -> e.name().equals("Basil")));
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{9, 22, -90, 8, 3}, {40, 23, -90, 6, 3}, {63, 17, 180, -55, 2}, {31, 27, 180, 25, 2}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(view[0] == 9 ? 40 : 20, () -> screenshot("omoritest_bs7_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // A melon without the key: broken open, nothing in it.
+        int[][] melons = {{31, 24}, {38, 19}, {49, 22}, {64, 20}, {66, 19}, {67, 21}, {82, 17}, {93, 23}, {103, 15}, {71, 12}, {46, 11}, {26, 12}};
+        serverCheck(1, "a melon without the key used", player -> {
+            String in = com.omori.omorimod.blackspace.BlackSpace.keyIn(player);
+            for (int[] m : melons) {
+                if (("458:" + m[0] + "," + m[1]).equals(in)) continue;
+                var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+                player.connection.teleport(at.blockX(m[0]) + 1, at.y() + 1, at.blockZ(m[1] + 2) + 1, 180, 20);
+                BlockPos pos = new BlockPos(at.blockX(m[0]), at.y() + 1, at.blockZ(m[1]));
+                player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                LOGGER.info("[OMORITEST] key in {}, broke {},{}", in, m[0], m[1]);
+                return in != null;
+            }
+            return false;
+        });
+        step(25, () -> screenshot("omoritest_bs7_melon_broken.png"));
+        serverCheck(1, "...no key in it", player -> !com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
+        serverCheck(1, "the melon with the key used", player -> {
+            String in = com.omori.omorimod.blackspace.BlackSpace.keyIn(player);
+            String[] xy = in.substring(4).split(",");
+            int mx = Integer.parseInt(xy[0]), my = Integer.parseInt(xy[1]);
+            var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+            player.connection.teleport(at.blockX(mx) + 1, at.y() + 1, at.blockZ(my + 2) + 1, 180, 20);
+            BlockPos pos = new BlockPos(at.blockX(mx), at.y() + 1, at.blockZ(my));
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(30, () -> check("...\"You got a KEY.\"", sceneLineIs("blackspace.omori.dw_map_of_truth.message_53")));
+        serverCheck(1, "...the BLACK KEY held", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        // The RED HANDS where OMORI came in (8, 21).
+        commands(1, "gamemode spectator");
+        serverCheck(1, "looking at the RED HANDS", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+            player.connection.teleport(at.blockX(8) + 1, at.y() + 2.5, at.blockZ(24) + 1, 180, 15);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_bs7_hands.png"));
+        commands(1, "gamemode survival");
+        serverCheck(1, "onto them", player -> {
+            var hand = com.omori.omorimod.blackspace.BlackSpace.tileCentre(458, new int[]{8, 21});
+            player.connection.teleport(hand.x, hand.y, hand.z, 180, 0);
+            return true;
+        });
+        serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

@@ -192,8 +192,8 @@ public class Hs {
 
     /** BLACK SPACE's layers whose drawings stand up each on its own: map, layer, style (0 turning, 1 upright). */
     static final Object[][] LAYER_STAND = {
-            // CAT DISSECTION: the BUTLER, by the shelves.
-            {451, "Tile Layer 4", 0}};
+            // CAT DISSECTION: the BUTLER, by the shelves. WATERMELON: its clouds (that layer has nothing else), up in the sky.
+            {451, "Tile Layer 4", 0}, {458, "ABOVE ALL - V", 15}};
 
     /** When set, the only tiles {@link #draw} draws. */
     static Set<Long> ONLY_GIDS;
