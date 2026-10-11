@@ -8,6 +8,8 @@ import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceProgress;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsMap;
+import com.omori.omorimod.headspace.HsWorld;
 import com.omori.omorimod.network.BlackSpaceEffectPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.Util;
@@ -497,13 +499,16 @@ public final class BlackSpaceClient {
             VertexConsumer consumer = buffers.getBuffer(type);
             int[] uv = drawn.frames()[frame];
             int color = Math.round(alpha * 255) << 24 | 0xFFFFFF;
-            float table = tableUnder(map, event);
+            HsMap.Thing table = tableUnder(map, event);
             boolean lies = flat;
             Runnable draw = () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
-                    drawn.fw(), drawn.fh(), lies || table >= 0 ? 1 : 2, color);
-            if (table >= 0) {
-                // (On a table: lying on its top (over its thickness), MEWO.)
-                lying(pose, camera, at.add(0, table + 2 / PIXELS_PER_BLOCK, 0), drawn.fh(), draw);
+                    drawn.fw(), drawn.fh(), lies || table != null ? 1 : 2, color);
+            if (table != null) {
+                // (On a table: lying in the middle of its top (over its thickness), MEWO.)
+                HsWorld.Placement place = HsWorld.placement(map);
+                Vec3 middle = new Vec3(place.blockX(0) + (table.left() + table.w() / 2F) / PIXELS_PER_BLOCK, at.y,
+                        place.blockZ(0) + (table.planeZ() - table.tableTopRows() / 2F) / PIXELS_PER_BLOCK);
+                lying(pose, camera, middle.add(0, table.tableHeight() + 2 / PIXELS_PER_BLOCK, 0), drawn.fh(), draw);
             } else if (flat) {
                 lying(pose, camera, at, drawn.fh(), draw);
             } else {
@@ -513,16 +518,17 @@ public final class BlackSpaceClient {
         }
     }
 
-    /** How high the top of the table an event is on is (blocks), or -1 (not on one). */
-    private static float tableUnder(int map, BlackSpaceSequence.Event event) {
+    /** The table an event is on, or null. */
+    @javax.annotation.Nullable
+    private static HsMap.Thing tableUnder(int map, BlackSpaceSequence.Event event) {
         float px = event.x() * 32 + 16, pz = event.y() * 32 + 16;
         for (var thing : Headspace.map(map).things) {
             if (thing.table() && px >= thing.left() && px <= thing.left() + thing.w()
                     && pz >= thing.planeZ() - thing.tableTopRows() && pz <= thing.planeZ()) {
-                return thing.tableHeight();
+                return thing;
             }
         }
-        return -1;
+        return null;
     }
 
     /** Something lying on the floor at {@code at} (centred there, its top to the north), h pixels high. */

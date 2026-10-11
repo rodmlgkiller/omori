@@ -854,6 +854,9 @@ public class Hs {
                     if (!l.json.get("name").getAsString().equals(ls[1])) continue;
                     BufferedImage only = img(pw, ph);
                     draw(only, l.json, tss, w, h, null);
+                    // (What the other layers draw where it was, left there: the shelves behind the BUTLER's head.)
+                    BufferedImage others = img(pw, ph);
+                    for (Layer o : layers) if (o != l && o.json.has("data")) draw(others, o.json, tss, w, h, null);
                     boolean[] seenL = new boolean[pw * ph];
                     for (int i = 0; i < pw * ph; i++) {
                         if (seenL[i] || (only.getRGB(i % pw, i / pw) >>> 24) < 128) continue;
@@ -875,8 +878,8 @@ public class Hs {
                         BufferedImage pic = img(x1 - x0 + 1, y1 - y0 + 1);
                         for (int c : part) {
                             pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
-                            int under = floorTiles.getRGB(c % pw, c / pw);
-                            flat.setRGB(c % pw, c / pw, (under >>> 24) == 0xFF ? under : base.getRGB(c % pw, c / pw));
+                            int under = floorTiles.getRGB(c % pw, c / pw), behind = others.getRGB(c % pw, c / pw);
+                            flat.setRGB(c % pw, c / pw, (behind >>> 24) == 0xFF ? behind : (under >>> 24) == 0xFF ? under : base.getRGB(c % pw, c / pw));
                         }
                         STYLE.put(pic, (int) ls[2]);
                         sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
