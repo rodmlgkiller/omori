@@ -279,9 +279,7 @@ public class Hs {
             // ELEVATOR: BASIL's tower, the scaffolding under its decks.
             {460, "Copy of GROUND - II"},
             // RAFT: the reeds and leaves along its path and its shore.
-            {463, "GROUND - II", true},
-            // SNOWY HILL: the cliffs under its terraces (not the long ones along its stairs), dark rock.
-            {455, "GROUND - II", "dark", 6}};
+            {463, "GROUND - II", true}};
     /** Tiles those leave where they are (map, tiles x0, y0, x1, y1): RAFT's stump, standing up whole. */
     static final int[][] COLUMN_KEEP = {{463, 9, 49, 11, 50}};
 
@@ -930,6 +928,7 @@ public class Hs {
                             if (!any) continue;
                             STYLE.put(pic, single ? 14 : 1);
                             sprites.add(new Sprite(pic, tx * T, r0 * T, (ty + 1) * T - 1, (ty + 1) * T));
+                            if (DECKS.contains(id)) STILTS.put(pic, new int[]{tx, r0});
                         }
                     }
                 }
@@ -1182,6 +1181,11 @@ public class Hs {
             if (side > l && levels[i + 1] == side && levels[i + w] == side && levels[i - w] > l
                     && kinds[i - 1] != 'r' && kinds[i + 1] != 'r' && kinds[i + w] != 'r') levels[i] = side;
         }
+        if (CLIMBED.contains(id)) {
+            climb(layers, tss, w, h, levels, kinds, DECKS.contains(id));
+            // (Decks' scaffolding: under their south edge, up to them.)
+            if (DECKS.contains(id)) stilts(sprites, levels, w);
+        }
         // The tile over stairs (their top, drawn with them): 't'.
         for (int i = w; i < w * h; i++) {
             if (kinds[i] == 'r' && levels[i - w] == levels[i] && kinds[i - w] == '.') kinds[i - w] = 't';
@@ -1209,17 +1213,34 @@ public class Hs {
                 break;
             }
         }
-        if (BLACK_SPACE.contains(id)) {
+        if (BLACK_SPACE.contains(id) && !CLIMBED.contains(id)) {
             // BLACK SPACE's sequences are flat: what can't be walked is just not walked (no raised forest, no cliffs).
             Arrays.fill(levels, 0);
             Arrays.fill(kinds, '.');
             out.remove("wall");
             out.remove("grass");
         }
+        if (GRASS_AT.containsKey(id)) {
+            JsonArray grass = new JsonArray();
+            grass.add(GRASS_AT.get(id)[0]);
+            grass.add(GRASS_AT.get(id)[1]);
+            out.add("grass", grass);
+        }
+        if (CLIMBED.contains(id)) {
+            // (Its cliffs sheer, the picture of their faces on them: see climb.)
+            out.addProperty("sheer", true);
+            JsonArray wall = new JsonArray();
+            wall.add(WALL_AT.get(id)[0]);
+            wall.add(WALL_AT.get(id)[1]);
+            out.add("wall", wall);
+            // (Or decks: slabs, open under them.)
+            if (DECKS.contains(id)) out.addProperty("hollow", true);
+        }
         JsonArray levelRows = new JsonArray(), kindRows = new JsonArray();
         for (int r = 0; r < h; r++) {
             StringBuilder l = new StringBuilder();
-            for (int c = 0; c < w; c++) l.append((char) ('0' + Math.min(9, levels[r * w + c])));
+            // (Up to 9 tiles high; the climbed ones higher, as far as 'z'.)
+            for (int c = 0; c < w; c++) l.append((char) ('0' + Math.min(CLIMBED.contains(id) ? 'z' - '0' : 9, levels[r * w + c])));
             levelRows.add(l.toString());
             kindRows.add(new String(kinds, r * w, w));
         }
@@ -1524,7 +1545,180 @@ public class Hs {
             {"TerrainTiles.json", 15, 25, 17, 25, 'f'}, {"TerrainTiles.json", 15, 22, 17, 22, 'f'},
             {"DW_VastForest.json", 17, 2, 21, 2, 's'}, {"DW_VastForest.json", 17, 3, 17, 3, 'f'},
             {"DW_VastForest.json", 21, 3, 21, 3, 'f'}, {"DW_VastForest.json", 18, 3, 20, 3, 'r'},
+            // SNOWY HILL's: the snow on its terraces, their dark rock faces, its stairs.
+            {"DW_SnowForest.json", 29, 26, 31, 27, 's'}, {"DW_SnowForest.json", 28, 21, 29, 22, 's'},
+            {"DW_SnowForest.json", 26, 28, 28, 30, 'f'}, {"DW_SnowForest.json", 29, 29, 31, 31, 'f'},
+            {"DW_SnowForest.json", 26, 18, 26, 18, 'r'},
+            // ELEVATOR's: BASIL's tower's decks and the ground under it, the scaffolding under the decks, its ladders.
+            {"FA_Church.json", 20, 8, 20, 8, 's'}, {"BS_BasilDeathTrap.json", 1, 9, 1, 9, 's'},
+            {"BS_BasilDeathTrap.json", 29, 21, 32, 26, 's'}, {"FA_Church.json", 30, 5, 30, 5, 'f'},
+            {"BS_BasilDeathTrap.json", 9, 0, 9, 2, 'r'},
     };
+
+    /**
+     * BLACK SPACE's sequences climbed as OMORI's maps are (not flat): SNOWY HILL's terraces, each over the one before
+     * by its faces (TERRAIN), its stairs up to them; their tops all the plain snow on that tile (GRASS_AT).
+     */
+    static final Set<Integer> CLIMBED = Set.of(455, 460);
+    static final Map<Integer, int[]> GRASS_AT = Map.of(455, new int[]{16, 45}, 460, new int[]{16, 36});
+    /** Their raised ground's sides (a tile of its faces), where no face of its own shows. */
+    static final Map<Integer, int[]> WALL_AT = Map.of(455, new int[]{14, 50}, 460, new int[]{16, 36});
+    /**
+     * Of those, the ones whose raised ground is decks on stilts (ELEVATOR's: BASIL's tower): a deck a slab, open under
+     * it ("hollow"), its scaffolding (COLUMN_STAND) standing under its south edge from the ground up to it; their faces
+     * the ground's, not the deck's.
+     */
+    static final Set<Integer> DECKS = Set.of(460);
+    /** The scaffolding stood up on decks maps (COLUMN_STAND): its column and first row, by its picture. */
+    static final Map<BufferedImage, int[]> STILTS = new IdentityHashMap<>();
+
+    /**
+     * Each deck's scaffolding standing under its south edge (where its first row is), from the ground up to the deck
+     * (as tall as the deck is high: its picture over and over from the top), not where OMORI draws it below.
+     */
+    static void stilts(List<Sprite> sprites, int[] levels, int w) {
+        for (int i = 0; i < sprites.size(); i++) {
+            Sprite s = sprites.get(i);
+            int[] at = STILTS.get(s.img);
+            if (at == null || at[1] == 0) continue;
+            int deck = levels[(at[1] - 1) * w + at[0]];
+            if (deck <= 0) continue;
+            BufferedImage pic = img(s.img.getWidth(), deck * T);
+            for (int y = 0; y < pic.getHeight(); y++) for (int x = 0; x < pic.getWidth(); x++) {
+                pic.setRGB(x, y, s.img.getRGB(x, y % s.img.getHeight()));
+            }
+            STYLE.put(pic, STYLE.getOrDefault(s.img, 1));
+            sprites.set(i, new Sprite(pic, s.left, at[1] * T - pic.getHeight(), at[1] * T, at[1] * T + 1));
+        }
+    }
+
+    /**
+     * A climbed map's heights (CLIMBED): each terrace (its tops, TERRAIN's 's', joined) one height, so far over the one
+     * under it as the faces or stairs between them in a column are long (the most of its columns say so; the lowest
+     * terrace, at the map's foot, on the ground); its faces part of the terrace over them (its edge a cliff, standing
+     * where the face ends: see HeadspaceAnchorRenderer, "sheer"), its stairs going up a tile each row from the one to
+     * the other, the faces by stairs as the stairs; nothing else raised.
+     */
+    static void climb(List<Layer> layers, List<Tiled.Ts> tss, int w, int h, int[] levels, char[] kinds, boolean decks) {
+        char[] kind = new char[w * h];
+        Arrays.fill(kind, ' ');
+        for (Layer l : layers) {
+            if (!l.json.has("data")) continue;
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                Tiled.Ts ts = gid == 0 ? null : Tiled.find(tss, gid);
+                if (ts == null) continue;
+                int local = (int) (gid - ts.first()), tx = local % ts.cols(), ty = local / ts.cols();
+                for (Object[] t : TERRAIN) {
+                    if (!t[0].equals(ts.name()) || tx < (int) t[1] || tx > (int) t[3] || ty < (int) t[2] || ty > (int) t[4]) continue;
+                    // (A face or stairs over a top in the same tile wins.)
+                    if (kind[i] == ' ' || kind[i] == 's') kind[i] = (char) t[5];
+                }
+            }
+        }
+        // The terraces: their tops, joined.
+        int[] terrace = new int[w * h];
+        Arrays.fill(terrace, -1);
+        int terraces = 0;
+        for (int i = 0; i < w * h; i++) {
+            if (kind[i] != 's' || terrace[i] >= 0) continue;
+            Deque<Integer> q = new ArrayDeque<>(List.of(i));
+            terrace[i] = terraces;
+            while (!q.isEmpty()) {
+                int c = q.poll(), cx = c % w, cy = c / w;
+                for (int[] n : new int[][]{{cx - 1, cy}, {cx + 1, cy}, {cx, cy - 1}, {cx, cy + 1}}) {
+                    if (n[0] < 0 || n[1] < 0 || n[0] >= w || n[1] >= h) continue;
+                    int j = n[1] * w + n[0];
+                    if (kind[j] == 's' && terrace[j] < 0) {
+                        terrace[j] = terraces;
+                        q.add(j);
+                    }
+                }
+            }
+            terraces++;
+        }
+        // How far one is over another: in each column, a run of faces or stairs from a terrace down to the next.
+        Map<Long, Map<Integer, Integer>> rises = new HashMap<>();
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                int i = y * w + x;
+                if (terrace[i] < 0 || y + 1 >= h || kind[i + w] == 's' || kind[i + w] == ' ') continue;
+                int k = 0;
+                while (y + 1 + k < h && (kind[(y + 1 + k) * w + x] == 'f' || kind[(y + 1 + k) * w + x] == 'r')) k++;
+                int below = y + 1 + k < h ? terrace[(y + 1 + k) * w + x] : -1;
+                if (below >= 0 && below != terrace[i]) rises.computeIfAbsent((long) terrace[i] << 32 | below, p -> new HashMap<>()).merge(k, 1, Integer::sum);
+            }
+        }
+        int[] height = new int[terraces];
+        Arrays.fill(height, Integer.MIN_VALUE);
+        // (From the lowest one, at the map's foot.)
+        int root = -1;
+        for (int i = w * h - 1; i >= 0 && root < 0; i--) if (terrace[i] >= 0) root = terrace[i];
+        Deque<Integer> q = new ArrayDeque<>();
+        if (root >= 0) {
+            height[root] = 0;
+            q.add(root);
+        }
+        while (!q.isEmpty()) {
+            int t = q.poll();
+            for (var e : rises.entrySet()) {
+                int up = (int) (e.getKey() >> 32), down = (int) (long) e.getKey().intValue();
+                int k = Collections.max(e.getValue().entrySet(), Map.Entry.comparingByValue()).getKey();
+                if (up == t && height[down] == Integer.MIN_VALUE) { height[down] = height[t] - k; q.add(down); }
+                if (down == t && height[up] == Integer.MIN_VALUE) { height[up] = height[t] + k; q.add(up); }
+            }
+        }
+        int lowest = 0;
+        for (int t = 0; t < terraces; t++) if (height[t] == Integer.MIN_VALUE) height[t] = 0; else lowest = Math.min(lowest, height[t]);
+        for (int t = 0; t < terraces; t++) height[t] -= lowest;
+        Arrays.fill(levels, 0);
+        Arrays.fill(kinds, '.');
+        for (int i = 0; i < w * h; i++) if (terrace[i] >= 0) levels[i] = height[terrace[i]];
+        // Faces and stairs: by the terraces over and under them, in their column.
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                int i = y * w + x;
+                if (kind[i] != 'f' && kind[i] != 'r') continue;
+                int top = y, bottom = y;
+                while (top > 0 && (kind[(top - 1) * w + x] == 'f' || kind[(top - 1) * w + x] == 'r')) top--;
+                while (bottom + 1 < h && (kind[(bottom + 1) * w + x] == 'f' || kind[(bottom + 1) * w + x] == 'r')) bottom++;
+                int over = top > 0 && terrace[(top - 1) * w + x] >= 0 ? height[terrace[(top - 1) * w + x]] : -1;
+                int under = bottom + 1 < h && terrace[(bottom + 1) * w + x] >= 0 ? height[terrace[(bottom + 1) * w + x]] : 0;
+                if (kind[i] == 'r') {
+                    // (Up a tile each row, from the terrace under them: flat on at the top, if longer than its rise.)
+                    int up = under + bottom - y + 1;
+                    levels[i] = over < 0 ? up : Math.min(over, up);
+                    kinds[i] = over >= 0 && up > over ? '.' : 'r';
+                    // (Shorter than its rise: on up into the terrace over them, a tile each.)
+                    if (y == top && over > under + bottom - top + 1) {
+                        for (int k = 1; k <= over - (under + bottom - top + 1) && top - k >= 0; k++) {
+                            levels[(top - k) * w + x] = under + bottom - top + 1 + k;
+                            kinds[(top - k) * w + x] = 'r';
+                            kind[(top - k) * w + x] = 'x';
+                        }
+                    }
+                } else {
+                    // (On decks: the scaffolding under them stands on the ground.)
+                    levels[i] = decks ? 0 : Math.max(over, under);
+                }
+            }
+        }
+        if (decks) return;
+        // Faces beside stairs (two tiles of them, their sides): as the stairs there.
+        int[] beside = levels.clone();
+        for (int i = 0; i < w * h; i++) {
+            if (kind[i] != 'f') continue;
+            int x = i % w;
+            for (int dx : new int[]{-1, 1, -2, 2}) {
+                int nx = x + dx;
+                if (nx < 0 || nx >= w || kinds[i + dx] != 'r' || Math.abs(dx) == 2 && kind[i + dx / 2] != 'f') continue;
+                beside[i] = levels[i + dx];
+                break;
+            }
+        }
+        System.arraycopy(beside, 0, levels, 0, w * h);
+    }
 
     /**
      * Each tile's height (in tiles): how many cliff faces or stairs lie under it, going down the map through cliffs'

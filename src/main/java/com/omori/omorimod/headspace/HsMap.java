@@ -129,6 +129,13 @@ public final class HsMap {
     public final int wallX, wallY;
     /** A plain grass tile (for raised ground's tops), or -1. */
     public final int grassX, grassY;
+    /**
+     * Whether its raised ground's edges are sheer cliffs, the picture of their faces on them (what OMORI draws over
+     * the drop, as tall as it: SNOWY HILL's terraces); their other sides the wall tile, of the map's own picture.
+     */
+    public final boolean sheer;
+    /** Whether its raised ground is decks, slabs open under them (BASIL's tower, on its scaffolding). */
+    public final boolean hollow;
     private final char[] cells;
     /** Heights in tiles, and 'f' cliff faces / 'r' stairs (else '.'). */
     private final byte[] levels;
@@ -154,6 +161,8 @@ public final class HsMap {
         grassY = json.has("grass") ? json.getAsJsonArray("grass").get(1).getAsInt() : -1;
         wallX = json.has("wall") ? json.getAsJsonArray("wall").get(0).getAsInt() : -1;
         wallY = json.has("wall") ? json.getAsJsonArray("wall").get(1).getAsInt() : -1;
+        sheer = json.has("sheer") && json.get("sheer").getAsBoolean();
+        hollow = json.has("hollow") && json.get("hollow").getAsBoolean();
         levels = new byte[width * height];
         kinds = new char[width * height];
         java.util.Arrays.fill(kinds, '.');

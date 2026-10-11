@@ -241,7 +241,10 @@ public final class Headspace {
                         if (own) {
                             int top = stairs ? ground - 2 : ground;
                             for (int y = 0; y <= top; y++) {
-                                blocks.put(new BlockPos(x, y, z), floor);
+                                // (Decks: the ground, and their slab, open between.)
+                                if (!map.hollow || y == 0 || y >= top - 1) {
+                                    blocks.put(new BlockPos(x, y, z), floor);
+                                }
                             }
                             // A cave's roof: its top's last two blocks (walked under).
                             for (int y = 2 * map.roof(tx, ty) - 1; map.roof(tx, ty) > 0 && y <= 2 * map.roof(tx, ty); y++) {

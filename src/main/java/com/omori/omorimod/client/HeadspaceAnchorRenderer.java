@@ -559,8 +559,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 if (level > 0) {
                     // The playground's cliff face, all round (rocks: their own picture down their sides).
                     boolean rock = kind == 'k';
-                    Quads side = rock ? ground : cliff;
-                    float wu0 = rock ? u0 : 0, wu1 = rock ? u1 : 1, wv0 = rock ? v0 : 0, wv1 = rock ? v1 : 1;
+                    // (Sheer ones: the map's own wall tile, half a pixel in.)
+                    boolean own = map.sheer && map.wallX >= 0;
+                    Quads side = rock || own ? ground : cliff;
+                    float wu0 = rock ? u0 : own ? (map.wallX * T + 0.5F) / tw : 0, wu1 = rock ? u1 : own ? ((map.wallX + 1) * T - 0.5F) / tw : 1;
+                    float wv0 = rock ? v0 : own ? (map.wallY * T + 0.5F) / th : 0, wv1 = rock ? v1 : own ? ((map.wallY + 1) * T - 0.5F) / th : 1;
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
@@ -575,14 +578,23 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             float xs = s[0] == -1 ? x : x + 2, h0 = 1 + 2 * map.level(nx, ny), base = top - 2;
                             for (int i = 0; i < 4; i++) {
                                 float y1 = base + 0.5F * (i + 1), zf = z + 2 - 0.5F * i, zb = zf - 0.5F;
-                                if (y1 <= h0 + 0.01F) continue;
-                                float pv0 = wv1 - (wv1 - wv0) * (y1 - h0) / 2;
-                                side.upright(xs, zb, xs, zf, h0, y1, wu0, Math.max(wv0, pv0), wu1, wv1);
+                                // (A deck's ladder: each step its own, open under it.)
+                                float from = map.hollow ? Math.max(h0, y1 - 0.5F) : h0;
+                                if (y1 <= from + 0.01F) continue;
+                                float pv0 = wv1 - (wv1 - wv0) * (y1 - from) / 2;
+                                side.upright(xs, zb, xs, zf, from, y1, wu0, Math.max(wv0, pv0), wu1, wv1);
                             }
                             continue;
                         }
                         if (s[1] == -1 && kind == 'r') continue;
-                        float low = 1 + 2 * below;
+                        // (A deck: its edge a slab's, a block thick, open under it.)
+                        float low = map.hollow ? Math.max(1 + 2 * below, top - 1) : 1 + 2 * below;
+                        if (map.sheer && !map.hollow && s[1] == 1) {
+                            // Its face, the cliff OMORI draws over the drop (the rows of it up to here), sheer.
+                            int rows = Math.min(level - below, ty + 1);
+                            ground.upright(x, z + 2, x + 2, z + 2, low, top, u0, (ty + 1 - rows) * T / th, u1, v1);
+                            continue;
+                        }
                         // A whole tile's picture for each tile of height.
                         for (float yb = low; yb < top - 0.01F; yb += 2) {
                             float yt = Math.min(top, yb + 2);

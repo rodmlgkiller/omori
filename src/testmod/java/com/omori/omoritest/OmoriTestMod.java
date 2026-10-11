@@ -4379,10 +4379,10 @@ public final class OmoriTestMod {
                 && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 460);
         step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
-        for (int[] view : new int[][]{{27, 84, 180, 5, 4}, {22, 41, 180, 10, 3}, {24, 15, 180, 10, 3}}) {
+        for (int[] view : new int[][]{{27, 84, 180, 5, 4}, {27, 80, 180, -30, 3}, {22, 41, 180, 10, 3}, {24, 15, 180, 10, 3}, {2, 45, 270, 15, 45}, {48, 60, 115, 20, 50}, {25, 84, 180, 30, 75}}) {
             serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(460);
-                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(460, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
                 return true;
             });
             step(20, () -> screenshot("omoritest_bs12_" + view[0] + "_" + view[1] + ".png"));
@@ -4391,14 +4391,14 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
         serverCheck(1, "onto the ELEVATOR alone", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(460);
-            player.connection.teleport(at.blockX(20) + 1, at.y() + 1, at.blockZ(38) + 1, 180, 10);
+            player.connection.teleport(at.blockX(20) + 1, floorY(460, 20, 38), at.blockZ(38) + 1, 180, 10);
             return true;
         });
         step(10, () -> check("...nothing", scene() == null));
         serverCheck(1, "BASIL at the top", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(460);
-            player.connection.teleport(at.blockX(24) + 1, at.y() + 1, at.blockZ(12) + 1, 180, 10);
-            BlockPos pos = new BlockPos(at.blockX(24), at.y() + 1, at.blockZ(10));
+            player.connection.teleport(at.blockX(24) + 1, floorY(460, 24, 12), at.blockZ(12) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(24), floorY(460, 24, 10), at.blockZ(10));
             var state = player.level().getBlockState(pos);
             state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
             return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
@@ -4412,12 +4412,12 @@ public final class OmoriTestMod {
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         serverCheck(1, "with him onto the ELEVATOR", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(460);
-            player.connection.teleport(at.blockX(20) + 1, at.y() + 1, at.blockZ(37) + 1, 180, 10);
+            player.connection.teleport(at.blockX(20) + 1, floorY(460, 20, 37), at.blockZ(37) + 1, 180, 10);
             return true;
         });
         serverCheck(5, "...on it", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(460);
-            player.connection.teleport(at.blockX(20) + 1, at.y() + 1, at.blockZ(38) + 1, 180, 10);
+            player.connection.teleport(at.blockX(20) + 1, floorY(460, 20, 38), at.blockZ(38) + 1, 180, 10);
             return true;
         });
         step(10, () -> check("...\"An elevator? ... Maybe it can take us back home!\"", sceneLineIs("blackspace.omori.black_space_rev.message_295")));
@@ -4901,10 +4901,10 @@ public final class OmoriTestMod {
         step(1, () -> check("...snowing", com.omori.omorimod.client.BlackSpaceClient.raining() == 20));
         var crown = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(455).events().stream().filter(e -> e.name().equals("Crown")).findFirst().orElseThrow();
         commands(1, "gamemode spectator");
-        for (int[] view : new int[][]{{18, 75, 180, 0, 3}, {20, 40, 180, 0, 3}, {19, 18, 180, 5, 3}}) {
+        for (int[] view : new int[][]{{18, 75, 180, 0, 3}, {18, 78, 180, -25, 3}, {20, 40, 180, 0, 3}, {19, 18, 180, 5, 3}, {2, 45, 270, 10, 30}, {38, 60, 115, 25, 40}, {20, 79, 180, 35, 60}}) {
             serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
                 return true;
             });
             step(20, () -> screenshot("omoritest_bs19_" + view[0] + "_" + view[1] + ".png"));
@@ -4913,8 +4913,8 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
         serverCheck(1, "a statue", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(17) + 1, at.y() + 1, at.blockZ(72) + 1, 180, 10);
-            BlockPos pos = new BlockPos(at.blockX(17), at.y() + 1, at.blockZ(70));
+            player.connection.teleport(at.blockX(17) + 1, floorY(455, 17, 72), at.blockZ(72) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(17), floorY(455, 17, 70), at.blockZ(70));
             var state = player.level().getBlockState(pos);
             state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
             return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
@@ -4925,8 +4925,8 @@ public final class OmoriTestMod {
         for (int answer : new int[]{1, 0}) {
             serverCheck(1, "the FLOWER CROWN", player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-                player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(15) + 1, 180, 10);
-                BlockPos pos = new BlockPos(at.blockX(19), at.y() + 1, at.blockZ(13));
+                player.connection.teleport(at.blockX(19) + 1, floorY(455, 19, 15), at.blockZ(15) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(19), floorY(455, 19, 13), at.blockZ(13));
                 var state = player.level().getBlockState(pos);
                 state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
                 return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
@@ -4944,8 +4944,8 @@ public final class OmoriTestMod {
         }
         serverCheck(1, "the church's door", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(13) + 1, 180, 10);
-            BlockPos pos = new BlockPos(at.blockX(19), at.y() + 1, at.blockZ(12));
+            player.connection.teleport(at.blockX(19) + 1, floorY(455, 19, 13), at.blockZ(13) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(19), floorY(455, 19, 12), at.blockZ(12));
             var state = player.level().getBlockState(pos);
             state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
             return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
@@ -4954,19 +4954,19 @@ public final class OmoriTestMod {
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         serverCheck(1, "the BLACK KEY", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(24) + 1, at.y() + 1, at.blockZ(34) + 1, 0, 10);
+            player.connection.teleport(at.blockX(24) + 1, floorY(455, 24, 34), at.blockZ(34) + 1, 0, 10);
             return true;
         });
         serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(18));
         serverCheck(1, "looking at the RED HANDS", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(76) + 1, 180, 35);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 76), at.blockZ(76) + 1, 180, 35);
             return true;
         });
         step(10, () -> screenshot("omoritest_bs19_hands.png"));
         serverCheck(1, "the RED HANDS where OMORI came in", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(73) + 1, 180, 10);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 73), at.blockZ(73) + 1, 180, 10);
             return true;
         });
         serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
@@ -4976,12 +4976,12 @@ public final class OmoriTestMod {
                 && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
         serverCheck(1, "off them", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(75) + 1, 180, 10);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 75), at.blockZ(75) + 1, 180, 10);
             return true;
         });
         serverCheck(5, "...back onto them", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(73) + 1, 180, 10);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 73), at.blockZ(73) + 1, 180, 10);
             return true;
         });
         serverCheck(15, "...taken back", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
@@ -5832,6 +5832,11 @@ public final class OmoriTestMod {
     private static com.omori.omorimod.blackspace.BlackSpaceSequence.Event bs4Event(int x, int y) {
         return com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(505).events().stream()
                 .filter(e -> e.x() == x && e.y() == y).findFirst().orElseThrow();
+    }
+
+    /** The y a map's tile is walked at (its ground, raised as high as its level). */
+    private static int floorY(int map, int tx, int ty) {
+        return com.omori.omorimod.headspace.HsWorld.placement(map).y() + 1 + 2 * com.omori.omorimod.headspace.Headspace.map(map).level(tx, ty);
     }
 
     /** The camera on what goes along with OMORI in BLACK SPACE (BASIL), at his middle. */
