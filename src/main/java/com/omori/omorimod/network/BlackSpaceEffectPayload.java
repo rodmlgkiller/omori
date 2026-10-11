@@ -31,7 +31,11 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** The screen tinted (OMORI's Tint Screen: red, green, blue of its tone), then back. */
         TINT,
         /** A sequence's event (map, x, y) goes along with OMORI from now on (SOMETHING): the screen black a moment. */
-        FOLLOW
+        FOLLOW,
+        /** The same, walking along at once (BASIL out of the web). */
+        FOLLOW_ALONG,
+        /** What went along with OMORI stays where it is (BASIL, the spiders all over him). */
+        STAY
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =

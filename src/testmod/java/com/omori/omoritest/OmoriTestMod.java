@@ -4116,6 +4116,81 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_9");
+        // SPIDER (map 459): BASIL caught in a web ("Oh, thank goodness you're here"); going off without him: "Aren't you
+        // forgetting someone?", back a step; the web cut, he comes along ("Lead the way, OMORI!"), talks about spiders as
+        // they go, then they get him and he stays behind ("OMORI... Please... help...").
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 9");
+        serverCheck(40, "in SPIDER (map 459), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 459);
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(30, () -> check("BASIL in the web: \"Oh, thank goodness you're here, OMORI.\"", sceneLineIs("blackspace.omori.black_space_rev.message_250")));
+        step(1, () -> {
+            mc.player.setYRot(180);
+            mc.player.setXRot(5);
+        });
+        step(10, () -> screenshot("omoritest_bs9_web.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        double[] spiderZ = new double[1];
+        serverCheck(1, "off without BASIL", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+            player.connection.teleport(at.blockX(52) + 1, at.y() + 1, at.blockZ(29) + 1, 0, 10);
+            spiderZ[0] = at.blockZ(29) + 1;
+            return true;
+        });
+        step(8, () -> check("...\"Aren't you forgetting someone?\"", sceneLineIs("blackspace.omori.black_space_rev.message_269")));
+        serverCheck(1, "...back a step", player -> player.getZ() < spiderZ[0] - 1);
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the web cut", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+            player.connection.teleport(at.blockX(53) + 1, at.y() + 1, at.blockZ(25) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(53), at.y() + 1, at.blockZ(23));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(10, () -> check("...\"Phew...\"", sceneLineIs("blackspace.omori.black_space_rev.message_251")));
+        serverCheck(1, "...BASIL along", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 1);
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...following OMORI", com.omori.omorimod.client.BlackSpaceClient.following()));
+        serverCheck(1, "walking off with him", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+            player.connection.teleport(at.blockX(53) + 1, at.y() + 1, at.blockZ(30) + 1, 0, 10);
+            return true;
+        });
+        step(10, () -> check("...the blocks let OMORI by now", scene() == null));
+        step(5, () -> {
+            mc.player.setYRot(180);
+            mc.player.setXRot(10);
+        });
+        step(10, () -> screenshot("omoritest_bs9_along.png"));
+        // His chatter (hurried), then the spiders get him.
+        String[] chatter = {"254", "256", "258", "260"};
+        for (String line : chatter) {
+            serverCheck(1, "BASIL talks", player -> {
+                com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                return true;
+            });
+            step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        serverCheck(1, "the spiders get him", player -> {
+            com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+            return true;
+        });
+        step(8, () -> check("...\"There's so many of them... I can't get them off!\"", sceneLineIs("blackspace.omori.black_space_rev.message_263")));
+        serverCheck(1, "...left behind", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 2);
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "OMORI goes on", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+            player.connection.teleport(at.blockX(53) + 1, at.y() + 1, at.blockZ(34) + 1, 180, 10);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_bs9_left.png"));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

@@ -22,7 +22,14 @@ import java.util.List;
  */
 public record BlackSpaceSequence(int index, int map, int x, int y, int dir, String name, @Nullable Parallax parallax,
                                  @Nullable int[] door, @Nullable int[] key, boolean keyGiven, @Nullable String keyIn, List<int[]> hands,
-                                 List<Event> events) {
+                                 List<Event> events, @Nullable Spider spider) {
+
+    /**
+     * SPIDER's scene: what BASIL says once cut out of the web, what he says going along with OMORI (a group each time),
+     * and when the spiders get him and he is left behind.
+     */
+    public record Spider(List<String[]> freed, List<List<String[]>> chatter, List<String[]> left) {
+    }
 
     /** A parallax (textures/blackspace/parallax/&lt;name&gt;.png) and how it scrolls (OMORI's parallaxSx, Sy). */
     public record Parallax(String name, int sx, int sy) {
@@ -137,7 +144,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 out.add(new BlackSpaceSequence(index++, s.get("map").getAsInt(), s.get("x").getAsInt(), s.get("y").getAsInt(),
                         s.get("dir").getAsInt(), s.get("name").getAsString(), parallax, s.has("door") ? ints(s.getAsJsonArray("door")) : null,
                         s.has("key") ? ints(s.getAsJsonArray("key")) : null, s.has("keyGiven") && s.get("keyGiven").getAsBoolean(),
-                        s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events)));
+                        s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events),
+                        s.has("spider") ? spider(s.getAsJsonObject("spider")) : null));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
@@ -158,6 +166,16 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("follows") ? o.get("follows").getAsInt() : 0, o.has("every") ? o.get("every").getAsInt() : 0,
                 o.has("stages") ? ints(o.getAsJsonArray("stages")) : new int[0], later(o), o.has("stares") ? lines(o, "stares") : List.of(),
                 o.has("question") ? pair(o.getAsJsonArray("question")) : null);
+    }
+
+    private static Spider spider(JsonObject o) {
+        List<List<String[]>> chatter = new ArrayList<>();
+        for (JsonElement group : o.getAsJsonArray("chatter")) {
+            List<String[]> lines = new ArrayList<>();
+            group.getAsJsonArray().forEach(l -> lines.add(pair(l.getAsJsonArray())));
+            chatter.add(List.copyOf(lines));
+        }
+        return new Spider(o.has("freed") ? lines(o, "freed") : List.of(), List.copyOf(chatter), lines(o, "left"));
     }
 
     private static List<List<String[]>> later(JsonObject o) {

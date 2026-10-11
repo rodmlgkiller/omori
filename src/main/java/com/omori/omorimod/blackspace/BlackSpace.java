@@ -185,6 +185,7 @@ public final class BlackSpace {
         BUTLER_TALKS.remove(player.getUUID());
         LATER.remove(player.getUUID());
         KEY_IN.remove(player.getUUID());
+        SPIDER.remove(player.getUUID());
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -426,6 +427,10 @@ public final class BlackSpace {
         PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
                 new Vec3(sequence.map(), -1, -1)));
         MEWO_YES.remove(player.getUUID());
+        SPIDER.remove(player.getUUID());
+        if (sequence.spider() != null) {
+            SPIDER.put(player.getUUID(), new long[3]);
+        }
         if (sequence.keyIn() != null) {
             // Which of them the BLACK KEY is in, this time.
             List<BlackSpaceSequence.Event> in = sequence.events().stream().filter(e -> e.name().equals(sequence.keyIn())).toList();
@@ -457,6 +462,7 @@ public final class BlackSpace {
             return false;
         }
         repeat(player, sequence, x);
+        spiderTick(player, sequence);
         List<Later> due = LATER.get(player.getUUID());
         if (due != null) {
             long now = player.level().getGameTime();
@@ -528,6 +534,10 @@ public final class BlackSpace {
         }
         if (!event.stares().isEmpty()) {
             mewo(player, sequence, event);
+            return;
+        }
+        if (sequence.spider() != null && (event.name().equals("omoriWeb") || event.name().equals("Block"))) {
+            spider(player, sequence, event);
             return;
         }
         Set<String> switched = SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
@@ -663,6 +673,80 @@ public final class BlackSpace {
                     new Vec3(map, event.x(), event.y())));
         });
         later(player, 88, () -> say(player, event.after() != null ? event.after().lines() : List.of()));
+    }
+
+    // ---------------------------------------------------------------- SPIDER
+
+    /** Where each player is in SPIDER's scene: {stage (0 BASIL in the web, 1 along, 2 left behind), chatter said, next}. */
+    private static final Map<UUID, long[]> SPIDER = new HashMap<>();
+    /** BASIL's chatter: the first after 600 frames, then every 15 seconds and the time to read it. */
+    private static final int CHATTER_FIRST = 200, CHATTER_EVERY = 360;
+    /** "Umm... OMORI? Aren't you forgetting someone?" */
+    private static final String[] FORGETTING = {"blackspace.omori.speaker.basil", "blackspace.omori.black_space_rev.message_269"};
+
+    /**
+     * SPIDER's web (event 3), used: cut (OMORI's knife), gone; BASIL out of it, "Phew... ... Lead the way, OMORI!", along
+     * with OMORI from then on. Its blocks (event 21...), while he is still in the web: "Umm... OMORI? Aren't you forgetting
+     * someone?", OMORI back a step.
+     */
+    private static void spider(ServerPlayer player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
+        long[] at = SPIDER.computeIfAbsent(player.getUUID(), u -> new long[3]);
+        if (event.name().equals("Block")) {
+            if (at[0] == 0) {
+                say(player, List.<String[]>of(FORGETTING));
+                // (OMORI's "Move Up": a tile north.)
+                player.connection.teleport(player.getX(), player.getY(), player.getZ() - 2, player.getYRot(), player.getXRot());
+            }
+            return;
+        }
+        if (at[0] != 0) {
+            return;
+        }
+        player.playNotifySound(ModSounds.SKILL_STAB.value(), SoundSource.PLAYERS, 0.9F, 1);
+        Set<String> switched = SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
+        switched.add(event.key(sequence.map()));
+        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
+                new Vec3(sequence.map(), event.x(), event.y())));
+        say(player, sequence.spider().freed());
+        sequence.events().stream().filter(e -> e.name().equals("Basil")).findFirst().ifPresent(basil -> {
+            switched.add(basil.key(sequence.map()));
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.FOLLOW_ALONG,
+                    new Vec3(sequence.map(), basil.x(), basil.y())));
+        });
+        at[0] = 1;
+        at[1] = 0;
+        at[2] = player.level().getGameTime() + CHATTER_FIRST;
+    }
+
+    /** BASIL along with OMORI: his chatter in turn; at its end the spiders get him and he stays behind. */
+    private static void spiderTick(ServerPlayer player, BlackSpaceSequence sequence) {
+        long[] at = SPIDER.get(player.getUUID());
+        if (at == null || sequence.spider() == null || at[0] != 1 || player.level().getGameTime() < at[2]) {
+            return;
+        }
+        List<List<String[]>> chatter = sequence.spider().chatter();
+        if (at[1] < chatter.size()) {
+            say(player, chatter.get((int) at[1]++));
+            at[2] = player.level().getGameTime() + CHATTER_EVERY;
+        } else {
+            say(player, sequence.spider().left());
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.STAY, Vec3.ZERO));
+            at[0] = 2;
+        }
+    }
+
+    /** For tests: BASIL's next words now. */
+    public static void hurrySpider(Player player) {
+        long[] at = SPIDER.get(player.getUUID());
+        if (at != null) {
+            at[2] = 0;
+        }
+    }
+
+    /** For tests: where the player is in SPIDER's scene (stage), or -1. */
+    public static int spiderStage(Player player) {
+        long[] at = SPIDER.get(player.getUUID());
+        return at == null ? -1 : (int) at[0];
     }
 
     /** Which event each player's BLACK KEY is in this time (WATERMELON: one of its melons; BlackSpaceSequence.keyIn). */

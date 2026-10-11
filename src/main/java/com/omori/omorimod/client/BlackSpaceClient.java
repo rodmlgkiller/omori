@@ -129,13 +129,16 @@ public final class BlackSpaceClient {
                 tint = at;
             }
             // (Once what it says is over: the screen black a moment, and it is with OMORI.)
-            case FOLLOW -> {
+            case FOLLOW, FOLLOW_ALONG -> {
                 SWITCHED_AT.put(key(at), PENDING);
                 followKey = key(at);
                 followMap = (int) at.x;
                 followSince = PENDING;
+                followBlack = effect == BlackSpaceEffectPayload.Effect.FOLLOW;
+                followStays = false;
                 TRAIL.clear();
             }
+            case STAY -> followStays = true;
         }
     }
 
@@ -144,6 +147,8 @@ public final class BlackSpaceClient {
     private static String followKey;
     private static int followMap;
     private static long followSince = -1;
+    /** Whether the screen goes black a moment as it starts (SOMETHING's), and whether it stays where it is now (BASIL). */
+    private static boolean followBlack, followStays;
     /** Where OMORI has been lately (the follower walks along it), newest last. */
     private static final java.util.ArrayDeque<Vec3> TRAIL = new java.util.ArrayDeque<>();
     /** When the follower last moved (ms). */
@@ -335,7 +340,8 @@ public final class BlackSpaceClient {
             if (switchedAt != null && switchedAt == PENDING && mc.screen == null) {
                 SWITCHED_AT.put(event.key(map), switchedAt = Util.getMillis());
             }
-            if (switchedAt != null && event.follows() > 0 && (switchedAt != PENDING || followKey != null && followSince != PENDING)) {
+            boolean followed = event.follows() > 0 || event.key(map).equals(followKey);
+            if (switchedAt != null && followed && (switchedAt != PENDING || followKey != null && followSince != PENDING)) {
                 // (With OMORI now: see drawFollower.)
                 continue;
             }
@@ -443,14 +449,22 @@ public final class BlackSpaceClient {
             if (mc.screen != null) {
                 return;
             }
-            followSince = Util.getMillis();
-            blackSince = followSince;
+            followSince = Util.getMillis() - (followBlack ? 0 : BLACK_IN_MS);
+            if (followBlack) {
+                blackSince = followSince;
+            }
             TRAIL.add(BlackSpace.tileCentre(sequence.map(), new int[]{event.x(), event.y()}));
         }
         if (Util.getMillis() - followSince < BLACK_IN_MS) {
             return;
         }
         Vec3 feet = mc.player.position();
+        if (followStays && lastFollowAt != null) {
+            // (Left behind: where it was, no longer following.)
+            feet = lastFollowAt;
+            TRAIL.clear();
+            TRAIL.add(lastFollowAt);
+        }
         if (TRAIL.isEmpty() || TRAIL.getLast().distanceTo(feet) > 0.2) {
             TRAIL.add(feet);
             while (TRAIL.size() > 64) {

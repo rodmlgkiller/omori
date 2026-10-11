@@ -26,8 +26,14 @@ public class Bs {
             {511, 20, 22, 2, "Time"}, {506, 36, 19, 2, "Incubation Chamber"}, {464, 10, 159, 8, "Playground"},
             {455, 18, 73, 2, "Snowy Hill"}};
     static final String RAW = "https://raw.githubusercontent.com/Escartem/OmoriSource/master/project/";
+    /** OMORI's name box codes for its friends. */
+    static final Map<String, String> FRIENDS = Map.of("bas", "BASIL", "kel", "KEL", "aub", "AUBREY", "her", "HERO", "mar", "MARI",
+            "omo", "OMORI", "sun", "SUNNY");
+
     /** Events left out of a sequence (map -> names): WATERMELON without BASIL (nor what he does there). */
-    static final Map<Integer, Set<String>> NO_EVENTS = Map.of(458, Set.of("Basil", "initialize", "INIT", "Dialogue"));
+    static final Map<Integer, Set<String>> NO_EVENTS = Map.of(458, Set.of("Basil", "initialize", "INIT", "Dialogue"),
+            // (SPIDER: BASIL freed, going along, left behind: the "spider" scene.)
+            459, Set.of("Basil2 The Second", "Basil Follower", "Scene"));
     /** Sequences whose BLACK KEY is in one of their events (map -> name): one of WATERMELON's melons. */
     static final Map<Integer, String> KEY_IN = Map.of(458, "Melon");
 
@@ -99,6 +105,7 @@ public class Bs {
                     }
                 }
             }
+            if (id == 459 && Files.exists(data)) seq.add("spider", spider(JsonParser.parseString(Files.readString(data)).getAsJsonObject()));
             if (KEY_IN.containsKey(id)) {
                 // (In one of those events, found once it is used: WATERMELON's melons. Without BASIL to lead the way
                 // out, the RED HANDS come where OMORI came in.)
@@ -208,6 +215,12 @@ public class Bs {
                 SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
             }
         }
+        // SPIDER's web round BASIL: cut, gone.
+        if (ev.get("name").getAsString().equals("omoriWeb")) {
+            JsonObject gone = new JsonObject();
+            gone.add("lines", new JsonArray());
+            out.add("after", gone);
+        }
         // CAT DISSECTION's BUTLER: what his later pages say, in order (once he has given the key, once MEWO is cut
         // open and after).
         if (ev.get("name").getAsString().equals("BUTLER")) {
@@ -239,6 +252,46 @@ public class Bs {
             if (question != null) out.add("question", question);
         }
         return sprite != null || says || out.has("after") ? out : null;
+    }
+
+    /**
+     * SPIDER's scene: what BASIL says once OMORI has cut him out of the web ("Basil2 The Second"), what he says going
+     * along (the "Scene" event's lines, a group each time it waits a while), and when he is left behind (its last page).
+     */
+    static JsonObject spider(JsonObject map) throws Exception {
+        JsonObject out = new JsonObject();
+        JsonArray chatter = new JsonArray(), left = new JsonArray();
+        for (JsonElement e : map.getAsJsonArray("events")) {
+            if (e == null || e.isJsonNull()) continue;
+            JsonObject ev = e.getAsJsonObject();
+            String name = ev.get("name").getAsString();
+            JsonArray pages = ev.getAsJsonArray("pages");
+            if (name.equals("Basil2 The Second")) {
+                for (JsonElement p : pages) {
+                    JsonObject said = new JsonObject();
+                    if (says(p.getAsJsonObject(), said)) out.add("freed", said.getAsJsonArray("lines"));
+                }
+            } else if (name.equals("Scene")) {
+                for (int i = 1; i < pages.size(); i++) {
+                    JsonArray group = new JsonArray();
+                    for (JsonElement c : pages.get(i).getAsJsonObject().getAsJsonArray("list")) {
+                        JsonObject cmd = c.getAsJsonObject();
+                        boolean wait = cmd.get("code").getAsInt() == 230 && cmd.getAsJsonArray("parameters").get(0).getAsInt() >= 50;
+                        if (wait && !group.isEmpty() && i == 1) {
+                            chatter.add(group);
+                            group = new JsonArray();
+                        }
+                        String m = message(cmd);
+                        JsonArray line = m == null ? null : line(m);
+                        if (line != null) (i == 1 ? group : left).add(line);
+                    }
+                    if (i == 1 && !group.isEmpty()) chatter.add(group);
+                }
+            }
+        }
+        out.add("chatter", chatter);
+        out.add("left", left);
+        return out;
     }
 
     /** A page's first Wait at its top level (frames), or 0. */
@@ -451,8 +504,10 @@ public class Bs {
         if (raw == null) return null;
         String speaker = "";
         Matcher n = Pattern.compile("\\\\n<([^>]*)>").matcher(raw);
-        if (n.find()) {
-            String who = n.group(1).trim();
+        // (Or OMORI's codes for its friends' name boxes: \bas BASIL...)
+        Matcher friend = Pattern.compile("^\\s*\\\\(bas|kel|aub|her|mar|omo|sun)(?![a-z])").matcher(raw);
+        String who = n.find() ? n.group(1).trim() : friend.find() ? FRIENDS.get(friend.group(1)) : null;
+        if (who != null) {
             speaker = "blackspace.omori.speaker." + who.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
             LANG.put(speaker, who);
         }
