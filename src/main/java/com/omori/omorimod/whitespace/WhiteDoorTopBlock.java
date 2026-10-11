@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -45,7 +46,8 @@ public class WhiteDoorTopBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return WhiteSpaceObject.WHITE_DOOR.shape(state.getValue(WhiteSpaceObjectBlock.FACING));
+        return WhiteSpaceObjectBlock.hiddenFrom(context, pos.below(), WhiteSpaceObject.WHITE_DOOR) ? Shapes.empty()
+                : WhiteSpaceObject.WHITE_DOOR.shape(state.getValue(WhiteSpaceObjectBlock.FACING));
     }
 
     @Override

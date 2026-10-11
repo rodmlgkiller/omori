@@ -1,5 +1,6 @@
 {
   "variants": {
-    "": { "model": "omori:block/white_space_floor" }
+    "black=false": { "model": "omori:block/white_space_floor" },
+    "black=true": { "model": "omori:block/black_space_floor" }
   }
 }

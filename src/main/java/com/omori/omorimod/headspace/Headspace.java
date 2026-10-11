@@ -44,10 +44,12 @@ public final class Headspace {
     public static final ResourceKey<Level> LEVEL =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "vast_forest"));
 
-    public static final int[] MAPS = {89, 90, 92, 117, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163,
-            349, 350, 351, 352, 353, 354,
+    public static final int[] MAPS = java.util.stream.IntStream.concat(java.util.stream.IntStream.of(89, 90, 92, 117, 152, 153, 154,
+            155, 156, 157, 158, 159, 160, 161, 162, 163, 349, 350, 351, 352, 353, 354,
             // The Vast Forest past the playground: PINWHEEL FOREST (south, east, west), the old shoe, the coasts, the train station.
-            95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105};
+            95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105),
+            // BLACK SPACE's sequences (blackspace/BlackSpaceSequence), each a piece of its own, black all round.
+            java.util.Arrays.stream(com.omori.omorimod.blackspace.BlackSpaceSequence.maps())).toArray();
     public static final int SLOT = 512, CHUNK = 16;
     /** The forest's (and walls') height in blocks. */
     public static final int WALL_HEIGHT = 3;
@@ -618,8 +620,12 @@ public final class Headspace {
         }
         int id = mapAt(player.getX(), player.getY(), player.getZ());
         if (player.getY() < -16) {
-            // Fallen off: back to the stump.
-            enterFromNeighbors(player);
+            // Fallen off: back to the stump (out of BLACK SPACE's sequences, back to its room).
+            if (com.omori.omorimod.blackspace.BlackSpace.isSequence(mapAt(player.getX(), player.getZ()))) {
+                com.omori.omorimod.blackspace.BlackSpace.backToRoom(player, false);
+            } else {
+                enterFromNeighbors(player);
+            }
             return;
         }
         if (id < 0) {
@@ -635,6 +641,9 @@ public final class Headspace {
         seats(player);
         HsMap map = map(id);
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
+        if (com.omori.omorimod.blackspace.BlackSpace.sequenceTick(player, id, x, y)) {
+            return;
+        }
         MariStory.tick(player, id, x, y);
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;

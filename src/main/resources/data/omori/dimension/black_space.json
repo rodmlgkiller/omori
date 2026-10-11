@@ -1,0 +1,18 @@
+{
+  "type": "omori:black_space",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:black_space",
+      "layers": [
+        {
+          "block": "omori:black_space_floor",
+          "height": 1
+        }
+      ],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

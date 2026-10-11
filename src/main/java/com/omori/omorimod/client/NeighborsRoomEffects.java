@@ -43,6 +43,10 @@ public class NeighborsRoomEffects extends DimensionSpecialEffects {
     @Override
     public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera,
                              Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
+        if (BlackSpaceClient.inSequence()) {
+            // BLACK SPACE's sequences: nothing all round.
+            return true;
+        }
         PoseStack pose = new PoseStack();
         pose.mulPose(modelViewMatrix);
         Matrix4f m = pose.last().pose();

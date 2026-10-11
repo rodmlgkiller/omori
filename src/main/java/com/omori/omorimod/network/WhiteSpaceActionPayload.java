@@ -48,7 +48,9 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** The Vast Forest: a picnic eaten (the screen white, its sounds over). */
         PICNIC_EAT,
         /** WHITE SPACE: OMORI's arrival is over (played or skipped): its way back may come (battle/OmoriDefeat). */
-        INTRO_DONE
+        INTRO_DONE,
+        /** WHITE SPACE's LAPTOP showed the way to BLACK SPACE (client/BlackSpaceEntryScreen): in. */
+        BLACK_SPACE_ENTER
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

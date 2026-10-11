@@ -1,0 +1,52 @@
+package com.omori.omorimod.network;
+
+import com.omori.omorimod.OmoriMod;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+import java.util.function.BiConsumer;
+
+/** Server -> client: something of BLACK SPACE only that player sees (client/BlackSpaceClient). */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomPacketPayload {
+
+    public enum Effect {
+        /** Come into a sequence: its door closes behind (CE 218), at {@code at} (its bottom middle), facing south. */
+        CLOSING_DOOR,
+        /** Taken by the RED HANDS: the screen white, fading (CE 219). */
+        WHITE_FLASH,
+        /** WHITE SPACE's LAPTOP used once the HANGMAN is done: the way into BLACK SPACE (map 87's event 3, page 6). */
+        ENTRY
+    }
+
+    public static final Type<BlackSpaceEffectPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "black_space_effect"));
+
+    public static final StreamCodec<FriendlyByteBuf, BlackSpaceEffectPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT.map(i -> Effect.values()[i], Effect::ordinal), BlackSpaceEffectPayload::effect,
+            ByteBufCodecs.DOUBLE, payload -> payload.at().x,
+            ByteBufCodecs.DOUBLE, payload -> payload.at().y,
+            ByteBufCodecs.DOUBLE, payload -> payload.at().z,
+            (effect, x, y, z) -> new BlackSpaceEffectPayload(effect, new Vec3(x, y, z)));
+
+    /** Set by the client code. */
+    public static BiConsumer<Effect, Vec3> clientHandler = (effect, at) -> {
+    };
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToClient(TYPE, STREAM_CODEC, (payload, context) -> clientHandler.accept(payload.effect(), payload.at()));
+    }
+}

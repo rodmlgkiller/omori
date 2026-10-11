@@ -84,6 +84,10 @@ public final class WhiteSpaceStory {
         }
         ServerLevel level = player.serverLevel();
         WhiteSpaceProgress progress = progress(player);
+        // The HANGMAN done (WELCOME TO BLACK SPACE): the LAPTOP leads there (map 87's event 3, page 6).
+        if (object == WhiteSpaceObject.LAPTOP && WhiteSpace.isIn(level) && com.omori.omorimod.blackspace.BlackSpace.enterFromWhiteSpace(player)) {
+            return;
+        }
         Scene scene = Scene.of(object);
         if (scene != null) {
             play(player, scene);
@@ -134,6 +138,10 @@ public final class WhiteSpaceStory {
                 || action == WhiteSpaceActionPayload.Action.MARI_STAY || action == WhiteSpaceActionPayload.Action.MARI_PICNIC
                 || action == WhiteSpaceActionPayload.Action.MARI_TALK_END) {
             com.omori.omorimod.headspace.MariStory.act(player, action);
+            return;
+        }
+        if (action == WhiteSpaceActionPayload.Action.BLACK_SPACE_ENTER) {
+            com.omori.omorimod.blackspace.BlackSpace.comeIn(player);
             return;
         }
         if (action == WhiteSpaceActionPayload.Action.INTRO_DONE) {

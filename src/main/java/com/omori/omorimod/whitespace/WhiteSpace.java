@@ -120,14 +120,15 @@ public final class WhiteSpace {
 
     /**
      * To WHITE SPACE, where OMORI wakes up. Remembers where the player was, unless it already was in WHITE SPACE (or
-     * NEIGHBOR'S ROOM).
+     * NEIGHBOR'S ROOM, the Vast Forest, BLACK SPACE).
      */
     public static void send(ServerPlayer player) {
         ServerLevel level = player.server.getLevel(LEVEL);
         if (level == null) {
             return;
         }
-        if (!isIn(player.level()) && !NeighborsRoom.isIn(player.level()) && !Headspace.isIn(player.level())) {
+        if (!isIn(player.level()) && !NeighborsRoom.isIn(player.level()) && !Headspace.isIn(player.level())
+                && !com.omori.omorimod.blackspace.BlackSpace.isIn(player.level())) {
             player.setData(ModAttachments.WHITE_SPACE_RETURN, new ReturnPoint(player.level().dimension(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         }

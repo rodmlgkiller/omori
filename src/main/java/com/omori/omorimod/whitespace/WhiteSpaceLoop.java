@@ -33,7 +33,9 @@ public final class WhiteSpaceLoop {
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !WhiteSpace.isIn(player.level())
+        // (BLACK SPACE too: its room, round in the same loop.)
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !WhiteSpace.isIn(player.level()) && !com.omori.omorimod.blackspace.BlackSpace.isIn(player.level())
                 || player.isPassenger() || player.isVehicle()) {
             return;
         }

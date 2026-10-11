@@ -1,5 +1,6 @@
 package com.omori.omorimod.whitespace;
 
+import com.omori.omorimod.blackspace.BlackSpace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -65,12 +67,18 @@ public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return object.shape(state.getValue(FACING));
+        return hiddenFrom(context, pos, object) ? Shapes.empty() : object.shape(state.getValue(FACING));
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return object.solid() ? object.shape(state.getValue(FACING)) : Shapes.empty();
+        return object.solid() && !hiddenFrom(context, pos, object) ? object.shape(state.getValue(FACING)) : Shapes.empty();
+    }
+
+    /** Not there for that player (BLACK SPACE: each has its own way through, see BlackSpace.hiddenFor). */
+    static boolean hiddenFrom(CollisionContext context, BlockPos pos, WhiteSpaceObject object) {
+        return context instanceof EntityCollisionContext entity && entity.getEntity() instanceof Player player
+                && BlackSpace.hiddenFor(player, pos, object);
     }
 
     @Override
@@ -98,7 +106,11 @@ public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer) {
-            WhiteSpaceStory.use(serverPlayer, object, pos);
+            if (BlackSpace.isIn(level)) {
+                BlackSpace.use(serverPlayer, object, pos, state);
+            } else {
+                WhiteSpaceStory.use(serverPlayer, object, pos);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }

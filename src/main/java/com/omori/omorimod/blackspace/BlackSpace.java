@@ -1,0 +1,472 @@
+package com.omori.omorimod.blackspace;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.hangman.Hangman;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.neighbors.NeighborsRoom;
+import com.omori.omorimod.network.BlackSpaceEffectPayload;
+import com.omori.omorimod.network.BlackSpaceStatePayload;
+import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.whitespace.FloorDrawingBlock;
+import com.omori.omorimod.whitespace.ReturnPoint;
+import com.omori.omorimod.whitespace.Scene;
+import com.omori.omorimod.whitespace.WhiteDoorTopBlock;
+import com.omori.omorimod.whitespace.WhiteSpace;
+import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
+import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlockEntity;
+import com.omori.omorimod.whitespace.WhiteSpaceStory;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * OMORI's BLACK SPACE (OmoriSource map 264, BLACKSPACE ENTRANCE): WHITE SPACE's room with its colours turned round
+ * (a black floor under a black sky, its things drawn inverted: client/BlackSpaceClient), no LIGHTBULB (its string
+ * still hangs there), and round it the black doors of BLACK SPACE. A BLACK KEY lies in the room; with one held a door
+ * opens (CE 217) and leads to the next of the sequences (BlackSpaceSequence, maps of the Vast Forest's dimension, black
+ * all round), where the door closes behind (CE 218). Each sequence has its BLACK KEY somewhere (CE 230); holding it,
+ * the RED HANDS there take OMORI back to the room (CE 219). Each door goes once; after eight, the door to SNOWY HILL is
+ * there too. WHITE SPACE's own LAPTOP (its static) is the way back; omori players who have finished the HANGMAN come
+ * in through WHITE SPACE's LAPTOP (map 87's event 3, page 6). One tile is {@link #TILE} blocks, as in WHITE SPACE.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class BlackSpace {
+
+    public static final ResourceKey<Level> LEVEL =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "black_space"));
+
+    /** OMORI's spot (map 264, tile 30, 29), facing down; the floor is the layer below y 1. */
+    public static final Vec3 SPAWN = new Vec3(0.5, 1, 0.5);
+    public static final float SPAWN_YAW = 0;
+    public static final int TILE = WhiteSpace.TILE;
+
+    /** OMORI's room in BLACK SPACE, relative to its spot (map 264's events), all facing the spot. */
+    public static final Map<WhiteSpaceObject, WhiteSpace.Placement> ROOM = Map.of(
+            WhiteSpaceObject.LAPTOP, new WhiteSpace.Placement(tile(-2, 1, -1), Direction.SOUTH),
+            WhiteSpaceObject.SKETCHBOOK, new WhiteSpace.Placement(tile(-2, 1, 1), Direction.NORTH),
+            WhiteSpaceObject.TISSUE_BOX, new WhiteSpace.Placement(tile(1, 1, 1), Direction.NORTH),
+            WhiteSpaceObject.BLACK_KEY, new WhiteSpace.Placement(tile(-1, 1, 0), Direction.SOUTH));
+    /** The way back to WHITE SPACE (event 1, page 1): WHITE SPACE's LAPTOP, in its own colours (USED). */
+    public static final BlockPos WAY_BACK = tile(1, 1, -1);
+    /** The LIGHTBULB's place (event 5): only its string hangs there (FloorDrawingRenderer). */
+    public static final BlockPos STRING = new BlockPos(0, 5, -4);
+    /** The doors (map 264's "Teleport" events, CE 217), relative to OMORI's spot. */
+    private static final int[][] DOOR_TILES = {{7, -18}, {-8, -14}, {9, -8}, {5, -5}, {5, -13}, {-6, -7}, {10, 2}, {-10, -1},
+            {6, 9}, {-15, 5}, {-7, 8}, {-13, -9}, {14, -9}, {-14, -16}, {16, -2}, {15, -16}, {-17, -2}, {18, 8}};
+    public static final List<BlockPos> DOORS = java.util.Arrays.stream(DOOR_TILES).map(t -> tile(t[0], 1, t[1])).toList();
+    /** The door to SNOWY HILL (event 40, where WHITE SPACE's door is), there once eight doors were gone through. */
+    public static final BlockPos SNOWY_HILL = tile(-2, 1, -4);
+    public static final int SNOWY_HILL_DOOR = DOOR_TILES.length, SNOWY_HILL_FROM = 8;
+    /** The last sequence (SNOWY HILL), where every door leads after all the others. */
+    public static final int LAST = BlackSpaceSequence.ALL.size() - 1;
+
+    /** A door opens this long after its key is used (CE 217: 20 + 80 frames), and is gone through this long after. */
+    private static final int OPENS_AFTER = 30, THROUGH_AFTER = 70;
+    /** How near (tiles) a BLACK KEY is picked up, and the RED HANDS take OMORI. */
+    private static final float KEY_REACH = 0.9F, HANDS_REACH = 0.8F;
+
+    /** The client's own player's (BlackSpaceStatePayload). */
+    public static volatile BlackSpaceProgress clientProgress = BlackSpaceProgress.NEW;
+
+    /** Who is going through which door, since when (game time). */
+    private record Entering(BlockPos door, int doorIndex, int sequence, long since) {
+    }
+
+    private static final Map<UUID, Entering> ENTERING = new HashMap<>();
+    /** Omori players on their way in from WHITE SPACE's LAPTOP (until their screen says it is time). */
+    private static final Set<UUID> COMING = new HashSet<>();
+
+    private BlackSpace() {
+    }
+
+    private static BlockPos tile(int x, int y, int z) {
+        return new BlockPos(x * TILE, y, z * TILE);
+    }
+
+    public static boolean isIn(Level level) {
+        return level.dimension() == LEVEL;
+    }
+
+    /** Whether a map of the Vast Forest's dimension is one of BLACK SPACE's sequences. */
+    public static boolean isSequence(int map) {
+        return BlackSpaceSequence.onMap(map) != null;
+    }
+
+    // ---------------------------------------------------------------- what each player has
+
+    public static BlackSpaceProgress progress(Player player) {
+        return player instanceof ServerPlayer ? player.getData(ModAttachments.BLACK_SPACE_PROGRESS) : clientProgress;
+    }
+
+    private static void set(ServerPlayer player, BlackSpaceProgress progress) {
+        player.setData(ModAttachments.BLACK_SPACE_PROGRESS, progress);
+        sync(player);
+    }
+
+    public static void sync(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, new BlackSpaceStatePayload(progress(player)));
+    }
+
+    /** Starts the player's way through BLACK SPACE over (/blackspace reset). */
+    public static void reset(ServerPlayer player) {
+        set(player, BlackSpaceProgress.NEW);
+        ENTERING.remove(player.getUUID());
+    }
+
+    /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
+    public static int doorIndex(BlockPos pos) {
+        return pos.equals(SNOWY_HILL) ? SNOWY_HILL_DOOR : DOORS.indexOf(pos);
+    }
+
+    /**
+     * The room's BLACK KEY is there for a player who never took it; and again for one with none who can't go on (came
+     * out of its last sequence without its key: the RED HANDS only come for one holding a key).
+     */
+    public static boolean roomKeyShown(BlackSpaceProgress progress) {
+        return !progress.hasKey() && (!progress.roomKeyTaken() || progress.next() > 0 && !progress.keyFound(progress.next() - 1));
+    }
+
+    /**
+     * Whether a thing of BLACK SPACE's room isn't there for this player (each has its own way through): a door it went
+     * through, the door to SNOWY HILL before its time, the BLACK KEY once taken.
+     */
+    public static boolean hiddenFor(@Nullable Player player, BlockPos pos, WhiteSpaceObject object) {
+        if (player == null || !isIn(player.level())) {
+            return false;
+        }
+        BlackSpaceProgress progress = progress(player);
+        if (object == WhiteSpaceObject.WHITE_DOOR) {
+            int door = doorIndex(pos);
+            return door == SNOWY_HILL_DOOR ? progress.next() < SNOWY_HILL_FROM : door >= 0 && progress.doorUsed(door);
+        }
+        return object == WhiteSpaceObject.BLACK_KEY && !roomKeyShown(progress);
+    }
+
+    // ---------------------------------------------------------------- the room
+
+    /** Puts the room back together where anything of it is missing. */
+    public static void ensureRoom(ServerLevel level) {
+        BlockState drawing = WhiteSpaceBlocks.FLOOR_DRAWING.get().defaultBlockState().setValue(FloorDrawingBlock.BLACK, true);
+        if (!level.getBlockState(WhiteSpace.FLOOR_DRAWING).equals(drawing)) {
+            level.setBlock(WhiteSpace.FLOOR_DRAWING, drawing, Block.UPDATE_ALL);
+        }
+        ROOM.forEach((object, placement) -> place(level, placement.pos(), object, placement.facing(), false));
+        place(level, WAY_BACK, WhiteSpaceObject.LAPTOP, Direction.SOUTH, true);
+        for (BlockPos door : DOORS) {
+            place(level, door, WhiteSpaceObject.WHITE_DOOR, facingSpot(door), false);
+        }
+        place(level, SNOWY_HILL, WhiteSpaceObject.WHITE_DOOR, Direction.SOUTH, false);
+    }
+
+    /** Facing OMORI's spot, the nearest of the four ways. */
+    private static Direction facingSpot(BlockPos pos) {
+        int dx = -pos.getX(), dz = -pos.getZ();
+        return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
+    }
+
+    private static void place(ServerLevel level, BlockPos pos, WhiteSpaceObject object, Direction facing, boolean used) {
+        BlockState state = WhiteSpaceBlocks.object(object).defaultBlockState().setValue(WhiteSpaceObjectBlock.FACING, facing)
+                .setValue(WhiteSpaceObjectBlock.USED, used);
+        if (object == WhiteSpaceObject.WHITE_DOOR && !level.getBlockState(pos.above()).equals(WhiteDoorTopBlock.facing(facing))) {
+            // The top first: a door without it would remove itself.
+            level.setBlock(pos.above(), WhiteDoorTopBlock.facing(facing), Block.UPDATE_CLIENTS);
+        }
+        if (!level.getBlockState(pos).equals(state)) {
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+        }
+    }
+
+    // ---------------------------------------------------------------- coming and going
+
+    /** To BLACK SPACE, OMORI's spot. Remembers where the player was, unless it comes from OMORI's places. */
+    public static void send(ServerPlayer player) {
+        send(player, SPAWN_YAW);
+    }
+
+    private static void send(ServerPlayer player, float yaw) {
+        ServerLevel level = player.server.getLevel(LEVEL);
+        if (level == null) {
+            return;
+        }
+        Level from = player.level();
+        if (!isIn(from) && !WhiteSpace.isIn(from) && !NeighborsRoom.isIn(from) && !Headspace.isIn(from)) {
+            player.setData(ModAttachments.BLACK_SPACE_RETURN, new ReturnPoint(from.dimension(),
+                    player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+        }
+        ensureRoom(level);
+        player.resetFallDistance();
+        player.teleportTo(level, SPAWN.x, SPAWN.y, SPAWN.z, yaw, 0);
+    }
+
+    /** Back where the player was before BLACK SPACE; from OMORI's places, WHITE SPACE (where its LAPTOP leads). */
+    public static void leave(ServerPlayer player) {
+        ReturnPoint back = player.getData(ModAttachments.BLACK_SPACE_RETURN);
+        ServerLevel level = back.known() ? player.server.getLevel(back.dimension()) : null;
+        player.setData(ModAttachments.BLACK_SPACE_RETURN, ReturnPoint.NONE);
+        if (level == null) {
+            WhiteSpace.send(player);
+        } else {
+            player.teleportTo(level, back.x(), back.y(), back.z(), back.yRot(), back.xRot());
+        }
+    }
+
+    /**
+     * WHITE SPACE's LAPTOP used by an omori player who has finished the HANGMAN (its word: WELCOME TO BLACK SPACE): its
+     * screen shows the way (client/BlackSpaceEntryScreen), then {@link #comeIn}.
+     */
+    public static boolean enterFromWhiteSpace(ServerPlayer player) {
+        if (!JuiceUtil.isOmori(player) || Hangman.state(Hangman.get(player)) != Hangman.State.COMPLETE) {
+            return false;
+        }
+        COMING.add(player.getUUID());
+        PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.ENTRY, Vec3.ZERO));
+        return true;
+    }
+
+    /** The way in shown: into BLACK SPACE, facing up (as map 87's event leaves OMORI). */
+    public static void comeIn(ServerPlayer player) {
+        if (COMING.remove(player.getUUID()) && WhiteSpace.isIn(player.level())) {
+            send(player, 180);
+        }
+    }
+
+    /** Back to OMORI's spot from a sequence (the RED HANDS: the screen white), or after falling off one. */
+    public static void backToRoom(ServerPlayer player, boolean hands) {
+        send(player);
+        if (hands) {
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WHITE_FLASH, Vec3.ZERO));
+        }
+    }
+
+    // ---------------------------------------------------------------- using the room's things
+
+    /** One of the room's things used (WhiteSpaceObjectBlock, in BLACK SPACE). */
+    public static void use(ServerPlayer player, WhiteSpaceObject object, BlockPos pos, BlockState state) {
+        if (hiddenFor(player, pos, object)) {
+            return;
+        }
+        switch (object) {
+            case WHITE_DOOR -> door(player, pos);
+            case BLACK_KEY -> {
+                BlackSpaceProgress progress = progress(player);
+                if (roomKeyShown(progress)) {
+                    set(player, progress.withKey());
+                    keySound(player);
+                }
+            }
+            case LAPTOP -> {
+                if (state.getValue(WhiteSpaceObjectBlock.USED)) {
+                    // WHITE SPACE's: "Nothing but static." (event 1, page 0) - and back there (page 1).
+                    player.level().playSound(null, pos, ModSounds.WHITE_SPACE_LAPTOP.value(), SoundSource.BLOCKS, 0.55F, 1);
+                    OmoriMessages.show(player, Component.translatable("blackspace." + OmoriMod.MOD_ID + ".static"));
+                    WhiteSpace.send(player);
+                } else {
+                    WhiteSpaceStory.play(player, Scene.LAPTOP);
+                }
+            }
+            case SKETCHBOOK -> WhiteSpaceStory.play(player, Scene.SKETCHBOOK);
+            default -> OmoriMessages.show(player, Component.translatable("whitespace." + OmoriMod.MOD_ID + "." + object.id()));
+        }
+    }
+
+    /** CE 217: locked without a BLACK KEY; with one, it is used up, the door opens and leads to the next sequence. */
+    private static void door(ServerPlayer player, BlockPos pos) {
+        int door = doorIndex(pos);
+        if (door < 0 || ENTERING.containsKey(player.getUUID())) {
+            return;
+        }
+        BlackSpaceProgress progress = progress(player);
+        int sequence = door == SNOWY_HILL_DOOR ? LAST : Math.min(progress.next(), LAST);
+        if (!progress.hasKey() || !Headspace.known(BlackSpaceSequence.ALL.get(sequence).map())) {
+            heard(player, ModSounds.BLACK_SPACE_LOCKED);
+            OmoriMessages.show(player, Component.translatable("blackspace." + OmoriMod.MOD_ID + ".locked"));
+            return;
+        }
+        heard(player, ModSounds.BLACK_SPACE_UNLOCK);
+        // The key used up; the door is gone for it once gone through.
+        set(player, new BlackSpaceProgress(progress.roomKeyTaken(), false, sequence + 1, progress.usedDoors(), progress.keysFound()));
+        ENTERING.put(player.getUUID(), new Entering(pos, door, sequence, player.level().getGameTime()));
+    }
+
+    /** The door opening, then OMORI through it into its sequence (the door closing behind, in the room). */
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        Entering entering = ENTERING.get(player.getUUID());
+        if (entering == null) {
+            return;
+        }
+        if (!isIn(player.level())) {
+            ENTERING.remove(player.getUUID());
+            return;
+        }
+        long since = player.level().getGameTime() - entering.since;
+        if (since == OPENS_AFTER) {
+            doorEvent(player.serverLevel(), entering.door, WhiteSpaceObjectBlockEntity.OPEN);
+        } else if (since >= THROUGH_AFTER) {
+            ENTERING.remove(player.getUUID());
+            ServerLevel room = player.serverLevel();
+            if (entering.doorIndex != SNOWY_HILL_DOOR) {
+                BlackSpaceProgress progress = progress(player);
+                set(player, new BlackSpaceProgress(progress.roomKeyTaken(), progress.hasKey(), progress.next(),
+                        progress.usedDoors() | 1 << entering.doorIndex, progress.keysFound()));
+            }
+            goTo(player, BlackSpaceSequence.ALL.get(entering.sequence));
+            doorEvent(room, entering.door, WhiteSpaceObjectBlockEntity.CLOSE);
+        }
+    }
+
+    private static void doorEvent(ServerLevel level, BlockPos pos, int event) {
+        if (level.getBlockState(pos).getBlock() instanceof WhiteSpaceObjectBlock block) {
+            level.blockEvent(pos, block, event, 0);
+        }
+    }
+
+    /** Into a sequence, where OMORI comes in; its door closes behind (only that player sees it). */
+    public static void goTo(ServerPlayer player, BlackSpaceSequence sequence) {
+        if (!Headspace.known(sequence.map())) {
+            return;
+        }
+        Headspace.go(player, sequence.map(), sequence.x(), sequence.y(), sequence.dir());
+        if (sequence.door() != null) {
+            HsWorld.Placement at = HsWorld.placement(sequence.map());
+            int tx = sequence.door()[0], ty = sequence.door()[1];
+            Vec3 door = new Vec3(at.blockX(tx) + 1, at.y() + 1 + 2 * Headspace.map(sequence.map()).level(tx, ty), at.blockZ(ty) + 1);
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.CLOSING_DOOR, door));
+        }
+    }
+
+    // ---------------------------------------------------------------- in a sequence
+
+    /**
+     * Headspace's tick on a sequence's map (tile x, y): its BLACK KEY picked up there (CE 230), and once one is held, the
+     * RED HANDS touched take OMORI back to the room (CE 219). Whether the player was taken away.
+     */
+    public static boolean sequenceTick(ServerPlayer player, int map, float x, float y) {
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        if (sequence == null || player.isSpectator()) {
+            return false;
+        }
+        BlackSpaceProgress progress = progress(player);
+        if (keyThere(progress, sequence) && near(x, y, sequence.key(), KEY_REACH)) {
+            set(player, progress.withKeyFound(sequence.index()));
+            keySound(player);
+            return false;
+        }
+        if (progress.hasKey()) {
+            for (int[] hand : sequence.hands()) {
+                if (near(x, y, hand, HANDS_REACH)) {
+                    backToRoom(player, true);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether the sequence's BLACK KEY is still there for that player. */
+    public static boolean keyThere(BlackSpaceProgress progress, BlackSpaceSequence sequence) {
+        return sequence.key() != null && !progress.keyFound(sequence.index());
+    }
+
+    private static boolean near(float x, float y, int[] tile, float reach) {
+        float dx = x - (tile[0] + 0.5F), dy = y - (tile[1] + 0.5F);
+        return dx * dx + dy * dy < reach * reach;
+    }
+
+    /** SE_key_drop (pitch 80), as CE 230. */
+    private static void keySound(ServerPlayer player) {
+        player.playNotifySound(ModSounds.BLACK_SPACE_KEY.value(), SoundSource.PLAYERS, 0.9F, 0.8F);
+    }
+
+    /** Only that player hears it (each has its own way through). */
+    private static void heard(ServerPlayer player, Holder<SoundEvent> sound) {
+        player.playNotifySound(sound.value(), SoundSource.BLOCKS, 0.9F, 1);
+    }
+
+    // ---------------------------------------------------------------- events
+
+    /** However a player gets there: the room is there, everyone is NEUTRAL again (as in WHITE SPACE). */
+    @SubscribeEvent
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+            if (event.getTo() == LEVEL) {
+                ensureRoom(player.serverLevel());
+                EmotionUtil.setAndSync(player, Emotion.NEUTRAL);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+            if (isIn(player.level())) {
+                ensureRoom(player.serverLevel());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        ENTERING.remove(event.getEntity().getUUID());
+        COMING.remove(event.getEntity().getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        ServerLevel level = event.getServer().getLevel(LEVEL);
+        if (level != null) {
+            ensureRoom(level);
+        }
+    }
+
+    /** For tests: whether the player is on its way through a door. */
+    public static boolean entering(ServerPlayer player) {
+        return ENTERING.containsKey(player.getUUID());
+    }
+
+    /** For tests: the tile middle of a sequence's spot (key, hand) in blocks. */
+    public static Vec3 tileCentre(int map, int[] tile) {
+        HsWorld.Placement at = HsWorld.placement(map);
+        return new Vec3(at.blockX(tile[0]) + 1, at.y() + 1 + 2 * Headspace.map(map).level(tile[0], tile[1]), at.blockZ(tile[1]) + 1);
+    }
+}

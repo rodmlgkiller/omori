@@ -3406,6 +3406,141 @@ public final class OmoriTestMod {
         serverCheck(20, "...back where it was", player -> player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
                 && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
 
+        section("black_space");
+        // BLACK SPACE: WHITE SPACE's room inverted (no LIGHTBULB, only its string), black doors round it; a door is locked
+        // without a BLACK KEY; with the room's, it opens into the first sequence (SUSPENSE), its door closing behind; there
+        // its BLACK KEY found, the RED HANDS take OMORI back (the screen white) and that door is gone for it. WHITE SPACE's
+        // own LAPTOP leads back there; once the HANGMAN is done, WHITE SPACE's LAPTOP leads in.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "keys @s reset",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace");
+        serverCheck(40, "in BLACK SPACE, its room there", player -> {
+            var level = player.serverLevel();
+            long doors = com.omori.omorimod.blackspace.BlackSpace.DOORS.stream().filter(p -> level.getBlockState(p)
+                    .is(com.omori.omorimod.whitespace.WhiteSpaceBlocks.object(com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR))).count();
+            boolean room = com.omori.omorimod.blackspace.BlackSpace.ROOM.entrySet().stream().allMatch(e -> level.getBlockState(e.getValue().pos())
+                    .is(com.omori.omorimod.whitespace.WhiteSpaceBlocks.object(e.getKey())));
+            var wayBack = level.getBlockState(com.omori.omorimod.blackspace.BlackSpace.WAY_BACK);
+            LOGGER.info("[OMORITEST] black space: {} doors, room {}, way back {}", doors, room, wayBack);
+            return com.omori.omorimod.blackspace.BlackSpace.isIn(level) && doors == 18 && room
+                    && wayBack.getValue(com.omori.omorimod.whitespace.WhiteSpaceObjectBlock.USED);
+        });
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        commands(1, "tp @s 0.5 1 7.5 180 18");
+        step(20, () -> screenshot("omoritest_black_space_room.png"));
+        step(1, () -> check("...bs_entrance", mc.getMusicManager().isPlayingMusic(com.omori.omorimod.client.BlackSpaceClient.MUSIC)));
+        commands(1, "tp @s 0.5 1 -9.5 0 12");
+        step(10, () -> screenshot("omoritest_black_space_room_back.png"));
+        serverCheck(1, "a door without a BLACK KEY: locked", player -> {
+            var door = com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3);
+            com.omori.omorimod.blackspace.BlackSpace.use(player, com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR, door,
+                    player.level().getBlockState(door));
+            return !com.omori.omorimod.blackspace.BlackSpace.entering(player)
+                    && com.omori.omorimod.blackspace.BlackSpace.progress(player).next() == 0;
+        });
+        serverCheck(1, "the room's BLACK KEY taken", player -> {
+            var key = com.omori.omorimod.blackspace.BlackSpace.ROOM.get(com.omori.omorimod.whitespace.WhiteSpaceObject.BLACK_KEY).pos();
+            com.omori.omorimod.blackspace.BlackSpace.use(player, com.omori.omorimod.whitespace.WhiteSpaceObject.BLACK_KEY, key,
+                    player.level().getBlockState(key));
+            var progress = com.omori.omorimod.blackspace.BlackSpace.progress(player);
+            return progress.hasKey() && progress.roomKeyTaken();
+        });
+        step(5, () -> check("...not there any more for this player", com.omori.omorimod.blackspace.BlackSpace.hiddenFor(mc.player,
+                com.omori.omorimod.blackspace.BlackSpace.ROOM.get(com.omori.omorimod.whitespace.WhiteSpaceObject.BLACK_KEY).pos(),
+                com.omori.omorimod.whitespace.WhiteSpaceObject.BLACK_KEY)));
+        // Door 3 (tile 5, -5: blocks 10, -10, facing south), from in front of it.
+        commands(1, "tp @s 10.5 1 -6.5 180 0");
+        serverCheck(5, "...a door opens with it", player -> {
+            var door = com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3);
+            com.omori.omorimod.blackspace.BlackSpace.use(player, com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR, door,
+                    player.level().getBlockState(door));
+            return com.omori.omorimod.blackspace.BlackSpace.entering(player)
+                    && !com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey();
+        });
+        step(45, () -> screenshot("omoritest_black_space_door_open.png"));
+        serverCheck(40, "...through it: SUSPENSE (map 448), where OMORI comes in", player -> {
+            int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            var progress = com.omori.omorimod.blackspace.BlackSpace.progress(player);
+            LOGGER.info("[OMORITEST] sequence: map {} at {}, {}", map, player.position(), progress);
+            return com.omori.omorimod.headspace.Headspace.isIn(player.level()) && map == 448 && progress.next() == 1
+                    && progress.doorUsed(3);
+        });
+        step(3, () -> check("...its door closing behind", com.omori.omorimod.client.BlackSpaceClient.closingDoors() > 0));
+        step(1, () -> {
+            mc.player.setYRot(180);
+            mc.player.setXRot(10);
+        });
+        step(8, () -> screenshot("omoritest_black_space_closing_door.png"));
+        step(1, () -> mc.player.setYRot(0));
+        step(40, () -> screenshot("omoritest_black_space_suspense.png"));
+        step(1, () -> check("...black all round", com.omori.omorimod.client.BlackSpaceClient.inSequence()));
+        // Its BLACK KEY: seen, then picked up.
+        commands(1, "gamemode spectator");
+        serverCheck(1, "looking at SUSPENSE's BLACK KEY", player -> {
+            var key = com.omori.omorimod.blackspace.BlackSpace.tileCentre(448, com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(0).key());
+            player.connection.teleport(key.x, key.y + 1.5, key.z + 4, 180, 15);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_black_space_key.png"));
+        commands(1, "gamemode survival");
+        serverCheck(1, "onto it", player -> {
+            var key = com.omori.omorimod.blackspace.BlackSpace.tileCentre(448, com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(0).key());
+            player.connection.teleport(key.x, key.y, key.z, 180, 15);
+            return true;
+        });
+        serverCheck(10, "...picked up: a BLACK KEY held", player -> {
+            var progress = com.omori.omorimod.blackspace.BlackSpace.progress(player);
+            return progress.hasKey() && progress.keyFound(0);
+        });
+        // The RED HANDS, now there: seen, then touched.
+        commands(1, "gamemode spectator");
+        serverCheck(1, "looking at the RED HANDS", player -> {
+            var hand = com.omori.omorimod.blackspace.BlackSpace.tileCentre(448, com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(0).hands().get(6));
+            player.connection.teleport(hand.x, hand.y + 1.5, hand.z + 4, 180, 15);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_black_space_hands.png"));
+        commands(1, "gamemode survival");
+        serverCheck(1, "onto them", player -> {
+            var hand = com.omori.omorimod.blackspace.BlackSpace.tileCentre(448, com.omori.omorimod.blackspace.BlackSpaceSequence.ALL.get(0).hands().get(6));
+            player.connection.teleport(hand.x, hand.y, hand.z, 180, 0);
+            return true;
+        });
+        serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level())
+                && player.position().distanceTo(com.omori.omorimod.blackspace.BlackSpace.SPAWN) < 2);
+        step(1, () -> check("...the screen white", com.omori.omorimod.client.BlackSpaceClient.flashing()));
+        serverCheck(5, "...that door gone for it, the key held", player -> com.omori.omorimod.blackspace.BlackSpace.hiddenFor(player,
+                com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3), com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR)
+                && com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
+        step(1, () -> check("...(for its client too)", com.omori.omorimod.blackspace.BlackSpace.hiddenFor(mc.player,
+                com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3), com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR)));
+        // Back through WHITE SPACE's own LAPTOP; in again through WHITE SPACE's, the HANGMAN done.
+        serverCheck(10, "WHITE SPACE's LAPTOP: back to WHITE SPACE", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.skipNextArrival(player);
+            var at = com.omori.omorimod.blackspace.BlackSpace.WAY_BACK;
+            com.omori.omorimod.blackspace.BlackSpace.use(player, com.omori.omorimod.whitespace.WhiteSpaceObject.LAPTOP, at,
+                    player.level().getBlockState(at));
+            return true;
+        });
+        serverCheck(30, "...in WHITE SPACE", player -> com.omori.omorimod.whitespace.WhiteSpace.isIn(player.level()));
+        commands(1, "keys @s give w", "keys @s give e", "keys @s give l", "keys @s give c", "keys @s give o", "keys @s give m",
+                "keys @s give t", "keys @s give b", "keys @s give a", "keys @s give k", "keys @s give s", "keys @s give p");
+        step(5, () -> mc.setScreen(null));
+        serverCheck(1, "the HANGMAN done: WHITE SPACE's LAPTOP leads to BLACK SPACE", player -> {
+            var at = com.omori.omorimod.whitespace.WhiteSpace.ROOM.get(com.omori.omorimod.whitespace.WhiteSpaceObject.LAPTOP).pos();
+            com.omori.omorimod.whitespace.WhiteSpaceStory.use(player, com.omori.omorimod.whitespace.WhiteSpaceObject.LAPTOP, at);
+            return com.omori.omorimod.hangman.Hangman.state(com.omori.omorimod.hangman.Hangman.get(player))
+                    == com.omori.omorimod.hangman.Hangman.State.COMPLETE;
+        });
+        step(5, () -> check("...its screen", mc.screen instanceof com.omori.omorimod.client.BlackSpaceEntryScreen));
+        step(100, () -> screenshot("omoritest_black_space_welcome.png"));
+        serverCheck(110, "...in BLACK SPACE, facing up", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level())
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot() - 180)) < 1);
+        step(30, () -> screenshot("omoritest_black_space_arrived.png"));
+        commands(1, "blackspace @s reset", "keys @s reset", "blackspace @s leave");
+        serverCheck(20, "...back where it was", player -> player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
+
         section("stab_knife");
         // Calibration: OMORI on its knees after its STAB (its arms still, the knife turned), the knife at angles -180 to 135
         // every 45, seen from its side: which way the turn goes.

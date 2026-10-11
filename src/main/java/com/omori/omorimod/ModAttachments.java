@@ -11,6 +11,7 @@ import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.skill.SkillData;
+import com.omori.omorimod.blackspace.BlackSpaceProgress;
 import com.omori.omorimod.whitespace.ReturnPoint;
 import com.omori.omorimod.whitespace.WhiteSpaceProgress;
 import net.minecraft.core.HolderLookup;
@@ -120,6 +121,20 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<ReturnPoint>> RED_SPACE_RETURN = ATTACHMENTS.register("red_space_return",
             () -> AttachmentType.builder(() -> ReturnPoint.NONE)
                     .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:black_space_return, players only: where to go back to from BLACK SPACE (see blackspace/BlackSpace). Kept on death. */
+    public static final Supplier<AttachmentType<ReturnPoint>> BLACK_SPACE_RETURN = ATTACHMENTS.register("black_space_return",
+            () -> AttachmentType.builder(() -> ReturnPoint.NONE)
+                    .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
+    /** omori:black_space_progress, players only: their way through BLACK SPACE (see BlackSpaceProgress). Kept on death. */
+    public static final Supplier<AttachmentType<BlackSpaceProgress>> BLACK_SPACE_PROGRESS = ATTACHMENTS.register("black_space_progress",
+            () -> AttachmentType.builder(() -> BlackSpaceProgress.NEW)
+                    .serialize(BlackSpaceProgress.CODEC, progress -> !progress.equals(BlackSpaceProgress.NEW))
                     .copyOnDeath()
                     .build());
 

@@ -37,6 +37,12 @@ public enum WhiteSpaceObject {
      * WhiteSpaceStory. Not a block anyone places (no item).
      */
     KNIFE("white_space_knife", Sheet.OBJECTS, Pose.LYING, 4, 0, 1, 0, 3, 0, 3, 13, 1, 13, false),
+    /**
+     * BLACK SPACE's BLACK KEY lying in OMORI's room (map 264's event 39: DW_OBJECTS_WSNB character 5 facing left, its
+     * glow stepping), turned to the camera: taken, a black door opens (blackspace/BlackSpace). No item.
+     */
+    BLACK_KEY("black_key", Place.BLACK_SPACE, Sheet.OBJECTS, Pose.FACING_CAMERA, characterCells(5, 1, -1), true, 250,
+            0, 0, 0, 4, 0, 4, 12, 13, 12, false),
 
     // NEIGHBOR'S ROOM (map 88), its pictures in textures/neighbors/objects.png (a row each, see NrAssets).
 
@@ -84,7 +90,7 @@ public enum WhiteSpaceObject {
     NR_TABLE("nr_table", Sheet.NR_OBJECTS, Pose.TABLE, cell(0, 0), false, 0, 0, 0, 0, 0, 13, 0, 16, 16, 16, true);
 
     /** Where a thing belongs. */
-    public enum Place { WHITE_SPACE, NEIGHBORS_ROOM }
+    public enum Place { WHITE_SPACE, NEIGHBORS_ROOM, BLACK_SPACE }
 
     /** How the picture is set in the world. */
     public enum Pose {

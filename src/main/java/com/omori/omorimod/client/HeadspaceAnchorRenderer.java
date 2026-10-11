@@ -551,8 +551,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         // Under the map, its earth (a purple striped cliff, OMORI's Terrain): a floor two blocks down, and its sides
         // where the map ends (not where another map goes on), up to the ground. Seen from a map in the sky, or from
-        // under one.
-        {
+        // under one. (Not BLACK SPACE's sequences: nothing under them, black all round.)
+        if (!com.omori.omorimod.blackspace.BlackSpace.isSequence(map.id)) {
             float wu0 = 0, wu1 = 1, wv0 = 0, wv1 = 1;
             float under = -1;
             // The map's own sides where it ends: the island's earth, else the playground's cliff.

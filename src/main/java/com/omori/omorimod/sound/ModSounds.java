@@ -91,6 +91,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_LOCKED = register("blackspace.locked_door");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_UNLOCK = register("blackspace.door_unlock");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_LETTER = register("blackspace.blackletter");
+    /** A BLACK KEY picked up (SE_key_drop). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_KEY = register("blackspace.key");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_TOASTER = register("neighbors.toaster");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_KEYHOLE = register("neighbors.keyhole");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_SOMETHING_DISAPPEARS = register("neighbors.something_disappears");
@@ -101,9 +103,14 @@ public final class ModSounds {
 
     static {
         for (String name : new String[]{"vf_stump", "vf_playground", "pyrefly_forest", "vf_overworld", "room_peaceful", "vf_pinwheel",
-                "vf_bridge", "vf_train_station", "oo_overworld", "dinos_dig", "dinos_adventure", "event_puddles", "goofy"}) {
+                "vf_bridge", "vf_train_station", "oo_overworld", "dinos_dig", "dinos_adventure", "event_puddles", "goofy",
+                // BLACK SPACE's sequences.
+                "bs_fleur", "bs_distance", "bs_drone", "bs_calm", "bs_glade", "bs_56_12_2", "bs_bloom", "bs_august_water", "bs_5ths",
+                "bs_waiting_for", "bs_nawa", "bs_white_pillars", "bs_jungle_cruise", "bs_friend2", "bs_numbered", "bs_orchard"}) {
             HEADSPACE_MUSIC.put(name, register("music." + name));
         }
+        // FRIENDS PLAYGROUND (BLACK SPACE, map 464): NEIGHBOR'S ROOM's own.
+        HEADSPACE_MUSIC.put("dw_neighbors_room", NEIGHBORS_ROOM_MUSIC);
     }
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_DROWNING_MUSIC = register("music.boss_fear_drowning");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_HEIGHTS_MUSIC = register("music.boss_fear_heights");

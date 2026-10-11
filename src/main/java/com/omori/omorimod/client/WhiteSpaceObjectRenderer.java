@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
+import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.neighbors.NeighborsStory;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
@@ -62,10 +63,36 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         }
     }
 
+    /**
+     * Whether what is drawn now has its colours turned round (BLACK SPACE's room: its things, its doors black, but its
+     * BLACK KEY and WHITE SPACE's own LAPTOP, the way back there).
+     */
+    private static boolean inverted;
+
     @Override
     public void render(WhiteSpaceObjectBlockEntity entity, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
         WhiteSpaceObject object = entity.object();
+        boolean black = BlackSpaceClient.inBlackSpace();
+        if (black && BlackSpace.hiddenFor(Minecraft.getInstance().player, entity.getBlockPos(), object)) {
+            // (Not there for this player: a door it went through, the BLACK KEY it took.)
+            return;
+        }
+        inverted = black && object != WhiteSpaceObject.BLACK_KEY
+                && !(object == WhiteSpaceObject.LAPTOP && entity.getBlockState().getValue(WhiteSpaceObjectBlock.USED));
+        try {
+            draw(entity, pose, buffers, object);
+        } finally {
+            inverted = false;
+        }
+    }
+
+    /** The texture drawn: the sheet's, or its colours turned round. */
+    private static ResourceLocation drawn(ResourceLocation texture) {
+        return inverted ? InvertedTextures.of(texture) : texture;
+    }
+
+    private void draw(WhiteSpaceObjectBlockEntity entity, PoseStack pose, MultiBufferSource buffers, WhiteSpaceObject object) {
         WhiteSpaceObject.Sheet sheet = object.sheet();
         ResourceLocation texture = OmoriSprites.rl(sheet.texture);
         int[] frame = object == WhiteSpaceObject.NR_TOASTER ? toasterFrame(entity) : object.frame(Util.getMillis());
@@ -81,7 +108,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                 return;
             }
             case FLOOR_DECOR -> {
-                drawFloorDecor(buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), pose, entity, sheet);
+                drawFloorDecor(buffers.getBuffer(RenderType.entityCutoutNoCull(drawn(texture))), pose, entity, sheet);
                 return;
             }
             default -> {
@@ -107,7 +134,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         // One unit is one pixel of the picture; the front (+z) faces the block's way.
         float pixel = 1 / sheet.pixelsPerBlock;
         pose.scale(pixel, pixel, pixel);
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(drawn(texture)));
         int w = sheet.frameWidth, h = sheet.frameHeight, depth = Math.round(sheet.depthPixels);
         if (object.pose() == WhiteSpaceObject.Pose.ON_WALL) {
             // Against the block's back face (the wall behind it).
@@ -150,7 +177,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                     float front = sheet.depthPixels / 2;
                     drawDoorway(buffers.getBuffer(RenderType.entitySolid(WHITE)), pose, w, h);
                     // Asking for another buffer ended the door's: ask again.
-                    consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+                    consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(drawn(texture)));
                     pose.translate(0, 0, front);
                     pose.mulPose(Axis.YP.rotationDegrees(-doorAngle));
                     pose.translate(0, 0, -front);
@@ -285,7 +312,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         int w = sheet.frameWidth, h = sheet.frameHeight;
         float tw = sheet.width, th = sheet.height, y = 0.002F * sheet.pixelsPerBlock;
         Matrix4f m = pose.last().pose();
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(drawn(texture)));
         vertex(consumer, pose, m, -w / 2F, y, -h / 2F, frame[0] / tw, frame[1] / th);
         vertex(consumer, pose, m, -w / 2F, y, h / 2F, frame[0] / tw, (frame[1] + h) / th);
         vertex(consumer, pose, m, w / 2F, y, h / 2F, (frame[0] + w) / tw, (frame[1] + h) / th);
@@ -344,6 +371,21 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
      * +z, swung open {@code angle} degrees (the black doorway behind), {@code alpha} opaque (it comes out of nothing).
      */
     public static void drawWhiteDoor(PoseStack pose, MultiBufferSource buffers, float angle, float alpha) {
+        drawWhiteDoor(pose, buffers, angle, alpha, false);
+    }
+
+    /** The same, or BLACK SPACE's black door ({@code black}: its colours turned round, the doorway white). */
+    public static void drawWhiteDoor(PoseStack pose, MultiBufferSource buffers, float angle, float alpha, boolean black) {
+        boolean was = inverted;
+        inverted = black;
+        try {
+            drawDoor(pose, buffers, angle, alpha);
+        } finally {
+            inverted = was;
+        }
+    }
+
+    private static void drawDoor(PoseStack pose, MultiBufferSource buffers, float angle, float alpha) {
         int a = Math.round(Mth.clamp(alpha, 0, 1) * 255);
         if (a < 4) {
             return;
@@ -372,7 +414,7 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                 pose.mulPose(Axis.YP.rotationDegrees(-angle));
                 pose.translate(0, 0, -front);
             }
-            drawCutOut(buffers.getBuffer(solid ? RenderType.entityCutoutNoCull(texture) : RenderType.entityTranslucent(texture)),
+            drawCutOut(buffers.getBuffer(solid ? RenderType.entityCutoutNoCull(drawn(texture)) : RenderType.entityTranslucent(drawn(texture))),
                     pose, texture, sheet, frame[0], frame[1], w, h);
         } finally {
             vertexColor = 0xFFFFFFFF;
@@ -431,6 +473,9 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
     }
 
     private static void colorVertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float y, float z, int color) {
+        if (inverted) {
+            color = color & 0xFF000000 | ~color & 0xFFFFFF;
+        }
         consumer.addVertex(matrix, x, y, z).setColor(color).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
     }

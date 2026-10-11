@@ -62,10 +62,11 @@ public final class WhiteSpaceClient {
         return mc.level != null && WhiteSpace.isIn(mc.level);
     }
 
-    /** In WHITE SPACE, NEIGHBOR'S ROOM or the Vast Forest. */
+    /** In WHITE SPACE, NEIGHBOR'S ROOM, the Vast Forest or BLACK SPACE. */
     public static boolean inOmoriPlace() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.level != null && (WhiteSpace.isIn(mc.level) || NeighborsRoom.isIn(mc.level) || Headspace.isIn(mc.level));
+        return mc.level != null && (WhiteSpace.isIn(mc.level) || NeighborsRoom.isIn(mc.level) || Headspace.isIn(mc.level)
+                || com.omori.omorimod.blackspace.BlackSpace.isIn(mc.level));
     }
 
     /** For tests: whether WHITE SPACE's music is still waiting for the arrival to be over. */

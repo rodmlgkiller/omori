@@ -17,6 +17,9 @@ import java.util.regex.*;
 public class Hs {
     /** Maps whose ground picture (textures/headspace/<id>.png) the user edited by hand. */
     static final Set<Integer> USER_GROUND = Set.of(152, 153, 92, 95, 97, 99, 100, 101, 102, 103, 104, 105);
+    /** BLACK SPACE's sequences (the mod's blackspace/BlackSpaceSequence): black ground wherever nothing is drawn. */
+    static final Set<Integer> BLACK_SPACE = Set.of(448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512,
+            511, 506, 464, 455);
 
     /** The maps made (their ways stay open). */
     static final Set<Integer> ALL = new HashSet<>();
@@ -506,8 +509,9 @@ public class Hs {
             if (tall[0] != id) continue;
             for (int ty = tall[2]; ty < tall[3]; ty++) if (cells[ty * w + tall[1]] == '.') cells[ty * w + tall[1]] = '#';
         }
-        // Nothing at all there (outside the map's picture).
-        for (int i = 0; i < w * h; i++) {
+        // Nothing at all there (outside the map's picture). (BLACK SPACE's sequences are black where nothing is drawn,
+        // and walked on.)
+        for (int i = 0; i < w * h && !BLACK_SPACE.contains(id); i++) {
             int cx = i % w, cy = i / w;
             boolean any = false;
             for (int y = cy * T; y < cy * T + T && !any; y++) for (int x = cx * T; x < cx * T + T; x++) if ((flat.getRGB(x, y) >>> 24) > 0) { any = true; break; }
@@ -711,6 +715,13 @@ public class Hs {
                 out.add("wall", wall);
                 break;
             }
+        }
+        if (BLACK_SPACE.contains(id)) {
+            // BLACK SPACE's sequences are flat: what can't be walked is just not walked (no raised forest, no cliffs).
+            Arrays.fill(levels, 0);
+            Arrays.fill(kinds, '.');
+            out.remove("wall");
+            out.remove("grass");
         }
         JsonArray levelRows = new JsonArray(), kindRows = new JsonArray();
         for (int r = 0; r < h; r++) {
