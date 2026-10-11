@@ -3,21 +3,28 @@ package com.omori.omorimod.glitch;
 import com.omori.omorimod.emotion.Emotion;
 
 /**
- * The Vast Forest's enemies come out wrong: each a glitch, half of it OMORI's enemy, half a Minecraft mob, as big as each
- * other. In the order they come in OMORI (its maps, see GlitchSpawner):
+ * OMORI's enemies come out wrong: each a glitch, half of it OMORI's enemy, half a Minecraft mob, as big as each other.
+ * In the order they come in OMORI (by the EXP they gave), one after another from OMORI's level 1 to 50:
  * <ol>
  *     <li>LOST SPROUT MOLE (the way to BASIL's, day 1) and a creeper;</li>
  *     <li>FOREST BUNNY (PINWHEEL FOREST) and a rabbit;</li>
  *     <li>DUST BUNNY (the OLD SHOE) and a slime;</li>
+ *     <li>GINGERDEAD MAN and a husk;</li>
  *     <li>BUG BUNNY (PYREFLY FOREST) and a spider;</li>
- *     <li>GHOST BUNNY (LOST FOREST) and a vex.</li>
+ *     <li>POTTED PLANT (PYREFLY FOREST) and a bogged;</li>
+ *     <li>GHOST BUNNY (LOST FOREST) and a vex;</li>
+ *     <li>REVERSE MERMAID and a drowned;</li>
+ *     <li>SQUIZZARD and a witch;</li>
+ *     <li>WATERMELON MIMIC and a shulker;</li>
+ *     <li>SHADY MOLE and a pillager;</li>
+ *     <li>RABBIT? and an enderman.</li>
  * </ol>
- * Each one an enemy for the OMORI it would meet there: of an OMORI level (in its kind's range, as OMORI would be by then),
+ * Each one an enemy for the OMORI it would meet: of an OMORI level (in its kind's range, as OMORI would be by then),
  * as tough and hitting as hard as that OMORI's stats (the configurable table) say ({@link GlitchMob#applyLevel}).
  * Beaten by an OMORI, besides what any foe gives, OMORI's EXP and CLAMS as its enemy gave them (by its emotion).
  */
 public enum GlitchKind {
-    //            id                    stage levels  hits  share  Minecraft's damage
+    //               id                       stage levels  hits  share  Minecraft's damage
     SPROUT_MOLE("glitch_sprout_mole", 1, 1, 4, 3, 0.35F, 2,
             // EXP, CLAMS: NEUTRAL, HAPPY, SAD, ANGRY (LOST SPROUT MOLE)
             new int[][]{{18, 2}, {18, 3}, {14, 1}, {27, 2}}),
@@ -25,10 +32,24 @@ public enum GlitchKind {
             new int[][]{{16, 4}, {16, 6}, {12, 3}, {24, 4}}),
     DUST_BUNNY("glitch_dust_bunny", 3, 5, 8, 4, 0.07F, 4,
             new int[][]{{36, 5}, {36, 8}, {27, 4}, {54, 5}}),
-    BUG_BUNNY("glitch_bug_bunny", 4, 11, 16, 6, 0.10F, 4,
+    GINGERDEAD_MAN("glitch_gingerdead_man", 4, 8, 11, 5, 0.09F, 3,
+            new int[][]{{53, 12}, {53, 18}, {40, 9}, {80, 12}}),
+    BUG_BUNNY("glitch_bug_bunny", 5, 11, 16, 6, 0.10F, 4,
             new int[][]{{202, 16}, {202, 24}, {152, 12}, {303, 16}}),
-    GHOST_BUNNY("glitch_ghost_bunny", 5, 18, 25, 7, 0.12F, 5,
-            new int[][]{{300, 0}, {300, 0}, {225, 0}, {450, 0}});
+    POTTED_PLANT("glitch_potted_plant", 6, 15, 19, 6, 0.08F, 3,
+            new int[][]{{274, 44}, {274, 66}, {206, 33}, {411, 44}}),
+    GHOST_BUNNY("glitch_ghost_bunny", 7, 18, 25, 7, 0.12F, 5,
+            new int[][]{{300, 0}, {300, 0}, {225, 0}, {450, 0}}),
+    REVERSE_MERMAID("glitch_reverse_mermaid", 8, 24, 29, 7, 0.11F, 5,
+            new int[][]{{707, 707}, {707, 707}, {707, 707}, {707, 707}}),
+    SQUIZZARD("glitch_squizzard", 9, 28, 33, 7, 0.10F, 6,
+            new int[][]{{1200, 250}, {1200, 375}, {900, 188}, {1800, 256}}),
+    WATERMELON_MIMIC("glitch_watermelon_mimic", 10, 32, 38, 9, 0.09F, 4,
+            new int[][]{{4000, 400}, {4000, 600}, {3000, 300}, {6000, 400}}),
+    SHADY_MOLE("glitch_shady_mole", 11, 37, 43, 8, 0.11F, 6,
+            new int[][]{{5000, 0}, {5000, 0}, {3750, 0}, {7500, 0}}),
+    RABBIT("glitch_rabbit", 12, 42, 50, 10, 0.15F, 7,
+            new int[][]{{5000, 500}, {5000, 750}, {3750, 375}, {7500, 500}});
 
     /** PYREFLY FOREST's LOST SPROUT MOLES (OMORI's stronger ones): what one gives from this level up. */
     static final int STRONG_MOLE_LEVEL = 11;

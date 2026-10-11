@@ -29,7 +29,166 @@ final class GlitchRigs {
             case DUST_BUNNY -> new Rig(context.bakeLayer(ModelLayers.SLIME), "cube", "right_eye", "left_eye", "mouth");
             case BUG_BUNNY -> new Spider(context.bakeLayer(ModelLayers.SPIDER));
             case GHOST_BUNNY -> new Vex(context.bakeLayer(ModelLayers.VEX));
+            case GINGERDEAD_MAN -> new Humanoid(context.bakeLayer(ModelLayers.HUSK), Humanoid.Arms.ZOMBIE);
+            case POTTED_PLANT -> new Humanoid(context.bakeLayer(ModelLayers.BOGGED), Humanoid.Arms.BOW);
+            case REVERSE_MERMAID -> new Humanoid(context.bakeLayer(ModelLayers.DROWNED), Humanoid.Arms.ZOMBIE);
+            case SQUIZZARD -> new Witch(context.bakeLayer(ModelLayers.WITCH));
+            case WATERMELON_MIMIC -> new Shulker(context.bakeLayer(ModelLayers.SHULKER));
+            case SHADY_MOLE -> new Illager(context.bakeLayer(ModelLayers.PILLAGER));
+            case RABBIT -> new Humanoid(context.bakeLayer(ModelLayers.ENDERMAN), Humanoid.Arms.ENDERMAN);
         };
+    }
+
+    /**
+     * A humanoid's model (a husk's, a bogged's, a drowned's, an enderman's): walking as HumanoidModel walks; arms out as a
+     * zombie's, a bow drawn when aggressive, or an enderman's long ones hanging.
+     */
+    static final class Humanoid extends Rig {
+        enum Arms {ZOMBIE, BOW, ENDERMAN}
+
+        private final Arms arms;
+        private final ModelPart head, hat, body, rightArm, leftArm, rightLeg, leftLeg;
+
+        Humanoid(ModelPart root, Arms arms) {
+            super(root);
+            this.arms = arms;
+            head = root.getChild("head");
+            hat = root.getChild("hat");
+            body = root.getChild("body");
+            rightArm = root.getChild("right_arm");
+            leftArm = root.getChild("left_arm");
+            rightLeg = root.getChild("right_leg");
+            leftLeg = root.getChild("left_leg");
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            reset();
+            boolean aggressive = glitch != null && glitch.isAggressive();
+            float attack = glitch != null ? glitch.getAttackAnim(partialTick) : 0;
+            head.yRot = headYaw * Mth.DEG_TO_RAD;
+            head.xRot = headPitch * Mth.DEG_TO_RAD;
+            float swing = walk * 0.6662F;
+            rightArm.xRot = Mth.cos(swing + Mth.PI) * walkSpeed;
+            leftArm.xRot = Mth.cos(swing) * walkSpeed;
+            rightLeg.xRot = Mth.cos(swing) * 1.4F * walkSpeed;
+            leftLeg.xRot = Mth.cos(swing + Mth.PI) * 1.4F * walkSpeed;
+            switch (arms) {
+                case ZOMBIE -> net.minecraft.client.model.AnimationUtils.animateZombieArms(leftArm, rightArm, aggressive, attack, age);
+                case BOW -> {
+                    if (aggressive) {
+                        rightArm.yRot = -0.1F + head.yRot;
+                        leftArm.yRot = 0.1F + head.yRot + 0.4F;
+                        rightArm.xRot = -Mth.HALF_PI + head.xRot;
+                        leftArm.xRot = -Mth.HALF_PI + head.xRot;
+                    }
+                    net.minecraft.client.model.AnimationUtils.bobArms(rightArm, leftArm, age);
+                }
+                case ENDERMAN -> {
+                    rightArm.xRot = Mth.clamp(rightArm.xRot * 0.5F, -0.4F, 0.4F);
+                    leftArm.xRot = Mth.clamp(leftArm.xRot * 0.5F, -0.4F, 0.4F);
+                    rightLeg.xRot = Mth.clamp(rightLeg.xRot * 0.5F, -0.4F, 0.4F);
+                    leftLeg.xRot = Mth.clamp(leftLeg.xRot * 0.5F, -0.4F, 0.4F);
+                    if (attack > 0) {
+                        rightArm.xRot -= Mth.sin(attack * Mth.PI) * 1.4F;
+                    }
+                    if (aggressive) {
+                        // (Its mouth open, as a creepy enderman's.)
+                        head.y -= 5;
+                    }
+                }
+            }
+            hat.copyFrom(head);
+        }
+
+        /** Posed as another humanoid model (its outer layer's: the bogged's mushrooms, the drowned's seaweed). */
+        @Override
+        void copyPose(Rig from) {
+            if (from instanceof Humanoid other) {
+                head.copyFrom(other.head);
+                hat.copyFrom(other.hat);
+                body.copyFrom(other.body);
+                rightArm.copyFrom(other.rightArm);
+                leftArm.copyFrom(other.leftArm);
+                rightLeg.copyFrom(other.rightLeg);
+                leftLeg.copyFrom(other.leftLeg);
+            }
+        }
+    }
+
+    /** A witch's model (its hat, its nose): walking as a villager does, arms crossed. */
+    private static final class Witch extends Rig {
+        private final ModelPart head, nose, rightLeg, leftLeg;
+
+        Witch(ModelPart root) {
+            super(root);
+            head = root.getChild("head");
+            nose = head.getChild("nose");
+            rightLeg = root.getChild("right_leg");
+            leftLeg = root.getChild("left_leg");
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            head.yRot = headYaw * Mth.DEG_TO_RAD;
+            head.xRot = headPitch * Mth.DEG_TO_RAD;
+            rightLeg.xRot = Mth.cos(walk * 0.6662F) * 1.4F * walkSpeed * 0.5F;
+            leftLeg.xRot = Mth.cos(walk * 0.6662F + Mth.PI) * 1.4F * walkSpeed * 0.5F;
+            // Casting: its nose twitches (as a witch's drinking).
+            nose.xRot = glitch != null && glitch.isAggressive() ? Mth.sin(age * 0.8F) * 0.2F : 0;
+        }
+    }
+
+    /** A pillager's model: arms crossed; aiming its (unseen) crossbow when aggressive. */
+    private static final class Illager extends Rig {
+        private final ModelPart head, arms, rightArm, leftArm, rightLeg, leftLeg;
+
+        Illager(ModelPart root) {
+            super(root);
+            head = root.getChild("head");
+            head.getChild("hat").visible = false;
+            arms = root.getChild("arms");
+            rightArm = root.getChild("right_arm");
+            leftArm = root.getChild("left_arm");
+            rightLeg = root.getChild("right_leg");
+            leftLeg = root.getChild("left_leg");
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            head.yRot = headYaw * Mth.DEG_TO_RAD;
+            head.xRot = headPitch * Mth.DEG_TO_RAD;
+            rightLeg.xRot = Mth.cos(walk * 0.6662F) * 1.4F * walkSpeed * 0.5F;
+            leftLeg.xRot = Mth.cos(walk * 0.6662F + Mth.PI) * 1.4F * walkSpeed * 0.5F;
+            boolean aiming = glitch != null && glitch.isAggressive();
+            arms.visible = !aiming;
+            rightArm.visible = leftArm.visible = aiming;
+            if (aiming) {
+                net.minecraft.client.model.AnimationUtils.animateCrossbowHold(rightArm, leftArm, head, true);
+            }
+        }
+    }
+
+    /** A shulker's model: its lid up as far as the glitch is open, its head looking out. */
+    private static final class Shulker extends Rig {
+        private final ModelPart lid, head;
+
+        Shulker(ModelPart root) {
+            super(root, "lid", "base", "head");
+            lid = root.getChild("lid");
+            head = root.getChild("head");
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            float peek = glitch instanceof com.omori.omorimod.glitch.GlitchWatermelonMimic mimic ? mimic.peek(partialTick) : 0;
+            // (ShulkerModel's.)
+            float turn = (0.5F + peek) * Mth.PI, f2 = -1 + Mth.sin(turn), f3 = turn > Mth.PI ? Mth.sin(age * 0.1F) * 0.7F : 0;
+            lid.setPos(0, 16 + Mth.sin(turn) * 8 + f3, 0);
+            lid.yRot = peek > 0.3F ? f2 * f2 * f2 * f2 * Mth.PI * 0.125F : 0;
+            head.xRot = headPitch * Mth.DEG_TO_RAD;
+            head.yRot = headYaw * Mth.DEG_TO_RAD;
+        }
     }
 
     /** A mob's model: its parts drawn, as they are now. */

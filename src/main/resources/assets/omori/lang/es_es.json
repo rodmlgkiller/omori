@@ -831,5 +831,19 @@
   "item.omori.glitch_dust_bunny_spawn_egg": "Huevo de ¿SLIME DE POLVO?",
   "item.omori.glitch_bug_bunny_spawn_egg": "Huevo de ¿CONEJITO ARAÑA?",
   "item.omori.glitch_ghost_bunny_spawn_egg": "Huevo de ¿VEX FANTASMA?",
-  "message.omori.clams.earned_exp": "¡Conseguiste %s CLAMS y %s de EXP!"
+  "message.omori.clams.earned_exp": "¡Conseguiste %s CLAMS y %s de EXP!",
+  "entity.omori.glitch_gingerdead_man": "¿HUSK DE JENGIBRE?",
+  "entity.omori.glitch_potted_plant": "¿BOGGED EN MACETA?",
+  "entity.omori.glitch_reverse_mermaid": "¿AHOGADO INVERSO?",
+  "entity.omori.glitch_squizzard": "¿CALAMBRUJA?",
+  "entity.omori.glitch_watermelon_mimic": "¿SHULKER SANDÍA?",
+  "entity.omori.glitch_shady_mole": "¿TOPO SAQUEADOR?",
+  "entity.omori.glitch_rabbit": "¿CONEJO ENDER?",
+  "item.omori.glitch_gingerdead_man_spawn_egg": "Huevo de ¿HUSK DE JENGIBRE?",
+  "item.omori.glitch_potted_plant_spawn_egg": "Huevo de ¿BOGGED EN MACETA?",
+  "item.omori.glitch_reverse_mermaid_spawn_egg": "Huevo de ¿AHOGADO INVERSO?",
+  "item.omori.glitch_squizzard_spawn_egg": "Huevo de ¿CALAMBRUJA?",
+  "item.omori.glitch_watermelon_mimic_spawn_egg": "Huevo de ¿SHULKER SANDÍA?",
+  "item.omori.glitch_shady_mole_spawn_egg": "Huevo de ¿TOPO SAQUEADOR?",
+  "item.omori.glitch_rabbit_spawn_egg": "Huevo de ¿CONEJO ENDER?"
 }

@@ -835,5 +835,19 @@
   "item.omori.glitch_dust_bunny_spawn_egg": "DUST SLIME? Spawn Egg",
   "item.omori.glitch_bug_bunny_spawn_egg": "SPIDER BUNNY? Spawn Egg",
   "item.omori.glitch_ghost_bunny_spawn_egg": "GHOST VEX? Spawn Egg",
-  "message.omori.clams.earned_exp": "Got %s CLAMS and %s EXP!"
+  "message.omori.clams.earned_exp": "Got %s CLAMS and %s EXP!",
+  "entity.omori.glitch_gingerdead_man": "GINGERDEAD HUSK?",
+  "entity.omori.glitch_potted_plant": "POTTED BOGGED?",
+  "entity.omori.glitch_reverse_mermaid": "REVERSE DROWNED?",
+  "entity.omori.glitch_squizzard": "SQUIZZWITCH?",
+  "entity.omori.glitch_watermelon_mimic": "WATERMELON SHULKER?",
+  "entity.omori.glitch_shady_mole": "SHADY PILLAGER?",
+  "entity.omori.glitch_rabbit": "ENDERRABBIT?",
+  "item.omori.glitch_gingerdead_man_spawn_egg": "GINGERDEAD HUSK? Spawn Egg",
+  "item.omori.glitch_potted_plant_spawn_egg": "POTTED BOGGED? Spawn Egg",
+  "item.omori.glitch_reverse_mermaid_spawn_egg": "REVERSE DROWNED? Spawn Egg",
+  "item.omori.glitch_squizzard_spawn_egg": "SQUIZZWITCH? Spawn Egg",
+  "item.omori.glitch_watermelon_mimic_spawn_egg": "WATERMELON SHULKER? Spawn Egg",
+  "item.omori.glitch_shady_mole_spawn_egg": "SHADY PILLAGER? Spawn Egg",
+  "item.omori.glitch_rabbit_spawn_egg": "ENDERRABBIT? Spawn Egg"
 }

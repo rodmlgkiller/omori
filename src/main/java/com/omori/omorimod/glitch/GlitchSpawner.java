@@ -21,7 +21,8 @@ import javax.annotation.Nullable;
 /**
  * The glitches come out in the Vast Forest where their OMORI enemies were (OMORI's maps' encounters): LOST SPROUT MOLES on
  * the way from the stump and to BASIL's, FOREST BUNNIES in PINWHEEL FOREST (a mole now and then), DUST BUNNIES in and at
- * the OLD SHOE, BUG BUNNIES in PYREFLY FOREST, GHOST BUNNIES in LOST FOREST. Never at the playground ("Mari?"'s), nor
+ * the OLD SHOE, BUG BUNNIES and POTTED PLANTS in PYREFLY FOREST, GHOST BUNNIES in LOST FOREST (the others come in places of
+ * OMORI's not here: only from spawn eggs and /summon). Never at the playground ("Mari?"'s), nor
  * close to "Mari?". A few at most round each player (GlitchConfig), out of sight a little way off; off for now (only spawn
  * eggs and /summon). Each of the OMORI level it would be met at there (PYREFLY FOREST's moles: the stronger ones).
  */
@@ -32,7 +33,8 @@ public final class GlitchSpawner {
     private static final GlitchKind[] MOLES = {GlitchKind.SPROUT_MOLE};
     private static final GlitchKind[] PINWHEEL = {GlitchKind.FOREST_BUNNY, GlitchKind.FOREST_BUNNY, GlitchKind.FOREST_BUNNY, GlitchKind.SPROUT_MOLE};
     private static final GlitchKind[] OLD_SHOE = {GlitchKind.DUST_BUNNY, GlitchKind.DUST_BUNNY, GlitchKind.DUST_BUNNY, GlitchKind.FOREST_BUNNY};
-    private static final GlitchKind[] PYREFLY = {GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.SPROUT_MOLE};
+    private static final GlitchKind[] PYREFLY = {GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.POTTED_PLANT,
+            GlitchKind.POTTED_PLANT, GlitchKind.SPROUT_MOLE};
     private static final GlitchKind[] LOST_FOREST = {GlitchKind.GHOST_BUNNY};
 
     private GlitchSpawner() {

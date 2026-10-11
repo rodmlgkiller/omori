@@ -24,21 +24,45 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class GlitchDesign {
 
-    /** The OMORI drawings of each kind (textures/entity/glitch/; the last, "_small", the one walking on the map). */
-    static final String[][] SPRITES = {
-            {"sprout_mole", "sprout_mole_question", "sprout_mole_questionmark", "sprout_mole_small"},
-            {"forest_bunny", "forest_bunny_question", "forest_bunny_upside_down", "forest_bunny_small"},
-            {"dust_bunny", "dust_bunny_small"},
-            {"bug_bunny", "bug_bunny_small"},
-            {"ghost_bunny", "ghost_bunny_small"}};
-    /** Each kind's mob's skins (the vex's second: charging). */
-    static final ResourceLocation[][] SKINS = {
-            {mc("creeper/creeper")},
-            {mc("rabbit/brown"), mc("rabbit/white"), mc("rabbit/black"), mc("rabbit/gold"), mc("rabbit/salt"),
-                    mc("rabbit/white_splotched"), mc("rabbit/toast"), mc("rabbit/caerbannog")},
-            {mc("slime/slime")},
-            {mc("spider/spider"), mc("spider/cave_spider")},
-            {mc("illager/vex"), mc("illager/vex_charging")}};
+    /** The OMORI drawings of a kind (textures/entity/glitch/; "_small": the one walking on the map), the first its own. */
+    static String[] sprites(GlitchKind kind) {
+        return switch (kind) {
+            case SPROUT_MOLE -> new String[]{"sprout_mole", "sprout_mole_question", "sprout_mole_questionmark", "sprout_mole_small"};
+            case FOREST_BUNNY -> new String[]{"forest_bunny", "forest_bunny_question", "forest_bunny_upside_down", "forest_bunny_small"};
+            case DUST_BUNNY -> new String[]{"dust_bunny", "dust_bunny_small"};
+            case GINGERDEAD_MAN -> new String[]{"gingerdead_man"};
+            case BUG_BUNNY -> new String[]{"bug_bunny", "bug_bunny_small"};
+            case POTTED_PLANT -> new String[]{"potted_plant"};
+            case GHOST_BUNNY -> new String[]{"ghost_bunny", "ghost_bunny_small"};
+            case REVERSE_MERMAID -> new String[]{"reverse_mermaid"};
+            case SQUIZZARD -> new String[]{"squizzard"};
+            case WATERMELON_MIMIC -> new String[]{"watermelon_mimic"};
+            case SHADY_MOLE -> new String[]{"shady_mole"};
+            case RABBIT -> new String[]{"rabbit"};
+        };
+    }
+
+    private static final String[] SHULKER_COLOURS = {"", "_white", "_orange", "_magenta", "_light_blue", "_yellow", "_lime", "_pink",
+            "_gray", "_light_gray", "_cyan", "_purple", "_blue", "_brown", "_green", "_red", "_black"};
+
+    /** A kind's mob's skins (the vex's second: charging; the spider's: its venomous one). */
+    static ResourceLocation[] skins(GlitchKind kind) {
+        return switch (kind) {
+            case SPROUT_MOLE -> new ResourceLocation[]{mc("creeper/creeper")};
+            case FOREST_BUNNY -> new ResourceLocation[]{mc("rabbit/brown"), mc("rabbit/white"), mc("rabbit/black"), mc("rabbit/gold"),
+                    mc("rabbit/salt"), mc("rabbit/white_splotched"), mc("rabbit/toast"), mc("rabbit/caerbannog")};
+            case DUST_BUNNY -> new ResourceLocation[]{mc("slime/slime")};
+            case GINGERDEAD_MAN -> new ResourceLocation[]{mc("zombie/husk")};
+            case BUG_BUNNY -> new ResourceLocation[]{mc("spider/spider"), mc("spider/cave_spider")};
+            case POTTED_PLANT -> new ResourceLocation[]{mc("skeleton/bogged")};
+            case GHOST_BUNNY -> new ResourceLocation[]{mc("illager/vex"), mc("illager/vex_charging")};
+            case REVERSE_MERMAID -> new ResourceLocation[]{mc("zombie/drowned")};
+            case SQUIZZARD -> new ResourceLocation[]{mc("witch")};
+            case WATERMELON_MIMIC -> java.util.Arrays.stream(SHULKER_COLOURS).map(c -> mc("shulker/shulker" + c)).toArray(ResourceLocation[]::new);
+            case SHADY_MOLE -> new ResourceLocation[]{mc("illager/pillager")};
+            case RABBIT -> new ResourceLocation[]{mc("enderman/enderman")};
+        };
+    }
 
     private static final Map<Long, GlitchDesign> MADE = new ConcurrentHashMap<>();
 
@@ -46,7 +70,7 @@ final class GlitchDesign {
     final int seed;
     final String sprite;
     final boolean small;
-    /** Its skin's index in SKINS, or -1 for a wrong one ({@link #wrongSkin}). */
+    /** Its skin's index in skins(kind), or -1 for a wrong one ({@link #wrongSkin}). */
     final int skin;
     @Nullable
     final ResourceLocation wrongSkin;
@@ -71,19 +95,21 @@ final class GlitchDesign {
         this.kind = kind;
         this.seed = seed;
         Random random = new Random(seed * 0x9E3779B97F4A7C15L + kind.ordinal());
-        String[] sprites = SPRITES[kind.ordinal()];
-        // The small one (off the map) one time in five; otherwise the battle drawings, the first the most.
-        if (random.nextFloat() < 0.2F) {
-            sprite = sprites[sprites.length - 1];
+        String[] all = sprites(kind);
+        String[] battle = java.util.Arrays.stream(all).filter(s -> !s.endsWith("_small")).toArray(String[]::new);
+        String[] map = java.util.Arrays.stream(all).filter(s -> s.endsWith("_small")).toArray(String[]::new);
+        // The small one (off the map) one time in five, if it has one; otherwise the battle drawings, its own the most.
+        if (map.length > 0 && random.nextFloat() < 0.2F) {
+            sprite = map[random.nextInt(map.length)];
         } else {
-            int battle = sprites.length - 1;
-            sprite = sprites[random.nextFloat() < 0.55F ? 0 : random.nextInt(battle)];
+            sprite = battle[random.nextFloat() < 0.55F ? 0 : random.nextInt(battle.length)];
         }
         small = sprite.endsWith("_small");
-        ResourceLocation[] skins = SKINS[kind.ordinal()];
+        ResourceLocation[] skins = skins(kind);
         if (random.nextFloat() < 0.08F) {
             // Another mob's skin, not made for this one.
-            ResourceLocation[] other = SKINS[(kind.ordinal() + 1 + random.nextInt(SKINS.length - 1)) % SKINS.length];
+            GlitchKind[] kinds = GlitchKind.values();
+            ResourceLocation[] other = skins(kinds[(kind.ordinal() + 1 + random.nextInt(kinds.length - 1)) % kinds.length]);
             wrongSkin = other[random.nextInt(other.length)];
             skin = -1;
         } else {
@@ -146,7 +172,7 @@ final class GlitchDesign {
         if (wrongSkin != null) {
             return wrongSkin;
         }
-        ResourceLocation[] skins = SKINS[kind.ordinal()];
+        ResourceLocation[] skins = skins(kind);
         return charging && kind == GlitchKind.GHOST_BUNNY ? skins[1] : skins[skin];
     }
 

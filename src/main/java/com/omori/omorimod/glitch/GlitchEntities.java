@@ -32,6 +32,22 @@ public final class GlitchEntities {
             register(GlitchKind.BUG_BUNNY, () -> EntityType.Builder.of(GlitchBugBunny::new, MobCategory.MONSTER).sized(1.4F, 0.8F));
     public static final DeferredHolder<EntityType<?>, EntityType<GlitchGhostBunny>> GHOST_BUNNY =
             register(GlitchKind.GHOST_BUNNY, () -> EntityType.Builder.of(GlitchGhostBunny::new, MobCategory.MONSTER).sized(1.0F, 0.8F).fireImmune());
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchGingerdeadMan>> GINGERDEAD_MAN =
+            register(GlitchKind.GINGERDEAD_MAN, () -> EntityType.Builder.of(GlitchGingerdeadMan::new, MobCategory.MONSTER).sized(0.7F, 1.8F));
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchPottedPlant>> POTTED_PLANT =
+            register(GlitchKind.POTTED_PLANT, () -> EntityType.Builder.of(GlitchPottedPlant::new, MobCategory.MONSTER).sized(0.7F, 1.7F));
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchReverseMermaid>> REVERSE_MERMAID =
+            register(GlitchKind.REVERSE_MERMAID, () -> EntityType.Builder.of(GlitchReverseMermaid::new, MobCategory.MONSTER).sized(0.7F, 1.85F));
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchSquizzard>> SQUIZZARD =
+            register(GlitchKind.SQUIZZARD, () -> EntityType.Builder.of(GlitchSquizzard::new, MobCategory.MONSTER).sized(0.7F, 1.9F));
+    /** (Shut: a block; as a shulker.) */
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchWatermelonMimic>> WATERMELON_MIMIC =
+            register(GlitchKind.WATERMELON_MIMIC, () -> EntityType.Builder.of(GlitchWatermelonMimic::new, MobCategory.MONSTER).sized(1.0F, 1.0F).fireImmune());
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchShadyMole>> SHADY_MOLE =
+            register(GlitchKind.SHADY_MOLE, () -> EntityType.Builder.of(GlitchShadyMole::new, MobCategory.MONSTER).sized(0.7F, 1.8F));
+    /** (Tall: an enderman's height, nearly.) */
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchRabbit>> RABBIT =
+            register(GlitchKind.RABBIT, () -> EntityType.Builder.of(GlitchRabbit::new, MobCategory.MONSTER).sized(0.7F, 2.6F));
 
     private GlitchEntities() {
     }
@@ -47,6 +63,13 @@ public final class GlitchEntities {
             case DUST_BUNNY -> DUST_BUNNY.get();
             case BUG_BUNNY -> BUG_BUNNY.get();
             case GHOST_BUNNY -> GHOST_BUNNY.get();
+            case GINGERDEAD_MAN -> GINGERDEAD_MAN.get();
+            case POTTED_PLANT -> POTTED_PLANT.get();
+            case REVERSE_MERMAID -> REVERSE_MERMAID.get();
+            case SQUIZZARD -> SQUIZZARD.get();
+            case WATERMELON_MIMIC -> WATERMELON_MIMIC.get();
+            case SHADY_MOLE -> SHADY_MOLE.get();
+            case RABBIT -> RABBIT.get();
         };
     }
 
@@ -57,5 +80,12 @@ public final class GlitchEntities {
         event.put(DUST_BUNNY.get(), GlitchDustBunny.attributes().build());
         event.put(BUG_BUNNY.get(), GlitchBugBunny.attributes().build());
         event.put(GHOST_BUNNY.get(), GlitchGhostBunny.attributes().build());
+        event.put(GINGERDEAD_MAN.get(), GlitchGingerdeadMan.attributes().build());
+        event.put(POTTED_PLANT.get(), GlitchPottedPlant.attributes().build());
+        event.put(REVERSE_MERMAID.get(), GlitchReverseMermaid.attributes().build());
+        event.put(SQUIZZARD.get(), GlitchSquizzard.attributes().build());
+        event.put(WATERMELON_MIMIC.get(), GlitchWatermelonMimic.attributes().build());
+        event.put(SHADY_MOLE.get(), GlitchShadyMole.attributes().build());
+        event.put(RABBIT.get(), GlitchRabbit.attributes().build());
     }
 }

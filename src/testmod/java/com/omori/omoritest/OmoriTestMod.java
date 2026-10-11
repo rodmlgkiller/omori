@@ -5764,8 +5764,10 @@ public final class OmoriTestMod {
         // (The player out of the pictures, behind the cameras.)
         commands(1, "difficulty normal", "class @s none", "gamemode creative", "time set noon", "weather clear",
                 "tp @s 1000.5 -60 994.5 0 0");
-        int[][] seeds = {{11, 2024, -7, 90210, 31337, 4}, {5, 77, 1234, -999, 8080, 42}, {3, 18, 600, -42, 7777, 1}, {9, 64, 2048, -5, 4096, 12},
-                {2, 21, 3333, -77, 5150, 8}};
+        // (One row a kind, in GlitchKind's order.)
+        int[][] seeds = {{11, 2024, -7, 90210, 31337, 4}, {5, 77, 1234, -999, 8080, 42}, {3, 18, 600, -42, 7777, 1}, {13, 99, 555, -31, 2222, 7},
+                {9, 64, 2048, -5, 4096, 12}, {17, 123, 808, -64, 6060, 15}, {2, 21, 3333, -77, 5150, 8}, {19, 404, 1717, -11, 9090, 23},
+                {29, 505, 2525, -13, 3030, 31}, {37, 606, 4141, -17, 7070, 41}, {43, 707, 5353, -19, 1919, 47}, {53, 808, 6464, -23, 2929, 59}};
         com.omori.omorimod.glitch.GlitchKind[] kinds = com.omori.omorimod.glitch.GlitchKind.values();
         for (com.omori.omorimod.glitch.GlitchKind kind : kinds) {
             serverCheck(1, "(a row of " + kind + ")", player -> {
@@ -5787,8 +5789,13 @@ public final class OmoriTestMod {
             step(0, () -> mc.getEntityRenderDispatcher().setRenderHitBoxes(true));
             for (int i = 0; i < seeds[kind.ordinal()].length; i++) {
                 double x = 995.5 + i * 2.6;
-                float side = i % 2 == 0 ? 1.1F : -1.1F, back = kind == com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY ? 1.6F : 0;
-                step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(x + side, -58.6 + back / 3, 1004.2 - back), new Vec3(x, -59.45, 1006.5))));
+                float side = i % 2 == 0 ? 1.1F : -1.1F;
+                // (Further off and higher for the taller ones; the spider, wide, further.)
+                step(0, () -> {
+                    float tall = com.omori.omorimod.glitch.GlitchEntities.type(kind).getDimensions().height();
+                    float away = 2.3F + Math.max(0, tall - 1.2F) * 1.2F + (kind == com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY ? 1.6F : 0);
+                    com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(x + side, -60 + tall * 0.8 + 0.5, 1006.5 - away), new Vec3(x, -60 + tall * 0.45, 1006.5)));
+                });
                 int n = i;
                 step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_" + n + ".png"));
             }
@@ -5895,6 +5902,60 @@ public final class OmoriTestMod {
         serverCheck(1, "(gone)", player -> {
             discardGlitches(player);
             return true;
+        });
+        // From afar: the POTTED BOGGED?'s arrows, the SQUIZZWITCH?'s spells, the WATERMELON SHULKER?'s bullets, the SHADY
+        // PILLAGER?'s bolts, each at a husk 10 blocks off in its own lane.
+        com.omori.omorimod.glitch.GlitchKind[] shooters = {com.omori.omorimod.glitch.GlitchKind.POTTED_PLANT, com.omori.omorimod.glitch.GlitchKind.SQUIZZARD,
+                com.omori.omorimod.glitch.GlitchKind.WATERMELON_MIMIC, com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE};
+        serverCheck(1, "(shooters, and a husk each)", player -> {
+            var level = player.serverLevel();
+            for (int i = 0; i < shooters.length; i++) {
+                double x = 990.5 + i * 9;
+                spawnGlitch(level, shooters[i], 7 + i, x, -60, 1006.5, 0, true);
+                var target = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                target.moveTo(x, -60, 1016.5, 180, 0);
+                target.setNoAi(true);
+                target.addTag("glitchtarget" + i);
+                level.addFreshEntity(target);
+            }
+            return true;
+        });
+        step(30, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1012, -57.5, 1011.5), new Vec3(1001, -59.2, 1011.5)));
+        });
+        step(30, () -> screenshot("omoritest_glitch_shooting.png"));
+        serverCheck(160, "the shooters hurt their husks from afar", player -> {
+            boolean ok = true;
+            for (int i = 0; i < shooters.length; i++) {
+                int lane = i;
+                var targets = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(60),
+                        h -> h.getTags().contains("glitchtarget" + lane));
+                LOGGER.info("[OMORITEST] {}'s husk: {}", shooters[i], targets.isEmpty() ? "dead" : targets.get(0).getHealth() + "/" + targets.get(0).getMaxHealth());
+                ok &= targets.isEmpty() || targets.get(0).getHealth() < targets.get(0).getMaxHealth();
+            }
+            return ok;
+        });
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        commands(1, "kill @e[type=husk,distance=..60]");
+        serverCheck(1, "the WATERMELON SHULKER?, shut, takes a quarter of a hit; the ENDERRABBIT? is never hit by arrows", player -> {
+            discardGlitches(player);
+            var level = player.serverLevel();
+            var mimic = spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.WATERMELON_MIMIC, 37, 1000.5, -60, 1008.5, 180, false);
+            mimic.setOmoriLevel(35);
+            float mimicHad = mimic.getHealth();
+            mimic.hurt(level.damageSources().playerAttack(player), 8);
+            float shell = mimicHad - mimic.getHealth();
+            var rabbit = spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.RABBIT, 53, 1003.5, -60, 1008.5, 180, false);
+            rabbit.setOmoriLevel(45);
+            boolean arrowHit = rabbit.hurt(level.damageSources().arrow(new net.minecraft.world.entity.projectile.Arrow(
+                    net.minecraft.world.entity.EntityType.ARROW, level), player), 5);
+            LOGGER.info("[OMORITEST] shut mimic took {} of 8; rabbit hit by an arrow: {} ({} / {})", shell, arrowHit, rabbit.getHealth(), rabbit.getMaxHealth());
+            discardGlitches(player);
+            return Math.abs(shell - 2) < 0.01F && !arrowHit && rabbit.getHealth() == rabbit.getMaxHealth();
         });
         // Each an enemy for an OMORI of its level (OMORI's stats table): as much HEART as that OMORI's hits take, hits that
         // take its share of that OMORI's HEART after its DEFENSE.

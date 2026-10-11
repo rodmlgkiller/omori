@@ -46,6 +46,9 @@ import javax.annotation.Nullable;
 public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityModel<T>> {
 
     private static final ResourceLocation SPIDER_EYES = ResourceLocation.withDefaultNamespace("textures/entity/spider_eyes.png");
+    private static final ResourceLocation ENDERMAN_EYES = ResourceLocation.withDefaultNamespace("textures/entity/enderman/enderman_eyes.png");
+    private static final ResourceLocation BOGGED_OVERLAY = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/bogged_overlay.png");
+    private static final ResourceLocation DROWNED_OUTER = ResourceLocation.withDefaultNamespace("textures/entity/zombie/drowned_outer_layer.png");
     private static final ResourceLocation CREEPER_POWER = ResourceLocation.withDefaultNamespace("textures/entity/creeper/creeper_armor.png");
     private static final int COMING_TICKS = 12;
     /** How far over its hitbox's width its model may reach (as a vanilla spider's legs). */
@@ -81,6 +84,8 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
             case DUST_BUNNY -> new GlitchRigs.Rig(context.bakeLayer(ModelLayers.SLIME_OUTER), "cube");
             case SPROUT_MOLE -> new GlitchRigs.Rig(context.bakeLayer(ModelLayers.CREEPER_ARMOR), "head", "body", "right_hind_leg",
                     "left_hind_leg", "right_front_leg", "left_front_leg");
+            case POTTED_PLANT -> new GlitchRigs.Humanoid(context.bakeLayer(ModelLayers.BOGGED_OUTER_LAYER), GlitchRigs.Humanoid.Arms.BOW);
+            case REVERSE_MERMAID -> new GlitchRigs.Humanoid(context.bakeLayer(ModelLayers.DROWNED_OUTER_LAYER), GlitchRigs.Humanoid.Arms.ZOMBIE);
             default -> null;
         };
     }
@@ -92,6 +97,13 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
         event.registerEntityRenderer(GlitchEntities.DUST_BUNNY.get(), c -> new GlitchRenderer<>(c, GlitchKind.DUST_BUNNY, 0.3F));
         event.registerEntityRenderer(GlitchEntities.BUG_BUNNY.get(), c -> new GlitchRenderer<>(c, GlitchKind.BUG_BUNNY, 0.7F));
         event.registerEntityRenderer(GlitchEntities.GHOST_BUNNY.get(), c -> new GlitchRenderer<>(c, GlitchKind.GHOST_BUNNY, 0.35F));
+        event.registerEntityRenderer(GlitchEntities.GINGERDEAD_MAN.get(), c -> new GlitchRenderer<>(c, GlitchKind.GINGERDEAD_MAN, 0.45F));
+        event.registerEntityRenderer(GlitchEntities.POTTED_PLANT.get(), c -> new GlitchRenderer<>(c, GlitchKind.POTTED_PLANT, 0.45F));
+        event.registerEntityRenderer(GlitchEntities.REVERSE_MERMAID.get(), c -> new GlitchRenderer<>(c, GlitchKind.REVERSE_MERMAID, 0.45F));
+        event.registerEntityRenderer(GlitchEntities.SQUIZZARD.get(), c -> new GlitchRenderer<>(c, GlitchKind.SQUIZZARD, 0.45F));
+        event.registerEntityRenderer(GlitchEntities.WATERMELON_MIMIC.get(), c -> new GlitchRenderer<>(c, GlitchKind.WATERMELON_MIMIC, 0.5F));
+        event.registerEntityRenderer(GlitchEntities.SHADY_MOLE.get(), c -> new GlitchRenderer<>(c, GlitchKind.SHADY_MOLE, 0.45F));
+        event.registerEntityRenderer(GlitchEntities.RABBIT.get(), c -> new GlitchRenderer<>(c, GlitchKind.RABBIT, 0.45F));
     }
 
     @SubscribeEvent
@@ -104,7 +116,7 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
 
     @Override
     public ResourceLocation getTextureLocation(T entity) {
-        return GlitchTextures.sprite(GlitchDesign.SPRITES[kind.ordinal()][0]);
+        return GlitchTextures.sprite(GlitchDesign.sprites(kind)[0]);
     }
 
     @Override
@@ -205,7 +217,7 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
             rig.render(pose, cut, light, overlay, -1);
             cut.finish();
             if (!ghost) {
-                drawOver(entity, partialTick, age, pose, buffers, light, overlay, skin);
+                drawOver(entity, design, partialTick, age, pose, buffers, light, overlay, skin);
             }
             pose.popPose();
             // Its OMORI half.
@@ -222,18 +234,28 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
         pose.popPose();
     }
 
-    /** What its mob has over its model: the slime's see-through outside, the spider's eyes, the creeper's charge as it swells. */
-    private void drawOver(T entity, float partialTick, float age, PoseStack pose, MultiBufferSource buffers, int light, int overlay, ResourceLocation skin) {
+    /**
+     * What its mob has over its model: the slime's see-through outside, the spider's and the enderman's eyes, the bogged's
+     * mushrooms and the drowned's seaweed (corrupted as its skin), the creeper's charge as it swells.
+     */
+    private void drawOver(T entity, GlitchDesign design, float partialTick, float age, PoseStack pose, MultiBufferSource buffers, int light,
+                          int overlay, ResourceLocation skin) {
         if (kind == GlitchKind.DUST_BUNNY && over != null) {
             cut.to(buffers.getBuffer(RenderType.entityTranslucent(skin)));
             over.render(pose, cut, light, overlay, -1);
             cut.finish();
-        } else if (kind == GlitchKind.BUG_BUNNY) {
+        } else if (kind == GlitchKind.BUG_BUNNY || kind == GlitchKind.RABBIT) {
             cut.light(LightTexture.FULL_BRIGHT);
-            cut.to(buffers.getBuffer(RenderType.eyes(SPIDER_EYES)));
+            cut.to(buffers.getBuffer(RenderType.eyes(kind == GlitchKind.BUG_BUNNY ? SPIDER_EYES : ENDERMAN_EYES)));
             rig.render(pose, cut, LightTexture.FULL_BRIGHT, overlay, -1);
             cut.finish();
             cut.light(-1);
+        } else if ((kind == GlitchKind.POTTED_PLANT || kind == GlitchKind.REVERSE_MERMAID) && over != null) {
+            over.copyPose(rig);
+            ResourceLocation outer = GlitchTextures.skin(design, kind == GlitchKind.POTTED_PLANT ? BOGGED_OVERLAY : DROWNED_OUTER);
+            cut.to(buffers.getBuffer(RenderType.entityCutoutNoCull(outer)));
+            over.render(pose, cut, light, overlay, -1);
+            cut.finish();
         } else if (entity instanceof GlitchSproutMole mole && over != null && mole.swelling(partialTick) > 0.3F) {
             float shift = age * 0.01F % 1;
             cut.to(buffers.getBuffer(RenderType.energySwirl(CREEPER_POWER, shift, shift)));
