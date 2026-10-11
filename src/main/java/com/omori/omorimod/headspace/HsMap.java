@@ -31,9 +31,9 @@ public final class HsMap {
      *  the z (pixels) of the plane it stands on, half the width of its trunk (pixels), whether it keeps facing south
      *  (benches, baskets) rather than turning to the camera. */
     public record Thing(int u, int v, int w, int h, int left, int top, int planeZ, int trunk, int style) {
-        /** Keeps facing south (benches, baskets) rather than turning to the camera. */
+        /** Keeps facing south (benches, baskets) rather than turning to the camera (grass and flowers turn). */
         public boolean fixed() {
-            return style >= 1;
+            return style >= 1 && !decor();
         }
 
         /** The playground's hanging bars, built as a frame. */
@@ -94,6 +94,11 @@ public final class HsMap {
         /** A bench, built with its seat and back. */
         public boolean bench() {
             return style == 2;
+        }
+
+        /** A tuft of grass or a flower: standing up and turning like the trees, walked through. */
+        public boolean decor() {
+            return style == 14;
         }
     }
 

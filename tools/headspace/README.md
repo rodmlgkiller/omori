@@ -8,3 +8,12 @@ Needs a work dir with `map<id>.json` (project/maps), `D<NNN>.json` (project/data
 
     javac -cp gson-2.10.jar -d cls Tiled.java Hs.java
     java -cp "gson-2.10.jar;cls" Hs <workDir> <omori/src/main/resources> <debugDir> 89 90 92 117 152 ... 354
+
+Grass and flowers (`Hs.DECOR`: tiles of DW_VastForest and DW_Pyrefly) are left out of the ground pictures and written as
+things of style 14 (standing and turning like the trees, walked through). Hand-painted grounds (`Hs.USER_GROUND`) are never written; the mod
+paints those grounds' flat grass and flowers out when it loads them (client/HeadspaceGrounds).
+
+BLACK SPACE's sequences (`Hs.BLACK_SPACE`) are generated the same way (flat, black wherever nothing is drawn), and
+`Bs.java` writes `assets/omori/blackspace/sequences.json` (their order, arrival, door, key, red hands) from their events:
+
+    java -cp gson-2.10.jar Bs.java <workDir> <omori/src/main/resources>

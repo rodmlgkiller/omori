@@ -254,6 +254,10 @@ public final class Headspace {
         // The trunks (and things' feet): boxes round where they stand.
         for (int index = 0; index < map.things.size(); index++) {
             HsMap.Thing thing = map.things.get(index);
+            if (thing.decor()) {
+                // Grass and flowers: walked through.
+                continue;
+            }
             int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, 32), 0, map.width - 1);
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), 32), 0, map.height - 1);
             if (thing.bench() && HsWorld.owns(id, tileX, tileY)) {
@@ -533,7 +537,7 @@ public final class Headspace {
         if (c == 'o') {
             // Only if something stands there (a lying thing, like the picnic blanket, stays solid).
             for (HsMap.Thing thing : map.things) {
-                if (Math.floorDiv(thing.left() + thing.w() / 2, 32) == tx && Math.floorDiv(thing.planeZ(), 32) == ty) {
+                if (!thing.decor() && Math.floorDiv(thing.left() + thing.w() / 2, 32) == tx && Math.floorDiv(thing.planeZ(), 32) == ty) {
                     return true;
                 }
             }

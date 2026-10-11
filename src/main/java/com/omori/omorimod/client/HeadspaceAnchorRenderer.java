@@ -632,7 +632,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         standing.sort(java.util.Comparator.comparingInt(s -> System.identityHashCode(s.mesh)));
         List<Part> parts = new ArrayList<>();
         VertexBuffer g = ground.upload();
-        if (g != null) parts.add(new Part(RenderType.entityCutoutNoCull(texture(map.id, "")), g));
+        if (g != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceGrounds.of(map)), g));
         VertexBuffer e = earth.upload();
         if (e != null) parts.add(new Part(RenderType.entityCutoutNoCull(EARTH), e));
         VertexBuffer c = cliff.upload();

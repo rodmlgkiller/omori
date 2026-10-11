@@ -17,6 +17,24 @@ import java.util.regex.*;
 public class Hs {
     /** Maps whose ground picture (textures/headspace/<id>.png) the user edited by hand. */
     static final Set<Integer> USER_GROUND = Set.of(152, 153, 92, 95, 97, 99, 100, 101, 102, 103, 104, 105);
+    /**
+     * Grass and flowers of the forests' tilesets (tileset -> its tiles "x,y"): not drawn on the ground, they stand up on
+     * their own (style 14).
+     */
+    static final Map<String, Set<String>> DECOR = Map.of(
+            // Tufts (2..4, 0); flowers and bell flowers (0..4, 1..3); single flowers down column 4.
+            "DW_VastForest.json", Set.of("2,0", "3,0", "4,0", "0,1", "1,1", "2,1", "3,1", "4,1", "0,2", "1,2", "2,2", "3,2", "4,2",
+                    "0,3", "1,3", "2,3", "3,3", "4,3", "4,6", "4,7", "4,8"),
+            // Tufts and leafy sprouts; flowers, bell flowers, roses, lavender, glowing buds.
+            "DW_Pyrefly.json", Set.of("4,0", "5,1", "14,4", "15,4", "14,5", "14,6", "12,2", "2,1", "3,1", "8,1", "9,1", "4,4", "5,5",
+                    "2,6", "3,6", "4,6", "5,6", "2,7", "3,7", "4,7", "5,7", "2,8", "3,8", "4,8", "13,2", "14,2", "15,2", "13,3", "14,3",
+                    "15,3", "15,5"));
+
+    static boolean decor(Tiled.Ts ts, int local) {
+        Set<String> tiles = DECOR.get(ts.name());
+        return tiles != null && ts.img() != null && tiles.contains(local % ts.cols() + "," + local / ts.cols());
+    }
+
     /** BLACK SPACE's sequences (the mod's blackspace/BlackSpaceSequence): black ground wherever nothing is drawn. */
     static final Set<Integer> BLACK_SPACE = Set.of(448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512,
             511, 506, 464, 455);
@@ -517,6 +535,52 @@ public class Hs {
             for (int y = cy * T; y < cy * T + T && !any; y++) for (int x = cx * T; x < cx * T + T; x++) if ((flat.getRGB(x, y) >>> 24) > 0) { any = true; break; }
             if (!any) cells[i] = ' ';
         }
+
+        // Grass and flowers (DECOR): left out of the pictures (see draw); each tuft or flower stands up on its own
+        // (style 14: turning like the trees, walked through), its bits within 2 px of each other together.
+        int decorCount = 0;
+        for (Layer l : layers) {
+            if (!l.json.has("data")) continue;
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                Tiled.Ts ts = gid == 0 ? null : Tiled.find(tss, gid);
+                if (ts == null || ts.img() == null) continue;
+                int local = (int) (gid - ts.first());
+                if (!decor(ts, local)) continue;
+                int sx = local % ts.cols() * ts.tw(), sy = local / ts.cols() * ts.th(), tw = ts.tw(), th = ts.th();
+                int ox = i % w * T, oy = i / w * T + T - th;
+                boolean[] taken = new boolean[tw * th];
+                for (int p = 0; p < tw * th; p++) {
+                    if (taken[p] || (ts.img().getRGB(sx + p % tw, sy + p / tw) >>> 24) < 128) continue;
+                    List<Integer> part = new ArrayList<>();
+                    Deque<Integer> q = new ArrayDeque<>(List.of(p));
+                    taken[p] = true;
+                    while (!q.isEmpty()) {
+                        int c = q.poll();
+                        part.add(c);
+                        for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) {
+                            int nx = c % tw + dx, ny = c / tw + dy;
+                            if (nx < 0 || ny < 0 || nx >= tw || ny >= th) continue;
+                            int n = ny * tw + nx;
+                            if (!taken[n] && (ts.img().getRGB(sx + nx, sy + ny) >>> 24) >= 128) { taken[n] = true; q.add(n); }
+                        }
+                    }
+                    // (Specks left alone.)
+                    if (part.size() < 4) continue;
+                    int x0 = tw, y0 = th, x1 = -1, y1 = -1;
+                    for (int c : part) {
+                        x0 = Math.min(x0, c % tw); x1 = Math.max(x1, c % tw); y0 = Math.min(y0, c / tw); y1 = Math.max(y1, c / tw);
+                    }
+                    BufferedImage pic = img(x1 - x0 + 1, y1 - y0 + 1);
+                    for (int c : part) pic.setRGB(c % tw - x0, c / tw - y0, ts.img().getRGB(sx + c % tw, sy + c / tw));
+                    STYLE.put(pic, 14);
+                    sprites.add(new Sprite(pic, ox + x0, oy + y0, oy + y1, oy + y1 + 1));
+                    decorCount++;
+                }
+            }
+        }
+        if (decorCount > 0) System.out.println(id + ": " + decorCount + " tufts and flowers");
 
         // The atlas: each stamp once, then the cut-out things.
         int atlasW = 512, x = 0, y = 0, rowH = 0;
@@ -1497,6 +1561,8 @@ public class Hs {
             Tiled.Ts ts = Tiled.find(tss, gid);
             if (ts == null || ts.img() == null || ts.name().startsWith("Tile_") || onlyTileset != null && !ts.name().equals(onlyTileset)) continue;
             int local = (int) (gid - ts.first()), x = (i % w) * T, y = (i / w) * T;
+            // (Grass and flowers stand up on their own: DECOR.)
+            if (decor(ts, local)) continue;
             int lx = local % ts.cols(), ly = local / ts.cols();
             if (inStamp(ts.name(), lx, ly)) continue;
             if (ts.name().equals("DW_VastForest.json") && (PICKETS.contains(lx + "," + ly) || lx >= 19 && lx <= 21 && ly >= 10 && ly <= 12
@@ -1537,6 +1603,8 @@ public class Hs {
                 Tiled.Ts ts = Tiled.find(tss, gid);
                 if (ts == null || ts.name().equals(skipTileset) || ts.name().startsWith("Tile_")) continue;
                 int local = (int) (gid - ts.first());
+                // (Grass and flowers stand up on their own: DECOR.)
+                if (decor(ts, local)) continue;
                 int x = (i % w) * T, y = (i / w) * T;
                 if (ts.img() != null) {
                     int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();

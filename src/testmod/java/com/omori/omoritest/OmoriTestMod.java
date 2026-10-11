@@ -3541,6 +3541,59 @@ public final class OmoriTestMod {
         serverCheck(20, "...back where it was", player -> player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
                 && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
 
+        section("headspace_decor");
+        // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
+        // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
+        commands(1, "fear @s spiders overcome");
+        for (int map : new int[]{92, 152}) {
+            commands(1, "class @s omori", "gamemode spectator");
+            serverCheck(1, "to map " + map + "'s grass and flowers", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(map);
+                var things = com.omori.omorimod.headspace.Headspace.map(map).things.stream()
+                        .filter(com.omori.omorimod.headspace.HsMap.Thing::decor).toList();
+                // Where most of them are: the one with the most others within 4 blocks.
+                com.omori.omorimod.headspace.HsMap.Thing best = null;
+                long most = -1;
+                for (var t : things) {
+                    long around = things.stream().filter(o -> Math.abs(o.left() - t.left()) < 64 && Math.abs(o.planeZ() - t.planeZ()) < 64).count();
+                    if (around > most) {
+                        most = around;
+                        best = t;
+                    }
+                }
+                LOGGER.info("[OMORITEST] map {}: {} tufts and flowers, {} round the busiest", map, things.size(), most);
+                if (best == null) {
+                    return false;
+                }
+                double x = at.blockX(0) + (best.left() + best.w() / 2.0) / 16, z = at.blockZ(0) + best.planeZ() / 16.0;
+                int level = com.omori.omorimod.headspace.Headspace.map(map).level(best.left() / 32, best.planeZ() / 32);
+                player.teleportTo(player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL), x, at.y() + 2.3 + 2 * level, z + 3.5, 180, 30);
+                return things.size() > 10;
+            });
+            step(100, () -> mc.gui.getChat().clearMessages(false));
+            step(10, () -> screenshot("omoritest_decor_" + map + ".png"));
+            commands(1, "gamemode survival");
+            serverCheck(1, "...walked through: nothing solid where one stands (away from trees)", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(map);
+                var level = player.serverLevel();
+                var all = com.omori.omorimod.headspace.Headspace.map(map).things;
+                // (Not by a tree: its trunk may reach there.)
+                return all.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor)
+                        .filter(t -> all.stream().noneMatch(o -> !o.decor() && Math.abs(o.left() + o.w() / 2 - t.left() - t.w() / 2) < 48
+                                && Math.abs(o.planeZ() - t.planeZ()) < 48))
+                        .limit(200).allMatch(t -> {
+                            int floor = com.omori.omorimod.headspace.Headspace.map(map).level(t.left() / 32, t.planeZ() / 32);
+                            var pos = net.minecraft.core.BlockPos.containing(at.blockX(0) + (t.left() + t.w() / 2.0) / 16,
+                                    at.y() + 1 + 2 * floor, at.blockZ(0) + t.planeZ() / 16.0);
+                            return !level.getBlockState(pos).is(com.omori.omorimod.headspace.HeadspaceBlocks.TRUNK.get());
+                        });
+            });
+        }
+        step(1, () -> check("FOREST PLAYGROUND's hand-painted ground drawn without its flat flowers",
+                com.omori.omorimod.client.HeadspaceGrounds.of(com.omori.omorimod.headspace.Headspace.map(92)).getPath().startsWith("headspace_ground/")));
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(1, "fear @s spiders afraid");
+
         section("stab_knife");
         // Calibration: OMORI on its knees after its STAB (its arms still, the knife turned), the knife at angles -180 to 135
         // every 45, seen from its side: which way the turn goes.
