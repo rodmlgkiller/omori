@@ -113,7 +113,7 @@ final class GlitchRigs {
             rightEar.yRot = yaw - Mth.PI / 12;
             leftEar.yRot = yaw + Mth.PI / 12;
             // A hop: its legs out and back (as Rabbit#getJumpCompletion, from how long it has been off the ground).
-            float hop = glitch.airTicks > 0 ? Mth.sin(Math.min((glitch.airTicks + partialTick) / 10F, 1) * Mth.PI) : 0;
+            float hop = glitch != null && glitch.airTicks > 0 ? Mth.sin(Math.min((glitch.airTicks + partialTick) / 10F, 1) * Mth.PI) : 0;
             leftHaunch.xRot = rightHaunch.xRot = (hop * 50 - 21) * Mth.DEG_TO_RAD;
             leftFoot.xRot = rightFoot.xRot = hop * 50 * Mth.DEG_TO_RAD;
             leftFront.xRot = rightFront.xRot = (hop * -40 - 11) * Mth.DEG_TO_RAD;

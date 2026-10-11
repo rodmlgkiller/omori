@@ -48,6 +48,8 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
     private static final ResourceLocation SPIDER_EYES = ResourceLocation.withDefaultNamespace("textures/entity/spider_eyes.png");
     private static final ResourceLocation CREEPER_POWER = ResourceLocation.withDefaultNamespace("textures/entity/creeper/creeper_armor.png");
     private static final int COMING_TICKS = 12;
+    /** How far over its hitbox's width its model may reach (as a vanilla spider's legs). */
+    private static final float OVERHANG = 1.15F;
     @Nullable
     private static ResourceLocation missing;
 
@@ -131,8 +133,11 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
     private void draw(T entity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         measure();
         GlitchDesign design = GlitchDesign.of(kind, entity.seed());
-        float height = entity.getType().getDimensions().height();
-        float rigScale = height / (maxY - minY);
+        // Its model as tall as its hitbox, but no wider nor longer than it (a little over: a spider's legs' tips); its
+        // drawing as tall as the model then is.
+        net.minecraft.world.entity.EntityDimensions box = entity.getType().getDimensions();
+        float rigScale = Math.min(box.height() / (maxY - minY), box.width() * OVERHANG / (2 * Math.max(halfWidth, halfDepth)));
+        float height = rigScale * (maxY - minY);
         float mobHalfDepth = halfDepth * rigScale;
         GlitchTextures.Drawing drawing = GlitchTextures.drawing(design, mobHalfDepth * design.depth / height);
         float pixel = height / drawing.height();
@@ -248,7 +253,9 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
         PoseStack pose = new PoseStack();
         pose.scale(-1, -1, 1);
         pose.translate(0, -1.501F, 0);
+        // (Posed as it stands: a spider's legs bent down to the ground, not straight out.)
         rig.reset();
+        rig.animate(null, 0, 0, 0, 0, 0, 0);
         rig.render(pose, bounds, 0, 0, -1);
         if (over != null && kind == GlitchKind.DUST_BUNNY) {
             over.render(pose, bounds, 0, 0, -1);
@@ -258,6 +265,7 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
         halfWidth = Math.max(-bounds.min.x, bounds.max.x);
         midZ = (bounds.min.z + bounds.max.z) / 2;
         halfDepth = (bounds.max.z - bounds.min.z) / 2;
+        com.mojang.logging.LogUtils.getLogger().debug("Glitch {} model: {} wide, {} high, {} long", kind, 2 * halfWidth, maxY - minY, 2 * halfDepth);
     }
 
     /** Minecraft's missing texture (magenta and black squares). */

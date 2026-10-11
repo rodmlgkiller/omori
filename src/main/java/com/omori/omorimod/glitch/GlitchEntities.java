@@ -29,9 +29,9 @@ public final class GlitchEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<GlitchDustBunny>> DUST_BUNNY =
             register(GlitchKind.DUST_BUNNY, () -> EntityType.Builder.of(GlitchDustBunny::new, MobCategory.MONSTER).sized(0.55F, 0.55F));
     public static final DeferredHolder<EntityType<?>, EntityType<GlitchBugBunny>> BUG_BUNNY =
-            register(GlitchKind.BUG_BUNNY, () -> EntityType.Builder.of(GlitchBugBunny::new, MobCategory.MONSTER).sized(1.2F, 1.0F));
+            register(GlitchKind.BUG_BUNNY, () -> EntityType.Builder.of(GlitchBugBunny::new, MobCategory.MONSTER).sized(1.4F, 0.8F));
     public static final DeferredHolder<EntityType<?>, EntityType<GlitchGhostBunny>> GHOST_BUNNY =
-            register(GlitchKind.GHOST_BUNNY, () -> EntityType.Builder.of(GlitchGhostBunny::new, MobCategory.MONSTER).sized(0.7F, 1.3F).fireImmune());
+            register(GlitchKind.GHOST_BUNNY, () -> EntityType.Builder.of(GlitchGhostBunny::new, MobCategory.MONSTER).sized(1.0F, 0.8F).fireImmune());
 
     private GlitchEntities() {
     }

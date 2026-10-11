@@ -114,9 +114,12 @@ final class GlitchDesign {
             }
         }
         first = random.nextInt(2);
-        stretchX = 0.85F + random.nextFloat() * 0.35F;
-        stretchY = 0.85F + random.nextFloat() * 0.35F;
-        stretchZ = 0.85F + random.nextFloat() * 0.35F;
+        // Stretched its own way, never past its hitbox: its longest way fills it, the others less.
+        float sx = 0.8F + random.nextFloat() * 0.2F, sy = 0.8F + random.nextFloat() * 0.2F, sz = 0.8F + random.nextFloat() * 0.2F;
+        float most = Math.max(sx, Math.max(sy, sz));
+        stretchX = sx / most;
+        stretchY = sy / most;
+        stretchZ = sz / most;
         // Rounded only towards its outline: its front mostly flat, the drawing whole on it.
         depth = 0.4F + random.nextFloat() * 0.55F;
         round = 0.12F + random.nextFloat() * 0.33F;

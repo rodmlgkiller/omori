@@ -5783,7 +5783,8 @@ public final class OmoriTestMod {
             step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_row.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1009, -57.8, 1013), new Vec3(1002, -59.4, 1006.5))));
             step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_row_back.png"));
-            // Each close: from its front, a little to one side and over it.
+            // Each close: from its front, a little to one side and over it (its hitbox drawn: does it fit it?).
+            step(0, () -> mc.getEntityRenderDispatcher().setRenderHitBoxes(true));
             for (int i = 0; i < seeds[kind.ordinal()].length; i++) {
                 double x = 995.5 + i * 2.6;
                 float side = i % 2 == 0 ? 1.1F : -1.1F, back = kind == com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY ? 1.6F : 0;
@@ -5793,6 +5794,7 @@ public final class OmoriTestMod {
             }
             step(0, () -> {
                 com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+                mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
                 mc.options.hideGui = false;
             });
             serverCheck(1, kind + ": all drawn (none failed to be made)", player ->
