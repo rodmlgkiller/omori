@@ -70,6 +70,8 @@ public class Hs {
             int c = floorTiles.getRGB(x, y);
             if ((c >>> 24) == 0xFF) { floorColours.merge(c, 1, Integer::sum); laid++; }
         }
+        // (A floor laid with tiles over most of the map: what is cut out leaves it behind.)
+        boolean tiledFloor = laid >= pw * ph / 2;
         Set<Integer> floorish = new HashSet<>();
         for (var e : floorColours.entrySet()) if (e.getValue() >= 0.05 * laid) floorish.add(e.getKey());
         java.util.function.IntPredicate empty = p -> {
@@ -112,13 +114,25 @@ public class Hs {
             BufferedImage pic = img(w, h);
             for (int c : part) {
                 pic.setRGB(c % pw - x0, c / pw - y0, flat.getRGB(c % pw, c / pw));
-                flat.setRGB(c % pw, c / pw, drawnFloor ? floor : 0);
+                // (Not the drawing itself again, laid as often as the floor.)
+                int under = floorTiles.getRGB(c % pw, c / pw), was = pic.getRGB(c % pw - x0, c / pw - y0);
+                boolean floorUnder = WHOLE_DRAWINGS.contains(id) ? (under >>> 24) == 0xFF : floorish.contains(under);
+                flat.setRGB(c % pw, c / pw, drawnFloor ? floor : tiledFloor && floorUnder && under != was ? under : 0);
             }
             STYLE.put(pic, style);
             sprites.add(new Sprite(pic, x0, y0, y1, y1 + 1));
             stood++;
         }
         System.out.println(id + ": " + stood + " drawings stand up");
+    }
+
+    /** Whether a tile covers (almost) all of its square: ground, not something drawn on it (a stump laid 70 times). */
+    static boolean fullTile(List<Tiled.Ts> tss, long gid) {
+        Tiled.Ts ts = Tiled.find(tss, gid);
+        if (ts == null || ts.img() == null) return false;
+        int local = (int) (gid - ts.first()), sx = local % ts.cols() * ts.tw(), sy = local / ts.cols() * ts.th(), opaque = 0;
+        for (int y = 0; y < ts.th(); y++) for (int x = 0; x < ts.tw(); x++) if ((ts.img().getRGB(sx + x, sy + y) >>> 24) >= 128) opaque++;
+        return opaque >= 0.9 * ts.tw() * ts.th();
     }
 
     /** Whether two colours are within d of each other in every channel. */
@@ -140,6 +154,12 @@ public class Hs {
             // SUSPENSE: the window, its curtains and the moon in it.
             {448, 288, 192, 512, 384, 1},
     };
+
+    /**
+     * BLACK SPACE's maps whose drawings only stand up whole (standUp), not cut out round OMORI's solid tiles (their
+     * arms are taller than the search there). (The first sequences' maps were made before: they stay as they are.)
+     */
+    static final Set<Integer> WHOLE_DRAWINGS = Set.of(454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455);
 
     /** When set, the only tiles {@link #draw} draws. */
     static Set<Long> ONLY_GIDS;
@@ -476,7 +496,8 @@ public class Hs {
             boolean small = g.size() <= OBJ_MAX_CELLS && x1 - x0 < OBJ_MAX_SIDE && y1 - y0 < OBJ_MAX_SIDE;
             if (small) {
                 for (int c : g) cells[c] = 'o';
-                Sprite s = extract(g, w, h, x0, x1, y0, y1, things, base, full, flat, claimed, groundColor);
+                // (Those BLACK SPACE maps stand their drawings up whole instead: see standUp.)
+                Sprite s = WHOLE_DRAWINGS.contains(id) ? null : extract(g, w, h, x0, x1, y0, y1, things, base, full, flat, claimed, groundColor);
                 if (s != null) sprites.add(s);
             } else {
                 // Water mostly under trees (the lake's edge drawn with the forest over it): forest, its ground grass.
@@ -519,7 +540,7 @@ public class Hs {
             int cell = p / pw / T * w + p % pw / T;
             if (water[cell] && cells[cell] == '#') c = groundColor;
             // (BLACK SPACE's houses are drawn on ground layers too: only the first is under them.)
-            if (BLACK_SPACE.contains(id)) c = base.getRGB(p % pw, p / pw);
+            if (BLACK_SPACE.contains(id) && stampTaken != null && stampTaken[p]) c = base.getRGB(p % pw, p / pw);
             flat.setRGB(p % pw, p / pw, (c >>> 24) >= 128 ? c : base.getRGB(p % pw, p / pw));
         }
         // OMORI's events' sprites kept (the tether ball).
@@ -696,7 +717,22 @@ public class Hs {
                 }
             }
             ONLY_GIDS = new HashSet<>();
-            uses.forEach((gid, n) -> { if (n >= FLOOR_REPEATS) ONLY_GIDS.add(gid); });
+            uses.forEach((gid, n) -> { if (n >= FLOOR_REPEATS && (!WHOLE_DRAWINGS.contains(id) || fullTile(tss, gid))) ONLY_GIDS.add(gid); });
+            // (And the bands along its edges, a layer's row laid nearly all across: FOREST OF STUMPS' trees and bushes,
+            // out of which its arms reach.)
+            for (Layer l : layers) {
+                if (!WHOLE_DRAWINGS.contains(id) || !l.json.has("data")) continue;
+                JsonArray d = l.json.getAsJsonArray("data");
+                for (int ty = 0; ty < h; ty++) {
+                    int laid = 0;
+                    for (int tx = 0; tx < w; tx++) if ((d.get(ty * w + tx).getAsLong() & 0x1FFFFFFFL) != 0) laid++;
+                    if (laid < 0.8 * w) continue;
+                    for (int tx = 0; tx < w; tx++) {
+                        long gid = d.get(ty * w + tx).getAsLong() & 0x1FFFFFFFL;
+                        if (gid != 0) ONLY_GIDS.add(gid);
+                    }
+                }
+            }
             // (Not the standing stamps' tiles: the houses are laid over and over too.)
             for (Object[] st : STAMPS) {
                 if (!UPRIGHT.contains(st[0] + "@" + st[1] + "," + st[2])) continue;
@@ -1196,6 +1232,8 @@ public class Hs {
             // Every 2 pixels (trees in forests drawn anywhere), and exactly on the tiles' grid (where tiles lie). (BLACK
             // SPACE's: only where their first tile is laid, their black matching any black floor.)
             List<int[]> spots = new ArrayList<>();
+            // (The forests' stamps don't belong there: they'd only match by chance.)
+            if (WHOLE_DRAWINGS.contains(MAP_ID) && !UPRIGHT.contains(s.name)) continue;
             if (UPRIGHT.contains(s.name)) {
                 for (int[] t : TILE_SPOTS.getOrDefault(s.name, List.of())) spots.add(new int[]{t[0] * T + s.trimX, t[1] * T + s.trimY});
             } else for (int py = -sh / 2; py + sh / 2 <= ph; py += 2) for (int px = -sw / 2; px + sw / 2 <= pw; px += 2) spots.add(new int[]{px, py});

@@ -179,6 +179,8 @@ public final class BlackSpace {
         ENTERING.remove(player.getUUID());
         COUNTERS.remove(player.getUUID());
         SWITCHED.remove(player.getUUID());
+        FOLLOWING.remove(player.getUUID());
+        REPEATING.remove(player.getUUID());
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -438,6 +440,7 @@ public final class BlackSpace {
         if (sequence == null || player.isSpectator()) {
             return false;
         }
+        repeat(player, sequence, x);
         // Stepped on what does something when touched (once, until stepped off); bumped into, if it stands in the way.
         int tx = Mth.floor(x), ty = Mth.floor(y);
         BlackSpaceSequence.Event touched = null;
@@ -494,6 +497,10 @@ public final class BlackSpace {
      */
     private static void act(ServerPlayer player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
         Set<String> switched = SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
+        if (event.goesOnceUsed() && switched.contains(event.key(sequence.map()))) {
+            // (Gone from there: nothing left to use.)
+            return;
+        }
         boolean after = event.after() != null && switched.contains(event.key(sequence.map()));
         BlackSpaceSequence.Sound sound = after ? event.after().sound() : event.sound();
         if (sound != null) {
@@ -517,6 +524,60 @@ public final class BlackSpace {
                 PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.TINT,
                         new Vec3(event.tint()[0], event.tint()[1], event.tint()[2])));
             }
+        }
+        if (event.follows() > 0) {
+            // It goes along with OMORI from now on (the screen black a moment), saying its lines again every so often.
+            switched.add(event.key(sequence.map()));
+            FOLLOWING.put(player.getUUID(), new Following(sequence.map(), event, player.level().getGameTime() + event.follows() / 3 + READING));
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.FOLLOW,
+                    new Vec3(sequence.map(), event.x(), event.y())));
+        }
+    }
+
+    /** What goes along with a player in a sequence (on that map), and when it next says its lines (game time). */
+    private record Following(int map, BlackSpaceSequence.Event event, long next) {
+    }
+
+    private static final Map<UUID, Following> FOLLOWING = new HashMap<>();
+    /** When each player next hears what is said again and again where it is ("map:x,y" -> game time). */
+    private static final Map<UUID, Map<String, Long>> REPEATING = new HashMap<>();
+    /** Time given to read a line before the next wait starts (ticks). */
+    private static final int READING = 60;
+
+    /**
+     * What is said again and again on a sequence's map (its parallel events: the line for how far OMORI has gone), and
+     * by what goes along with OMORI; neither once OMORI is elsewhere.
+     */
+    private static void repeat(ServerPlayer player, BlackSpaceSequence sequence, float x) {
+        long now = player.level().getGameTime();
+        Following following = FOLLOWING.get(player.getUUID());
+        if (following != null && following.map() != sequence.map()) {
+            FOLLOWING.remove(player.getUUID());
+        } else if (following != null && now >= following.next()) {
+            say(player, following.event().lines());
+            FOLLOWING.put(player.getUUID(), new Following(following.map(), following.event(), now + following.event().follows() / 3 + READING));
+        }
+        Map<String, Long> next = REPEATING.computeIfAbsent(player.getUUID(), u -> new HashMap<>());
+        String map = sequence.map() + ":";
+        next.keySet().removeIf(k -> !k.startsWith(map));
+        for (BlackSpaceSequence.Event event : sequence.events()) {
+            if (event.trigger() != 4 || event.every() <= 0 || event.lines().isEmpty()) {
+                continue;
+            }
+            long at = next.computeIfAbsent(event.key(sequence.map()), k -> now + event.every() / 3);
+            if (now < at) {
+                continue;
+            }
+            int stage = 0;
+            for (int column : event.stages()) {
+                if (x >= column) {
+                    stage++;
+                }
+            }
+            List<String[]> lines = event.counter() != 0
+                    ? java.util.Collections.singletonList(event.lines().get(Math.min(stage, event.lines().size() - 1))) : event.lines();
+            say(player, lines);
+            next.put(event.key(sequence.map()), now + event.every() / 3 + READING);
         }
     }
 

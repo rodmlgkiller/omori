@@ -127,9 +127,32 @@ public class Bs {
         out.addProperty("solid", page.get("priorityType").getAsInt() == 1 && !page.get("through").getAsBoolean());
         JsonObject sprite = sprite(page);
         if (sprite != null) out.add("sprite", sprite);
+        // (Below characters: lying on the floor, a footprint.)
+        if (sprite != null && page.get("priorityType").getAsInt() == 0) out.addProperty("below", true);
         boolean says = says(page, out);
         String list = page.getAsJsonArray("list").toString();
         boolean fades = list.contains("fadeOut(");
+        // Saying it again and again while OMORI is there (a parallel page: its first wait, in frames), maybe more as
+        // OMORI goes on ("$gamePlayer.x >= N": the line said is the one for how many of those it has passed).
+        if (page.get("trigger").getAsInt() == 4 && says) {
+            int every = firstWait(page);
+            if (every > 0) out.addProperty("every", every);
+            JsonArray stages = new JsonArray();
+            Matcher past = Pattern.compile("\\$gamePlayer\\.x >= (\\d+)").matcher(list);
+            while (past.find()) stages.add(Integer.parseInt(past.group(1)));
+            if (!stages.isEmpty()) out.add("stages", stages);
+        }
+        // Going along with OMORI once used (an extra follower: SOMETHING), saying its lines again every so often (the
+        // wait of its page that does, in frames).
+        if (list.contains("addExtraFollower(")) {
+            int every = 600;
+            for (JsonElement p : pages) {
+                if (p.getAsJsonObject() == page || p.getAsJsonObject().get("trigger").getAsInt() != 4) continue;
+                int wait = firstWait(p.getAsJsonObject());
+                if (wait > 0) every = wait;
+            }
+            out.addProperty("follows", every);
+        }
         Matcher square = Pattern.compile("<Activation Square: (\\d+)>").matcher(list);
         if (square.find() && fades) out.addProperty("vanish", Integer.parseInt(square.group(1)));
         if (list.contains("\"parameters\":[\"A\",0]") || list.contains("'A'], true")) {
@@ -160,6 +183,15 @@ public class Bs {
             }
         }
         return sprite != null || says || out.has("after") ? out : null;
+    }
+
+    /** A page's first Wait at its top level (frames), or 0. */
+    static int firstWait(JsonObject page) {
+        for (JsonElement c : page.getAsJsonArray("list")) {
+            JsonObject cmd = c.getAsJsonObject();
+            if (cmd.get("code").getAsInt() == 230 && cmd.get("indent").getAsInt() == 0) return cmd.getAsJsonArray("parameters").get(0).getAsInt();
+        }
+        return 0;
     }
 
     /** A page's drawing (a character sheet's frames), or null. */

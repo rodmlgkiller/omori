@@ -121,6 +121,49 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     @Override
     public void render(HsAnchorBlockEntity entity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         BlockPos pos = entity.getBlockPos();
+        DRAWN.add(pos.asLong());
+        drawPart(pos, pose, buffers);
+    }
+
+    /** The anchors drawn this frame (as block entities). */
+    private static final java.util.Set<Long> DRAWN = new java.util.HashSet<>();
+    /** How far round the camera the map's parts are drawn anyway (blocks). */
+    private static final double PART_DISTANCE = 160;
+
+    /**
+     * After the block entities: the parts of the map the camera is on whose anchors weren't drawn (a block entity is
+     * only drawn once its section has been built, which the game does as it comes into view: just come to a map, what
+     * is behind or far under the camera, BLACK SPACE's anchors 40 blocks under its floor).
+     */
+    public static void drawMissing(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.level != null && Headspace.hasMaps(mc.level)) {
+            int id = Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            if (id >= 0 && !hidden(id)) {
+                HsMap map = Headspace.map(id);
+                HsWorld.Placement at = HsWorld.placement(id);
+                for (int cy = 0; cy < map.height; cy += SIZE) {
+                    for (int cx = 0; cx < map.width; cx += SIZE) {
+                        BlockPos pos = new BlockPos(at.blockX(cx), Headspace.anchorY(id), at.blockZ(cy));
+                        double dx = pos.getX() + SIZE - camera.x, dz = pos.getZ() + SIZE - camera.z;
+                        if (DRAWN.contains(pos.asLong()) || dx * dx + dz * dz > PART_DISTANCE * PART_DISTANCE
+                                || !mc.level.isLoaded(pos)) {
+                            continue;
+                        }
+                        pose.pushPose();
+                        pose.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
+                        drawPart(pos, pose, buffers);
+                        pose.popPose();
+                    }
+                }
+                buffers.endBatch();
+            }
+        }
+        DRAWN.clear();
+    }
+
+    /** The part of a map whose anchor is at pos (pose at pos). */
+    private static void drawPart(BlockPos pos, PoseStack pose, MultiBufferSource buffers) {
         int id = Headspace.anchorMap(pos.getY());
         if (id < 0 || hidden(id)) {
             return;

@@ -32,14 +32,22 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * asks; the variable that picks which of its lines it says, one each time in turn (shared with the events counting
      * by the same one; 0: all of them), and the sound it makes first; what it is once used or touched (OMORI's self
      * switch A: another drawing or none, other lines) and whether it fades away then, the screen's tint it makes then
-     * (OMORI's tone: red, green, blue, grey); how near OMORI makes it fade away (tiles; 0: never).
+     * (OMORI's tone: red, green, blue, grey); how near OMORI makes it fade away (tiles; 0: never); whether it lies on
+     * the floor (below characters: a footprint); how often (frames) it goes along with OMORI once used, saying its lines
+     * again (an extra follower: SOMETHING; 0: never); how often (frames) it says them while OMORI is there (a parallel
+     * page; 0: never), the line said the one for how many of those columns OMORI has passed.
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
-                        @Nullable int[] tint, int vanish) {
+                        @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
-            return !lines.isEmpty() || ask != null || after != null;
+            return !lines.isEmpty() || ask != null || after != null || follows > 0;
+        }
+
+        /** Whether, once used, it is gone from where it was (nothing after it, or it follows OMORI). */
+        public boolean goesOnceUsed() {
+            return after != null && after.sprite() == null || follows > 0;
         }
 
         /** Its key in what is remembered of it ("map:x,y"). */
@@ -141,7 +149,9 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
         return new Event(o.get("name").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("trigger").getAsInt(),
                 o.get("solid").getAsBoolean(), sprite(o), lines(o), ask(o), o.has("counter") ? o.get("counter").getAsInt() : 0,
                 sound(o), after, o.has("fade") && o.get("fade").getAsBoolean(), o.has("tint") ? ints(o.getAsJsonArray("tint")) : null,
-                o.has("vanish") ? o.get("vanish").getAsInt() : 0);
+                o.has("vanish") ? o.get("vanish").getAsInt() : 0, o.has("below") && o.get("below").getAsBoolean(),
+                o.has("follows") ? o.get("follows").getAsInt() : 0, o.has("every") ? o.get("every").getAsInt() : 0,
+                o.has("stages") ? ints(o.getAsJsonArray("stages")) : new int[0]);
     }
 
     @Nullable

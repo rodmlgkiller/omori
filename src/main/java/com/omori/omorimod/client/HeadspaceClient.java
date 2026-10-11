@@ -50,6 +50,15 @@ public final class HeadspaceClient {
     /** Fade in over 60 frames (OMORI's map teleports). */
     private static final long FADE_MS = 1000;
 
+    /** The parts of the map whose anchors weren't drawn (see HeadspaceAnchorRenderer.drawMissing). */
+    @SubscribeEvent
+    public static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            HeadspaceAnchorRenderer.drawMissing(event.getPoseStack(), Minecraft.getInstance().renderBuffers().bufferSource(),
+                    event.getCamera().getPosition());
+        }
+    }
+
     private static int lastMap = -1;
     /** The fears the local player has overcome (SyncFearsPayload). */
     private static int overcome;

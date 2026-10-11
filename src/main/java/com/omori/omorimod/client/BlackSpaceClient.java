@@ -76,7 +76,7 @@ public final class BlackSpaceClient {
 
     static {
         BlackSpaceEffectPayload.clientHandler = BlackSpaceClient::effect;
-        com.omori.omorimod.network.DialoguePayload.clientHandler = (lines, ask) -> Minecraft.getInstance().setScreen(new WhiteSpaceSceneScreen(lines, ask));
+        com.omori.omorimod.network.DialoguePayload.clientHandler = BlackSpaceClient::said;
     }
 
     private BlackSpaceClient() {
@@ -128,7 +128,33 @@ public final class BlackSpaceClient {
                 tintSince = Util.getMillis();
                 tint = at;
             }
+            // (Once what it says is over: the screen black a moment, and it is with OMORI.)
+            case FOLLOW -> {
+                SWITCHED_AT.put(key(at), PENDING);
+                followKey = key(at);
+                followMap = (int) at.x;
+                followSince = PENDING;
+                TRAIL.clear();
+            }
         }
+    }
+
+    /** What goes along with OMORI (its event's key), on which map, since when (ms; PENDING: not yet). */
+    @javax.annotation.Nullable
+    private static String followKey;
+    private static int followMap;
+    private static long followSince = -1;
+    /** Where OMORI has been lately (the follower walks along it), newest last. */
+    private static final java.util.ArrayDeque<Vec3> TRAIL = new java.util.ArrayDeque<>();
+    /** When the follower last moved (ms). */
+    private static long followMoved;
+    /** The follower's distance behind OMORI (blocks); the black moment (ms: to black, held, back). */
+    private static final double FOLLOW_GAP = 1.6;
+    private static final long BLACK_IN_MS = 400, BLACK_HOLD_MS = 300, BLACK_OUT_MS = 400;
+
+    /** For tests: whether something goes along with OMORI now. */
+    public static boolean following() {
+        return followKey != null && followSince != PENDING && Util.getMillis() - followSince > BLACK_IN_MS;
     }
 
     /** An event's key (BlackSpaceSequence.Event.key) from (map, x, y). */
@@ -193,6 +219,35 @@ public final class BlackSpaceClient {
             mc.level.setRainLevel(0);
             mc.level.setThunderLevel(0);
         }
+        // What was said while something else was being said: once that is over.
+        if (mc.screen == null && !SAID.isEmpty()) {
+            var next = SAID.poll();
+            mc.setScreen(new WhiteSpaceSceneScreen(next.lines(), next.ask()));
+        }
+    }
+
+    /** Lines said (DialoguePayload) waiting for the message box. */
+    private record Said(List<com.omori.omorimod.network.DialoguePayload.Line> lines,
+                        java.util.Optional<com.omori.omorimod.network.DialoguePayload.Ask> ask) {
+    }
+
+    private static final java.util.ArrayDeque<Said> SAID = new java.util.ArrayDeque<>();
+
+    /** For tests: nothing being said, nor waiting to be. */
+    public static void hush() {
+        SAID.clear();
+        Minecraft.getInstance().setScreen(null);
+    }
+
+    /** Lines said: shown now, or after what is being said (another dialogue open). */
+    private static void said(List<com.omori.omorimod.network.DialoguePayload.Line> lines,
+                             java.util.Optional<com.omori.omorimod.network.DialoguePayload.Ask> ask) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof WhiteSpaceSceneScreen scene && scene.scene() == com.omori.omorimod.whitespace.Scene.DIALOGUE) {
+            SAID.add(new Said(lines, ask));
+        } else {
+            mc.setScreen(new WhiteSpaceSceneScreen(lines, ask));
+        }
     }
 
     // ---------------------------------------------------------------- the sequences' things
@@ -225,6 +280,7 @@ public final class BlackSpaceClient {
             BlackSpaceProgress progress = BlackSpace.clientProgress;
             long now = Util.getMillis();
             drawEvents(pose, buffers, camera, sequence, now);
+            drawFollower(pose, buffers, camera, sequence, now);
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(SHEET));
             if (BlackSpace.keyThere(progress, sequence)) {
                 int step = new int[]{0, 1, 2, 1}[(int) (now / KEY_MS % 4)];
@@ -278,6 +334,10 @@ public final class BlackSpaceClient {
             if (switchedAt != null && switchedAt == PENDING && mc.screen == null) {
                 SWITCHED_AT.put(event.key(map), switchedAt = Util.getMillis());
             }
+            if (switchedAt != null && event.follows() > 0 && (switchedAt != PENDING || followKey != null && followSince != PENDING)) {
+                // (With OMORI now: see drawFollower.)
+                continue;
+            }
             if (switchedAt != null && switchedAt != PENDING && event.after() != null) {
                 if (event.after().sprite() != null) {
                     sprite = event.after().sprite();
@@ -317,11 +377,104 @@ public final class BlackSpaceClient {
             VertexConsumer consumer = buffers.getBuffer(type);
             int[] uv = drawn.frames()[frame];
             int color = Math.round(alpha * 255) << 24 | 0xFFFFFF;
-            standing(pose, camera, at, () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
-                    drawn.fw(), drawn.fh(), 2, color));
+            Runnable draw = () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
+                    drawn.fw(), drawn.fh(), event.below() ? 1 : 2, color);
+            if (event.below()) {
+                lying(pose, camera, at, drawn.fh(), draw);
+            } else {
+                standing(pose, camera, at, draw);
+            }
             buffers.endBatch(type);
         }
     }
+
+    /** Something lying on the floor at {@code at} (centred there, its top to the north), h pixels high. */
+    private static void lying(PoseStack pose, Vec3 camera, Vec3 at, int h, Runnable draw) {
+        pose.pushPose();
+        pose.translate(at.x - camera.x, at.y - camera.y + 0.02, at.z - camera.z);
+        float pixel = 1 / PIXELS_PER_BLOCK;
+        pose.scale(pixel, pixel, pixel);
+        pose.mulPose(Axis.XP.rotationDegrees(-90));
+        pose.translate(0, -h / 2F, 0);
+        draw.run();
+        pose.popPose();
+    }
+
+    /**
+     * What goes along with OMORI (SOMETHING): once what it said is over, the screen black a moment, then it walks
+     * behind OMORI along where OMORI went, stepping while it moves; gone once OMORI is off that map.
+     */
+    private static void drawFollower(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, BlackSpaceSequence sequence, long now) {
+        Minecraft mc = Minecraft.getInstance();
+        if (followKey == null || mc.player == null) {
+            return;
+        }
+        if (sequence.map() != followMap) {
+            followKey = null;
+            return;
+        }
+        BlackSpaceSequence.Event event = null;
+        for (BlackSpaceSequence.Event e : sequence.events()) {
+            if (e.key(sequence.map()).equals(followKey)) {
+                event = e;
+            }
+        }
+        if (event == null || event.sprite() == null) {
+            return;
+        }
+        if (followSince == PENDING) {
+            if (mc.screen != null) {
+                return;
+            }
+            followSince = Util.getMillis();
+            blackSince = followSince;
+            TRAIL.add(BlackSpace.tileCentre(sequence.map(), new int[]{event.x(), event.y()}));
+        }
+        if (Util.getMillis() - followSince < BLACK_IN_MS) {
+            return;
+        }
+        Vec3 feet = mc.player.position();
+        if (TRAIL.isEmpty() || TRAIL.getLast().distanceTo(feet) > 0.2) {
+            TRAIL.add(feet);
+            while (TRAIL.size() > 64) {
+                TRAIL.removeFirst();
+            }
+        }
+        // FOLLOW_GAP back along the trail from OMORI.
+        Vec3 at = TRAIL.getFirst(), ahead = feet;
+        double left = FOLLOW_GAP;
+        var back = TRAIL.descendingIterator();
+        while (back.hasNext()) {
+            Vec3 p = back.next();
+            double d = p.distanceTo(ahead);
+            if (d >= left) {
+                at = ahead.add(p.subtract(ahead).scale(left / d));
+                break;
+            }
+            left -= d;
+            ahead = p;
+            at = p;
+        }
+        if (lastFollowAt == null || lastFollowAt.distanceTo(at) > 0.01) {
+            followMoved = Util.getMillis();
+        }
+        lastFollowAt = at;
+        BlackSpaceSequence.Sprite sprite = event.sprite();
+        int frame = Util.getMillis() - followMoved < 250 && sprite.frames().length > 1
+                ? new int[]{0, 1, 2, 1}[(int) (now / STEP_MS % 4)] % sprite.frames().length
+                : Mth.clamp(sprite.pattern(), 0, sprite.frames().length - 1);
+        ResourceLocation texture = OmoriSprites.rl("textures/blackspace/characters/" + sprite.sheet() + ".png");
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+        int[] uv = sprite.frames()[frame];
+        standing(pose, camera, new Vec3(at.x, Math.floor(at.y + 0.01), at.z), () -> CutOutSprites.draw(consumer, pose, texture,
+                sprite.sw(), sprite.sh(), uv[0], uv[1], sprite.fw(), sprite.fh(), 2, 0xFFFFFFFF));
+        buffers.endBatch(RenderType.entityCutoutNoCull(texture));
+    }
+
+    @javax.annotation.Nullable
+    private static Vec3 lastFollowAt;
+    /** The screen going black a moment (ms, or -1). */
+    private static long blackSince = -1;
     /** CE 218's door: black (BLACK SPACE's), facing south, open, closing, then gone. */
     private static void drawClosingDoors(PoseStack pose, MultiBufferSource buffers, Vec3 camera) {
         long now = Util.getMillis();
@@ -370,6 +523,17 @@ public final class BlackSpaceClient {
 
     /** CE 219's white; an event's tint (Tint Screen to its tone over a second, then back at once). */
     private static void renderFlash(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        if (blackSince >= 0) {
+            // (OMORI's Fadeout Screen, Fadein Screen.)
+            long t = Util.getMillis() - blackSince;
+            float a = t < BLACK_IN_MS ? t / (float) BLACK_IN_MS : t < BLACK_IN_MS + BLACK_HOLD_MS ? 1
+                    : 1 - (t - BLACK_IN_MS - BLACK_HOLD_MS) / (float) BLACK_OUT_MS;
+            if (a <= 0 && t > BLACK_IN_MS) {
+                blackSince = -1;
+            } else {
+                graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), Math.round(Mth.clamp(a, 0, 1) * 255) << 24);
+            }
+        }
         if (tintSince >= 0) {
             long t = Util.getMillis() - tintSince;
             if (t > TINT_IN_MS + TINT_HOLD_MS) {

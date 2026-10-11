@@ -3819,6 +3819,92 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_5");
+        // FOREST OF STUMPS (map 454): its stumps and arms standing; "Liar." said again and again, more of it further on;
+        // the footprints lying on the floor; SOMETHING says "SUNNY... I love you...", then goes along with OMORI.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 5");
+        serverCheck(40, "in FOREST OF STUMPS (map 454)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 454);
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(60, () -> {
+            mc.player.setYRot(-90);
+            mc.player.setXRot(10);
+        });
+        step(5, () -> screenshot("omoritest_bs5_arrival.png"));
+        serverCheck(1, "its first parts' anchors there", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(454);
+            int y = com.omori.omorimod.headspace.Headspace.anchorY(454);
+            StringBuilder s = new StringBuilder();
+            boolean all = true;
+            for (int cx = 0; cx < 64; cx += 16) {
+                var state = player.level().getBlockState(new BlockPos(at.blockX(cx), y, at.blockZ(0)));
+                s.append(cx).append(": ").append(state.getBlock()).append(" loaded ")
+                        .append(player.level().isLoaded(new BlockPos(at.blockX(cx), y, at.blockZ(0)))).append("; ");
+                all &= state.is(com.omori.omorimod.headspace.HeadspaceBlocks.ANCHOR.get());
+            }
+            LOGGER.info("[OMORITEST] anchors y {} at {}: {} player {}", y, at, s, player.position());
+            return all;
+        });
+        // (Arrived at 13, 8: "Liar." some 8 seconds later.)
+        step(110, () -> check("...\"Liar.\"", sceneLineIs("blackspace.omori.black_space_rev.message_170")));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "past column 72", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(454);
+            player.connection.teleport(at.blockX(80) + 1, at.y() + 1, at.blockZ(8) + 1, -90, 5);
+            return true;
+        });
+        step(230, () -> check("...\"Liar. Liar. Liar.\"", sceneLineIs("blackspace.omori.black_space_rev.message_171")));
+        step(1, () -> mc.setScreen(null));
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{14, 8, -90, 5}, {60, 12, -60, 10}, {130, 9, -90, 5}, {166, 9, -90, 70}, {178, 7, -90, 5}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(454);
+                player.connection.teleport(at.blockX(view[0]), at.y() + (view[3] > 45 ? 6 : 3), at.blockZ(view[1]), view[2], view[3]);
+                return true;
+            });
+            step(view[0] == 14 ? 80 : 20, () -> screenshot("omoritest_bs5_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        // SOMETHING (184, 6). (Whatever "Liar." is being said first.)
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "SOMETHING used", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(454);
+            player.connection.teleport(at.blockX(184) + 1, at.y() + 1, at.blockZ(8) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(184), at.y() + 1, at.blockZ(6));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+        });
+        // (A "Liar." said at the same moment comes first: SOMETHING's line waits for it.)
+        for (int i = 0; i < 20; i++) {
+            step(2, () -> {
+                if (scene() != null && !sceneLineIs("blackspace.omori.black_space_rev.message_173")
+                        && scene().line() != null && scene().line().getString().startsWith("Liar")) {
+                    mc.setScreen(null);
+                }
+            });
+        }
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] said: {}", scene() == null ? null : scene().line());
+            check("...\"SUNNY... I love you...\"", sceneLineIs("blackspace.omori.black_space_rev.message_173"));
+        });
+        step(1, () -> screenshot("omoritest_bs5_something.png"));
+        step(1, () -> mc.setScreen(null));
+        step(20, () -> check("...it goes along with OMORI", com.omori.omorimod.client.BlackSpaceClient.following()));
+        serverCheck(1, "walking off with it", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(454);
+            player.connection.teleport(at.blockX(181) + 1, at.y() + 1, at.blockZ(8) + 1, 90, 10);
+            return true;
+        });
+        step(15, () -> {
+            mc.player.setYRot(90);
+            mc.player.setXRot(15);
+        });
+        step(10, () -> screenshot("omoritest_bs5_following.png"));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
