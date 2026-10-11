@@ -540,11 +540,21 @@ public class Bs {
 
     /**
      * SPIDER's scene: what BASIL says once OMORI has cut him out of the web ("Basil2 The Second"), what he says going
-     * along (the "Scene" event's lines, a group each time it waits a while), and when he is left behind (its last page).
+     * along (the "Scene" event's lines, a group each time it waits a while), and when he is left behind (its later
+     * pages, a group each time someone moves: BASIL looking round, OMORI backing away). Where the spiders come onto him
+     * ("Step": OMORI within 2 tiles, one more each; how dark the screen gets then and how the spider's legs over it are,
+     * OMORI's Move Picture of its dark_overlay and fear_spiders_effect: opacity, scale %, opacity, over how many frames;
+     * -1: as they were), the spiders on him ("Align": the animation played on him over and over with 1, 2, 3 of them,
+     * each frame [cell of its strip, x, y, mirrored]) and how they eat him (his picture then, each frame [u, v, frames
+     * shown]; its sound).
      */
     static JsonObject spider(JsonObject map) throws Exception {
         JsonObject out = new JsonObject();
-        JsonArray chatter = new JsonArray(), left = new JsonArray();
+        JsonArray chatter = new JsonArray(), left = new JsonArray(), steps = new JsonArray(), clinging = new JsonArray();
+        // (The pictures shown there, by number.)
+        Map<Integer, String> pictures = new HashMap<>();
+        Matcher shown = Pattern.compile("\"code\":231,\"indent\":\\d+,\"parameters\":\\[(\\d+),\"([^\"]+)\"").matcher(map.toString());
+        while (shown.find()) pictures.put(Integer.parseInt(shown.group(1)), shown.group(2));
         for (JsonElement e : map.getAsJsonArray("events")) {
             if (e == null || e.isJsonNull()) continue;
             JsonObject ev = e.getAsJsonObject();
@@ -560,21 +570,165 @@ public class Bs {
                     JsonArray group = new JsonArray();
                     for (JsonElement c : pages.get(i).getAsJsonObject().getAsJsonArray("list")) {
                         JsonObject cmd = c.getAsJsonObject();
-                        boolean wait = cmd.get("code").getAsInt() == 230 && cmd.getAsJsonArray("parameters").get(0).getAsInt() >= 50;
-                        if (wait && !group.isEmpty() && i == 1) {
-                            chatter.add(group);
+                        int code = cmd.get("code").getAsInt();
+                        boolean wait = code == 230 && cmd.getAsJsonArray("parameters").get(0).getAsInt() >= 50;
+                        if ((i == 1 ? wait : code == 205) && !group.isEmpty()) {
+                            (i == 1 ? chatter : left).add(group);
                             group = new JsonArray();
+                        }
+                        // (How they eat him: the route of what stands in for him, through BS_BASIL's frames.)
+                        if (code == 205 && cmd.toString().contains("setCustomFrameXY")) {
+                            out.add("eaten", eaten(cmd.getAsJsonArray("parameters").get(1).getAsJsonObject()));
                         }
                         String m = message(cmd);
                         JsonArray line = m == null ? null : line(m);
-                        if (line != null) (i == 1 ? group : left).add(line);
+                        if (line != null) group.add(line);
                     }
-                    if (i == 1 && !group.isEmpty()) chatter.add(group);
+                    if (!group.isEmpty()) (i == 1 ? chatter : left).add(group);
                 }
+            } else if (name.equals("Step")) {
+                JsonArray step = new JsonArray();
+                step.add(ev.get("x").getAsInt());
+                step.add(ev.get("y").getAsInt());
+                int dark = -1, scale = -1, opacity = -1, frames = 0;
+                for (JsonElement p : pages) {
+                    for (JsonElement c : p.getAsJsonObject().getAsJsonArray("list")) {
+                        JsonObject cmd = c.getAsJsonObject();
+                        if (cmd.get("code").getAsInt() != 232) continue;
+                        JsonArray q = cmd.getAsJsonArray("parameters");
+                        String picture = pictures.getOrDefault(q.get(0).getAsInt(), "");
+                        if (picture.contains("overlay")) {
+                            dark = q.get(8).getAsInt();
+                            picture("dark_overlay");
+                        } else if (picture.contains("spiders")) {
+                            scale = q.get(6).getAsInt();
+                            opacity = q.get(8).getAsInt();
+                        }
+                        frames = Math.max(frames, q.get(10).getAsInt());
+                    }
+                }
+                step.add(dark);
+                step.add(scale);
+                step.add(opacity);
+                step.add(frames);
+                steps.add(step);
+            } else if (name.equals("Align")) {
+                // (With how many spiders on him, which animation; the frames of each.)
+                Map<Integer, Integer> played = new TreeMap<>();
+                for (JsonElement p : pages) {
+                    int many = 0;
+                    for (JsonElement c : p.getAsJsonObject().getAsJsonArray("list")) {
+                        JsonObject cmd = c.getAsJsonObject();
+                        JsonArray q = cmd.getAsJsonArray("parameters");
+                        if (cmd.get("code").getAsInt() == 111 && q.get(0).getAsInt() == 1) many = q.get(3).getAsInt();
+                        Matcher anim = Pattern.compile("follower\\(0\\)\\.requestAnimation\\((\\d+)\\)").matcher(cmd.toString());
+                        if (cmd.get("code").getAsInt() == 205 && anim.find()) played.put(many, Integer.parseInt(anim.group(1)));
+                    }
+                }
+                for (int animation : played.values()) clinging.add(animation(animation));
             }
         }
         out.add("chatter", chatter);
         out.add("left", left);
+        out.add("steps", steps);
+        out.add("clinging", clinging);
+        return out;
+    }
+
+    /** OMORI's animations (Animations.json, next to chars), once read. */
+    static JsonArray animations;
+    /** The cells of an animation's picture (192 px) cut down to the middle of them, where its spiders are. */
+    static final int CELL = 192, CELL_KEPT = 48;
+
+    /**
+     * An animation played on a character, over and over: each frame [cell, x, y, mirrored] of its picture's cells (cut
+     * down to CELL_KEPT, side by side: textures/blackspace/characters/&lt;its name&gt;.png).
+     */
+    static JsonArray animation(int id) throws Exception {
+        if (animations == null) animations = JsonParser.parseString(Files.readString(chars.resolveSibling("Animations.json"))).getAsJsonArray();
+        JsonObject a = animations.get(id).getAsJsonObject();
+        String picture = a.get("animation1Name").getAsString();
+        Path p = chars.resolveSibling("animations").resolve(picture + ".png");
+        Files.createDirectories(p.getParent());
+        if (!Files.exists(p)) fetch("img/animations/" + picture + ".png", p);
+        BufferedImage img = ImageIO.read(p.toFile());
+        int cells = img.getWidth() / CELL * (img.getHeight() / CELL);
+        BufferedImage strip = new BufferedImage(cells * CELL_KEPT, CELL_KEPT, BufferedImage.TYPE_INT_ARGB);
+        for (int i = 0; i < cells; i++) {
+            int x0 = i % (img.getWidth() / CELL) * CELL + (CELL - CELL_KEPT) / 2, y0 = i / (img.getWidth() / CELL) * CELL + (CELL - CELL_KEPT) / 2;
+            for (int y = 0; y < CELL_KEPT; y++) for (int x = 0; x < CELL_KEPT; x++) strip.setRGB(i * CELL_KEPT + x, y, img.getRGB(x0 + x, y0 + y));
+        }
+        ImageIO.write(strip, "png", facesOut.resolveSibling("characters").resolve(sheetName(picture.replace("[MAP]", "").replace('-', '_')) + ".png").toFile());
+        JsonArray frames = new JsonArray();
+        for (JsonElement f : a.getAsJsonArray("frames")) {
+            JsonArray cell = f.getAsJsonArray().get(0).getAsJsonArray(), frame = new JsonArray();
+            frame.add(cell.get(0).getAsInt());
+            frame.add(cell.get(1).getAsInt());
+            frame.add(cell.get(2).getAsInt());
+            frame.add(cell.get(5).getAsInt());
+            frames.add(frame);
+        }
+        return frames;
+    }
+
+    /** A picture shown over the screen (img/pictures), given to the mod (textures/blackspace/pictures). */
+    static void picture(String name) throws Exception {
+        Path pic = chars.resolveSibling("pictures").resolve(name + ".png");
+        Files.createDirectories(pic.getParent());
+        if (!Files.exists(pic)) fetch("img/pictures/" + name + ".png", pic);
+        Path to = facesOut.resolveSibling("pictures").resolve(sheetName(name) + ".png");
+        Files.createDirectories(to.getParent());
+        if (Files.exists(pic)) Files.copy(pic, to, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** What a move route plays: its sheet and frames (Change Image, setCustomFrameXY, the waits after each), its sound. */
+    static JsonObject eaten(JsonObject route) throws Exception {
+        JsonObject out = new JsonObject();
+        String sheet = null;
+        List<int[]> cells = new ArrayList<>();
+        for (JsonElement c : route.getAsJsonArray("list")) {
+            JsonObject m = c.getAsJsonObject();
+            JsonArray p = m.has("parameters") ? m.getAsJsonArray("parameters") : new JsonArray();
+            switch (m.get("code").getAsInt()) {
+                case 44 -> {
+                    JsonObject se = p.get(0).getAsJsonObject();
+                    String name = se.get("name").getAsString();
+                    SE_NAMES.put(sheetName(name), name);
+                    SOUNDS.add(name);
+                    JsonObject sound = new JsonObject();
+                    sound.addProperty("name", sheetName(name));
+                    sound.addProperty("volume", se.get("volume").getAsInt());
+                    sound.addProperty("pitch", se.get("pitch").getAsInt());
+                    out.add("sound", sound);
+                }
+                case 41 -> sheet = p.get(0).getAsString();
+                case 45 -> {
+                    Matcher xy = Pattern.compile("setCustomFrameXY\\((\\d+),\\s*(\\d+)\\)").matcher(p.get(0).getAsString());
+                    if (xy.find()) cells.add(new int[]{Integer.parseInt(xy.group(1)), Integer.parseInt(xy.group(2)), 0});
+                }
+                case 15 -> {
+                    if (!cells.isEmpty()) cells.get(cells.size() - 1)[2] = p.get(0).getAsInt();
+                }
+                default -> {
+                }
+            }
+        }
+        BufferedImage img = sheet(sheet);
+        int fw = img.getWidth() / 12, fh = img.getHeight() / 8;
+        out.addProperty("sheet", sheetName(sheet));
+        out.addProperty("sw", img.getWidth());
+        out.addProperty("sh", img.getHeight());
+        out.addProperty("fw", fw);
+        out.addProperty("fh", fh);
+        JsonArray frames = new JsonArray();
+        for (int[] cell : cells) {
+            JsonArray f = new JsonArray();
+            f.add(cell[0] * fw);
+            f.add(cell[1] * fh);
+            f.add(cell[2]);
+            frames.add(f);
+        }
+        out.add("frames", frames);
         return out;
     }
 

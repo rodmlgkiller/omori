@@ -28,9 +28,23 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
 
     /**
      * SPIDER's scene: what BASIL says once cut out of the web, what he says going along with OMORI (a group each time),
-     * and when the spiders get him and he is left behind.
+     * and when the spiders get him and he is left behind (a group each time, BASIL looking round between them, OMORI
+     * backing away); where the spiders come onto him, how they look on him with 1, 2, 3 of them (each frame [cell of
+     * textures/blackspace/characters/bs_spiders.png, x, y, mirrored: 1]), and how they eat him.
      */
-    public record Spider(List<String[]> freed, List<List<String[]>> chatter, List<String[]> left) {
+    public record Spider(List<String[]> freed, List<List<String[]>> chatter, List<List<String[]>> left, List<SpiderStep> steps,
+                         List<int[][]> clinging, @Nullable Eaten eaten) {
+    }
+
+    /**
+     * Where a spider comes onto BASIL (OMORI within 2 tiles of it), and the screen then over so many frames: how dark
+     * (OMORI's dark_overlay's opacity), the spider's legs over it (their scale %, opacity); -1: as they were.
+     */
+    public record SpiderStep(int x, int y, int dark, int scale, int opacity, int frames) {
+    }
+
+    /** How the spiders eat BASIL: his picture through its frames ([u, v, frames shown]) and its sound. */
+    public record Eaten(Sprite sprite, @Nullable Sound sound) {
     }
 
     /** A picture shown over the screen all the time there (textures/blackspace/pictures/&lt;name&gt;.png, OMORI's 640 x 544 from
@@ -222,13 +236,42 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
     }
 
     private static Spider spider(JsonObject o) {
-        List<List<String[]>> chatter = new ArrayList<>();
-        for (JsonElement group : o.getAsJsonArray("chatter")) {
+        List<SpiderStep> steps = new ArrayList<>();
+        for (JsonElement s : o.has("steps") ? o.getAsJsonArray("steps") : new JsonArray()) {
+            int[] v = ints(s.getAsJsonArray());
+            steps.add(new SpiderStep(v[0], v[1], v[2], v[3], v[4], v[5]));
+        }
+        List<int[][]> clinging = new ArrayList<>();
+        for (JsonElement a : o.has("clinging") ? o.getAsJsonArray("clinging") : new JsonArray()) {
+            clinging.add(frames(a.getAsJsonArray()));
+        }
+        Eaten eaten = null;
+        if (o.has("eaten")) {
+            JsonObject e = o.getAsJsonObject("eaten");
+            eaten = new Eaten(new Sprite(e.get("sheet").getAsString(), e.get("sw").getAsInt(), e.get("sh").getAsInt(),
+                    e.get("fw").getAsInt(), e.get("fh").getAsInt(), frames(e.getAsJsonArray("frames")), 0, false), sound(e));
+        }
+        return new Spider(o.has("freed") ? lines(o, "freed") : List.of(), groups(o, "chatter"), groups(o, "left"),
+                List.copyOf(steps), List.copyOf(clinging), eaten);
+    }
+
+    private static int[][] frames(JsonArray f) {
+        int[][] frames = new int[f.size()][];
+        for (int i = 0; i < frames.length; i++) {
+            frames[i] = ints(f.get(i).getAsJsonArray());
+        }
+        return frames;
+    }
+
+    /** Lines said a group at a time. */
+    private static List<List<String[]>> groups(JsonObject o, String key) {
+        List<List<String[]>> out = new ArrayList<>();
+        for (JsonElement group : o.has(key) ? o.getAsJsonArray(key) : new JsonArray()) {
             List<String[]> lines = new ArrayList<>();
             group.getAsJsonArray().forEach(l -> lines.add(pair(l.getAsJsonArray())));
-            chatter.add(List.copyOf(lines));
+            out.add(List.copyOf(lines));
         }
-        return new Spider(o.has("freed") ? lines(o, "freed") : List.of(), List.copyOf(chatter), lines(o, "left"));
+        return List.copyOf(out);
     }
 
     private static List<List<String[]>> later(JsonObject o) {

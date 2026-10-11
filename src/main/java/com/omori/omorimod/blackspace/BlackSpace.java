@@ -430,7 +430,7 @@ public final class BlackSpace {
         MEWO_YES.remove(player.getUUID());
         SPIDER.remove(player.getUUID());
         if (sequence.spider() != null) {
-            SPIDER.put(player.getUUID(), new long[3]);
+            SPIDER.put(player.getUUID(), new long[SPIDER_STATE]);
         }
         if (sequence.keyIn() != null) {
             // Which of them the BLACK KEY is in, this time.
@@ -818,10 +818,18 @@ public final class BlackSpace {
 
     // ---------------------------------------------------------------- SPIDER
 
-    /** Where each player is in SPIDER's scene: {stage (0 BASIL in the web, 1 along, 2 left behind), chatter said, next}. */
+    /**
+     * Where each player is in SPIDER's scene: {stage (0 BASIL in the web, 1 along, 2 left behind, 3 eaten), chatter said,
+     * next (game time), spiders on him, their places passed (bits), what he says left behind said}.
+     */
     private static final Map<UUID, long[]> SPIDER = new HashMap<>();
+    private static final int SPIDER_STATE = 6;
     /** BASIL's chatter: the first after 600 frames, then every 15 seconds and the time to read it. */
     private static final int CHATTER_FIRST = 200, CHATTER_EVERY = 360;
+    /** What he says next not before so long after one more spider comes onto him (OMORI's 200 frames). */
+    private static final int AFTER_SPIDER = 67;
+    /** Left behind: each time he says something so long after the last (looking round, OMORI backing away). */
+    private static final int LEFT_EVERY = 60;
     /** "Umm... OMORI? Aren't you forgetting someone?" */
     private static final String[] FORGETTING = {"blackspace.omori.speaker.basil", "blackspace.omori.black_space_rev.message_269"};
 
@@ -831,7 +839,7 @@ public final class BlackSpace {
      * someone?", OMORI back a step.
      */
     private static void spider(ServerPlayer player, BlackSpaceSequence sequence, BlackSpaceSequence.Event event) {
-        long[] at = SPIDER.computeIfAbsent(player.getUUID(), u -> new long[3]);
+        long[] at = SPIDER.computeIfAbsent(player.getUUID(), u -> new long[SPIDER_STATE]);
         if (event.name().equals("Block")) {
             if (at[0] == 0) {
                 say(player, List.<String[]>of(FORGETTING));
@@ -859,20 +867,60 @@ public final class BlackSpace {
         at[2] = player.level().getGameTime() + CHATTER_FIRST;
     }
 
-    /** BASIL along with OMORI: his chatter in turn; at its end the spiders get him and he stays behind. */
+    /**
+     * BASIL along with OMORI: one more spider onto him at each of their places OMORI comes within 2 tiles of (OMORI's
+     * Activation Square); his chatter in turn, after the first two each once one more is on him. All of them on him: he
+     * stops there, left behind, saying what he says a little at a time; then they eat him (BlackSpaceClient).
+     */
     private static void spiderTick(ServerPlayer player, BlackSpaceSequence sequence) {
         long[] at = SPIDER.get(player.getUUID());
-        if (at == null || sequence.spider() == null || at[0] != 1 || player.level().getGameTime() < at[2]) {
+        BlackSpaceSequence.Spider spider = sequence.spider();
+        if (at == null || spider == null || at[0] != 1 && at[0] != 2) {
             return;
         }
-        List<List<String[]>> chatter = sequence.spider().chatter();
-        if (at[1] < chatter.size()) {
+        long now = player.level().getGameTime();
+        if (at[0] == 1) {
+            double tx = Headspace.tileX(sequence.map(), player.getX()), ty = Headspace.tileY(sequence.map(), player.getZ());
+            for (int i = 0; i < spider.steps().size(); i++) {
+                BlackSpaceSequence.SpiderStep step = spider.steps().get(i);
+                if ((at[4] & 1L << i) != 0 || Math.max(Math.abs(tx - step.x() - 0.5), Math.abs(ty - step.y() - 0.5)) > 2) {
+                    continue;
+                }
+                at[4] |= 1L << i;
+                at[3]++;
+                at[2] = Math.max(at[2], now + AFTER_SPIDER);
+                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SPIDERS,
+                        new Vec3(at[3], i, 0)));
+            }
+        }
+        if (now < at[2]) {
+            return;
+        }
+        List<List<String[]>> chatter = spider.chatter();
+        if (at[0] == 1 && at[1] < chatter.size()) {
+            // ("There's so many spiders here all of a sudden...": from the third, one more spider each.)
+            if (at[1] >= 2 && at[3] < at[1] - 1) {
+                return;
+            }
             say(player, chatter.get((int) at[1]++));
-            at[2] = player.level().getGameTime() + CHATTER_EVERY;
-        } else {
-            say(player, sequence.spider().left());
+            at[2] = now + CHATTER_EVERY;
+            return;
+        }
+        if (at[0] == 1) {
+            if (at[3] < spider.steps().size()) {
+                return;
+            }
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.STAY, Vec3.ZERO));
             at[0] = 2;
+            at[5] = 0;
+        }
+        if (at[5] < spider.left().size()) {
+            say(player, spider.left().get((int) at[5]++));
+            at[2] = now + LEFT_EVERY;
+        } else {
+            // (Once what he said is over: see BlackSpaceClient.)
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.EATEN, Vec3.ZERO));
+            at[0] = 3;
         }
     }
 
@@ -888,6 +936,12 @@ public final class BlackSpace {
     public static int spiderStage(Player player) {
         long[] at = SPIDER.get(player.getUUID());
         return at == null ? -1 : (int) at[0];
+    }
+
+    /** For tests: how many spiders are on BASIL (SPIDER's scene), or -1. */
+    public static int spidersOn(Player player) {
+        long[] at = SPIDER.get(player.getUUID());
+        return at == null ? -1 : (int) at[3];
     }
 
     /** Which event each player's BLACK KEY is in this time (WATERMELON: one of its melons; BlackSpaceSequence.keyIn). */

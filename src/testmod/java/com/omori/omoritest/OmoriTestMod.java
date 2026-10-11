@@ -4126,7 +4126,15 @@ public final class OmoriTestMod {
         serverCheck(40, "in SPIDER (map 459), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
                 && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 459);
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
-        step(30, () -> check("BASIL in the web: \"Oh, thank goodness you're here, OMORI.\"", sceneLineIs("blackspace.omori.black_space_rev.message_250")));
+        for (int wait : new int[]{30, 15}) {
+            step(wait, () -> {
+                // (What MARI says first, waiting at the picnic, if she is along: then BASIL.)
+                if (!sceneLineIs("blackspace.omori.black_space_rev.message_250")) {
+                    mc.setScreen(null);
+                }
+            });
+        }
+        step(15, () -> check("BASIL in the web: \"Oh, thank goodness you're here, OMORI.\"", sceneLineIs("blackspace.omori.black_space_rev.message_250")));
         step(1, () -> {
             mc.player.setYRot(180);
             mc.player.setXRot(5);
@@ -4166,9 +4174,10 @@ public final class OmoriTestMod {
             mc.player.setXRot(10);
         });
         step(10, () -> screenshot("omoritest_bs9_along.png"));
-        // His chatter (hurried), then the spiders get him.
-        String[] chatter = {"254", "256", "258", "260"};
-        for (String line : chatter) {
+        // His chatter (hurried): the first two, then one more each time a spider comes onto him (OMORI near each of their
+        // places), on him to be seen, the screen darker; all of them on him, he stays behind ("OMORI... Please...
+        // help..."), and they eat him (BS_BASIL's frames, se_evilbugs3), the music gone.
+        for (String line : new String[]{"254", "256"}) {
             serverCheck(1, "BASIL talks", player -> {
                 com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
                 return true;
@@ -4176,19 +4185,68 @@ public final class OmoriTestMod {
             step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
             step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         }
-        serverCheck(1, "the spiders get him", player -> {
+        var spiderSteps = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(459).spider().steps();
+        String[] afterSpider = {"258", "260"};
+        for (int i = 0; i < spiderSteps.size(); i++) {
+            int many = i + 1;
+            var place = spiderSteps.get(i);
+            serverCheck(1, "nothing more said without one more spider", player -> {
+                com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                return true;
+            });
+            step(8, () -> check("...nothing said", scene() == null));
+            serverCheck(1, "OMORI at the spiders' place " + place.x() + ", " + place.y(), player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+                player.connection.teleport(at.blockX(place.x()) + 1, at.y() + 1, at.blockZ(place.y()) + 1, 0, 10);
+                return true;
+            });
+            serverCheck(5, "..." + many + " spider(s) on BASIL", player -> com.omori.omorimod.blackspace.BlackSpace.spidersOn(player) == many);
+            step(5, () -> check("...seen on him", com.omori.omorimod.client.BlackSpaceClient.spidersSeen() == many));
+            step(10, () -> lookAtFollower(mc));
+            step(many == 1 ? 100 : 5, () -> screenshot("omoritest_bs9_spiders" + many + ".png"));
+            if (i < afterSpider.length) {
+                String line = afterSpider[i];
+                serverCheck(1, "BASIL talks", player -> {
+                    com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                    return true;
+                });
+                step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
+                step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            }
+        }
+        for (String line : new String[]{"263", "264", "266"}) {
+            serverCheck(1, "left behind, BASIL says", player -> {
+                com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                return true;
+            });
+            step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
+            serverCheck(1, "...left behind", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 2);
+            if (line.equals("263")) {
+                serverCheck(1, "OMORI a little way off", player -> {
+                    player.connection.teleport(player.getX() + 3, player.getY(), player.getZ() + 3, 0, 10);
+                    return true;
+                });
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            if (line.equals("263")) {
+                // (Looking round: back, then aside.)
+                step(1, () -> lookAtFollower(mc));
+                step(10, () -> screenshot("omoritest_bs9_looking_1.png"));
+                step(8, () -> screenshot("omoritest_bs9_looking_2.png"));
+            }
+        }
+        serverCheck(1, "the spiders eat him", player -> {
             com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
             return true;
         });
-        step(8, () -> check("...\"There's so many of them... I can't get them off!\"", sceneLineIs("blackspace.omori.black_space_rev.message_263")));
-        serverCheck(1, "...left behind", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 2);
-        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
-        serverCheck(1, "OMORI goes on", player -> {
-            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
-            player.connection.teleport(at.blockX(53) + 1, at.y() + 1, at.blockZ(34) + 1, 180, 10);
-            return true;
-        });
-        step(15, () -> screenshot("omoritest_bs9_left.png"));
+        serverCheck(2, "...eaten", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 3);
+        step(1, () -> lookAtFollower(mc));
+        step(19, () -> screenshot("omoritest_bs9_eaten_1.png"));
+        step(4, () -> screenshot("omoritest_bs9_eaten_2.png"));
+        step(3, () -> screenshot("omoritest_bs9_eaten_3.png"));
+        step(40, () -> check("...eaten, gone", com.omori.omorimod.client.BlackSpaceClient.eatenSeen()));
+        step(1, () -> check("...no music", com.omori.omorimod.client.BlackSpaceClient.musicGone()));
+        step(1, () -> screenshot("omoritest_bs9_gone.png"));
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
@@ -5644,6 +5702,17 @@ public final class OmoriTestMod {
     private static com.omori.omorimod.blackspace.BlackSpaceSequence.Event bs4Event(int x, int y) {
         return com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(505).events().stream()
                 .filter(e -> e.x() == x && e.y() == y).findFirst().orElseThrow();
+    }
+
+    /** The camera on what goes along with OMORI in BLACK SPACE (BASIL), at his middle. */
+    private static void lookAtFollower(Minecraft mc) {
+        Vec3 at = com.omori.omorimod.client.BlackSpaceClient.followerAt();
+        if (at == null || mc.player == null) {
+            return;
+        }
+        Vec3 d = at.add(0, 1, 0).subtract(mc.player.getEyePosition());
+        mc.player.setYRot((float) (Math.atan2(d.z, d.x) * 180 / Math.PI) - 90);
+        mc.player.setXRot((float) -(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * 180 / Math.PI));
     }
 
     /** Whether the scene's message box shows this line (by its lang key). */

@@ -123,6 +123,7 @@ public final class BlackSpaceClient {
                     SWITCHED_AT.keySet().removeIf(k -> k.startsWith(map));
                     VANISHING.keySet().removeIf(k -> k.startsWith(map));
                     darken = null;
+                    spidersGone();
                 } else {
                     SWITCHED_AT.put(key(at), 0L);
                 }
@@ -141,7 +142,12 @@ public final class BlackSpaceClient {
                 followStays = false;
                 TRAIL.clear();
             }
-            case STAY -> followStays = true;
+            case STAY -> {
+                followStays = true;
+                staySince = PENDING;
+            }
+            case SPIDERS -> spiders((int) at.x, (int) at.y);
+            case EATEN -> eatenAt = PENDING;
             case DARKEN -> {
                 darken = at;
                 BlackSpaceSequence here = sequence();
@@ -242,10 +248,14 @@ public final class BlackSpaceClient {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onSelectMusic(SelectMusicEvent event) {
         Minecraft mc = Minecraft.getInstance();
+        BlackSpaceSequence sequence = sequence();
         if (mc.screen instanceof BlackSpaceEntryScreen) {
             event.setMusic(null);
         } else if (inBlackSpace() && mc.player != null) {
             event.setMusic(MUSIC);
+        } else if (sequence != null && sequence.map() == silentMap) {
+            // (SPIDER once the spiders have eaten BASIL: nothing.)
+            event.setMusic(null);
         }
     }
 
@@ -610,16 +620,261 @@ public final class BlackSpaceClient {
             followMoved = Util.getMillis();
         }
         lastFollowAt = at;
+        Vec3 standsAt = new Vec3(at.x, Math.floor(at.y + 0.01), at.z);
         BlackSpaceSequence.Sprite sprite = event.follower() != null ? event.follower() : event.sprite();
+        BlackSpaceSequence.Spider spider = sequence.spider();
+        float alpha = 1;
+        if (spider != null && spider.eaten() != null && eatenAt != NONE) {
+            if (eatenAt == PENDING && mc.screen == null && SAID.isEmpty()) {
+                eatenAt = Util.getMillis() + EATEN_WAIT_MS;
+            } else if (eatenAt != PENDING && Util.getMillis() >= eatenAt && !eatenHeard) {
+                eaten(mc, sequence, spider.eaten());
+            }
+            if (eatenAt != PENDING && Util.getMillis() >= eatenAt) {
+                if (!drawEaten(pose, buffers, camera, standsAt, spider.eaten(), Util.getMillis() - eatenAt)) {
+                    return;
+                }
+                alpha = 1 - (Util.getMillis() - eatenAt) / (float) EATEN_FADE_MS;
+            }
+        }
+        if (alpha <= 0) {
+            return;
+        }
         int frame = Util.getMillis() - followMoved < 250 && sprite.frames().length > 1
                 ? new int[]{0, 1, 2, 1}[(int) (now / STEP_MS % 4)] % sprite.frames().length
                 : Mth.clamp(sprite.pattern(), 0, sprite.frames().length - 1);
-        ResourceLocation texture = OmoriSprites.rl("textures/blackspace/characters/" + sprite.sheet() + ".png");
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
         int[] uv = sprite.frames()[frame];
-        standing(pose, camera, new Vec3(at.x, Math.floor(at.y + 0.01), at.z), () -> CutOutSprites.draw(consumer, pose, texture,
-                sprite.sw(), sprite.sh(), uv[0], uv[1], sprite.fw(), sprite.fh(), 2, 0xFFFFFFFF));
-        buffers.endBatch(RenderType.entityCutoutNoCull(texture));
+        standingFrame(pose, buffers, camera, standsAt, OmoriSprites.rl("textures/blackspace/characters/" + sprite.sheet() + ".png"),
+                sprite.sw(), sprite.sh(), uv[0], uv[1] + lookingRound(mc) * sprite.fh(), sprite.fw(), sprite.fh(), 0, 0, 0, 2, false, alpha);
+        if (spider != null && spiders > 0 && !spider.clinging().isEmpty() && (eatenAt == NONE || eatenAt == PENDING || Util.getMillis() < eatenAt)) {
+            // The spiders on him: OMORI's animation (4 frames each) played on him again every 15 frames, centred on him.
+            int[][] played = spider.clinging().get(Math.min(spiders, spider.clinging().size()) - 1);
+            int f = (int) (Util.getMillis() % CLINGING_EVERY_MS / CLINGING_FRAME_MS);
+            if (f < played.length) {
+                int[] cell = played[f];
+                standingFrame(pose, buffers, camera, standsAt, SPIDERS_STRIP, CLINGING_CELL * CLINGING_CELLS, CLINGING_CELL,
+                        cell[0] * CLINGING_CELL, 0, CLINGING_CELL, CLINGING_CELL, cell[1], sprite.fh() / 2F - CLINGING_CELL / 2F - cell[2],
+                        1.6F, 1, cell[3] == 1, 1);
+            }
+        }
+    }
+
+    /**
+     * A frame of a picture standing at {@code feet} (turned to the camera), moved right, up and towards the camera
+     * (pixels), this thick, maybe mirrored, so opaque.
+     */
+    private static void standingFrame(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Vec3 feet, ResourceLocation texture,
+                                      int tw, int th, int u, int v, int w, int h, float right, float up, float toward, float depth,
+                                      boolean mirrored, float alpha) {
+        RenderType type = alpha < 1 ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+        VertexConsumer consumer = buffers.getBuffer(type);
+        int color = Math.round(Mth.clamp(alpha, 0, 1) * 255) << 24 | 0xFFFFFF;
+        standing(pose, camera, feet, () -> {
+            pose.translate(right, up, toward);
+            if (mirrored) {
+                pose.scale(-1, 1, 1);
+            }
+            CutOutSprites.draw(consumer, pose, texture, tw, th, u, v, w, h, depth, color);
+        });
+        buffers.endBatch(type);
+    }
+
+    // ---------------------------------------------------------------- SPIDER
+
+    private static final long NONE = Long.MIN_VALUE;
+    /** How many spiders are on BASIL (SPIDER); since when he is left behind (ms; PENDING: once what he says is over). */
+    private static int spiders;
+    private static long staySince = NONE;
+    /** When the spiders eat him (ms; PENDING: once what he says is over), whether that was heard, and the map whose music is gone then. */
+    private static long eatenAt = NONE;
+    private static boolean eatenHeard;
+    private static int silentMap = -1;
+    /** The spiders on him: OMORI's animation's 10 cells (bs_spiders.png, cut down by Bs.java), 4 frames each, again every 15. */
+    private static final ResourceLocation SPIDERS_STRIP = OmoriSprites.rl("textures/blackspace/characters/bs_spiders.png");
+    private static final int CLINGING_CELL = 48, CLINGING_CELLS = 10, CLINGING_FRAME_MS = 67, CLINGING_EVERY_MS = 250;
+    /** Left behind, looking round (OMORI's turn 180, wait 25 frames, 90 right, wait, 180, wait, toward OMORI). */
+    private static final long TURN_MS = 417;
+    /**
+     * What he said over: a second (60 frames), then they eat him; his picture fading meanwhile, theirs once through its
+     * frames (OMORI's fadeOut(7): 7 steps of opacity, a frame each and one more, about 15 frames).
+     */
+    private static final long EATEN_WAIT_MS = 1000, EATEN_FADE_MS = 250;
+    /** The screen over SPIDER (OMORI's pictures): its darkness round the edges, the spider's legs (scale %, opacity, y). */
+    private static final Moving DARK = new Moving(), LEGS_SCALE = new Moving(), LEGS_OPACITY = new Moving(), LEGS_Y = new Moving();
+    private static final ResourceLocation DARK_OVERLAY = OmoriSprites.rl("textures/blackspace/pictures/dark_overlay.png"),
+            LEGS = OmoriSprites.rl("textures/effect/fear_spiders.png");
+    /** The legs (fear_spiders_effect, 1024 px; here 512) first twice as big at 320, 150 of OMORI's screen, then at 320, 210. */
+    private static final float LEGS_SIZE = 1024, LEGS_FIRST_Y = 150, LEGS_Y_ON = 210, LEGS_FIRST_SCALE = 200;
+
+    static {
+        spidersGone();
+    }
+
+    /** A picture's value going from what it was to another over so long (OMORI's Move Picture). */
+    private static final class Moving {
+        private float from, to;
+        private long since, ms;
+
+        float now() {
+            long t = Util.getMillis() - since;
+            return ms <= 0 || t >= ms ? to : Mth.lerp(t / (float) ms, from, to);
+        }
+
+        void to(float value, long ms) {
+            from = now();
+            to = value;
+            since = Util.getMillis();
+            this.ms = ms;
+        }
+
+        void set(float value) {
+            from = to = value;
+            ms = 0;
+        }
+    }
+
+    /** Back as it was before SPIDER (coming into a sequence). */
+    private static void spidersGone() {
+        spiders = 0;
+        staySince = NONE;
+        eatenAt = NONE;
+        eatenHeard = false;
+        silentMap = -1;
+        DARK.set(0);
+        LEGS_SCALE.set(LEGS_FIRST_SCALE);
+        LEGS_OPACITY.set(0);
+        LEGS_Y.set(LEGS_FIRST_Y);
+    }
+
+    /** One more spider on BASIL ({@code count} now), at that place of SPIDER's: the screen as it says, over its frames. */
+    private static void spiders(int count, int place) {
+        spiders = count;
+        BlackSpaceSequence sequence = sequence();
+        if (sequence == null || sequence.spider() == null || place >= sequence.spider().steps().size()) {
+            return;
+        }
+        BlackSpaceSequence.SpiderStep step = sequence.spider().steps().get(place);
+        long ms = step.frames() * 1000L / 60;
+        if (step.dark() >= 0) {
+            DARK.to(step.dark(), ms);
+        }
+        if (step.scale() >= 0) {
+            LEGS_SCALE.to(step.scale(), ms);
+            LEGS_Y.to(LEGS_Y_ON, ms);
+        }
+        if (step.opacity() >= 0) {
+            LEGS_OPACITY.to(step.opacity(), ms);
+        }
+    }
+
+    /** Which way BASIL looks, left behind (rows of his sheet: 0 down, 1 left, 2 right, 3 up). */
+    private static int lookingRound(Minecraft mc) {
+        if (staySince == PENDING && mc.screen == null) {
+            staySince = Util.getMillis();
+        }
+        if (staySince == NONE || staySince == PENDING) {
+            return 0;
+        }
+        int turn = (int) ((Util.getMillis() - staySince) / TURN_MS);
+        return turn >= 1 && turn <= 3 ? new int[]{3, 2, 1}[turn - 1] : 0;
+    }
+
+    /** They eat him now: their sound, the music gone, the spider's legs grown away and the darkness gone. */
+    private static void eaten(Minecraft mc, BlackSpaceSequence sequence, BlackSpaceSequence.Eaten eaten) {
+        eatenHeard = true;
+        if (eaten.sound() != null) {
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                            "blackspace.se." + eaten.sound().name())), eaten.sound().pitch() / 100F, eaten.sound().volume() / 100F));
+        }
+        silentMap = sequence.map();
+        mc.getMusicManager().stopPlaying();
+        // (OMORI's: the legs to 300 % and gone over 20 frames, the darkness gone over 30.)
+        LEGS_SCALE.to(300, 333);
+        LEGS_OPACITY.to(0, 333);
+        DARK.to(0, 500);
+    }
+
+    /**
+     * Them eating him {@code t} ms in: their frames over him (BS_BASIL's, each so many frames), then the last
+     * fading. Whether anything of him is still there.
+     */
+    private static boolean drawEaten(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Vec3 feet,
+                                     BlackSpaceSequence.Eaten eaten, long t) {
+        BlackSpaceSequence.Sprite sprite = eaten.sprite();
+        int[][] frames = sprite.frames();
+        long shown = 0;
+        int frame = frames.length - 1;
+        for (int i = 0; i < frames.length - 1; i++) {
+            shown += frames[i][2] * 1000L / 60;
+            if (t < shown) {
+                frame = i;
+                break;
+            }
+        }
+        long last = shown;
+        float alpha = t < last ? 1 : 1 - (t - last) / (float) EATEN_FADE_MS;
+        if (alpha <= 0) {
+            return false;
+        }
+        standingFrame(pose, buffers, camera, feet, OmoriSprites.rl("textures/blackspace/characters/" + sprite.sheet() + ".png"),
+                sprite.sw(), sprite.sh(), frames[frame][0], frames[frame][1], sprite.fw(), sprite.fh(), 0, 0, 1.5F, 1, false, alpha);
+        return true;
+    }
+
+    /** For tests: how many spiders are on BASIL here, and whether they have eaten him (all of it over). */
+    public static int spidersSeen() {
+        return spiders;
+    }
+
+    public static boolean eatenSeen() {
+        return eatenAt != NONE && eatenAt != PENDING && Util.getMillis() > eatenAt + 2000;
+    }
+
+    /** For tests: whether the music is gone here (BASIL eaten). */
+    public static boolean musicGone() {
+        BlackSpaceSequence sequence = sequence();
+        return sequence != null && sequence.map() == silentMap;
+    }
+
+    /** For tests: where what goes along with OMORI is (or was last), or null. */
+    @javax.annotation.Nullable
+    public static Vec3 followerAt() {
+        return lastFollowAt;
+    }
+
+    /**
+     * SPIDER's screen: the spider's legs (OMORI's fear_spiders_effect at its scale, centred at 320, y) under its
+     * darkness round the edges (dark_overlay, 640 x 544 from 32 px above), on OMORI's 640 x 480 screen stretched over this
+     * one.
+     */
+    private static void renderSpiderScreen(GuiGraphics graphics) {
+        BlackSpaceSequence sequence = sequence();
+        if (sequence == null || sequence.spider() == null) {
+            return;
+        }
+        float legs = LEGS_OPACITY.now() / 255F, dark = DARK.now() / 255F;
+        if (legs <= 0 && dark <= 0) {
+            return;
+        }
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        graphics.pose().pushPose();
+        graphics.pose().scale(graphics.guiWidth() / 640F, graphics.guiHeight() / 480F, 1);
+        if (legs > 0) {
+            float size = LEGS_SIZE * LEGS_SCALE.now() / 100;
+            graphics.setColor(1, 1, 1, legs);
+            graphics.pose().pushPose();
+            graphics.pose().translate(320 - size / 2, LEGS_Y.now() - size / 2, 0);
+            graphics.pose().scale(size / 512, size / 512, 1);
+            graphics.blit(LEGS, 0, 0, 0, 0, 512, 512, 512, 512);
+            graphics.pose().popPose();
+        }
+        if (dark > 0) {
+            graphics.setColor(1, 1, 1, dark);
+            graphics.blit(DARK_OVERLAY, 0, -32, 0, 0, 640, 544, 640, 544);
+        }
+        graphics.pose().popPose();
+        graphics.setColor(1, 1, 1, 1);
     }
 
     @javax.annotation.Nullable
@@ -649,7 +904,7 @@ public final class BlackSpaceClient {
 
     // ---------------------------------------------------------------- the screen
 
-    private static final ResourceLocation FLASH_LAYER = OmoriSprites.rl("black_space_flash");
+    static final ResourceLocation FLASH_LAYER = OmoriSprites.rl("black_space_flash");
 
     @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Setup {
@@ -781,6 +1036,7 @@ public final class BlackSpaceClient {
     /** CE 219's white; an event's tint (Tint Screen to its tone over a second, then back at once). */
     private static void renderFlash(GuiGraphics graphics, DeltaTracker deltaTracker) {
         renderOverlay(graphics);
+        renderSpiderScreen(graphics);
         renderRain(graphics);
         if (blackSince >= 0) {
             // (OMORI's Fadeout Screen, Fadein Screen.)

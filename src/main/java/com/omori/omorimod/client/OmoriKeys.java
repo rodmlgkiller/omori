@@ -68,10 +68,13 @@ public final class OmoriKeys {
         }
     }
 
-    /** Like in OMORI, nothing but the world is behind the menu: no HUD, no hand. */
+    /**
+     * Like in OMORI, nothing but the world is behind the menu: no HUD, no hand. (But what is shown over BLACK SPACE's
+     * sequences, its pictures and weather, as OMORI's stay while something is said.)
+     */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if (hidesHud()) {
+        if (hidesHud() && !event.getName().equals(BlackSpaceClient.FLASH_LAYER)) {
             event.setCanceled(true);
         }
     }

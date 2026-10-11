@@ -145,5 +145,6 @@
   "blackspace.se.ba_do_nothing_dialtone": {"sounds": ["omori:blackspace/se/ba_do_nothing_dialtone"]},
   "blackspace.se.se_doorbell": {"sounds": ["omori:blackspace/se/se_doorbell"]},
   "blackspace.se.se_bs_scare2": {"sounds": ["omori:blackspace/se/se_bs_scare2"]},
-  "blackspace.se.credits_phone_ring": {"sounds": ["omori:blackspace/se/credits_phone_ring"]}
+  "blackspace.se.credits_phone_ring": {"sounds": ["omori:blackspace/se/credits_phone_ring"]},
+  "blackspace.se.se_evilbugs3": {"sounds": ["omori:blackspace/se/se_evilbugs3"]}
 }

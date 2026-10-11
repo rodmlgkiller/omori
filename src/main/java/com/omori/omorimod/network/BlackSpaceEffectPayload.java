@@ -37,7 +37,11 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** What went along with OMORI stays where it is (BASIL, the spiders all over him). */
         STAY,
         /** The screen tinted (red, green, blue of OMORI's tone) and kept so while there (TWOSIDE's mirrors broken). */
-        DARKEN
+        DARKEN,
+        /** One more spider onto BASIL ({@code at}: how many now, which of SPIDER's places): on him, the screen darker. */
+        SPIDERS,
+        /** The spiders eat BASIL, left behind (once what he said is over), the music gone. */
+        EATEN
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =
