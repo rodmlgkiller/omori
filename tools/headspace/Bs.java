@@ -166,6 +166,9 @@ public class Bs {
                             continue;
                         }
                         JsonObject out = event(ev, id);
+                        // (Chasing OMORI once there: TWOSIDE's MARI.)
+                        JsonObject chase = out == null ? null : chase(ev, map);
+                        if (chase != null) out.add("chase", chase);
                         if (out != null && name.equals(RINGING.get(id))) {
                             // (Ringing meanwhile: the music a parallel event plays, till it is used.)
                             Matcher bgm = Pattern.compile("\"code\":241,\"indent\":\\d+,\"parameters\":\\[\\{\"name\":\"([^\"]+)\",\"volume\":(\\d+),\"pitch\":(\\d+)")
@@ -632,6 +635,61 @@ public class Bs {
         out.add("left", left);
         out.add("steps", steps);
         out.add("clinging", clinging);
+        return out;
+    }
+
+    /**
+     * Chasing OMORI (a page moving toward the player: TWOSIDE's MARI): there once so many of the events setting the
+     * variable her pages need are used ("after": their tiles, "many"); how near OMORI sets her off (Activation Square,
+     * tiles), her lunge then (so many steps toward OMORI at that move speed) and its sound; the move speed she follows
+     * OMORI at (OMORI's: 2^speed / 256 tiles a frame). Null if it doesn't.
+     */
+    static JsonObject chase(JsonObject ev, JsonObject map) {
+        JsonArray pages = ev.getAsJsonArray("pages");
+        JsonObject follows = null;
+        for (JsonElement p : pages) if (p.getAsJsonObject().get("moveType").getAsInt() == 2) follows = p.getAsJsonObject();
+        if (follows == null) return null;
+        JsonObject out = new JsonObject();
+        out.addProperty("speed", follows.get("moveSpeed").getAsInt());
+        for (JsonElement p : pages) {
+            String list = p.getAsJsonObject().getAsJsonArray("list").toString();
+            Matcher near = Pattern.compile("<Activation Square: (\\d+)>").matcher(list);
+            if (!list.contains("\"code\":205") || !near.find()) continue;
+            out.addProperty("near", Integer.parseInt(near.group(1)));
+            int steps = 0;
+            for (JsonElement c : p.getAsJsonObject().getAsJsonArray("list")) {
+                JsonObject cmd = c.getAsJsonObject();
+                if (cmd.get("code").getAsInt() != 205) continue;
+                for (JsonElement r : cmd.getAsJsonArray("parameters").get(1).getAsJsonObject().getAsJsonArray("list")) {
+                    JsonObject move = r.getAsJsonObject();
+                    if (move.get("code").getAsInt() == 10) steps++;
+                    if (move.get("code").getAsInt() == 29 && !out.has("lungeSpeed")) {
+                        out.addProperty("lungeSpeed", move.getAsJsonArray("parameters").get(0).getAsInt());
+                    }
+                }
+            }
+            out.addProperty("lunge", steps);
+            JsonObject sound = sound(p.getAsJsonObject());
+            if (sound != null) {
+                out.add("sound", sound);
+                SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
+            }
+        }
+        JsonObject needs = pages.get(0).getAsJsonObject().getAsJsonObject("conditions");
+        if (needs.get("variableValid").getAsBoolean()) {
+            int v = needs.get("variableId").getAsInt();
+            Pattern sets = Pattern.compile("\"code\":122,\"indent\":\\d+,\"parameters\":\\[" + v + "," + v + ",0,0,\\d+\\]");
+            JsonArray after = new JsonArray();
+            for (JsonElement e : map.getAsJsonArray("events")) {
+                if (e == null || e.isJsonNull() || !sets.matcher(e.toString()).find()) continue;
+                JsonArray at = new JsonArray();
+                at.add(e.getAsJsonObject().get("x").getAsInt());
+                at.add(e.getAsJsonObject().get("y").getAsInt());
+                after.add(at);
+            }
+            out.add("after", after);
+            out.addProperty("many", needs.get("variableValue").getAsInt());
+        }
         return out;
     }
 

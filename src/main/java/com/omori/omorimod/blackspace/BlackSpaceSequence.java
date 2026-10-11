@@ -47,6 +47,18 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
     public record Eaten(Sprite sprite, @Nullable Sound sound) {
     }
 
+    /**
+     * Something chasing OMORI (TWOSIDE's MARI): there once {@code many} of the events on those tiles are used; how near
+     * OMORI sets it off (tiles each way), its lunge then (so many tiles toward OMORI, at that move speed) and its sound;
+     * the move speed it follows OMORI at (OMORI's: 2^speed / 256 tiles a frame).
+     */
+    public record Chase(int speed, int near, int lungeSpeed, int lunge, @Nullable Sound sound, List<int[]> after, int many) {
+        /** OMORI's move speed in blocks a second (2 a tile, 60 frames a second). */
+        public static double blocksPerSecond(int speed) {
+            return Math.pow(2, speed) / 256 * 60 * 2;
+        }
+    }
+
     /** A picture shown over the screen all the time there (textures/blackspace/pictures/&lt;name&gt;.png, OMORI's 640 x 544 from
      * 32 px above the top) and how opaque (0-255): TWOSIDE's darkness round the edges. */
     public record Overlay(String name, int opacity) {
@@ -74,14 +86,15 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * stump), and what goes along with OMORI looks like, if not like it (him, out of the stump). Whether the
      * screen's tint it makes stays (TWOSIDE's mirrors), and what sounds over and over till it is used (TIME's phone
      * ringing), or null; whether what goes along with OMORI is left there once it has said its lines (PLAYGROUND's BASIL). How
-     * opaque it is drawn (0-255: TIME's light, over its phone).
+     * opaque it is drawn (0-255: TIME's light, over its phone). How it chases OMORI (TWOSIDE's MARI), or null.
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
                         @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
                         List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
                         @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey, int[] hitbox,
-                        @Nullable Sprite follower, boolean tintStays, @Nullable Sound loop, boolean leaves, int opacity) {
+                        @Nullable Sprite follower, boolean tintStays, @Nullable Sound loop, boolean leaves, int opacity,
+                        @Nullable Chase chase) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -226,7 +239,17 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("hitbox") ? ints(o.getAsJsonArray("hitbox")) : new int[4], o.has("follower") ? sprite(o, "follower") : null,
                 o.has("tintStays") && o.get("tintStays").getAsBoolean(), o.has("loop") ? sound(o, "loop") : null,
                 o.has("leaves") && o.get("leaves").getAsBoolean(),
-                o.has("opacity") ? o.get("opacity").getAsInt() : 255);
+                o.has("opacity") ? o.get("opacity").getAsInt() : 255, o.has("chase") ? chase(o.getAsJsonObject("chase")) : null);
+    }
+
+    private static Chase chase(JsonObject c) {
+        List<int[]> after = new ArrayList<>();
+        for (JsonElement at : c.has("after") ? c.getAsJsonArray("after") : new JsonArray()) {
+            after.add(ints(at.getAsJsonArray()));
+        }
+        return new Chase(c.get("speed").getAsInt(), c.has("near") ? c.get("near").getAsInt() : 0,
+                c.has("lungeSpeed") ? c.get("lungeSpeed").getAsInt() : c.get("speed").getAsInt(), c.has("lunge") ? c.get("lunge").getAsInt() : 0,
+                sound(c), List.copyOf(after), c.has("many") ? c.get("many").getAsInt() : 0);
     }
 
     private static After after(JsonObject a) {

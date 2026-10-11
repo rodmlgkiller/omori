@@ -4582,19 +4582,68 @@ public final class OmoriTestMod {
             step(20, () -> screenshot("omoritest_bs15_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        for (int[] m : new int[][]{{2, 10}, {7, 2}}) {
+        // All six mirrors broken (MARI, the mannequin, there only then).
+        int[][] mirrorTiles = {{2, 10}, {7, 2}, {24, 3}, {26, 13}, {25, 23}, {6, 26}};
+        for (int i = 0; i < mirrorTiles.length; i++) {
+            int[] m = mirrorTiles[i];
+            int broken = i;
+            step(1, () -> check("MARI not there with " + broken + " mirror(s) broken", com.omori.omorimod.client.BlackSpaceClient.chaserAt() == null));
             serverCheck(1, "the mirror at " + m[0] + ", " + m[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(512);
-                player.connection.teleport(at.blockX(m[0]) + 1, at.y() + 1, at.blockZ(m[1] + 2) + 1, 180, 30);
+                int from = m[1] + 2 < 30 ? m[1] + 2 : m[1] - 2;
+                player.connection.teleport(at.blockX(m[0]) + 1, at.y() + 1, at.blockZ(from) + 1, from > m[1] ? 180 : 0, 30);
                 BlockPos pos = new BlockPos(at.blockX(m[0]), at.y() + 1, at.blockZ(m[1]));
                 var state = player.level().getBlockState(pos);
                 state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
                 return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
             });
             step(10, () -> check("...broken, the screen darker", com.omori.omorimod.client.BlackSpaceClient.darkened()));
+            if (i == 1) {
+                step(1, () -> check("...the first one's glass on the floor", com.omori.omorimod.client.BlackSpaceClient.switched(512, mirror1)));
+                step(5, () -> screenshot("omoritest_bs15_broken.png"));
+            }
         }
-        step(1, () -> check("...the first one's glass on the floor", com.omori.omorimod.client.BlackSpaceClient.switched(512, mirror1)));
-        step(5, () -> screenshot("omoritest_bs15_broken.png"));
+        // MARI: still till OMORI comes within 2 tiles, then (a shock) lunging at OMORI, then following, slowly.
+        Vec3[] mariAt = new Vec3[1];
+        serverCheck(1, "OMORI 4 tiles from MARI", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(14) + 1, 180, 15);
+            return true;
+        });
+        step(10, () -> {
+            mariAt[0] = com.omori.omorimod.client.BlackSpaceClient.chaserAt();
+            check("...MARI there now, waiting", mariAt[0] != null && !com.omori.omorimod.client.BlackSpaceClient.chasing());
+        });
+        step(1, () -> screenshot("omoritest_bs15_mari.png"));
+        serverCheck(1, "OMORI 2 tiles from her", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(12) + 1, 180, 15);
+            return true;
+        });
+        step(15, () -> check("...she lunges at OMORI", com.omori.omorimod.client.BlackSpaceClient.chasing()
+                && com.omori.omorimod.client.BlackSpaceClient.chaserAt().distanceTo(mariAt[0]) > 1
+                && com.omori.omorimod.client.BlackSpaceClient.chaserAt().distanceTo(mc.player.position()) < 2.5));
+        step(1, () -> screenshot("omoritest_bs15_lunged.png"));
+        serverCheck(1, "OMORI runs off", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(20) + 1, 180, 10);
+            return true;
+        });
+        step(1, () -> mariAt[0] = com.omori.omorimod.client.BlackSpaceClient.chaserAt());
+        step(60, () -> {
+            Vec3 now = com.omori.omorimod.client.BlackSpaceClient.chaserAt();
+            check("...she follows, slowly (" + String.format("%.2f", now.z - mariAt[0].z) + " blocks in 3 s)", now.z - mariAt[0].z > 2 && now.z - mariAt[0].z < 4);
+        });
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{16, 22, 180, 10, 3}, {20, 18, 135, 20, 5}, {12, 14, 225, 30, 6}}) {
+            serverCheck(1, "looking at her from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(10, () -> screenshot("omoritest_bs15_following_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
         serverCheck(1, "the BLACK KEY", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(512);
             player.connection.teleport(at.blockX(14) + 1, at.y() + 1, at.blockZ(14) + 1, 0, 10);

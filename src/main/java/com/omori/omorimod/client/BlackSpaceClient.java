@@ -124,6 +124,7 @@ public final class BlackSpaceClient {
                     VANISHING.keySet().removeIf(k -> k.startsWith(map));
                     darken = null;
                     spidersGone();
+                    chaserGone();
                 } else {
                     SWITCHED_AT.put(key(at), 0L);
                 }
@@ -186,6 +187,8 @@ public final class BlackSpaceClient {
     /** When the events this player used changed (ms; 0: before coming; PENDING: once nothing is said any more). */
     private static final Map<String, Long> SWITCHED_AT = new HashMap<>();
     private static final long PENDING = -1;
+    /** (Not at all, for what may also be PENDING.) */
+    private static final long NONE = Long.MIN_VALUE;
     /** When the events that fade away as OMORI comes near began to (ms). */
     private static final Map<String, Long> VANISHING = new HashMap<>();
     /** OMORI's fadeOut(120): two seconds. */
@@ -493,6 +496,13 @@ public final class BlackSpaceClient {
                 continue;
             }
             Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()});
+            if (event.chase() != null) {
+                // (Chasing OMORI: there only once so many of those are used.)
+                at = chaser(mc, sequence, event, at);
+                if (at == null) {
+                    continue;
+                }
+            }
             if (event.opacity() < 255) {
                 // (A little towards the camera: over what stands where it is, the phone, not in it.)
                 at = at.add(camera.subtract(at).multiply(1, 0, 1).normalize().scale(0.3));
@@ -526,6 +536,120 @@ public final class BlackSpaceClient {
             }
             buffers.endBatch(type);
         }
+    }
+
+    // ---------------------------------------------------------------- TWOSIDE's MARI
+
+    /** Where what chases OMORI is (null: not there yet), and since when it lunges (ms; NONE: waiting), from where to where. */
+    @javax.annotation.Nullable
+    private static Vec3 chaserAt, lungeFrom, lungeTo;
+    private static long lungeSince = NONE, chasedAt;
+    private static boolean chasing;
+    /** It stops this near OMORI (blocks: a tile and a little), standing in the way as OMORI's characters do. */
+    private static final double CHASER_STOPS = 1.6;
+
+    /**
+     * Where what chases OMORI is now (OMORI's "move toward player"), or null while fewer of the events it waits for are
+     * used than it needs: standing where it is till OMORI comes within its Activation Square, then (its sound) lunging so
+     * many tiles at OMORI, fast, and from then on following OMORI, slowly, never through what stands in the way.
+     */
+    @javax.annotation.Nullable
+    private static Vec3 chaser(Minecraft mc, BlackSpaceSequence sequence, BlackSpaceSequence.Event event, Vec3 home) {
+        BlackSpaceSequence.Chase chase = event.chase();
+        int used = 0;
+        for (int[] tile : chase.after()) {
+            for (BlackSpaceSequence.Event e : sequence.events()) {
+                if (e.x() == tile[0] && e.y() == tile[1] && SWITCHED_AT.containsKey(e.key(sequence.map()))) {
+                    used++;
+                    break;
+                }
+            }
+        }
+        if (used < chase.many() || mc.player == null) {
+            return null;
+        }
+        long now = Util.getMillis();
+        if (chaserAt == null) {
+            chaserAt = home;
+            chasedAt = now;
+        }
+        Vec3 omori = mc.player.position();
+        if (!chasing && lungeSince == NONE) {
+            double tx = Headspace.tileX(sequence.map(), omori.x), ty = Headspace.tileY(sequence.map(), omori.z);
+            if (Math.max(Math.abs(tx - event.x() - 0.5), Math.abs(ty - event.y() - 0.5)) <= chase.near()) {
+                if (chase.sound() != null) {
+                    mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                                    "blackspace.se." + chase.sound().name())), chase.sound().pitch() / 100F, chase.sound().volume() / 100F));
+                }
+                Vec3 toward = omori.subtract(chaserAt).multiply(1, 0, 1);
+                double far = Math.min(chase.lunge() * 2.0, Math.max(0, toward.length() - CHASER_STOPS));
+                lungeFrom = chaserAt;
+                lungeTo = walkable(mc, chaserAt, toward.normalize().scale(far));
+                lungeSince = now;
+            }
+            chasedAt = now;
+            return chaserAt;
+        }
+        if (!chasing) {
+            double ms = lungeFrom.distanceTo(lungeTo) / BlackSpaceSequence.Chase.blocksPerSecond(chase.lungeSpeed()) * 1000;
+            float t = ms <= 0 ? 1 : (float) Mth.clamp((now - lungeSince) / ms, 0, 1);
+            chaserAt = lungeFrom.lerp(lungeTo, t);
+            if (t >= 1) {
+                chasing = true;
+            }
+            chasedAt = now;
+            return chaserAt;
+        }
+        // Following, at its own pace.
+        double step = BlackSpaceSequence.Chase.blocksPerSecond(chase.speed()) * Math.min(now - chasedAt, 100) / 1000.0;
+        chasedAt = now;
+        Vec3 toward = omori.subtract(chaserAt).multiply(1, 0, 1);
+        if (toward.length() > CHASER_STOPS) {
+            chaserAt = walkable(mc, chaserAt, toward.normalize().scale(Math.min(step, toward.length() - CHASER_STOPS)));
+        }
+        return chaserAt;
+    }
+
+    /** From {@code at} by {@code by}, or as far along one way of it as the floor lets (never into a wall), or staying. */
+    private static Vec3 walkable(Minecraft mc, Vec3 at, Vec3 by) {
+        for (Vec3 move : new Vec3[]{by, new Vec3(by.x, 0, 0), new Vec3(0, 0, by.z)}) {
+            Vec3 to = at.add(move);
+            if (move.lengthSqr() > 0 && open(mc, to)) {
+                return to;
+            }
+        }
+        return at;
+    }
+
+    /** Whether nothing stands where something half a block wide would (its feet and above). */
+    private static boolean open(Minecraft mc, Vec3 at) {
+        for (double dx : new double[]{-0.3, 0.3}) {
+            for (double dz : new double[]{-0.3, 0.3}) {
+                net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(at.x + dx, at.y + 0.5, at.z + dz);
+                if (!mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Back as before anything chased OMORI (coming into a sequence). */
+    private static void chaserGone() {
+        chaserAt = null;
+        lungeSince = NONE;
+        chasing = false;
+    }
+
+    /** For tests: where what chases OMORI is (null: not there), and whether it is following now (lunged). */
+    @javax.annotation.Nullable
+    public static Vec3 chaserAt() {
+        return chaserAt;
+    }
+
+    public static boolean chasing() {
+        return chasing;
     }
 
     /** The table an event is on, or null. */
@@ -681,7 +805,6 @@ public final class BlackSpaceClient {
 
     // ---------------------------------------------------------------- SPIDER
 
-    private static final long NONE = Long.MIN_VALUE;
     /** How many spiders are on BASIL (SPIDER); since when he is left behind (ms; PENDING: once what he says is over). */
     private static int spiders;
     private static long staySince = NONE;
