@@ -5074,6 +5074,45 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_navigation");
+        // Each of BLACK SPACE's sequences, in their order: walked (by its tiles: their heights, stairs, ladders, the sides
+        // that can't be crossed, what stands solid) from where OMORI comes in to its key (or who gives it, or what it is
+        // in) and from there to a way back (the RED HANDS, or its own way out: the ELEVATOR, the raft).
+        // (In the world as built: each map laid out, its blocks walked through.)
+        var sequences = com.omori.omorimod.blackspace.BlackSpaceSequence.ALL;
+        String[][] walkedTo = new String[sequences.size()][];
+        serverCheck(1, "(BLACK SPACE's sequences laid out and walked)", player -> {
+            var level = player.server.getLevel(com.omori.omorimod.blackspace.BlackSpace.SEQUENCES);
+            for (var s : sequences) {
+                com.omori.omorimod.headspace.Headspace.ensure(level, s.map());
+                boolean[] walked = walkable(level, s);
+                boolean in = walked[s.y() * com.omori.omorimod.headspace.Headspace.map(s.map()).width + s.x()];
+                boolean key = s.keyIn() != null
+                        ? s.events().stream().filter(e -> e.name().equals(s.keyIn())).anyMatch(e -> near(s, walked, e.x(), e.y()))
+                        : s.key() != null && near(s, walked, s.key()[0], s.key()[1]);
+                // (No RED HANDS nor a way out of its own, CAT DISSECTION: left by STAB, anywhere in it.)
+                boolean out = s.hands().isEmpty() && s.events().stream().noneMatch(com.omori.omorimod.blackspace.BlackSpaceSequence.Event::exit)
+                        || s.hands().stream().anyMatch(h -> near(s, walked, h[0], h[1]))
+                        || s.events().stream().filter(com.omori.omorimod.blackspace.BlackSpaceSequence.Event::exit).anyMatch(e -> near(s, walked, e.x(), e.y()));
+                int count = 0;
+                for (boolean b : walked) if (b) count++;
+                walkedTo[s.index()] = new String[]{in ? "1" : "0", key ? "1" : "0", out ? "1" : "0", String.valueOf(count)};
+            }
+            return true;
+        });
+        step(1, () -> {
+            int[] order = {448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455};
+            check("BLACK SPACE's sequences in OMORI's order (" + sequences.size() + ")", sequences.size() == order.length
+                    && java.util.stream.IntStream.range(0, order.length).allMatch(i -> sequences.get(i).map() == order[i] && sequences.get(i).index() == i));
+            for (var s : sequences) {
+                String[] r = walkedTo[s.index()];
+                String name = "sequence " + (s.index() + 1) + " (map " + s.map() + ", " + (r == null ? "?" : r[3]) + " tiles walked)";
+                check(name + ": comes in on ground it can walk from", r != null && r[0].equals("1"));
+                check(name + ": its key reached", r != null && r[1].equals("1"));
+                check(name + ": a way back reached", r != null && r[2].equals("1"));
+            }
+        });
+
         section("bs19_views");
         // SNOWY HILL all over, nothing over the screen: each terrace, its stairs, its cliffs close, from its sides, from
         // over it (to look its pictures over).
@@ -5998,6 +6037,77 @@ public final class OmoriTestMod {
     /** The y a map's tile is walked at (its ground, raised as high as its level). */
     private static int floorY(int map, int tx, int ty) {
         return com.omori.omorimod.headspace.HsWorld.placement(map).y() + 1 + 2 * com.omori.omorimod.headspace.Headspace.map(map).level(tx, ty);
+    }
+
+    /**
+     * The tiles of a sequence's map walked to from where OMORI comes in, in the world as laid out: onto a tile with room
+     * for OMORI over its floor (in one of its four block columns: round a tree's trunk, not through a wall or what
+     * stands solid there); across level ground, up and down stairs (a level a row, north and south), up and down a
+     * deck's ladder; not across the sides OMORI can't cross, nor off or up a drop.
+     */
+    private static boolean[] walkable(net.minecraft.server.level.ServerLevel level, com.omori.omorimod.blackspace.BlackSpaceSequence s) {
+        var map = com.omori.omorimod.headspace.Headspace.map(s.map());
+        var at = com.omori.omorimod.headspace.HsWorld.placement(s.map());
+        int w = map.width, h = map.height;
+        int[] sides = new int[w * h];
+        for (int[] e : map.edges) {
+            if (e[0] >= 0 && e[1] >= 0 && e[0] < w && e[1] < h) sides[e[1] * w + e[0]] |= e[2];
+        }
+        boolean[] blocked = new boolean[w * h];
+        for (int ty = 0; ty < h; ty++) {
+            for (int tx = 0; tx < w; tx++) {
+                int feet = floorY(s.map(), tx, ty);
+                boolean room = false;
+                for (int dx = 0; dx < 2 && !room; dx++) {
+                    for (int dz = 0; dz < 2 && !room; dz++) {
+                        room = passable(level, new BlockPos(at.blockX(tx) + dx, feet, at.blockZ(ty) + dz))
+                                && passable(level, new BlockPos(at.blockX(tx) + dx, feet + 1, at.blockZ(ty) + dz));
+                    }
+                }
+                blocked[ty * w + tx] = !room || !com.omori.omorimod.headspace.HsWorld.owns(s.map(), tx, ty);
+            }
+        }
+        boolean[] walked = new boolean[w * h];
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+        walked[s.y() * w + s.x()] = true;
+        queue.add(s.y() * w + s.x());
+        int[][] moves = {{0, -1, 1, 4}, {1, 0, 2, 8}, {0, 1, 4, 1}, {-1, 0, 8, 2}};
+        while (!queue.isEmpty()) {
+            int a = queue.poll(), ax = a % w, ay = a / w;
+            for (int[] m : moves) {
+                int bx = ax + m[0], by = ay + m[1], b = by * w + bx;
+                if (bx < 0 || by < 0 || bx >= w || by >= h || walked[b] || blocked[b]) continue;
+                if ((sides[a] & m[2]) != 0 || (sides[b] & m[3]) != 0) continue;
+                int la = map.level(ax, ay), lb = map.level(bx, by);
+                char ka = map.kind(ax, ay), kb = map.kind(bx, by);
+                boolean stairs = m[1] != 0 && Math.abs(la - lb) == 1 && (ka == 'r' || kb == 'r' || ka == 't' || kb == 't');
+                boolean ladder = m[1] == -1 && map.ladderUp(ax, ay) || m[1] == 1 && map.ladderUp(bx, by);
+                if (la != lb && !stairs && !ladder) continue;
+                walked[b] = true;
+                queue.add(b);
+            }
+        }
+        return walked;
+    }
+
+    /** Whether OMORI goes through that block: nothing to bump into (a side's edge and a ladder aside), or a low step. */
+    private static boolean passable(net.minecraft.server.level.ServerLevel level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        if (state.is(com.omori.omorimod.headspace.HeadspaceBlocks.EDGE.get()) || state.is(com.omori.omorimod.headspace.HeadspaceBlocks.LADDER.get())) {
+            return true;
+        }
+        var shape = state.getCollisionShape(level, pos);
+        return shape.isEmpty() || shape.max(net.minecraft.core.Direction.Axis.Y) <= 0.5;
+    }
+
+    /** Whether tile (x, y) or one beside it was walked to (what stands there is used from beside it). */
+    private static boolean near(com.omori.omorimod.blackspace.BlackSpaceSequence s, boolean[] walked, int x, int y) {
+        var map = com.omori.omorimod.headspace.Headspace.map(s.map());
+        for (int[] d : new int[][]{{0, 0}, {0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
+            int nx = x + d[0], ny = y + d[1];
+            if (nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && walked[ny * map.width + nx]) return true;
+        }
+        return false;
     }
 
     /** A scene played as a film: its own camera, nothing over it (no crosshair, no hotbar), nothing of the player's to do. */
