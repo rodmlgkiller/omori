@@ -116,6 +116,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** omori:red_space_return, players only: where to go back to from RED SPACE (see redspace/RedSpace). Kept on death. */
+    public static final Supplier<AttachmentType<ReturnPoint>> RED_SPACE_RETURN = ATTACHMENTS.register("red_space_return",
+            () -> AttachmentType.builder(() -> ReturnPoint.NONE)
+                    .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:white_space_progress, players only: their story in WHITE SPACE (see WhiteSpaceProgress). Kept on death. */
     public static final Supplier<AttachmentType<WhiteSpaceProgress>> WHITE_SPACE_PROGRESS = ATTACHMENTS.register("white_space_progress",
             () -> AttachmentType.builder(() -> WhiteSpaceProgress.NEW)

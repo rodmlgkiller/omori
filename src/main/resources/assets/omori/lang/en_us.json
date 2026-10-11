@@ -474,6 +474,7 @@
   "command.omori.keys.take": "Took KEY %s from %s player(s).",
   "command.omori.keys.reset": "Reset the HANGMAN of %s player(s).",
   "block.omori.white_space_floor": "WHITE SPACE Floor",
+  "block.omori.red_space_floor": "RED SPACE Floor",
   "block.omori.white_space_floor_drawing": "WHITE SPACE Floor",
   "block.omori.laptop": "LAPTOP",
   "block.omori.mewo": "MEWO",
@@ -555,7 +556,9 @@
   "whitespace.omori.knife": "You can see your reflection clearly in the blade.",
   "command.omori.whitespace.reset": "The WHITE SPACE story of %s player(s) starts over.",
   "command.omori.whitespace.enter": "Sent %s player(s) to WHITE SPACE.",
-  "command.omori.whitespace.leave": "%s player(s) left WHITE SPACE."
+  "command.omori.whitespace.leave": "%s player(s) left WHITE SPACE.",
+  "command.omori.redspace.enter": "Sent %s player(s) to RED SPACE.",
+  "command.omori.redspace.leave": "%s player(s) left RED SPACE."
 ,
   "entity.omori.mari": "Mari?",
   "headspace.omori.picnic.revived": "You feel like new! ...Mari? is back on her feet.",

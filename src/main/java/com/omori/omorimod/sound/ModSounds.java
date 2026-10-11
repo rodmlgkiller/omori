@@ -84,6 +84,13 @@ public final class ModSounds {
     /** "white_space" at OMORI's 60% volume and pitch (in sounds.json). */
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MUSIC = register("music.white_space");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_ROOM_MUSIC = register("music.neighbors_room");
+    /** RED SPACE (OmoriSource bs_listening, map 465's). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> RED_SPACE_MUSIC = register("music.red_space");
+    /** BLACK SPACE (OmoriSource bs_entrance, map 264's) and its doors (SE_locked_door, SE_Door_Unlock), its coming (sys_blackletter2). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_MUSIC = register("music.black_space");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_LOCKED = register("blackspace.locked_door");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_UNLOCK = register("blackspace.door_unlock");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_LETTER = register("blackspace.blackletter");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_TOASTER = register("neighbors.toaster");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_KEYHOLE = register("neighbors.keyhole");
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_SOMETHING_DISAPPEARS = register("neighbors.something_disappears");

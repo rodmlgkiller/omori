@@ -3377,6 +3377,35 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("red_space");
+        // RED SPACE: standing on its floor, which is not seen; dark red all round with the red hands on it; real red hands
+        // floating far off; bs_listening. Back where it was.
+        commands(1, "class @s omori", "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "redspace");
+        serverCheck(40, "in RED SPACE, standing on its floor", player -> {
+            var below = player.serverLevel().getBlockState(player.blockPosition().below());
+            LOGGER.info("[OMORITEST] red space at {} on {}", player.position(), below);
+            return com.omori.omorimod.redspace.RedSpace.isIn(player.level()) && player.onGround()
+                    && below.is(com.omori.omorimod.redspace.RedSpaceBlocks.FLOOR.get());
+        });
+        step(1, () -> check("...its floor not drawn", com.omori.omorimod.redspace.RedSpaceBlocks.FLOOR.get().defaultBlockState()
+                .getRenderShape() == net.minecraft.world.level.block.RenderShape.INVISIBLE));
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> mc.player.setXRot(0));
+        step(10, () -> screenshot("omoritest_red_space_ahead.png"));
+        step(1, () -> mc.player.setXRot(55));
+        step(5, () -> screenshot("omoritest_red_space_down.png"));
+        step(1, () -> {
+            mc.player.setXRot(-35);
+            mc.player.setYRot(mc.player.getYRot() + 120);
+        });
+        step(5, () -> screenshot("omoritest_red_space_up.png"));
+        step(1, () -> check("...its music", mc.getMusicManager().isPlayingMusic(com.omori.omorimod.client.RedSpaceClient.MUSIC)));
+        step(1, () -> mc.player.setXRot(0));
+        commands(1, "redspace @s leave");
+        serverCheck(20, "...back where it was", player -> player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                && player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
+
         section("stab_knife");
         // Calibration: OMORI on its knees after its STAB (its arms still, the knife turned), the knife at angles -180 to 135
         // every 45, seen from its side: which way the turn goes.

@@ -474,6 +474,7 @@
   "command.omori.keys.take": "TECLA %s quitada a %s jugador(es).",
   "command.omori.keys.reset": "HANGMAN reiniciado a %s jugador(es).",
   "block.omori.white_space_floor": "Suelo de WHITE SPACE",
+  "block.omori.red_space_floor": "Suelo de RED SPACE",
   "block.omori.white_space_floor_drawing": "Suelo de WHITE SPACE",
   "block.omori.laptop": "PORTÁTIL",
   "block.omori.mewo": "MEWO",
@@ -555,7 +556,9 @@
   "whitespace.omori.knife": "Puedes ver tu reflejo nítidamente en la hoja.",
   "command.omori.whitespace.reset": "La historia de WHITE SPACE de %s jugador(es) vuelve a empezar.",
   "command.omori.whitespace.enter": "%s jugador(es) enviado(s) a WHITE SPACE.",
-  "command.omori.whitespace.leave": "%s jugador(es) salieron de WHITE SPACE."
+  "command.omori.whitespace.leave": "%s jugador(es) salieron de WHITE SPACE.",
+  "command.omori.redspace.enter": "%s jugador(es) enviado(s) a RED SPACE.",
+  "command.omori.redspace.leave": "%s jugador(es) salieron de RED SPACE."
 ,
   "entity.omori.mari": "¿Mari?",
   "headspace.omori.picnic.revived": "¡Te sientes como nuevo! ...¿Mari? vuelve a estar en pie.",

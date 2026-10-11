@@ -1,0 +1,18 @@
+{
+  "type": "omori:red_space",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:red_space",
+      "layers": [
+        {
+          "block": "omori:red_space_floor",
+          "height": 1
+        }
+      ],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}
