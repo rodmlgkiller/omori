@@ -4769,6 +4769,12 @@ public final class OmoriTestMod {
             return true;
         });
         serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(18));
+        serverCheck(1, "looking at the RED HANDS", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(76) + 1, 180, 35);
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_bs19_hands.png"));
         serverCheck(1, "the RED HANDS where OMORI came in", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
             player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(73) + 1, 180, 10);

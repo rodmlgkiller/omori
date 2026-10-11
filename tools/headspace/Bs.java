@@ -53,6 +53,11 @@ public class Bs {
      */
     static final Map<Integer, Map<String, Object[]>> NEEDS = Map.of(460, Map.of("Elevator", new Object[]{1, "Basil", true}),
             463, Map.of("Dialogue", new Object[]{-1, "INIT", false}, "Board", new Object[]{-1, null, true}));
+    /**
+     * Events moved to another tile and drawn see-through (map -> name -> [x, y, opacity 0-255]): TIME's light, over
+     * its phone (in OMORI it hangs over it, drawn above characters), a quarter see-through.
+     */
+    static final Map<Integer, Map<String, int[]>> LOOKS = Map.of(511, Map.of("EV003", new int[]{14, 7, 191}));
     /** Events drawn lying on the floor, whatever their priority (map -> names): RAFT's raft, on the water. */
     static final Map<Integer, Set<String>> LYING = Map.of(463, Set.of("Board"));
     /** Sequences whose BLACK KEY is in one of their events (map -> name): one of WATERMELON's melons. */
@@ -256,6 +261,12 @@ public class Bs {
         out.addProperty("x", ev.get("x").getAsInt());
         out.addProperty("y", ev.get("y").getAsInt());
         out.addProperty("name", ev.get("name").getAsString());
+        int[] moved = LOOKS.getOrDefault(map, Map.of()).get(ev.get("name").getAsString());
+        if (moved != null) {
+            out.addProperty("x", moved[0]);
+            out.addProperty("y", moved[1]);
+            out.addProperty("opacity", moved[2]);
+        }
         // (Read from the page it does something on, with someone along: the ELEVATOR, with BASIL, the way out.)
         Object[] needs = NEEDS.getOrDefault(map, Map.of()).get(ev.get("name").getAsString());
         if (needs != null) {

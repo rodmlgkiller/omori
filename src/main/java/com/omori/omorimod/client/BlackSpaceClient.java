@@ -58,8 +58,8 @@ public final class BlackSpaceClient {
     /** The RED HANDS (character 3) and the BLACK KEY (character 5, facing left), stepping through their frames. */
     private static final int HANDS_COLUMN = 9, KEY_COLUMN = 3, KEY_ROW = 5, HANDS_MS = 200, KEY_MS = 250;
     private static final int HANDS_UP = 3;
-    /** The RED HANDS' arm this high (pixels of 16 a block: about a player's chest). */
-    private static final float HANDS_HEIGHT_PX = 20;
+    /** The RED HANDS this high over the floor (pixels of 16 a block). */
+    private static final float HANDS_HEIGHT_PX = 3;
     /** Events stepping through their frames (OMORI's step animation, move speed 3: 300 ms), drawn this near (blocks). */
     private static final int STEP_MS = 300, EVENTS_DISTANCE = 96;
 
@@ -386,12 +386,13 @@ public final class BlackSpaceClient {
             if (progress.keyFound(sequence.index())) {
                 int step = new int[]{0, 1, 2, 1}[(int) (now / HANDS_MS % 4)];
                 for (int[] hand : sequence.hands()) {
-                    // Reaching out at whoever looks: the drawing with its hand up (row 3) laid level, its arm at chest
-                    // height, its hand forward, towards the camera.
+                    // Reaching out at whoever looks: the drawing with its hand up (row 3), one layer, laid level just over
+                    // the floor, its hand forward, towards the camera.
                     standing(pose, camera, BlackSpace.tileCentre(map, hand), () -> {
                         pose.translate(0, HANDS_HEIGHT_PX, -FRAME / 2);
                         pose.mulPose(Axis.XP.rotationDegrees(90));
-                        RedHandsModel.draw(consumer, pose, HANDS_COLUMN + step, HANDS_UP);
+                        CutOutSprites.draw(consumer, pose, SHEET, (int) SHEET_W, (int) SHEET_H, (HANDS_COLUMN + step) * (int) FRAME,
+                                HANDS_UP * (int) FRAME, (int) FRAME, (int) FRAME, 1, 0xFFFFFFFF);
                     });
                 }
             }
@@ -425,7 +426,8 @@ public final class BlackSpaceClient {
         int map = sequence.map();
         for (BlackSpaceSequence.Event event : sequence.events()) {
             BlackSpaceSequence.Sprite sprite = event.sprite();
-            float alpha = 1;
+            // (Drawn see-through: TIME's light, over its phone.)
+            float alpha = event.opacity() / 255F;
             boolean flat = event.below();
             Long switchedAt = SWITCHED_AT.get(event.key(map));
             if (switchedAt != null && switchedAt == PENDING && mc.screen == null) {
@@ -479,6 +481,10 @@ public final class BlackSpaceClient {
                 continue;
             }
             Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()});
+            if (event.opacity() < 255) {
+                // (A little towards the camera: over what stands where it is, the phone, not in it.)
+                at = at.add(camera.subtract(at).multiply(1, 0, 1).normalize().scale(0.3));
+            }
             if (at.distanceToSqr(camera) > EVENTS_DISTANCE * EVENTS_DISTANCE) {
                 continue;
             }

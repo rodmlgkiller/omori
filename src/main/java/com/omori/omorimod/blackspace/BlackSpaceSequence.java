@@ -59,14 +59,15 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * MARI), or null. How many tiles round it (left, right, up, down) set it off too (OMORI's Hitbox: RAFT's BASIL in the
      * stump), and what goes along with OMORI looks like, if not like it (him, out of the stump). Whether the
      * screen's tint it makes stays (TWOSIDE's mirrors), and what sounds over and over till it is used (TIME's phone
-     * ringing), or null; whether what goes along with OMORI is left there once it has said its lines (PLAYGROUND's BASIL).
+     * ringing), or null; whether what goes along with OMORI is left there once it has said its lines (PLAYGROUND's BASIL). How
+     * opaque it is drawn (0-255: TIME's light, over its phone).
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
                         @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
                         List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
                         @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey, int[] hitbox,
-                        @Nullable Sprite follower, boolean tintStays, @Nullable Sound loop, boolean leaves) {
+                        @Nullable Sprite follower, boolean tintStays, @Nullable Sound loop, boolean leaves, int opacity) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -210,7 +211,8 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("withKey") ? after(o.getAsJsonObject("withKey")) : null,
                 o.has("hitbox") ? ints(o.getAsJsonArray("hitbox")) : new int[4], o.has("follower") ? sprite(o, "follower") : null,
                 o.has("tintStays") && o.get("tintStays").getAsBoolean(), o.has("loop") ? sound(o, "loop") : null,
-                o.has("leaves") && o.get("leaves").getAsBoolean());
+                o.has("leaves") && o.get("leaves").getAsBoolean(),
+                o.has("opacity") ? o.get("opacity").getAsInt() : 255);
     }
 
     private static After after(JsonObject a) {
