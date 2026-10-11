@@ -775,6 +775,12 @@ public class WhiteSpaceSceneScreen extends Screen {
         return message == null ? null : message.text;
     }
 
+    /** Who says the line being shown, or null. */
+    @Nullable
+    public Component speaker() {
+        return message == null ? null : message.speaker;
+    }
+
     /** The choices, once the line is typed out (else none). */
     public List<Component> choices() {
         return message != null && message.phase == Phase.WAITING ? message.choices : List.of();

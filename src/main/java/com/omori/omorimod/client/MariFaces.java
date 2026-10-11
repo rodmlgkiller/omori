@@ -75,6 +75,37 @@ public final class MariFaces {
         return text.getContents() instanceof TranslatableContents t ? BY_LINE.get(t.getKey()) : null;
     }
 
+    /**
+     * BLACK SPACE's lines' faces, as OMORI shows them (assets/omori/blackspace/faces.json, made by tools/headspace/Bs.java:
+     * lang key -> textures/blackspace/faces/&lt;name&gt;.png, a 3-frame strip too): BASIL's, the friends' blank ones.
+     */
+    private static final Map<String, ResourceLocation> BLACK_SPACE = blackSpaceFaces();
+
+    /** The face this BLACK SPACE line is said with, or null. */
+    @Nullable
+    public static ResourceLocation blackSpace(Component text) {
+        return text.getContents() instanceof TranslatableContents t ? BLACK_SPACE.get(t.getKey()) : null;
+    }
+
+    /** Whether this line is said with a face (hers or one of BLACK SPACE's). */
+    public static boolean any(Component text) {
+        return of(text) != null || blackSpace(text) != null;
+    }
+
+    private static Map<String, ResourceLocation> blackSpaceFaces() {
+        Map<String, ResourceLocation> out = new HashMap<>();
+        try (java.io.InputStream in = MariFaces.class.getResourceAsStream("/assets/omori/blackspace/faces.json")) {
+            if (in != null) {
+                com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
+                        .getAsJsonObject().entrySet().forEach(e -> out.put(e.getKey(),
+                                OmoriSprites.rl("textures/blackspace/faces/" + e.getValue().getAsString() + ".png")));
+            }
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Can't read BLACK SPACE's faces", e);
+        }
+        return out;
+    }
+
     /** The frame shown now (it flickers like her menu portrait). */
     public static int frame() {
         return (int) (Util.getMillis() / 120 % 3);

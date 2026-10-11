@@ -4263,6 +4263,52 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_11");
+        // MEAT ROOM (map 509): black, the meat (its parallax) showing through its holes; the friends' mannequins, each
+        // said to with its name and a blank face (BLANK FACES: nothing said); BASIL's and MARI's faces darker each time.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 11");
+        serverCheck(40, "in MEAT ROOM (map 509), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 509);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{15, 16, 180, 30, 3}, {14, 12, 180, 15, 4}, {15, 6, 0, 20, 4}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(509);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs11_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (x, y, the line said, its speaker.)
+        String[][] mannequins = {{"21", "20", "501", "hero"}, {"7", "20", "502", "kel"}, {"5", "9", "503", "aubrey"},
+                {"14", "5", "504", "basil"}, {"14", "5", "505", "basil"}, {"14", "5", "504", "basil"},
+                {"23", "9", "500", "mari"}, {"23", "9", "506", "mari"}, {"23", "9", "507", "mari"}, {"23", "9", "500", "mari"}};
+        for (String[] m : mannequins) {
+            int mx = Integer.parseInt(m[0]), my = Integer.parseInt(m[1]);
+            serverCheck(1, "the mannequin at " + mx + ", " + my, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(509);
+                player.connection.teleport(at.blockX(mx) + 1, at.y() + 1, at.blockZ(my + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(mx), at.y() + 1, at.blockZ(my));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("..." + m[3].toUpperCase() + ", a blank face (" + m[2] + ")",
+                    sceneLineIs("blackspace.omori.black_space_rev.message_" + m[2])
+                            && com.omori.omorimod.client.MariFaces.blackSpace(scene().line()) != null
+                            && scene().speaker() != null && scene().speaker().getContents() instanceof TranslatableContents t
+                            && t.getKey().equals("blackspace.omori.speaker." + m[3])));
+            if (m[2].equals("501") || m[2].equals("507")) {
+                step(1, () -> screenshot("omoritest_bs11_face_" + m[2] + ".png"));
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

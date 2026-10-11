@@ -207,15 +207,19 @@ public final class OmoriMessageBox {
         graphics.pose().translate(-BOX_W / 2F, -BOX_H / 2F, 0);
         OmoriMenuScreen.box(graphics, 0, 0, BOX_W, BOX_H);
         // "Mari?" speaking: her face in its own box above the message box, at its right (as OMORI shows faces), and
-        // her name.
+        // her name; a BLACK SPACE line said with a face: that one.
         ResourceLocation face = MariFaces.of(text);
+        boolean mari = face != null;
+        if (face == null) {
+            face = MariFaces.blackSpace(text);
+        }
         if (face != null) {
             int faceY = -FACE_BOX - NAME_GAP;
             OmoriMenuScreen.box(graphics, BOX_W - FACE_BOX, faceY, FACE_BOX, FACE_BOX);
             com.mojang.blaze3d.systems.RenderSystem.enableBlend();
             graphics.blit(face, BOX_W - FACE_BOX + FACE_PADDING, faceY + FACE_PADDING, 0, MariFaces.frame() * MariFaces.SIZE,
                     MariFaces.SIZE, MariFaces.SIZE, MariFaces.SIZE, MariFaces.SIZE * 3);
-            if (speaker == null) {
+            if (speaker == null && mari) {
                 speaker = Component.literal("MARI?");
             }
         }
@@ -256,7 +260,7 @@ public final class OmoriMessageBox {
         }
         int handSpace = OmoriMenuScreen.HAND_W + 8;
         int w = CHOICE_PADDING * 2 + handSpace + textW, h = CHOICE_PADDING * 2 + choices.size() * CHOICE_ROW;
-        int x = BOX_W - w - (text != null && MariFaces.of(text) != null ? FACE_BOX + NAME_GAP : 0), y = -h - NAME_GAP;
+        int x = BOX_W - w - (text != null && MariFaces.any(text) ? FACE_BOX + NAME_GAP : 0), y = -h - NAME_GAP;
         OmoriMenuScreen.box(graphics, x, y, w, h);
         for (int i = 0; i < choices.size(); i++) {
             float rowY = y + CHOICE_PADDING + i * CHOICE_ROW;

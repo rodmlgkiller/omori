@@ -47,6 +47,12 @@ public class Bs {
     static final Set<String> SOUNDS = new TreeSet<>();
     /** Their names in the mod -> OMORI's. */
     static final Map<String, String> SE_NAMES = new HashMap<>();
+    /**
+     * The faces lines are said with (OMORI's faceset and faceindex: lang key -> "sheet_index"), each one's picture (106 x
+     * 106 cells, 4 a row; fetched into chars' sibling "faces") given to the mod as a 3-frame strip, as MARI's are.
+     */
+    static final Map<String, String> FACES = new TreeMap<>();
+    static Path facesOut;
 
     public static void main(String[] a) throws Exception {
         Path vf = Path.of(a[0]);
@@ -57,6 +63,8 @@ public class Bs {
         Files.createDirectories(langs);
         Path sheetsOut = res.resolve("assets/omori/textures/blackspace/characters");
         Files.createDirectories(sheetsOut);
+        facesOut = res.resolve("assets/omori/textures/blackspace/faces");
+        Files.createDirectories(facesOut);
         JsonArray all = new JsonArray();
         for (Object[] s : SEQUENCES) {
             int id = (int) s[0];
@@ -142,6 +150,7 @@ public class Bs {
         Path out = res.resolve("assets/omori/blackspace/sequences.json");
         Files.createDirectories(out.getParent());
         Files.writeString(out, new GsonBuilder().create().toJson(all));
+        Files.writeString(out.resolveSibling("faces.json"), new GsonBuilder().create().toJson(FACES));
         mergeLang(res.resolve("assets/omori/lang/en_us.json"));
         sounds(res);
         System.out.println(all.size() + " sequences, " + LANG.size() + " lines");
@@ -578,6 +587,7 @@ public class Bs {
         }
         String key = "blackspace.omori." + file + "." + msg;
         LANG.put(key, clean(raw));
+        face(key, yamlField(file, msg, "faceset"), yamlField(file, msg, "faceindex"));
         JsonArray out = new JsonArray();
         out.add(speaker);
         out.add(key);
@@ -599,10 +609,48 @@ public class Bs {
         s = s.replace("\\n[1]", "OMORI").replace("\\n[8]", "SUNNY").replaceAll("\\\\n\\[\\d+\\]", "OMORI");
         s = s.replaceAll("\\\\[A-Za-z]{1,3}\\[[^\\]]*\\]", "").replaceAll("\\\\[!|.^<>{}]", "");
         s = s.replaceAll("\\\\[a-z]{2,4}(?=[A-Z])", "");
+        // (A friend's name box and nothing said: the BLANK FACES.)
+        s = s.replaceAll("^\\s*\\\\(bas|kel|aub|her|mar|omo|sun)\\s*$", "");
         return s.replaceAll("\\s+", " ").trim();
     }
 
     /** message_N's text in languages/en/<file>.yaml (fetched once). */
+    /** A line's face, if it has one whose sheet there is: into FACES, its picture into the mod. */
+    static void face(String key, String sheet, String index) throws Exception {
+        if (sheet == null || index == null || sheet.isEmpty()) return;
+        String name = sheetName(sheet) + "_" + index.trim();
+        Path out = facesOut.resolve(name + ".png");
+        if (!Files.exists(out)) {
+            Path p = chars.resolveSibling("faces").resolve(sheet + ".png");
+            Files.createDirectories(p.getParent());
+            if (!Files.exists(p)) fetch("img/faces/" + sheet + ".png", p);
+            if (!Files.exists(p)) return;
+            BufferedImage img = ImageIO.read(p.toFile());
+            int i = Integer.parseInt(index.trim()), s = 106;
+            if ((i / 4 + 1) * s > img.getHeight()) return;
+            BufferedImage strip = new BufferedImage(s, s * 3, BufferedImage.TYPE_INT_ARGB);
+            for (int f = 0; f < 3; f++) strip.getGraphics().drawImage(img.getSubimage(i % 4 * s, i / 4 * s, s, s), 0, f * s, null);
+            ImageIO.write(strip, "png", out.toFile());
+        }
+        FACES.put(key, name);
+    }
+
+    /** One of message_N's other fields (faceset, faceindex) in languages/en/&lt;file&gt;.yaml, or null. */
+    static String yamlField(String file, String msg, String field) throws Exception {
+        Path p = langs.resolve(file + ".yaml");
+        if (!Files.exists(p)) return null;
+        List<String> lines = Files.readAllLines(p);
+        for (int i = 0; i < lines.size(); i++) {
+            if (!lines.get(i).trim().equals(msg + ":")) continue;
+            for (int j = i + 1; j < lines.size(); j++) {
+                String l = lines.get(j);
+                if (!l.isEmpty() && !Character.isWhitespace(l.charAt(0))) break;
+                if (l.trim().startsWith(field + ":")) return l.trim().substring(field.length() + 1).trim().replaceAll("^\"|\"$", "");
+            }
+        }
+        return null;
+    }
+
     static String yamlText(String file, String msg) throws Exception {
         Path p = langs.resolve(file + ".yaml");
         if (!Files.exists(p)) fetch("languages/en/" + file + ".yaml", p);
