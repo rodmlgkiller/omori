@@ -1010,6 +1010,12 @@ public class Hs {
         }
         if (decorCount > 0) System.out.println(id + ": " + decorCount + " tufts and flowers");
 
+        if (DECKS.contains(id)) {
+            // (Decks' scaffolding: under their south edge, up to them; the decks' heights as climb makes them.)
+            int[] decks = new int[w * h];
+            climb(layers, tss, w, h, decks, new char[w * h], true);
+            stilts(sprites, decks, w);
+        }
         // The atlas: each stamp once, then the cut-out things.
         int atlasW = 512, x = 0, y = 0, rowH = 0;
         List<BufferedImage> pics = new ArrayList<>();
@@ -1181,11 +1187,7 @@ public class Hs {
             if (side > l && levels[i + 1] == side && levels[i + w] == side && levels[i - w] > l
                     && kinds[i - 1] != 'r' && kinds[i + 1] != 'r' && kinds[i + w] != 'r') levels[i] = side;
         }
-        if (CLIMBED.contains(id)) {
-            climb(layers, tss, w, h, levels, kinds, DECKS.contains(id));
-            // (Decks' scaffolding: under their south edge, up to them.)
-            if (DECKS.contains(id)) stilts(sprites, levels, w);
-        }
+        if (CLIMBED.contains(id)) climb(layers, tss, w, h, levels, kinds, DECKS.contains(id));
         // The tile over stairs (their top, drawn with them): 't'.
         for (int i = w; i < w * h; i++) {
             if (kinds[i] == 'r' && levels[i - w] == levels[i] && kinds[i - w] == '.') kinds[i - w] = 't';
