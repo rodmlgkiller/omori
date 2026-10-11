@@ -637,5 +637,6 @@
   "subtitles.omori.defeat.door_open": "The WHITE DOOR opens",
   "subtitles.omori.defeat.door_close": "The WHITE DOOR closes",
   "subtitles.omori.defeat.self_stab": "OMORI stabs itself",
+  "subtitles.omori.defeat.something": "SOMETHING blocks the way",
   "menu.omori.tab.stab": "STAB"
 }

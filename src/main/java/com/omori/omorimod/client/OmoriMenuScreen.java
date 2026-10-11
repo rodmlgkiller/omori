@@ -77,6 +77,8 @@ public class OmoriMenuScreen extends Screen {
     private static final long PORTRAIT_FRAME_MS = 200;
 
     private static final String KEY = "menu." + OmoriMod.MOD_ID + ".";
+    /** OMORI's menu writes STAB in red. */
+    private static final int STAB_RED = 0xFFFF0000;
 
     private enum Tab {
         TAG(false), EQUIP(true), POCKET(true), SKILLS(true), OPTIONS(true);
@@ -575,11 +577,12 @@ public class OmoriMenuScreen extends Screen {
     private void drawTabs(GuiGraphics graphics) {
         box(graphics, 10, 11, 620, 54);
         for (Tab each : Tab.values()) {
-            String name = each == Tab.TAG && stabAvailable() ? "stab" : each.name().toLowerCase();
-            Component label = text(Component.translatable(KEY + "tab." + name));
+            boolean stab = each == Tab.TAG && stabAvailable();
+            Component label = text(Component.translatable(KEY + "tab." + (stab ? "stab" : each.name().toLowerCase())));
             int center = TAB_CENTER_X[each.ordinal()];
             int textW = width(label);
-            drawText(graphics, label, center - textW / 2F, 31, enabled(each) ? WHITE : GREY);
+            // STAB in red, as in OMORI.
+            drawText(graphics, label, center - textW / 2F, 31, stab ? STAB_RED : enabled(each) ? WHITE : GREY);
             if (each == tab) {
                 hand(graphics, center - textW / 2F - HAND_W - 6, 32, focus == Focus.TABS);
             }

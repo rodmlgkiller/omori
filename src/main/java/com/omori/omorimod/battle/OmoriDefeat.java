@@ -90,7 +90,7 @@ public final class OmoriDefeat {
      */
     public static final int STAB_DRAWN = 30, STAB_GRIP = 90, STAB_HIT = 98, STAB_KNEES = 102, STAB_DOWN = 132, STAB_LYING = 138,
             STAB_DARKENS = 180, STAB_BLACK = 240, STAB_END = 250;
-    public static final int RISE_LIGHT = 36, RISE_UP = 56, RISE_END = 92;
+    public static final int RISE_LIGHT = 36, RISE_UP = 56, RISE_END = 100;
     /** STAB is there for an OMORI this long out of combat. */
     public static final int STAB_CALM_TICKS = 40 * 20;
     /** Whoever was after a taken OMORI forgets it, this far around it. */
@@ -690,6 +690,13 @@ public final class OmoriDefeat {
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && !JuiceUtil.isOmori(player)
                 && event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) && ACTIVE.remove(player.getUUID()) != null) {
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
+        }
+    }
+
+    /** For tests: whatever it is going through, over now (nothing more of it). */
+    public static void endForTests(ServerPlayer player) {
+        if (ACTIVE.remove(player.getUUID()) != null) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
         }
     }

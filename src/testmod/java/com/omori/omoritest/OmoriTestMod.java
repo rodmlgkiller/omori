@@ -3186,12 +3186,29 @@ public final class OmoriTestMod {
             if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
         });
         step(50, () -> { });
-        Vec3[] voidExit = {Vec3.ZERO};
+        Vec3[] voidExit = {Vec3.ZERO, Vec3.ZERO};
+        int[] wayBackId = {-1};
         serverCheck(1, "(the way back)", player -> {
             var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(14));
             if (doors.size() != 1) return false;
             voidExit[0] = doors.get(0).front(0.25);
+            voidExit[1] = doors.get(0).front(2.4);
+            wayBackId[0] = doors.get(0).getId();
             return true;
+        });
+        // Coming near it: SOMETHING in its doorway (for this OMORI only), the camera shaking; shoved away.
+        serverCheck(1, "(near it, facing it)", player -> {
+            Vec3 to = voidExit[0].subtract(voidExit[1]);
+            player.connection.teleport(voidExit[1].x, player.getY(), voidExit[1].z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)), 0);
+            return true;
+        });
+        step(4, () -> {
+            check("...SOMETHING in its doorway", com.omori.omorimod.client.SomethingAtDoor.showing(wayBackId[0]));
+            screenshot("omoritest_void_something.png");
+        });
+        serverCheck(10, "...shoved away from it", player -> {
+            LOGGER.info("[OMORITEST] {} from the way back after the shove", player.position().distanceTo(voidExit[0]));
+            return player.position().distanceTo(voidExit[0]) > 2.9;
         });
         serverCheck(1, "(walking into it)", player -> {
             player.connection.teleport(voidExit[0].x, player.getY(), voidExit[0].z, player.getYRot(), 0);
@@ -3360,6 +3377,51 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("stab_knife");
+        // Calibration: OMORI on its knees after its STAB (its arms still, the knife turned), the knife at angles -180 to 135
+        // every 45, seen from its side: which way the turn goes.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(30, "(it stabs itself)", player -> {
+            com.omori.omorimod.battle.OmoriDefeat.stab(player);
+            return com.omori.omorimod.battle.OmoriDefeat.active(player);
+        });
+        net.minecraft.world.entity.Entity[] knifeCamera = {null};
+        // Gripping it with both hands (its arms higher), from its side and over it.
+        step(95, () -> {
+            knifeCamera[0] = mc.getCameraEntity();
+            com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
+        });
+        step(1, () -> screenshot("omoritest_knife_grip_side.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(topCamera()));
+        step(1, () -> screenshot("omoritest_knife_grip_top.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(knifeCamera[0]));
+        step(12, () -> { });
+        for (int k = 0; k < 8; k++) {
+            float angle = k * 45 - 180;
+            step(1, () -> {
+                com.omori.omorimod.client.DefeatClient.knifeAngleForTests = angle;
+                com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
+            });
+            step(1, () -> screenshot("omoritest_knife_" + (int) angle + ".png"));
+        }
+        // And as it is made to be: from its side and from over it.
+        step(1, () -> {
+            com.omori.omorimod.client.DefeatClient.knifeAngleForTests = null;
+            com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
+        });
+        step(1, () -> screenshot("omoritest_knife_side.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(topCamera()));
+        step(1, () -> screenshot("omoritest_knife_top.png"));
+        step(1, () -> {
+            com.omori.omorimod.client.DefeatClient.knifeAngleForTests = null;
+            com.omori.omorimod.client.CameraFix.cameraOn(knifeCamera[0]);
+        });
+        serverCheck(1, "(over)", player -> {
+            com.omori.omorimod.battle.OmoriDefeat.endForTests(player);
+            return true;
+        });
+
         section("stab_self");
         // STAB in the OMORI menu (out of combat a while), in TAG's place: its only target OMORI itself. It stabs itself
         // (both hands on the knife, GEN_stab, the music cut), falls on its face, the dark; WHITE SPACE without the
@@ -3413,18 +3475,32 @@ public final class OmoriTestMod {
             return player.getHealth() == health && stabFoe[0].getTarget() == null;
         });
         int[] stabShot = {0}, riseShot = {0};
-        int[] stabShots = {20, 60, 93, 100, 118, 160, 215, 245}, riseShots = {4, 24, 46, 64, 78, 90};
-        String[] stabNames = {"draw", "hold", "grip", "stab", "knees", "lying", "darker", "black"};
-        String[] riseNames = {"black", "light", "lying", "push", "knees", "up"};
+        // The moments that matter (the knife in its hands, its face on the floor, the dark; getting up, its legs bent).
+        int[] stabShots = {95, 101, 118, 165, 245}, riseShots = {50, 64, 80, 92};
+        String[] stabNames = {"grip", "stab", "knees", "lying", "black"}, riseNames = {"lying", "push", "oneknee", "up"};
+        // Seen from where: the cinematic itself ("front"), then these cameras, one a tick.
+        java.util.Set<String> stabViews = java.util.Set.of("grip", "stab", "knees", "lying"), riseViews = java.util.Set.of("push", "oneknee", "up");
         boolean[] cutChecked = {false}, riseChecked = {false};
-        String[] sidePending = {null};
-        net.minecraft.world.entity.Entity[] sideWas = {null};
+        java.util.ArrayDeque<String> views = new java.util.ArrayDeque<>();
+        String[] shooting = {null};
+        net.minecraft.world.entity.Entity[] cameraWas = {null};
         for (int i = 0; i < 380; i++) {
             step(1, () -> {
-                if (sidePending[0] != null) {
-                    screenshot(sidePending[0]);
-                    com.omori.omorimod.client.CameraFix.cameraOn(sideWas[0]);
-                    sidePending[0] = null;
+                // Other views, one a tick (each drawn once before its picture), then the cinematic's camera back.
+                if (shooting[0] != null) {
+                    screenshot(shooting[0]);
+                    shooting[0] = null;
+                }
+                if (!views.isEmpty()) {
+                    String view = views.poll();
+                    if (cameraWas[0] == null) cameraWas[0] = mc.getCameraEntity();
+                    com.omori.omorimod.client.CameraFix.cameraOn(view.endsWith("_top.png") ? topCamera() : sideCamera());
+                    shooting[0] = view;
+                    return;
+                }
+                if (cameraWas[0] != null) {
+                    com.omori.omorimod.client.CameraFix.cameraOn(cameraWas[0]);
+                    cameraWas[0] = null;
                 }
                 long[] t = {-1, -1};
                 withServerPlayer(p -> {
@@ -3435,12 +3511,11 @@ public final class OmoriTestMod {
                     t[1] = start >= 0 && start == riseAt[0] ? now - start : -1;
                 });
                 if (t[0] >= 0 && stabShot[0] < stabShots.length && t[0] >= stabShots[stabShot[0]]) {
-                    screenshot("omoritest_stab_" + stabShot[0] + "_" + stabNames[stabShot[0]] + ".png");
-                    if (stabNames[stabShot[0]].equals("stab") || stabNames[stabShot[0]].equals("knees")) {
-                        // And from its side, next tick.
-                        sideWas[0] = mc.getCameraEntity();
-                        sidePending[0] = "omoritest_stab_" + stabShot[0] + "_" + stabNames[stabShot[0]] + "_side.png";
-                        com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
+                    String name = "omoritest_stab_" + stabShot[0] + "_" + stabNames[stabShot[0]];
+                    screenshot(name + ".png");
+                    if (stabViews.contains(stabNames[stabShot[0]])) {
+                        views.add(name + "_side.png");
+                        views.add(name + "_top.png");
                     }
                     stabShot[0]++;
                 }
@@ -3456,7 +3531,11 @@ public final class OmoriTestMod {
                             && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
                 }
                 if (t[1] >= 0 && riseShot[0] < riseShots.length && t[1] >= riseShots[riseShot[0]]) {
-                    screenshot("omoritest_rise_" + riseShot[0] + "_" + riseNames[riseShot[0]] + ".png");
+                    String name = "omoritest_rise_" + riseShot[0] + "_" + riseNames[riseShot[0]];
+                    screenshot(name + ".png");
+                    if (riseViews.contains(riseNames[riseShot[0]])) {
+                        views.add(name + "_side.png");
+                    }
                     riseShot[0]++;
                 }
             });
@@ -3955,6 +4034,17 @@ public final class OmoriTestMod {
                 doors.size() == 1 && doors.get(0).mayGoThrough(other));
         return WhiteSpace.isIn(player.level()) && doors.size() == 1 && doors.get(0).isOpen() && !doors.get(0).mayGoThrough(player)
                 && doors.get(0).mayGoThrough(other);
+    }
+
+    /** A camera over the local player (a little behind it), looking down at it. */
+    private static net.minecraft.world.entity.Marker topCamera() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.Marker top = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        Vec3 back = Vec3.directionFromRotation(0, mc.player.yBodyRot).scale(-0.6);
+        Vec3 at = mc.player.position().add(back).add(0, 2.9, 0);
+        top.moveTo(at.x, at.y, at.z, mc.player.yBodyRot, 75);
+        top.setOldPosAndRot();
+        return top;
     }
 
     /** A camera 2.4 blocks to the local player's right, looking at it. */

@@ -90,6 +90,10 @@ public class WhiteDoorRenderer extends EntityRenderer<WhiteDoorEntity> {
             drawGlow(pose, buffers, t, alpha);
         }
         WhiteSpaceObjectRenderer.drawWhiteDoor(pose, buffers, angle, alpha);
+        if (!door.lying()) {
+            // SOMETHING in the way back, for the OMORI it bars (only it is told).
+            SomethingAtDoor.draw(door.getId(), pose, buffers);
+        }
         pose.popPose();
         if (t >= door.openAt() && t < door.closeAt()) {
             drawCountdown(door, t, pose, buffers);

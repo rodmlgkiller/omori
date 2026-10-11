@@ -67,10 +67,14 @@ public final class OmoriStatusBars {
         event.registerAbove(VanillaGuiLayers.EXPERIENCE_LEVEL, EXP_LEVEL_LAYER, OmoriStatusBars::renderExpLevel);
     }
 
-    /** Hides the vanilla hearts, hunger, experience and armor for omori players (their DEFENSE is armor). */
+    /**
+     * Hides the vanilla hearts, hunger, experience and armor for omori players (their DEFENSE is armor): always, not
+     * only while they look through their own eyes (a cinematic's camera would bring them back).
+     */
     @SubscribeEvent
     public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
-        if (HIDDEN_LAYERS.contains(event.getName()) && omoriPlayer() != null) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (HIDDEN_LAYERS.contains(event.getName()) && player != null && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
             event.setCanceled(true);
         }
     }

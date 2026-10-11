@@ -24,6 +24,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
@@ -56,6 +57,10 @@ public class WhiteDoorEntity extends Entity {
     /** Who can't go through it: the OMORI WHITE SPACE's way back was made for (it leaves WHITE SPACE its own way). */
     @Nullable
     private java.util.UUID barred;
+    /** SOMETHING in its doorway: this near, the OMORI it bars is shoved away this hard; seen again at most this often. */
+    private static final double SOMETHING_RANGE = 3.0, SOMETHING_SHOVE = 1.1;
+    private static final int SOMETHING_EVERY = 50;
+    private long somethingAt = Long.MIN_VALUE / 2, shovedAt = Long.MIN_VALUE / 2;
     /** Who just came out of it (not sent straight back through it). */
     private final java.util.Map<java.util.UUID, Long> cameOut = new java.util.HashMap<>();
 
@@ -170,6 +175,9 @@ public class WhiteDoorEntity extends Entity {
             discard();
             return;
         }
+        if (isOpen() && barred != null) {
+            somethingInTheWay(level, now);
+        }
         if (isOpen()) {
             // Walked into (or, lying, fallen into: deep enough under it not to be missed at full falling speed).
             AABB doorway = lying() ? new AABB(position(), position()).inflate(0.9, 0, 0.9).expandTowards(0, 5.5, 0).move(0, -4.5, 0)
@@ -179,6 +187,31 @@ public class WhiteDoorEntity extends Entity {
                     goThrough(serverPlayer);
                 }
             }
+        }
+    }
+
+    /**
+     * The OMORI it was not made for, coming near it: SOMETHING in its doorway (only that OMORI sees and hears it,
+     * client/SomethingAtDoor), which shoves it away.
+     */
+    private void somethingInTheWay(ServerLevel level, long now) {
+        if (!(level.getServer().getPlayerList().getPlayer(barred) instanceof ServerPlayer omori) || omori.level() != level
+                || omori.isSpectator() || omori.position().distanceTo(front(0.4)) > SOMETHING_RANGE) {
+            return;
+        }
+        Vec3 away = omori.position().subtract(position()).multiply(1, 0, 1);
+        if (away.lengthSqr() < 1e-4) {
+            away = front(1).subtract(position());
+        }
+        if (now - shovedAt >= 8) {
+            shovedAt = now;
+            // (knockback pushes away from the point it is given.)
+            omori.knockback(SOMETHING_SHOVE, -away.x, -away.z);
+            omori.hurtMarked = true;
+        }
+        if (now - somethingAt >= SOMETHING_EVERY) {
+            somethingAt = now;
+            PacketDistributor.sendToPlayer(omori, new com.omori.omorimod.network.SomethingAtDoorPayload(getId()));
         }
     }
 

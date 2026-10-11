@@ -55,8 +55,8 @@ public final class DefeatClient {
     private static final float ARM_WIDTH = 0.78F, HAND_LENGTH = 0.62F;
     /** How far it sinks on its knees (its legs folded back under it). */
     private static final float KNEEL_DROP = 0.62F;
-    /** Lying on its face: how far its middle is off the ground (half its depth). */
-    private static final float LYING_LIFT = 0.13F;
+    /** Lying on its face: how far its middle is off the ground (half its head's depth, its face on the floor). */
+    private static final float LYING_LIFT = 0.25F;
     /** How far it sinks on one knee (in WHITE SPACE). */
     private static final float STAND_DROP = 0.42F;
 
@@ -308,7 +308,7 @@ public final class DefeatClient {
         if (s.stab()) {
             return OmoriDefeat.ease((t - OmoriDefeat.STAB_KNEES) / 10);
         }
-        return s.rise() ? 1 - OmoriDefeat.ease((t - (OmoriDefeat.RISE_UP + 16)) / 16) : 0;
+        return s.rise() ? 1 - OmoriDefeat.ease((t - (OmoriDefeat.RISE_UP + 28)) / 12) : 0;
     }
 
     /** On its face: 0 (on its knees) to 1 (lying flat). */
@@ -325,45 +325,84 @@ public final class DefeatClient {
         return s != null && lying(s, s.time(partialTick)) > 0.05F;
     }
 
+    /** Its right arm's angle in its STAB at {@code t} (stabPose; its breathing aside). */
+    private static float stabArm(float t) {
+        float draw = OmoriDefeat.ease((t - 10) / 20), grip = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
+        float thrust = OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
+        return Mth.lerp(thrust, Mth.lerp(grip, Mth.lerp(draw, 0, -0.55F), -1.35F), -0.95F);
+    }
+
     /**
-     * Its knife turned round in its hands (0 to 1), blade towards itself: both hands on it, from when it grips it to
-     * when it lies there.
+     * How far its knife turns round in its hand (degrees, about its hand, ItemInHandLayerMixin), from when it grips it
+     * with both hands: held as it holds it, its blade goes on from its hand along its arm; turned so it points from its
+     * hands at its stomach (back at it, a little down), whatever its arm's angle then.
      */
-    public static float knifeTurn(LivingEntity entity, float partialTick) {
+    public static float knifeAngle(LivingEntity entity, float partialTick) {
         Sequence s = of(entity);
         if (s == null || !s.stab()) {
             return 0;
         }
-        return OmoriDefeat.ease((s.time(partialTick) - OmoriDefeat.STAB_GRIP) / 5);
+        float t = s.time(partialTick);
+        float turn = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 5);
+        if (turn <= 0) {
+            return 0;
+        }
+        if (knifeAngleForTests != null) {
+            return knifeAngleForTests;
+        }
+        // In the model (y down, z back): the blade wanted (0, 0.2, 0.98); its arm along (0, cos a, sin a); its hand's
+        // other way (where the knife turns to first) (0, sin a, -cos a).
+        float a = stabArm(t);
+        double vy = 0.2, vz = 0.98;
+        double alongArm = vy * Math.cos(a) + vz * Math.sin(a), turned = vy * Math.sin(a) - vz * Math.cos(a);
+        // (The turn goes the other way round than the model's axes say: measured, test stab_knife.)
+        return -turn * (float) Math.toDegrees(Math.atan2(turned, alongArm));
+    }
+
+    /** For tests: the knife's angle while it is turned, whatever knifeAngle would make it. */
+    @Nullable
+    public static Float knifeAngleForTests;
+
+    /** RISE: from both knees to one (its left foot ahead), before it is up: 0 to 1. */
+    static float riseOneKnee(float t) {
+        return OmoriDefeat.ease((t - (OmoriDefeat.RISE_UP + 16)) / 12);
     }
 
     /**
      * OMORI's STAB (OmoriSource's DW_OMORI frames): it draws its knife and holds it low, hesitating, head down; grips it
-     * with both hands at its chest, the blade towards itself; drives it in (hunched over it); sinks to its knees, falls
-     * on its face. RISE: from its face to its knees (hands pushing), then up.
+     * with both hands at its chest, the blade towards itself; drives it in (bent over it); sinks to its knees, falls
+     * on its face (lying straight, its face just off the floor). RISE: from its face onto its knees (hands pushing),
+     * onto one knee (its left foot ahead, a hand on that knee), then up.
      */
     private static void stabPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks) {
-        float k = stabKneel(s, t), l = lying(s, t);
+        float k = stabKneel(s, t), l = lying(s, t), oneKnee = s.rise() ? riseOneKnee(t) : 0;
         float breath = Mth.sin(ageInTicks * 0.3F) * 0.03F;
         float rx, lx, ry, ly, hunch, head;
         if (s.stab()) {
             float draw = OmoriDefeat.ease((t - 10) / 20), grip = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
             float thrust = OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
-            rx = Mth.lerp(thrust, Mth.lerp(grip, Mth.lerp(draw, 0, -0.55F) + breath, -1.35F), -0.95F);
+            rx = stabArm(t) + breath * (1 - grip);
             lx = Mth.lerp(thrust, Mth.lerp(grip, 0, -1.35F), -0.95F);
             ry = Mth.lerp(grip, 0, -0.55F);
             ly = Mth.lerp(grip, 0, 0.55F);
             hunch = Mth.lerp(thrust, draw * 0.06F + breath, 0.45F);
             head = Mth.lerp(thrust, Mth.lerp(grip, draw * 0.45F, 0.5F), 0.7F);
+            // Lying: its arms in under it.
+            rx = Mth.lerp(l, rx, -0.3F);
+            lx = Mth.lerp(l, lx, -0.3F);
         } else {
-            // Hands on the floor, pushing it up, then down at its sides.
-            float push = Math.max(l, k * 0.5F);
-            rx = lx = -1.3F * push;
+            // Its hands on the floor pushing it up; on one knee, its left hand on that knee; then at its sides.
+            float push = Math.max(l, (1 - oneKnee) * k);
+            rx = -1.3F * push;
+            lx = Mth.lerp(oneKnee, -1.3F * push, -0.75F * k);
             ry = -0.1F * push;
-            ly = 0.1F * push;
-            hunch = 0.3F * k * (1 - l);
+            ly = Mth.lerp(oneKnee, 0.1F * push, 0.15F * k);
+            hunch = (0.3F + 0.05F * oneKnee) * k + breath * k;
             head = 0.3F * k;
         }
+        // Lying on its face: straight, its face turned a little up off the floor.
+        hunch *= 1 - l;
+        head = Mth.lerp(l, head, -0.25F);
         model.rightArm.xRot = rx;
         model.leftArm.xRot = lx;
         model.rightArm.yRot = ry;
@@ -374,10 +413,10 @@ public final class DefeatClient {
         model.head.xRot = head;
         model.head.yRot = 0;
         model.head.zRot = 0;
-        // On its knees: legs folded back under it; straightening as it lies down.
+        // On its knees: legs folded back under it (straightening as it lies down); on one knee, its left leg ahead.
         float fold = k * (1 - l);
-        model.rightLeg.xRot = fold * Mth.HALF_PI;
-        model.leftLeg.xRot = fold * Mth.HALF_PI;
+        model.rightLeg.xRot = fold * Mth.lerp(oneKnee, Mth.HALF_PI, 1.15F);
+        model.leftLeg.xRot = fold * Mth.lerp(oneKnee, Mth.HALF_PI, -1.2F);
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
         model.rightLeg.zRot = 0.08F * fold;
@@ -457,7 +496,8 @@ public final class DefeatClient {
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90 * l));
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
-            pose.translate(0, -KNEEL_DROP * k * (1 - l), 0);
+            float oneKnee = s.rise() ? riseOneKnee(t) : 0;
+            pose.translate(0, -Mth.lerp(oneKnee, KNEEL_DROP, STAND_DROP) * k * (1 - l), 0);
         } else {
             event.getPoseStack().translate(0, s.stand() ? -STAND_DROP * standKneel(t) : -KNEEL_DROP * Math.min(1, kneel(t)), 0);
         }

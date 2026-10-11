@@ -134,6 +134,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_DOOR_ENTER = register("defeat.door_enter");
     /** OMORI stabbing itself (OmoriSource GEN_stab). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_SELF_STAB = register("defeat.self_stab");
+    /** SOMETHING in WHITE SPACE's way back, for the OMORI it was not made for (OmoriSource SE_something_ALT). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_SOMETHING = register("defeat.something");
 
     private ModSounds() {
     }
