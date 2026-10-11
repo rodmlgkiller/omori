@@ -22,7 +22,8 @@ import javax.annotation.Nullable;
  * The glitches come out in the Vast Forest where their OMORI enemies were (OMORI's maps' encounters): LOST SPROUT MOLES on
  * the way from the stump and to BASIL's, FOREST BUNNIES in PINWHEEL FOREST (a mole now and then), DUST BUNNIES in and at
  * the OLD SHOE, BUG BUNNIES in PYREFLY FOREST, GHOST BUNNIES in LOST FOREST. Never at the playground ("Mari?"'s), nor
- * close to "Mari?". A few at most round each player (GlitchConfig), out of sight a little way off.
+ * close to "Mari?". A few at most round each player (GlitchConfig), out of sight a little way off; off for now (only spawn
+ * eggs and /summon). Each of the OMORI level it would be met at there (PYREFLY FOREST's moles: the stronger ones).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class GlitchSpawner {
@@ -47,6 +48,12 @@ public final class GlitchSpawner {
             case 161, 162, 163, 349, 350, 351, 352, 353, 354 -> LOST_FOREST;
             default -> NONE;
         };
+    }
+
+    /** The OMORI level of a glitch of a kind met in a map: its kind's, but PYREFLY FOREST's moles PYREFLY FOREST's. */
+    public static int levelAt(GlitchKind kind, int map, RandomSource random) {
+        GlitchKind levels = kind == GlitchKind.SPROUT_MOLE && at(map) == PYREFLY ? GlitchKind.BUG_BUNNY : kind;
+        return levels.fewestLevel + random.nextInt(levels.mostLevel - levels.fewestLevel + 1);
     }
 
     @SubscribeEvent
@@ -77,7 +84,9 @@ public final class GlitchSpawner {
             if (kinds.length == 0 || !level.getEntitiesOfClass(MariEntity.class, new AABB(x - 24, player.getY() - 16, z - 24, x + 24, player.getY() + 16, z + 24)).isEmpty()) {
                 continue;
             }
-            GlitchMob glitch = spawn(level, kinds[random.nextInt(kinds.length)], x, player.getBlockY(), z, random);
+            int map = Headspace.mapAt(x, player.getY(), z);
+            GlitchKind kind = kinds[random.nextInt(kinds.length)];
+            GlitchMob glitch = spawn(level, kind, x, player.getBlockY(), z, levelAt(kind, map, random), random);
             if (glitch != null) {
                 return glitch;
             }
@@ -87,7 +96,7 @@ public final class GlitchSpawner {
 
     /** A glitch of a kind standing on the ground about (x, z), from a few blocks over y down; null if there is none. */
     @Nullable
-    public static GlitchMob spawn(ServerLevel level, GlitchKind kind, double x, int y, double z, RandomSource random) {
+    public static GlitchMob spawn(ServerLevel level, GlitchKind kind, double x, int y, double z, int omoriLevel, RandomSource random) {
         GlitchMob glitch = GlitchEntities.type(kind).create(level);
         if (glitch == null) {
             return null;
@@ -101,6 +110,9 @@ public final class GlitchSpawner {
                     && !level.containsAnyLiquid(glitch.getBoundingBox())) {
                 if (kind == GlitchKind.GHOST_BUNNY) {
                     glitch.moveTo(x, at + 1, z, glitch.getYRot(), 0);
+                }
+                if (omoriLevel > 0) {
+                    glitch.setOmoriLevel(omoriLevel);
                 }
                 glitch.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
                 level.addFreshEntity(glitch);

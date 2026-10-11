@@ -830,5 +830,6 @@
   "item.omori.glitch_forest_bunny_spawn_egg": "Huevo de ¿CONEJO DEL BOSQUE?",
   "item.omori.glitch_dust_bunny_spawn_egg": "Huevo de ¿SLIME DE POLVO?",
   "item.omori.glitch_bug_bunny_spawn_egg": "Huevo de ¿CONEJITO ARAÑA?",
-  "item.omori.glitch_ghost_bunny_spawn_egg": "Huevo de ¿VEX FANTASMA?"
+  "item.omori.glitch_ghost_bunny_spawn_egg": "Huevo de ¿VEX FANTASMA?",
+  "message.omori.clams.earned_exp": "¡Conseguiste %s CLAMS y %s de EXP!"
 }

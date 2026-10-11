@@ -59,9 +59,17 @@ public final class ClamsUtil {
             return;
         }
         Charm charm = CharmUtil.worn(player);
-        int earned = worth(foe) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
+        // A Vast Forest glitch: also the CLAMS and EXP its OMORI enemy gave (glitch/GlitchKind).
+        com.omori.omorimod.glitch.GlitchMob glitch = foe instanceof com.omori.omorimod.glitch.GlitchMob g ? g : null;
+        int earned = (worth(foe) + (glitch != null ? glitch.clamsGiven() : 0)) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
         add(player, earned);
-        OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned", earned));
+        int exp = glitch == null ? 0 : (int) Math.round(glitch.expGiven() * (charm == null ? 1 : charm.expMultiplier()));
+        if (exp > 0) {
+            com.omori.omorimod.exp.OmoriExp.addAndSync(player, exp);
+            OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned_exp", earned, exp));
+        } else {
+            OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned", earned));
+        }
     }
 
     @SubscribeEvent

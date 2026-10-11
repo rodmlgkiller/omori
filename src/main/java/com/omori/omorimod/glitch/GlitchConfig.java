@@ -12,8 +12,9 @@ public final class GlitchConfig {
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-        SPAWN = builder.comment("Whether glitches come out in the Vast Forest by themselves (each where its OMORI enemy was).")
-                .define("glitch.spawn", true);
+        SPAWN = builder.comment("Whether glitches come out in the Vast Forest by themselves (each where its OMORI enemy was).",
+                        "Off for now: only spawn eggs and /summon bring them.")
+                .define("glitch.spawnNaturally", false);
         MOST_AROUND = builder.comment("At most this many glitches around a player (40 blocks) before no more come.")
                 .defineInRange("glitch.mostAround", 4, 0, 32);
         EVERY_SECONDS = builder.comment("About how often (seconds) one more comes near each player, while there are fewer.")

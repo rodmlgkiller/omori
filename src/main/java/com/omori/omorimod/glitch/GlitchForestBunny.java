@@ -22,7 +22,7 @@ public class GlitchForestBunny extends GlitchMob {
 
     public static AttributeSupplier.Builder attributes() {
         return createMonsterAttributes().add(Attributes.MAX_HEALTH, 14).add(Attributes.MOVEMENT_SPEED, 0.3)
-                .add(Attributes.ATTACK_DAMAGE, 4).add(Attributes.ARMOR, 2).add(Attributes.FOLLOW_RANGE, 24);
+                .add(Attributes.ATTACK_DAMAGE, 4).add(Attributes.FOLLOW_RANGE, 24);
     }
 
     @Override

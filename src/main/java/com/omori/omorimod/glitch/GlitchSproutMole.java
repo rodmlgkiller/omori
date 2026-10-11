@@ -98,7 +98,9 @@ public class GlitchSproutMole extends GlitchMob {
                 continue;
             }
             float near = (float) (1 - distance / reach);
-            hit.hurt(damageSources().explosion(this, this), 2 + 10 * near);
+            // Right at it, an OMORI takes its level's share; less further off (anyone else: as from a small creeper).
+            float damage = com.omori.omorimod.juice.JuiceUtil.isOmori(hit) ? damageTo(hit) * (0.15F + 0.85F * near) : 2 + 10 * near;
+            hit.hurt(damageSources().explosion(this, this), damage);
             hit.knockback(1.4 * near, getX() - hit.getX(), getZ() - hit.getZ());
         }
         level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.6, getZ(), 3, 0.6, 0.4, 0.6, 0);

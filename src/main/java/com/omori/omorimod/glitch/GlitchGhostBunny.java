@@ -233,7 +233,7 @@ public class GlitchGhostBunny extends GlitchMob {
         public void tick() {
             BlockPos origin = home != null ? home : blockPosition();
             for (int i = 0; i < 3; i++) {
-                BlockPos at = origin.offset(random.nextInt(15) - 7, random.nextInt(5) - 1, random.nextInt(15) - 7);
+                BlockPos at = origin.offset(random.nextInt(15) - 7, random.nextInt(4), random.nextInt(15) - 7);
                 if (level().isEmptyBlock(at)) {
                     getMoveControl().setWantedPosition(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 0.25);
                     if (getTarget() == null) {

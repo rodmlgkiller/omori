@@ -834,5 +834,6 @@
   "item.omori.glitch_forest_bunny_spawn_egg": "FOREST RABBIT? Spawn Egg",
   "item.omori.glitch_dust_bunny_spawn_egg": "DUST SLIME? Spawn Egg",
   "item.omori.glitch_bug_bunny_spawn_egg": "SPIDER BUNNY? Spawn Egg",
-  "item.omori.glitch_ghost_bunny_spawn_egg": "GHOST VEX? Spawn Egg"
+  "item.omori.glitch_ghost_bunny_spawn_egg": "GHOST VEX? Spawn Egg",
+  "message.omori.clams.earned_exp": "Got %s CLAMS and %s EXP!"
 }

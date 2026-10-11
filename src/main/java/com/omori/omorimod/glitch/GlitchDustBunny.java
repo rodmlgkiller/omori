@@ -75,13 +75,44 @@ public class GlitchDustBunny extends GlitchMob {
         entityData.set(SIZE, size);
         reapplyPosition();
         refreshDimensions();
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(4 + 2 * size * size);
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.22 + 0.03 * size);
-        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(size + 1);
+        applyLevel();
         if (heal) {
             setHealth(getMaxHealth());
         }
         xpReward = 2 * size + 3;
+    }
+
+    // Smaller, weaker: the big one takes its kind's hits and hits its kind's share; a middling one half the hits, a small one
+    // one hit. Each size of a whole family (a big one, its 2-4 middling, their 2-4 small each) gives about a third of its
+    // enemy's EXP and CLAMS: a big one a third, a middling one a ninth, a small one a twenty-seventh.
+
+    @Override
+    protected float hits() {
+        return switch (size()) {
+            case 1 -> 1;
+            case 2 -> kind().hits / 2F;
+            default -> kind().hits;
+        };
+    }
+
+    @Override
+    protected float share() {
+        return switch (size()) {
+            case 1 -> kind().share * 0.35F;
+            case 2 -> kind().share * 0.65F;
+            default -> kind().share;
+        };
+    }
+
+    @Override
+    protected float minecraftDamage() {
+        return size() + 1;
+    }
+
+    @Override
+    protected float rewardShare() {
+        return (float) Math.pow(3, -(BIGGEST + 1 - size()));
     }
 
     @Override
@@ -155,6 +186,7 @@ public class GlitchDustBunny extends GlitchMob {
                 }
                 piece.setSize(size - 1, true);
                 piece.setSeed(seed() * 31 + i + 1);
+                piece.setOmoriLevel(omoriLevel());
                 piece.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.EmotionUtil.get(this));
                 if (isPersistenceRequired()) {
                     piece.setPersistenceRequired();

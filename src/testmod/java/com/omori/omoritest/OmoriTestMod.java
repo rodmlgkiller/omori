@@ -5804,16 +5804,14 @@ public final class OmoriTestMod {
             var level = player.serverLevel();
             spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, 5, 1000.5, -60, 1008.5, 0, true).addTag("bunny");
             spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY, 9, 1003.5, -60, 1008.5, 0, true).addTag("spider");
-            var mari = com.omori.omorimod.hangman.ModEntities.MARI.get().create(level);
-            mari.moveTo(1001.5, -60, 1010.5, 0, 0);
-            mari.addTag("glitchmari");
-            level.addFreshEntity(mari);
+            // ("Mari?" as /mari summon brings her: the only one, next to the player, following it.)
+            com.omori.omorimod.headspace.MariStory.summonFor(player);
             return true;
         });
         serverCheck(60, "glitches go after neither \"Mari?\" nor each other", player -> {
             var glitches = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(30));
             var mari = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(30));
-            LOGGER.info("[OMORITEST] glitch targets: {}", glitches.stream().map(g -> g.getType().getDescriptionId() + "->" + g.getTarget()).toList());
+            LOGGER.info("[OMORITEST] glitch targets: {}; maris {} at {}", glitches.stream().map(g -> g.getType().getDescriptionId() + "->" + g.getTarget()).toList(), mari.size(), mari.stream().map(m -> m.position()).toList());
             return glitches.size() == 2 && mari.size() == 1 && glitches.stream().allMatch(g -> g.getTarget() == null && !g.canAttack(mari.get(0))
                     && glitches.stream().noneMatch(o -> o != g && g.canAttack(o)));
         });
@@ -5831,9 +5829,8 @@ public final class OmoriTestMod {
             return glitches.stream().anyMatch(g -> g.getTarget() == player);
         });
         commands(1, "gamemode creative", "effect clear @s");
-        serverCheck(1, "(\"Mari?\" gone)", player -> {
-            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(30)).forEach(
-                    com.omori.omorimod.headspace.MariEntity::forget);
+        serverCheck(1, "(\"Mari?\" gone, for good: she won't follow into the Vast Forest)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
             discardGlitches(player);
             return true;
         });
@@ -5890,10 +5887,110 @@ public final class OmoriTestMod {
         serverCheck(60, "the ghost floats (no falling)", player -> {
             var ghosts = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchGhostBunny.class, player.getBoundingBox().inflate(30));
             LOGGER.info("[OMORITEST] ghost at {}", ghosts.stream().map(g -> g.position()).toList());
-            return ghosts.size() == 1 && ghosts.get(0).isNoGravity() && ghosts.get(0).getY() > -60.5;
+            // (Through floors as a vex, a little: never falling through.)
+            return ghosts.size() == 1 && ghosts.get(0).isNoGravity() && ghosts.get(0).getY() > -61.5;
         });
         serverCheck(1, "(gone)", player -> {
             discardGlitches(player);
+            return true;
+        });
+        // Each an enemy for an OMORI of its level (OMORI's stats table): as much HEART as that OMORI's hits take, hits that
+        // take its share of that OMORI's HEART after its DEFENSE.
+        serverCheck(1, "each kind's stats at its levels (logged), from OMORI's table", player -> {
+            boolean ok = true;
+            for (com.omori.omorimod.glitch.GlitchKind kind : kinds) {
+                for (int level : new int[]{kind.fewestLevel, kind.mostLevel}) {
+                    var glitch = com.omori.omorimod.glitch.GlitchEntities.type(kind).create(player.serverLevel());
+                    if (glitch instanceof com.omori.omorimod.glitch.GlitchDustBunny dust) {
+                        dust.setSize(3, true);
+                    }
+                    glitch.setOmoriLevel(level);
+                    var stats = com.omori.omorimod.stats.OmoriStats.forLevel(level);
+                    float hit = com.omori.omorimod.glitch.GlitchMob.omoriHit(stats);
+                    LOGGER.info("[OMORITEST] {} level {}: HEART {} ({} hits of OMORI's {}), its hit on an OMORI {}, taken {} (OMORI: HEART {}, DEFENSE {})",
+                            kind, level, glitch.getMaxHealth(), kind.hits, hit, glitch.omoriDamage(),
+                            com.omori.omorimod.stats.OmoriArmor.takenAfter((float) stats.defense(), glitch.omoriDamage()), stats.heart(), stats.defense());
+                    ok &= glitch.getMaxHealth() == Math.max(1, Math.round(kind.hits * hit));
+                }
+            }
+            return ok;
+        });
+        // A real hit, OMORI at level 5 and a FOREST RABBIT? of level 5 (both NEUTRAL): about 8% of OMORI's HEART (+-20%).
+        float[] hurtBy = {0, 0};
+        commands(2, "class @s omori");
+        serverCheck(1, "(OMORI level 5, NEUTRAL, full HEART; a bunny of level 5)", player -> {
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 5);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.removeAllEffects();
+            player.setHealth(player.getMaxHealth());
+            hurtBy[0] = player.getHealth();
+            var bunny = spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, 5, player.getX() + 1.5, player.getY(), player.getZ(), 90, true);
+            bunny.setOmoriLevel(5);
+            bunny.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            return player.getMaxHealth() == com.omori.omorimod.stats.OmoriStats.forLevel(5).heart();
+        });
+        for (int t = 0; t < 100; t++) {
+            step(1, () -> withServerPlayer(player -> {
+                if (hurtBy[1] == 0 && player.getHealth() < hurtBy[0]) {
+                    hurtBy[1] = hurtBy[0] - player.getHealth();
+                }
+            }));
+        }
+        serverCheck(1, "a level 5 bunny's hit takes about 8% of a level 5 OMORI's HEART", player -> {
+            float share = hurtBy[1] / player.getMaxHealth();
+            LOGGER.info("[OMORITEST] the bunny's first hit: {} of {} HEART ({}%)", hurtBy[1], player.getMaxHealth(), share * 100);
+            return share > 0.08F * 0.75F && share < 0.08F * 1.25F;
+        });
+        // Beaten by OMORI: CLAMS (half its HEART, as any foe) and its enemy's EXP and CLAMS (a NEUTRAL FOREST BUNNY: 16, 4).
+        int[] had = {0, 0};
+        serverCheck(1, "beaten by OMORI, a NEUTRAL bunny gives FOREST BUNNY's 16 EXP and 4 CLAMS more", player -> {
+            discardGlitches(player);
+            var bunny = spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, 5, player.getX() + 2, player.getY(), player.getZ(), 90, false);
+            bunny.setOmoriLevel(5);
+            bunny.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player), clamsHad = com.omori.omorimod.clams.ClamsUtil.get(player);
+            bunny.hurt(player.damageSources().playerAttack(player), 1000);
+            int gotExp = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp, gotClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clamsHad;
+            LOGGER.info("[OMORITEST] bunny beaten: {} EXP, {} CLAMS (its HEART {})", gotExp, gotClams, bunny.getMaxHealth());
+            return gotExp == 16 && gotClams == Math.round(bunny.getMaxHealth() / 2) + 4;
+        });
+        // A big DUST SLIME? (NEUTRAL): a third of DUST BUNNY's (12 EXP, 5/3 CLAMS); a middling one a ninth (4 EXP).
+        serverCheck(1, "a big dust slime gives a third of DUST BUNNY's EXP, a middling one a ninth", player -> {
+            discardGlitches(player);
+            int[] gotExp = new int[2];
+            int bigClams = 0;
+            for (int size = 3; size >= 2; size--) {
+                var dust = (com.omori.omorimod.glitch.GlitchDustBunny) spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.DUST_BUNNY, 3,
+                        player.getX() + 2, player.getY(), player.getZ(), 90, false);
+                dust.setSize(size, true);
+                dust.setOmoriLevel(6);
+                dust.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+                int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player), clamsHad = com.omori.omorimod.clams.ClamsUtil.get(player);
+                dust.hurt(player.damageSources().playerAttack(player), 1000);
+                gotExp[3 - size] = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp;
+                if (size == 3) {
+                    bigClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clamsHad - Math.round(dust.getMaxHealth() / 2);
+                }
+                discardGlitches(player);
+            }
+            LOGGER.info("[OMORITEST] dust slimes beaten: big {} EXP (+{} CLAMS), middling {} EXP", gotExp[0], bigClams, gotExp[1]);
+            return gotExp[0] == 12 && gotExp[1] == 4 && (bigClams == 1 || bigClams == 2);
+        });
+        serverCheck(1, "PYREFLY FOREST's moles are of its level, and give its stronger moles' EXP", player -> {
+            var random = player.getRandom();
+            boolean levels = true;
+            for (int i = 0; i < 20; i++) {
+                int level = com.omori.omorimod.glitch.GlitchSpawner.levelAt(com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE, 156, random);
+                levels &= level >= 11 && level <= 16;
+            }
+            return levels && com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE.gives(com.omori.omorimod.emotion.Emotion.NEUTRAL, 12)[0] == 210
+                    && com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE.gives(com.omori.omorimod.emotion.Emotion.ANGRY, 2)[0] == 27;
+        });
+        commands(1, "class @s none");
+        serverCheck(1, "(OMORI no more)", player -> {
+            discardGlitches(player);
+            player.setHealth(player.getMaxHealth());
             return true;
         });
         // Where they come: in PINWHEEL FOREST (map 99) bunnies and moles; never at the playground.
@@ -5901,6 +5998,9 @@ public final class OmoriTestMod {
                 "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         commands(40, forestTpWalkable(99));
+        // For now none come by themselves.
+        serverCheck(300, "none come by themselves (for now)", player ->
+                player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(64)).isEmpty());
         serverCheck(1, "nothing comes at the playground; at PINWHEEL FOREST, its bunnies and moles",
                 player -> com.omori.omorimod.glitch.GlitchSpawner.at(92).length == 0
                         && java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(99)).containsAll(
@@ -5913,7 +6013,8 @@ public final class OmoriTestMod {
                     made.add(glitch);
                 }
             }
-            LOGGER.info("[OMORITEST] came: {}", made.stream().map(g -> g.kind() + " map " + Headspace.mapAt(g.getX(), g.getY(), g.getZ()) + " at " + g.blockPosition()).toList());
+            LOGGER.info("[OMORITEST] came: {} (\"Mari?\" here: {})", made.stream().map(g -> g.kind() + " map " + Headspace.mapAt(g.getX(), g.getY(), g.getZ()) + " at " + g.blockPosition()).toList(),
+                    player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(64)).size());
             return made.size() >= 6 && made.stream().allMatch(g -> java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(
                     Headspace.mapAt(g.getX(), g.getY(), g.getZ()))).contains(g.kind()));
         });
@@ -5924,7 +6025,7 @@ public final class OmoriTestMod {
                     com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY};
             for (int i = 0; i < 3; i++) {
                 Vec3 at = player.position().add(ahead.scale(5 + i)).add(ahead.z * (i - 1) * 2.5, 0, -ahead.x * (i - 1) * 2.5);
-                var glitch = com.omori.omorimod.glitch.GlitchSpawner.spawn(player.serverLevel(), shown[i], at.x, player.getBlockY(), at.z, player.getRandom());
+                var glitch = com.omori.omorimod.glitch.GlitchSpawner.spawn(player.serverLevel(), shown[i], at.x, player.getBlockY(), at.z, 0, player.getRandom());
                 if (glitch != null) {
                     glitch.setNoAi(true);
                     glitch.setYRot(player.getYRot() + 180);

@@ -2,6 +2,13 @@ package com.omori.omorimod.glitch;
 
 import com.omori.omorimod.ModAttachments;
 import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.exp.OmoriLevels;
+import com.omori.omorimod.item.ShinyKnifeItem;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.stats.OmoriArmor;
+import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.util.Mth;
 import com.omori.omorimod.headspace.MariEntity;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -116,7 +123,102 @@ public abstract class GlitchMob extends Monster {
             setSeed(level.getRandom().nextInt());
         }
         setData(ModAttachments.EMOTION, EMOTIONS[level.getRandom().nextInt(EMOTIONS.length)]);
+        if (omoriLevel == 0) {
+            setOmoriLevel(kind().fewestLevel + level.getRandom().nextInt(kind().mostLevel - kind().fewestLevel + 1));
+        }
         return super.finalizeSpawn(level, difficulty, reason, data);
+    }
+
+    // ---------------------------------------------------------------- an enemy for an OMORI of its level
+
+    /** The OMORI level it is an enemy for (0: not given yet). */
+    private int omoriLevel;
+    /** One of its hits on an OMORI. */
+    private float omoriDamage;
+
+    /** One of its hits on an OMORI (before OMORI's DEFENSE). */
+    public float omoriDamage() {
+        return omoriDamage;
+    }
+
+    public int omoriLevel() {
+        return omoriLevel;
+    }
+
+    /** Of that OMORI level: its HEART and hits from that level's stats (OmoriStatsConfig's table, as it is now). */
+    public void setOmoriLevel(int level) {
+        omoriLevel = Mth.clamp(level, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL);
+        applyLevel();
+    }
+
+    /** OMORI's hit at a level's stats: its fist and SHINY KNIFE, and ATTACK / 10 (OmoriStatsApplier). */
+    public static float omoriHit(OmoriStats stats) {
+        return (float) (1 + ShinyKnifeItem.ATTACK_DAMAGE_BONUS + stats.attack() / 10);
+    }
+
+    /**
+     * Its stats for its level: as much HEART as that OMORI's hits ({@link GlitchKind#hits}) take away, and hits that
+     * take that OMORI's {@link GlitchKind#share} of HEART after its DEFENSE. (Again on each load: the table may have
+     * changed.) Hurt, it stays as hurt.
+     */
+    protected void applyLevel() {
+        if (omoriLevel == 0) {
+            return;
+        }
+        OmoriStats stats = OmoriStats.forLevel(omoriLevel);
+        float was = getMaxHealth(), hurt = was > 0 ? Mth.clamp(getHealth() / was, 0, 1) : 1;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(1, Math.round(hits() * omoriHit(stats))));
+        setHealth(getMaxHealth() * hurt);
+        omoriDamage = OmoriArmor.hitFor((float) stats.defense(), share() * stats.heart());
+    }
+
+    protected float hits() {
+        return kind().hits;
+    }
+
+    protected float share() {
+        return kind().share;
+    }
+
+    protected float minecraftDamage() {
+        return kind().minecraftDamage;
+    }
+
+    /** What one of its hits does to someone: to an OMORI, as its level says; to anyone else, as its Minecraft mob's. */
+    public float damageTo(Entity target) {
+        return target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0 ? omoriDamage : minecraftDamage();
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        net.minecraft.world.entity.ai.attributes.AttributeInstance attack = getAttribute(Attributes.ATTACK_DAMAGE);
+        double was = attack.getBaseValue();
+        attack.setBaseValue(damageTo(target));
+        try {
+            return super.doHurtTarget(target);
+        } finally {
+            attack.setBaseValue(was);
+        }
+    }
+
+    /** The share of its OMORI enemy's EXP and CLAMS it gives (a dust slime's pieces, less). */
+    protected float rewardShare() {
+        return 1;
+    }
+
+    /** OMORI EXP it gives, beaten (as its enemy gave them with its emotion; a share of it: rounded up or down by chance). */
+    public int expGiven() {
+        return byChance(kind().gives(EmotionUtil.get(this), omoriLevel)[0] * rewardShare());
+    }
+
+    /** CLAMS it gives, beaten, besides what any foe gives (ClamsUtil). */
+    public int clamsGiven() {
+        return byChance(kind().gives(EmotionUtil.get(this), omoriLevel)[1] * rewardShare());
+    }
+
+    private int byChance(float amount) {
+        int whole = (int) amount;
+        return whole + (random.nextFloat() < amount - whole ? 1 : 0);
     }
 
     @Override
@@ -128,6 +230,10 @@ public abstract class GlitchMob extends Monster {
         }
         if (seed() == 0) {
             setSeed(random.nextInt());
+        }
+        if (omoriLevel == 0) {
+            // (Summoned as it was saved, with no level: one of its kind's.)
+            setOmoriLevel(kind().fewestLevel + random.nextInt(kind().mostLevel - kind().fewestLevel + 1));
         }
         if (isAlive() && --skipIn <= 0) {
             LivingEntity target = getTarget();
@@ -232,6 +338,7 @@ public abstract class GlitchMob extends Monster {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Seed", seed());
+        tag.putInt("OmoriLevel", omoriLevel);
     }
 
     @Override
@@ -239,6 +346,9 @@ public abstract class GlitchMob extends Monster {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Seed")) {
             setSeed(tag.getInt("Seed"));
+        }
+        if (tag.getInt("OmoriLevel") > 0) {
+            setOmoriLevel(tag.getInt("OmoriLevel"));
         }
     }
 }

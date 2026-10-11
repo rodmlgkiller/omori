@@ -33,15 +33,42 @@ public final class OmoriArmor {
     public static float damageAfterAbsorb(LivingEntity entity, float damage, DamageSource source) {
         float armor = (float) uncapped(entity.getAttribute(Attributes.ARMOR));
         float toughness = (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-        float maxPoints = (float) (OmoriStatsConfig.maxArmorReduction() / REDUCTION_PER_POINT);
-        float points = Mth.clamp(armor - damage / (2 + toughness / 4), armor * 0.2F, maxPoints);
-        float reduction = points * REDUCTION_PER_POINT;
+        float reduction = reduction(armor, toughness, damage);
         ItemStack weapon = source.getWeaponItem();
         if (weapon != null && entity.level() instanceof ServerLevel level) {
             // Breach and the like lower armor effectiveness, as in vanilla.
             reduction = Mth.clamp(EnchantmentHelper.modifyArmorEffectiveness(level, weapon, entity, source, reduction), 0, 1);
         }
         return DamageSanity.check(damage * (1 - reduction), damage, "omori armor", entity, source);
+    }
+
+    /** The share of a hit of {@code damage} that omori's armor takes away (no enchantments). */
+    private static float reduction(float armor, float toughness, float damage) {
+        float maxPoints = (float) (OmoriStatsConfig.maxArmorReduction() / REDUCTION_PER_POINT);
+        float points = Mth.clamp(armor - damage / (2 + toughness / 4), armor * 0.2F, maxPoints);
+        return points * REDUCTION_PER_POINT;
+    }
+
+    /**
+     * How hard a hit must be for an omori with {@code armor} (no toughness) to take {@code taken} of it, after its armor
+     * (what it takes only grows with the hit, so: halving).
+     */
+    public static float hitFor(float armor, float taken) {
+        float lo = 0, hi = Math.max(1, taken) * 40;
+        for (int i = 0; i < 40; i++) {
+            float mid = (lo + hi) / 2;
+            if (mid * (1 - reduction(armor, 0, mid)) < taken) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        return (lo + hi) / 2;
+    }
+
+    /** What an omori with {@code armor} (no toughness) takes of a hit of {@code damage}, after its armor. */
+    public static float takenAfter(float armor, float damage) {
+        return damage * (1 - reduction(armor, 0, damage));
     }
 
     /** Omori's armor value: AttributeInstance#getValue without the attribute's 0..30 clamp. */
