@@ -190,9 +190,13 @@ public class Hs {
      * BLACK SPACE's big drawings that stand up instead of lying on the ground: map, the rectangle round them (pixels: x0,
      * y0, x1, y1) and their style (1: upright, facing south as drawn; 0: turning to the camera like the trees).
      */
+    /** The widest picture standing up in one piece (the things' atlas is 512 wide). */
+    static final int SLICE = 480;
     static final int[][] STAND = {
             // SUSPENSE: the window, its curtains and the moon in it.
             {448, 288, 192, 512, 384, 1},
+            // INCUBATION CHAMBER: its wall of flesh behind the tanks, up to their tops.
+            {506, 0, 0, 2560, 352, 1},
     };
 
     /**
@@ -764,15 +768,22 @@ public class Hs {
                 bx0 = Math.min(bx0, px); by0 = Math.min(by0, py); bx1 = Math.max(bx1, px); by1 = Math.max(by1, py);
             }
             if (bx1 < 0) continue;
-            BufferedImage pic = img(bx1 - bx0 + 1, by1 - by0 + 1);
-            for (int py = by0; py <= by1; py++) for (int px = bx0; px <= bx1; px++) {
-                int c = flat.getRGB(px, py);
-                if ((c >>> 24) == 0) continue;
-                pic.setRGB(px - bx0, py - by0, c);
-                flat.setRGB(px, py, 0);
+            // (In slices side by side as wide as the things' atlas takes: INCUBATION CHAMBER's wall.)
+            for (int sx = bx0; sx <= bx1; sx += SLICE) {
+                int ex = Math.min(bx1, sx + SLICE - 1);
+                BufferedImage pic = img(ex - sx + 1, by1 - by0 + 1);
+                boolean any = false;
+                for (int py = by0; py <= by1; py++) for (int px = sx; px <= ex; px++) {
+                    int c = flat.getRGB(px, py);
+                    if ((c >>> 24) == 0) continue;
+                    pic.setRGB(px - sx, py - by0, c);
+                    flat.setRGB(px, py, 0);
+                    any = true;
+                }
+                if (!any) continue;
+                STYLE.put(pic, r[5]);
+                sprites.add(new Sprite(pic, sx, by0, by1, by1 + 1));
             }
-            STYLE.put(pic, r[5]);
-            sprites.add(new Sprite(pic, bx0, by0, by1, by1 + 1));
         }
         if (BLACK_SPACE.contains(id)) {
             // What is laid over and over (a lot's ground, the streets and their lines): what those tiles draw is floor.

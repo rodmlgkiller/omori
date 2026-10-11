@@ -4595,6 +4595,53 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_17");
+        // INCUBATION CHAMBER (map 506): its wall of flesh standing behind the tanks, the red hands all round; the tanks
+        // ("KEL is here.", "MARI is here."), KEL's mannequin (his name, a blank face).
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 17");
+        serverCheck(40, "in INCUBATION CHAMBER (map 506), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 506);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{36, 22, 180, -10, 3}, {10, 21, 180, 0, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs17_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Used from two tiles south.)
+        String[][] used506 = {{"5", "15", "blackspace.omori.black_space_flavor_text.message_255"},
+                {"36", "15", "blackspace.omori.black_space_flavor_text.message_251"}, {"9", "14", "blackspace.omori.black_space_rev.message_502"}};
+        for (String[] u : used506) {
+            int ux = Integer.parseInt(u[0]), uy = Integer.parseInt(u[1]);
+            serverCheck(1, "used " + ux + ", " + uy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+                player.connection.teleport(at.blockX(ux) + 1, at.y() + 1, at.blockZ(uy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(ux), at.y() + 1, at.blockZ(uy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + u[2], sceneLineIs(u[2])));
+            if (u[2].endsWith("_502")) {
+                step(1, () -> screenshot("omoritest_bs17_kel.png"));
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+            player.connection.teleport(at.blockX(9) + 1, at.y() + 1, at.blockZ(22) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(16));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
