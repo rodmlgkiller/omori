@@ -131,6 +131,8 @@ public class WhiteSpaceSceneScreen extends Screen {
     private enum Phase {OPENING, TYPING, WAITING, CLOSING}
 
     private final class Message {
+        @Nullable
+        Component speaker;
         final Component text;
         final List<Component> choices;
         final int cancel;
@@ -200,6 +202,9 @@ public class WhiteSpaceSceneScreen extends Screen {
             case KEYHOLE -> keyhole();
             case LOCKED -> locked();
             case MIRROR -> mirror();
+            case DIALOGUE -> {
+                // (Its lines: see the other constructor.)
+            }
             case MARI_TALK -> mari(MariPlace.WAITING);
             case MARI_TALK_FOLLOWING -> mari(MariPlace.FOLLOWING);
             case MARI_TALK_PICNIC -> mari(MariPlace.PICNIC);
@@ -230,6 +235,14 @@ public class WhiteSpaceSceneScreen extends Screen {
                         send(WhiteSpaceActionPayload.Action.PICNIC_EAT), tint(0, 30));
             }
         }));
+    }
+
+    /** Lines said (DialoguePayload: BLACK SPACE's sequences), one after the other, each with its speaker's name. */
+    public WhiteSpaceSceneScreen(List<com.omori.omorimod.network.DialoguePayload.Line> lines) {
+        this(Scene.DIALOGUE, false);
+        for (var line : lines) {
+            then(message(line.speaker().isEmpty() ? null : Component.translatable(line.speaker()), Component.translatable(line.text())));
+        }
     }
 
     // ---------------------------------------------------------------- "Mari?" (the playground's picnic)
@@ -560,6 +573,18 @@ public class WhiteSpaceSceneScreen extends Screen {
         return message(text, List.of(), -1, null);
     }
 
+    /** A line someone says (their name over the box). */
+    private Step message(@Nullable Component speaker, Component text) {
+        Step step = message(text, List.of(), -1, null);
+        return f -> {
+            boolean done = step.update(f);
+            if (message != null && message.text == text) {
+                message.speaker = speaker;
+            }
+            return done;
+        };
+    }
+
     private Step message(Component text, List<Component> choices, int cancel, @Nullable IntConsumer chosen) {
         Message[] shown = {null};
         return f -> {
@@ -783,7 +808,7 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (message != null) {
             graphics.pose().pushPose();
             OmoriMessageBox.toBox(graphics);
-            OmoriMessageBox.draw(graphics, null, message.text, message.typed(), message.openness());
+            OmoriMessageBox.draw(graphics, message.speaker, message.text, message.typed(), message.openness());
             if (message.phase == Phase.WAITING && !message.choices.isEmpty()) {
                 OmoriMessageBox.drawChoices(graphics, message.choices, message.selected, message.text);
             }

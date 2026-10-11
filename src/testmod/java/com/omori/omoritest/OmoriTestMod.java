@@ -3478,7 +3478,8 @@ public final class OmoriTestMod {
             int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
             var progress = com.omori.omorimod.blackspace.BlackSpace.progress(player);
             LOGGER.info("[OMORITEST] sequence: map {} at {}, {}", map, player.position(), progress);
-            return com.omori.omorimod.headspace.Headspace.isIn(player.level()) && map == 448 && progress.next() == 1
+            // (Its own dimension, where "Mari?" doesn't follow.)
+            return com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level()) && map == 448 && progress.next() == 1
                     && progress.doorUsed(3);
         });
         step(3, () -> check("...its door closing behind", com.omori.omorimod.client.BlackSpaceClient.closingDoors() > 0));
@@ -3488,8 +3489,38 @@ public final class OmoriTestMod {
         });
         step(8, () -> screenshot("omoritest_black_space_closing_door.png"));
         step(1, () -> mc.player.setYRot(0));
-        step(40, () -> screenshot("omoritest_black_space_suspense.png"));
-        step(1, () -> check("...black all round", com.omori.omorimod.client.BlackSpaceClient.inSequence()));
+        // BASIL's shadow there (event 71, autorun): its lines once the door has closed.
+        step(45, () -> check("...the STRANGER speaks", sceneLineIs("blackspace.omori.bs_basils_shadow.message_25")));
+        step(1, () -> scene().choose(0));
+        step(30, () -> screenshot("omoritest_black_space_stranger.png"));
+        step(1, () -> mc.setScreen(null));
+        step(20, () -> screenshot("omoritest_black_space_suspense.png"));
+        step(1, () -> check("...its own parallax all round", com.omori.omorimod.client.BlackSpaceClient.inSequence()));
+        // Something that says something (a "Flavor" event at 30, 33).
+        serverCheck(1, "SUSPENSE's lines where they are", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(448);
+            BlockPos pos = new BlockPos(at.blockX(30), at.y() + 1, at.blockZ(33));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get());
+        });
+        step(5, () -> check("...\"So much pain...\"", sceneLineIs("blackspace.omori.black_space_rev.message_123")));
+        step(1, () -> mc.setScreen(null));
+        // The window standing up (not turning to the camera), seen from in front and from a side.
+        commands(1, "gamemode spectator");
+        serverCheck(1, "SUSPENSE's window", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(448);
+            player.connection.teleport(at.blockX(12) + 1, at.y() + 5, at.blockZ(12) + 14, 180, 10);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_black_space_window.png"));
+        serverCheck(1, "...from its side", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(448);
+            player.connection.teleport(at.blockX(21), at.y() + 5, at.blockZ(12) + 6, 120, 10);
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_black_space_window_side.png"));
+        commands(1, "gamemode survival");
         // Its BLACK KEY: seen, then picked up.
         commands(1, "gamemode spectator");
         serverCheck(1, "looking at SUSPENSE's BLACK KEY", player -> {

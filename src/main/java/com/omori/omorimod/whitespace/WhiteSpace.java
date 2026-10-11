@@ -128,7 +128,7 @@ public final class WhiteSpace {
             return;
         }
         if (!isIn(player.level()) && !NeighborsRoom.isIn(player.level()) && !Headspace.isIn(player.level())
-                && !com.omori.omorimod.blackspace.BlackSpace.isIn(player.level())) {
+                && !com.omori.omorimod.blackspace.BlackSpace.anywhere(player.level())) {
             player.setData(ModAttachments.WHITE_SPACE_RETURN, new ReturnPoint(player.level().dimension(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         }

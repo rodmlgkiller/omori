@@ -652,5 +652,11 @@
   "subtitles.omori.defeat.door_close": "Se cierra la WHITE DOOR",
   "subtitles.omori.defeat.self_stab": "OMORI se apuñala",
   "subtitles.omori.defeat.something": "SOMETHING cierra el paso",
-  "menu.omori.tab.stab": "STAB"
+  "menu.omori.tab.stab": "STAB",
+  "blackspace.omori.speaker.stranger": "DESCONOCIDO",
+  "blackspace.omori.black_space_rev.message_123": "Tanto dolor... tanto dolor... tanto dolor...",
+  "blackspace.omori.bs_basils_shadow.message_25": "...",
+  "blackspace.omori.bs_basils_shadow.message_0": "Estas habitaciones... están llenas de cosas rotas... pero al menos aquí dentro puedo ver quién eres de verdad.",
+  "blackspace.omori.bs_basils_shadow.message_1": "El mundo que creaste por encima de este... ¿Lo hiciste para proteger este lugar o para esconderlo?",
+  "blackspace.omori.bs_basils_shadow.message_2": "En cualquier caso... se ha vuelto más poderoso que tú."
 }

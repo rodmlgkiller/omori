@@ -707,7 +707,7 @@ public final class MariStory {
         if (back == null || COMING_BACK.get(id) != token || !data(server).away) {
             return;
         }
-        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level()) || com.omori.omorimod.blackspace.BlackSpace.isIn(back.level())) {
+        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level()) || com.omori.omorimod.blackspace.BlackSpace.anywhere(back.level())) {
             later(server, 20, () -> comeBackWhenOut(server, id, token));
             return;
         }
@@ -720,7 +720,7 @@ public final class MariStory {
         if (back == null || COMING_BACK.get(id) != token || !data.away) {
             return;
         }
-        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level()) || com.omori.omorimod.blackspace.BlackSpace.isIn(back.level())) {
+        if (com.omori.omorimod.whitespace.WhiteSpace.isIn(back.level()) || com.omori.omorimod.blackspace.BlackSpace.anywhere(back.level())) {
             // Back in WHITE SPACE meanwhile: once it is out again.
             comeBackWhenOut(server, id, token);
             return;
@@ -794,7 +794,8 @@ public final class MariStory {
             return;
         }
         for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
-            if (event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || event.getTo() == com.omori.omorimod.blackspace.BlackSpace.LEVEL) {
+            if (event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || event.getTo() == com.omori.omorimod.blackspace.BlackSpace.LEVEL
+                    || event.getTo() == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES) {
                 OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
                 mari.setOwner(null);
                 mari.setWaitingFor(player.getUUID());

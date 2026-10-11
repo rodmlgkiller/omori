@@ -17,12 +17,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * The Vast Forest's invisible blocks (the maps' art is drawn by HeadspaceAnchor's renderer): its floor, the forest
  * and things nobody walks through, and the ones used: the mirror (looked at), the signpost (read), a picnic's food
- * (eaten), a bench (sat on).
+ * (eaten), a bench (sat on), what says something in BLACK SPACE's sequences (talked to).
  */
 public class HsBlock extends Block {
 
     public enum Kind {
-        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL
     }
 
     private final Kind kind;
@@ -53,9 +53,9 @@ public class HsBlock extends Block {
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
             case PLAIN -> Shapes.empty();
-            case MIRROR, MAILBOX -> Shapes.block();
+            case MIRROR, MAILBOX, TALK_WALL -> Shapes.block();
             case SIGN -> POST;
-            case PICNIC -> FOOD;
+            case PICNIC, TALK -> FOOD;
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
         };
@@ -65,7 +65,7 @@ public class HsBlock extends Block {
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
             case SIGN -> POST;
-            case PICNIC -> Shapes.empty();
+            case PICNIC, TALK -> Shapes.empty();
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             default -> Shapes.block();
@@ -94,6 +94,7 @@ public class HsBlock extends Block {
                 case PICNIC -> Headspace.eatPicnic(serverPlayer);
                 case BENCH -> Headspace.sit(serverPlayer, pos);
                 case MAILBOX -> MailboxShop.open(serverPlayer);
+                case TALK, TALK_WALL -> com.omori.omorimod.blackspace.BlackSpace.talk(serverPlayer, pos);
                 default -> {
                 }
             }

@@ -66,7 +66,7 @@ public final class WhiteSpaceClient {
     public static boolean inOmoriPlace() {
         Minecraft mc = Minecraft.getInstance();
         return mc.level != null && (WhiteSpace.isIn(mc.level) || NeighborsRoom.isIn(mc.level) || Headspace.isIn(mc.level)
-                || com.omori.omorimod.blackspace.BlackSpace.isIn(mc.level));
+                || com.omori.omorimod.blackspace.BlackSpace.anywhere(mc.level));
     }
 
     /** For tests: whether WHITE SPACE's music is still waiting for the arrival to be over. */

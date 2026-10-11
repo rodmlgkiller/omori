@@ -1,0 +1,13 @@
+{
+  "type": "omori:black_space_sequences",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:black_space",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

@@ -534,7 +534,7 @@ public final class OmoriDefeat {
             LAST_GROUND.put(player.getUUID(), new Ground(player.level().dimension(), player.position(), player.getYRot()));
         }
         if (JuiceUtil.isOmori(player) && belowWorld(player) && !player.getAbilities().flying
-                && !com.omori.omorimod.headspace.Headspace.isIn(player.level())) {
+                && !com.omori.omorimod.headspace.Headspace.hasMaps(player.level())) {
             start(player);
         }
     }

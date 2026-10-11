@@ -17,6 +17,8 @@ public enum Scene {
     MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST, MARI_SORRY,
     /** "Mari?" at her picnic (what she can do there); setting one up ("don't rush me"). */
     MARI_TALK_PICNIC, MARI_BUSY,
+    /** Lines someone says (BLACK SPACE's sequences: DialoguePayload). */
+    DIALOGUE,
     /** A picnic: "Would you like to eat some?" YES: the screen white, eating, everyone well again. */
     PICNIC;
 

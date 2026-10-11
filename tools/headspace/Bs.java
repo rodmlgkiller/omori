@@ -1,12 +1,19 @@
 import com.google.gson.*;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.nio.file.*;
+import java.util.*;
+import java.util.regex.*;
 
 /**
  * BLACK SPACE's sequences for the mod (assets/omori/blackspace/sequences.json), in the order its doors lead to them
- * (OmoriSource CommonEvent 217, by variable 1068): each map, where OMORI comes in (and facing), and from the map's
- * events (D<NNN>.json) the door that closes behind it ("Closing Door", CE 218), its BLACK KEY ("Black Key", CE 230)
- * and the RED HANDS that take it back once it holds the key (CE 219, DW_OBJECTS_WSNB character 3: direction).
- * Usage: Bs <vfDir> <omori/src/main/resources>
+ * (OmoriSource CommonEvent 217, by variable 1068): each map, where OMORI comes in (and facing), its parallax, and from
+ * the map's events (D<NNN>.json): the door that closes behind it ("Closing Door", CE 218), its BLACK KEY ("Black Key",
+ * CE 230), the RED HANDS that take it back once it holds the key (CE 219), and its other events: their drawing (a
+ * character sheet's frames), whether they step through them, how they are set off (trigger) and what they say. The
+ * lines said go into the mod's en_us lang ("blackspace.omori.<file>.<message>", speakers "blackspace.omori.speaker.*").
+ * Usage: Bs <vfDir> <charactersDir> <languagesDir> <omori/src/main/resources>
+ * (character sheets and language files are fetched from OmoriSource into their dirs when missing).
  */
 public class Bs {
     /** CE 217: map, x, y, direction, name. */
@@ -18,9 +25,23 @@ public class Bs {
             {510, 34, 34, 2, "Fish out of Water"}, {463, 10, 83, 2, "Raft"}, {512, 14, 2, 2, "Twoside"},
             {511, 20, 22, 2, "Time"}, {506, 36, 19, 2, "Incubation Chamber"}, {464, 10, 159, 8, "Playground"},
             {455, 18, 73, 2, "Snowy Hill"}};
+    static final String RAW = "https://raw.githubusercontent.com/Escartem/OmoriSource/master/project/";
+    /** Events handled on their own, or never seen (OMORI's debug markers). */
+    static final Set<String> SKIP_SHEETS = Set.of("DEV_TEST", "!OBJ_DW_DOORS");
+
+    static Path chars, langs;
+    /** Lines said: lang key -> text; speakers: key -> name. */
+    static final Map<String, String> LANG = new TreeMap<>();
 
     public static void main(String[] a) throws Exception {
-        Path vf = Path.of(a[0]), out = Path.of(a[1]).resolve("assets/omori/blackspace/sequences.json");
+        Path vf = Path.of(a[0]);
+        chars = Path.of(a[1]);
+        langs = Path.of(a[2]);
+        Path res = Path.of(a[3]);
+        Files.createDirectories(chars);
+        Files.createDirectories(langs);
+        Path sheetsOut = res.resolve("assets/omori/textures/blackspace/characters");
+        Files.createDirectories(sheetsOut);
         JsonArray all = new JsonArray();
         for (Object[] s : SEQUENCES) {
             int id = (int) s[0];
@@ -30,13 +51,22 @@ public class Bs {
             seq.addProperty("y", (int) s[2]);
             seq.addProperty("dir", (int) s[3]);
             seq.addProperty("name", (String) s[4]);
-            JsonArray hands = new JsonArray();
+            JsonArray hands = new JsonArray(), events = new JsonArray();
             // Where BASIL's sequences give the key instead (no "Black Key" there): the event that calls CE 230 (the
             // BUTLER), or else BASIL himself, at their end.
             JsonArray givesKey = null, basil = null;
             Path data = vf.resolve(String.format("D%03d.json", id));
             if (Files.exists(data)) {
-                for (JsonElement e : JsonParser.parseString(Files.readString(data)).getAsJsonObject().getAsJsonArray("events")) {
+                JsonObject map = JsonParser.parseString(Files.readString(data)).getAsJsonObject();
+                String parallax = map.get("parallaxName").getAsString();
+                if (!parallax.isEmpty()) {
+                    JsonObject p = new JsonObject();
+                    p.addProperty("name", parallax.replace("!", "").replaceFirst("^_", "").toLowerCase(Locale.ROOT));
+                    p.addProperty("sx", map.get("parallaxLoopX").getAsBoolean() ? map.get("parallaxSx").getAsInt() : 0);
+                    p.addProperty("sy", map.get("parallaxLoopY").getAsBoolean() ? map.get("parallaxSy").getAsInt() : 0);
+                    seq.add("parallax", p);
+                }
+                for (JsonElement e : map.getAsJsonArray("events")) {
                     if (e == null || e.isJsonNull()) continue;
                     JsonObject ev = e.getAsJsonObject();
                     String name = ev.get("name").getAsString();
@@ -49,16 +79,189 @@ public class Bs {
                     else if (name.startsWith("RED HANDS") && image.get("characterName").getAsString().equals("DW_OBJECTS_WSNB")) {
                         at.add(image.get("direction").getAsInt());
                         hands.add(at);
-                    } else if (ev.toString().contains("\"code\":117,\"indent\":0,\"parameters\":[230]") && givesKey == null) givesKey = at;
-                    else if (name.equals("Basil") && basil == null) basil = at;
+                    } else {
+                        if (ev.toString().contains("\"code\":117,\"indent\":0,\"parameters\":[230]") && givesKey == null) givesKey = at;
+                        else if (name.equals("Basil") && basil == null) basil = at;
+                        JsonObject out = event(ev);
+                        if (out != null) events.add(out);
+                    }
                 }
             }
             if (!seq.has("key") && (givesKey != null || basil != null)) seq.add("key", givesKey != null ? givesKey : basil);
             seq.add("hands", hands);
+            seq.add("events", events);
             all.add(seq);
         }
+        // The sheets used, as the mod's textures (names it can have).
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(chars, "*.png")) {
+            for (Path p : ds) Files.copy(p, sheetsOut.resolve(sheetName(p.getFileName().toString().replace(".png", "")) + ".png"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        }
+        Path out = res.resolve("assets/omori/blackspace/sequences.json");
         Files.createDirectories(out.getParent());
         Files.writeString(out, new GsonBuilder().create().toJson(all));
-        System.out.println(all.size() + " sequences");
+        mergeLang(res.resolve("assets/omori/lang/en_us.json"));
+        System.out.println(all.size() + " sequences, " + LANG.size() + " lines");
+    }
+
+    /** An event as the mod needs it (its first page that needs nothing to be on), or null if nothing to see or say. */
+    static JsonObject event(JsonObject ev) throws Exception {
+        JsonArray pages = ev.getAsJsonArray("pages");
+        JsonObject page = pages.get(0).getAsJsonObject();
+        for (JsonElement p : pages) if (unconditional(p.getAsJsonObject())) page = p.getAsJsonObject();
+        JsonObject image = page.getAsJsonObject("image");
+        String sheet = image.get("characterName").getAsString();
+        JsonObject out = new JsonObject();
+        out.addProperty("x", ev.get("x").getAsInt());
+        out.addProperty("y", ev.get("y").getAsInt());
+        out.addProperty("name", ev.get("name").getAsString());
+        out.addProperty("trigger", page.get("trigger").getAsInt());
+        out.addProperty("solid", page.get("priorityType").getAsInt() == 1 && !page.get("through").getAsBoolean());
+        boolean drawn = !sheet.isEmpty() && !SKIP_SHEETS.contains(sheet);
+        if (drawn) {
+            BufferedImage img = sheet(sheet);
+            if (img == null) drawn = false;
+            else {
+                int w = img.getWidth(), h = img.getHeight(), fw, fh, bx = 0, by = 0, frames = 3;
+                String bare = sheet.replace("!", "");
+                // (TDS: "%(N)" N frames a row instead of 3.)
+                Matcher many = Pattern.compile("%\\((\\d+)\\)").matcher(bare);
+                int across = many.find() ? Integer.parseInt(many.group(1)) : 3;
+                if (bare.startsWith("[SF]")) { fw = w; fh = h; frames = 1; }
+                else if (bare.startsWith("$")) { fw = w / across; fh = h / 4; frames = across; }
+                else { fw = w / 12; fh = h / 8; int i = image.get("characterIndex").getAsInt(); bx = i % 4 * 3 * fw; by = i / 4 * 4 * fh; }
+                int row = Math.max(0, image.get("direction").getAsInt() / 2 - 1);
+                JsonObject sprite = new JsonObject();
+                sprite.addProperty("sheet", sheetName(sheet));
+                sprite.addProperty("sw", w);
+                sprite.addProperty("sh", h);
+                sprite.addProperty("fw", fw);
+                sprite.addProperty("fh", fh);
+                JsonArray uv = new JsonArray();
+                for (int f = 0; f < frames; f++) {
+                    JsonArray one = new JsonArray();
+                    one.add(bx + f * fw);
+                    one.add(frames == 1 ? 0 : by + row * fh);
+                    uv.add(one);
+                }
+                sprite.add("frames", uv);
+                sprite.addProperty("pattern", frames == 1 ? 0 : image.get("pattern").getAsInt());
+                sprite.addProperty("step", page.get("stepAnime").getAsBoolean());
+                out.add("sprite", sprite);
+            }
+        }
+        // What it says: its ShowMessage lines at their shallowest depth (the lines always said).
+        int indent = Integer.MAX_VALUE;
+        for (JsonElement c : page.getAsJsonArray("list")) {
+            JsonObject cmd = c.getAsJsonObject();
+            if (message(cmd) != null) indent = Math.min(indent, cmd.get("indent").getAsInt());
+        }
+        JsonArray lines = new JsonArray();
+        for (JsonElement c : page.getAsJsonArray("list")) {
+            JsonObject cmd = c.getAsJsonObject();
+            String m = message(cmd);
+            if (m == null || cmd.get("indent").getAsInt() != indent) continue;
+            JsonArray line = line(m);
+            if (line != null) lines.add(line);
+        }
+        out.add("lines", lines);
+        return drawn || lines.size() > 0 ? out : null;
+    }
+
+    static boolean unconditional(JsonObject page) {
+        JsonObject c = page.getAsJsonObject("conditions");
+        for (String k : List.of("actorValid", "itemValid", "selfSwitchValid", "switch1Valid", "switch2Valid", "variableValid"))
+            if (c.get(k).getAsBoolean()) return false;
+        return true;
+    }
+
+    /** "file.message_N" of a ShowMessage command, or null. */
+    static String message(JsonObject cmd) {
+        if (cmd.get("code").getAsInt() != 356) return null;
+        String p = cmd.getAsJsonArray("parameters").get(0).getAsString();
+        return p.startsWith("ShowMessage ") ? p.substring("ShowMessage ".length()).trim() : null;
+    }
+
+    /** [speaker key or "", text key] of a line, its texts put in LANG. */
+    static JsonArray line(String id) throws Exception {
+        int dot = id.indexOf('.');
+        String file = id.substring(0, dot), msg = id.substring(dot + 1);
+        String raw = yamlText(file, msg);
+        if (raw == null) return null;
+        String speaker = "";
+        Matcher n = Pattern.compile("\\\\n<([^>]*)>").matcher(raw);
+        if (n.find()) {
+            String who = n.group(1).trim();
+            speaker = "blackspace.omori.speaker." + who.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+            LANG.put(speaker, who);
+        }
+        String key = "blackspace.omori." + file + "." + msg;
+        LANG.put(key, clean(raw));
+        JsonArray out = new JsonArray();
+        out.add(speaker);
+        out.add(key);
+        return out;
+    }
+
+    /** OMORI's message codes out: names, fonts, colours, icons, waits; actors' names in. */
+    static String clean(String s) {
+        s = s.replaceAll("\\\\n<[^>]*>", "").replaceAll("\\\\fn<[^>]*>", "");
+        s = s.replace("\\n[1]", "OMORI").replace("\\n[8]", "SUNNY").replaceAll("\\\\n\\[\\d+\\]", "OMORI");
+        s = s.replaceAll("\\\\[A-Za-z]{1,3}\\[[^\\]]*\\]", "").replaceAll("\\\\[!|.^<>{}]", "");
+        s = s.replaceAll("\\\\[a-z]{2,4}(?=[A-Z])", "");
+        return s.replaceAll("\\s+", " ").trim();
+    }
+
+    /** message_N's text in languages/en/<file>.yaml (fetched once). */
+    static String yamlText(String file, String msg) throws Exception {
+        Path p = langs.resolve(file + ".yaml");
+        if (!Files.exists(p)) fetch("languages/en/" + file + ".yaml", p);
+        if (!Files.exists(p)) return null;
+        List<String> lines = Files.readAllLines(p);
+        for (int i = 0; i < lines.size(); i++) {
+            if (!lines.get(i).trim().equals(msg + ":")) continue;
+            for (int j = i + 1; j < lines.size(); j++) {
+                String l = lines.get(j);
+                if (!l.isEmpty() && !Character.isWhitespace(l.charAt(0))) break;
+                String t = l.trim();
+                if (t.startsWith("text:")) {
+                    StringBuilder text = new StringBuilder(t.substring(5).trim());
+                    for (int k = j + 1; k < lines.size(); k++) {
+                        String more = lines.get(k).trim();
+                        if (more.isEmpty() || more.matches("[a-z_]+:.*") || !Character.isWhitespace(lines.get(k).charAt(0))) break;
+                        text.append(' ').append(more);
+                    }
+                    return text.toString().replaceAll("^\"|\"$", "");
+                }
+            }
+        }
+        return null;
+    }
+
+    static BufferedImage sheet(String sheet) throws Exception {
+        Path p = chars.resolve(sheet + ".png");
+        if (!Files.exists(p)) fetch("img/characters/" + sheet + ".png", p);
+        return Files.exists(p) ? ImageIO.read(p.toFile()) : null;
+    }
+
+    static void fetch(String path, Path to) throws Exception {
+        String url = RAW + path.replace("%", "%25").replace("!", "%21").replace("$", "%24").replace("[", "%5B").replace("]", "%5D").replace(" ", "%20");
+        try (var in = new java.net.URL(url).openStream()) {
+            Files.copy(in, to);
+        } catch (java.io.IOException e) {
+            System.out.println("missing " + path);
+        }
+    }
+
+    /** A sheet's name as a texture name ($, !, [SF] off, lower case). */
+    static String sheetName(String sheet) {
+        return sheet.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+    }
+
+    /** The lines into the lang file (replacing older ones of BLACK SPACE's sequences). */
+    static void mergeLang(Path lang) throws Exception {
+        JsonObject json = JsonParser.parseString(Files.readString(lang)).getAsJsonObject();
+        LANG.forEach(json::addProperty);
+        Files.writeString(lang, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json));
     }
 }

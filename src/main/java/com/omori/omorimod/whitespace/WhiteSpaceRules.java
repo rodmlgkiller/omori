@@ -43,7 +43,7 @@ public final class WhiteSpaceRules {
 
     private static boolean in(LevelAccessor level) {
         return level instanceof Level each && (WhiteSpace.isIn(each) || NeighborsRoom.isIn(each) || Headspace.isIn(each)
-                || com.omori.omorimod.blackspace.BlackSpace.isIn(each));
+                || com.omori.omorimod.blackspace.BlackSpace.anywhere(each));
     }
 
     // Breaking: stopped before it starts on the client (also creative's instant break), and on the server.

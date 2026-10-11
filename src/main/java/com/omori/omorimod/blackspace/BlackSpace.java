@@ -12,6 +12,7 @@ import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.BlackSpaceEffectPayload;
 import com.omori.omorimod.network.BlackSpaceStatePayload;
+import com.omori.omorimod.network.DialoguePayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.FloorDrawingBlock;
 import com.omori.omorimod.whitespace.ReturnPoint;
@@ -34,6 +35,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -69,6 +71,12 @@ public final class BlackSpace {
 
     public static final ResourceKey<Level> LEVEL =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "black_space"));
+    /**
+     * Where its sequences are laid (as the Vast Forest's maps are in theirs: headspace/Headspace, HsWorld): a dimension
+     * of their own, black, where "Mari?" doesn't follow.
+     */
+    public static final ResourceKey<Level> SEQUENCES =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "black_space_sequences"));
 
     /** OMORI's spot (map 264, tile 30, 29), facing down; the floor is the layer below y 1. */
     public static final Vec3 SPAWN = new Vec3(0.5, 1, 0.5);
@@ -108,6 +116,12 @@ public final class BlackSpace {
     }
 
     private static final Map<UUID, Entering> ENTERING = new HashMap<>();
+    /** Who just came into a sequence: when what is said there at once is said (game time), and which sequence. */
+    private static final Map<UUID, long[]> AUTORUN = new HashMap<>();
+    /** After the door has closed behind (CE 218: 45 frames, then closing). */
+    private static final int AUTORUN_AFTER = 40;
+    /** The touched event each player stands on ("map:x,y"). */
+    private static final Map<UUID, String> TOUCHED = new HashMap<>();
     /** Omori players on their way in from WHITE SPACE's LAPTOP (until their screen says it is time). */
     private static final Set<UUID> COMING = new HashSet<>();
 
@@ -120,6 +134,16 @@ public final class BlackSpace {
 
     public static boolean isIn(Level level) {
         return level.dimension() == LEVEL;
+    }
+
+    /** In one of its sequences. */
+    public static boolean inSequences(Level level) {
+        return level.dimension() == SEQUENCES;
+    }
+
+    /** In its room or one of its sequences. */
+    public static boolean anywhere(Level level) {
+        return isIn(level) || inSequences(level);
     }
 
     /** Whether a map of the Vast Forest's dimension is one of BLACK SPACE's sequences. */
@@ -224,7 +248,7 @@ public final class BlackSpace {
             return;
         }
         Level from = player.level();
-        if (!isIn(from) && !WhiteSpace.isIn(from) && !NeighborsRoom.isIn(from) && !Headspace.isIn(from)) {
+        if (!isIn(from) && !inSequences(from) && !WhiteSpace.isIn(from) && !NeighborsRoom.isIn(from) && !Headspace.isIn(from)) {
             player.setData(ModAttachments.BLACK_SPACE_RETURN, new ReturnPoint(from.dimension(),
                     player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         }
@@ -329,6 +353,15 @@ public final class BlackSpace {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        long[] autorun = AUTORUN.get(player.getUUID());
+        if (autorun != null && player.level().getGameTime() >= autorun[0]) {
+            // Come into a sequence: what is said there at once (its autorun events: BASIL's shadow...).
+            AUTORUN.remove(player.getUUID());
+            BlackSpaceSequence sequence = BlackSpaceSequence.ALL.get((int) autorun[1]);
+            if (inSequences(player.level()) && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == sequence.map()) {
+                say(player, sequence.events().stream().filter(e -> e.trigger() == 3).flatMap(e -> e.lines().stream()).toList());
+            }
+        }
         Entering entering = ENTERING.get(player.getUUID());
         if (entering == null) {
             return;
@@ -365,6 +398,9 @@ public final class BlackSpace {
             return;
         }
         Headspace.go(player, sequence.map(), sequence.x(), sequence.y(), sequence.dir());
+        if (sequence.events().stream().anyMatch(e -> e.trigger() == 3 && e.talks())) {
+            AUTORUN.put(player.getUUID(), new long[]{player.level().getGameTime() + AUTORUN_AFTER, sequence.index()});
+        }
         if (sequence.door() != null) {
             HsWorld.Placement at = HsWorld.placement(sequence.map());
             int tx = sequence.door()[0], ty = sequence.door()[1];
@@ -384,6 +420,23 @@ public final class BlackSpace {
         if (sequence == null || player.isSpectator()) {
             return false;
         }
+        // Stepped on what speaks when touched (once, until stepped off).
+        int tx = Mth.floor(x), ty = Mth.floor(y);
+        BlackSpaceSequence.Event touched = null;
+        for (BlackSpaceSequence.Event event : sequence.events()) {
+            if ((event.trigger() == 1 || event.trigger() == 2) && event.talks() && event.x() == tx && event.y() == ty) {
+                touched = event;
+            }
+        }
+        String on = touched == null ? null : sequence.map() + ":" + tx + "," + ty;
+        if (!java.util.Objects.equals(on, TOUCHED.get(player.getUUID()))) {
+            if (on == null) {
+                TOUCHED.remove(player.getUUID());
+            } else {
+                TOUCHED.put(player.getUUID(), on);
+                say(player, touched.lines());
+            }
+        }
         BlackSpaceProgress progress = progress(player);
         if (keyThere(progress, sequence) && near(x, y, sequence.key(), KEY_REACH)) {
             set(player, progress.withKeyFound(sequence.index()));
@@ -399,6 +452,27 @@ public final class BlackSpace {
             }
         }
         return false;
+    }
+
+    /** Something in a sequence used (headspace/HsBlock TALK, on its tile): what it says. */
+    public static void talk(ServerPlayer player, BlockPos pos) {
+        int map = Headspace.mapAt(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        if (sequence == null) {
+            return;
+        }
+        BlackSpaceSequence.Event event = sequence.talkerAt(Mth.floor(Headspace.tileX(map, pos.getX() + 0.5)),
+                Mth.floor(Headspace.tileY(map, pos.getZ() + 0.5)));
+        if (event != null) {
+            say(player, event.lines());
+        }
+    }
+
+    /** Lines said to the player, one after the other (its message box waits for it). */
+    private static void say(ServerPlayer player, List<String[]> lines) {
+        if (!lines.isEmpty()) {
+            PacketDistributor.sendToPlayer(player, new DialoguePayload(lines.stream().map(l -> new DialoguePayload.Line(l[0], l[1])).toList()));
+        }
     }
 
     /** Whether the sequence's BLACK KEY is still there for that player. */
@@ -449,6 +523,8 @@ public final class BlackSpace {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         ENTERING.remove(event.getEntity().getUUID());
         COMING.remove(event.getEntity().getUUID());
+        AUTORUN.remove(event.getEntity().getUUID());
+        TOUCHED.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent

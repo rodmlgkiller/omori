@@ -35,6 +35,15 @@ public class Hs {
         return tiles != null && ts.img() != null && tiles.contains(local % ts.cols() + "," + local / ts.cols());
     }
 
+    /**
+     * BLACK SPACE's big drawings that stand up instead of lying on the ground: map, the rectangle round them (pixels: x0,
+     * y0, x1, y1) and their style (1: upright, facing south as drawn; 0: turning to the camera like the trees).
+     */
+    static final int[][] STAND = {
+            // SUSPENSE: the window, its curtains and the moon in it.
+            {448, 288, 192, 512, 384, 1},
+    };
+
     /** BLACK SPACE's sequences (the mod's blackspace/BlackSpaceSequence): black ground wherever nothing is drawn. */
     static final Set<Integer> BLACK_SPACE = Set.of(448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512,
             511, 506, 464, 455);
@@ -534,6 +543,26 @@ public class Hs {
             boolean any = false;
             for (int y = cy * T; y < cy * T + T && !any; y++) for (int x = cx * T; x < cx * T + T; x++) if ((flat.getRGB(x, y) >>> 24) > 0) { any = true; break; }
             if (!any) cells[i] = ' ';
+        }
+
+        // BLACK SPACE's big drawings that stand up (STAND): cut out of the ground, upright where their foot is.
+        for (int[] r : STAND) {
+            if (r[0] != id) continue;
+            int x0 = r[1], y0 = r[2], x1 = Math.min(pw, r[3]), y1 = Math.min(ph, r[4]);
+            int bx0 = x1, by0 = y1, bx1 = -1, by1 = -1;
+            for (int py = y0; py < y1; py++) for (int px = x0; px < x1; px++) if ((flat.getRGB(px, py) >>> 24) > 0) {
+                bx0 = Math.min(bx0, px); by0 = Math.min(by0, py); bx1 = Math.max(bx1, px); by1 = Math.max(by1, py);
+            }
+            if (bx1 < 0) continue;
+            BufferedImage pic = img(bx1 - bx0 + 1, by1 - by0 + 1);
+            for (int py = by0; py <= by1; py++) for (int px = bx0; px <= bx1; px++) {
+                int c = flat.getRGB(px, py);
+                if ((c >>> 24) == 0) continue;
+                pic.setRGB(px - bx0, py - by0, c);
+                flat.setRGB(px, py, 0);
+            }
+            STYLE.put(pic, r[5]);
+            sprites.add(new Sprite(pic, bx0, by0, by1, by1 + 1));
         }
 
         // Grass and flowers (DECOR): left out of the pictures (see draw); each tuft or flower stands up on its own

@@ -74,6 +74,16 @@ public final class Headspace {
         return level.dimension() == LEVEL;
     }
 
+    /** The dimension a map is laid in: BLACK SPACE's sequences have their own (blackspace/BlackSpace.SEQUENCES). */
+    public static ResourceKey<Level> levelOf(int id) {
+        return com.omori.omorimod.blackspace.BlackSpace.isSequence(id) ? com.omori.omorimod.blackspace.BlackSpace.SEQUENCES : LEVEL;
+    }
+
+    /** Whether maps are laid in that level (the Vast Forest's, or BLACK SPACE's sequences'). */
+    public static boolean hasMaps(Level level) {
+        return isIn(level) || com.omori.omorimod.blackspace.BlackSpace.inSequences(level);
+    }
+
     public static boolean known(int id) {
         return slot(id) >= 0;
     }
@@ -362,6 +372,24 @@ public final class Headspace {
                 }
             }
         }
+        com.omori.omorimod.blackspace.BlackSpaceSequence sequence = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(id);
+        for (var event : sequence == null ? java.util.List.<com.omori.omorimod.blackspace.BlackSpaceSequence.Event>of() : sequence.events()) {
+            if (!HsWorld.owns(id, event.x(), event.y())) {
+                continue;
+            }
+            int ground = 2 * map.level(event.x(), event.y());
+            double cx = at.blockX(event.x()) + 1, cz = at.blockZ(event.y()) + 1;
+            if (event.talks() && event.trigger() == 0) {
+                // What says something: used where it stands (its tile's blocks, two high); walked through, but in a wall.
+                BlockState talk = (map.solid(event.x(), event.y()) ? HeadspaceBlocks.TALK_WALL : HeadspaceBlocks.TALK).get().defaultBlockState();
+                for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + 2; y++) {
+                    blocks.put(new BlockPos(at.blockX(event.x()) + dx, y, at.blockZ(event.y()) + dz), talk);
+                }
+            } else if (event.solid() && event.sprite() != null && !map.solid(event.x(), event.y())) {
+                // Someone standing there: in the way, as a tree's trunk.
+                box(blocks, cx - 0.4, ground + 1, cz - 0.4, cx + 0.4, ground + 3, cz + 0.4);
+            }
+        }
         for (int[] p : PICNICS) {
             if (p[0] != id) continue;
             // The picnic's food is used by its sparkles (OMORI's event there): two blocks, up through them.
@@ -588,7 +616,7 @@ public final class Headspace {
     }
 
     public static void go(ServerPlayer player, int id, int tx, int ty, int dir) {
-        ServerLevel level = player.server.getLevel(LEVEL);
+        ServerLevel level = player.server.getLevel(levelOf(id));
         if (level == null || !known(id)) {
             return;
         }
@@ -619,20 +647,26 @@ public final class Headspace {
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !isIn(player.level())) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !hasMaps(player.level())) {
             return;
         }
+        boolean forest = isIn(player.level());
         int id = mapAt(player.getX(), player.getY(), player.getZ());
         if (player.getY() < -16) {
             // Fallen off: back to the stump (out of BLACK SPACE's sequences, back to its room).
-            if (com.omori.omorimod.blackspace.BlackSpace.isSequence(mapAt(player.getX(), player.getZ()))) {
-                com.omori.omorimod.blackspace.BlackSpace.backToRoom(player, false);
-            } else {
+            if (forest) {
                 enterFromNeighbors(player);
+            } else {
+                com.omori.omorimod.blackspace.BlackSpace.backToRoom(player, false);
             }
             return;
         }
         if (id < 0) {
+            return;
+        }
+        if (levelOf(id) != player.level().dimension()) {
+            // On a map of the other dimension (a BLACK SPACE sequence entered when they were in the Vast Forest): there.
+            go(player, id, Mth.floor(tileX(id, player.getX())), Mth.floor(tileY(id, player.getZ())), 0);
             return;
         }
         // However the player got there (/tp too), the map is there, and the ones it meets.
@@ -640,7 +674,9 @@ public final class Headspace {
         for (int next : HsWorld.neighbours(id)) {
             ensure(player.serverLevel(), next);
         }
-        web(player, id);
+        if (forest) {
+            web(player, id);
+        }
 
         seats(player);
         HsMap map = map(id);
@@ -648,7 +684,9 @@ public final class Headspace {
         if (com.omori.omorimod.blackspace.BlackSpace.sequenceTick(player, id, x, y)) {
             return;
         }
-        MariStory.tick(player, id, x, y);
+        if (forest) {
+            MariStory.tick(player, id, x, y);
+        }
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;
         // Only walking on the ground (not flying over, not spectating).
@@ -942,7 +980,8 @@ public final class Headspace {
 
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
+        if ((event.getTo() == LEVEL || event.getTo() == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES)
+                && event.getEntity() instanceof ServerPlayer player) {
             int id = mapAt(player.getX(), player.getY(), player.getZ());
             if (id >= 0) {
                 ensure(player.serverLevel(), id);
@@ -955,7 +994,7 @@ public final class Headspace {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncFears(player);
         }
-        if (event.getEntity() instanceof ServerPlayer player && isIn(player.level())) {
+        if (event.getEntity() instanceof ServerPlayer player && hasMaps(player.level())) {
             int id = mapAt(player.getX(), player.getY(), player.getZ());
             if (id >= 0) {
                 ensure(player.serverLevel(), id);

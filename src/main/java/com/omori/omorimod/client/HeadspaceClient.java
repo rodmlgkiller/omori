@@ -64,9 +64,10 @@ public final class HeadspaceClient {
     private HeadspaceClient() {
     }
 
+    /** On the maps (the Vast Forest's, or BLACK SPACE's sequences'): their music, their fading in, their fears. */
     public static boolean inForest() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.level != null && Headspace.isIn(mc.level);
+        return mc.level != null && Headspace.hasMaps(mc.level);
     }
 
     @SubscribeEvent
