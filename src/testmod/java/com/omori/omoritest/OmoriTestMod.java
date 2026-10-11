@@ -4935,8 +4935,15 @@ public final class OmoriTestMod {
         step(1, () -> check("...over: BASIL dead there", com.omori.omorimod.client.BlackSpaceScene.over(464)
                 && com.omori.omorimod.client.BlackSpaceScene.shown().contains("Dead Basil") && !com.omori.omorimod.client.BlackSpaceScene.shown().contains("follower")));
         freedAfterFilm("PLAYGROUND's end");
+        // (Its hanging bars, swings and slide built as FOREST PLAYGROUND's: not pictures turning to the camera.)
+        step(1, () -> {
+            var things = com.omori.omorimod.headspace.Headspace.map(464).things;
+            check("PLAYGROUND's hanging bars, swings and slide built in 3D", things.stream().anyMatch(com.omori.omorimod.headspace.HsMap.Thing::bars)
+                    && things.stream().anyMatch(com.omori.omorimod.headspace.HsMap.Thing::swing) && things.stream().anyMatch(com.omori.omorimod.headspace.HsMap.Thing::slide));
+        });
         commands(1, "gamemode spectator");
-        for (int[] view : new int[][]{{10, 26, 180, 15, 3}, {14, 21, 90, 15, 3}, {6, 25, 225, 20, 4}, {10, 24, 180, 60, 10}}) {
+        for (int[] view : new int[][]{{10, 26, 180, 15, 3}, {14, 21, 90, 15, 3}, {6, 25, 225, 20, 4}, {10, 24, 180, 60, 10},
+                {14, 26, 135, 15, 3}, {7, 23, 270, 10, 3}, {3, 23, 200, 10, 3}, {16, 22, 160, 10, 3}}) {
             serverCheck(1, "looking at them from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(464);
                 player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);

@@ -839,22 +839,24 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      */
     private static void addSlide(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
         float topY = 2.6F, xTop = 1.6F, xEnd = -2.3F, half = 0.45F;
+        // (BLACK SPACE's PLAYGROUND has the same picture cut close: 19 rows less over it.)
+        int sy = t.h() == 96 ? 0 : -19;
         int n = 16;
         for (int i = 0; i < n; i++) {
             float f0 = (float) i / n, f1 = (float) (i + 1) / n;
             float x0 = xEnd + (xTop - xEnd) * f0, x1 = xEnd + (xTop - xEnd) * f1;
             float y0 = 0.15F + (topY - 0.15F) * f0 * f0, y1 = 0.15F + (topY - 0.15F) * f1 * f1;
             float lo = Math.min(y0, y1), hi = Math.max(y0, y1);
-            box(q, map, t, 38, 40, x0, lo, -half + 0.08F, x1, hi + 0.05F, half - 0.08F);
-            box(q, map, t, 34, 40, x0, lo, -half, x1, hi + 0.25F, -half + 0.08F);
-            box(q, map, t, 34, 40, x0, lo, half - 0.08F, x1, hi + 0.25F, half);
+            box(q, map, t, 38, 40 + sy, x0, lo, -half + 0.08F, x1, hi + 0.05F, half - 0.08F);
+            box(q, map, t, 34, 40 + sy, x0, lo, -half, x1, hi + 0.25F, -half + 0.08F);
+            box(q, map, t, 34, 40 + sy, x0, lo, half - 0.08F, x1, hi + 0.25F, half);
         }
-        box(q, map, t, 45, 23, xTop, topY - 0.1F, -half, xTop + 0.45F, topY + 0.05F, half);
+        box(q, map, t, 45, 23 + sy, xTop, topY - 0.1F, -half, xTop + 0.45F, topY + 0.05F, half);
         for (float z : new float[]{-half, half - 0.1F}) {
-            box(q, map, t, 59, 50, xTop + 0.35F, 0, z, xTop + 0.45F, topY + 0.6F, z + 0.1F);
+            box(q, map, t, 59, 50 + sy, xTop + 0.35F, 0, z, xTop + 0.45F, topY + 0.6F, z + 0.1F);
         }
         for (float y = 0.4F; y < topY; y += 0.45F) {
-            box(q, map, t, 52, 52, xTop + 0.37F, y, -half, xTop + 0.43F, y + 0.06F, half);
+            box(q, map, t, 52, 52 + sy, xTop + 0.37F, y, -half, xTop + 0.43F, y + 0.06F, half);
         }
     }
 
@@ -864,17 +866,19 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      */
     private static void addSwing(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
         float half = 2.8F, high = 3.2F, spread = 1.1F, thick = 0.14F;
-        box(q, map, t, 40, 45, -half - 0.1F, high, -thick / 2, half + 0.1F, high + thick, thick / 2);
+        // (BLACK SPACE's PLAYGROUND has the same picture cut close: 16 columns and 43 rows less round it.)
+        int sx = t.w() == 128 ? 0 : -16, sy = t.h() == 96 ? 0 : -43;
+        box(q, map, t, 40 + sx, 45 + sy, -half - 0.1F, high, -thick / 2, half + 0.1F, high + thick, thick / 2);
         for (float x : new float[]{-half, half - thick}) {
             for (float dz : new float[]{-spread, spread}) {
                 // A leg leaning from the ground out there up to the bar's end: one slanted beam, outlined.
-                slanted(q, map, t, 19, 60, x, x + thick, 0, high, dz, 0, thick / 2);
+                slanted(q, map, t, 19 + sx, 60 + sy, x, x + thick, 0, high, dz, 0, thick / 2);
             }
         }
         for (float cx : new float[]{-1.3F, 1.3F}) {
-            box(q, map, t, 45, 83, cx - 0.7F, 0.55F, -0.25F, cx + 0.7F, 0.65F, 0.25F);
+            box(q, map, t, 45 + sx, 83 + sy, cx - 0.7F, 0.55F, -0.25F, cx + 0.7F, 0.65F, 0.25F);
             for (float rx : new float[]{cx - 0.65F, cx + 0.6F}) {
-                box(q, map, t, 35, 60, rx, 0.65F, -0.03F, rx + 0.05F, high, 0.03F);
+                box(q, map, t, 35 + sx, 60 + sy, rx, 0.65F, -0.03F, rx + 0.05F, high, 0.03F);
             }
         }
     }

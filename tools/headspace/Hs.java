@@ -58,13 +58,17 @@ public class Hs {
     /**
      * BLACK SPACE's areas whose drawings get a style of their own: map, tiles x0, y0, x1, y1, style (1: upright against
      * a wall; 16: a table, its top lying flat at its height, its front and legs standing; 17: SNOWY HILL's church, built
-     * in 3D).
+     * in 3D; 3, 4, 5: the playground's hanging bars, swings and slide, built as FOREST PLAYGROUND's).
      */
     static final int[][] STYLE_AREAS = {
             // CAT DISSECTION: the shelves along its back wall, MEWO's table.
             {451, 6, 9, 12, 11, 1}, {451, 7, 13, 11, 15, 16},
             // SNOWY HILL's church, built in 3D.
-            {455, 19, 9, 19, 9, 17}};
+            {455, 19, 9, 19, 9, 17},
+            // PLAYGROUND's hanging bars (the same picture as FOREST PLAYGROUND's): built as a frame, as there.
+            {464, 10, 23, 10, 23, 3},
+            // Its swings and slide too (FOREST PLAYGROUND's pictures, cut close): built as there.
+            {464, 6, 20, 6, 20, 4}, {464, 13, 19, 13, 19, 5}};
 
     static int areaStyle(int id, int tx, int ty, int otherwise) {
         for (int[] a : STYLE_AREAS) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return a[5];
