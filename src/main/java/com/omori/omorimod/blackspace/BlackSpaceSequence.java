@@ -18,13 +18,13 @@ import java.util.List;
  * see headspace/Headspace, in BlackSpace.SEQUENCES), where OMORI comes in and facing, its parallax (all round it), the
  * door that closes behind it, its BLACK KEY (or who gives it, once talked to; or the events it is in one of, found once
  * used: WATERMELON's melons), the RED HANDS that take it back once it holds a key (tiles, and their direction: 2, 4,
- * 6, 8), its other events, how hard it rains there (OMORI's weather power; 0: it does not) and what is shown over
- * it all (or null).
+ * 6, 8), its other events, how hard it rains there (OMORI's weather power; 0: it does not), what is shown over
+ * it all (or null) and how hard it snows there (SNOWY HILL).
  */
 public record BlackSpaceSequence(int index, int map, int x, int y, int dir, String name, @Nullable Parallax parallax,
                                  @Nullable int[] door, @Nullable int[] key, boolean keyGiven, @Nullable String keyIn, List<int[]> hands,
                                  List<Event> events, @Nullable Spider spider, int rain,
-                                 @Nullable Overlay overlay) {
+                                 @Nullable Overlay overlay, int snow) {
 
     /**
      * SPIDER's scene: what BASIL says once cut out of the web, what he says going along with OMORI (a group each time),
@@ -188,7 +188,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                         s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events),
                         s.has("spider") ? spider(s.getAsJsonObject("spider")) : null, s.has("rain") ? s.get("rain").getAsInt() : 0,
                         s.has("overlay") ? new Overlay(s.getAsJsonObject("overlay").get("name").getAsString(),
-                                s.getAsJsonObject("overlay").get("opacity").getAsInt()) : null));
+                                s.getAsJsonObject("overlay").get("opacity").getAsInt()) : null, s.has("snow") ? s.get("snow").getAsInt() : 0));
             }
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);

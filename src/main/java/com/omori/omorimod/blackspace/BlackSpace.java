@@ -602,8 +602,9 @@ public final class BlackSpace {
             lines = java.util.Collections.singletonList(lines.get(Math.min(said, lines.size() - 1)));
             counted.put(event.counter(), said + 1);
         }
-        if (event.exit() && !after && event.ask() != null) {
-            // (Asked whether to go: the answer comes back to it, see answered.)
+        boolean asksFirst = !after && event.ask() != null && event.after() != null && !event.exit();
+        if (event.exit() && !after && event.ask() != null || asksFirst) {
+            // (Asked whether to go, or to take it: the answer comes back to it, see answered.)
             say(player, lines, event.ask(), event.key(sequence.map()));
         } else {
             say(player, lines, after ? now.ask() : event.ask());
@@ -613,7 +614,7 @@ public final class BlackSpace {
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
                     new Vec3(sequence.map(), event.x(), event.y() + BlackSpaceSequence.STAGE_STEP * (stage + 1))));
         }
-        if (event.after() != null && !after) {
+        if (event.after() != null && !after && !asksFirst) {
             switched.add(event.key(sequence.map()));
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
                     new Vec3(sequence.map(), event.x(), event.y())));
@@ -775,6 +776,15 @@ public final class BlackSpace {
                         backToRoom(player, false);
                     }
                 });
+            }
+            return;
+        }
+        if (event != null && event.stares().isEmpty() && event.ask() != null && event.after() != null) {
+            // Answered taking it (SNOWY HILL's FLOWER CROWN): what it is after, from then on.
+            if (!event.ask().ends().contains(choice)) {
+                SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(eventKey);
+                PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
+                        new Vec3(map, event.x(), event.y())));
             }
             return;
         }

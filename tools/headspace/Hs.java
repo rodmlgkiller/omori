@@ -162,6 +162,19 @@ public class Hs {
         return opaque >= 0.9 * ts.tw() * ts.th();
     }
 
+    /** Whether a tile is dark rock: whole, and dark on the whole (SNOWY HILL's cliffs). */
+    static boolean darkTile(List<Tiled.Ts> tss, long gid) {
+        Tiled.Ts ts = Tiled.find(tss, gid);
+        if (ts == null || ts.img() == null || !fullTile(tss, gid)) return false;
+        int local = (int) (gid - ts.first()), sx = local % ts.cols() * ts.tw(), sy = local / ts.cols() * ts.th();
+        long sum = 0;
+        for (int y = 0; y < ts.th(); y++) for (int x = 0; x < ts.tw(); x++) {
+            int c = ts.img().getRGB(sx + x, sy + y);
+            sum += (c >> 16 & 0xFF) + (c >> 8 & 0xFF) + (c & 0xFF);
+        }
+        return sum / (3L * ts.tw() * ts.th()) < 90;
+    }
+
     /** Whether a tile is shade laid over things: what it draws mostly see-through. */
     static boolean shadeTile(List<Tiled.Ts> tss, long gid) {
         Tiled.Ts ts = Tiled.find(tss, gid);
@@ -245,7 +258,9 @@ public class Hs {
             // ELEVATOR: BASIL's tower, the scaffolding under its decks.
             {460, "Copy of GROUND - II"},
             // RAFT: the reeds and leaves along its path and its shore.
-            {463, "GROUND - II", true}};
+            {463, "GROUND - II", true},
+            // SNOWY HILL: the cliffs under its terraces (not the long ones along its stairs), dark rock.
+            {455, "GROUND - II", "dark", 6}};
     /** Tiles those leave where they are (map, tiles x0, y0, x1, y1): RAFT's stump, standing up whole. */
     static final int[][] COLUMN_KEEP = {{463, 9, 49, 11, 50}};
 
@@ -880,22 +895,22 @@ public class Hs {
                     for (int tx = 0; tx < w; tx++) {
                         for (int ty = 0; ty < h; ty++) {
                             long gid = d.get(ty * w + tx).getAsLong() & 0x1FFFFFFFL;
-                            if (gid == 0 || fullTile(tss, gid) || inArea(COLUMN_KEEP, id, tx, ty)) continue;
+                            boolean dark = cs.length > 2 && "dark".equals(cs[2]), single = cs.length > 2 && !dark;
+                            if (gid == 0 || (dark ? !darkTile(tss, gid) : fullTile(tss, gid)) || inArea(COLUMN_KEEP, id, tx, ty)) continue;
                             int r0 = ty;
-                            boolean single = cs.length > 2;
                             while (!single && ty + 1 < h) {
                                 long next = d.get((ty + 1) * w + tx).getAsLong() & 0x1FFFFFFFL;
-                                if (next == 0 || fullTile(tss, next)) break;
+                                if (next == 0 || (dark ? !darkTile(tss, next) : fullTile(tss, next))) break;
                                 ty++;
                             }
-                            if (!single && ty - r0 + 1 < 2) continue;
+                            if (!single && ty - r0 + 1 < 2 || dark && ty - r0 + 1 > (int) cs[3]) continue;
                             BufferedImage pic = img(T, (ty - r0 + 1) * T);
                             boolean any = false;
                             for (int py = r0 * T; py < (ty + 1) * T; py++) for (int px = tx * T; px < (tx + 1) * T; px++) {
                                 if ((only.getRGB(px, py) >>> 24) < 128) continue;
                                 pic.setRGB(px - tx * T, py - r0 * T, flat.getRGB(px, py));
                                 int under = floorTiles.getRGB(px, py);
-                                flat.setRGB(px, py, (under >>> 24) == 0xFF ? under : base.getRGB(px, py));
+                                flat.setRGB(px, py, !dark && (under >>> 24) == 0xFF ? under : base.getRGB(px, py));
                                 any = true;
                             }
                             if (!any) continue;

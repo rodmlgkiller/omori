@@ -137,6 +137,9 @@ public class Bs {
                     // (Its weather: SAFE SPOT's rain, so strong.)
                     Matcher rain = Pattern.compile("\"code\":236,\"indent\":\\d+,\"parameters\":\\[\"rain\",(\\d+)").matcher(ev.toString());
                     if (rain.find()) seq.addProperty("rain", Integer.parseInt(rain.group(1)));
+                    // (Or snow: SNOWY HILL's.)
+                    Matcher snow = Pattern.compile("\"code\":236,\"indent\":\\d+,\"parameters\":\\[\"snow\",(\\d+)").matcher(ev.toString());
+                    if (snow.find()) seq.addProperty("snow", Integer.parseInt(snow.group(1)));
                     if (name.equals("Closing Door")) seq.add("door", at);
                     else if (name.equals("Black Key")) {
                         seq.add("key", at);
@@ -212,6 +215,14 @@ public class Bs {
                 // (Given by someone there once talked to, not lying about.)
                 seq.add("key", givesKey != null ? givesKey : basil);
                 seq.addProperty("keyGiven", true);
+            }
+            if (hands.isEmpty() && seq.has("key") && !seq.has("keyGiven")) {
+                // (No RED HANDS there, its way on being elsewhere: SNOWY HILL. They come where OMORI came in.)
+                JsonArray in = new JsonArray();
+                in.add((int) s[1]);
+                in.add((int) s[2]);
+                in.add(2);
+                hands.add(in);
             }
             seq.add("hands", hands);
             seq.add("events", events);
@@ -615,7 +626,9 @@ public class Bs {
         for (JsonElement c : page.getAsJsonArray("list")) {
             JsonObject cmd = c.getAsJsonObject();
             String m = message(cmd);
-            if (ask != null || m == null || cmd.get("indent").getAsInt() != indent) continue;
+            // (Asking: only what is said before the question, at the top: SNOWY HILL's FLOWER CROWN.)
+            if (ask != null && (cmd.toString().contains("AddChoice") || m != null && line(m) != null && ask.getAsJsonArray("question").equals(line(m)))) break;
+            if (m == null || cmd.get("indent").getAsInt() != indent) continue;
             JsonArray line = line(m);
             if (line != null) lines.add(line);
         }

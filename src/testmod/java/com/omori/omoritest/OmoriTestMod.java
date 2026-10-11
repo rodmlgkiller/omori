@@ -4700,6 +4700,84 @@ public final class OmoriTestMod {
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_19");
+        // SNOWY HILL (map 455): snowing; its terraces' cliffs standing, stairs up to the church; a statue ("... You feel
+        // as if it is judging you."); the FLOWER CROWN ("It has been preserved by the cold.", taken only if yes); the
+        // church's door locked; the RED HANDS where OMORI came in, once the key is held.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "in SNOWY HILL (map 455), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(1, () -> check("...snowing", com.omori.omorimod.client.BlackSpaceClient.raining() == 20));
+        var crown = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(455).events().stream().filter(e -> e.name().equals("Crown")).findFirst().orElseThrow();
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{18, 75, 180, 0, 3}, {20, 40, 180, 0, 3}, {19, 18, 180, 5, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs19_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "a statue", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(17) + 1, at.y() + 1, at.blockZ(72) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(17), at.y() + 1, at.blockZ(70));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"A statue of a religious figure.\"", sceneLineIs("blackspace.omori.fa_map_flavor.message_12")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        // The FLOWER CROWN: no, then yes.
+        for (int answer : new int[]{1, 0}) {
+            serverCheck(1, "the FLOWER CROWN", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(15) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(19), at.y() + 1, at.blockZ(13));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...\"A FLOWER CROWN. It has been preserved by the cold.\"", sceneLineIs("blackspace.omori.black_space_rev.message_190")));
+            if (answer == 0) {
+                step(1, () -> screenshot("omoritest_bs19_crown.png"));
+            }
+            step(1, () -> scene().confirm());
+            step(8, () -> check("...asked", sceneLineIs("blackspace.omori.black_space_rev.message_189") && scene().choices().size() == 2));
+            step(1, () -> scene().choose(answer));
+            step(10, () -> check(answer == 0 ? "...yes: taken" : "...no: still there",
+                    com.omori.omorimod.client.BlackSpaceClient.switched(455, crown) == (answer == 0)));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        serverCheck(1, "the church's door", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(13) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(19), at.y() + 1, at.blockZ(12));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"The door is locked.\"", sceneLineIs("blackspace.omori.black_space_flavor_text.message_301")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(24) + 1, at.y() + 1, at.blockZ(34) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(18));
+        serverCheck(1, "the RED HANDS where OMORI came in", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(73) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

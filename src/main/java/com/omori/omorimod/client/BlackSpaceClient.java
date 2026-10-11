@@ -679,11 +679,14 @@ public final class BlackSpaceClient {
 
     private static void renderRain(GuiGraphics graphics) {
         BlackSpaceSequence sequence = sequence();
-        int power = sequence == null ? 0 : sequence.rain();
+        // (Or snow: flakes 9 px round, half as fast, fading half as fast: SNOWY HILL.)
+        boolean snow = sequence != null && sequence.rain() <= 0 && sequence.snow() > 0;
+        int power = sequence == null ? 0 : snow ? sequence.snow() : sequence.rain();
         if (power <= 0) {
             DROPS.clear();
             return;
         }
+        float speed = snow ? 3 : 6;
         long now = Util.getMillis();
         int frames = DROPS.isEmpty() ? 0 : (int) Math.min(30, (now - rainedAt) * 60 / 1000);
         if (frames > 0 || DROPS.isEmpty()) {
@@ -694,9 +697,9 @@ public final class BlackSpaceClient {
         }
         for (float[] drop : DROPS) {
             for (int f = 0; f < frames; f++) {
-                drop[0] -= 6 * Mth.sin(RAIN_LEAN);
-                drop[1] += 6 * Mth.cos(RAIN_LEAN);
-                drop[2] -= 6;
+                drop[0] -= speed * Mth.sin(RAIN_LEAN);
+                drop[1] += speed * Mth.cos(RAIN_LEAN);
+                drop[2] -= speed;
                 if (drop[2] < 40) {
                     rebornDrop(drop);
                 }
@@ -709,7 +712,16 @@ public final class BlackSpaceClient {
             graphics.pose().scale(sx, sy, 1);
             graphics.pose().translate(drop[0], drop[1], 0);
             graphics.pose().mulPose(Axis.ZP.rotation(RAIN_LEAN));
-            graphics.fill(0, 0, 1, DROP_LENGTH, Math.round(drop[2]) << 24 | 0xFFFFFF);
+            int color = Math.round(drop[2]) << 24 | 0xFFFFFF;
+            if (snow) {
+                // (A circle 9 px across.)
+                for (int row = 0; row < 9; row++) {
+                    int half = (int) Math.round(Math.sqrt(16.5 - (row - 4) * (row - 4)));
+                    graphics.fill(4 - half, row, 5 + half, row + 1, color);
+                }
+            } else {
+                graphics.fill(0, 0, 1, DROP_LENGTH, color);
+            }
             graphics.pose().popPose();
         }
     }
