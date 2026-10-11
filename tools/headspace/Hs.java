@@ -218,9 +218,9 @@ public class Hs {
      * BLACK SPACE's maps whose drawings only stand up whole (standUp), not cut out round OMORI's solid tiles (their
      * arms are taller than the search there). (The first sequences' maps were made before: they stay as they are.)
      */
-    static final Set<Integer> WHOLE_DRAWINGS = Set.of(454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455);
+    static final Set<Integer> WHOLE_DRAWINGS = Set.of(265, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455);
     /** The first of those, made before small upright things stood up too (they stay as they are). */
-    static final Set<Integer> EARLY_WHOLE = Set.of(454, 451, 458);
+    static final Set<Integer> EARLY_WHOLE = Set.of(265, 454, 451, 458);
     /** BLACK SPACE's maps whose drawings cut by the map's side stand upright (NEIGHBORHOOD's houses half there). */
     static final Set<Integer> EDGE_UPRIGHT = Set.of(505);
     /** BLACK SPACE's maps whose ponds lie on the floor (their water, its rim): only the trees in them and the lamp stand. */
