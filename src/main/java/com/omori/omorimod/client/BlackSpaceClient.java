@@ -270,6 +270,55 @@ public final class BlackSpaceClient {
             var next = SAID.poll();
             mc.setScreen(new WhiteSpaceSceneScreen(next.lines(), next.ask()));
         }
+        // What sounds over and over there till it is used (TIME's phone ringing).
+        BlackSpaceSequence sequence = sequence();
+        if (sequence != null && (looping == null || looping.isStopped())) {
+            looping = null;
+            for (BlackSpaceSequence.Event e : sequence.events()) {
+                if (e.loop() != null && !SWITCHED_AT.containsKey(e.key(sequence.map()))) {
+                    looping = new Looping(sequence.map(), e);
+                    mc.getSoundManager().play(looping);
+                    break;
+                }
+            }
+        }
+    }
+
+    /** What sounds over and over now, or null. */
+    @javax.annotation.Nullable
+    private static Looping looping;
+
+    /** For tests: whether something sounds over and over now (TIME's phone ringing). */
+    public static boolean ringing() {
+        return looping != null && !looping.isStopped();
+    }
+
+    /** An event's sound over and over (its music, heard all over its map) till it is used or OMORI is elsewhere. */
+    private static final class Looping extends net.minecraft.client.resources.sounds.AbstractTickableSoundInstance {
+        private final int map;
+        private final BlackSpaceSequence.Event event;
+
+        Looping(int map, BlackSpaceSequence.Event event) {
+            super(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                    "blackspace.se." + event.loop().name())), net.minecraft.sounds.SoundSource.AMBIENT,
+                    net.minecraft.client.resources.sounds.SoundInstance.createUnseededRandom());
+            this.map = map;
+            this.event = event;
+            this.looping = true;
+            this.delay = 0;
+            this.relative = true;
+            this.attenuation = Attenuation.NONE;
+            this.volume = event.loop().volume() / 100F;
+            this.pitch = event.loop().pitch() / 100F;
+        }
+
+        @Override
+        public void tick() {
+            BlackSpaceSequence here = sequence();
+            if (here == null || here.map() != map || SWITCHED_AT.containsKey(event.key(map))) {
+                stop();
+            }
+        }
     }
 
     /** Lines said (DialoguePayload) waiting for the message box. */

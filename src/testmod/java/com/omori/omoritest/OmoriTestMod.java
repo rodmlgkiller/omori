@@ -4544,6 +4544,57 @@ public final class OmoriTestMod {
         serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(14));
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_sequence_16");
+        // TIME (map 511): the clock all round, dark round the edges; the phone ringing till answered (MOM: "SUNNY...
+        // We're moving away."), then its dial tone; BASIL's shadow ("For so long, you kept the truth shut out.").
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 16");
+        serverCheck(40, "in TIME (map 511), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 511);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(1, () -> check("...the phone ringing", com.omori.omorimod.client.BlackSpaceClient.ringing()));
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{20, 24, 180, 10, 3}, {14, 11, 180, 15, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(511);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs16_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Used from two tiles south: the phone, again (its dial tone, nothing said), BASIL's shadow.)
+        String[][] used511 = {{"14", "7", "blackspace.omori.bs_basils_shadow.message_26"}, {"14", "7", null},
+                {"10", "18", "blackspace.omori.bs_basils_shadow.message_18"}};
+        for (String[] u : used511) {
+            int ux = Integer.parseInt(u[0]), uy = Integer.parseInt(u[1]);
+            serverCheck(1, "used " + ux + ", " + uy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(511);
+                player.connection.teleport(at.blockX(ux) + 1, at.y() + 1, at.blockZ(uy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(ux), at.y() + 1, at.blockZ(uy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + u[2], u[2] == null ? scene() == null : sceneLineIs(u[2])));
+            if (u[2] != null && u[2].endsWith("_26")) {
+                step(1, () -> screenshot("omoritest_bs16_mom.png"));
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            if (u[2] != null && u[2].endsWith("_26")) {
+                step(5, () -> check("...no longer ringing", !com.omori.omorimod.client.BlackSpaceClient.ringing()));
+            }
+        }
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(511);
+            player.connection.teleport(at.blockX(13) + 1, at.y() + 1, at.blockZ(20) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(15));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.

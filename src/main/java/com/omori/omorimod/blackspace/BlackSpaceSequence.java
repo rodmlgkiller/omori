@@ -57,14 +57,16 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
      * answered yes, if it asks: RAFT's raft); whether what goes along says nothing more (BASIL). What it is once the BLACK
      * KEY there is picked up (another drawing or none, its lines, its sound; fading away once used: FISH OUT OF WATER's
      * MARI), or null. How many tiles round it (left, right, up, down) set it off too (OMORI's Hitbox: RAFT's BASIL in the
-     * stump), and what goes along with OMORI looks like, if not like it (him, out of the stump).
+     * stump), and what goes along with OMORI looks like, if not like it (him, out of the stump). Whether the
+     * screen's tint it makes stays (TWOSIDE's mirrors), and what sounds over and over till it is used (TIME's phone
+     * ringing), or null.
      */
     public record Event(String name, int x, int y, int trigger, boolean solid, @Nullable Sprite sprite, List<String[]> lines,
                         @Nullable Ask ask, int counter, @Nullable Sound sound, @Nullable After after, boolean fade,
                         @Nullable int[] tint, int vanish, boolean below, int follows, int every, int[] stages,
                         List<List<String[]>> later, List<String[]> stares, @Nullable String[] question,
                         @Nullable String needs, boolean exit, boolean quiet, @Nullable After withKey, int[] hitbox,
-                        @Nullable Sprite follower, boolean tintStays) {
+                        @Nullable Sprite follower, boolean tintStays, @Nullable Sound loop) {
         /** Whether using it (or stepping on it) does something. */
         public boolean talks() {
             return !lines.isEmpty() || ask != null || after != null || follows > 0;
@@ -207,7 +209,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 o.has("quiet") && o.get("quiet").getAsBoolean(),
                 o.has("withKey") ? after(o.getAsJsonObject("withKey")) : null,
                 o.has("hitbox") ? ints(o.getAsJsonArray("hitbox")) : new int[4], o.has("follower") ? sprite(o, "follower") : null,
-                o.has("tintStays") && o.get("tintStays").getAsBoolean());
+                o.has("tintStays") && o.get("tintStays").getAsBoolean(), o.has("loop") ? sound(o, "loop") : null);
     }
 
     private static After after(JsonObject a) {
@@ -273,10 +275,11 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
 
     @Nullable
     private static Sound sound(JsonObject o) {
-        if (!o.has("sound")) {
-            return null;
-        }
-        JsonObject s = o.getAsJsonObject("sound");
+        return o.has("sound") ? sound(o, "sound") : null;
+    }
+
+    private static Sound sound(JsonObject o, String key) {
+        JsonObject s = o.getAsJsonObject(key);
         return new Sound(s.get("name").getAsString(), s.get("volume").getAsInt(), s.get("pitch").getAsInt());
     }
 

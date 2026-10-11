@@ -141,5 +141,9 @@
   "blackspace.se.ft_gross": {"sounds": ["omori:blackspace/se/ft_gross"]},
   "blackspace.se.sys_chalk": {"sounds": ["omori:blackspace/se/sys_chalk"]},
   "blackspace.se.se_elevator_ding": {"sounds": ["omori:blackspace/se/se_elevator_ding"]},
-  "blackspace.se.se_bs_ghost_appear": {"sounds": ["omori:blackspace/se/se_bs_ghost_appear"]}
+  "blackspace.se.se_bs_ghost_appear": {"sounds": ["omori:blackspace/se/se_bs_ghost_appear"]},
+  "blackspace.se.ba_do_nothing_dialtone": {"sounds": ["omori:blackspace/se/ba_do_nothing_dialtone"]},
+  "blackspace.se.se_doorbell": {"sounds": ["omori:blackspace/se/se_doorbell"]},
+  "blackspace.se.se_bs_scare2": {"sounds": ["omori:blackspace/se/se_bs_scare2"]},
+  "blackspace.se.credits_phone_ring": {"sounds": ["omori:blackspace/se/credits_phone_ring"]}
 }

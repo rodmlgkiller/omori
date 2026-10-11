@@ -58,6 +58,13 @@ public class Bs {
     static final Map<String, String> LANG = new TreeMap<>();
     /** The sounds events make (OMORI's SE names), fetched into chars' sibling "se" and given to the mod. */
     static final Set<String> SOUNDS = new TreeSet<>();
+    /** Of those, the ones that are OMORI's music (fetched from audio/bgm: TIME's phone ringing). */
+    static final Set<String> MUSIC = new TreeSet<>();
+    /**
+     * Events that sound over and over until used (map -> name), the music a parallel event of the map plays meanwhile:
+     * TIME's phone, ringing till answered.
+     */
+    static final Map<Integer, String> RINGING = Map.of(511, "MOMS PHONE CALL");
     /** Their names in the mod -> OMORI's. */
     static final Map<String, String> SE_NAMES = new HashMap<>();
     /**
@@ -139,6 +146,20 @@ public class Bs {
                         if (ev.toString().contains("\"code\":117,\"indent\":0,\"parameters\":[230]") && givesKey == null) givesKey = at;
                         else if (name.equals("Basil") && basil == null) basil = at;
                         JsonObject out = event(ev, id);
+                        if (out != null && name.equals(RINGING.get(id))) {
+                            // (Ringing meanwhile: the music a parallel event plays, till it is used.)
+                            Matcher bgm = Pattern.compile("\"code\":241,\"indent\":\\d+,\"parameters\":\\[\\{\"name\":\"([^\"]+)\",\"volume\":(\\d+),\"pitch\":(\\d+)")
+                                    .matcher(map.toString());
+                            if (bgm.find()) {
+                                JsonObject loop = new JsonObject();
+                                loop.addProperty("name", sheetName(bgm.group(1)));
+                                loop.addProperty("volume", Integer.parseInt(bgm.group(2)));
+                                loop.addProperty("pitch", Integer.parseInt(bgm.group(3)));
+                                out.add("loop", loop);
+                                SOUNDS.add(bgm.group(1));
+                                MUSIC.add(bgm.group(1));
+                            }
+                        }
                         if (out != null) events.add(out);
                     }
                 }
@@ -412,6 +433,12 @@ public class Bs {
                 after.addProperty("counter", cond.get(1).getAsInt());
             } else {
                 says(page, after);
+                // (Only a sound once used: TIME's phone, its dial tone.)
+                JsonObject sound = sound(page);
+                if (sound != null && !after.has("sound")) {
+                    after.add("sound", sound);
+                    SOUNDS.add(SE_NAMES.get(sound.get("name").getAsString()));
+                }
             }
             Matcher turned = Pattern.compile("\"code\":123,\"indent\":\\d+,\"parameters\":\\[\"([A-D])\",0\\]").matcher(list.toString());
             while (turned.find()) {
@@ -609,7 +636,7 @@ public class Bs {
         StringBuilder added = new StringBuilder();
         for (String name : SOUNDS) {
             Path p = cache.resolve(name + ".ogg");
-            if (!Files.exists(p)) fetch("audio/se/" + name + ".ogg", p);
+            if (!Files.exists(p)) fetch((MUSIC.contains(name) ? "audio/bgm/" : "audio/se/") + name + ".ogg", p);
             if (!Files.exists(p)) continue;
             String id = sheetName(name);
             Files.copy(p, to.resolve(id + ".ogg"), StandardCopyOption.REPLACE_EXISTING);
@@ -719,6 +746,8 @@ public class Bs {
     }
 
     static String cleanLine(String s) {
+        // (Quotes in what is said: TIME's MOM on the phone.)
+        s = s.replace("\\\"", "\"").replaceAll("\\\\$", "\"");
         s = s.replaceAll("\\\\n<[^>]*>", "").replaceAll("\\\\fn<[^>]*>", "");
         s = s.replace("\\n[1]", "OMORI").replace("\\n[8]", "SUNNY").replaceAll("\\\\n\\[\\d+\\]", "OMORI");
         s = s.replaceAll("\\\\[A-Za-z]{1,3}\\[[^\\]]*\\]", "").replaceAll("\\\\[!|.^<>{}]", "");
