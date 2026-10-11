@@ -383,7 +383,7 @@ public final class BlackSpaceClient {
                 standing(pose, camera, BlackSpace.tileCentre(map, sequence.key()), () -> CutOutSprites.draw(consumer, pose, SHEET,
                         (int) SHEET_W, (int) SHEET_H, (KEY_COLUMN + step) * (int) FRAME, KEY_ROW * (int) FRAME, (int) FRAME, (int) FRAME, 2, 0xFFFFFFFF));
             }
-            if (progress.hasKey()) {
+            if (progress.keyFound(sequence.index())) {
                 int step = new int[]{0, 1, 2, 1}[(int) (now / HANDS_MS % 4)];
                 for (int[] hand : sequence.hands()) {
                     // Reaching out at whoever looks: the drawing with its hand up (row 3) laid level, its arm at chest

@@ -36,7 +36,8 @@ public abstract class ItemInHandLayerMixin {
             return;
         }
         pose.pushPose();
-        // About its hand (where ItemInHandLayer put it), round the arm's side axis.
+        // About its hand (where ItemInHandLayer put it), round the arm's side axis; gripped, between both its hands.
+        pose.translate(com.omori.omorimod.client.DefeatClient.knifeShift(entity), 0, 0);
         pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(angle));
         original.call(renderer, entity, stack, context, left, pose, buffers, light);
         pose.popPose();

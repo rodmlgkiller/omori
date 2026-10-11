@@ -414,6 +414,7 @@ public final class BlackSpace {
             return;
         }
         Headspace.go(player, sequence.map(), sequence.x(), sequence.y(), sequence.dir());
+        ARRIVED_ON_HANDS.add(player.getUUID());
         if (sequence.events().stream().anyMatch(e -> e.trigger() == 3 && e.talks())) {
             AUTORUN.put(player.getUUID(), new long[]{player.level().getGameTime() + AUTORUN_AFTER, sequence.index()});
         }
@@ -516,13 +517,17 @@ public final class BlackSpace {
             keySound(player);
             return false;
         }
-        if (progress.hasKey()) {
-            for (int[] hand : sequence.hands()) {
-                if (near(x, y, hand, HANDS_REACH)) {
-                    backToRoom(player, true);
-                    return true;
-                }
-            }
+        // (Only with this sequence's key, and not where OMORI stands on coming in until it has stepped off them: some
+        // come where OMORI came in.)
+        boolean onHands = false;
+        for (int[] hand : sequence.hands()) {
+            onHands |= near(x, y, hand, HANDS_REACH);
+        }
+        if (!onHands) {
+            ARRIVED_ON_HANDS.remove(player.getUUID());
+        } else if (progress.keyFound(sequence.index()) && !ARRIVED_ON_HANDS.contains(player.getUUID())) {
+            backToRoom(player, true);
+            return true;
         }
         return false;
     }
@@ -654,7 +659,7 @@ public final class BlackSpace {
             // Who went along is left there (PLAYGROUND's BASIL, by his friends).
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.STAY, Vec3.ZERO));
         }
-        if (event.exit() && event.ask() == null && progress(player).hasKey()) {
+        if (event.exit() && event.ask() == null && progress(player).keyFound(sequence.index())) {
             // The way back from there, once read (the ELEVATOR: "Maybe it can take us back home!").
             later(player, EXIT_AFTER, () -> {
                 if (player.isAlive() && inSequences(player.level())) {
@@ -709,6 +714,9 @@ public final class BlackSpace {
     private static final Map<UUID, Integer> MEWO_YES = new HashMap<>();
     /** How many times each player has talked to the BUTLER since MEWO was cut open (his self switches A, B, C). */
     private static final Map<UUID, Integer> BUTLER_TALKS = new HashMap<>();
+
+    /** Players who have not yet stepped off where they came into a sequence (RED HANDS there wait till they do). */
+    private static final Set<UUID> ARRIVED_ON_HANDS = new HashSet<>();
 
     /** Something done a little later (game time). */
     private record Later(long at, Runnable action) {
@@ -770,7 +778,7 @@ public final class BlackSpace {
                 : sequence.events().stream().filter(e -> e.key(map).equals(eventKey)).findFirst().orElse(null);
         if (event != null && event.exit() && event.ask() != null) {
             // Yes, to go (RAFT's raft): away, back to the room, once the key is held.
-            if (choice == 0 && progress(player).hasKey()) {
+            if (choice == 0 && progress(player).keyFound(sequence.index())) {
                 later(player, 30, () -> {
                     if (player.isAlive() && inSequences(player.level())) {
                         backToRoom(player, false);

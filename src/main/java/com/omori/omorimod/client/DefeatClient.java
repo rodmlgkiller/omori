@@ -325,11 +325,14 @@ public final class DefeatClient {
         return s != null && lying(s, s.time(partialTick)) > 0.05F;
     }
 
+    /** Its arms gripping the knife at its chest, then driving it in. */
+    private static final float GRIP_ARM = -1.6F, THRUST_ARM = -1.2F;
+
     /** Its right arm's angle in its STAB at {@code t} (stabPose; its breathing aside). */
     private static float stabArm(float t) {
         float draw = OmoriDefeat.ease((t - 10) / 20), grip = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
         float thrust = OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
-        return Mth.lerp(thrust, Mth.lerp(grip, Mth.lerp(draw, 0, -0.55F), -1.35F), -0.95F);
+        return Mth.lerp(thrust, Mth.lerp(grip, Mth.lerp(draw, 0, -0.55F), GRIP_ARM), THRUST_ARM);
     }
 
     /**
@@ -343,21 +346,47 @@ public final class DefeatClient {
             return 0;
         }
         float t = s.time(partialTick);
-        float turn = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 5);
-        if (turn <= 0) {
+        float down = OmoriDefeat.ease((t - 10) / 20), turn = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 5);
+        if (down <= 0) {
             return 0;
         }
         if (knifeAngleForTests != null) {
             return knifeAngleForTests;
         }
-        // In the model (y down, z back): the blade wanted (0, 0.2, 0.98); its arm along (0, cos a, sin a); its hand's
-        // other way (where the knife turns to first) (0, sin a, -cos a).
-        float a = stabArm(t);
-        double vy = 0.2, vz = 0.98;
-        double alongArm = vy * Math.cos(a) + vz * Math.sin(a), turned = vy * Math.sin(a) - vz * Math.cos(a);
-        // (The turn goes the other way round than the model's axes say: measured, test stab_knife.)
-        return -turn * (float) Math.toDegrees(Math.atan2(turned, alongArm));
+        // Where its blade points, seen from its side (degrees up from straight ahead): drawn, hanging in its hand by its
+        // side, down (its STAB frames: held low); gripped with both hands up before it, down and back into its chest.
+        return down * bladeTurn(stabArm(t), Mth.lerp(turn, DRAWN_BLADE, GRIPPED_BLADE));
     }
+
+    /** Where the knife's blade points drawn, then gripped (degrees up from straight ahead, seen from OMORI's side). */
+    private static final float DRAWN_BLADE = -95, GRIPPED_BLADE = -135;
+    /** How much more up than its arm is raised forward the knife points, held as it is (degrees; test stab_knife). */
+    private static final float KNIFE_HELD = 13.5F;
+
+    /** The knife's turn in its hand (degrees) pointing its blade {@code pointing} degrees up from ahead, its arm at a. */
+    private static float bladeTurn(float a, float pointing) {
+        return Mth.wrapDegrees(pointing + a * Mth.RAD_TO_DEG - KNIFE_HELD);
+    }
+
+    /** How far the knife moves across in its hand (blocks, its hand's own x): to between both hands once gripped. */
+    public static float knifeShift(LivingEntity entity) {
+        if (knifeShiftForTests != null) {
+            return knifeShiftForTests;
+        }
+        Sequence s = of(entity);
+        if (s == null || !s.stab()) {
+            return 0;
+        }
+        float t = s.time(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+        return GRIPPED_SHIFT * OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 5);
+    }
+
+    /** The knife gripped: from where its right hand holds it to between both its hands, before its chest (test stab_knife). */
+    private static final float GRIPPED_SHIFT = -0.2F;
+
+    /** For tests: the knife's shift across its hand. */
+    @Nullable
+    public static Float knifeShiftForTests;
 
     /** For tests: the knife's angle while it is turned, whatever knifeAngle would make it. */
     @Nullable
@@ -382,7 +411,7 @@ public final class DefeatClient {
             float draw = OmoriDefeat.ease((t - 10) / 20), grip = OmoriDefeat.ease((t - OmoriDefeat.STAB_GRIP) / 6);
             float thrust = OmoriDefeat.ease((t - (OmoriDefeat.STAB_HIT - 1)) / 2);
             rx = stabArm(t) + breath * (1 - grip);
-            lx = Mth.lerp(thrust, Mth.lerp(grip, 0, -1.35F), -0.95F);
+            lx = Mth.lerp(thrust, Mth.lerp(grip, 0, GRIP_ARM), THRUST_ARM);
             ry = Mth.lerp(grip, 0, -0.55F);
             ly = Mth.lerp(grip, 0, 0.55F);
             hunch = Mth.lerp(thrust, draw * 0.06F + breath, 0.45F);

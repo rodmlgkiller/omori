@@ -4775,6 +4775,21 @@ public final class OmoriTestMod {
             return true;
         });
         serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        // Into it again with its key held, on the RED HANDS where OMORI comes in: not taken back till it steps off them.
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "in again, on the RED HANDS: still there", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        serverCheck(1, "off them", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(75) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(5, "...back onto them", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(73) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(15, "...taken back", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
@@ -4832,8 +4847,9 @@ public final class OmoriTestMod {
         commands(1, "fear @s spiders afraid");
 
         section("stab_knife");
-        // Calibration: OMORI on its knees after its STAB (its arms still, the knife turned), the knife at angles -180 to 135
-        // every 45, seen from its side: which way the turn goes.
+        // OMORI's STAB seen from all round (its own camera in front of it, its side, a diagonal behind, over it): drawn,
+        // the knife hanging in its hand by its side, the blade down; gripped with both hands at its chest, the blade
+        // straight back into its middle; driven in.
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         serverCheck(30, "(it stabs itself)", player -> {
@@ -4841,36 +4857,25 @@ public final class OmoriTestMod {
             return com.omori.omorimod.battle.OmoriDefeat.active(player);
         });
         net.minecraft.world.entity.Entity[] knifeCamera = {null};
-        // Gripping it with both hands (its arms higher), from its side and over it.
-        step(95, () -> {
-            knifeCamera[0] = mc.getCameraEntity();
-            com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
-        });
-        step(1, () -> screenshot("omoritest_knife_grip_side.png"));
-        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(topCamera()));
-        step(1, () -> screenshot("omoritest_knife_grip_top.png"));
-        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(knifeCamera[0]));
-        step(12, () -> { });
-        for (int k = 0; k < 8; k++) {
-            float angle = k * 45 - 180;
-            step(1, () -> {
-                com.omori.omorimod.client.DefeatClient.knifeAngleForTests = angle;
-                com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
-            });
-            step(1, () -> screenshot("omoritest_knife_" + (int) angle + ".png"));
+        step(1, () -> knifeCamera[0] = mc.getCameraEntity());
+        // (Ticks into the STAB at each moment: drawn about 50, gripped 93, driven in 98.)
+        int[] knifeWaits = {49, 39, 1};
+        String[] momentNames = {"drawn", "grip", "in"};
+        String[] cameras = {"front", "side", "diagonal", "top"};
+        for (int m = 0; m < knifeWaits.length; m++) {
+            String name = momentNames[m];
+            step(knifeWaits[m], () -> { });
+            for (String camera : cameras) {
+                step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(switch (camera) {
+                    case "front" -> frontCamera();
+                    case "side" -> sideCamera();
+                    case "diagonal" -> diagonalCamera();
+                    default -> topCamera();
+                }));
+                step(1, () -> screenshot("omoritest_knife_" + name + "_" + camera + ".png"));
+            }
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(knifeCamera[0]));
         }
-        // And as it is made to be: from its side and from over it.
-        step(1, () -> {
-            com.omori.omorimod.client.DefeatClient.knifeAngleForTests = null;
-            com.omori.omorimod.client.CameraFix.cameraOn(sideCamera());
-        });
-        step(1, () -> screenshot("omoritest_knife_side.png"));
-        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(topCamera()));
-        step(1, () -> screenshot("omoritest_knife_top.png"));
-        step(1, () -> {
-            com.omori.omorimod.client.DefeatClient.knifeAngleForTests = null;
-            com.omori.omorimod.client.CameraFix.cameraOn(knifeCamera[0]);
-        });
         serverCheck(1, "(over)", player -> {
             com.omori.omorimod.battle.OmoriDefeat.endForTests(player);
             return true;
@@ -5499,6 +5504,33 @@ public final class OmoriTestMod {
         top.moveTo(at.x, at.y, at.z, mc.player.yBodyRot, 75);
         top.setOldPosAndRot();
         return top;
+    }
+
+    /** A camera where the STAB's own is (DefeatScreen): 3 blocks in front of the local player, a little to its side. */
+    private static net.minecraft.world.entity.Marker frontCamera() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.Marker front = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        float yaw = mc.player.yBodyRot * Mth.DEG_TO_RAD;
+        Vec3 facing = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw)), side = new Vec3(facing.z, 0, -facing.x);
+        Vec3 at = mc.player.position().add(facing.scale(3.0)).add(side.scale(0.9)).add(0, 1.35, 0);
+        Vec3 to = mc.player.position().add(0, 1.0, 0).subtract(at);
+        front.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
+                (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
+        front.setOldPosAndRot();
+        return front;
+    }
+
+    /** A camera behind the local player to its left, a little over it, looking at its chest. */
+    private static net.minecraft.world.entity.Marker diagonalCamera() {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.Marker diagonal = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        Vec3 way = Vec3.directionFromRotation(0, mc.player.yBodyRot + 135);
+        Vec3 at = mc.player.position().add(way.scale(2.4)).add(0, 1.8, 0);
+        Vec3 to = mc.player.position().add(0, 1.1, 0).subtract(at);
+        diagonal.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
+                (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
+        diagonal.setOldPosAndRot();
+        return diagonal;
     }
 
     /** A camera 2.4 blocks to the local player's right, looking at it. */
