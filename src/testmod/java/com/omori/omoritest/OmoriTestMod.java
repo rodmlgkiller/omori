@@ -6151,9 +6151,8 @@ public final class OmoriTestMod {
                     glitch.setOmoriLevel(level);
                     var stats = com.omori.omorimod.stats.OmoriStats.forLevel(level);
                     float hit = com.omori.omorimod.glitch.GlitchMob.omoriHit(stats);
-                    LOGGER.info("[OMORITEST] {} level {}: HEART {} ({} hits of OMORI's {}), its hit on an OMORI {}, taken {} (OMORI: HEART {}, DEFENSE {})",
-                            kind, level, glitch.getMaxHealth(), kind.hits, hit, glitch.omoriDamage(),
-                            com.omori.omorimod.stats.OmoriArmor.takenAfter((float) stats.defense(), glitch.omoriDamage()), stats.heart(), stats.defense());
+                    LOGGER.info("[OMORITEST] {} level {}: HEART {} ({} hits of OMORI's {}), its hit takes {} from a NEUTRAL OMORI of its level (OMORI: HEART {}, DEFENSE {})",
+                            kind, level, glitch.getMaxHealth(), kind.hits, hit, glitch.omoriDamage(), stats.heart(), stats.defense());
                     ok &= glitch.getMaxHealth() == Math.max(1, Math.round(kind.hits * hit));
                 }
             }
@@ -6613,9 +6612,9 @@ public final class OmoriTestMod {
                 com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
                 float defense = (float) com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
                 float omoriDefense = (float) (stats.defense() * com.omori.omorimod.stats.EmotionEffects.of(emotion).defense());
-                float taken = com.omori.omorimod.stats.OmoriArmor.takenAfter(defense, dark.damageTo(player));
+                float taken = dark.damageTo(player);
                 float expected = Math.max(1, meant + (float) stats.defense() - omoriDefense);
-                float screamed = com.omori.omorimod.stats.OmoriArmor.takenAfter(defense, dark.damageTo(player, 0.4F, true));
+                float screamed = dark.damageTo(player, 0.4F, true);
                 LOGGER.info("[OMORITEST] {}: DEFENSE {} (OMORI's {}), a hit takes {} (OMORI's formula {}); a hit through DEFENSE {} (of {})",
                         emotion, defense, omoriDefense, taken, expected, screamed, 0.4F * stats.heart());
                 ok &= Math.abs(defense - omoriDefense) <= 1 && Math.abs(taken - expected) <= 1.01F
@@ -6646,6 +6645,39 @@ public final class OmoriTestMod {
                 // (SAD: its share from JUICE, rounded up to whole points.)
                 float all = lost + juiceLost;
                 return all >= expected * 0.79F && all <= expected * 1.21F + 1;
+            });
+        }
+        // Weak hits on a tough OMORI: a level 40 SHADY MOLE? on a level 50 OMORI, five hits each NEUTRAL, ANGRY, SAD: every
+        // one OMORI's formula +-20% (the variance on what it takes, not on the armor curve's steep end).
+        for (com.omori.omorimod.emotion.Emotion emotion : new com.omori.omorimod.emotion.Emotion[]{com.omori.omorimod.emotion.Emotion.NEUTRAL,
+                com.omori.omorimod.emotion.Emotion.ANGRY, com.omori.omorimod.emotion.Emotion.SAD}) {
+            serverCheck(2, "a level 40 SHADY MOLE?'s weak hits on a level 50 OMORI " + emotion + ": OMORI's formula +-20%, each", player -> {
+                com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 50);
+                var mole = spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE, 3, player.getX() - 2, player.getY(), player.getZ(), 270, false);
+                mole.setOmoriLevel(40);
+                mole.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+                com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, emotion);
+                com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+                var mine = com.omori.omorimod.stats.OmoriStats.forLevel(50).withEmotion(emotion);
+                var its = com.omori.omorimod.stats.OmoriStats.forLevel(40);
+                float expected = Math.max(1, com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE.share() * (float) its.heart()
+                        + (float) its.defense() - (float) mine.defense());
+                boolean ok = true;
+                java.util.List<Float> took = new java.util.ArrayList<>();
+                for (int i = 0; i < 5; i++) {
+                    player.setHealth(player.getMaxHealth());
+                    com.omori.omorimod.juice.Juice juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+                    com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+                    int juiceHad = juice.max();
+                    player.invulnerableTime = 0;
+                    player.hurt(player.damageSources().mobAttack(mole), mole.damageTo(player));
+                    float all = player.getMaxHealth() - player.getHealth() + juiceHad - com.omori.omorimod.juice.JuiceUtil.get(player).current();
+                    took.add(all);
+                    ok &= all >= expected * 0.79F && all <= expected * 1.21F + 1;
+                }
+                LOGGER.info("[OMORITEST] level 40 SHADY MOLE? on a level 50 OMORI {}: took {} (OMORI's formula {})", emotion, took, expected);
+                mole.discard();
+                return ok;
             });
         }
         serverCheck(1, "(the fear gone, OMORI NEUTRAL, the difficulty as it was)", player -> {

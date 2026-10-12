@@ -32,8 +32,19 @@ public final class OmoriArmor {
                 || entity instanceof com.omori.omorimod.foe.OmoriFoe foe && foe.omoriArmor();
     }
 
+    /**
+     * One of OMORI's enemies (OmoriFoe: glitches, SOMETHINGS) hitting an OMORI: its hit already is what OMORI's formula
+     * takes after DEFENSE (OmoriFoe#damageTo), so the armor curve leaves it alone.
+     */
+    public static boolean formulaHit(LivingEntity entity, DamageSource source) {
+        return entity instanceof Player && source.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe;
+    }
+
     /** Vanilla's CombatRules#getDamageAfterAbsorb with the omori cap and the uncapped armor value. */
     public static float damageAfterAbsorb(LivingEntity entity, float damage, DamageSource source) {
+        if (formulaHit(entity, source)) {
+            return damage;
+        }
         float armor = (float) uncapped(entity.getAttribute(Attributes.ARMOR));
         float toughness = (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
         float reduction = reduction(armor, toughness, damage);
