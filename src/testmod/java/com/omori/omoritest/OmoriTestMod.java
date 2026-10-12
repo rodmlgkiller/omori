@@ -6107,6 +6107,190 @@ public final class OmoriTestMod {
             return true;
         });
         commands(1, "effect clear @s", "gamemode creative", "tp @s 1000 -60 1000 0 0");
+
+        section("something_mobs");
+        // OMORI's SOMETHINGS, as in OMORI: each drawn (a row of them, then each close); their skills (SOMETHING's ENGULF
+        // takes 30% of the most HEART; CINDI hits; SALLI's DODGE makes the next hit miss; the fear of spiders brings BABY
+        // SPIDERS); a fear beaten by OMORI gives 10000 EXP and 1000 CLAMS more; the glitches' eggs, half and half.
+        String[] somethingDifficulty = {"normal"};
+        serverCheck(1, "(difficulty normal)", player -> {
+            somethingDifficulty[0] = player.server.getWorldData().getDifficulty().getKey();
+            return true;
+        });
+        commands(1, "difficulty normal", "class @s none", "gamemode creative", "time set noon", "weather clear",
+                "tp @s 1000.5 -60 990.5 0 0");
+        com.omori.omorimod.something.SomethingKind[] somethings = com.omori.omorimod.something.SomethingKind.values();
+        serverCheck(1, "(every SOMETHING in a row)", player -> {
+            double x = 984;
+            for (com.omori.omorimod.something.SomethingKind kind : somethings) {
+                var type = com.omori.omorimod.something.SomethingEntities.type(kind);
+                double w = type.getDimensions().width();
+                x += w / 2 + 0.6;
+                var mob = type.create(player.serverLevel());
+                mob.setNoAi(true);
+                mob.setPersistenceRequired();
+                mob.moveTo(x, -60, 1004.5, 180, 0);
+                mob.setOmoriLevel(kind.fewestLevel());
+                player.serverLevel().addFreshEntity(mob);
+                x += w / 2 + 0.6;
+            }
+            return true;
+        });
+        step(30, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002, -57.5, 991), new Vec3(1002, -58.5, 1004.5)));
+        });
+        step(2, () -> screenshot("omoritest_something_row.png"));
+        step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1020, -57, 996), new Vec3(1004, -58.5, 1004.5))));
+        step(2, () -> screenshot("omoritest_something_row_side.png"));
+        for (com.omori.omorimod.something.SomethingKind kind : somethings) {
+            step(0, () -> mc.level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, mc.player.getBoundingBox().inflate(80),
+                    m -> m.kind() == kind).stream().findFirst().ifPresent(m -> {
+                float tall = m.getBbHeight();
+                com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(m.getX(), m.getY() + tall * 0.55, m.getZ() - 1.5 - tall * 1.1),
+                        new Vec3(m.getX(), m.getY() + tall * 0.5, m.getZ())));
+            }));
+            step(3, () -> screenshot("omoritest_something_" + kind.id + ".png"));
+        }
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "(the row gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        // Their skills, on husks.
+        float[] somethingHad = {0, 0, 0};
+        serverCheck(1, "(SOMETHING and CINDI, a husk each; SALLI to dodge)", player -> {
+            var level = player.serverLevel();
+            for (int i = 0; i < 2; i++) {
+                var victim = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                victim.moveTo(996.5 + i * 12, -60, 1009.5, 180, 0);
+                victim.setNoAi(true);
+                victim.addTag("somethingtarget" + i);
+                level.addFreshEntity(victim);
+                somethingHad[i] = victim.getHealth();
+            }
+            var something = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING).create(level);
+            something.moveTo(996.5, -60, 1007, 0, 0);
+            something.setOmoriLevel(25);
+            level.addFreshEntity(something);
+            var cindi = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.CINDI).create(level);
+            cindi.moveTo(1008.5, -60, 1007, 0, 0);
+            cindi.setOmoriLevel(40);
+            level.addFreshEntity(cindi);
+            var salli = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SALLI).create(level);
+            salli.moveTo(1002.5, -60, 1015, 0, 0);
+            salli.setNoAi(true);
+            salli.setOmoriLevel(40);
+            level.addFreshEntity(salli);
+            salli.act(com.omori.omorimod.something.SomethingSkill.DODGE, salli);
+            return true;
+        });
+        step(25, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002.5, -57.2, 1000), new Vec3(1002.5, -59, 1008.5)));
+        });
+        for (int s = 0; s < 6; s++) {
+            int n = s;
+            step(8, () -> screenshot("omoritest_something_acting_" + n + ".png"));
+        }
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        serverCheck(80, "SOMETHING's ENGULF takes 30% of a husk's most health; CINDI hurts hers; SALLI's dodge makes a hit miss", player -> {
+            var level = player.serverLevel();
+            float[] lost = new float[2];
+            for (int i = 0; i < 2; i++) {
+                int n = i;
+                var victim = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(80),
+                        h -> h.getTags().contains("somethingtarget" + n));
+                lost[i] = victim.isEmpty() ? 99 : somethingHad[i] - victim.get(0).getHealth();
+            }
+            var salli = level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.SALLI).get(0);
+            float salliHad = salli.getHealth();
+            boolean first = salli.hurt(level.damageSources().playerAttack(player), 5), second = salli.hurt(level.damageSources().generic(), 5);
+            LOGGER.info("[OMORITEST] engulfed husk lost {} (of 20; engulfs are 6 each), cindi's husk lost {}; salli hit: {} then {} ({} -> {})",
+                    lost[0], lost[1], first, second, salliHad, salli.getHealth());
+            return lost[0] > 0 && Math.abs(lost[0] % 6) < 0.01F && lost[1] > 0 && !first && second;
+        });
+        serverCheck(1, "(gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        commands(1, "kill @e[type=husk,distance=..80]");
+        // The fear of spiders brings BABY SPIDERS about it while it is after someone.
+        serverCheck(1, "(the fear of spiders, after a husk)", player -> {
+            var level = player.serverLevel();
+            var victim = net.minecraft.world.entity.EntityType.HUSK.create(level);
+            victim.moveTo(1002.5, -60, 1014.5, 180, 0);
+            victim.setNoAi(true);
+            victim.setInvulnerable(false);
+            level.addFreshEntity(victim);
+            var walls = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS).create(level);
+            walls.moveTo(1002.5, -60, 1006.5, 0, 0);
+            walls.setOmoriLevel(43);
+            level.addFreshEntity(walls);
+            return true;
+        });
+        serverCheck(320, "the fear of spiders brought BABY SPIDERS", player -> {
+            int babies = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.BABY_SPIDER).size();
+            LOGGER.info("[OMORITEST] baby spiders: {}", babies);
+            return babies >= 2;
+        });
+        step(0, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002.5, -57, 997), new Vec3(1002.5, -58, 1008)));
+        });
+        step(2, () -> screenshot("omoritest_something_walls.png"));
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "(gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        commands(1, "kill @e[type=husk,distance=..80]", "class @s omori");
+        serverCheck(2, "a fear beaten by OMORI gives 10000 EXP and 1000 CLAMS more", player -> {
+            var level = player.serverLevel();
+            var dark = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK).create(level);
+            dark.moveTo(1002.5, -60, 1006.5, 0, 0);
+            dark.setNoAi(true);
+            dark.setOmoriLevel(45);
+            level.addFreshEntity(dark);
+            int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player), clamsHad = com.omori.omorimod.clams.ClamsUtil.get(player);
+            dark.hurt(player.damageSources().playerAttack(player), 100000);
+            int gotExp = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp, gotClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clamsHad;
+            LOGGER.info("[OMORITEST] fear beaten: {} EXP, {} CLAMS (its HEART {})", gotExp, gotClams, dark.getMaxHealth());
+            return gotExp == 10000 && gotClams == Math.round(dark.getMaxHealth() / 2) + 1000;
+        });
+        commands(1, "class @s none");
+        // The glitches' eggs: in the hotbar, big.
+        step(1, () -> {
+            for (int i = 0; i < 9; i++) {
+                var egg = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("omori",
+                        com.omori.omorimod.glitch.GlitchKind.values()[i].id + "_spawn_egg"));
+                mc.player.getInventory().setItem(i, new net.minecraft.world.item.ItemStack(egg));
+            }
+            check("the glitches' eggs are their own items", mc.player.getInventory().getItem(0).getItem() != net.minecraft.world.item.Items.AIR);
+        });
+        step(10, () -> screenshot("omoritest_glitch_eggs.png"));
+        step(3, () -> screenshot("omoritest_glitch_eggs_2.png"));
+        serverCheck(1, "(hotbar emptied, the difficulty as it was)", player -> {
+            for (int i = 0; i < 9; i++) {
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+            player.server.setDifficulty(net.minecraft.world.Difficulty.byName(somethingDifficulty[0]), true);
+            return true;
+        });
         section("end");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {

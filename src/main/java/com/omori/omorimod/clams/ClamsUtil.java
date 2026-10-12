@@ -59,8 +59,8 @@ public final class ClamsUtil {
             return;
         }
         Charm charm = CharmUtil.worn(player);
-        // A Vast Forest glitch: also the CLAMS and EXP its OMORI enemy gave (glitch/GlitchKind).
-        com.omori.omorimod.glitch.GlitchMob glitch = foe instanceof com.omori.omorimod.glitch.GlitchMob g ? g : null;
+        // One of OMORI's enemies (a glitch, a SOMETHING): also the CLAMS and EXP it gave in OMORI (foe/OmoriFoe).
+        com.omori.omorimod.foe.OmoriFoe glitch = foe instanceof com.omori.omorimod.foe.OmoriFoe g ? g : null;
         int earned = (worth(foe) + (glitch != null ? glitch.clamsGiven() : 0)) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
         add(player, earned);
         int exp = glitch == null ? 0 : (int) Math.round(glitch.expGiven() * (charm == null ? 1 : charm.expMultiplier()));

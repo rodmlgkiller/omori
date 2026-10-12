@@ -1,0 +1,478 @@
+package com.omori.omorimod.something;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.foe.FoeKind;
+import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.network.SkillAnimationPayload;
+import com.omori.omorimod.popup.Popup;
+import com.omori.omorimod.popup.Popups;
+import com.omori.omorimod.sound.ModSounds;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+
+/**
+ * A SOMETHING (SomethingKind), as in OMORI: on its turn (every 3 seconds, near enough to whoever it is after and
+ * seeing them) it does what its AI would, with OMORI's animation and sounds, striking on the animation's frame. The fears
+ * are bosses: their bar over the screen of whoever is near, unmoved by hits; SOMETHING IN THE WALLS brings BABY SPIDERS
+ * about it.
+ */
+public class SomethingMob extends OmoriFoe {
+
+    private final SomethingKind kind;
+    private int turnIn = SomethingKind.TURN_TICKS / 2;
+    private boolean firstTurn = true;
+    /** Hits on it that miss (SALLI's DODGE). */
+    private int dodges;
+
+    private record Pending(int at, Runnable action) {
+    }
+
+    private final List<Pending> pending = new ArrayList<>();
+    /** Cobwebs it spun, and when they go. */
+    private final List<BlockPos> webs = new ArrayList<>();
+    private int websGoAt;
+    @Nullable
+    private final ServerBossEvent bossBar;
+
+    public SomethingMob(EntityType<? extends SomethingMob> type, Level level, SomethingKind kind) {
+        super(type, level);
+        this.kind = kind;
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(kind.speed);
+        if (kind.fear()) {
+            getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+        }
+        xpReward = kind.fear() ? 60 : kind == SomethingKind.BABY_SPIDER ? 3 : 20;
+        bossBar = kind.fear() && !level.isClientSide ? new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE,
+                BossEvent.BossBarOverlay.PROGRESS) : null;
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.MOVEMENT_SPEED, 0.25)
+                .add(Attributes.FOLLOW_RANGE, 32).add(Attributes.STEP_HEIGHT, 1);
+    }
+
+    public SomethingKind kind() {
+        return kind;
+    }
+
+    @Override
+    public FoeKind foeKind() {
+        return kind;
+    }
+
+    @Override
+    protected void addAttackGoals() {
+        goalSelector.addGoal(4, new TurnGoal());
+    }
+
+    @Override
+    protected void addIdleGoals() {
+        goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.6));
+    }
+
+    // ---------------------------------------------------------------- its turns
+
+    /** Towards whoever it is after until it is near enough and sees them; then a turn every TURN_TICKS. */
+    private final class TurnGoal extends Goal {
+        TurnGoal() {
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            LivingEntity target = getTarget();
+            return target != null && target.isAlive();
+        }
+
+        @Override
+        public void start() {
+            setAggressive(true);
+        }
+
+        @Override
+        public void stop() {
+            setAggressive(false);
+            getNavigation().stop();
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity target = getTarget();
+            if (target == null) {
+                return;
+            }
+            boolean near = near(target, 0), sees = getSensing().hasLineOfSight(target);
+            if (!near || !sees) {
+                getNavigation().moveTo(target, 1.0);
+            } else {
+                getNavigation().stop();
+            }
+            getLookControl().setLookAt(target, 30, 30);
+            if (--turnIn <= 0 && near && sees) {
+                turnIn = SomethingKind.TURN_TICKS;
+                act(firstTurn && kind == SomethingKind.BASIL ? SomethingSkill.NOTHING : kind.pick(random), target);
+                firstTurn = false;
+            }
+        }
+    }
+
+    /** Whether {@code target} is within its reach (and {@code more} blocks), edge to edge. */
+    private boolean near(LivingEntity target, float more) {
+        double gap = Math.sqrt(distanceToSqr(target)) - getBbWidth() / 2 - target.getBbWidth() / 2;
+        return gap <= kind.reach + more;
+    }
+
+    /** A turn: its animation and sounds now, what it does on the animation's striking frame. */
+    public void act(SomethingSkill skill, LivingEntity target) {
+        boolean attack = skill == SomethingSkill.ATTACK;
+        int animation = attack ? kind.attackAnimation : skill.animation;
+        Object[] sounds = attack ? attackSounds(kind.attackAnimation) : skill.sounds;
+        int strike = attack ? attackStrike(kind.attackAnimation) : skill.strikeFrame;
+        LivingEntity on = switch (skill) {
+            case DEFENCE_UP, SPEED_UP, SELF_HAPPY, SELF_ANGRY, DODGE -> this;
+            default -> target;
+        };
+        if (animation >= 0) {
+            showAnimation(on, animation);
+        }
+        for (int i = 0; i + 1 < sounds.length; i += 2) {
+            String name = (String) sounds[i + 1];
+            later(SomethingSkill.ticks((Integer) sounds[i]), () -> playSe(name));
+        }
+        later(SomethingSkill.ticks(strike), () -> perform(skill, target));
+    }
+
+    /** Its ATTACK's sounds (frame, name...), by its animation. */
+    private static Object[] attackSounds(int animation) {
+        return switch (animation) {
+            case 140 -> new Object[]{0, "se_bs_scare3"};
+            case 287 -> new Object[]{3, "ba_stab"};
+            case 127 -> new Object[]{0, "gen_cut"};
+            case 144 -> new Object[]{0, "se_bs_creature", 11, "se_bs_airbeam"};
+            case 129 -> new Object[]{0, "ba_stab", 0, "ba_attack_something_2"};
+            default -> new Object[0];
+        };
+    }
+
+    /** The frame its ATTACK strikes on (the screen's shake in OMORI). */
+    private static int attackStrike(int animation) {
+        return switch (animation) {
+            case 140, 287 -> 3;
+            case 127 -> 1;
+            case 144 -> 11;
+            case 129 -> 2;
+            default -> 0;
+        };
+    }
+
+    private void perform(SomethingSkill skill, LivingEntity target) {
+        if (!isAlive()) {
+            return;
+        }
+        boolean there = target.isAlive() && near(target, 2);
+        switch (skill) {
+            case ATTACK, SLAM, BASIL_ATTACK -> {
+                if (there) {
+                    hit(target, kind.shareOf(skill));
+                    if (skill == SomethingSkill.BASIL_ATTACK && target instanceof ServerPlayer player) {
+                        OmoriBattle.drainEnergy(player, 1);
+                    }
+                }
+            }
+            case ATTACK_TWICE -> {
+                if (there) {
+                    hit(target, kind.shareOf(skill));
+                    later(8, () -> {
+                        if (target.isAlive() && near(target, 2)) {
+                            hit(target, kind.shareOf(skill));
+                        }
+                    });
+                }
+            }
+            case SHOVE -> {
+                if (there && hit(target, kind.shareOf(skill))) {
+                    target.knockback(2.5, getX() - target.getX(), getZ() - target.getZ());
+                    target.hurtMarked = true;
+                    EmotionUtil.setAndSync(target, Emotion.AFRAID);
+                }
+            }
+            case SCREAM -> {
+                if (there && target.hurt(damageSources().mobAttack(this), damageTo(target, kind.shareOf(skill)))) {
+                    EmotionUtil.setAndSync(target, Emotion.AFRAID);
+                }
+            }
+            case ATTACK_ALL -> {
+                for (LivingEntity each : around(kind.reach + 3)) {
+                    each.hurt(damageSources().mobAttack(this), damageTo(each, kind.shareOf(skill)));
+                }
+            }
+            case ENGULF -> {
+                if (there && trueHit(target, target.getMaxHealth() * 0.3F)) {
+                    target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80), this);
+                }
+            }
+            case WATER_ATTACK -> {
+                if (there) {
+                    trueHit(target, target.getMaxHealth() * 0.15F);
+                }
+            }
+            case DRAG_DOWN -> {
+                if (there && trueHit(target, target.getHealth() * 0.5F)) {
+                    pull(target, 0.8);
+                    target.setAirSupply(Math.max(0, target.getAirSupply() - 150));
+                    StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this);
+                }
+            }
+            case WHIRLPOOL -> {
+                boolean first = true;
+                for (LivingEntity each : around(8)) {
+                    if (trueHit(each, each.getMaxHealth() * 0.1F)) {
+                        pull(each, 0.6);
+                        StatDowns.lower(each, ModEffects.SPEED_DOWN, 1, this, first);
+                        first = false;
+                    }
+                }
+            }
+            case REDUCE_ATTACK_ALL -> {
+                boolean first = true;
+                for (LivingEntity each : around(10)) {
+                    StatDowns.lower(each, ModEffects.ATTACK_DOWN, 1, this, first);
+                    first = false;
+                }
+            }
+            case DEFENCE_UP -> {
+                StatDowns.raise(this, ModEffects.DEFENSE_UP, 1);
+                // "The fear grows larger."
+                getAttribute(Attributes.SCALE).setBaseValue(Math.min(1.4, getAttributeBaseValue(Attributes.SCALE) + 0.08));
+            }
+            case SPIN_WEB -> {
+                if (target.isAlive()) {
+                    StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this);
+                    spinWebs(target);
+                }
+            }
+            case SPEED_UP -> {
+                StatDowns.raise(this, ModEffects.SPEED_UP, 1);
+                addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 1));
+            }
+            case DODGE -> dodges = 1;
+            case SAD_EYES -> {
+                if (there) {
+                    StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, this);
+                }
+            }
+            case MELODY -> {
+                if (there) {
+                    EmotionUtil.setAndSync(target, stronger(EmotionUtil.get(target), Emotion.HAPPY, Emotion.ECSTATIC, Emotion.MANIC));
+                }
+            }
+            case SELF_HAPPY -> EmotionUtil.setAndSync(this, stronger(EmotionUtil.get(this), Emotion.HAPPY, Emotion.ECSTATIC, Emotion.MANIC));
+            case SELF_ANGRY -> EmotionUtil.setAndSync(this, stronger(EmotionUtil.get(this), Emotion.ANGRY, Emotion.ENRAGED, Emotion.FURIOUS));
+            default -> {
+            }
+        }
+    }
+
+    /** A hit taking {@code share} of HEART (of an OMORI of its level), as a mob's melee hit. */
+    private boolean hit(LivingEntity target, float share) {
+        return hurtTarget(target, damageTo(target, share));
+    }
+
+    /** A hit of so much, through any DEFENSE (OMORI's skills on HP: ENGULF, the water's). */
+    private boolean trueHit(LivingEntity target, float amount) {
+        return amount > 0 && target.hurt(damageSources().indirectMagic(this, this), amount);
+    }
+
+    private void pull(LivingEntity target, double strength) {
+        Vec3 towards = position().subtract(target.position()).normalize().scale(strength);
+        target.push(towards.x, 0.15, towards.z);
+        target.hurtMarked = true;
+    }
+
+    /** Everyone it would go after within {@code range} blocks. */
+    private List<LivingEntity> around(float range) {
+        return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range), e -> e != this && OmoriFoe.prey(e) && canAttack(e));
+    }
+
+    /** One tier more of an emotion family: NEUTRAL (or another) to its first, then on to its strongest. */
+    private static Emotion stronger(Emotion now, Emotion first, Emotion second, Emotion third) {
+        return now == first ? second : now == second || now == third ? third : first;
+    }
+
+    /** Cobwebs about the target's feet (in air only), gone after 10 seconds. */
+    private void spinWebs(LivingEntity target) {
+        BlockPos at = target.blockPosition();
+        for (int i = 0; i < 8 && webs.size() < 12; i++) {
+            BlockPos p = at.offset(random.nextInt(3) - 1, random.nextInt(2), random.nextInt(3) - 1);
+            if (level().getBlockState(p).isAir()) {
+                level().setBlockAndUpdate(p, Blocks.COBWEB.defaultBlockState());
+                webs.add(p);
+            }
+        }
+        websGoAt = tickCount + 200;
+    }
+
+    private void clearWebs() {
+        for (BlockPos p : webs) {
+            if (level().getBlockState(p).is(Blocks.COBWEB)) {
+                level().removeBlock(p, false);
+            }
+        }
+        webs.clear();
+    }
+
+    private void showAnimation(LivingEntity on, int animation) {
+        if (!(level() instanceof ServerLevel)) {
+            return;
+        }
+        // (Played on whom it is on: whoever sees them sees it.)
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(on, new SkillAnimationPayload(getId(), on.getId(), "something:" + animation, 0));
+    }
+
+    private void playSe(String name) {
+        level().playSound(null, getX(), getY(), getZ(), se(name), getSoundSource(), 1.5F, 1);
+    }
+
+    static SoundEvent se(String name) {
+        return SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "something.se." + name));
+    }
+
+    private void later(int ticks, Runnable action) {
+        pending.add(new Pending(tickCount + ticks, action));
+    }
+
+    // ---------------------------------------------------------------- every tick
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) {
+            return;
+        }
+        if (!pending.isEmpty()) {
+            List<Pending> due = pending.stream().filter(p -> p.at <= tickCount).toList();
+            pending.removeAll(due);
+            due.forEach(p -> p.action.run());
+        }
+        if (!webs.isEmpty() && tickCount >= websGoAt) {
+            clearWebs();
+        }
+        if (kind == SomethingKind.SOMETHING_IN_THE_WALLS && getTarget() != null && tickCount % 300 == 150) {
+            callSpiders();
+        }
+        if (bossBar != null) {
+            bossBar.setProgress(getHealth() / getMaxHealth());
+            if (tickCount % 20 == 0) {
+                for (ServerPlayer player : ((ServerLevel) level()).players()) {
+                    boolean near = isAlive() && player.distanceToSqr(this) < 48 * 48;
+                    if (near && !bossBar.getPlayers().contains(player)) {
+                        bossBar.addPlayer(player);
+                    } else if (!near && bossBar.getPlayers().contains(player)) {
+                        bossBar.removePlayer(player);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A pair of BABY SPIDERS out of the walls about it (at most four about). */
+    private void callSpiders() {
+        if (!(level() instanceof ServerLevel level)
+                || level.getEntitiesOfClass(SomethingMob.class, getBoundingBox().inflate(16), m -> m.kind == SomethingKind.BABY_SPIDER).size() >= 4) {
+            return;
+        }
+        for (int i = 0; i < 2; i++) {
+            SomethingMob spider = SomethingEntities.type(SomethingKind.BABY_SPIDER).create(level);
+            if (spider == null) {
+                continue;
+            }
+            spider.moveTo(getX() + random.nextGaussian() * 1.5, getY(), getZ() + random.nextGaussian() * 1.5, random.nextFloat() * 360, 0);
+            spider.setOmoriLevel(omoriLevel());
+            spider.finalizeSpawn(level, level.getCurrentDifficultyAt(blockPosition()), net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED, null);
+            spider.setTarget(getTarget());
+            level.addFreshEntity(spider);
+        }
+        playSe("se_bugs4");
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (dodges > 0 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !level().isClientSide) {
+            dodges--;
+            Popups.showAround(this, Popup.MISS, 0);
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!level().isClientSide) {
+            clearWebs();
+            if (bossBar != null) {
+                bossBar.removeAllPlayers();
+            }
+        }
+        super.remove(reason);
+    }
+
+    @Override
+    public boolean isPushable() {
+        return !kind.fear() && super.isPushable();
+    }
+
+    @Override
+    @Nullable
+    protected SoundEvent getAmbientSound() {
+        return null;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return se("ba_something_bite");
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.6F;
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModSounds.NEIGHBORS_SOMETHING_DISAPPEARS.get();
+    }
+}

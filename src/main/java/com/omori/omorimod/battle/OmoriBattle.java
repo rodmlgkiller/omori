@@ -180,6 +180,12 @@ public final class OmoriBattle {
         LAST_ENERGY.clear();
     }
 
+    /** Takes {@code amount} of the player's battle ENERGY away (BASIL's SOMETHING's hit; never below 0). */
+    public static void drainEnergy(ServerPlayer player, int amount) {
+        BattleState state = get(player);
+        set(player, state.withEnergy(Math.max(0, state.energy() - amount)));
+    }
+
     /** Sets and syncs the state; a new ENERGY re-applies the stats if the worn charm grows with it. */
     private static void set(ServerPlayer player, BattleState state) {
         BattleState before = get(player);

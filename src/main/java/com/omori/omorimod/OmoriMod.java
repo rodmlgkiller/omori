@@ -32,6 +32,7 @@ public class OmoriMod {
         ModItems.TABS.register(modBus);
         ModEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.glitch.GlitchEntities.ENTITY_TYPES.register(modBus);
+        com.omori.omorimod.something.SomethingEntities.ENTITY_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModEffects.EFFECTS.register(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);

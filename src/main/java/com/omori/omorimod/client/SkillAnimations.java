@@ -250,8 +250,34 @@ public final class SkillAnimations {
             case "toy:dynamite" -> List.of(new Part(DYNAMITE, 0));
             // "Mari?"'s cookies (MariThrown): HERO's COOK over OMORI.
             case "mari:cookies" -> List.of(new Part(COOKIES, 0));
-            default -> List.of();
+            default -> {
+                // A SOMETHING's skill (something/SomethingMob): "something:" + its animation's id.
+                Animation something = id.startsWith("something:") ? SOMETHING.get(Integer.parseInt(id.substring(10))) : null;
+                yield something == null ? List.of() : List.of(new Part(something, 0));
+            }
         };
+    }
+
+    /**
+     * The SOMETHINGS' skills' animations: OMORI's (Animations.json, rendered by tools/SkillStrips into
+     * textures/effect/something/(id).png; frames of 67 ms, 15 a second as in OMORI), round the middle of whom they are on:
+     * {id, frame width, frame height, frames, anchor x, anchor y, the strip's scale x 1000}. On someone, 200 of OMORI's
+     * pixels a block of their height; over the screen of the player they are on, as OMORI's 816 px wide screen.
+     */
+    private static final int[][] SOMETHING_STRIPS = {
+            {140, 192, 174, 8, 96, 83, 1000}, {164, 75, 116, 22, 26, 60, 1000}, {209, 164, 164, 9, 77, 87, 1000},
+            {287, 174, 135, 16, 88, 107, 1000}, {127, 146, 184, 4, 91, 96, 1000}, {197, 103, 98, 12, 52, 61, 1000},
+            {144, 32, 102, 15, 21, 61, 1000}, {218, 195, 267, 15, 98, 131, 1000}, {149, 45, 149, 21, 38, 11, 1000},
+            {123, 164, 164, 7, 77, 107, 1000}, {129, 167, 114, 7, 86, 67, 1000}, {176, 561, 514, 23, 297, 239, 1000},
+            {299, 574, 573, 13, 288, 288, 1000}, {199, 98, 90, 30, 49, 57, 1000}, {150, 348, 364, 45, 177, 183, 484}};
+    private static final java.util.Map<Integer, Animation> SOMETHING = new java.util.HashMap<>();
+
+    static {
+        for (int[] s : SOMETHING_STRIPS) {
+            float pixels = s[1] * 1000F / s[6];
+            SOMETHING.put(s[0], new Animation(OmoriSprites.rl("textures/effect/something/" + s[0] + ".png"), s[1], s[2],
+                    repeat(67, s[3]), true, s[4], s[5], pixels / 200, Math.min(1.2F, pixels / 816), true));
+        }
     }
 
     private static List<Part> partsOf(Skill skill, int part) {

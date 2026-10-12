@@ -23,7 +23,7 @@ import com.omori.omorimod.emotion.Emotion;
  * as tough and hitting as hard as that OMORI's stats (the configurable table) say ({@link GlitchMob#applyLevel}).
  * Beaten by an OMORI, besides what any foe gives, OMORI's EXP and CLAMS as its enemy gave them (by its emotion).
  */
-public enum GlitchKind {
+public enum GlitchKind implements com.omori.omorimod.foe.FoeKind {
     //               id                       stage levels  hits  share  Minecraft's damage
     SPROUT_MOLE("glitch_sprout_mole", 1, 1, 4, 3, 0.35F, 2,
             // EXP, CLAMS: NEUTRAL, HAPPY, SAD, ANGRY (LOST SPROUT MOLE)
@@ -79,7 +79,33 @@ public enum GlitchKind {
         this.gives = gives;
     }
 
+    @Override
+    public int fewestLevel() {
+        return fewestLevel;
+    }
+
+    @Override
+    public int mostLevel() {
+        return mostLevel;
+    }
+
+    @Override
+    public float hits() {
+        return hits;
+    }
+
+    @Override
+    public float share() {
+        return share;
+    }
+
+    @Override
+    public float minecraftDamage() {
+        return minecraftDamage;
+    }
+
     /** {EXP, CLAMS} its OMORI enemy gave, beaten with that emotion (its family's: HAPPY, SAD, ANGRY, otherwise NEUTRAL). */
+    @Override
     public int[] gives(Emotion emotion, int level) {
         int[][] table = this == SPROUT_MOLE && level >= STRONG_MOLE_LEVEL ? STRONG_MOLE : gives;
         return switch (emotion.family()) {

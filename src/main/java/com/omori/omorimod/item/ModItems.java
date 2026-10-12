@@ -79,31 +79,43 @@ public final class ModItems {
         }
     }
 
-    /** The glitches (glitch/GlitchKind), in the order they come: their OMORI enemy's colour, their mob's. */
+    /**
+     * The glitches (glitch/GlitchKind), in the order they come. Each egg its own icon, not tinted: half its mob's spawn egg,
+     * half its OMORI enemy, glitching (textures/item/glitch_*_spawn_egg.png, animated; made by tools/GlitchEggs).
+     */
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_SPROUT_MOLE_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SPROUT_MOLE, 0xD9A46C, 0x0DA70B);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SPROUT_MOLE);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_FOREST_BUNNY_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.FOREST_BUNNY, 0xFBE7F0, 0x995F40);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.FOREST_BUNNY);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_DUST_BUNNY_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.DUST_BUNNY, 0xB5AC9E, 0x7EBF6E);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.DUST_BUNNY);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_GINGERDEAD_MAN_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.GINGERDEAD_MAN, 0xB5703A, 0xE6D49A);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.GINGERDEAD_MAN);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_BUG_BUNNY_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.BUG_BUNNY, 0xFFDDEE, 0xA80E0E);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.BUG_BUNNY);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_POTTED_PLANT_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.POTTED_PLANT, 0x8B3FB0, 0x5E6B3A);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.POTTED_PLANT);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_GHOST_BUNNY_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.GHOST_BUNNY, 0x3A1A6E, 0x8C9DB6);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.GHOST_BUNNY);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_REVERSE_MERMAID_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.REVERSE_MERMAID, 0x7FB6D6, 0x56A68B);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.REVERSE_MERMAID);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_SQUIZZARD_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SQUIZZARD, 0xB58BD6, 0x340000);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SQUIZZARD);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_WATERMELON_MIMIC_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.WATERMELON_MIMIC, 0x3FA34D, 0x956795);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.WATERMELON_MIMIC);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_SHADY_MOLE_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SHADY_MOLE, 0xE8B07A, 0x535353);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SHADY_MOLE);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_RABBIT_EGG =
-            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.RABBIT, 0xC8C8C8, 0x161616);
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.RABBIT);
+
+    /** The SOMETHINGS (something/SomethingKind): black, their eye's white (the fears' purple). */
+    static {
+        for (com.omori.omorimod.something.SomethingKind kind : com.omori.omorimod.something.SomethingKind.values()) {
+            ITEMS.register(kind.id + "_spawn_egg", () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    com.omori.omorimod.something.SomethingEntities.TYPES.get(kind), 0x0B0B0F, kind.fear() ? 0x6A3FA8 : 0xE8E8EC,
+                    new net.minecraft.world.item.Item.Properties()));
+        }
+    }
 
     /** OMORI's own creative tab, with the SHINY KNIFE on it: every item of the mod. */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("omori", () -> CreativeModeTab.builder()
@@ -125,9 +137,8 @@ public final class ModItems {
     }
 
     private static DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> glitchEgg(
-            net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.entity.EntityType<?>, ? extends net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob>> type,
-            int back, int spots) {
+            net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.entity.EntityType<?>, ? extends net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob>> type) {
         return ITEMS.register(type.getId().getPath() + "_spawn_egg",
-                () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(type, back, spots, new net.minecraft.world.item.Item.Properties()));
+                () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(type, 0xFFFFFF, 0xFFFFFF, new net.minecraft.world.item.Item.Properties()));
     }
 }

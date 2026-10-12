@@ -1,0 +1,126 @@
+package com.omori.omorimod.something;
+
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.foe.FoeKind;
+
+import static com.omori.omorimod.something.SomethingSkill.*;
+
+/**
+ * OMORI's SOMETHINGS, as they are in OMORI (no glitch): SOMETHING; the three fears' (SOMETHING in the dark: the fear of
+ * heights; in the walls: of spiders, with its BABY SPIDERS; in the water: of drowning, its water rising as it is hurt);
+ * BASIL's; and BLACK SPACE's six "???" (CINDI, DOROTHI, LILLI, MERCI, NANCI, SALLI).
+ * <p>
+ * As strong as in OMORI, for an OMORI of their level: one of their hits takes the share of HEART it took there (their
+ * skills' formulas, against OMORI's DEFENSE and HEART at that level: ATTACK x 2 - DEFENSE; ENGULF 30% of the most HEART;
+ * DRAG DOWN half of what is left...); they take OMORI's share of the hits OMORI's party gave them there (a quarter: their
+ * HP over OMORI's hit, ATTACK x 2 - their DEFENSE, over four); and they act once a turn, a turn every 3 seconds, picking
+ * what to do as their AI did (each skill tried in turn, with its chance). Beaten, what they gave (EXP, CLAMS: the fears
+ * 10000 and 1000, the BABY SPIDERS 500 and 100, the others nothing, as in BLACK SPACE).
+ */
+public enum SomethingKind implements FoeKind {
+    //      id                       levels   hits  share   Minecraft's  EXP    CLAMS reach  speed  attack anim  turn: skill, chance...
+    SOMETHING("something", 20, 30, 4, 0.30F, 6, 0, 0, 2.5F, 0.2F, -1, new Object[]{ENGULF, 1F}),
+    SOMETHING_IN_THE_DARK("something_in_the_dark", 42, 48, 28, 0.55F, 12, 10000, 1000, 5, 0.12F, 140,
+            new Object[]{ATTACK, 0.35F, LAUGH, 0.15F, REDUCE_ATTACK_ALL, 0.25F, DEFENCE_UP, 0.3F, SHOVE, 1F}),
+    SOMETHING_IN_THE_WALLS("something_in_the_walls", 40, 46, 17, 0.563F, 12, 10000, 1000, 5, 0.12F, 287,
+            new Object[]{ATTACK, 0.25F, NOTHING, 0.15F, SPIN_WEB, 0.2F, ATTACK_ALL, 1F}),
+    BABY_SPIDER("something_baby_spider", 40, 46, 1, 0.063F, 2, 500, 100, 1.6F, 0.35F, 127,
+            new Object[]{ATTACK, 0.35F, CRAWL, 1F}),
+    SOMETHING_IN_THE_WATER("something_in_the_water", 44, 50, 32, 0.15F, 10, 10000, 1000, 6, 0.1F, 140,
+            new Object[]{WATER_ATTACK, 0.4F, NOTHING, 0.25F, DRAG_DOWN, 0.4F, WHIRLPOOL, 1F}),
+    BASIL("basil_something", 35, 45, 2, 0.01F, 1, 0, 0, 4, 0.15F, 199, new Object[]{BASIL_ATTACK, 1F}),
+    CINDI("something_cindi", 35, 45, 2, 0.457F, 8, 0, 0, 3, 0.25F, 144, new Object[]{ATTACK, 0.65F, NOTHING, 0.4F, SLAM, 1F}),
+    DOROTHI("something_dorothi", 35, 45, 2, 0.348F, 6, 0, 0, 3, 0.25F, 129,
+            new Object[]{ATTACK, 0.65F, NOTHING, 0.4F, ATTACK_TWICE, 0.35F, SELF_HAPPY, 1F}),
+    LILLI("something_lilli", 35, 45, 2, 0.355F, 6, 0, 0, 3, 0.2F, 144, new Object[]{ATTACK, 0.4F, NOTHING, 0.3F, SAD_EYES, 1F}),
+    MERCI("something_merci", 35, 45, 2, 0.413F, 7, 0, 0, 3, 0.25F, 144,
+            new Object[]{ATTACK, 0.6F, NOTHING, 0.35F, MELODY, 0.4F, SCREAM, 1F}),
+    NANCI("something_nanci", 35, 45, 3, 0.406F, 7, 0, 0, 3, 0.22F, 129, new Object[]{ATTACK, 0.75F, NOTHING, 0.45F, SELF_ANGRY, 1F}),
+    SALLI("something_salli", 35, 45, 2, 0.29F, 6, 0, 0, 3, 0.3F, 144,
+            new Object[]{ATTACK, 0.65F, NOTHING, 0.35F, SPEED_UP, 0.35F, DODGE, 1F});
+
+    /** Its turn: once every this many ticks (a turn of OMORI's, 3 seconds). */
+    public static final int TURN_TICKS = 60;
+
+    public final String id;
+    private final int fewestLevel, mostLevel, hits;
+    private final float share, minecraftDamage;
+    private final int exp, clams;
+    /** How near it must be to act on someone (blocks between them), and how fast it goes. */
+    public final float reach, speed;
+    /** Its ATTACK's animation (Animations.json). */
+    public final int attackAnimation;
+    private final Object[] turn;
+
+    SomethingKind(String id, int fewestLevel, int mostLevel, int hits, float share, float minecraftDamage, int exp, int clams,
+                  float reach, float speed, int attackAnimation, Object[] turn) {
+        this.id = id;
+        this.fewestLevel = fewestLevel;
+        this.mostLevel = mostLevel;
+        this.hits = hits;
+        this.share = share;
+        this.minecraftDamage = minecraftDamage;
+        this.exp = exp;
+        this.clams = clams;
+        this.reach = reach;
+        this.speed = speed;
+        this.attackAnimation = attackAnimation;
+        this.turn = turn;
+    }
+
+    /** What it does on a turn: each of its skills tried in turn, with its chance (its AI's "Random N%"). */
+    public SomethingSkill pick(net.minecraft.util.RandomSource random) {
+        for (int i = 0; i < turn.length; i += 2) {
+            if (random.nextFloat() < (Float) turn[i + 1]) {
+                return (SomethingSkill) turn[i];
+            }
+        }
+        return NOTHING;
+    }
+
+    /** The share of HEART a skill's hit takes (its own formula's, where it isn't its ATTACK's). */
+    public float shareOf(SomethingSkill skill) {
+        return switch (skill) {
+            // ATTACK x 3 - DEFENSE; ATTACK x 2 (no DEFENSE); ATTACK (no DEFENSE): against a level 40-45 OMORI.
+            case SLAM -> 0.783F;
+            case SCREAM -> 0.609F;
+            case SHOVE -> 0.377F;
+            default -> share;
+        };
+    }
+
+    /** Whether it is one of the fears (a boss: its bar over the screen, unmoved by hits). */
+    public boolean fear() {
+        return this == SOMETHING_IN_THE_DARK || this == SOMETHING_IN_THE_WALLS || this == SOMETHING_IN_THE_WATER;
+    }
+
+    @Override
+    public int fewestLevel() {
+        return fewestLevel;
+    }
+
+    @Override
+    public int mostLevel() {
+        return mostLevel;
+    }
+
+    @Override
+    public float hits() {
+        return hits;
+    }
+
+    @Override
+    public float share() {
+        return share;
+    }
+
+    @Override
+    public float minecraftDamage() {
+        return minecraftDamage;
+    }
+
+    @Override
+    public int[] gives(Emotion emotion, int level) {
+        return new int[]{exp, clams};
+    }
+}

@@ -23,11 +23,11 @@ public final class GlitchProjectiles {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         Entity owner = event.getSource().getEntity(), direct = event.getSource().getDirectEntity();
-        if (!(owner instanceof GlitchMob glitch) || direct == owner || direct == null) {
+        if (!(owner instanceof com.omori.omorimod.foe.OmoriFoe glitch) || direct == owner || direct == null) {
             return;
         }
         LivingEntity hit = event.getEntity();
-        if (hit instanceof GlitchMob || hit instanceof MariEntity) {
+        if (hit instanceof com.omori.omorimod.foe.OmoriFoe || hit instanceof MariEntity) {
             event.setCanceled(true);
             return;
         }

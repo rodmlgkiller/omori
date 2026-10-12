@@ -1,0 +1,231 @@
+package com.omori.omorimod.foe;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.exp.OmoriLevels;
+import com.omori.omorimod.headspace.MariEntity;
+import com.omori.omorimod.item.ShinyKnifeItem;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.stats.OmoriArmor;
+import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
+
+import javax.annotation.Nullable;
+
+/**
+ * One of OMORI's enemies loose in the world (the glitches, the SOMETHINGS): of an OMORI level, as tough and hitting as
+ * hard as that OMORI's stats (the configurable table) say for its kind (FoeKind). Like OMORI's enemies it comes NEUTRAL,
+ * HAPPY, SAD or ANGRY. It goes after everyone and everything alive but "Mari?" and OMORI's other enemies; beaten by an
+ * OMORI it also gives what its enemy gave (ClamsUtil).
+ */
+public abstract class OmoriFoe extends Monster {
+
+    private static final Emotion[] EMOTIONS = {Emotion.NEUTRAL, Emotion.NEUTRAL, Emotion.HAPPY, Emotion.SAD, Emotion.ANGRY};
+
+    /** The OMORI level it is an enemy for (0: not given yet). */
+    private int omoriLevel;
+    /** One of its hits on an OMORI. */
+    private float omoriDamage;
+
+    protected OmoriFoe(EntityType<? extends OmoriFoe> type, Level level) {
+        super(type, level);
+    }
+
+    public abstract FoeKind foeKind();
+
+    /** Anyone it goes after: all that lives, but "Mari?" and OMORI's enemies. */
+    public static boolean prey(LivingEntity entity) {
+        return !(entity instanceof OmoriFoe) && !(entity instanceof MariEntity) && !(entity instanceof ArmorStand) && entity.isAlive();
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        addAttackGoals();
+        addIdleGoals();
+        goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8));
+        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        // Hit by "Mari?" or another of OMORI's enemies: never after them.
+        targetSelector.addGoal(1, new HurtByTargetGoal(this, OmoriFoe.class, MariEntity.class).setAlertOthers());
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, OmoriFoe::prey));
+    }
+
+    protected abstract void addAttackGoals();
+
+    protected void addIdleGoals() {
+        goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8));
+    }
+
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        return prey(target) && super.canAttack(target);
+    }
+
+    @Override
+    public boolean isAlliedTo(Entity entity) {
+        return entity instanceof OmoriFoe || super.isAlliedTo(entity);
+    }
+
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
+        setData(ModAttachments.EMOTION, EMOTIONS[level.getRandom().nextInt(EMOTIONS.length)]);
+        if (omoriLevel == 0) {
+            setOmoriLevel(randomLevel());
+        }
+        return super.finalizeSpawn(level, difficulty, reason, data);
+    }
+
+    private int randomLevel() {
+        FoeKind kind = foeKind();
+        return kind.fewestLevel() + random.nextInt(kind.mostLevel() - kind.fewestLevel() + 1);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide && omoriLevel == 0) {
+            // (Summoned as it was saved, with no level: one of its kind's.)
+            setOmoriLevel(randomLevel());
+        }
+    }
+
+    // ---------------------------------------------------------------- an enemy for an OMORI of its level
+
+    /** One of its hits on an OMORI (before OMORI's DEFENSE). */
+    public float omoriDamage() {
+        return omoriDamage;
+    }
+
+    public int omoriLevel() {
+        return omoriLevel;
+    }
+
+    /** Of that OMORI level: its HEART and hits from that level's stats (OmoriStatsConfig's table, as it is now). */
+    public void setOmoriLevel(int level) {
+        omoriLevel = Mth.clamp(level, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL);
+        applyLevel();
+    }
+
+    /** OMORI's hit at a level's stats: its fist and SHINY KNIFE, and ATTACK / 10 (OmoriStatsApplier). */
+    public static float omoriHit(OmoriStats stats) {
+        return (float) (1 + ShinyKnifeItem.ATTACK_DAMAGE_BONUS + stats.attack() / 10);
+    }
+
+    /**
+     * Its stats for its level: as much HEART as that OMORI's hits ({@link FoeKind#hits}) take away, and hits that take
+     * that OMORI's {@link FoeKind#share} of HEART after its DEFENSE. (Again on each load: the table may have changed.)
+     * Hurt, it stays as hurt.
+     */
+    protected void applyLevel() {
+        if (omoriLevel == 0) {
+            return;
+        }
+        OmoriStats stats = OmoriStats.forLevel(omoriLevel);
+        float was = getMaxHealth(), hurt = was > 0 ? Mth.clamp(getHealth() / was, 0, 1) : 1;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(1, Math.round(hits() * omoriHit(stats))));
+        setHealth(getMaxHealth() * hurt);
+        omoriDamage = OmoriArmor.hitFor((float) stats.defense(), share() * stats.heart());
+    }
+
+    protected float hits() {
+        return foeKind().hits();
+    }
+
+    protected float share() {
+        return foeKind().share();
+    }
+
+    protected float minecraftDamage() {
+        return foeKind().minecraftDamage();
+    }
+
+    /** What one of its hits does to someone: to an OMORI, as its level says; to anyone else, as its Minecraft mob's. */
+    public float damageTo(Entity target) {
+        return target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0 ? omoriDamage : minecraftDamage();
+    }
+
+    /**
+     * A hit of another strength (its skills): to an OMORI, one that takes {@code share} of HEART after DEFENSE at its level;
+     * to anyone else, its Minecraft damage as much stronger as that share is than its usual one.
+     */
+    public float damageTo(Entity target, float share) {
+        if (target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0) {
+            OmoriStats stats = OmoriStats.forLevel(omoriLevel);
+            return OmoriArmor.hitFor((float) stats.defense(), share * stats.heart());
+        }
+        return minecraftDamage() * share / Math.max(0.01F, share());
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        return hurtTarget(target, damageTo(target));
+    }
+
+    /** A melee hit on {@code target} of that much (its attack's knockback, enchantments, sounds as a mob's). */
+    protected boolean hurtTarget(Entity target, float damage) {
+        AttributeInstance attack = getAttribute(Attributes.ATTACK_DAMAGE);
+        double was = attack.getBaseValue();
+        attack.setBaseValue(damage);
+        try {
+            return super.doHurtTarget(target);
+        } finally {
+            attack.setBaseValue(was);
+        }
+    }
+
+    /** The share of its OMORI enemy's EXP and CLAMS it gives (a dust slime's pieces, less). */
+    protected float rewardShare() {
+        return 1;
+    }
+
+    /** OMORI EXP it gives, beaten (as its enemy gave them with its emotion; a share of it: rounded up or down by chance). */
+    public int expGiven() {
+        return byChance(foeKind().gives(EmotionUtil.get(this), omoriLevel)[0] * rewardShare());
+    }
+
+    /** CLAMS it gives, beaten, besides what any foe gives (ClamsUtil). */
+    public int clamsGiven() {
+        return byChance(foeKind().gives(EmotionUtil.get(this), omoriLevel)[1] * rewardShare());
+    }
+
+    private int byChance(float amount) {
+        int whole = (int) amount;
+        return whole + (random.nextFloat() < amount - whole ? 1 : 0);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("OmoriLevel", omoriLevel);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.getInt("OmoriLevel") > 0) {
+            setOmoriLevel(tag.getInt("OmoriLevel"));
+        }
+    }
+}

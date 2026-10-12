@@ -19,7 +19,7 @@ class GlitchArrow extends Arrow {
 
     @Override
     protected boolean canHitEntity(Entity entity) {
-        return !(entity instanceof GlitchMob) && !(entity instanceof MariEntity) && super.canHitEntity(entity);
+        return !(entity instanceof com.omori.omorimod.foe.OmoriFoe) && !(entity instanceof MariEntity) && super.canHitEntity(entity);
     }
 
     /** Aimed at the middle of {@code target}, from its shooter's eyes, at that speed (blocks a tick), a little off. */
