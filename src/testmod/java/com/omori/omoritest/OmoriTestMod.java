@@ -6839,6 +6839,26 @@ public final class OmoriTestMod {
                 return fears.size() == 1 && fears.get(0).kind() == arena.kind && fears.get(0).omoriLevel() == Math.min(50, arena.kind.mostLevel())
                         && com.omori.omorimod.emotion.EmotionUtil.get(fears.get(0)) == com.omori.omorimod.emotion.Emotion.NEUTRAL;
             });
+            if (arena == com.omori.omorimod.fear.FearArena.Arena.DROWNING) {
+                serverCheck(1, "drowning: more black hands at each bottom the deeper; at the very bottom nothing else grows", player -> {
+                    var level = player.serverLevel();
+                    int[] hands = new int[3];
+                    int weed = 0;
+                    var p = new net.minecraft.core.BlockPos.MutableBlockPos();
+                    for (int stage = 1; stage <= 3; stage++) {
+                        int bottom = com.omori.omorimod.fear.FearArena.wellBottom(stage);
+                        for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) for (int y = bottom + 1; y <= bottom + 6; y++) {
+                            var state = level.getBlockState(p.set(arena.x + x, y, z));
+                            if (state.is(com.omori.omorimod.fear.FearArenaBlocks.HAND_UP.get())) hands[stage - 1]++;
+                            if (stage == 3 && (state.is(net.minecraft.world.level.block.Blocks.KELP) || state.is(net.minecraft.world.level.block.Blocks.SEAGRASS)
+                                    || state.is(net.minecraft.world.level.block.Blocks.KELP_PLANT))) weed++;
+                        }
+                    }
+                    LOGGER.info("[OMORITEST] drowning hands by stage: {}, weed at the bottom {}", java.util.Arrays.toString(hands), weed);
+                    return hands[0] > 0 && hands[1] > hands[0] && hands[2] > hands[1] && weed == 0;
+                });
+                step(1, () -> check("drowning: the bottom's dark there from the first stage", com.omori.omorimod.client.FearArenaClient.wellDarkness() > 0.5F));
+            }
             // Next to the fear, its place seen.
             serverCheck(1, "(" + id + ": next to the fear)", player -> {
                 Vec3 at = arena.fearAt();
@@ -7451,6 +7471,10 @@ public final class OmoriTestMod {
             return player.getY() < bottom + 2.5;
         });
         step(2, () -> check("drowning, stage " + phase + ": let go down there", !com.omori.omorimod.client.FearHands.holds(mc.player)));
+        step(1, () -> check("drowning, stage " + phase + ": the bottom's dark thicker", com.omori.omorimod.client.FearArenaClient.wellDarkness() > (phase == 2 ? 0.8F : 0.9F)));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(mc.player.position().add(1.5, 4, -3), mc.player.position().add(0, -1, 4))));
+        step(3, () -> screenshot("omoritest_arena_drowning_bottom_" + phase + ".png"));
+        step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
     }
 
     /** Where to look at an arena's fear from (the fear of drowning: where it is now). */

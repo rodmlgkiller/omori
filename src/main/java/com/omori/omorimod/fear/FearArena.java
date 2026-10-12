@@ -900,19 +900,12 @@ public final class FearArena {
             light(level, new BlockPos(cx + x, WELL_FLOORS[1] + 4, z), 6);
             light(level, new BlockPos(cx + x, WELL_BOTTOM + 4, z), 5);
         }
-        // At the bottom: seaweed.
-        for (int i = 0; i < 70; i++) {
-            BlockPos p = new BlockPos(cx - 9 + random.nextInt(19), WELL_BOTTOM + 1, -9 + random.nextInt(19));
-            if (level.getBlockState(p).is(Blocks.WATER)) {
-                level.setBlock(p, (random.nextInt(3) == 0 ? Blocks.KELP : Blocks.SEAGRASS).defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
         // Black hands reaching up from every bottom of the water, on their cords, as weed, swaying (those that will hold
-        // whoever goes down).
+        // whoever goes down): more of them and taller the deeper; at the very bottom nothing else grows.
         for (int phase = 1; phase <= 3; phase++) {
             int bottom = wellBottom(phase);
-            for (int i = 0; i < 26; i++) {
-                int x = cx - 9 + random.nextInt(19), z = -9 + random.nextInt(19), tall = 1 + random.nextInt(3);
+            for (int i = 0; i < HAND_WEED[phase - 1]; i++) {
+                int x = cx - 9 + random.nextInt(19), z = -9 + random.nextInt(19), tall = phase / 2 + 1 + random.nextInt(phase + 1);
                 if (!level.getBlockState(new BlockPos(x, bottom + 1, z)).is(Blocks.WATER)) {
                     continue;
                 }
@@ -927,6 +920,9 @@ public final class FearArena {
             }
         }
     }
+
+    /** How many black hands grow at the bottom of each stage's water. */
+    private static final int[] HAND_WEED = {22, 40, 75};
 
     /** The water's floor at {@code y} giving way (and the hands growing on it with it). */
     private static void floorGives(ServerLevel level, Arena arena, int y) {

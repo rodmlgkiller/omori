@@ -145,7 +145,8 @@ public final class FearArenaClient {
             }
             buffers.endBatch(FearRenderTypes.DARK);
         }
-        // (Anywhere: SOMETHING IN THE DARK's own dark, then it over it.)
+        wellBottomDark(event, buffers, cam);
+        // (Anywhere: SOMETHING IN THE DARK's own dark, then it over it; SOMETHING IN THE WATER over its well's.)
         InTheDarkOverlay.draw(cam, event.getModelViewMatrix(), event.getProjectionMatrix(), partial);
         com.omori.omorimod.client.something.SomethingRenderer.drawOverTheDark(event.getPoseStack(), buffers, cam, partial);
     }
@@ -155,10 +156,60 @@ public final class FearArenaClient {
     private static final int DARK_LAYERS = 18;
 
     private static void layer(VertexConsumer out, Matrix4f m, float x0, float x1, float z0, float z1, float y, float alpha) {
-        float r = 0x01 / 255F, g = 0x02 / 255F, b = 0x0C / 255F;
+        layer(out, m, x0, x1, z0, z1, y, 0x01 / 255F, 0x02 / 255F, 0x0C / 255F, alpha);
+    }
+
+    private static void layer(VertexConsumer out, Matrix4f m, float x0, float x1, float z0, float z1, float y, float r, float g, float b, float alpha) {
         out.addVertex(m, x0, y, z0).setColor(r, g, b, alpha);
         out.addVertex(m, x1, y, z0).setColor(r, g, b, alpha);
         out.addVertex(m, x1, y, z1).setColor(r, g, b, alpha);
         out.addVertex(m, x0, y, z1).setColor(r, g, b, alpha);
+    }
+
+    /**
+     * The fear of drowning's well: the bottom of its water at SOMETHING IN THE WATER's stage (where it is) under a dark of
+     * its own, as the fear of heights' (layers): dark blue at its top going black down to the bottom; taller, thicker and
+     * blacker each stage (WELL_DARK_*, by stage). SOMETHING IN THE WATER is drawn over it (SomethingRenderer).
+     */
+    private static void wellBottomDark(RenderLevelStageEvent event, MultiBufferSource.BufferSource buffers, Vec3 cam) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!inArena() || FearArena.Arena.at(mc.player.getX()) != FearArena.Arena.DROWNING) {
+            return;
+        }
+        com.omori.omorimod.something.SomethingMob water = mc.level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                mc.player.getBoundingBox().inflate(120), com.omori.omorimod.something.SomethingMob::inItsWell).stream().findFirst().orElse(null);
+        if (water == null) {
+            return;
+        }
+        int stage = water.stacked() - 1;
+        float tall = WELL_DARK_TALL[stage], most = WELL_DARK_MOST[stage], blacker = stage / 2F;
+        double floor = water.getY();
+        int cx = FearArena.Arena.DROWNING.x, half = FearArena.WELL_HALF;
+        float x0 = (float) (cx - half - cam.x), x1 = (float) (cx + half + 1 - cam.x), z0 = (float) (-half - cam.z), z1 = (float) (half + 1 - cam.z);
+        VertexConsumer out = buffers.getBuffer(FearRenderTypes.DARK);
+        Matrix4f m = event.getPoseStack().last().pose();
+        for (int k = 1; k <= WELL_DARK_LAYERS; k++) {
+            // (From the top down: after k layers, so much of what is under them is gone; dark blue going black.)
+            float had = 1 - most * (k - 1) / WELL_DARK_LAYERS, left = 1 - most * k / WELL_DARK_LAYERS, alpha = 1 - left / had;
+            float down = k / (float) WELL_DARK_LAYERS, shade = (1 - down) * (1 - blacker);
+            float y = (float) (floor + 0.02 + tall * (1 - down) - cam.y);
+            layer(out, m, x0, x1, z0, z1, y, WELL_DARK_TOP[0] * shade, WELL_DARK_TOP[1] * shade, WELL_DARK_TOP[2] * shade, alpha);
+        }
+        buffers.endBatch(FearRenderTypes.DARK);
+    }
+
+    /** The well's bottom's dark: how many layers; by stage, how tall, how much of the bottom it hides; its top's dark blue. */
+    private static final int WELL_DARK_LAYERS = 16;
+    private static final float[] WELL_DARK_TALL = {4, 5, 6}, WELL_DARK_MOST = {0.72F, 0.85F, 0.95F};
+    private static final float[] WELL_DARK_TOP = {0x08 / 255F, 0x12 / 255F, 0x48 / 255F};
+
+    /** For tests: how much of the bottom of the well's water its dark hides now (0 out of the well). */
+    public static float wellDarkness() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!inArena() || FearArena.Arena.at(mc.player.getX()) != FearArena.Arena.DROWNING) {
+            return 0;
+        }
+        return mc.level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, mc.player.getBoundingBox().inflate(120),
+                com.omori.omorimod.something.SomethingMob::inItsWell).stream().findFirst().map(w -> WELL_DARK_MOST[w.stacked() - 1]).orElse(0F);
     }
 }
