@@ -6627,7 +6627,8 @@ public final class OmoriTestMod {
             dark.setOmoriLevel(45);
             level.addFreshEntity(dark);
             int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player), clamsHad = com.omori.omorimod.clams.ClamsUtil.get(player);
-            dark.hurt(player.damageSources().playerAttack(player), 100000);
+            boolean hurtOk = dark.hurt(player.damageSources().playerAttack(player), 100000);
+            LOGGER.info("[OMORITEST] fear hit: {}, alive {}, health {}, removed {}", hurtOk, dark.isAlive(), dark.getHealth(), dark.isRemoved());
             int gotExp = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp, gotClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clamsHad;
             LOGGER.info("[OMORITEST] fear beaten: {} EXP, {} CLAMS (its HEART {})", gotExp, gotClams, dark.getMaxHealth());
             return gotExp == 10000 && gotClams == Math.round(dark.getMaxHealth() / 2) + 1000;
@@ -6901,27 +6902,26 @@ public final class OmoriTestMod {
                 case SPIDERS -> serverCheck(1, "spiders: the lights out, the dark over the eyes", player ->
                         player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
                 case DROWNING -> {
-                    // It is the well's walls: nothing of it to hit in the middle, its parts round the walls about the
-                    // player's depth, a blow on one of them a blow on it; the client draws it round them.
-                    serverCheck(5, "drowning: it is the well's walls all round, hit where they are", player -> {
+                    // At the bottom of the water of its stage (now the well's), its back to the wall across from the
+                    // way in, facing it; the drawings of its stages before stacked over it (its body as tall); a blow on
+                    // it hurts it. Then seen from the water before it.
+                    serverCheck(40, "drowning: at the bottom of the water against the far wall, its stages' drawings stacked over it", player -> {
                         var fear = fearOf(player, arena);
-                        var parts = fear.getParts();
-                        boolean round = parts.length > 0 && java.util.Arrays.stream(parts).allMatch(p -> p.isPickable()
-                                && Math.max(Math.abs(p.getX() - (arena.x + 0.5)), Math.abs(p.getZ() - 0.5)) > 8.5
-                                && Math.abs(p.getY() + 5 - fear.getY()) < 0.5);
-                        float wallHad = fear.getHealth();
+                        float base = fear.getType().getDimensions().height() * fear.getScale();
+                        float wellHad = fear.getHealth();
                         fear.invulnerableTime = 0;
-                        player.attack(parts[parts.length / 2]);
-                        LOGGER.info("[OMORITEST] drowning walls: wrapped {}, pickable {}, at {}, player y {}, parts round {}, HEART {} -> {}",
-                                fear.wrapped(), fear.isPickable(), fear.position(), player.getY(), round, wallHad, fear.getHealth());
-                        return fear.wrapped() && !fear.isPickable() && round && Math.abs(fear.getY() - player.getY()) < 1.5 && fear.getHealth() < wallHad;
+                        player.attack(fear);
+                        LOGGER.info("[OMORITEST] drowning fear: at {}, yaw {}, stacked {}, height {} (base {}), HEART {} -> {}", fear.position(),
+                                fear.getYRot(), fear.stacked(), fear.getBbHeight(), base, wellHad, fear.getHealth());
+                        return fear.inItsWell() && fear.getZ() > com.omori.omorimod.fear.FearArena.WELL_HALF - 2
+                                && Math.abs(fear.getY() - (com.omori.omorimod.fear.FearArena.WELL_BOTTOM + 1)) < 0.1
+                                && Math.abs(fear.getX() - (arena.x + 0.5)) < 0.1 && fear.stacked() == 3
+                                && Math.abs(fear.getBbHeight() - 3 * base) < 0.05 && fear.getHealth() < wellHad;
                     });
-                    step(1, () -> check("drowning: seen as the walls on the client",
-                            com.omori.omorimod.client.something.InTheWaterWalls.wrapped() != null));
-                    step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 0.5, 120, 6), new Vec3(arena.x - 2, 124, -11))));
-                    step(3, () -> screenshot("omoritest_arena_drowning_walls.png"));
-                    step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x - 2, 76, 2), new Vec3(arena.x - 10, 72, -3))));
-                    step(3, () -> screenshot("omoritest_arena_drowning_walls_deep.png"));
+                    step(1, () -> check("drowning: the client sees it three drawings tall too", mc.level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                            mc.player.getBoundingBox().inflate(120), m -> m.inItsWell()).stream().anyMatch(m -> m.stacked() == 3)));
+                    step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 2.5, 56, 2.5), new Vec3(arena.x + 0.5, 56.5, 11))));
+                    step(3, () -> screenshot("omoritest_arena_drowning_stacked.png"));
                     step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
                     // At the bottom: OMORI drowns for real, but in the bubbles.
                     commands(1, "gamemode survival", "effect give @s resistance 60 4 true");

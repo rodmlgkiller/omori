@@ -80,6 +80,8 @@ public final class FearArena {
     public static final String TAG = "omori_fear_arena";
     /** From coming in to the fear being there; from beating it to going back (ticks). */
     private static final int SPAWN_DELAY = 60, RETURN_DELAY = 100;
+    /** How fast SOMETHING IN THE WATER sinks to the next bottom (blocks a tick). */
+    private static final double SINKING = 0.6;
 
     /** An arena: its fear, its SOMETHING, and its middle (x; they are 1000 blocks apart). */
     public enum Arena {
@@ -133,7 +135,7 @@ public final class FearArena {
             return switch (this) {
                 case HEIGHTS -> new Vec3(x + 0.5, LANDING + 1, 45.5);
                 case SPIDERS -> new Vec3(x + 0.5, SPIDERS_FLOOR + 1, -5.5);
-                case DROWNING -> new Vec3(x + 0.5, WELL_FLOORS[0] + 1, 5.5);
+                case DROWNING -> inTheWaterAt(1, 2.5F);
             };
         }
     }
@@ -145,29 +147,20 @@ public final class FearArena {
     /** DROWNING: the house's floor (the water's top), the floors one stands on going down, the bottom. */
     public static final int WELL_TOP = 141, WELL_BOTTOM = 50;
     public static final int[] WELL_FLOORS = {122, 95};
-    /** The well's inside: the blocks this many about its middle each way; one of its walls' width, all four's. */
+    /** The well's inside: the blocks this many about its middle each way. */
     public static final int WELL_HALF = 10;
-    public static final double WELL_SIDE = 2 * WELL_HALF + 1, WELL_ROUND = 4 * WELL_SIDE;
 
-    /**
-     * A point on the well's walls' faces (SOMETHING IN THE WATER's, all round it), {@code in} from them (y 0): going
-     * round from its north-west corner, each wall from its left to its right as seen from inside.
-     */
-    public static Vec3 wellWall(double along, double in) {
-        double s = (along % WELL_ROUND + WELL_ROUND) % WELL_ROUND;
-        int side = Math.min(3, (int) (s / WELL_SIDE));
-        return wellWall(side, s - side * WELL_SIDE, in);
+    /** The bottom of the water at the fight's {@code phase} (what is left of the floors: the first, the second, the well's). */
+    public static int wellBottom(int phase) {
+        return phase <= 1 ? WELL_FLOORS[0] : phase == 2 ? WELL_FLOORS[1] : WELL_BOTTOM;
     }
 
-    /** That point on wall {@code side} (0 north, 1 east, 2 south, 3 west), {@code t} along it. */
-    public static Vec3 wellWall(int side, double t, double in) {
-        double x0 = Arena.DROWNING.x - WELL_HALF, x1 = Arena.DROWNING.x + WELL_HALF + 1, z0 = -WELL_HALF, z1 = WELL_HALF + 1;
-        return switch (side) {
-            case 0 -> new Vec3(x0 + t, 0, z0 + in);
-            case 1 -> new Vec3(x1 - in, 0, z0 + t);
-            case 2 -> new Vec3(x1 - t, 0, z1 - in);
-            default -> new Vec3(x0 + in, 0, z1 - t);
-        };
+    /**
+     * Where SOMETHING IN THE WATER is at the fight's {@code phase}: at the bottom of the water, its back to the wall across
+     * from the way in (the house's stairs come down from the north), facing them.
+     */
+    public static Vec3 inTheWaterAt(int phase, float width) {
+        return new Vec3(Arena.DROWNING.x + 0.5, wellBottom(phase) + 1, WELL_HALF + 1 - width / 2 - 0.05);
     }
 
     /** Whether {@code entity} is down in the fear of drowning's well. */
@@ -536,10 +529,13 @@ public final class FearArena {
                 }
             }
             case DROWNING -> {
-                // It is the well's walls all round (SomethingMob.wrapped): what of it there is to aim skills at, in the
-                // middle, as deep as whoever is down there.
-                double deep = players.stream().filter(FearArena::inWell).mapToDouble(Entity::getY).average().orElse(fear.getY());
-                fear.moveTo(arena.x + 0.5, Mth.clamp(deep, WELL_BOTTOM + 1, WELL_TOP - 1), 0.5, fear.getYRot(), 0);
+                // It stays at the bottom of the water against the far wall (SomethingMob.inItsWell); when the floor gives
+                // way, it sinks to the next bottom.
+                Vec3 at = inTheWaterAt(fight.phase, fear.getBbWidth());
+                double y = fear.getY() > at.y ? Math.max(at.y, fear.getY() - SINKING) : at.y;
+                fear.moveTo(at.x, y, at.z, 180, 0);
+                fear.setYHeadRot(180);
+                fear.setYBodyRot(180);
                 fear.setDeltaMovement(Vec3.ZERO);
                 if (fight.phase == 3 && now >= fight.nextPulse) {
                     fight.nextPulse = now + 20;

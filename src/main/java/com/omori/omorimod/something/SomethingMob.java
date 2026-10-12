@@ -79,133 +79,41 @@ public class SomethingMob extends OmoriFoe {
             goalSelector.removeAllGoals(goal -> goal instanceof net.minecraft.world.entity.ai.goal.FloatGoal);
             getNavigation().setCanFloat(false);
         }
-        // SOMETHING IN THE WATER in its well is its walls: what is hit of it there (their ids following its own, as the
-        // dragon's parts').
-        parts = new WallPart[kind == SomethingKind.SOMETHING_IN_THE_WATER ? WALL_PARTS : 0];
-        for (int i = 0; i < parts.length; i++) {
-            parts[i] = new WallPart(this);
-        }
-        if (parts.length > 0) {
-            setId(ENTITY_COUNTER.getAndAdd(parts.length + 1) + 1);
-        }
     }
 
-    // ---------------------------------------------------------------- SOMETHING IN THE WATER, all round its well
-
-    /** How many parts of it go round the well, how wide and tall each, how far out of the wall. */
-    private static final int WALL_PARTS = 28;
-    private static final float PART_WIDTH = 3, PART_HEIGHT = 10, PART_OUT = 0.75F;
-    private final WallPart[] parts;
+    // ---------------------------------------------------------------- SOMETHING IN THE WATER, in its well
 
     /**
-     * Whether it is in its well (the fear of drowning's arena): no longer one thing swimming there but the well's walls
-     * all round (client/something/InTheWaterWalls draws them, deeper ever further on), hit where they are (its parts, at
-     * the depth of whoever is there), its turns reaching anyone in the well; itself, unseen in the middle.
+     * Whether it is in its well (the fear of drowning's arena, FearArena): there it stays where it is put (at the bottom
+     * of the water, against the wall facing the way in), facing the way in rather than whoever looks at it, its turns
+     * reaching anyone in the well; and the drawings of the stages it has been through stay over it (stacked()).
      */
-    public boolean wrapped() {
+    public boolean inItsWell() {
         return kind == SomethingKind.SOMETHING_IN_THE_WATER && com.omori.omorimod.fear.FearArena.inWell(this);
     }
 
-    @Override
-    public void setId(int id) {
-        super.setId(id);
-        if (parts != null) {
-            for (int i = 0; i < parts.length; i++) {
-                parts[i].setId(id + i + 1);
-            }
+    /** How many of its drawings are stacked (its HEART's thirds gone, plus one) in its well; elsewhere 1. */
+    public int stacked() {
+        if (!inItsWell()) {
+            return 1;
         }
+        float left = getMaxHealth() > 0 ? getHealth() / getMaxHealth() : 1;
+        return left > 2 / 3F ? 1 : left > 1 / 3F ? 2 : 3;
     }
 
-    @Override
-    public boolean isMultipartEntity() {
-        return parts.length > 0;
-    }
+    /** (Its body as tall as its stacked drawings.) */
+    private int stackedWas = 1;
 
     @Override
-    public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
-        return parts;
+    protected net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose) {
+        net.minecraft.world.entity.EntityDimensions base = super.getDefaultDimensions(pose);
+        int stacked = stacked();
+        return stacked == 1 ? base : net.minecraft.world.entity.EntityDimensions.scalable(base.width(), base.height() * stacked);
     }
 
-    /** Its parts round the well's walls about its depth; elsewhere, all on it. */
-    private void placeParts() {
-        boolean wrapped = wrapped();
-        for (int i = 0; i < parts.length; i++) {
-            Vec3 at = wrapped ? com.omori.omorimod.fear.FearArena.wellWall((i + 0.5) * com.omori.omorimod.fear.FearArena.WELL_ROUND / parts.length, PART_OUT)
-                    .add(0, getY() - PART_HEIGHT / 2, 0) : position();
-            WallPart part = parts[i];
-            part.xo = part.getX();
-            part.yo = part.getY();
-            part.zo = part.getZ();
-            part.setPos(at.x, at.y, at.z);
-        }
-    }
-
-    /** A part of SOMETHING IN THE WATER in the wall: hit, it is hit. */
-    public static final class WallPart extends net.neoforged.neoforge.entity.PartEntity<SomethingMob> {
-        private static final net.minecraft.world.entity.EntityDimensions SIZE = net.minecraft.world.entity.EntityDimensions.scalable(PART_WIDTH, PART_HEIGHT);
-
-        WallPart(SomethingMob parent) {
-            super(parent);
-            refreshDimensions();
-        }
-
-        @Override
-        protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
-        }
-
-        @Override
-        protected void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
-        }
-
-        @Override
-        protected void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
-        }
-
-        @Override
-        public boolean isPickable() {
-            return getParent().wrapped() && getParent().isAlive();
-        }
-
-        @Override
-        public boolean hurt(DamageSource source, float amount) {
-            return !isInvulnerableTo(source) && getParent().isAlive() && getParent().hurt(source, amount);
-        }
-
-        @Override
-        public boolean is(net.minecraft.world.entity.Entity entity) {
-            return this == entity || getParent() == entity;
-        }
-
-        @Override
-        public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
-            return SIZE;
-        }
-
-        @Override
-        public boolean shouldBeSaved() {
-            return false;
-        }
-    }
-
-    /** Wrapped round its well, nothing of it in the middle to hit (its parts are). */
-    @Override
-    public boolean isPickable() {
-        return !wrapped() && super.isPickable();
-    }
-
-    /** Whether {@code target} is down in the well with it (wrapped: all of it is near). */
+    /** Whether {@code target} is down in the well with it. */
     private boolean inWellWithIt(LivingEntity target) {
         return target.level() == level() && com.omori.omorimod.fear.FearArena.inWell(target);
-    }
-
-    /** The well's wall nearest to {@code target}, at its height. */
-    private static Vec3 nearestWall(LivingEntity target) {
-        double x0 = com.omori.omorimod.fear.FearArena.Arena.DROWNING.x - com.omori.omorimod.fear.FearArena.WELL_HALF;
-        double x1 = x0 + com.omori.omorimod.fear.FearArena.WELL_SIDE, z0 = -com.omori.omorimod.fear.FearArena.WELL_HALF;
-        double z1 = z0 + com.omori.omorimod.fear.FearArena.WELL_SIDE, x = target.getX(), z = target.getZ();
-        double west = x - x0, east = x1 - x, north = z - z0, south = z1 - z, least = Math.min(Math.min(west, east), Math.min(north, south));
-        return least == west ? new Vec3(x0, target.getY(), z) : least == east ? new Vec3(x1, target.getY(), z)
-                : least == north ? new Vec3(x, target.getY(), z0) : new Vec3(x, target.getY(), z1);
     }
 
     /**
@@ -294,9 +202,9 @@ public class SomethingMob extends OmoriFoe {
             if (target == null) {
                 return;
             }
-            // (Wrapped round its well it goes nowhere: it is all round them.)
-            boolean wrapped = wrapped(), near = near(target, 0), sees = wrapped || getSensing().hasLineOfSight(target);
-            if (!wrapped && (!near || !sees)) {
+            // (In its well it goes nowhere: it stays where it is, reaching all of it.)
+            boolean stays = inItsWell(), near = near(target, 0), sees = stays || getSensing().hasLineOfSight(target);
+            if (!stays && (!near || !sees)) {
                 getNavigation().moveTo(target, 1.0);
             } else {
                 getNavigation().stop();
@@ -309,9 +217,9 @@ public class SomethingMob extends OmoriFoe {
         }
     }
 
-    /** Whether {@code target} is within its reach (and {@code more} blocks), edge to edge (wrapped: anywhere in its well). */
+    /** Whether {@code target} is within its reach (and {@code more} blocks), edge to edge (in its well: anywhere in it). */
     private boolean near(LivingEntity target, float more) {
-        if (wrapped()) {
+        if (inItsWell()) {
             return inWellWithIt(target);
         }
         double gap = Math.sqrt(distanceToSqr(target)) - getBbWidth() / 2 - target.getBbWidth() / 2;
@@ -479,19 +387,18 @@ public class SomethingMob extends OmoriFoe {
         return amount > 0 && target.hurt(damageSources().indirectMagic(this, this), amount);
     }
 
-    /** Towards it (wrapped: into the nearest wall, and down). */
     private void pull(LivingEntity target, double strength) {
-        boolean wrapped = wrapped();
-        Vec3 towards = (wrapped ? nearestWall(target) : position()).subtract(target.position()).normalize().scale(strength);
-        target.push(towards.x, wrapped ? -0.2 : 0.15, towards.z);
+        Vec3 towards = position().subtract(target.position()).normalize().scale(strength);
+        target.push(towards.x, 0.15, towards.z);
         target.hurtMarked = true;
     }
 
-    /** Everyone it would go after within {@code range} blocks (wrapped: everyone in its well). */
+    /** Everyone it would go after within {@code range} blocks (in its well: everyone in it). */
     private List<LivingEntity> around(float range) {
-        if (wrapped()) {
-            return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(com.omori.omorimod.fear.FearArena.WELL_SIDE, 100,
-                    com.omori.omorimod.fear.FearArena.WELL_SIDE), e -> e != this && OmoriFoe.prey(e) && canAttack(e) && inWellWithIt(e));
+        if (inItsWell()) {
+            int span = 2 * com.omori.omorimod.fear.FearArena.WELL_HALF + 2;
+            return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(span, 100, span),
+                    e -> e != this && OmoriFoe.prey(e) && canAttack(e) && inWellWithIt(e));
         }
         return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range), e -> e != this && OmoriFoe.prey(e) && canAttack(e));
     }
@@ -548,7 +455,12 @@ public class SomethingMob extends OmoriFoe {
     @Override
     public void tick() {
         super.tick();
-        placeParts();
+        int stacked = stacked();
+        if (stacked != stackedWas) {
+            // (A stage on in its well: its next drawing under the others, its body taller.)
+            stackedWas = stacked;
+            refreshDimensions();
+        }
         if (level().isClientSide) {
             return;
         }

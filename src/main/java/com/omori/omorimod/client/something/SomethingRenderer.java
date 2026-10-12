@@ -36,7 +36,7 @@ import org.joml.Matrix4f;
 public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<SomethingMob>> {
 
     /** A drawing: its file, one frame's size, and how many frames each row (motion) has. */
-    record Sheet(ResourceLocation texture, int cellW, int cellH, int[] rows) {
+    private record Sheet(ResourceLocation texture, int cellW, int cellH, int[] rows) {
         Sheet(String name, int cellW, int cellH, int... rows) {
             this(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/something/" + name + ".png"), cellW, cellH, rows);
         }
@@ -46,7 +46,7 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
         }
     }
 
-    static final Sheet[] WATER = {new Sheet("in_the_water_1", 580, 430, 4), new Sheet("in_the_water_2", 593, 480, 4),
+    private static final Sheet[] WATER = {new Sheet("in_the_water_1", 580, 430, 4), new Sheet("in_the_water_2", 593, 480, 4),
             new Sheet("in_the_water_3", 601, 480, 4)};
 
     private static Sheet sheet(SomethingKind kind) {
@@ -92,7 +92,7 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
 
     @Override
     protected float getShadowRadius(SomethingMob entity) {
-        return entity.wrapped() ? 0 : super.getShadowRadius(entity);
+        return entity.inItsWell() ? 0 : super.getShadowRadius(entity);
     }
 
     @Override
@@ -105,26 +105,39 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
         if (NeoForge.EVENT_BUS.post(new RenderLivingEvent.Pre<>(entity, this, partialTick, pose, buffers, light)).isCanceled()) {
             return;
         }
-        if (entity.wrapped()) {
-            // Round its well it is the walls (InTheWaterWalls): nothing of it here.
-        } else if (kind == SomethingKind.SOMETHING_IN_THE_DARK) {
+        if (kind == SomethingKind.SOMETHING_IN_THE_DARK) {
             // Drawn later, over the dark it brings (client/FearArenaClient: drawOverTheDark): it is the dark.
             OVER_THE_DARK.add(entity);
+        } else if (entity.inItsWell()) {
+            // Drawn later with less of the deep water's haze on it, or it would be lost in it.
+            THROUGH_THE_WATER.add(entity);
         } else {
             draw(entity, partialTick, pose, buffers);
         }
         NeoForge.EVENT_BUS.post(new RenderLivingEvent.Post<>(entity, this, partialTick, pose, buffers, light));
     }
 
-    /** SOMETHING IN THE DARKs to draw over the dark this frame. */
-    private static final java.util.List<SomethingMob> OVER_THE_DARK = new java.util.ArrayList<>();
+    /** SOMETHING IN THE DARKs to draw over the dark this frame; SOMETHING IN THE WATER in its well. */
+    private static final java.util.List<SomethingMob> OVER_THE_DARK = new java.util.ArrayList<>(), THROUGH_THE_WATER = new java.util.ArrayList<>();
+    /** How much further the water's haze reaches on SOMETHING IN THE WATER in its well. */
+    private static final float HAZE = 2.5F;
 
     /** Those, now (at the camera: {@code cam}), after the dark (client/FearArenaClient). */
     public static void drawOverTheDark(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partialTick) {
-        if (OVER_THE_DARK.isEmpty()) {
+        drawNow(OVER_THE_DARK, pose, buffers, cam, partialTick);
+        if (!THROUGH_THE_WATER.isEmpty()) {
+            float fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd * HAZE);
+            drawNow(THROUGH_THE_WATER, pose, buffers, cam, partialTick);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
+        }
+    }
+
+    private static void drawNow(java.util.List<SomethingMob> deferred, PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partialTick) {
+        if (deferred.isEmpty()) {
             return;
         }
-        for (SomethingMob entity : OVER_THE_DARK) {
+        for (SomethingMob entity : deferred) {
             if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof SomethingRenderer renderer) {
                 Vec3 at = entity.getPosition(partialTick);
                 pose.pushPose();
@@ -133,47 +146,63 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
                 pose.popPose();
             }
         }
-        OVER_THE_DARK.clear();
+        deferred.clear();
         buffers.endBatch();
     }
 
-    /** Its drawing, at its feet ({@code pose}). */
+    /**
+     * Its drawing, at its feet ({@code pose}), turned to the camera. SOMETHING IN THE WATER: its water rising as it is
+     * hurt (its three drawings); in its well, facing the way in (not the camera), the drawings of the stages it has been
+     * through stacked over the one it is at (SomethingMob.stacked), so many as tall.
+     */
     private void draw(SomethingMob entity, float partialTick, PoseStack pose, MultiBufferSource buffers) {
-        Sheet drawn = sheet;
+        Sheet[] drawings = {sheet};
+        boolean facingIn = false;
         if (kind == SomethingKind.SOMETHING_IN_THE_WATER) {
-            // Its water rising as it is hurt.
             float left = entity.getHealth() / entity.getMaxHealth();
-            drawn = WATER[left > 2 / 3F ? 0 : left > 1 / 3F ? 1 : 2];
+            int stage = left > 2 / 3F ? 0 : left > 1 / 3F ? 1 : 2;
+            facingIn = entity.inItsWell();
+            int stacked = facingIn ? entity.stacked() : 1;
+            drawings = new Sheet[stacked];
+            for (int i = 0; i < stacked; i++) {
+                // (From the bottom up: the stage it is at, then the ones before it.)
+                drawings[i] = WATER[facingIn ? stacked - 1 - i : stage];
+            }
         }
-        int row = 0, frame = entity.tickCount / 4 % drawn.rows[0];
+        int row = 0, frame = entity.tickCount / 4 % drawings[0].rows[0];
         float alpha = 1;
         if (entity.deathTime > 0) {
             float dying = Math.min(1, (entity.deathTime + partialTick) / 20);
             if (kind == SomethingKind.SOMETHING) {
                 // SOMETHING going, as in OMORI (its second row).
                 row = 1;
-                frame = Math.min(drawn.rows[1] - 1, (int) (dying * drawn.rows[1]));
+                frame = Math.min(drawings[0].rows[1] - 1, (int) (dying * drawings[0].rows[1]));
                 alpha = 1 - dying * 0.5F;
             } else {
                 alpha = 1 - dying;
             }
         }
-        float height = entity.getBbHeight(), width = height * drawn.cellW / drawn.cellH;
+        float height = entity.getBbHeight() / drawings.length;
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vec3 at = entity.getPosition(partialTick);
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
-        int columns = drawn.columns(), rows = drawn.rows.length;
-        float u0 = frame / (float) columns, u1 = (frame + 1) / (float) columns, v0 = row / (float) rows, v1 = (row + 1) / (float) rows;
+        // (Facing the way in: north, the way the well's stairs come down.)
+        pose.mulPose(Axis.YP.rotation(facingIn ? Mth.PI : (float) Math.atan2(camera.x - at.x, camera.z - at.z)));
         int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0);
         int colour = (int) (Mth.clamp(alpha, 0, 1) * 255) << 24 | 0xFFFFFF;
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(drawn.texture));
-        Matrix4f m = pose.last().pose();
-        // (Its drawing's left on the camera's left: x goes to the camera's right.)
-        vertex(out, pose, m, -width / 2, height, u0, v0, colour, overlay);
-        vertex(out, pose, m, -width / 2, 0, u0, v1, colour, overlay);
-        vertex(out, pose, m, width / 2, 0, u1, v1, colour, overlay);
-        vertex(out, pose, m, width / 2, height, u1, v0, colour, overlay);
+        for (int i = 0; i < drawings.length; i++) {
+            Sheet drawn = drawings[i];
+            float width = height * drawn.cellW / drawn.cellH, y0 = i * height, y1 = y0 + height;
+            int columns = drawn.columns(), rows = drawn.rows.length;
+            float u0 = frame / (float) columns, u1 = (frame + 1) / (float) columns, v0 = row / (float) rows, v1 = (row + 1) / (float) rows;
+            VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(drawn.texture));
+            Matrix4f m = pose.last().pose();
+            // (Its drawing's left on the camera's left: x goes to the camera's right.)
+            vertex(out, pose, m, -width / 2, y1, u0, v0, colour, overlay);
+            vertex(out, pose, m, -width / 2, y0, u0, v1, colour, overlay);
+            vertex(out, pose, m, width / 2, y0, u1, v1, colour, overlay);
+            vertex(out, pose, m, width / 2, y1, u1, v0, colour, overlay);
+        }
         pose.popPose();
     }
 

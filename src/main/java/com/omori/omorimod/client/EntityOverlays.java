@@ -107,11 +107,10 @@ public final class EntityOverlays {
         return (omori || overOmori) && showsHealthBar(entity, me);
     }
 
-    /** Living, visible to us, close enough and able to take damage (not "Mari?" TOAST: a slice of bread; nor SOMETHING IN THE WATER all round its well: it has its bar). */
+    /** Living, visible to us, close enough and able to take damage (not "Mari?" TOAST: a slice of bread). */
     private static boolean showsHealthBar(LivingEntity entity, LocalPlayer me) {
         return entity.isAlive()
                 && !(entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast())
-                && !(entity instanceof com.omori.omorimod.something.SomethingMob wrapped && wrapped.wrapped())
                 && !entity.isInvisibleTo(me)
                 && !(entity instanceof ArmorStand)
                 && entity.distanceToSqr(me) < InvulnerableSync.RANGE * InvulnerableSync.RANGE
