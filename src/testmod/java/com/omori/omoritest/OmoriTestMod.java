@@ -5197,6 +5197,14 @@ public final class OmoriTestMod {
         });
         step(2, () -> mc.options.keyUp.setDown(true));
         step(8, () -> mc.options.keyUp.setDown(false));
+        // (Walking on, into its doors: inside the church now, see bs_church.)
+        serverCheck(15, "...up its steps and on into its doors: inside the CHURCH OF SOMETHING", player ->
+                com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 456);
+        serverCheck(1, "(back on the landing, its back to the doors)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 1, at.blockZ(13) + 1, 0, 10);
+            return true;
+        });
         serverCheck(15, "...standing on it, half a block up", player -> player.onGround()
                 && Math.abs(player.getY() - (floorY(455, 20, 13) + com.omori.omorimod.headspace.HsMap.LANDING_HEIGHT)) < 0.05
                 && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
