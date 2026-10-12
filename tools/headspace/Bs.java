@@ -25,6 +25,11 @@ public class Bs {
             {510, 34, 34, 2, "Fish out of Water"}, {463, 10, 83, 2, "Raft"}, {512, 14, 2, 2, "Twoside"},
             {511, 20, 22, 2, "Time"}, {506, 36, 19, 2, "Incubation Chamber"}, {464, 10, 159, 8, "Playground"},
             {455, 18, 73, 2, "Snowy Hill"}};
+    /**
+     * Places inside a sequence's (assets/omori/blackspace/insides.json), gone into by its ways (OMORI's teleports): map,
+     * where its way in comes out, facing, name, the sequence's map. SNOWY HILL's church: the CHURCH OF SOMETHING.
+     */
+    static final Object[][] INSIDES = {{456, 10, 46, 8, "Church of Something", 455}};
     static final String RAW = "https://raw.githubusercontent.com/Escartem/OmoriSource/master/project/";
     /** OMORI's name box codes for its friends. */
     static final Map<String, String> FRIENDS = Map.of("bas", "BASIL", "kel", "KEL", "aub", "AUBREY", "her", "HERO", "mar", "MARI",
@@ -104,11 +109,15 @@ public class Bs {
         Files.createDirectories(sheetsOut);
         facesOut = res.resolve("assets/omori/textures/blackspace/faces");
         Files.createDirectories(facesOut);
-        JsonArray all = new JsonArray();
-        for (Object[] s : SEQUENCES) {
+        JsonArray all = new JsonArray(), insides = new JsonArray();
+        List<Object[]> both = new ArrayList<>(Arrays.asList(SEQUENCES));
+        both.addAll(Arrays.asList(INSIDES));
+        for (Object[] s : both) {
             int id = (int) s[0];
+            boolean inside = s.length > 5;
             JsonObject seq = new JsonObject();
             seq.addProperty("map", id);
+            if (inside) seq.addProperty("parent", (int) s[5]);
             seq.addProperty("x", (int) s[1]);
             seq.addProperty("y", (int) s[2]);
             seq.addProperty("dir", (int) s[3]);
@@ -214,6 +223,15 @@ public class Bs {
                     }
                 }
             }
+            if (inside) {
+                // (Inside a sequence's place: no key there, no RED HANDS; its events only.)
+                seq.remove("key");
+                seq.remove("door");
+                seq.add("hands", new JsonArray());
+                seq.add("events", events);
+                insides.add(seq);
+                continue;
+            }
             if (KEY_IN.containsKey(id)) {
                 // (In one of those events, found once it is used: WATERMELON's melons. Without BASIL to lead the way
                 // out, the RED HANDS come where OMORI came in.)
@@ -250,6 +268,7 @@ public class Bs {
         Path out = res.resolve("assets/omori/blackspace/sequences.json");
         Files.createDirectories(out.getParent());
         Files.writeString(out, new GsonBuilder().create().toJson(all));
+        Files.writeString(out.resolveSibling("insides.json"), new GsonBuilder().create().toJson(insides));
         Files.writeString(out.resolveSibling("faces.json"), new GsonBuilder().create().toJson(FACES));
         mergeLang(res.resolve("assets/omori/lang/en_us.json"));
         sounds(res);

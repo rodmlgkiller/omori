@@ -17,3 +17,8 @@ BLACK SPACE's sequences (`Hs.BLACK_SPACE`) are generated the same way (flat, bla
 `Bs.java` writes `assets/omori/blackspace/sequences.json` (their order, arrival, door, key, red hands) from their events:
 
     java -cp gson-2.10.jar Bs.java <workDir> <omori/src/main/resources>
+
+Places inside a sequence's (`Bs.INSIDES`: the CHURCH OF SOMETHING, map 456, inside SNOWY HILL's church) are made the
+same way (Hs: in `BLACK_SPACE`, its back wall a `STAND` backdrop) and written by `Bs.java` to
+`assets/omori/blackspace/insides.json` (their events, no key, no RED HANDS); the mod lets the ways between a sequence
+and its inside through (headspace/Headspace: walked into, facing them, when their tiles can't be stepped on).

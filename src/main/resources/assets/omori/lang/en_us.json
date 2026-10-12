@@ -891,5 +891,9 @@
   "item.omori.something_lilli_spawn_egg": "??? (LILLI) Spawn Egg",
   "item.omori.something_merci_spawn_egg": "??? (MERCI) Spawn Egg",
   "item.omori.something_nanci_spawn_egg": "??? (NANCI) Spawn Egg",
-  "item.omori.something_salli_spawn_egg": "??? (SALLI) Spawn Egg"
+  "item.omori.something_salli_spawn_egg": "??? (SALLI) Spawn Egg",
+  "blackspace.omori.black_space_rev.message_194": "SUNNY... Why did it end up like this?",
+  "blackspace.omori.bs_basils_shadow.message_30": "SUNNY... The truth is here.",
+  "blackspace.omori.bs_basils_shadow.message_31": "You've been running from this for so long.",
+  "blackspace.omori.bs_basils_shadow.message_33": "But this time, we can face it together."
 }

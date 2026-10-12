@@ -645,6 +645,26 @@ public final class Headspace {
         return false;
     }
 
+    /**
+     * A way on tiles that can't be stepped on (a door in a wall): the way one faces walking into it from the side one
+     * can stand on (8 up, 2 down, 4 left, 6 right); 0 if it is stepped on.
+     */
+    private static int intoFace(HsMap map, HsMap.Transfer t) {
+        if (walkable(map, t.x0(), t.y0())) {
+            return 0;
+        }
+        if (t.y1() + 1 < map.height && walkable(map, t.x0(), t.y1() + 1)) {
+            return 8;
+        }
+        if (t.y0() > 0 && walkable(map, t.x0(), t.y0() - 1)) {
+            return 2;
+        }
+        if (t.x1() + 1 < map.width && walkable(map, t.x1() + 1, t.y0())) {
+            return 4;
+        }
+        return t.x0() > 0 && walkable(map, t.x0() - 1, t.y0()) ? 6 : 0;
+    }
+
     /** A way out to somewhere not here (further than the fears let anyone go): closed. */
     private static boolean blockedWay(HsMap map, int tx, int ty) {
         for (HsMap.Transfer t : map.transfers) {
@@ -740,15 +760,18 @@ public final class Headspace {
         boolean walking = !player.isSpectator() && player.getY() < HsWorld.placement(id).y() + 3 + 2 * map.level(Mth.floor(x), Mth.floor(y));
         for (HsMap.Transfer t : walking ? map.transfers : java.util.List.<HsMap.Transfer>of()) {
             boolean on = t.contains(Mth.floor(x), Mth.floor(y));
-            if (t.face() != 0) {
-                // Walking into it (the stump's hole is solid): just in front of it, facing it.
+            // Between a sequence and the place inside it (SNOWY HILL's church doors): open in BLACK SPACE too.
+            boolean inside = com.omori.omorimod.blackspace.BlackSpaceSequence.linked(id, t.map());
+            int face = t.face() != 0 ? t.face() : inside ? intoFace(map, t) : 0;
+            if (face != 0) {
+                // Walking into it (the stump's hole is solid; the church's doors): just in front of it, facing it.
                 float ax = x + (facing == 4 ? -0.6F : facing == 6 ? 0.6F : 0), ay = y + (facing == 8 ? -0.6F : facing == 2 ? 0.6F : 0);
-                on = facing == t.face() && t.contains(Mth.floor(ax), Mth.floor(ay));
+                on = facing == face && t.contains(Mth.floor(ax), Mth.floor(ay));
             }
             // Where maps meet, the way is walked; up a ladder, climbed.
             // (Not in BLACK SPACE's sequences: their ways out are their own, RAFT's raft asking first.)
             if (on && !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) || t.map() == NEIGHBORS_ROOM)
-                    && !com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())) {
+                    && (inside || !com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level()))) {
                 way = t;
             }
         }

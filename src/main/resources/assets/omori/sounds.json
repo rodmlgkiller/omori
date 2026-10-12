@@ -76,6 +76,7 @@
   "music.bs_waiting_for": {"sounds": [{"name": "omori:music/bs_waiting_for", "stream": true}]},
   "music.bs_nawa": {"sounds": [{"name": "omori:music/bs_nawa", "stream": true}]},
   "music.bs_white_pillars": {"sounds": [{"name": "omori:music/bs_white_pillars", "stream": true}]},
+  "music.bs_temple": {"sounds": [{"name": "omori:music/bs_temple", "stream": true}]},
   "music.bs_jungle_cruise": {"sounds": [{"name": "omori:music/bs_jungle_cruise", "stream": true}]},
   "music.bs_friend2": {"sounds": [{"name": "omori:music/bs_friend2", "stream": true}]},
   "music.bs_numbered": {"sounds": [{"name": "omori:music/bs_numbered", "stream": true}]},

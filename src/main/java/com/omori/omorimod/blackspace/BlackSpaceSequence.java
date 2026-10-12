@@ -169,9 +169,17 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
     /** The stage an event once used as it is with the BLACK KEY picked up is kept as ("map:x,y#99"). */
     public static final int KEYED_STAGE = 99;
 
-    public static final List<BlackSpaceSequence> ALL = load();
+    public static final List<BlackSpaceSequence> ALL = load("/assets/omori/blackspace/sequences.json", false);
+    /** Each inside's map -> its sequence's map (insides.json's "parent"). */
+    private static final java.util.Map<Integer, Integer> PARENT = new java.util.HashMap<>();
+    /**
+     * Places inside a sequence's (assets/omori/blackspace/insides.json, made by Bs.java): gone into by its ways (OMORI's
+     * teleports, SNOWY HILL's church doors into the CHURCH OF SOMETHING), their events as a sequence's, its index theirs
+     * (what was found there counts there too); no key, no door, no RED HANDS, never a door of BLACK SPACE's room.
+     */
+    public static final List<BlackSpaceSequence> INSIDES = load("/assets/omori/blackspace/insides.json", true);
 
-    /** The sequence on that map, or null. */
+    /** The sequence on that map (or the place inside one), or null. */
     @Nullable
     public static BlackSpaceSequence onMap(int map) {
         for (BlackSpaceSequence sequence : ALL) {
@@ -179,13 +187,28 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 return sequence;
             }
         }
+        for (BlackSpaceSequence inside : INSIDES) {
+            if (inside.map == map) {
+                return inside;
+            }
+        }
         return null;
     }
 
-    /** The Vast Forest's maps BLACK SPACE's sequences are on, and those their rides go along (RAFT STUMP). */
+    /**
+     * The Vast Forest's maps BLACK SPACE's sequences are on, those their rides go along (RAFT STUMP) and the places inside
+     * them (the CHURCH OF SOMETHING).
+     */
     public static int[] maps() {
-        return java.util.stream.IntStream.concat(ALL.stream().mapToInt(BlackSpaceSequence::map),
-                ALL.stream().filter(s -> s.ride() != null).mapToInt(s -> s.ride().map())).distinct().toArray();
+        return java.util.stream.IntStream.concat(java.util.stream.IntStream.concat(ALL.stream().mapToInt(BlackSpaceSequence::map),
+                        ALL.stream().filter(s -> s.ride() != null).mapToInt(s -> s.ride().map())),
+                INSIDES.stream().mapToInt(BlackSpaceSequence::map)).distinct().toArray();
+    }
+
+    /** Whether one map is the place inside the other (their ways lead between them, in BLACK SPACE too). */
+    public static boolean linked(int a, int b) {
+        Integer pa = PARENT.get(a), pb = PARENT.get(b);
+        return pa != null && pa == b || pb != null && pb == a;
     }
 
     /** The sequence whose ride goes along that map, or null. */
@@ -210,8 +233,7 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
         return null;
     }
 
-    private static List<BlackSpaceSequence> load() {
-        String path = "/assets/omori/blackspace/sequences.json";
+    private static List<BlackSpaceSequence> load(String path, boolean inside) {
         List<BlackSpaceSequence> out = new ArrayList<>();
         try (InputStream in = BlackSpaceSequence.class.getResourceAsStream(path)) {
             if (in == null) {
@@ -233,7 +255,14 @@ public record BlackSpaceSequence(int index, int map, int x, int y, int dir, Stri
                 for (JsonElement ev : s.has("events") ? s.getAsJsonArray("events") : new JsonArray()) {
                     events.add(event(ev.getAsJsonObject()));
                 }
-                out.add(new BlackSpaceSequence(index++, s.get("map").getAsInt(), s.get("x").getAsInt(), s.get("y").getAsInt(),
+                int at = index++;
+                if (inside) {
+                    // (A place inside a sequence's: that sequence's index.)
+                    int parent = s.get("parent").getAsInt();
+                    PARENT.put(s.get("map").getAsInt(), parent);
+                    at = ALL.stream().filter(q -> q.map == parent).mapToInt(BlackSpaceSequence::index).findFirst().orElse(0);
+                }
+                out.add(new BlackSpaceSequence(at, s.get("map").getAsInt(), s.get("x").getAsInt(), s.get("y").getAsInt(),
                         s.get("dir").getAsInt(), s.get("name").getAsString(), parallax, s.has("door") ? ints(s.getAsJsonArray("door")) : null,
                         s.has("key") ? ints(s.getAsJsonArray("key")) : null, s.has("keyGiven") && s.get("keyGiven").getAsBoolean(),
                         s.has("keyIn") ? s.get("keyIn").getAsString() : null, List.copyOf(hands), List.copyOf(events),

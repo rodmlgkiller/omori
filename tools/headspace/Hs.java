@@ -229,6 +229,11 @@ public class Hs {
             {464, 0, 0, 672, 512, 1},
             // RAFT STUMP: its sky, mountains and forest behind the river; the stump at each end, down to the water.
             {304, 86, 0, 3114, 736, 1}, {304, 0, 0, 86, 832, 1}, {304, 3114, 0, 3200, 832, 1},
+            // CHURCH OF SOMETHING: its back wall either side of the aisle up to the altar, the high windows and the tall
+            // pillars with their vines.
+            {456, 64, 0, 288, 416, 1}, {456, 384, 0, 608, 416, 1},
+            // (Not over the aisle up to the altar between them, BASIL's SOMETHING on it: only its far end, the high window.)
+            {456, 288, 0, 384, 112, 1},
     };
 
     /**
@@ -270,6 +275,8 @@ public class Hs {
     /** BLACK SPACE's sequences (the mod's blackspace/BlackSpaceSequence): black ground wherever nothing is drawn. */
     static final Set<Integer> BLACK_SPACE = Set.of(448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512,
             511, 506, 464, 455,
+            // (And the CHURCH OF SOMETHING, inside SNOWY HILL's church.)
+            456,
             // (And RAFT STUMP, where RAFT's raft takes OMORI.)
             304);
 

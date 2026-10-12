@@ -77,7 +77,9 @@ public final class HsWorld {
                 Placement pa = PLACED.get(a);
                 for (HsMap.Transfer t : ma.transfers) {
                     int b = t.map();
-                    if (b == a || !Headspace.known(b) || PLACED.containsKey(b)) {
+                    // (Nor a sequence and the place inside it: its doors are no edge, the church is gone into.)
+                    if (b == a || !Headspace.known(b) || PLACED.containsKey(b)
+                            || com.omori.omorimod.blackspace.BlackSpaceSequence.linked(a, b)) {
                         continue;
                     }
                     int[] sky = sky(a, b);

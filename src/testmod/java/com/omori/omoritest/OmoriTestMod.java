@@ -5341,6 +5341,69 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
+        section("bs_church");
+        // SNOWY HILL's church open: walking up into its doors, OMORI is inside the CHURCH OF SOMETHING (map 456), its back
+        // wall standing, its pews, its altar and BASIL's SOMETHING; walking out of its doors, back before the church.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "(in SNOWY HILL)", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        step(20, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "(before the church's doors, a step back)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 14), at.blockZ(14) + 1, 180, 0);
+            return true;
+        });
+        step(10, () -> { });
+        serverCheck(1, "(at the doors, facing them)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13), at.blockZ(13) + 0.6, 180, 0);
+            return true;
+        });
+        step(15, () -> { });
+        serverCheck(1, "into the church: inside the CHURCH OF SOMETHING (map 456), still in BLACK SPACE", player -> {
+            int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            LOGGER.info("[OMORITEST] church: on map {} at {}", map, player.position());
+            return map == 456 && com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level());
+        });
+        serverCheck(1, "the church's inside: BASIL's SOMETHING at the altar, its pews' scribbles, no RED HANDS", player -> {
+            var inside = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(456);
+            return inside != null && inside.hands().isEmpty() && inside.key() == null
+                    && inside.events().stream().anyMatch(e -> e.name().equals("Something") && e.talks())
+                    && inside.events().stream().filter(e -> e.name().equals("Scribble")).count() > 10;
+        });
+        step(20, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        for (int[] view : new int[][]{{10, 46, 180, 0, 2}, {10, 36, 180, 5, 2}, {10, 26, 180, 0, 2}, {10, 20, 180, -10, 2}, {10, 15, 180, -5, 2}, {10, 11, 180, 0, 2},
+                {5, 30, 250, 10, 3}, {15, 30, 110, 10, 3}, {10, 42, 180, 25, 12}, {7, 24, 200, 0, 2}}) {
+            serverCheck(1, "the church from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(456, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_church_" + view[0] + "_" + view[1] + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        serverCheck(1, "(at the church's doors inside, a step in)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 45), at.blockZ(45) + 1, 180, 0);
+            return true;
+        });
+        step(10, () -> { });
+        serverCheck(1, "(walking out)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 46), at.blockZ(46) + 1.4, 0, 0);
+            return true;
+        });
+        step(15, () -> { });
+        serverCheck(1, "out of the church's doors: before the church again (SNOWY HILL)", player -> {
+            int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            LOGGER.info("[OMORITEST] out of the church: on map {} at {}", map, player.position());
+            return map == 455;
+        });
+        commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
         section("headspace_decor");
         // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
         // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
