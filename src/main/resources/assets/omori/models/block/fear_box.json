@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "omori:block/fear_box_top",
+    "bottom": "omori:block/fear_box_top",
+    "side": "omori:block/fear_box"
+  }
+}

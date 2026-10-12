@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "omori:block/fear_window_right",
+    "side": "omori:block/fear_dark",
+    "top": "omori:block/fear_dark"
+  }
+}

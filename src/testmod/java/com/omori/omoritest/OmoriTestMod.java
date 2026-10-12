@@ -6823,7 +6823,12 @@ public final class OmoriTestMod {
             });
             step(2, () -> mc.options.hideGui = true);
             step(3, () -> screenshot("omoritest_arena_" + id + "_entry.png"));
-            step(70, () -> { });
+            boolean heights = arena == com.omori.omorimod.fear.FearArena.Arena.HEIGHTS;
+            if (heights) {
+                heightsReveal(arena);
+            } else {
+                step(70, () -> { });
+            }
             serverCheck(1, id + ": its fear is there, NEUTRAL, of its levels", player -> {
                 var fears = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
                         new net.minecraft.world.phys.AABB(arena.x - 40, -64, -40, arena.x + 40, 320, 100), m -> m.getTags().contains(com.omori.omorimod.fear.FearArena.TAG));
@@ -6834,12 +6839,14 @@ public final class OmoriTestMod {
             // Next to the fear, its place seen.
             serverCheck(1, "(" + id + ": next to the fear)", player -> {
                 Vec3 at = arena.fearAt();
-                player.teleportTo(at.x, at.y + 0.2, at.z + (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 7 : -7));
+                player.teleportTo(at.x, at.y + 0.2, at.z + (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS || heights ? 7 : -7));
                 var fear = fearOf(player, arena);
                 fear.setNoAi(true);
                 return true;
             });
-            step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10), arena.fearAt().add(0, 1.5, 0))));
+            // (The fear of heights: from behind the player on the landing.)
+            Vec3 view = heights ? arena.fearAt().add(3, 3.5, 12) : arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10);
+            step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(view, arena.fearAt().add(0, 1.5, 0))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_fight.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
             int[] arenaBefore = {0};
@@ -6855,7 +6862,7 @@ public final class OmoriTestMod {
                 LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
                 return com.omori.omorimod.fear.FearArena.phase(arena) == 2 && (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? after > arenaBefore[0] : after < arenaBefore[0]);
             });
-            step(40, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10), arena.fearAt().add(0, 1.5, 0))));
+            step(40, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(view, arena.fearAt().add(0, 1.5, 0))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_phase2.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
             serverCheck(1, "(" + id + ": the fear at 30%)", player -> {
@@ -6870,7 +6877,7 @@ public final class OmoriTestMod {
                 LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
                 return com.omori.omorimod.fear.FearArena.phase(arena) == 3 && after != arenaBefore[0];
             });
-            step(60, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10), arena.fearAt().add(0, 1.5, 0))));
+            step(60, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(view, arena.fearAt().add(0, 1.5, 0))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_phase3.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
             switch (arena) {
@@ -7273,6 +7280,81 @@ public final class OmoriTestMod {
     private static void discardGlitches(ServerPlayer player) {
         player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(256))
                 .forEach(net.minecraft.world.entity.Entity::discard);
+    }
+
+    /**
+     * The fear of heights' arena before its fight: its house's things, its stairs (stairs), the cords' hands, the landing
+     * given way at its rim; nothing up there; then, down on the landing, the fear showing itself up the stairs (a film:
+     * no bar yet), the stairs giving way into the dark, it coming down to the landing's edge; then its bar, its dark.
+     */
+    private void heightsReveal(com.omori.omorimod.fear.FearArena.Arena arena) {
+        Minecraft mc = Minecraft.getInstance();
+        int room = com.omori.omorimod.fear.FearArena.HEIGHTS_ROOM, landing = com.omori.omorimod.fear.FearArena.LANDING;
+        step(40, () -> { });
+        serverCheck(1, "heights: up in the house no fear yet; doors, clock, window, boxes; stairs as stairs; hands at the cords' ends; the landing given way at its rim", player -> {
+            var level = player.serverLevel();
+            boolean noFear = fearOf(player, arena) == null;
+            var step = level.getBlockState(new net.minecraft.core.BlockPos(arena.x, room - 1 - 10, 11));
+            boolean stairs = step.getBlock() instanceof net.minecraft.world.level.block.StairBlock
+                    && step.getValue(net.minecraft.world.level.block.StairBlock.FACING) == net.minecraft.core.Direction.NORTH;
+            boolean things = level.getBlockState(new net.minecraft.core.BlockPos(arena.x - 8, room + 1, -9)).is(com.omori.omorimod.fear.FearArenaBlocks.DOOR_LOWER.get())
+                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x - 8, room + 2, -9)).is(com.omori.omorimod.fear.FearArenaBlocks.DOOR_UPPER.get())
+                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x - 10, room + 1, -8)).is(com.omori.omorimod.fear.FearArenaBlocks.CLOCK_LOWER.get())
+                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x, room + 2, -9)).is(com.omori.omorimod.fear.FearArenaBlocks.WINDOW_LEFT.get())
+                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x - 6, room + 1, -8)).is(com.omori.omorimod.fear.FearArenaBlocks.BOX.get());
+            int hands = 0;
+            for (int x = -11; x <= 11; x++) for (int y = 101; y <= room + 4; y++) for (int z = -6; z <= 62; z++) {
+                if ((Math.abs(x) == 11 || z == 62) && level.getBlockState(new net.minecraft.core.BlockPos(arena.x + x, y, z)).is(com.omori.omorimod.fear.FearArenaBlocks.CORD_END.get())) {
+                    hands++;
+                }
+            }
+            int whole = arenaCount(player, arena);
+            LOGGER.info("[OMORITEST] heights before: fear {}, step {}, things {}, hands {}, landing {} of 225", !noFear, step, things, hands, whole);
+            return noFear && stairs && things && hands > 10 && whole > 140 && whole < 215;
+        });
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 4.5, room + 3.2, -1.5), new Vec3(arena.x - 3, room + 1.5, -9))));
+        step(3, () -> screenshot("omoritest_arena_heights_house.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 9.5, landing + 9, 61.5), new Vec3(arena.x, landing, 50))));
+        step(3, () -> screenshot("omoritest_arena_heights_landing.png"));
+        step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        // Down the stairs and onto the landing, still looking down them (south).
+        serverCheck(1, "(heights: down on the landing)", player -> {
+            player.teleportTo(player.serverLevel(), arena.x + 0.5, landing + 1, 51.5, 0, 15);
+            return true;
+        });
+        step(5, () -> check("heights: something behind: a film (the camera taken)",
+                com.omori.omorimod.client.FearRevealClient.playing() && mc.screen instanceof com.omori.omorimod.client.CinematicScreen));
+        serverCheck(1, "heights: it up the stairs, still, no bar yet", player -> {
+            var fear = fearOf(player, arena);
+            LOGGER.info("[OMORITEST] heights reveal: {}", fear == null ? null : fear.position() + " noAi " + fear.isNoAi() + " revealed " + fear.revealed());
+            return fear != null && fear.getY() > landing + 6 && fear.isNoAi() && !fear.revealed();
+        });
+        step(30, () -> screenshot("omoritest_arena_heights_reveal.png"));
+        step(40, () -> screenshot("omoritest_arena_heights_reveal2.png"));
+        serverCheck(1, "heights: the stairs giving way into the dark", player ->
+                player.serverLevel().getBlockState(new net.minecraft.core.BlockPos(arena.x, landing + 1, 44)).isAir()
+                        && !player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
+                        new net.minecraft.world.phys.AABB(arena.x - 3, 0, 0, arena.x + 3, 320, 50)).isEmpty());
+        serverCheck(45, "heights: shown: every step gone, it down at the landing's edge, fighting", player -> {
+            var level = player.serverLevel();
+            var fear = fearOf(player, arena);
+            boolean gone = level.getBlockState(new net.minecraft.core.BlockPos(arena.x, room - 1 - 20, 21)).isAir()
+                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x - 1, room - 1, 1)).isAir();
+            LOGGER.info("[OMORITEST] heights shown: {}, stairs gone {}", fear == null ? null : fear.position() + " noAi " + fear.isNoAi() + " revealed " + fear.revealed(), gone);
+            return fear != null && !fear.isNoAi() && fear.revealed() && fear.position().distanceTo(arena.fearAt()) < 1.5 && gone;
+        });
+        step(1, () -> mc.options.hideGui = false);
+        step(20, () -> check("heights: the film over, its bar on the screen",
+                !com.omori.omorimod.client.FearRevealClient.playing() && !(mc.screen instanceof com.omori.omorimod.client.CinematicScreen)
+                        && net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500));
+        step(1, () -> check("heights: its dark closing round the screen", com.omori.omorimod.client.InTheDarkOverlay.strength() > 0.9F));
+        step(1, () -> screenshot("omoritest_arena_heights_hud.png"));
+        step(1, () -> mc.options.hideGui = true);
+        serverCheck(1, "heights: nothing broken in the arena", player -> {
+            var p = new net.minecraft.core.BlockPos(arena.x, landing, 52);
+            boolean broke = player.gameMode.destroyBlock(p);
+            return !broke && !player.serverLevel().getBlockState(p).isAir();
+        });
     }
 
     /** The fear in that arena (FearArena.TAG), or null. */

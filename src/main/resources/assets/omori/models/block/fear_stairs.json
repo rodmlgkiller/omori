@@ -1,6 +1,8 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/stairs",
   "textures": {
-    "all": "omori:block/fear_stairs"
+    "bottom": "omori:block/fear_stairs",
+    "top": "omori:block/fear_stairs",
+    "side": "omori:block/fear_dark"
   }
 }

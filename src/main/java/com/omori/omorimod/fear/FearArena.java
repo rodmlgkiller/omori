@@ -128,10 +128,10 @@ public final class FearArena {
             return this == SPIDERS ? 180 : 0;
         }
 
-        /** Where its fear waits. */
+        /** Where its fear waits (the fear of heights: come down out of the dark to the landing's edge, the stairs' foot). */
         public Vec3 fearAt() {
             return switch (this) {
-                case HEIGHTS -> new Vec3(x + 0.5, LANDING + 1, 54.5);
+                case HEIGHTS -> new Vec3(x + 0.5, LANDING + 1, 45.5);
                 case SPIDERS -> new Vec3(x + 0.5, SPIDERS_FLOOR + 1, -5.5);
                 case DROWNING -> new Vec3(x + 0.5, WELL_FLOORS[0] + 1, 5.5);
             };
@@ -146,12 +146,21 @@ public final class FearArena {
     public static final int WELL_TOP = 141, WELL_BOTTOM = 50;
     public static final int[] WELL_FLOORS = {122, 95};
 
+    /**
+     * The fear of heights showing itself (ticks from the player reaching the landing): a noise behind, the camera turned
+     * up to it (FearRevealPayload) and a scare; the stairs giving way under it, from the landing up, into the dark; it
+     * comes down to the landing's edge; then the fight (its bar).
+     */
+    static final int REVEAL_SCARE = 25, REVEAL_COLLAPSE = 30, REVEAL_GLIDE = 60, REVEAL_GLIDE_END = 100, REVEAL_TICKS = 115;
+    /** How many steps up from the stairs' foot it shows itself. */
+    static final int REVEAL_STEPS_UP = 7, STEPS = 44;
+
     /** A fight going on in an arena. */
     private static final class Fight {
         final Arena arena;
         @Nullable
         UUID fear;
-        long spawnAt, endAt = -1, nextPulse;
+        long spawnAt, endAt = -1, nextPulse, revealAt = -1;
         int phase = 1;
         boolean won;
 
@@ -219,6 +228,17 @@ public final class FearArena {
         player.removeEffect(ModEffects.DROWNING);
     }
 
+    /** A fear left over in an arena from a fight gone (saved with its chunk), loaded again: not the fight's there now, gone. */
+    @SubscribeEvent
+    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && event.getEntity() instanceof SomethingMob fear && fear.getTags().contains(TAG) && isIn(event.getLevel())) {
+            Fight fight = FIGHTS.get(Arena.at(fear.getX()));
+            if (fight == null || !fear.getUUID().equals(fight.fear)) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
     /** Logged in inside an arena with no fight there (after a restart): back out. */
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
@@ -268,14 +288,26 @@ public final class FearArena {
             }
             return;
         }
+        if (arena == Arena.HEIGHTS) {
+            fallen(level, arena, players);
+        }
         if (fight.fear == null) {
-            if (now >= fight.spawnAt) {
-                fight.fear = spawnFear(level, arena, players).getUUID();
+            if (arena == Arena.HEIGHTS) {
+                // Down on the landing at the foot of the stairs: something behind, up them.
+                if (players.stream().anyMatch(p -> p.getY() > LANDING && p.getY() < LANDING + 2.5 && p.getZ() > 50.5)) {
+                    reveal(level, fight, players);
+                }
+            } else if (now >= fight.spawnAt) {
+                fight.fear = spawnFear(level, arena, players, arena.fearAt()).getUUID();
             }
             return;
         }
         if (!(fear instanceof SomethingMob mob) || !mob.isAlive()) {
             win(level, fight, players);
+            return;
+        }
+        if (fight.revealAt >= 0) {
+            revealing(level, fight, mob, players, now);
             return;
         }
         float left = mob.getHealth() / mob.getMaxHealth();
@@ -287,11 +319,81 @@ public final class FearArena {
         during(level, fight, mob, players, now);
     }
 
-    private static SomethingMob spawnFear(ServerLevel level, Arena arena, List<ServerPlayer> players) {
+    /** Where the fear of heights shows itself: on the stairs, so many steps up from their foot. */
+    private static Vec3 revealAt(Arena arena) {
+        int step = STEPS - 1 - REVEAL_STEPS_UP;
+        return new Vec3(arena.x + 0.5, HEIGHTS_ROOM - 1 - step + 0.5, 1 + step + 0.5);
+    }
+
+    /** The fear of heights shows itself (see REVEAL_*): there, still, no bar yet; a noise behind the player. */
+    private static void reveal(ServerLevel level, Fight fight, List<ServerPlayer> players) {
+        Vec3 at = revealAt(fight.arena);
+        SomethingMob fear = spawnFear(level, fight.arena, players, at);
+        fear.setNoAi(true);
+        fear.setNoGravity(true);
+        fear.setInvulnerable(true);
+        fear.setRevealed(false);
+        fight.fear = fear.getUUID();
+        fight.revealAt = level.getGameTime();
+        for (ServerPlayer player : players) {
+            level.playSound(null, at.x, at.y, at.z, se("se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.6F);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                    new com.omori.omorimod.network.FearRevealPayload(fear.getId(), REVEAL_TICKS));
+        }
+    }
+
+    /** The fear of heights showing itself, tick by tick: the scare, the stairs giving way, its coming down; then the fight. */
+    private static void revealing(ServerLevel level, Fight fight, SomethingMob fear, List<ServerPlayer> players, long now) {
+        Arena arena = fight.arena;
+        long t = now - fight.revealAt;
+        if (t == REVEAL_SCARE) {
+            for (ServerPlayer player : players) {
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), se("se_bs_scare5"), SoundSource.HOSTILE, 1.6F, 1);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), se("ba_something_bite"), SoundSource.HOSTILE, 1.2F, 0.7F);
+            }
+        }
+        long s = t - REVEAL_COLLAPSE;
+        if (s >= 0 && s < STEPS) {
+            // A step a tick gives way, from the landing up, into the dark.
+            int step = (int) (STEPS - 1 - s);
+            for (int x = -1; x <= 1; x++) {
+                crumble(level, new BlockPos(arena.x + x, HEIGHTS_ROOM - 1 - step, 1 + step), s % 3 == 0 && x == 0);
+            }
+        }
+        if (t >= REVEAL_GLIDE && t <= REVEAL_GLIDE_END) {
+            // Down to the landing's edge, out of the dark.
+            float k = Mth.clamp((t - REVEAL_GLIDE) / (float) (REVEAL_GLIDE_END - REVEAL_GLIDE), 0, 1);
+            k = k * k * (3 - 2 * k);
+            Vec3 from = revealAt(arena), to = arena.fearAt();
+            fear.moveTo(Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z), fear.getYRot(), 0);
+        }
+        if (t >= REVEAL_TICKS) {
+            fight.revealAt = -1;
+            fear.setNoAi(false);
+            fear.setNoGravity(false);
+            fear.setInvulnerable(false);
+            fear.setRevealed(true);
+        }
+    }
+
+    /** A block giving way: wood breaking, falling into the dark (as sand does), a crack now and then. */
+    private static void crumble(ServerLevel level, BlockPos p, boolean crack) {
+        BlockState state = level.getBlockState(p);
+        if (state.isAir()) {
+            return;
+        }
+        net.minecraft.world.entity.item.FallingBlockEntity.fall(level, p, state);
+        level.playSound(null, p, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 1.2F, 0.6F + level.getRandom().nextFloat() * 0.3F);
+        if (crack) {
+            level.playSound(null, p, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 0.7F, 0.6F);
+        }
+    }
+
+    private static SomethingMob spawnFear(ServerLevel level, Arena arena, List<ServerPlayer> players, Vec3 at) {
         SomethingMob fear = SomethingEntities.type(arena.kind).create(level);
-        Vec3 at = arena.fearAt();
-        Vec3 entry = arena.entry();
-        fear.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-(entry.x - at.x), entry.z - at.z)), 0);
+        // Looking at whoever comes in (the fear of heights: down at the landing).
+        Vec3 look = arena == Arena.HEIGHTS ? new Vec3(arena.x + 0.5, LANDING + 1, 52.5) : arena.entry();
+        fear.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-(look.x - at.x), look.z - at.z)), 0);
         // As strong as the strongest OMORI there, within its own levels.
         int strongest = players.stream().filter(JuiceUtil::isOmori).mapToInt(OmoriExp::getLevel).max().orElse(0);
         fear.setOmoriLevel(Mth.clamp(strongest, arena.kind.fewestLevel(), arena.kind.mostLevel()));
@@ -319,16 +421,16 @@ public final class FearArena {
         RandomSource random = level.getRandom();
         switch (arena) {
             case HEIGHTS -> {
-                // The landing crumbles: holes (not under anyone), then its edges.
+                // The landing gives way (wood breaking, falling into the dark): holes (not under anyone), then its rim.
+                int fell = 0;
                 for (int x = -7; x <= 7; x++) for (int z = 45; z <= 59; z++) {
                     BlockPos p = new BlockPos(arena.x + x, LANDING, z);
-                    boolean edge = Math.abs(x) == 7 || z == 45 || z == 59;
-                    boolean hole = phase == 3 && edge && z != 45 || random.nextFloat() < 0.18F;
+                    float r = (float) Math.sqrt(x * x + (z - 52) * (z - 52)) / 7.5F;
+                    boolean hole = phase == 3 && r > 0.72F || random.nextFloat() < 0.18F;
                     if (hole && !underSomeone(level, p) && Math.abs(x) + Math.abs(z - 52) > 2) {
-                        level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        crumble(level, p, fell++ % 6 == 0);
                     }
                 }
-                sound(level, arena, SoundEvents.DEEPSLATE_BRICKS_BREAK, 0.6F);
             }
             case SPIDERS -> {
                 // The webs spread; then the lights go out.
@@ -366,19 +468,8 @@ public final class FearArena {
         Arena arena = fight.arena;
         switch (arena) {
             case HEIGHTS -> {
-                for (ServerPlayer player : players) {
-                    if (player.getY() < FALLEN) {
-                        // Fallen into the dark: back on what is left of the landing, hurt, afraid.
-                        Vec3 back = standing(level, arena);
-                        player.teleportTo(level, back.x, back.y, back.z, player.getYRot(), player.getXRot());
-                        player.fallDistance = 0;
-                        player.hurt(level.damageSources().fall(), player.getMaxHealth() * 0.25F);
-                        EmotionUtil.setAndSync(player, Emotion.AFRAID);
-                        OmoriMessages.show(player, Component.translatable(KEY + "fell"));
-                    }
-                }
                 if (fear.getY() < LANDING - 6) {
-                    Vec3 at = arena.fearAt();
+                    Vec3 at = standing(level, arena, arena.fearAt());
                     fear.teleportTo(at.x, at.y, at.z);
                     fear.fallDistance = 0;
                 }
@@ -402,18 +493,34 @@ public final class FearArena {
         }
     }
 
-    /** A spot on the landing with ground under it (its middle first). */
-    private static Vec3 standing(ServerLevel level, Arena arena) {
-        for (int r = 0; r <= 7; r++) {
-            for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
-                BlockPos p = new BlockPos(arena.x + x, LANDING, 52 + z);
-                if (!level.getBlockState(p).isAir()) {
-                    return new Vec3(p.getX() + 0.5, LANDING + 1, p.getZ() + 0.5);
-                }
+    /** Fallen into the dark (off the stairs, through the landing): back on what is left of the landing, hurt, afraid. */
+    private static void fallen(ServerLevel level, Arena arena, List<ServerPlayer> players) {
+        for (ServerPlayer player : players) {
+            if (player.getY() < FALLEN) {
+                Vec3 back = standing(level, arena, new Vec3(arena.x + 0.5, LANDING + 1, 52.5));
+                player.teleportTo(level, back.x, back.y, back.z, player.getYRot(), player.getXRot());
+                player.fallDistance = 0;
+                player.hurt(level.damageSources().fall(), player.getMaxHealth() * 0.25F);
+                EmotionUtil.setAndSync(player, Emotion.AFRAID);
+                OmoriMessages.show(player, Component.translatable(KEY + "fell"));
             }
         }
-        // (Nothing left: the stairs' foot.)
-        return new Vec3(arena.x + 0.5, LANDING + 2, 44.5);
+    }
+
+    /** A spot on the landing with ground under it, the nearest to {@code near}. */
+    private static Vec3 standing(ServerLevel level, Arena arena, Vec3 near) {
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int x = -7; x <= 7; x++) for (int z = 45; z <= 59; z++) {
+            BlockPos p = new BlockPos(arena.x + x, LANDING, z);
+            double distance = p.getCenter().distanceToSqr(near.x, LANDING + 0.5, near.z);
+            if (distance < bestDistance && !level.getBlockState(p).isAir()) {
+                best = p;
+                bestDistance = distance;
+            }
+        }
+        // (Nothing left: where it was.)
+        return best == null ? new Vec3(near.x, LANDING + 1, near.z) : new Vec3(best.getX() + 0.5, LANDING + 1, best.getZ() + 0.5);
     }
 
     // ---------------------------------------------------------------- building
@@ -457,11 +564,22 @@ public final class FearArena {
         box(level, x0 - 1, y + 5, z0 - 1, x1 + 1, y + 5, z1 + 1, dark());
         int doorZ = doorSouth ? z1 + 1 : z0 - 1;
         box(level, doorX - 1, y + 1, doorZ, doorX + 1, y + 3, doorZ, Blocks.AIR.defaultBlockState());
-        // Sunny's house: black doors and cabinets along the back wall.
+        // Sunny's house as in the hallucination: doors along the back wall, a moving box before each, the grandfather
+        // clock in the corner, the window with its red light in the middle.
         int back = doorSouth ? z0 - 1 : z1 + 1, step = doorSouth ? 1 : -1;
+        net.minecraft.core.Direction front = doorSouth ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH;
         for (int x = x0 + 2; x <= x1 - 2; x += 6) {
-            box(level, x, y + 1, back, x, y + 2, back, dark());
-            set(level, x + 2, y + 1, back + step, dark());
+            set(level, x, y + 1, back, facing(FearArenaBlocks.DOOR_LOWER.get(), front));
+            set(level, x, y + 2, back, facing(FearArenaBlocks.DOOR_UPPER.get(), front));
+            set(level, x + 2, y + 1, back + step, FearArenaBlocks.BOX.get().defaultBlockState());
+        }
+        set(level, x0, y + 1, back + step, facing(FearArenaBlocks.CLOCK_LOWER.get(), front));
+        set(level, x0, y + 2, back + step, facing(FearArenaBlocks.CLOCK_UPPER.get(), front));
+        if (x1 - x0 >= 12) {
+            int mid = (x0 + x1) / 2;
+            // (Its left as seen from the room.)
+            set(level, mid, y + 2, back, facing(doorSouth ? FearArenaBlocks.WINDOW_LEFT.get() : FearArenaBlocks.WINDOW_RIGHT.get(), front));
+            set(level, mid + 1, y + 2, back, facing(doorSouth ? FearArenaBlocks.WINDOW_RIGHT.get() : FearArenaBlocks.WINDOW_LEFT.get(), front));
         }
         for (int x = x0 + 3; x <= x1 - 3; x += 7) {
             light(level, new BlockPos(x, y + 4, (z0 + z1) / 2), 8);
@@ -481,14 +599,22 @@ public final class FearArena {
         // (Out of its door straight onto the first step.)
         box(level, cx - 1, HEIGHTS_ROOM, 1, cx + 1, HEIGHTS_ROOM, 1, Blocks.AIR.defaultBlockState());
         // The long staircase down, 3 wide, no rail.
-        for (int i = 0; i < 44; i++) {
-            box(level, cx - 1, HEIGHTS_ROOM - 1 - i, 1 + i, cx + 1, HEIGHTS_ROOM - 1 - i, 1 + i, FearArenaBlocks.STAIRS.get().defaultBlockState());
+        for (int i = 0; i < STEPS; i++) {
+            box(level, cx - 1, HEIGHTS_ROOM - 1 - i, 1 + i, cx + 1, HEIGHTS_ROOM - 1 - i, 1 + i, steps());
             if (i % 8 == 4) {
                 light(level, new BlockPos(cx, HEIGHTS_ROOM + 2 - i, 1 + i), 6);
             }
         }
-        // The landing far below.
-        box(level, cx - 7, LANDING, 45, cx + 7, LANDING, 59, floor());
+        // The landing far below, of the stairs' wood, already given way here and there all round its rim (not where the
+        // stairs come down onto it).
+        box(level, cx - 7, LANDING, 45, cx + 7, LANDING, 59, Blocks.AIR.defaultBlockState());
+        for (int x = -7; x <= 7; x++) for (int z = 45; z <= 59; z++) {
+            float r = (float) Math.sqrt(x * x + (z - 52) * (z - 52)) / 7.5F;
+            boolean stairsFoot = Math.abs(x) <= 1 && z <= 47;
+            if (stairsFoot || r < 0.8F || r < 1.08F && random.nextFloat() > (r - 0.8F) / 0.28F) {
+                set(level, cx + x, LANDING, z, FearArenaBlocks.LANDING.get().defaultBlockState());
+            }
+        }
         for (int x = -6; x <= 6; x += 6) for (int z = 46; z <= 58; z += 6) {
             light(level, new BlockPos(cx + x, LANDING + 4, z), 8);
         }
@@ -503,14 +629,29 @@ public final class FearArena {
         }
     }
 
-    /** A cord hanging from y down {@code length} blocks (where there is air). */
+    /** A cord hanging from y down {@code length} blocks (where there is air), a black hand at its end reaching down. */
     private static void cord(ServerLevel level, int x, int z, int top, int length) {
+        BlockPos last = null;
         for (int y = top; y > top - length && y >= 101; y--) {
             BlockPos p = new BlockPos(x, y, z);
             if (level.getBlockState(p).isAir()) {
                 level.setBlock(p, FearArenaBlocks.CORD.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+                last = p;
             }
         }
+        if (last != null) {
+            level.setBlock(last, FearArenaBlocks.CORD_END.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** A step of the stairs: going down south, its high side north. */
+    private static BlockState steps() {
+        return FearArenaBlocks.STAIRS.get().defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING,
+                net.minecraft.core.Direction.NORTH);
+    }
+
+    private static BlockState facing(Block block, net.minecraft.core.Direction front) {
+        return block.defaultBlockState().setValue(FearArenaBlocks.Facing.FACING, front);
     }
 
     private static void buildSpiders(ServerLevel level, Arena arena, RandomSource random) {
@@ -618,7 +759,7 @@ public final class FearArena {
         }
         // The stairs down into the water, from the house to the first floor.
         for (int i = 0; i <= 16; i++) {
-            box(level, cx - 1, WELL_TOP - 1 - i, -6 + i, cx + 1, WELL_TOP - 1 - i, -6 + i, FearArenaBlocks.STAIRS.get().defaultBlockState());
+            box(level, cx - 1, WELL_TOP - 1 - i, -6 + i, cx + 1, WELL_TOP - 1 - i, -6 + i, steps().setValue(net.minecraft.world.level.block.StairBlock.WATERLOGGED, true));
         }
         // Light, less and less going down.
         for (int x = -6; x <= 6; x += 12) for (int z = -6; z <= 6; z += 12) {

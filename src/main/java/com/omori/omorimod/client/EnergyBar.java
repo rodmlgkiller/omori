@@ -61,7 +61,9 @@ public final class EnergyBar {
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || mc.options.hideGui || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+        // (Not in the fears' arenas: the energy goes on, unseen.)
+        if (player == null || mc.options.hideGui || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)
+                || com.omori.omorimod.fear.FearArena.isIn(player.level())) {
             return;
         }
         BattleState battle = OmoriBattle.get(player);

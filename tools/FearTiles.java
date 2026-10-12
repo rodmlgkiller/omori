@@ -19,9 +19,63 @@ public class FearTiles {
         write(tile(map, 320, 1600), out, "fear_stairs");
         write(tile(map, 288, 256), out, "fear_floor");
         write(cord(tile(map, 160, 1600)), out, "fear_cord");
+        // The cords' black hand at their end: the one drawn (reaching up, at the top of its cord), turned upside down
+        // (reaching down from the bottom of a hanging one).
+        write(handDown(tile(map, 448, 1984)), out, "fear_cord_end");
         BufferedImage dark = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) dark.setRGB(x, y, 0xFF000000 | ((x * 7 + y * 13) % 29 == 0 ? 0x020410 : 0));
         write(dark, out, "fear_dark");
+        // The house's things (the room at the top of map 322), drawn on as many blocks as they are tall.
+        BufferedImage door = scaled(crop(map, 160, 190, 32, 36), 32, 64);
+        write(crop(door, 0, 32, 32, 32), out, "fear_door_lower");
+        write(crop(door, 0, 0, 32, 32), out, "fear_door_upper");
+        BufferedImage clock = scaled(crop(map, 128, 184, 32, 52), 32, 64);
+        write(crop(clock, 0, 32, 32, 32), out, "fear_clock_lower");
+        write(crop(clock, 0, 0, 32, 32), out, "fear_clock_upper");
+        BufferedImage box = scaled(crop(map, 260, 225, 24, 29), 32, 32);
+        write(box, out, "fear_box");
+        write(boxTop(box), out, "fear_box_top");
+        BufferedImage window = scaled(crop(map, 316, 164, 40, 28), 64, 32);
+        write(crop(window, 0, 0, 32, 32), out, "fear_window_left");
+        write(crop(window, 32, 0, 32, 32), out, "fear_window_right");
+    }
+
+    static BufferedImage crop(BufferedImage img, int x0, int y0, int w, int h) {
+        BufferedImage t = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) t.setRGB(x, y, img.getRGB(x0 + x, y0 + y) | 0xFF000000);
+        return t;
+    }
+
+    /** Resized pixel for pixel (nearest). */
+    static BufferedImage scaled(BufferedImage img, int w, int h) {
+        BufferedImage t = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) t.setRGB(x, y, img.getRGB(x * img.getWidth() / w, y * img.getHeight() / h));
+        return t;
+    }
+
+    /** A box's top: its body's colour all over, the tape's band across its middle. */
+    static BufferedImage boxTop(BufferedImage box) {
+        BufferedImage t = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
+        int body = box.getRGB(4, T - 6), tape = box.getRGB(T / 2, T / 2);
+        for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+            boolean edge = x == 0 || y == 0 || x == T - 1 || y == T - 1;
+            t.setRGB(x, y, edge ? 0xFF000000 : Math.abs(x - T / 2) < 4 ? tape : body);
+        }
+        return t;
+    }
+
+    /** The hand: the tile's near-black pixels upside down, its wrist (now its top rows) in the middle like the cords. */
+    static BufferedImage handDown(BufferedImage t) {
+        BufferedImage flipped = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) flipped.setRGB(x, T - 1 - y, t.getRGB(x, y));
+        int sum = 0, n = 0;
+        for (int y = 0; y < 6; y++) for (int x = 0; x < T; x++) if (dark(flipped.getRGB(x, y))) { sum += x; n++; }
+        int shift = n == 0 ? 0 : T / 2 - Math.round(sum / (float) n);
+        BufferedImage c = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+            if (dark(flipped.getRGB(x, y)) && x + shift >= 0 && x + shift < T) c.setRGB(x + shift, y, 0xFF000000);
+        }
+        return c;
     }
 
     static BufferedImage tile(BufferedImage map, int x0, int y0) {

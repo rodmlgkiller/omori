@@ -1,12 +1,17 @@
 package com.omori.omorimod.fear;
 
+import com.mojang.serialization.MapCodec;
 import com.omori.omorimod.OmoriMod;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -16,7 +21,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * The fear arenas' blocks (FearArena), drawn with OMORI's hallucination tiles (FEAR OF HEIGHTS, map 322; cut by
- * tools/FearTiles): Sunny's house at night, deep blue. Never broken, nothing dropped.
+ * tools/FearTiles): Sunny's house at night, deep blue, and its things (its doors, its grandfather clock, its window,
+ * the moving boxes). Never broken, nothing dropped.
  */
 public final class FearArenaBlocks {
 
@@ -26,15 +32,48 @@ public final class FearArenaBlocks {
     public static final DeferredBlock<Block> WALLPAPER = BLOCKS.register("fear_wallpaper", () -> new Block(solid(SoundType.WOOD)));
     /** The house's floor, dark blue with specks. */
     public static final DeferredBlock<Block> FLOOR = BLOCKS.register("fear_floor", () -> new Block(solid(SoundType.WOOD)));
-    /** The long staircase's steps. */
-    public static final DeferredBlock<Block> STAIRS = BLOCKS.register("fear_stairs", () -> new Block(solid(SoundType.WOOD)));
+    /** The staircase's wood, whole: the landing at its foot. */
+    public static final DeferredBlock<Block> LANDING = BLOCKS.register("fear_landing", () -> new Block(solid(SoundType.WOOD)));
+    /** The long staircase's steps (stairs, half a block a step). */
+    public static final DeferredBlock<Block> STAIRS = BLOCKS.register("fear_stairs",
+            () -> new StairBlock(LANDING.get().defaultBlockState(), solid(SoundType.WOOD)));
     /** The dark: what nothing is drawn on (the rocks in the deep water, the spiders' nests are of it too). */
     public static final DeferredBlock<Block> DARK = BLOCKS.register("fear_dark", () -> new Block(solid(SoundType.STONE)));
     /** A black cord hanging over the wallpaper (the fear of heights'), walked through. */
-    public static final DeferredBlock<Block> CORD = BLOCKS.register("fear_cord", () -> new Block(BlockBehaviour.Properties.of()
-            .strength(-1, 3600000).noLootTable().noCollission().noOcclusion().sound(SoundType.WOOL)
-            .isValidSpawn((state, level, pos, type) -> false).pushReaction(PushReaction.BLOCK)) {
+    public static final DeferredBlock<Block> CORD = BLOCKS.register("fear_cord", () -> new Hanging(hanging()));
+    /** A cord's end: a black hand reaching down. */
+    public static final DeferredBlock<Block> CORD_END = BLOCKS.register("fear_cord_end", () -> new Hanging(hanging()));
+    /** The house's doors (two blocks high), its grandfather clock (two high), its window (two wide): facing the room. */
+    public static final DeferredBlock<Block> DOOR_LOWER = facing("fear_door_lower"), DOOR_UPPER = facing("fear_door_upper"),
+            CLOCK_LOWER = facing("fear_clock_lower"), CLOCK_UPPER = facing("fear_clock_upper"),
+            WINDOW_LEFT = facing("fear_window_left"), WINDOW_RIGHT = facing("fear_window_right");
+    /** A moving box (Sunny's family is leaving). */
+    public static final DeferredBlock<Block> BOX = BLOCKS.register("fear_box", () -> new Block(solid(SoundType.WOOD)));
+
+    private FearArenaBlocks() {
+    }
+
+    private static DeferredBlock<Block> facing(String name) {
+        return BLOCKS.register(name, () -> new Facing(solid(SoundType.WOOD)));
+    }
+
+    private static BlockBehaviour.Properties solid(SoundType sound) {
+        return BlockBehaviour.Properties.of().strength(-1, 3600000).noLootTable().sound(sound)
+                .isValidSpawn((state, level, pos, type) -> false).pushReaction(PushReaction.BLOCK);
+    }
+
+    private static BlockBehaviour.Properties hanging() {
+        return BlockBehaviour.Properties.of().strength(-1, 3600000).noLootTable().noCollission().noOcclusion().sound(SoundType.WOOL)
+                .isValidSpawn((state, level, pos, type) -> false).pushReaction(PushReaction.BLOCK);
+    }
+
+    /** Hanging down the wall, walked through. */
+    private static final class Hanging extends Block {
         private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 16, 12);
+
+        Hanging(Properties properties) {
+            super(properties);
+        }
 
         @Override
         protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -50,13 +89,25 @@ public final class FearArenaBlocks {
         protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
             return true;
         }
-    });
-
-    private FearArenaBlocks() {
     }
 
-    private static BlockBehaviour.Properties solid(SoundType sound) {
-        return BlockBehaviour.Properties.of().strength(-1, 3600000).noLootTable().sound(sound)
-                .isValidSpawn((state, level, pos, type) -> false).pushReaction(PushReaction.BLOCK);
+    /** Drawn on its front, which faces one way (FACING). */
+    public static final class Facing extends HorizontalDirectionalBlock {
+        private static final MapCodec<Facing> CODEC = simpleCodec(Facing::new);
+
+        Facing(Properties properties) {
+            super(properties);
+            registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        }
+
+        @Override
+        protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACING);
+        }
     }
 }

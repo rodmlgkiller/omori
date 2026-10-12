@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": {"model": "omori:block/fear_door_lower"},
+    "facing=east": {"model": "omori:block/fear_door_lower", "y": 90},
+    "facing=south": {"model": "omori:block/fear_door_lower", "y": 180},
+    "facing=west": {"model": "omori:block/fear_door_lower", "y": 270}
+  }
+}

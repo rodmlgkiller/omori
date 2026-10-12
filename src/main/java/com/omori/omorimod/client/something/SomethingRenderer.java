@@ -100,6 +100,38 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
         if (NeoForge.EVENT_BUS.post(new RenderLivingEvent.Pre<>(entity, this, partialTick, pose, buffers, light)).isCanceled()) {
             return;
         }
+        if (kind == SomethingKind.SOMETHING_IN_THE_DARK) {
+            // Drawn later, over the dark it brings (client/FearArenaClient: drawOverTheDark): it is the dark.
+            OVER_THE_DARK.add(entity);
+        } else {
+            draw(entity, partialTick, pose, buffers);
+        }
+        NeoForge.EVENT_BUS.post(new RenderLivingEvent.Post<>(entity, this, partialTick, pose, buffers, light));
+    }
+
+    /** SOMETHING IN THE DARKs to draw over the dark this frame. */
+    private static final java.util.List<SomethingMob> OVER_THE_DARK = new java.util.ArrayList<>();
+
+    /** Those, now (at the camera: {@code cam}), after the dark (client/FearArenaClient). */
+    public static void drawOverTheDark(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partialTick) {
+        if (OVER_THE_DARK.isEmpty()) {
+            return;
+        }
+        for (SomethingMob entity : OVER_THE_DARK) {
+            if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof SomethingRenderer renderer) {
+                Vec3 at = entity.getPosition(partialTick);
+                pose.pushPose();
+                pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+                renderer.draw(entity, partialTick, pose, buffers);
+                pose.popPose();
+            }
+        }
+        OVER_THE_DARK.clear();
+        buffers.endBatch();
+    }
+
+    /** Its drawing, at its feet ({@code pose}). */
+    private void draw(SomethingMob entity, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         Sheet drawn = sheet;
         if (kind == SomethingKind.SOMETHING_IN_THE_WATER) {
             // Its water rising as it is hurt.
@@ -136,7 +168,6 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
         vertex(out, pose, m, width / 2, 0, u1, v1, colour, overlay);
         vertex(out, pose, m, width / 2, height, u1, v0, colour, overlay);
         pose.popPose();
-        NeoForge.EVENT_BUS.post(new RenderLivingEvent.Post<>(entity, this, partialTick, pose, buffers, light));
     }
 
     private static void vertex(VertexConsumer out, PoseStack pose, Matrix4f m, float x, float y, float u, float v, int colour, int overlay) {

@@ -61,6 +61,8 @@ public class SomethingMob extends OmoriFoe {
     private int websGoAt;
     @Nullable
     private final ServerBossEvent bossBar;
+    /** Whether its bar shows (not while it shows itself, FearArena). */
+    private boolean revealed = true;
 
     public SomethingMob(EntityType<? extends SomethingMob> type, Level level, SomethingKind kind) {
         super(type, level);
@@ -446,9 +448,18 @@ public class SomethingMob extends OmoriFoe {
         }
     }
 
-    /** Whether {@code player} has its bar: alive, both in the same world, near. */
+    /** Its bar shown (or not yet: its arena's fear still showing itself). */
+    public void setRevealed(boolean revealed) {
+        this.revealed = revealed;
+    }
+
+    public boolean revealed() {
+        return revealed;
+    }
+
+    /** Whether {@code player} has its bar: alive, shown, both in the same world, near. */
     private boolean sees(ServerPlayer player) {
-        return isAlive() && !isRemoved() && !player.isRemoved() && player.level() == level() && player.distanceToSqr(this) < BAR_RANGE * BAR_RANGE;
+        return revealed && isAlive() && !isRemoved() && !player.isRemoved() && player.level() == level() && player.distanceToSqr(this) < BAR_RANGE * BAR_RANGE;
     }
 
     /** No longer followed by that player's game (gone elsewhere, too far, it unloaded or gone): its bar too. */
