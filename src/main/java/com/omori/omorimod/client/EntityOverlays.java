@@ -96,9 +96,21 @@ public final class EntityOverlays {
         return top + (bar ? OmoriSprites.SLOT_H * BLOCKS_PER_PIXEL + 0.06 : 0);
     }
 
-    /** Living, visible to us, close enough and able to take damage. */
+    /** Whether the local player sees an OMORI heart bar over {@code entity} (the tests look). */
+    public static boolean barOver(LivingEntity entity) {
+        LocalPlayer me = Minecraft.getInstance().player;
+        if (me == null || entity == me) {
+            return false;
+        }
+        boolean omori = ClassUtil.hasClass(me, OmoriClassRules.OMORI);
+        boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
+        return (omori || overOmori) && showsHealthBar(entity, me);
+    }
+
+    /** Living, visible to us, close enough and able to take damage (not "Mari?" TOAST: a slice of bread). */
     private static boolean showsHealthBar(LivingEntity entity, LocalPlayer me) {
         return entity.isAlive()
+                && !(entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast())
                 && !entity.isInvisibleTo(me)
                 && !(entity instanceof ArmorStand)
                 && entity.distanceToSqr(me) < InvulnerableSync.RANGE * InvulnerableSync.RANGE

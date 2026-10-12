@@ -9,7 +9,7 @@ import static com.omori.omorimod.something.SomethingSkill.*;
  * OMORI's SOMETHINGS, as they are in OMORI (no glitch): SOMETHING; the three fears' (SOMETHING in the dark: the fear of
  * heights; in the walls: of spiders, with its BABY SPIDERS; in the water: of drowning, its water rising as it is hurt);
  * and BLACK SPACE's six "???" (CINDI, DOROTHI, LILLI, MERCI, NANCI, SALLI). SOMETHING itself never dies (see
- * SomethingMob).
+ * SomethingMob). None of them feels any emotion (always NEUTRAL: no HAPPY DOROTHI nor ANGRY NANCI either).
  * <p>
  * As strong as in OMORI, for an OMORI of their level: one of their hits takes the share of HEART it took there (their
  * skills' formulas, against OMORI's DEFENSE and HEART at that level: ATTACK x 2 - DEFENSE; ENGULF 30% of the most HEART;
@@ -31,11 +31,11 @@ public enum SomethingKind implements FoeKind {
             new Object[]{WATER_ATTACK, 0.4F, NOTHING, 0.25F, DRAG_DOWN, 0.4F, WHIRLPOOL, 1F}),
     CINDI("something_cindi", 35, 45, 2, 0.457F, 8, 0, 0, 3, 0.25F, 144, new Object[]{ATTACK, 0.65F, NOTHING, 0.4F, SLAM, 1F}),
     DOROTHI("something_dorothi", 35, 45, 2, 0.348F, 6, 0, 0, 3, 0.25F, 129,
-            new Object[]{ATTACK, 0.65F, NOTHING, 0.4F, ATTACK_TWICE, 0.35F, SELF_HAPPY, 1F}),
+            new Object[]{ATTACK, 0.65F, NOTHING, 0.4F, ATTACK_TWICE, 1F}),
     LILLI("something_lilli", 35, 45, 2, 0.355F, 6, 0, 0, 3, 0.2F, 144, new Object[]{ATTACK, 0.4F, NOTHING, 0.3F, SAD_EYES, 1F}),
     MERCI("something_merci", 35, 45, 2, 0.413F, 7, 0, 0, 3, 0.25F, 144,
             new Object[]{ATTACK, 0.6F, NOTHING, 0.35F, MELODY, 0.4F, SCREAM, 1F}),
-    NANCI("something_nanci", 35, 45, 3, 0.406F, 7, 0, 0, 3, 0.22F, 129, new Object[]{ATTACK, 0.75F, NOTHING, 0.45F, SELF_ANGRY, 1F}),
+    NANCI("something_nanci", 35, 45, 3, 0.406F, 7, 0, 0, 3, 0.22F, 129, new Object[]{ATTACK, 0.75F, NOTHING, 1F}),
     SALLI("something_salli", 35, 45, 2, 0.29F, 6, 0, 0, 3, 0.3F, 144,
             new Object[]{ATTACK, 0.65F, NOTHING, 0.35F, SPEED_UP, 0.35F, DODGE, 1F});
 

@@ -90,11 +90,19 @@ public abstract class OmoriFoe extends Monster {
 
     @Override
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
-        setData(ModAttachments.EMOTION, EMOTIONS[level.getRandom().nextInt(EMOTIONS.length)]);
+        Emotion emotion = spawnEmotion();
+        if (emotion != Emotion.NEUTRAL) {
+            setData(ModAttachments.EMOTION, emotion);
+        }
         if (omoriLevel == 0) {
             setOmoriLevel(randomLevel());
         }
         return super.finalizeSpawn(level, difficulty, reason, data);
+    }
+
+    /** The emotion it comes with: as OMORI's enemies, NEUTRAL most often, else HAPPY, SAD or ANGRY. */
+    protected Emotion spawnEmotion() {
+        return EMOTIONS[random.nextInt(EMOTIONS.length)];
     }
 
     private int randomLevel() {

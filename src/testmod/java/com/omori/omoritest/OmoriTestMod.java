@@ -2897,6 +2897,89 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
             mc.options.hideGui = false;
         });
+        // No OMORI heart bar over the TOAST (as over a husk there is).
+        serverCheck(1, "(a husk by her)", player -> {
+            var barHusk = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            barHusk.moveTo(1006.5, -60, 1003.5, 180, 0);
+            barHusk.setNoAi(true);
+            barHusk.addTag("toastbar");
+            player.serverLevel().addFreshEntity(barHusk);
+            return true;
+        });
+        commands(1, "tp @s 1005.5 -60 994.5 0 0");
+        step(20, () -> {
+            var toast = mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, mc.player.getBoundingBox().inflate(30)).stream().findFirst();
+            var barHusk = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, mc.player.getBoundingBox().inflate(30)).stream().findFirst();
+            check("no OMORI heart bar over \"Mari?\" TOAST (there is one over a husk)", toast.isPresent() && barHusk.isPresent()
+                    && !com.omori.omorimod.client.EntityOverlays.barOver(toast.get()) && com.omori.omorimod.client.EntityOverlays.barOver(barHusk.get()));
+        });
+        step(1, () -> screenshot("omoritest_toast_no_bar.png"));
+        commands(1, "kill @e[type=husk,tag=toastbar]");
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
+        section("mari_wait_hit");
+        // "Mari?" waiting for OMORI: seeing it hit, she does as if following it (her glitch, gone, along with it unseen,
+        // back next to it after the fight) and follows it from then on; too far away to see it, she keeps waiting.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "time set noon",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(20, "(\"Mari?\" waiting, far away)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.summonFor(player);
+            if (mari == null) {
+                return false;
+            }
+            mari.setOwner(null);
+            mari.setWaitingFor(player.getUUID());
+            mari.moveTo(1000.5, -60, 1040.5, 180, 0);
+            return true;
+        });
+        net.minecraft.world.entity.monster.Husk[] waitFoe = {null};
+        serverCheck(20, "(a monster hits OMORI)", player -> {
+            waitFoe[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            waitFoe[0].moveTo(player.getX(), player.getY(), player.getZ() - 2, 0, 0);
+            waitFoe[0].setNoAi(true);
+            player.serverLevel().addFreshEntity(waitFoe[0]);
+            player.invulnerableTime = 0;
+            return player.hurt(player.damageSources().mobAttack(waitFoe[0]), 3);
+        });
+        step(5, () -> { });
+        serverCheck(1, "too far to see it: she keeps waiting", player -> {
+            var mari = maris(player).get(0);
+            return mari.owner() == null && player.getUUID().equals(mari.waitingFor()) && !mari.vanished();
+        });
+        serverCheck(1, "(she waits near, in sight)", player -> {
+            maris(player).get(0).moveTo(1000.5, -60, 1008.5, 180, 0);
+            return true;
+        });
+        step(10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        serverCheck(1, "(the monster hits OMORI again)", player -> {
+            player.invulnerableTime = 0;
+            return player.hurt(player.damageSources().mobAttack(waitFoe[0]), 3);
+        });
+        step(2, () -> screenshot("omoritest_wait_hit_glitch.png"));
+        step(3, () -> { });
+        serverCheck(1, "seeing OMORI hit: she follows it, faded away, along with it", player -> {
+            var mari = maris(player).get(0);
+            LOGGER.info("[OMORITEST] waiting mari after the hit: owner {}, vanished {}, at {} (OMORI at {})",
+                    mari.owner(), mari.vanished(), mari.position(), player.position());
+            return player.getUUID().equals(mari.owner()) && mari.vanished() && mari.distanceTo(player) < 1;
+        });
+        step(1, () -> screenshot("omoritest_wait_hit_gone.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "(the monster gone)", player -> {
+            waitFoe[0].discard();
+            return true;
+        });
+        step(215, () -> { });
+        serverCheck(1, "the fight over: back next to OMORI, following it", player -> {
+            var mari = maris(player).get(0);
+            return !mari.vanished() && player.getUUID().equals(mari.owner()) && mari.distanceTo(player) < 4;
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(20, () -> screenshot("omoritest_wait_hit_back.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         serverCheck(1, "(gone for good, for the next tests)", player -> {
             com.omori.omorimod.headspace.MariStory.reset(player);
             return true;
@@ -6349,6 +6432,38 @@ public final class OmoriTestMod {
             player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
                     .forEach(net.minecraft.world.entity.Entity::discard);
             return true;
+        });
+        // The SOMETHINGS feel nothing: they come NEUTRAL (each kind, many times over) and no emotion takes.
+        serverCheck(1, "the SOMETHINGS come NEUTRAL and feel no emotion", player -> {
+            var level = player.serverLevel();
+            java.util.Set<com.omori.omorimod.emotion.Emotion> came = new java.util.HashSet<>();
+            boolean felt = false;
+            for (com.omori.omorimod.something.SomethingKind kind : somethings) {
+                for (int i = 0; i < 12; i++) {
+                    var mob = com.omori.omorimod.something.SomethingEntities.type(kind).create(level);
+                    mob.moveTo(1002.5, -60, 1020.5, 0, 0);
+                    mob.setNoAi(true);
+                    mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), net.minecraft.world.entity.MobSpawnType.SPAWN_EGG, null);
+                    level.addFreshEntity(mob);
+                    came.add(EmotionUtil.get(mob));
+                    for (com.omori.omorimod.emotion.Emotion emotion : new com.omori.omorimod.emotion.Emotion[]{com.omori.omorimod.emotion.Emotion.HAPPY,
+                            com.omori.omorimod.emotion.Emotion.SAD, com.omori.omorimod.emotion.Emotion.ANGRY, com.omori.omorimod.emotion.Emotion.AFRAID}) {
+                        felt |= EmotionUtil.setAndSync(mob, emotion);
+                    }
+                    felt |= EmotionUtil.get(mob) != com.omori.omorimod.emotion.Emotion.NEUTRAL;
+                    mob.discard();
+                }
+            }
+            LOGGER.info("[OMORITEST] SOMETHINGS came {}; felt something: {}", came, felt);
+            return came.equals(java.util.Set.of(com.omori.omorimod.emotion.Emotion.NEUTRAL)) && !felt;
+        });
+        step(1, () -> {
+            String[] names = {com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS).getDescription().getString(),
+                    com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER).getDescription().getString(),
+                    com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK).getDescription().getString()};
+            LOGGER.info("[OMORITEST] the fears' names: {}", java.util.Arrays.toString(names));
+            check("the fears are SOMETHING IN THE WALLS, IN THE WATER, IN THE DARK", names[0].equals("SOMETHING IN THE WALLS")
+                    && names[1].equals("SOMETHING IN THE WATER") && names[2].equals("SOMETHING IN THE DARK"));
         });
         // The fear of spiders brings BABY SPIDERS about it while it is after someone.
         serverCheck(1, "(the fear of spiders, after a husk)", player -> {

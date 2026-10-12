@@ -29,10 +29,13 @@ public final class EmotionUtil {
         return get(entity) == emotion;
     }
 
-    /** OMORI is immune to the AFRAID family (afraid, stressed out); wearing PAPER BAG, to every emotion. */
+    /**
+     * OMORI is immune to the AFRAID family (afraid, stressed out); wearing PAPER BAG, to every emotion. "Mari?" and the
+     * SOMETHINGS feel none.
+     */
     public static boolean canFeel(Entity entity, Emotion emotion) {
-        if (entity instanceof com.omori.omorimod.headspace.MariEntity) {
-            // "Mari?" feels nothing.
+        if (entity instanceof com.omori.omorimod.headspace.MariEntity || entity instanceof com.omori.omorimod.something.SomethingMob) {
+            // "Mari?" feels nothing; nor do the SOMETHINGS.
             return emotion == Emotion.NEUTRAL;
         }
         if (emotion == Emotion.NEUTRAL || !(entity instanceof Player player) || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {

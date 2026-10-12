@@ -13,7 +13,8 @@ import net.minecraft.world.phys.Vec3;
  * glitch (unseen, untouchable, nobody's target, going along with OMORI where it goes); once the combat is over she is
  * back next to it with her glitch (now and then as SOMETHING, as always) and, at most every two minutes, "I'm sorry,
  * OMORI. Everything went... blurry." (not TOAST: she fades and is back, but says nothing). Not at her picnic (she defends it there, see MariPicnic). Faded too while
- * OMORI is defeated and taken back to WHITE SPACE (OmoriDefeat), where she never goes along.
+ * OMORI is defeated and taken back to WHITE SPACE (OmoriDefeat), where she never goes along. Waiting for an OMORI and
+ * seeing it hit, she does the same, and follows it from then on ({@link #seenHit}).
  */
 final class MariFade {
 
@@ -22,6 +23,24 @@ final class MariFade {
     private static final long LINE_EVERY = 2 * 60 * 20;
 
     private MariFade() {
+    }
+
+    /** How far "Mari?" waiting for an OMORI sees it hit (and must see it: in her line of sight). */
+    private static final double SEES_HIT = 32;
+
+    /**
+     * An OMORI hit by someone: a "Mari?" waiting for it (told to wait, or at her picnic with none made) who sees it is
+     * with it at once, as if she had been following it: she follows it from now on, so she fades with her glitch and
+     * goes along with it unseen (see {@link #tick}), back next to it once the fight is over.
+     */
+    static void seenHit(ServerPlayer omori) {
+        for (MariEntity mari : omori.serverLevel().getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(),
+                m -> m.owner() == null && omori.getUUID().equals(m.waitingFor()))) {
+            if (!mari.isToast() && !mari.vanished() && MariPicnic.stage(mari) == MariPicnic.Stage.NONE
+                    && mari.distanceTo(omori) <= SEES_HIT && mari.hasLineOfSight(omori)) {
+                mari.setOwner(omori.getUUID());
+            }
+        }
     }
 
     static void tick(MariEntity mari) {

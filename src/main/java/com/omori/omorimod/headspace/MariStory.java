@@ -768,6 +768,15 @@ public final class MariStory {
         }
     }
 
+    /** An OMORI hit by someone (not itself): "Mari?" waiting for it, if she sees it, comes along (MariFade#seenHit). */
+    @SubscribeEvent
+    public static void onOmoriHit(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player && JuiceUtil.isOmori(player)
+                && event.getSource().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker && attacker != player) {
+            MariFade.seenHit(player);
+        }
+    }
+
     /** Her OMORI stabs itself (STAB): with her glitch she is back at her picnic at once, without a word, waiting for it. */
     public static void backToPicnic(ServerPlayer player) {
         ServerLevel forest = player.server.getLevel(Headspace.LEVEL);

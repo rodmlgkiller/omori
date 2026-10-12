@@ -73,7 +73,10 @@ public class SomethingMob extends OmoriFoe {
         bossBar = kind.fear() && !level.isClientSide ? new ServerBossEvent(getDisplayName(), BAR_COLOR, BAR_OVERLAY) : null;
     }
 
-    /** A fear's boss bar: drawn as OMORI's enemy box (client FearBossBars), known by this colour and these notches. */
+    /**
+     * A fear's boss bar: drawn as OMORI's red HP bar under its name (client FearBossBars), known by this colour and these
+     * notches.
+     */
     private static final BossEvent.BossBarColor BAR_COLOR = BossEvent.BossBarColor.PURPLE;
     private static final BossEvent.BossBarOverlay BAR_OVERLAY = BossEvent.BossBarOverlay.NOTCHED_12;
     /** How near a player must be to see a fear's bar (blocks). */
@@ -100,6 +103,12 @@ public class SomethingMob extends OmoriFoe {
     @Override
     public FoeKind foeKind() {
         return kind;
+    }
+
+    /** The SOMETHINGS feel nothing (EmotionUtil#canFeel): they come NEUTRAL and stay so. */
+    @Override
+    protected Emotion spawnEmotion() {
+        return Emotion.NEUTRAL;
     }
 
     @Override
@@ -175,7 +184,7 @@ public class SomethingMob extends OmoriFoe {
         Object[] sounds = attack ? attackSounds(kind.attackAnimation) : skill.sounds;
         int strike = attack ? attackStrike(kind.attackAnimation) : skill.strikeFrame;
         LivingEntity on = switch (skill) {
-            case DEFENCE_UP, SPEED_UP, SELF_HAPPY, SELF_ANGRY, DODGE -> this;
+            case DEFENCE_UP, SPEED_UP, DODGE -> this;
             default -> target;
         };
         if (animation >= 0) {
@@ -309,8 +318,6 @@ public class SomethingMob extends OmoriFoe {
                     EmotionUtil.setAndSync(target, stronger(EmotionUtil.get(target), Emotion.HAPPY, Emotion.ECSTATIC, Emotion.MANIC));
                 }
             }
-            case SELF_HAPPY -> EmotionUtil.setAndSync(this, stronger(EmotionUtil.get(this), Emotion.HAPPY, Emotion.ECSTATIC, Emotion.MANIC));
-            case SELF_ANGRY -> EmotionUtil.setAndSync(this, stronger(EmotionUtil.get(this), Emotion.ANGRY, Emotion.ENRAGED, Emotion.FURIOUS));
             default -> {
             }
         }
@@ -396,6 +403,11 @@ public class SomethingMob extends OmoriFoe {
             List<Pending> due = pending.stream().filter(p -> p.at <= tickCount).toList();
             pending.removeAll(due);
             due.forEach(p -> p.action.run());
+        }
+        if (tickCount % 20 == 0 && EmotionUtil.get(this) != Emotion.NEUTRAL) {
+            // (One saved with an emotion, from before they felt nothing.)
+            setData(com.omori.omorimod.ModAttachments.EMOTION, Emotion.NEUTRAL);
+            EmotionUtil.sync(this);
         }
         if (!webs.isEmpty() && tickCount >= websGoAt) {
             clearWebs();

@@ -42,10 +42,6 @@ public enum SomethingSkill {
     MELODY(299, 0, 0, "se_bs_popping"),
     /** MERCI's: a scream (ATTACK x 2, through DEFENSE), AFRAID. */
     SCREAM(-1, 0, 0, "se_bs_scare5"),
-    /** DOROTHI's: itself HAPPY (or happier). */
-    SELF_HAPPY(218, 0, 0, "ba_stat_up2"),
-    /** NANCI's: itself ANGRY (or angrier). */
-    SELF_ANGRY(218, 0, 0, "ba_stat_up2"),
     /** The SOMETHING IN THE DARK's laugh (its "nothing"). */
     LAUGH(-1, 0, 0, "se_evil5"),
     /** A BABY SPIDER's crawling about (its "nothing"). */
