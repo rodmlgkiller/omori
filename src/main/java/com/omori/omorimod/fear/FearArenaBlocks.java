@@ -43,6 +43,8 @@ public final class FearArenaBlocks {
     public static final DeferredBlock<Block> CORD = BLOCKS.register("fear_cord", () -> new Hanging(hanging()));
     /** A cord's end: a black hand reaching down. */
     public static final DeferredBlock<Block> CORD_END = BLOCKS.register("fear_cord_end", () -> new Hanging(hanging()));
+    /** A black hand reaching up on its cord (CORD), from the bottom of the fear of drowning's water, as weed. */
+    public static final DeferredBlock<Block> HAND_UP = BLOCKS.register("fear_hand_up", () -> new Hanging(hanging()));
     /** The house's doors (two blocks high), its grandfather clock (two high), its window (two wide): facing the room. */
     public static final DeferredBlock<Block> DOOR_LOWER = facing("fear_door_lower"), DOOR_UPPER = facing("fear_door_upper"),
             WINDOW_LEFT = facing("fear_window_left"), WINDOW_RIGHT = facing("fear_window_right");
@@ -71,12 +73,25 @@ public final class FearArenaBlocks {
                 .isValidSpawn((state, level, pos, type) -> false).pushReaction(PushReaction.BLOCK);
     }
 
-    /** Hanging down the wall, walked through. */
-    private static final class Hanging extends Block {
+    /** Hanging down the wall (or growing up from the bottom of the water, in it), walked through. */
+    private static final class Hanging extends Block implements net.minecraft.world.level.block.SimpleWaterloggedBlock {
         private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 16, 12);
+        private static final net.minecraft.world.level.block.state.properties.BooleanProperty WATERLOGGED =
+                net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
 
         Hanging(Properties properties) {
             super(properties);
+            registerDefaultState(stateDefinition.any().setValue(WATERLOGGED, false));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(WATERLOGGED);
+        }
+
+        @Override
+        protected net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+            return state.getValue(WATERLOGGED) ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : super.getFluidState(state);
         }
 
         @Override

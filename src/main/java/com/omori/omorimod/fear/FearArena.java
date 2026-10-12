@@ -80,8 +80,16 @@ public final class FearArena {
     public static final String TAG = "omori_fear_arena";
     /** From coming in to the fear being there; from beating it to going back (ticks). */
     private static final int SPAWN_DELAY = 60, RETURN_DELAY = 100;
-    /** How fast SOMETHING IN THE WATER sinks to the next bottom (blocks a tick). */
-    private static final double SINKING = 0.6;
+    /**
+     * DROWNING, a stage on: ticks going black, all black, coming back (FearBlackoutPayload); how fast the hands pull whoever
+     * they hold down (blocks a tick).
+     */
+    public static final int BLACK_IN = 4, BLACK_HOLD = 20, BLACK_OUT = 8;
+    private static final double DRAGGED = 0.7;
+
+    /** Someone the hands hold: how deep they were last tick, how many ticks they have not gone down. */
+    private record Held(double lastY, int stuck) {
+    }
 
     /** An arena: its fear, its SOMETHING, and its middle (x; they are 1000 blocks apart). */
     public enum Arena {
@@ -186,6 +194,10 @@ public final class FearArena {
         @Nullable
         UUID fear;
         long spawnAt, endAt = -1, nextPulse, revealAt = -1;
+        /** DROWNING: when everything went black for the next stage; the stage the well is at (its floors gone); who the hands hold. */
+        long blackAt = -1;
+        int wellPhase = 1;
+        final Map<UUID, Held> held = new java.util.HashMap<>();
         int phase = 1;
         boolean won;
 
@@ -496,10 +508,16 @@ public final class FearArena {
                 sound(level, arena, se("ba_web"), 1);
             }
             case DROWNING -> {
-                // The floor gives way: everyone sinks deeper.
-                int y = WELL_FLOORS[phase - 2];
-                box(level, arena.x - 10, y, -10, arena.x + 10, y, 10, Blocks.WATER.defaultBlockState());
-                sound(level, arena, se("se_bs_drowning"), 1);
+                // Everything goes black a moment (not to be seen: the floor giving way, it gone deeper), then the hands
+                // take everyone down (during: DROWNING).
+                Fight fight = FIGHTS.get(arena);
+                if (fight != null && (fight.blackAt < 0 || level.getGameTime() - fight.blackAt > BLACK_IN)) {
+                    fight.blackAt = level.getGameTime();
+                    for (ServerPlayer player : players) {
+                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                                new com.omori.omorimod.network.FearBlackoutPayload(BLACK_IN, BLACK_HOLD, BLACK_OUT));
+                    }
+                }
             }
         }
         for (ServerPlayer player : players) {
@@ -529,14 +547,25 @@ public final class FearArena {
                 }
             }
             case DROWNING -> {
-                // It stays at the bottom of the water against the far wall (SomethingMob.inItsWell); when the floor gives
-                // way, it sinks to the next bottom.
-                Vec3 at = inTheWaterAt(fight.phase, fear.getBbWidth());
-                double y = fear.getY() > at.y ? Math.max(at.y, fear.getY() - SINKING) : at.y;
-                fear.moveTo(at.x, y, at.z, 180, 0);
+                long black = fight.blackAt < 0 ? -1 : now - fight.blackAt;
+                if (black == BLACK_IN) {
+                    // All black: the floors over its stage give way (and their hands), it is at the bottom now.
+                    while (fight.wellPhase < fight.phase) {
+                        floorGives(level, arena, WELL_FLOORS[fight.wellPhase - 1]);
+                        fight.wellPhase++;
+                    }
+                    sound(level, arena, se("se_bs_drowning"), 1);
+                } else if (black == BLACK_IN + BLACK_HOLD) {
+                    // The hands at the bottom take everyone down to it.
+                    players.stream().filter(FearArena::inWell).forEach(player -> grab(level, fight, player));
+                }
+                // It stays at the bottom of the water against the far wall (SomethingMob.inItsWell).
+                Vec3 at = inTheWaterAt(fight.wellPhase, fear.getBbWidth());
+                fear.moveTo(at.x, at.y, at.z, 180, 0);
                 fear.setYHeadRot(180);
                 fear.setYBodyRot(180);
                 fear.setDeltaMovement(Vec3.ZERO);
+                holding(level, fight, players);
                 if (fight.phase == 3 && now >= fight.nextPulse) {
                     fight.nextPulse = now + 20;
                     for (ServerPlayer player : players) {
@@ -547,6 +576,59 @@ public final class FearArena {
                 }
             }
         }
+    }
+
+    /** The black hands at the bottom of the water take {@code player} down to it (seen: FearHandsPayload). */
+    private static void grab(ServerLevel level, Fight fight, ServerPlayer player) {
+        if (fight.held.containsKey(player.getUUID())) {
+            return;
+        }
+        if (player.getY() >= WELL_TOP - 0.5 || player.getZ() < -WELL_HALF + 4 && player.getY() >= WELL_TOP - 1.5) {
+            // (Still up in the house, over its floor: into the water first.)
+            player.teleportTo(level, player.getX(), WELL_TOP - 2, -WELL_HALF + 4.5, player.getYRot(), player.getXRot());
+        }
+        fight.held.put(player.getUUID(), new Held(player.getY(), 0));
+        int bottom = wellBottom(fight.wellPhase);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                new com.omori.omorimod.network.FearHandsPayload(player.getId(), true, bottom + 1));
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), se("se_bs_drowning"), SoundSource.HOSTILE, 1, 0.7F);
+        OmoriMessages.show(player, Component.translatable(KEY + "held"));
+    }
+
+    /**
+     * Each tick in the well: those the hands hold are pulled down until they are as deep as it is, then let go; and
+     * whoever swims up into what the water was before (over the floor that gave way) is taken down again.
+     */
+    private static void holding(ServerLevel level, Fight fight, List<ServerPlayer> players) {
+        double down = wellBottom(fight.wellPhase) + 1;
+        for (ServerPlayer player : players) {
+            Held held = fight.held.get(player.getUUID());
+            if (held == null) {
+                if (fight.wellPhase >= 2 && inWell(player) && player.getY() > WELL_FLOORS[fight.wellPhase - 2] - 1.5) {
+                    grab(level, fight, player);
+                }
+                continue;
+            }
+            if (player.getY() <= down + 0.4) {
+                // Down with it: let go.
+                fight.held.remove(player.getUUID());
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                        new com.omori.omorimod.network.FearHandsPayload(player.getId(), false, (int) down));
+                continue;
+            }
+            Vec3 v = player.getDeltaMovement();
+            player.setDeltaMovement(v.x * 0.3, -DRAGGED, v.z * 0.3);
+            player.hurtMarked = true;
+            player.fallDistance = 0;
+            // (Held fast against something in the way: straight down past it.)
+            int stuck = player.getY() > held.lastY - 0.1 ? held.stuck + 1 : 0;
+            if (stuck > 10) {
+                player.teleportTo(level, player.getX(), down, player.getZ(), player.getYRot(), player.getXRot());
+                stuck = 0;
+            }
+            fight.held.put(player.getUUID(), new Held(player.getY(), stuck));
+        }
+        fight.held.keySet().removeIf(id -> players.stream().noneMatch(p -> p.getUUID().equals(id)));
     }
 
     /** Fallen into the dark (off the stairs, through the landing): back on what is left of the landing, hurt, afraid. */
@@ -837,6 +919,38 @@ public final class FearArena {
             for (int y = WELL_BOTTOM + 1; y < WELL_FLOORS[1]; y++) {
                 level.setBlock(new BlockPos(cx + c[0], y, c[1]),
                         Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, false), Block.UPDATE_CLIENTS);
+            }
+        }
+        // Black hands reaching up from every bottom of the water, on their cords, as weed (those that will hold whoever
+        // goes down).
+        for (int phase = 1; phase <= 3; phase++) {
+            int bottom = wellBottom(phase);
+            for (int i = 0; i < 26; i++) {
+                int x = cx - 9 + random.nextInt(19), z = -9 + random.nextInt(19), tall = 1 + random.nextInt(3);
+                if (z < -6 && phase == 1 || !level.getBlockState(new BlockPos(x, bottom + 1, z)).is(Blocks.WATER)) {
+                    // (Not under the stairs coming down, nor in a bubbles' column.)
+                    continue;
+                }
+                for (int y = bottom + 1; y <= bottom + tall; y++) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    if (!level.getBlockState(p).is(Blocks.WATER)) {
+                        break;
+                    }
+                    level.setBlock(p, (y == bottom + tall ? FearArenaBlocks.HAND_UP : FearArenaBlocks.CORD).get().defaultBlockState()
+                            .setValue(BlockStateProperties.WATERLOGGED, true), Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+    }
+
+    /** The water's floor at {@code y} giving way (and the hands growing on it with it). */
+    private static void floorGives(ServerLevel level, Arena arena, int y) {
+        box(level, arena.x - WELL_HALF, y, -WELL_HALF, arena.x + WELL_HALF, y, WELL_HALF, Blocks.WATER.defaultBlockState());
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = -WELL_HALF; x <= WELL_HALF; x++) for (int z = -WELL_HALF; z <= WELL_HALF; z++) for (int up = 1; up <= 4; up++) {
+            BlockState state = level.getBlockState(p.set(arena.x + x, y + up, z));
+            if (state.is(FearArenaBlocks.CORD.get()) || state.is(FearArenaBlocks.HAND_UP.get())) {
+                level.setBlock(p, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
     }

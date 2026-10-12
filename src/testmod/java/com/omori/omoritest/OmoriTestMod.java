@@ -6845,40 +6845,60 @@ public final class OmoriTestMod {
                 fear.setNoAi(true);
                 return true;
             });
-            // (The fear of heights: from behind the player on the landing.)
-            Vec3 view = heights ? arena.fearAt().add(3, 3.5, 12) : arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10);
-            step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(view, arena.fearAt().add(0, 1.5, 0))));
+            // (The fear of heights: from behind the player on the landing; the fear of drowning: where it is now, from the
+            // water before it.)
+            boolean drowning = arena == com.omori.omorimod.fear.FearArena.Arena.DROWNING;
+            step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_fight.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
             int[] arenaBefore = {0};
+            // (The fear of drowning's floors give way once the screen is all black.)
+            int settle = drowning ? com.omori.omorimod.fear.FearArena.BLACK_IN + 8 : 5;
             serverCheck(1, "(" + id + ": the fear at 60%)", player -> {
                 arenaBefore[0] = arenaCount(player, arena);
                 var fear = fearOf(player, arena);
                 fear.setHealth(fear.getMaxHealth() * 0.6F);
                 return true;
             });
-            step(5, () -> { });
+            step(settle, () -> { });
             serverCheck(1, id + ": phase 2, its place changed", player -> {
                 int after = arenaCount(player, arena);
                 LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
                 return com.omori.omorimod.fear.FearArena.phase(arena) == 2 && (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? after > arenaBefore[0] : after < arenaBefore[0]);
             });
-            step(40, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(view, arena.fearAt().add(0, 1.5, 0))));
+            if (drowning) {
+                drowningStageOn(arena, 2);
+            }
+            step(drowning ? 5 : 40, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_phase2.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            if (drowning) {
+                // Swimming up into what the water was before: the hands take OMORI down again.
+                serverCheck(1, "(drowning: swimming back up over where the first floor was)", player -> {
+                    player.teleportTo(arena.x + 0.5, com.omori.omorimod.fear.FearArena.WELL_FLOORS[0] + 1, 0.5);
+                    return true;
+                });
+                serverCheck(50, "drowning: held and taken down again, no going back up", player -> {
+                    LOGGER.info("[OMORITEST] drowning, after going back up: y {}", player.getY());
+                    return player.getY() < com.omori.omorimod.fear.FearArena.WELL_FLOORS[1] + 3;
+                });
+            }
             serverCheck(1, "(" + id + ": the fear at 30%)", player -> {
                 arenaBefore[0] = arenaCount(player, arena);
                 var fear = fearOf(player, arena);
                 fear.setHealth(fear.getMaxHealth() * 0.3F);
                 return true;
             });
-            step(5, () -> { });
+            step(settle, () -> { });
             serverCheck(1, id + ": phase 3, its place changed again", player -> {
                 int after = arenaCount(player, arena);
                 LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
                 return com.omori.omorimod.fear.FearArena.phase(arena) == 3 && after != arenaBefore[0];
             });
-            step(60, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(view, arena.fearAt().add(0, 1.5, 0))));
+            if (drowning) {
+                drowningStageOn(arena, 3);
+            }
+            step(drowning ? 5 : 60, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_phase3.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
             switch (arena) {
@@ -7387,6 +7407,46 @@ public final class OmoriTestMod {
             boolean broke = player.gameMode.destroyBlock(p);
             return !broke && !player.serverLevel().getBlockState(p).isAir();
         });
+    }
+
+    /**
+     * The fear of drowning's fight gone on to {@code phase}: the screen all black meanwhile; then the hands at the bottom
+     * hold OMORI and take it down as deep as the fear, and let go there; the fear at the new bottom (teleported there).
+     */
+    private void drowningStageOn(com.omori.omorimod.fear.FearArena.Arena arena, int phase) {
+        Minecraft mc = Minecraft.getInstance();
+        int bottom = com.omori.omorimod.fear.FearArena.wellBottom(phase);
+        step(1, () -> check("drowning, stage " + phase + ": the screen all black meanwhile", com.omori.omorimod.client.FearBlackout.darkness() > 0.95F));
+        serverCheck(1, "drowning, stage " + phase + ": it at the new bottom against the far wall already", player -> {
+            var fear = fearOf(player, arena);
+            LOGGER.info("[OMORITEST] drowning stage {}: fear at {}", phase, fear.position());
+            return Math.abs(fear.getY() - (bottom + 1)) < 0.01 && fear.getZ() > com.omori.omorimod.fear.FearArena.WELL_HALF - 2;
+        });
+        step(com.omori.omorimod.fear.FearArena.BLACK_HOLD, () -> check("drowning, stage " + phase + ": the screen back, the hands hold OMORI",
+                com.omori.omorimod.client.FearBlackout.darkness() < 0.95F && com.omori.omorimod.client.FearHands.holds(mc.player)));
+        step(5, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(mc.player.position().add(2.5, -1.5, -2.5), mc.player.position().add(0, -0.5, 0))));
+        step(2, () -> screenshot("omoritest_arena_drowning_held_" + phase + ".png"));
+        step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        serverCheck(80, "drowning, stage " + phase + ": taken down as deep as it", player -> {
+            LOGGER.info("[OMORITEST] drowning stage {}: OMORI at {}", phase, player.position());
+            return player.getY() < bottom + 2.5;
+        });
+        step(2, () -> check("drowning, stage " + phase + ": let go down there", !com.omori.omorimod.client.FearHands.holds(mc.player)));
+    }
+
+    /** Where to look at an arena's fear from (the fear of drowning: where it is now). */
+    private static Vec3 fearSeen(com.omori.omorimod.fear.FearArena.Arena arena) {
+        return arena == com.omori.omorimod.fear.FearArena.Arena.DROWNING
+                ? com.omori.omorimod.fear.FearArena.inTheWaterAt(Math.max(1, com.omori.omorimod.fear.FearArena.phase(arena)), 2.5F).add(0, 3, 0)
+                : arena.fearAt().add(0, 1.5, 0);
+    }
+
+    private static Vec3 fearSeenFrom(com.omori.omorimod.fear.FearArena.Arena arena) {
+        return switch (arena) {
+            case HEIGHTS -> arena.fearAt().add(3, 3.5, 12);
+            case SPIDERS -> arena.fearAt().add(4, 3, 9);
+            case DROWNING -> fearSeen(arena).add(2.5, 1, -7);
+        };
     }
 
     /** The fear in that arena (FearArena.TAG), or null. */

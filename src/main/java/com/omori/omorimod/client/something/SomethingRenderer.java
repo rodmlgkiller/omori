@@ -182,7 +182,9 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
                 alpha = 1 - dying;
             }
         }
-        float height = entity.getBbHeight() / drawings.length;
+        // Stacked, all at the same size a pixel (as tall as its body, the tallest drawing a stage), each over the one under
+        // it where its arms go on into the other's (STACKED_SHIFT); alone, as tall as its body.
+        float perPixel = entity.getBbHeight() / drawings.length / STACKED_PIXELS;
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vec3 at = entity.getPosition(partialTick);
         pose.pushPose();
@@ -190,21 +192,35 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
         pose.mulPose(Axis.YP.rotation(facingIn ? Mth.PI : (float) Math.atan2(camera.x - at.x, camera.z - at.z)));
         int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0);
         int colour = (int) (Mth.clamp(alpha, 0, 1) * 255) << 24 | 0xFFFFFF;
+        float y0 = 0, shift = 0;
         for (int i = 0; i < drawings.length; i++) {
             Sheet drawn = drawings[i];
-            float width = height * drawn.cellW / drawn.cellH, y0 = i * height, y1 = y0 + height;
+            if (i > 0) {
+                shift += STACKED_SHIFT[java.util.Arrays.asList(WATER).indexOf(drawings[i - 1])] * perPixel;
+            }
+            float height = facingIn ? drawn.cellH * perPixel : entity.getBbHeight(), y1 = y0 + height;
+            float width = height * drawn.cellW / drawn.cellH, left = shift - width / 2, right = shift + width / 2;
             int columns = drawn.columns(), rows = drawn.rows.length;
             float u0 = frame / (float) columns, u1 = (frame + 1) / (float) columns, v0 = row / (float) rows, v1 = (row + 1) / (float) rows;
             VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(drawn.texture));
             Matrix4f m = pose.last().pose();
             // (Its drawing's left on the camera's left: x goes to the camera's right.)
-            vertex(out, pose, m, -width / 2, y1, u0, v0, colour, overlay);
-            vertex(out, pose, m, -width / 2, y0, u0, v1, colour, overlay);
-            vertex(out, pose, m, width / 2, y0, u1, v1, colour, overlay);
-            vertex(out, pose, m, width / 2, y1, u1, v0, colour, overlay);
+            vertex(out, pose, m, left, y1, u0, v0, colour, overlay);
+            vertex(out, pose, m, left, y0, u0, v1, colour, overlay);
+            vertex(out, pose, m, right, y0, u1, v1, colour, overlay);
+            vertex(out, pose, m, right, y1, u1, v0, colour, overlay);
+            y0 = y1;
         }
         pose.popPose();
     }
+
+    /**
+     * SOMETHING IN THE WATER's drawings stacked (in its well): the pixels a stage's room is tall (its tallest drawing's);
+     * how far right (pixels) the drawing over each one sits so its arms go on into it (measured: its first over its
+     * second, its second over its third).
+     */
+    private static final float STACKED_PIXELS = 480;
+    private static final float[] STACKED_SHIFT = {0, -4, 9};
 
     private static void vertex(VertexConsumer out, PoseStack pose, Matrix4f m, float x, float y, float u, float v, int colour, int overlay) {
         // Lit as drawn (the Vast Forest's flat drawings: full light, facing up).

@@ -88,6 +88,8 @@ public final class HeadspaceClient {
         OverheadLines.init0();
         SomethingAtDoor.init0();
         FearRevealClient.init0();
+        FearBlackout.init0();
+        FearHands.init0();
         com.omori.omorimod.network.SyncFearsPayload.clientHandler = payload -> overcome = payload.overcome();
         // The same space as NEIGHBOR'S ROOM around it.
         event.register(Headspace.LEVEL.location(), new NeighborsRoomEffects());

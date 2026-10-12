@@ -24,6 +24,8 @@ public class FearTiles {
         // The cords' black hand at their end: the one drawn (reaching up, at the top of its cord), turned upside down
         // (reaching down from the bottom of a hanging one).
         write(handDown(tile(map, 448, 1984)), out, "fear_cord_end");
+        // The same hand as drawn, reaching up (from the bottom of the fear of drowning's water, as weed).
+        write(handUp(tile(map, 448, 1984)), out, "fear_hand_up");
         BufferedImage dark = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) dark.setRGB(x, y, 0xFF000000 | ((x * 7 + y * 13) % 29 == 0 ? 0x020410 : 0));
         write(dark, out, "fear_dark");
@@ -92,6 +94,18 @@ public class FearTiles {
         BufferedImage c = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
             if (dark(flipped.getRGB(x, y)) && x + shift >= 0 && x + shift < T) c.setRGB(x + shift, y, 0xFF000000);
+        }
+        return c;
+    }
+
+    /** The hand as drawn (reaching up): the tile's near-black pixels, its wrist (its bottom rows) in the middle like the cords. */
+    static BufferedImage handUp(BufferedImage t) {
+        int sum = 0, n = 0;
+        for (int y = T - 6; y < T; y++) for (int x = 0; x < T; x++) if (dark(t.getRGB(x, y))) { sum += x; n++; }
+        int shift = n == 0 ? 0 : T / 2 - Math.round(sum / (float) n);
+        BufferedImage c = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+            if (dark(t.getRGB(x, y)) && x + shift >= 0 && x + shift < T) c.setRGB(x + shift, y, 0xFF000000);
         }
         return c;
     }

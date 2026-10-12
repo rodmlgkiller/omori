@@ -1,0 +1,125 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.network.FearHandsPayload;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * The black hands at the bottom of the fear of drowning's water holding someone (fear/FearArena, FearHandsPayload): their
+ * cords from the bottom up to its feet, a hand round each ankle and a couple more at its legs, pulling it down.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class FearHands {
+
+    private static final ResourceLocation CORD = OmoriSprites.rl("textures/block/fear_cord.png"),
+            HAND = OmoriSprites.rl("textures/block/fear_hand_up.png");
+    /** Never held longer than this without word (ms): let go. */
+    private static final long LONGEST_MS = 15000;
+    /** The hands about its feet: their places (x, z off its middle) and how high up its legs they hold (blocks). */
+    private static final float[][] HANDS = {{-0.22F, 0.05F, 0}, {0.22F, -0.05F, 0}, {0.05F, 0.3F, 0.35F}, {-0.1F, -0.3F, 0.6F}};
+
+    /** Who is held: the bottom's y, since when. */
+    private record Holding(int bottom, long since) {
+    }
+
+    private static final Map<Integer, Holding> HELD = new HashMap<>();
+
+    static {
+        FearHandsPayload.clientHandler = payload -> {
+            if (payload.holding()) {
+                HELD.put(payload.entityId(), new Holding(payload.bottom(), Util.getMillis()));
+            } else {
+                HELD.remove(payload.entityId());
+            }
+        };
+    }
+
+    private FearHands() {
+    }
+
+    /** (Loads the class, so the payload's handler is set.) */
+    public static void init0() {
+    }
+
+    /** For tests: whether the hands hold {@code entity} now. */
+    public static boolean holds(Entity entity) {
+        return HELD.containsKey(entity.getId());
+    }
+
+    @SubscribeEvent
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || HELD.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            HELD.clear();
+            return;
+        }
+        long now = Util.getMillis();
+        HELD.entrySet().removeIf(e -> now - e.getValue().since() > LONGEST_MS || mc.level.getEntity(e.getKey()) == null);
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 cam = event.getCamera().getPosition();
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        for (Map.Entry<Integer, Holding> each : HELD.entrySet()) {
+            Entity held = mc.level.getEntity(each.getKey());
+            Vec3 feet = held.getPosition(partial);
+            float sway = (float) Math.sin((now - each.getValue().since()) / 160.0) * 0.06F;
+            for (int i = 0; i < HANDS.length; i++) {
+                float[] h = HANDS[i];
+                double x = feet.x + h[0] + (i % 2 == 0 ? sway : -sway), z = feet.z + h[1], top = feet.y + h[2];
+                float bottom = each.getValue().bottom();
+                pose.pushPose();
+                pose.translate(x - cam.x, 0, z - cam.z);
+                // The cord, from the bottom up to the hand; the hand round the leg.
+                cross(buffers.getBuffer(RenderType.entityCutoutNoCull(CORD)), pose, (float) (bottom - cam.y), (float) (top - 0.35 - cam.y), 0.5F, true);
+                cross(buffers.getBuffer(RenderType.entityCutoutNoCull(HAND)), pose, (float) (top - 0.55 - cam.y), (float) (top + 0.45 - cam.y), 0.5F, false);
+                pose.popPose();
+            }
+        }
+        buffers.endBatch(RenderType.entityCutoutNoCull(CORD));
+        buffers.endBatch(RenderType.entityCutoutNoCull(HAND));
+    }
+
+    /** Two crossed upright quads (as the blocks' cross models) from {@code y0} to {@code y1}, {@code half} wide each way. */
+    private static void cross(VertexConsumer out, PoseStack pose, float y0, float y1, float half, boolean tiled) {
+        Matrix4f m = pose.last().pose();
+        // (A cord's texture once a block, up from its foot.)
+        float v0 = tiled ? -(y1 - y0) : 0, v1 = tiled ? 0 : 1;
+        float d = half * Mth.SQRT_OF_TWO / 2;
+        quad(out, pose, m, -d, -d, d, d, y0, y1, v0, v1);
+        quad(out, pose, m, -d, d, d, -d, y0, y1, v0, v1);
+    }
+
+    private static void quad(VertexConsumer out, PoseStack pose, Matrix4f m, float x0, float z0, float x1, float z1, float y0, float y1, float v0, float v1) {
+        vertex(out, pose, m, x0, y1, z0, 0, v0);
+        vertex(out, pose, m, x0, y0, z0, 0, v1);
+        vertex(out, pose, m, x1, y0, z1, 1, v1);
+        vertex(out, pose, m, x1, y1, z1, 1, v0);
+    }
+
+    private static void vertex(VertexConsumer out, PoseStack pose, Matrix4f m, float x, float y, float z, float u, float v) {
+        out.addVertex(m, x, y, z).setColor(0xFFFFFFFF).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(pose.last(), 0, 1, 0);
+    }
+}
