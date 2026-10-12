@@ -33,6 +33,10 @@ public final class OmoriStatsConfig {
     public static final ModConfigSpec SPEC;
     static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEART, JUICE, ATTACK, DEFENSE, SPEED, LUCK, HIT;
     private static final ModConfigSpec.DoubleValue MAX_ARMOR_REDUCTION;
+    /** Damage taken by SAD / DEPRESSED / MISERABLE and ANGRY / ENRAGED / FURIOUS (see {@link #EMOTIONS_MULTIPLY_DAMAGE}). */
+    static final List<Double> DEFAULT_SAD_TAKEN = List.of(0.9, 0.85, 0.8), DEFAULT_ANGRY_TAKEN = List.of(1.2, 1.3, 1.4);
+    private static final ModConfigSpec.BooleanValue EMOTIONS_MULTIPLY_DAMAGE;
+    private static final ModConfigSpec.ConfigValue<List<? extends Double>> SAD_TAKEN, ANGRY_TAKEN;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -50,6 +54,15 @@ public final class OmoriStatsConfig {
                 .comment("Highest damage reduction armor can give an omori player (vanilla: 0.8 for everyone).",
                         "Reached with (this x 25) effective armor points; strong hits still pierce armor as in vanilla.")
                 .defineInRange("armor.maxReduction", 0.95, 0.0, 1.0);
+        builder.comment("SAD and ANGRY (and their stronger tiers).").push("emotions");
+        EMOTIONS_MULTIPLY_DAMAGE = builder
+                .comment("true: SAD and ANGRY don't change DEFENSE (OMORI's +25%..+50% / -50%..-85%); instead they multiply the",
+                        "damage taken (what armor would take from: not falls, fire, drowning...) by the lists below, the same for",
+                        "everyone with that emotion (omori players, other players, mobs). false: they change DEFENSE, as in OMORI.")
+                .define("multiplyDamageTaken", true);
+        SAD_TAKEN = taken(builder, "sadDamageTaken", "Damage taken when SAD, DEPRESSED, MISERABLE.", DEFAULT_SAD_TAKEN);
+        ANGRY_TAKEN = taken(builder, "angryDamageTaken", "Damage taken when ANGRY, ENRAGED, FURIOUS.", DEFAULT_ANGRY_TAKEN);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -58,6 +71,32 @@ public final class OmoriStatsConfig {
 
     static double maxArmorReduction() {
         return SPEC.isLoaded() ? MAX_ARMOR_REDUCTION.get() : MAX_ARMOR_REDUCTION.getDefault();
+    }
+
+    /** Whether SAD and ANGRY multiply the damage taken instead of changing DEFENSE (emotions.multiplyDamageTaken). */
+    public static boolean emotionsMultiplyDamage() {
+        return SPEC.isLoaded() ? EMOTIONS_MULTIPLY_DAMAGE.get() : EMOTIONS_MULTIPLY_DAMAGE.getDefault();
+    }
+
+    /** Sets emotions.multiplyDamageTaken (the tests switch it). */
+    public static void setEmotionsMultiplyDamage(boolean on) {
+        EMOTIONS_MULTIPLY_DAMAGE.set(on);
+    }
+
+    /** The damage taken by a SAD (else ANGRY) family emotion of tier {@code tier} (1 to 3) when they multiply it. */
+    static double damageTaken(boolean sad, int tier) {
+        List<Double> defaults = sad ? DEFAULT_SAD_TAKEN : DEFAULT_ANGRY_TAKEN;
+        List<? extends Double> values = SPEC.isLoaded() ? (sad ? SAD_TAKEN : ANGRY_TAKEN).get() : defaults;
+        if (values.size() != 3) {
+            values = defaults;
+        }
+        return values.get(Math.clamp(tier, 1, 3) - 1);
+    }
+
+    private static ModConfigSpec.ConfigValue<List<? extends Double>> taken(ModConfigSpec.Builder builder, String name,
+                                                                          String comment, List<Double> defaults) {
+        return builder.comment(comment, "Three values, one per tier (1.0 = as NEUTRAL).")
+                .defineList(name, defaults, () -> 1.0, value -> value instanceof Double d && d >= 0 && d <= 10);
     }
 
     private static ModConfigSpec.ConfigValue<List<? extends Integer>> list(ModConfigSpec.Builder builder, String name,

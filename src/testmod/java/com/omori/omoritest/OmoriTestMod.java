@@ -6639,7 +6639,8 @@ public final class OmoriTestMod {
                 dark.doHurtTarget(player);
                 var stats = com.omori.omorimod.stats.OmoriStats.forLevel(45);
                 float expected = Math.max(1, com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK.share() * (float) stats.heart()
-                        + (float) stats.defense() * (1 - (float) com.omori.omorimod.stats.EmotionEffects.of(emotion).defense()));
+                        + (float) stats.defense() * (1 - (float) com.omori.omorimod.stats.EmotionEffects.of(emotion).defense()))
+                        * (float) com.omori.omorimod.stats.EmotionEffects.damageTaken(emotion);
                 float lost = hp - player.getHealth(), juiceLost = juiceHad - com.omori.omorimod.juice.JuiceUtil.get(player).current();
                 LOGGER.info("[OMORITEST] the fear hits OMORI {}: {} HEART + {} JUICE (OMORI's formula {})", emotion, lost, juiceLost, expected);
                 // (SAD: its share from JUICE, rounded up to whole points.)
@@ -6661,7 +6662,7 @@ public final class OmoriTestMod {
                 var mine = com.omori.omorimod.stats.OmoriStats.forLevel(50).withEmotion(emotion);
                 var its = com.omori.omorimod.stats.OmoriStats.forLevel(40);
                 float expected = Math.max(1, com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE.share() * (float) its.heart()
-                        + (float) its.defense() - (float) mine.defense());
+                        + (float) its.defense() - (float) mine.defense()) * (float) com.omori.omorimod.stats.EmotionEffects.damageTaken(emotion);
                 boolean ok = true;
                 java.util.List<Float> took = new java.util.ArrayList<>();
                 for (int i = 0; i < 5; i++) {
@@ -6680,6 +6681,42 @@ public final class OmoriTestMod {
                 return ok;
             });
         }
+        // emotions.multiplyDamageTaken (on by default): SAD / ANGRY leave DEFENSE alone and change the damage taken, for
+        // anyone (a husk too); off, they change DEFENSE as in OMORI.
+        serverCheck(1, "SAD / ANGRY change the damage taken, not DEFENSE (a husk too); with the config off, DEFENSE", player -> {
+            var level = player.serverLevel();
+            boolean ok = com.omori.omorimod.stats.OmoriStatsConfig.emotionsMultiplyDamage();
+            float[] took = new float[3];
+            com.omori.omorimod.emotion.Emotion[] three = {com.omori.omorimod.emotion.Emotion.NEUTRAL,
+                    com.omori.omorimod.emotion.Emotion.ANGRY, com.omori.omorimod.emotion.Emotion.SAD};
+            for (int i = 0; i < 3; i++) {
+                var emoHusk = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                emoHusk.moveTo(player.getX() + 3, player.getY(), player.getZ() + 3 * i, 0, 0);
+                emoHusk.setNoAi(true);
+                level.addFreshEntity(emoHusk);
+                com.omori.omorimod.emotion.EmotionUtil.setAndSync(emoHusk, three[i]);
+                float hp = emoHusk.getHealth();
+                int juice = com.omori.omorimod.juice.JuiceUtil.get(emoHusk).current();
+                emoHusk.hurt(level.damageSources().cactus(), 10);
+                took[i] = hp - emoHusk.getHealth() + juice - com.omori.omorimod.juice.JuiceUtil.get(emoHusk).current();
+                emoHusk.discard();
+            }
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.ANGRY);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            double angryDefense = com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
+            com.omori.omorimod.stats.OmoriStatsConfig.setEmotionsMultiplyDamage(false);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            double angryDefenseOff = com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
+            double takenOff = com.omori.omorimod.stats.EmotionEffects.damageTaken(com.omori.omorimod.emotion.Emotion.ANGRY);
+            com.omori.omorimod.stats.OmoriStatsConfig.setEmotionsMultiplyDamage(true);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            double defense = com.omori.omorimod.stats.OmoriStats.forLevel(50).defense();
+            LOGGER.info("[OMORITEST] a husk took {} NEUTRAL, {} ANGRY, {} SAD (HEART + JUICE); OMORI ANGRY DEFENSE {} (config off {}, of {}), x{} taken with it off",
+                    took[0], took[1], took[2], angryDefense, angryDefenseOff, defense, takenOff);
+            return ok && Math.abs(took[1] / took[0] - 1.2F) < 0.02F && Math.abs(took[2] / took[0] - 0.9F) < 0.06F
+                    && Math.abs(angryDefense - defense) < 0.01 && Math.abs(angryDefenseOff - defense * 0.5) < 0.01 && takenOff == 1;
+        });
         serverCheck(1, "(the fear gone, OMORI NEUTRAL, the difficulty as it was)", player -> {
             player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(10),
                     m -> m.getTags().contains("foeemotions")).forEach(net.minecraft.world.entity.Entity::discard);

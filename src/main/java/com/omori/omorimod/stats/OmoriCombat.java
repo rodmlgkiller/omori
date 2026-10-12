@@ -41,7 +41,8 @@ import java.util.WeakHashMap;
  *     <li>For damage dealt by an omori player (projectiles included): HIT chance in % to land, otherwise MISS...;
  *     LUCK chance in % of a critical hit (x1.5, then +2).</li>
  *     <li>Damage dealt by or to an omori player varies randomly by -20% to +20%.</li>
- *     <li>Anyone SAD / DEPRESSED / MISERABLE (omori or not) takes part of its HP damage from JUICE instead.</li>
+ *     <li>Anyone SAD / DEPRESSED / MISERABLE (omori or not) takes part of its HP damage from JUICE instead; with
+ *     emotions.multiplyDamageTaken, anyone SAD or ANGRY takes less or more damage instead of its DEFENSE changing.</li>
  * </ul>
  * It also sends the damage / heal props the omori players see.
  */
@@ -175,14 +176,21 @@ public final class OmoriCombat {
     }
 
     /**
-     * After armor and before absorption: anyone sad (omori or not, mobs too) pays part of the HP damage with JUICE,
-     * while it lasts. Only omori players see it happen.
+     * After armor and before absorption: anyone SAD / ANGRY takes less / more (emotions.multiplyDamageTaken, see
+     * EmotionEffects#damageTaken); anyone sad (omori or not, mobs too) pays part of the HP damage with JUICE, while it
+     * lasts. Only omori players see it happen.
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamagePre(LivingDamageEvent.Pre event) {
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide() || event.getNewDamage() <= 0) {
             return;
+        }
+        // SAD / ANGRY (emotions.multiplyDamageTaken): less or more of what armor would take from, for anyone feeling it.
+        double taken = EmotionEffects.damageTaken(EmotionUtil.get(entity));
+        if (taken != 1 && !event.getSource().is(DamageTypeTags.BYPASSES_ARMOR)) {
+            event.setNewDamage(DamageSanity.check((float) (event.getNewDamage() * taken), event.getNewDamage(),
+                    "emotion damage taken", entity, event.getSource()));
         }
         double share = EmotionEffects.of(EmotionUtil.get(entity)).juiceShare();
         Juice juice = JuiceUtil.get(entity);
