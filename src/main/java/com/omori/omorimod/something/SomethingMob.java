@@ -242,14 +242,16 @@ public class SomethingMob extends OmoriFoe {
                 }
             }
             case SHOVE -> {
-                if (there && hit(target, kind.shareOf(skill))) {
+                // (ATTACK, as is: DEFENSE takes nothing from it.)
+                if (there && hurtTarget(target, damageTo(target, kind.shareOf(skill), true))) {
                     target.knockback(2.5, getX() - target.getX(), getZ() - target.getZ());
                     target.hurtMarked = true;
                     EmotionUtil.setAndSync(target, Emotion.AFRAID);
                 }
             }
             case SCREAM -> {
-                if (there && target.hurt(damageSources().mobAttack(this), damageTo(target, kind.shareOf(skill)))) {
+                // (ATTACK x 2, DEFENSE takes nothing from it.)
+                if (there && target.hurt(damageSources().mobAttack(this), damageTo(target, kind.shareOf(skill), true))) {
                     EmotionUtil.setAndSync(target, Emotion.AFRAID);
                 }
             }

@@ -6299,7 +6299,7 @@ public final class OmoriTestMod {
             return true;
         });
         commands(1, "difficulty normal", "class @s none", "gamemode creative", "time set noon", "weather clear",
-                "tp @s 1000.5 -60 990.5 0 0");
+                "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0");
         com.omori.omorimod.something.SomethingKind[] somethings = com.omori.omorimod.something.SomethingKind.values();
         serverCheck(1, "(every SOMETHING in a row)", player -> {
             double x = 984;
@@ -6528,13 +6528,14 @@ public final class OmoriTestMod {
             return true;
         });
         step(30, () -> screenshot("omoritest_fear_bars_hurt.png"));
+        // (The server may lag behind making the nether: each check once the player has been there a while.)
         commands(1, "execute in minecraft:the_nether run tp @s 0 130 0 0 0");
-        step(40, () -> check("gone to another world: no fear's bar left on the screen",
-                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000));
+        checkOnceIn(net.minecraft.world.level.Level.NETHER, 30, "gone to another world: no fear's bar left on the screen",
+                () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000);
         step(1, () -> screenshot("omoritest_fear_bars_elsewhere.png"));
         commands(1, "execute in minecraft:overworld run tp @s 1002.5 -60 1000.5 0 0");
-        step(40, () -> check("back near them: their bars again",
-                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500));
+        checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 40, "back near them: their bars again",
+                () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500);
         serverCheck(1, "(the fears dead)", player -> {
             player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
                     m -> m.getTags().contains("fearbar")).forEach(net.minecraft.world.entity.LivingEntity::kill);
@@ -6543,10 +6544,10 @@ public final class OmoriTestMod {
         step(40, () -> check("the fears dead: their bars gone",
                 net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000));
         commands(1, "execute in minecraft:the_nether run tp @s 0 130 0 0 0");
-        step(30, () -> { });
+        checkOnceIn(net.minecraft.world.level.Level.NETHER, 20, "(in the nether again)", () -> true);
         commands(1, "execute in minecraft:overworld run tp @s 1002.5 -60 1000.5 0 0");
-        step(40, () -> check("there and back after they died: still no bar",
-                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000));
+        checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 40, "there and back after they died: still no bar",
+                () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000);
         commands(1, "class @s omori");
         serverCheck(2, "a fear beaten by OMORI gives 10000 EXP and 1000 CLAMS more", player -> {
             var level = player.serverLevel();
@@ -6580,6 +6581,84 @@ public final class OmoriTestMod {
             player.server.setDifficulty(net.minecraft.world.Difficulty.byName(somethingDifficulty[0]), true);
             return true;
         });
+        section("foe_emotions");
+        // The foes' hits on OMORI as OMORI's formula has them (ATTACK x 2 - DEFENSE), whatever its emotion: ANGRY (DEFENSE
+        // halved) takes a little more, SAD (a quarter more DEFENSE) a little less, not the armor curve's lot; SCREAM: its
+        // DEFENSE takes nothing. Real hits: within the variance (+-20%), SAD paying its share with JUICE.
+        String[] foeDifficulty = {"normal"};
+        serverCheck(1, "(difficulty normal)", player -> {
+            foeDifficulty[0] = player.server.getWorldData().getDifficulty().getKey();
+            return true;
+        });
+        commands(2, "difficulty normal", "class @s omori", "gamemode survival", "effect clear @s",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        com.omori.omorimod.emotion.Emotion[] felt = {com.omori.omorimod.emotion.Emotion.NEUTRAL, com.omori.omorimod.emotion.Emotion.HAPPY,
+                com.omori.omorimod.emotion.Emotion.ECSTATIC, com.omori.omorimod.emotion.Emotion.MANIC, com.omori.omorimod.emotion.Emotion.SAD,
+                com.omori.omorimod.emotion.Emotion.DEPRESSED, com.omori.omorimod.emotion.Emotion.MISERABLE, com.omori.omorimod.emotion.Emotion.ANGRY,
+                com.omori.omorimod.emotion.Emotion.ENRAGED, com.omori.omorimod.emotion.Emotion.FURIOUS};
+        serverCheck(1, "each emotion: a level 45 fear's hit takes from a level 45 OMORI what OMORI's formula says", player -> {
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 45);
+            var level = player.serverLevel();
+            var dark = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK).create(level);
+            dark.moveTo(player.getX() + 3, player.getY(), player.getZ(), 90, 0);
+            dark.setNoAi(true);
+            dark.setOmoriLevel(45);
+            dark.addTag("foeemotions");
+            level.addFreshEntity(dark);
+            var stats = com.omori.omorimod.stats.OmoriStats.forLevel(45);
+            float meant = com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK.share() * (float) stats.heart();
+            boolean ok = true;
+            for (com.omori.omorimod.emotion.Emotion emotion : felt) {
+                com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, emotion);
+                com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+                float defense = (float) com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
+                float omoriDefense = (float) (stats.defense() * com.omori.omorimod.stats.EmotionEffects.of(emotion).defense());
+                float taken = com.omori.omorimod.stats.OmoriArmor.takenAfter(defense, dark.damageTo(player));
+                float expected = Math.max(1, meant + (float) stats.defense() - omoriDefense);
+                float screamed = com.omori.omorimod.stats.OmoriArmor.takenAfter(defense, dark.damageTo(player, 0.4F, true));
+                LOGGER.info("[OMORITEST] {}: DEFENSE {} (OMORI's {}), a hit takes {} (OMORI's formula {}); a hit through DEFENSE {} (of {})",
+                        emotion, defense, omoriDefense, taken, expected, screamed, 0.4F * stats.heart());
+                ok &= Math.abs(defense - omoriDefense) <= 1 && Math.abs(taken - expected) <= 1.01F
+                        && Math.abs(screamed - 0.4F * (float) stats.heart()) < 0.5F;
+            }
+            return ok;
+        });
+        float[] realHit = {0, 0, 0};
+        for (com.omori.omorimod.emotion.Emotion emotion : new com.omori.omorimod.emotion.Emotion[]{com.omori.omorimod.emotion.Emotion.ANGRY,
+                com.omori.omorimod.emotion.Emotion.SAD, com.omori.omorimod.emotion.Emotion.NEUTRAL}) {
+            serverCheck(5, "a real hit of the fear on OMORI " + emotion + ": OMORI's formula, +-20% (HEART and JUICE)", player -> {
+                var dark = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(10),
+                        m -> m.getTags().contains("foeemotions")).get(0);
+                com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, emotion);
+                com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+                player.setHealth(player.getMaxHealth());
+                com.omori.omorimod.juice.Juice juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+                com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+                player.invulnerableTime = 0;
+                float hp = player.getHealth();
+                int juiceHad = com.omori.omorimod.juice.JuiceUtil.get(player).current();
+                dark.doHurtTarget(player);
+                var stats = com.omori.omorimod.stats.OmoriStats.forLevel(45);
+                float expected = Math.max(1, com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK.share() * (float) stats.heart()
+                        + (float) stats.defense() * (1 - (float) com.omori.omorimod.stats.EmotionEffects.of(emotion).defense()));
+                float lost = hp - player.getHealth(), juiceLost = juiceHad - com.omori.omorimod.juice.JuiceUtil.get(player).current();
+                LOGGER.info("[OMORITEST] the fear hits OMORI {}: {} HEART + {} JUICE (OMORI's formula {})", emotion, lost, juiceLost, expected);
+                // (SAD: its share from JUICE, rounded up to whole points.)
+                float all = lost + juiceLost;
+                return all >= expected * 0.79F && all <= expected * 1.21F + 1;
+            });
+        }
+        serverCheck(1, "(the fear gone, OMORI NEUTRAL, the difficulty as it was)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(10),
+                    m -> m.getTags().contains("foeemotions")).forEach(net.minecraft.world.entity.Entity::discard);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            player.setHealth(player.getMaxHealth());
+            player.server.setDifficulty(net.minecraft.world.Difficulty.byName(foeDifficulty[0]), true);
+            return true;
+        });
+        commands(1, "class @s none", "gamemode creative");
+
         section("end");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
@@ -6723,6 +6802,34 @@ public final class OmoriTestMod {
         serverCheck(waitTicks, "record health", player -> {
             recordedHealth = player.getHealth();
             return true;
+        });
+    }
+
+    /**
+     * A check made once the local player has been in {@code dimension} for {@code settle} ticks (waiting up to 15 s for the
+     * server to have taken it there); a failure if it never gets there.
+     */
+    private void checkOnceIn(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension, int settle, String name,
+                             java.util.function.BooleanSupplier ok) {
+        int[] there = {0};
+        boolean[] done = {false};
+        for (int t = 0; t < 300 + settle; t++) {
+            step(1, () -> {
+                if (done[0]) {
+                    return;
+                }
+                var level = net.minecraft.client.Minecraft.getInstance().level;
+                there[0] = level != null && level.dimension() == dimension ? there[0] + 1 : 0;
+                if (there[0] >= settle) {
+                    done[0] = true;
+                    check(name, ok.getAsBoolean());
+                }
+            });
+        }
+        step(0, () -> {
+            if (!done[0]) {
+                check(name + " (never got there)", false);
+            }
         });
     }
 

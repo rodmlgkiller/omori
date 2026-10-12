@@ -121,7 +121,7 @@ public abstract class OmoriFoe extends Monster {
 
     // ---------------------------------------------------------------- an enemy for an OMORI of its level
 
-    /** One of its hits on an OMORI (before OMORI's DEFENSE). */
+    /** One of its hits on a NEUTRAL OMORI of its level (before OMORI's DEFENSE; on others: {@link #damageTo}). */
     public float omoriDamage() {
         return omoriDamage;
     }
@@ -176,19 +176,39 @@ public abstract class OmoriFoe extends Monster {
 
     /** What one of its hits does to someone: to an OMORI, as its level says; to anyone else, as its Minecraft mob's. */
     public float damageTo(Entity target) {
-        return target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0 ? omoriDamage : minecraftDamage();
+        return damageTo(target, share());
     }
 
     /**
-     * A hit of another strength (its skills): to an OMORI, one that takes {@code share} of HEART after DEFENSE at its level;
-     * to anyone else, its Minecraft damage as much stronger as that share is than its usual one.
+     * A hit of another strength (its skills): to an OMORI, one that takes {@code share} of HEART from a NEUTRAL OMORI of
+     * its level (see {@link #omoriHitOn}); to anyone else, its Minecraft damage as much stronger as that share is than its
+     * usual one.
      */
     public float damageTo(Entity target, float share) {
+        return damageTo(target, share, false);
+    }
+
+    /** The same, {@code throughDefense}: a hit OMORI's DEFENSE takes nothing from (SCREAM, SHOVE). */
+    public float damageTo(Entity target, float share, boolean throughDefense) {
         if (target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0) {
-            OmoriStats stats = OmoriStats.forLevel(omoriLevel);
-            return OmoriArmor.hitFor((float) stats.defense(), share * stats.heart());
+            return omoriHitOn(living, share, throughDefense);
         }
         return minecraftDamage() * share / Math.max(0.01F, share());
+    }
+
+    /**
+     * Its hit on {@code omori} as OMORI's formula has it: its hit was ATTACK x 2 - DEFENSE there, taking {@code share} of
+     * HEART from a NEUTRAL OMORI of its level; on this OMORI it takes as much more or less as its DEFENSE as it is now
+     * (its level's, its charm's, its emotion's: ANGRY halves it, SAD adds a quarter...) is under or over that one's,
+     * never less than 1 ({@code throughDefense}: that share whatever its DEFENSE). Given as the hit that OMORI's armor
+     * (OmoriArmor, the same DEFENSE) brings down to that: what it takes is OMORI's, not the armor's curve.
+     */
+    private float omoriHitOn(LivingEntity omori, float share, boolean throughDefense) {
+        OmoriStats stats = OmoriStats.forLevel(omoriLevel);
+        float meant = share * (float) stats.heart();
+        float defense = (float) OmoriArmor.uncappedArmor(omori);
+        float taken = throughDefense ? meant : Math.max(1, meant + (float) stats.defense() - defense);
+        return OmoriArmor.hitFor(defense, taken);
     }
 
     @Override
