@@ -45,8 +45,12 @@ public final class FearArenaBlocks {
     public static final DeferredBlock<Block> CORD_END = BLOCKS.register("fear_cord_end", () -> new Hanging(hanging()));
     /** The house's doors (two blocks high), its grandfather clock (two high), its window (two wide): facing the room. */
     public static final DeferredBlock<Block> DOOR_LOWER = facing("fear_door_lower"), DOOR_UPPER = facing("fear_door_upper"),
-            CLOCK_LOWER = facing("fear_clock_lower"), CLOCK_UPPER = facing("fear_clock_upper"),
             WINDOW_LEFT = facing("fear_window_left"), WINDOW_RIGHT = facing("fear_window_right");
+    /** The grandfather clock (3D, models/block/fear_clock_*), its back to the wall. */
+    public static final DeferredBlock<Block> CLOCK_LOWER = BLOCKS.register("fear_clock_lower",
+            () -> new Clock(solid(SoundType.WOOD).noOcclusion(), Block.box(3, 0, 7, 13, 16, 16)));
+    public static final DeferredBlock<Block> CLOCK_UPPER = BLOCKS.register("fear_clock_upper",
+            () -> new Clock(solid(SoundType.WOOD).noOcclusion(), Block.box(2, 0, 6, 14, 16, 16)));
     /** A moving box (Sunny's family is leaving). */
     public static final DeferredBlock<Block> BOX = BLOCKS.register("fear_box", () -> new Block(solid(SoundType.WOOD)));
 
@@ -88,6 +92,46 @@ public final class FearArenaBlocks {
         @Override
         protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
             return true;
+        }
+    }
+
+    /** A thing standing against the wall, facing the room: as shaped facing north ({@code north}), turned with it. */
+    public static final class Clock extends HorizontalDirectionalBlock {
+        private static final MapCodec<Clock> CODEC = simpleCodec(properties -> new Clock(properties, Shapes.block()));
+        private final java.util.Map<Direction, VoxelShape> shapes = new java.util.EnumMap<>(Direction.class);
+
+        Clock(Properties properties, VoxelShape north) {
+            super(properties);
+            registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+            net.minecraft.world.phys.AABB box = north.bounds();
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                shapes.put(facing, turned(box, facing));
+            }
+        }
+
+        /** {@code box} (facing north) turned to face {@code facing}, about the block's middle as the model is (y 90 a quarter clockwise). */
+        private static VoxelShape turned(net.minecraft.world.phys.AABB box, Direction facing) {
+            return switch (facing) {
+                case SOUTH -> Shapes.box(1 - box.maxX, box.minY, 1 - box.maxZ, 1 - box.minX, box.maxY, 1 - box.minZ);
+                case EAST -> Shapes.box(1 - box.maxZ, box.minY, box.minX, 1 - box.minZ, box.maxY, box.maxX);
+                case WEST -> Shapes.box(box.minZ, box.minY, 1 - box.maxX, box.maxZ, box.maxY, 1 - box.minX);
+                default -> Shapes.box(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+            };
+        }
+
+        @Override
+        protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACING);
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return shapes.get(state.getValue(FACING));
         }
     }
 

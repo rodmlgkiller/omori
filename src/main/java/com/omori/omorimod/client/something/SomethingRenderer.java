@@ -36,7 +36,7 @@ import org.joml.Matrix4f;
 public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<SomethingMob>> {
 
     /** A drawing: its file, one frame's size, and how many frames each row (motion) has. */
-    private record Sheet(ResourceLocation texture, int cellW, int cellH, int[] rows) {
+    record Sheet(ResourceLocation texture, int cellW, int cellH, int[] rows) {
         Sheet(String name, int cellW, int cellH, int... rows) {
             this(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/something/" + name + ".png"), cellW, cellH, rows);
         }
@@ -46,7 +46,7 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
         }
     }
 
-    private static final Sheet[] WATER = {new Sheet("in_the_water_1", 580, 430, 4), new Sheet("in_the_water_2", 593, 480, 4),
+    static final Sheet[] WATER = {new Sheet("in_the_water_1", 580, 430, 4), new Sheet("in_the_water_2", 593, 480, 4),
             new Sheet("in_the_water_3", 601, 480, 4)};
 
     private static Sheet sheet(SomethingKind kind) {
@@ -91,6 +91,11 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
     }
 
     @Override
+    protected float getShadowRadius(SomethingMob entity) {
+        return entity.wrapped() ? 0 : super.getShadowRadius(entity);
+    }
+
+    @Override
     public ResourceLocation getTextureLocation(SomethingMob entity) {
         return sheet.texture;
     }
@@ -100,7 +105,9 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
         if (NeoForge.EVENT_BUS.post(new RenderLivingEvent.Pre<>(entity, this, partialTick, pose, buffers, light)).isCanceled()) {
             return;
         }
-        if (kind == SomethingKind.SOMETHING_IN_THE_DARK) {
+        if (entity.wrapped()) {
+            // Round its well it is the walls (InTheWaterWalls): nothing of it here.
+        } else if (kind == SomethingKind.SOMETHING_IN_THE_DARK) {
             // Drawn later, over the dark it brings (client/FearArenaClient: drawOverTheDark): it is the dark.
             OVER_THE_DARK.add(entity);
         } else {

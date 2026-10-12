@@ -6901,6 +6901,28 @@ public final class OmoriTestMod {
                 case SPIDERS -> serverCheck(1, "spiders: the lights out, the dark over the eyes", player ->
                         player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
                 case DROWNING -> {
+                    // It is the well's walls: nothing of it to hit in the middle, its parts round the walls about the
+                    // player's depth, a blow on one of them a blow on it; the client draws it round them.
+                    serverCheck(5, "drowning: it is the well's walls all round, hit where they are", player -> {
+                        var fear = fearOf(player, arena);
+                        var parts = fear.getParts();
+                        boolean round = parts.length > 0 && java.util.Arrays.stream(parts).allMatch(p -> p.isPickable()
+                                && Math.max(Math.abs(p.getX() - (arena.x + 0.5)), Math.abs(p.getZ() - 0.5)) > 8.5
+                                && Math.abs(p.getY() + 5 - fear.getY()) < 0.5);
+                        float wallHad = fear.getHealth();
+                        fear.invulnerableTime = 0;
+                        player.attack(parts[parts.length / 2]);
+                        LOGGER.info("[OMORITEST] drowning walls: wrapped {}, pickable {}, at {}, player y {}, parts round {}, HEART {} -> {}",
+                                fear.wrapped(), fear.isPickable(), fear.position(), player.getY(), round, wallHad, fear.getHealth());
+                        return fear.wrapped() && !fear.isPickable() && round && Math.abs(fear.getY() - player.getY()) < 1.5 && fear.getHealth() < wallHad;
+                    });
+                    step(1, () -> check("drowning: seen as the walls on the client",
+                            com.omori.omorimod.client.something.InTheWaterWalls.wrapped() != null));
+                    step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 0.5, 120, 6), new Vec3(arena.x - 2, 124, -11))));
+                    step(3, () -> screenshot("omoritest_arena_drowning_walls.png"));
+                    step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x - 2, 76, 2), new Vec3(arena.x - 10, 72, -3))));
+                    step(3, () -> screenshot("omoritest_arena_drowning_walls_deep.png"));
+                    step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
                     // At the bottom: OMORI drowns for real, but in the bubbles.
                     commands(1, "gamemode survival", "effect give @s resistance 60 4 true");
                     serverCheck(1, "(at the bottom of the well)", player -> {
@@ -7314,6 +7336,10 @@ public final class OmoriTestMod {
         });
         step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 4.5, room + 3.2, -1.5), new Vec3(arena.x - 3, room + 1.5, -9))));
         step(3, () -> screenshot("omoritest_arena_heights_house.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x - 7.6, room + 2.6, -4.8), new Vec3(arena.x - 9.5, room + 1.9, -7.6))));
+        step(3, () -> screenshot("omoritest_arena_heights_clock.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x - 5.5, room + 2.2, -6.2), new Vec3(arena.x - 7.5, room + 1.8, -9))));
+        step(3, () -> screenshot("omoritest_arena_heights_door.png"));
         step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 9.5, landing + 9, 61.5), new Vec3(arena.x, landing, 50))));
         step(3, () -> screenshot("omoritest_arena_heights_landing.png"));
         step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
@@ -7330,12 +7356,18 @@ public final class OmoriTestMod {
             return fear != null && fear.getY() > landing + 6 && fear.isNoAi() && !fear.revealed();
         });
         step(30, () -> screenshot("omoritest_arena_heights_reveal.png"));
-        step(40, () -> screenshot("omoritest_arena_heights_reveal2.png"));
-        serverCheck(1, "heights: the stairs giving way into the dark", player ->
-                player.serverLevel().getBlockState(new net.minecraft.core.BlockPos(arena.x, landing + 1, 44)).isAir()
-                        && !player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
-                        new net.minecraft.world.phys.AABB(arena.x - 3, 0, 0, arena.x + 3, 320, 50)).isEmpty());
-        serverCheck(45, "heights: shown: every step gone, it down at the landing's edge, fighting", player -> {
+        step(30, () -> screenshot("omoritest_arena_heights_reveal2.png"));
+        serverCheck(1, "heights: it coming down the stairs, those behind it giving way from the top down, those under it not yet", player -> {
+            var level = player.serverLevel();
+            var fear = fearOf(player, arena);
+            boolean upperGone = level.getBlockState(new net.minecraft.core.BlockPos(arena.x, room - 1 - 20, 21)).isAir();
+            boolean footThere = !level.getBlockState(new net.minecraft.core.BlockPos(arena.x, landing + 1, 44)).isAir();
+            boolean falling = !level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
+                    new net.minecraft.world.phys.AABB(arena.x - 3, 0, 0, arena.x + 3, 320, 50)).isEmpty();
+            LOGGER.info("[OMORITEST] heights coming down: {}, upper gone {}, foot there {}, falling {}", fear == null ? null : fear.position(), upperGone, footThere, falling);
+            return fear != null && fear.getZ() > 39 && fear.getZ() < 45 && upperGone && footThere && falling;
+        });
+        serverCheck(32, "heights: shown: every step gone, it down at the landing's edge, fighting", player -> {
             var level = player.serverLevel();
             var fear = fearOf(player, arena);
             boolean gone = level.getBlockState(new net.minecraft.core.BlockPos(arena.x, room - 1 - 20, 21)).isAir()

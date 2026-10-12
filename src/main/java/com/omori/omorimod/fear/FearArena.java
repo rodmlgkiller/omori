@@ -145,13 +145,45 @@ public final class FearArena {
     /** DROWNING: the house's floor (the water's top), the floors one stands on going down, the bottom. */
     public static final int WELL_TOP = 141, WELL_BOTTOM = 50;
     public static final int[] WELL_FLOORS = {122, 95};
+    /** The well's inside: the blocks this many about its middle each way; one of its walls' width, all four's. */
+    public static final int WELL_HALF = 10;
+    public static final double WELL_SIDE = 2 * WELL_HALF + 1, WELL_ROUND = 4 * WELL_SIDE;
+
+    /**
+     * A point on the well's walls' faces (SOMETHING IN THE WATER's, all round it), {@code in} from them (y 0): going
+     * round from its north-west corner, each wall from its left to its right as seen from inside.
+     */
+    public static Vec3 wellWall(double along, double in) {
+        double s = (along % WELL_ROUND + WELL_ROUND) % WELL_ROUND;
+        int side = Math.min(3, (int) (s / WELL_SIDE));
+        return wellWall(side, s - side * WELL_SIDE, in);
+    }
+
+    /** That point on wall {@code side} (0 north, 1 east, 2 south, 3 west), {@code t} along it. */
+    public static Vec3 wellWall(int side, double t, double in) {
+        double x0 = Arena.DROWNING.x - WELL_HALF, x1 = Arena.DROWNING.x + WELL_HALF + 1, z0 = -WELL_HALF, z1 = WELL_HALF + 1;
+        return switch (side) {
+            case 0 -> new Vec3(x0 + t, 0, z0 + in);
+            case 1 -> new Vec3(x1 - in, 0, z0 + t);
+            case 2 -> new Vec3(x1 - t, 0, z1 - in);
+            default -> new Vec3(x0 + in, 0, z1 - t);
+        };
+    }
+
+    /** Whether {@code entity} is down in the fear of drowning's well. */
+    public static boolean inWell(Entity entity) {
+        return isIn(entity.level()) && Arena.at(entity.getX()) == Arena.DROWNING && Math.abs(entity.getZ()) < WELL_HALF + 2
+                && entity.getY() > WELL_BOTTOM - 2 && entity.getY() < WELL_TOP + 6;
+    }
 
     /**
      * The fear of heights showing itself (ticks from the player reaching the landing): a noise behind, the camera turned
-     * up to it (FearRevealPayload) and a scare; the stairs giving way under it, from the landing up, into the dark; it
-     * comes down to the landing's edge; then the fight (its bar).
+     * up to it (FearRevealPayload) and a scare; it comes down the stairs a step at a time (REVEAL_STEP_TICKS each) and
+     * onto the landing's edge, while the stairs give way behind it, from the top down, a step a tick, into the dark; then
+     * the fight (its bar).
      */
-    static final int REVEAL_SCARE = 25, REVEAL_COLLAPSE = 30, REVEAL_GLIDE = 60, REVEAL_GLIDE_END = 100, REVEAL_TICKS = 115;
+    static final int REVEAL_SCARE = 25, REVEAL_COLLAPSE = 30, REVEAL_WALK = 32, REVEAL_STEP_TICKS = 6, REVEAL_ONTO_LANDING = 8,
+            REVEAL_TICKS = 95;
     /** How many steps up from the stairs' foot it shows itself. */
     static final int REVEAL_STEPS_UP = 7, STEPS = 44;
 
@@ -321,8 +353,18 @@ public final class FearArena {
 
     /** Where the fear of heights shows itself: on the stairs, so many steps up from their foot. */
     private static Vec3 revealAt(Arena arena) {
-        int step = STEPS - 1 - REVEAL_STEPS_UP;
-        return new Vec3(arena.x + 0.5, HEIGHTS_ROOM - 1 - step + 0.5, 1 + step + 0.5);
+        return onStep(arena, STEPS - 1 - REVEAL_STEPS_UP);
+    }
+
+    /** Standing on step {@code step} (0 the top one), on its high half. */
+    private static Vec3 onStep(Arena arena, int step) {
+        return new Vec3(arena.x + 0.5, HEIGHTS_ROOM - step, 1 + step + 0.35);
+    }
+
+    /** When (ticks into the showing) step {@code step} gives way: from the top down, a step a tick, never before it is off it. */
+    private static long collapsesAt(int step) {
+        long off = REVEAL_WALK + (long) (step - (STEPS - 1 - REVEAL_STEPS_UP) + 1) * REVEAL_STEP_TICKS + 2;
+        return Math.max(REVEAL_COLLAPSE + step, off);
     }
 
     /** The fear of heights shows itself (see REVEAL_*): there, still, no bar yet; a noise behind the player. */
@@ -352,19 +394,32 @@ public final class FearArena {
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), se("ba_something_bite"), SoundSource.HOSTILE, 1.2F, 0.7F);
             }
         }
-        long s = t - REVEAL_COLLAPSE;
-        if (s >= 0 && s < STEPS) {
-            // A step a tick gives way, from the landing up, into the dark.
-            int step = (int) (STEPS - 1 - s);
-            for (int x = -1; x <= 1; x++) {
-                crumble(level, new BlockPos(arena.x + x, HEIGHTS_ROOM - 1 - step, 1 + step), s % 3 == 0 && x == 0);
+        // The stairs behind it giving way, from the top down.
+        for (int step = 0; step < STEPS; step++) {
+            if (t == collapsesAt(step)) {
+                for (int x = -1; x <= 1; x++) {
+                    crumble(level, new BlockPos(arena.x + x, HEIGHTS_ROOM - 1 - step, 1 + step), step % 3 == 0 && x == 0);
+                }
             }
         }
-        if (t >= REVEAL_GLIDE && t <= REVEAL_GLIDE_END) {
-            // Down to the landing's edge, out of the dark.
-            float k = Mth.clamp((t - REVEAL_GLIDE) / (float) (REVEAL_GLIDE_END - REVEAL_GLIDE), 0, 1);
+        int first = STEPS - 1 - REVEAL_STEPS_UP;
+        long walkEnd = REVEAL_WALK + (long) REVEAL_STEPS_UP * REVEAL_STEP_TICKS;
+        if (t >= REVEAL_WALK && t < walkEnd) {
+            // Down a step at a time: each in the first half of its time, standing the rest; a heavy step on the wood.
+            long into = t - REVEAL_WALK;
+            int step = first + (int) (into / REVEAL_STEP_TICKS);
+            float k = Mth.clamp((into % REVEAL_STEP_TICKS) / (REVEAL_STEP_TICKS / 2F), 0, 1);
             k = k * k * (3 - 2 * k);
-            Vec3 from = revealAt(arena), to = arena.fearAt();
+            Vec3 from = onStep(arena, step), to = onStep(arena, step + 1);
+            fear.moveTo(Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z), fear.getYRot(), 0);
+            if (into % REVEAL_STEP_TICKS == REVEAL_STEP_TICKS / 2) {
+                level.playSound(null, fear.getX(), fear.getY(), fear.getZ(), SoundEvents.WOOD_STEP, SoundSource.HOSTILE, 1.6F, 0.5F);
+            }
+        } else if (t >= walkEnd && t <= walkEnd + REVEAL_ONTO_LANDING) {
+            // Off the stairs' foot onto the landing's edge.
+            float k = Mth.clamp((t - walkEnd) / (float) REVEAL_ONTO_LANDING, 0, 1);
+            k = k * k * (3 - 2 * k);
+            Vec3 from = onStep(arena, STEPS - 1), to = arena.fearAt();
             fear.moveTo(Mth.lerp(k, from.x, to.x), Mth.lerp(k, from.y, to.y), Mth.lerp(k, from.z, to.z), fear.getYRot(), 0);
         }
         if (t >= REVEAL_TICKS) {
@@ -481,6 +536,11 @@ public final class FearArena {
                 }
             }
             case DROWNING -> {
+                // It is the well's walls all round (SomethingMob.wrapped): what of it there is to aim skills at, in the
+                // middle, as deep as whoever is down there.
+                double deep = players.stream().filter(FearArena::inWell).mapToDouble(Entity::getY).average().orElse(fear.getY());
+                fear.moveTo(arena.x + 0.5, Mth.clamp(deep, WELL_BOTTOM + 1, WELL_TOP - 1), 0.5, fear.getYRot(), 0);
+                fear.setDeltaMovement(Vec3.ZERO);
                 if (fight.phase == 3 && now >= fight.nextPulse) {
                     fight.nextPulse = now + 20;
                     for (ServerPlayer player : players) {
@@ -564,6 +624,8 @@ public final class FearArena {
         box(level, x0 - 1, y + 5, z0 - 1, x1 + 1, y + 5, z1 + 1, dark());
         int doorZ = doorSouth ? z1 + 1 : z0 - 1;
         box(level, doorX - 1, y + 1, doorZ, doorX + 1, y + 3, doorZ, Blocks.AIR.defaultBlockState());
+        // (Its floor going on through the way out, not the wall's.)
+        box(level, doorX - 1, y, doorZ, doorX + 1, y, doorZ, floor());
         // Sunny's house as in the hallucination: doors along the back wall, a moving box before each, the grandfather
         // clock in the corner, the window with its red light in the middle.
         int back = doorSouth ? z0 - 1 : z1 + 1, step = doorSouth ? 1 : -1;

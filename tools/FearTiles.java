@@ -11,6 +11,8 @@ import java.io.File;
  */
 public class FearTiles {
     static final int T = 32;
+    /** The wall's blue in the map (about the house's things). */
+    static final int WALL_BLUE = 0x00176D;
 
     public static void main(String[] a) throws Exception {
         BufferedImage map = ImageIO.read(new File(a[0]));
@@ -26,7 +28,15 @@ public class FearTiles {
         for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) dark.setRGB(x, y, 0xFF000000 | ((x * 7 + y * 13) % 29 == 0 ? 0x020410 : 0));
         write(dark, out, "fear_dark");
         // The house's things (the room at the top of map 322), drawn on as many blocks as they are tall.
-        BufferedImage door = scaled(crop(map, 160, 190, 32, 36), 32, 64);
+        // The door itself (its black outline all round, 30 x 35, without its feet), on the wallpaper the wall round it has
+        // (its top corners are the wall's).
+        BufferedImage wallpaper = tile(map, 128, 1600);
+        BufferedImage doorDrawn = scaled(crop(map, 161, 190, 30, 35), 30, 64);
+        BufferedImage door = new BufferedImage(T, 2 * T, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 2 * T; y++) for (int x = 0; x < T; x++) {
+            int drawn = x >= 1 && x <= 30 ? doorDrawn.getRGB(x - 1, y) : 0;
+            door.setRGB(x, y, drawn == 0 || (drawn & 0xFFFFFF) == WALL_BLUE ? wallpaper.getRGB(x, y % T) : drawn);
+        }
         write(crop(door, 0, 32, 32, 32), out, "fear_door_lower");
         write(crop(door, 0, 0, 32, 32), out, "fear_door_upper");
         BufferedImage clock = scaled(crop(map, 128, 184, 32, 52), 32, 64);
@@ -35,6 +45,14 @@ public class FearTiles {
         BufferedImage box = scaled(crop(map, 260, 225, 24, 29), 32, 32);
         write(box, out, "fear_box");
         write(boxTop(box), out, "fear_box_top");
+        // The grandfather clock's wood (its sides, top, back: the 3D clock's, models/block/fear_clock_*): its drawing's
+        // dark navy, grained.
+        BufferedImage wood = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
+            boolean grain = x % 6 == 0 || (x * 5 + y / 7) % 13 == 0;
+            wood.setRGB(x, y, x == 0 || x == T - 1 ? 0xFF000000 : grain ? 0xFF000412 : (y + x * 3) % 17 == 0 ? 0xFF00071F : 0xFF00082C);
+        }
+        write(wood, out, "fear_clock_side");
         BufferedImage window = scaled(crop(map, 316, 164, 40, 28), 64, 32);
         write(crop(window, 0, 0, 32, 32), out, "fear_window_left");
         write(crop(window, 32, 0, 32, 32), out, "fear_window_right");

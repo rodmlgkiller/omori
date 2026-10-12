@@ -1,8 +1,104 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
   "textures": {
     "front": "omori:block/fear_clock_upper",
-    "side": "omori:block/fear_dark",
-    "top": "omori:block/fear_dark"
-  }
+    "side": "omori:block/fear_clock_side",
+    "particle": "omori:block/fear_clock_side"
+  },
+  "elements": [
+    {
+      "__comment": "The trunk, from the block below.",
+      "from": [3.5, 0, 8], "to": [12.5, 7.385, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"}
+      }
+    },
+    {
+      "__comment": "The hood (its face on the front), its rims a little narrower.",
+      "from": [2.5, 7.385, 6.5], "to": [13.5, 8, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "down": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [2, 8, 6], "to": [14, 11.692, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"},
+        "down": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [2.5, 11.692, 6.5], "to": [13.5, 12.308, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"}
+      }
+    },
+    {
+      "__comment": "The crown, stepping in to its top.",
+      "from": [4, 12.308, 8], "to": [12, 13.538, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [4.5, 13.538, 8.5], "to": [11.5, 14.154, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [5, 14.154, 9], "to": [11, 14.769, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [5.5, 14.769, 9.5], "to": [10.5, 15.385, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [6.5, 15.385, 10], "to": [9.5, 16, 16],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side", "cullface": "south"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"}
+      }
+    }
+  ]
 }
