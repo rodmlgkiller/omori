@@ -6728,6 +6728,140 @@ public final class OmoriTestMod {
         });
         commands(1, "class @s none", "gamemode creative");
 
+        section("fear_arenas");
+        // The fears' arenas: in by /fear ... face; the fear there 3 s later; its place changing as its HEART goes; beaten,
+        // the fear overcome, and 5 s later back where one was.
+        commands(1, "class @s omori", "gamemode creative", "effect clear @s", "emotion @s neutral", "time set noon",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(1, "(OMORI level 50, afraid of everything)", player -> {
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 50);
+            for (com.omori.omorimod.headspace.HsFear.Kind kind : com.omori.omorimod.headspace.HsFear.Kind.values()) {
+                com.omori.omorimod.headspace.Headspace.setOvercome(player, kind, false);
+            }
+            return true;
+        });
+        for (com.omori.omorimod.fear.FearArena.Arena arena : com.omori.omorimod.fear.FearArena.Arena.values()) {
+            String id = arena.id();
+            commands(1, "fear @s " + id + " face");
+            checkOnceIn(com.omori.omorimod.fear.FearArena.LEVEL, 20, "(" + id + ": in its arena)", () -> true);
+            serverCheck(1, id + ": in the house of its arena, a fight going on", player -> {
+                Vec3 entry = arena.entry();
+                LOGGER.info("[OMORITEST] {} arena: at {} (entry {})", id, player.position(), entry);
+                return com.omori.omorimod.fear.FearArena.isIn(player.level()) && player.position().distanceTo(entry) < 2
+                        && com.omori.omorimod.fear.FearArena.fighting(arena);
+            });
+            step(2, () -> mc.options.hideGui = true);
+            step(3, () -> screenshot("omoritest_arena_" + id + "_entry.png"));
+            step(70, () -> { });
+            serverCheck(1, id + ": its fear is there, NEUTRAL, of its levels", player -> {
+                var fears = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                        new net.minecraft.world.phys.AABB(arena.x - 40, -64, -40, arena.x + 40, 320, 100), m -> m.getTags().contains(com.omori.omorimod.fear.FearArena.TAG));
+                LOGGER.info("[OMORITEST] {} fear: {}", id, fears.stream().map(m -> m.kind() + " level " + m.omoriLevel() + " at " + m.position()).toList());
+                return fears.size() == 1 && fears.get(0).kind() == arena.kind && fears.get(0).omoriLevel() == Math.min(50, arena.kind.mostLevel())
+                        && com.omori.omorimod.emotion.EmotionUtil.get(fears.get(0)) == com.omori.omorimod.emotion.Emotion.NEUTRAL;
+            });
+            // Next to the fear, its place seen.
+            serverCheck(1, "(" + id + ": next to the fear)", player -> {
+                Vec3 at = arena.fearAt();
+                player.teleportTo(at.x, at.y + 0.2, at.z + (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 7 : -7));
+                var fear = fearOf(player, arena);
+                fear.setNoAi(true);
+                return true;
+            });
+            step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10), arena.fearAt().add(0, 1.5, 0))));
+            step(3, () -> screenshot("omoritest_arena_" + id + "_fight.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            int[] arenaBefore = {0};
+            serverCheck(1, "(" + id + ": the fear at 60%)", player -> {
+                arenaBefore[0] = arenaCount(player, arena);
+                var fear = fearOf(player, arena);
+                fear.setHealth(fear.getMaxHealth() * 0.6F);
+                return true;
+            });
+            step(5, () -> { });
+            serverCheck(1, id + ": phase 2, its place changed", player -> {
+                int after = arenaCount(player, arena);
+                LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
+                return com.omori.omorimod.fear.FearArena.phase(arena) == 2 && (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? after > arenaBefore[0] : after < arenaBefore[0]);
+            });
+            step(40, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10), arena.fearAt().add(0, 1.5, 0))));
+            step(3, () -> screenshot("omoritest_arena_" + id + "_phase2.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            serverCheck(1, "(" + id + ": the fear at 30%)", player -> {
+                arenaBefore[0] = arenaCount(player, arena);
+                var fear = fearOf(player, arena);
+                fear.setHealth(fear.getMaxHealth() * 0.3F);
+                return true;
+            });
+            step(5, () -> { });
+            serverCheck(1, id + ": phase 3, its place changed again", player -> {
+                int after = arenaCount(player, arena);
+                LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
+                return com.omori.omorimod.fear.FearArena.phase(arena) == 3 && after != arenaBefore[0];
+            });
+            step(60, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(arena.fearAt().add(4, 3, arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? 9 : -10), arena.fearAt().add(0, 1.5, 0))));
+            step(3, () -> screenshot("omoritest_arena_" + id + "_phase3.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            switch (arena) {
+                case HEIGHTS -> {
+                    // Falling into the dark: back on the landing, a quarter of HEART less, AFRAID.
+                    float[] fallHad = {0};
+                    commands(1, "gamemode survival");
+                    serverCheck(1, "(falling into the dark)", player -> {
+                        player.setHealth(player.getMaxHealth());
+                        fallHad[0] = player.getHealth();
+                        player.teleportTo(arena.x + 0.5, 110, 30.5);
+                        return true;
+                    });
+                    serverCheck(3, "heights: fallen into the dark, back on the landing, hurt", player -> {
+                        float lost = (fallHad[0] - player.getHealth()) / player.getMaxHealth();
+                        LOGGER.info("[OMORITEST] fallen: at {}, lost {} of HEART, {}", player.position(), lost, com.omori.omorimod.emotion.EmotionUtil.get(player));
+                        return player.getY() > 150 && lost > 0.15F;
+                    });
+                    commands(1, "gamemode creative", "emotion @s neutral");
+                }
+                case SPIDERS -> serverCheck(1, "spiders: the lights out, the dark over the eyes", player ->
+                        player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
+                case DROWNING -> {
+                    // At the bottom: OMORI drowns for real, but in the bubbles.
+                    commands(1, "gamemode survival", "effect give @s resistance 60 4 true");
+                    serverCheck(1, "(at the bottom of the well)", player -> {
+                        player.teleportTo(arena.x + 0.5, 51, 0.5);
+                        player.setAirSupply(player.getMaxAirSupply());
+                        return true;
+                    });
+                    serverCheck(60, "drowning: at the bottom OMORI drowns for real (DROWNING, its breath going)", player -> {
+                        LOGGER.info("[OMORITEST] at the bottom: breath {}, drowning {}", player.getAirSupply(), player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING));
+                        return player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING) && player.getAirSupply() < player.getMaxAirSupply() - 30;
+                    });
+                    serverCheck(1, "(into a bubbles' column)", player -> {
+                        player.teleportTo(arena.x - 7 + 0.5, 51, -7 + 0.5);
+                        return player.level().getBlockState(net.minecraft.core.BlockPos.containing(arena.x - 7 + 0.5, 52, -7 + 0.5)).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN);
+                    });
+                    serverCheck(40, "drowning: in the bubbles' column, breath again", player -> {
+                        LOGGER.info("[OMORITEST] in the bubbles: breath {}", player.getAirSupply());
+                        return player.getAirSupply() >= player.getMaxAirSupply() - 20;
+                    });
+                    step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 6, 56, -8), new Vec3(arena.x, 52, 2))));
+                    step(3, () -> screenshot("omoritest_arena_drowning_bottom.png"));
+                    step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+                    commands(1, "gamemode creative", "effect clear @s");
+                }
+            }
+            serverCheck(1, "(" + id + ": the fear beaten)", player -> {
+                var fear = fearOf(player, arena);
+                fear.setNoAi(false);
+                fear.hurt(player.damageSources().playerAttack(player), 1_000_000);
+                return true;
+            });
+            serverCheck(5, id + ": beaten, the fear is overcome", player ->
+                    com.omori.omorimod.headspace.Headspace.overcome(player, arena.fear));
+            checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 5, id + ": back where OMORI was, the fight over",
+                    () -> !com.omori.omorimod.fear.FearArena.fighting(arena));
+            step(1, () -> mc.options.hideGui = false);
+        }
+        commands(1, "class @s none", "gamemode creative", "effect clear @s");
+
         section("omori_breath");
         // OMORI under water loses no breath (a player who isn't does); DROWNING takes that away, and out of breath it
         // drowns for a tenth of its HEART at a time.
@@ -7068,6 +7202,43 @@ public final class OmoriTestMod {
     private static void discardGlitches(ServerPlayer player) {
         player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(256))
                 .forEach(net.minecraft.world.entity.Entity::discard);
+    }
+
+    /** The fear in that arena (FearArena.TAG), or null. */
+    private static com.omori.omorimod.something.SomethingMob fearOf(net.minecraft.server.level.ServerPlayer player, com.omori.omorimod.fear.FearArena.Arena arena) {
+        return player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                new net.minecraft.world.phys.AABB(arena.x - 40, -64, -40, arena.x + 40, 320, 100),
+                m -> m.getTags().contains(com.omori.omorimod.fear.FearArena.TAG)).stream().findFirst().orElse(null);
+    }
+
+    /**
+     * What changes in an arena as its fight goes on: HEIGHTS, the landing's blocks; SPIDERS, the room's webs and its
+     * lights (x100); DROWNING, the floors' blocks.
+     */
+    private static int arenaCount(net.minecraft.server.level.ServerPlayer player, com.omori.omorimod.fear.FearArena.Arena arena) {
+        var level = player.serverLevel();
+        int count = 0;
+        net.minecraft.core.BlockPos.MutableBlockPos p = new net.minecraft.core.BlockPos.MutableBlockPos();
+        switch (arena) {
+            case HEIGHTS -> {
+                for (int x = -7; x <= 7; x++) for (int z = 45; z <= 59; z++) {
+                    if (!level.getBlockState(p.set(arena.x + x, com.omori.omorimod.fear.FearArena.LANDING, z)).isAir()) count++;
+                }
+            }
+            case SPIDERS -> {
+                for (int x = -10; x <= 10; x++) for (int y = 101; y <= 106; y++) for (int z = -10; z <= 10; z++) {
+                    var state = level.getBlockState(p.set(arena.x + x, com.omori.omorimod.fear.FearArena.SPIDERS_FLOOR + y - 100, z));
+                    if (state.is(net.minecraft.world.level.block.Blocks.COBWEB)) count++;
+                    if (state.is(net.minecraft.world.level.block.Blocks.LIGHT)) count += 100;
+                }
+            }
+            case DROWNING -> {
+                for (int y : com.omori.omorimod.fear.FearArena.WELL_FLOORS) for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) {
+                    if (!level.getBlockState(p.set(arena.x + x, y, z)).is(net.minecraft.world.level.block.Blocks.WATER)) count++;
+                }
+            }
+        }
+        return count;
     }
 
     /** A camera at {@code at}, looking at {@code target}. */

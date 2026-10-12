@@ -117,6 +117,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** omori:fear_arena_return, players only: where to go back to from a fear's arena (see fear/FearArena). */
+    public static final Supplier<AttachmentType<ReturnPoint>> FEAR_ARENA_RETURN = ATTACHMENTS.register("fear_arena_return",
+            () -> AttachmentType.builder(() -> ReturnPoint.NONE)
+                    .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:red_space_return, players only: where to go back to from RED SPACE (see redspace/RedSpace). Kept on death. */
     public static final Supplier<AttachmentType<ReturnPoint>> RED_SPACE_RETURN = ATTACHMENTS.register("red_space_return",
             () -> AttachmentType.builder(() -> ReturnPoint.NONE)

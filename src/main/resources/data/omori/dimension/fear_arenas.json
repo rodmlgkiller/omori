@@ -1,0 +1,13 @@
+{
+  "type": "omori:fear_arenas",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:fear_arenas",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

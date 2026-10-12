@@ -71,6 +71,12 @@ public class SomethingMob extends OmoriFoe {
         }
         xpReward = kind.fear() ? 60 : kind == SomethingKind.BABY_SPIDER ? 3 : 20;
         bossBar = kind.fear() && !level.isClientSide ? new ServerBossEvent(getDisplayName(), BAR_COLOR, BAR_OVERLAY) : null;
+        if (kind == SomethingKind.SOMETHING_IN_THE_WATER) {
+            // At home in the water: it sinks and goes along the bottom, never swimming up (nor drowning: none of them do,
+            // tag can_breathe_under_water).
+            goalSelector.removeAllGoals(goal -> goal instanceof net.minecraft.world.entity.ai.goal.FloatGoal);
+            getNavigation().setCanFloat(false);
+        }
     }
 
     /**

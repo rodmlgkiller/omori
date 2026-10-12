@@ -28,6 +28,7 @@ public class OmoriMod {
         HeadspaceBlocks.BLOCK_ENTITIES.register(modBus);
         com.omori.omorimod.redspace.RedSpaceBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.blackspace.BlackSpaceBlocks.BLOCKS.register(modBus);
+        com.omori.omorimod.fear.FearArenaBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
         ModEntities.ENTITY_TYPES.register(modBus);
