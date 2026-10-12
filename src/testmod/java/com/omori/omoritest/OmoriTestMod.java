@@ -6728,6 +6728,55 @@ public final class OmoriTestMod {
         });
         commands(1, "class @s none", "gamemode creative");
 
+        section("omori_breath");
+        // OMORI under water loses no breath (a player who isn't does); DROWNING takes that away, and out of breath it
+        // drowns for a tenth of its HEART at a time.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
+                "fill 1009 -60 1009 1015 -55 1015 glass hollow", "fill 1010 -60 1010 1014 -56 1014 water");
+        commands(5, "tp @s 1012.5 -60 1012.5 0 0");
+        serverCheck(1, "(OMORI under water, full breath)", player -> {
+            player.setAirSupply(player.getMaxAirSupply());
+            return player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
+        });
+        serverCheck(300, "OMORI under water for 15 s: no breath lost", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath after 15 s under water: {} of {}", player.getAirSupply(), player.getMaxAirSupply());
+            return player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && player.getAirSupply() == player.getMaxAirSupply();
+        });
+        commands(1, "effect give @s omori:drowning 5");
+        serverCheck(80, "DROWNING: OMORI loses breath", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath drowning: {}", player.getAirSupply());
+            return player.getAirSupply() < player.getMaxAirSupply() - 60;
+        });
+        serverCheck(130, "DROWNING over: its breath back, under water", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath after drowning: {}", player.getAirSupply());
+            return player.getAirSupply() == player.getMaxAirSupply();
+        });
+        float[] breathHad = {0};
+        serverCheck(1, "(drowning, out of breath)", player -> {
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.omori.omorimod.effect.ModEffects.DROWNING, 60));
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            player.setAirSupply(-18);
+            breathHad[0] = player.getHealth();
+            return true;
+        });
+        serverCheck(4, "out of breath, OMORI drowns for a tenth of its HEART (+-20%)", player -> {
+            float lost = (breathHad[0] - player.getHealth()) / player.getMaxHealth();
+            LOGGER.info("[OMORITEST] OMORI drowned: {} of its HEART", lost);
+            return lost > 0.1F * 0.79F && lost < 0.1F * 1.21F;
+        });
+        commands(1, "effect clear @s", "class @s none");
+        serverCheck(1, "(full breath)", player -> {
+            player.setAirSupply(player.getMaxAirSupply());
+            return true;
+        });
+        serverCheck(100, "a player who isn't OMORI loses breath under water", player -> {
+            LOGGER.info("[OMORITEST] the other player's breath after 5 s: {}", player.getAirSupply());
+            return player.getAirSupply() < player.getMaxAirSupply() - 80;
+        });
+        commands(1, "fill 1009 -60 1009 1015 -55 1015 air", "tp @s 1000.5 -60 1000.5 0 0", "gamemode creative");
+
         section("end");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {

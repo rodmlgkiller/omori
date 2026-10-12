@@ -69,6 +69,13 @@ public final class ModEffects {
                             ModEffects.SNO_CONE_BOOST, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
     public static final double SNO_CONE_BOOST = 0.2;
 
+    /**
+     * DROWNING (SOMETHING IN THE WATER dragging it under): an omori player, who otherwise never runs out of breath under
+     * water, loses breath and drowns like anyone while it lasts (see Breath). Icon: bubbles over the dark water.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> DROWNING = EFFECTS.register("drowning",
+            () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x1E3A6E));
+
     public static final float OBSERVED_MISS_CHANCE = 0.75F;
     /** Ten seconds. */
     public static final int OBSERVED_TICKS = 20 * 10;

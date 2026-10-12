@@ -370,6 +370,7 @@
   "effect.omori.attack_down": "Attack Down",
   "effect.omori.defense_down": "Defense Down",
   "effect.omori.speed_down": "Speed Down",
+  "effect.omori.drowning": "Drowning",
   "subtitles.omori.battle.stat_down": "A stat goes down",
   "skill.omori.trick": "TRICK",
   "skill.omori.trick.description": "Deals damage. If the foe is HAPPY, greatly reduce its SPEED.",

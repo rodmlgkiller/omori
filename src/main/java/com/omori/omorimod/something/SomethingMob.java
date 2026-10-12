@@ -88,6 +88,8 @@ public class SomethingMob extends OmoriFoe {
 
     /** SOMETHING's own HEART and DEFENSE, whatever its level (its DEFENSE as OMORI's: no cap, 95% of each hit at most). */
     public static final int SOMETHING_HEART = 143, SOMETHING_DEFENSE = 143;
+    /** How long DRAG DOWN and WHIRLPOOL leave their targets drowning (ModEffects.DROWNING). */
+    static final int DRAGGED_TICKS = 10 * 20, WHIRLED_TICKS = 4 * 20;
     /** A blow that takes anything (/kill, the void): even SOMETHING then. */
     private boolean mortalBlow;
 
@@ -273,7 +275,9 @@ public class SomethingMob extends OmoriFoe {
             case DRAG_DOWN -> {
                 if (there && trueHit(target, target.getHealth() * 0.5F)) {
                     pull(target, 0.8);
+                    // Dragged under: half its breath gone, and drowning for real for a while (OMORI too, see Breath).
                     target.setAirSupply(Math.max(0, target.getAirSupply() - 150));
+                    target.addEffect(new MobEffectInstance(ModEffects.DROWNING, DRAGGED_TICKS), this);
                     StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this);
                 }
             }
@@ -282,6 +286,7 @@ public class SomethingMob extends OmoriFoe {
                 for (LivingEntity each : around(8)) {
                     if (trueHit(each, each.getMaxHealth() * 0.1F)) {
                         pull(each, 0.6);
+                        each.addEffect(new MobEffectInstance(ModEffects.DROWNING, WHIRLED_TICKS), this);
                         StatDowns.lower(each, ModEffects.SPEED_DOWN, 1, this, first);
                         first = false;
                     }
