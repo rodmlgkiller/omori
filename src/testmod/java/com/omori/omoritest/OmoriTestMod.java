@@ -6812,6 +6812,29 @@ public final class OmoriTestMod {
             }
             return true;
         });
+        // "Mari?" following OMORI does not go into the arenas: back at her picnic, waiting, without a word (she only says
+        // she will wait as OMORI goes into WHITE SPACE).
+        serverCheck(20, "(\"Mari?\" following; her picnic's chunk loaded, to see her there)", player -> {
+            forcePicnicChunk(player, true);
+            return com.omori.omorimod.headspace.MariStory.summonFor(player) != null;
+        });
+        step(40, () -> { });
+        commands(1, "fear @s spiders face");
+        checkOnceIn(com.omori.omorimod.fear.FearArena.LEVEL, 10, "(in the arena with \"Mari?\" left behind)", () -> true);
+        serverCheck(1, "\"Mari?\" not along in the arena: back at her picnic, waiting for OMORI", player -> {
+            var forest = player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL);
+            boolean waits = forest != null && !forest.getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(),
+                    m -> player.getUUID().equals(m.waitingFor())).isEmpty();
+            LOGGER.info("[OMORITEST] maris in the arena {}, waiting at her picnic {}", maris(player).size(), waits);
+            forcePicnicChunk(player, false);
+            return maris(player).isEmpty() && waits;
+        });
+        step(1, () -> {
+            var mariSaid = com.omori.omorimod.client.OmoriMessageBox.currentText();
+            check("...without a word", mariSaid == null || !mariSaid.getString().equals(net.minecraft.network.chat.Component.translatable("headspace.omori.mari.waits").getString()));
+        });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 20, "(out of the arena again)", () -> true);
         for (com.omori.omorimod.fear.FearArena.Arena arena : com.omori.omorimod.fear.FearArena.Arena.values()) {
             String id = arena.id();
             commands(1, "fear @s " + id + " face");

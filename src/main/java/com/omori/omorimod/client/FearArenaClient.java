@@ -145,8 +145,10 @@ public final class FearArenaClient {
             }
             buffers.endBatch(FearRenderTypes.DARK);
         }
+        // (SOMETHING IN THE WATER under its well's dark: its foot gone into the bottom.)
+        com.omori.omorimod.client.something.SomethingRenderer.drawThroughTheWater(event.getPoseStack(), buffers, cam, partial);
         wellBottomDark(event, buffers, cam);
-        // (Anywhere: SOMETHING IN THE DARK's own dark, then it over it; SOMETHING IN THE WATER over its well's.)
+        // (Anywhere: SOMETHING IN THE DARK's own dark, then it over it.)
         InTheDarkOverlay.draw(cam, event.getModelViewMatrix(), event.getProjectionMatrix(), partial);
         com.omori.omorimod.client.something.SomethingRenderer.drawOverTheDark(event.getPoseStack(), buffers, cam, partial);
     }
@@ -169,7 +171,8 @@ public final class FearArenaClient {
     /**
      * The fear of drowning's well: the bottom of its water at SOMETHING IN THE WATER's stage (where it is) under a dark of
      * its own, as the fear of heights' (layers): dark blue at its top going black down to the bottom; taller, thicker and
-     * blacker each stage (WELL_DARK_*, by stage). SOMETHING IN THE WATER is drawn over it (SomethingRenderer).
+     * blacker each stage (WELL_DARK_*, by stage). It lies over SOMETHING IN THE WATER's foot (drawn before it), hiding where it
+     * meets the bottom.
      */
     private static void wellBottomDark(RenderLevelStageEvent event, MultiBufferSource.BufferSource buffers, Vec3 cam) {
         Minecraft mc = Minecraft.getInstance();

@@ -794,7 +794,8 @@ public final class MariStory {
 
     /**
      * OMORI goes to another dimension: she goes along (TOAST too), beside it, except where she never goes (see
-     * {@link #noMari}): then she says she will wait at the picnic (TOAST says nothing), and goes back there (waiting for it).
+     * {@link #noMari}): then she goes back to the picnic, waiting for it; only as it goes into WHITE SPACE does she say she
+     * will wait there (TOAST says nothing).
      */
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
@@ -807,8 +808,7 @@ public final class MariStory {
         }
         for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
             if (noMari(event.getTo())) {
-                // (TOAST says nothing.)
-                if (!mari.isToast()) {
+                if (!mari.isToast() && event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL) {
                     OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
                 }
                 mari.setOwner(null);
@@ -825,10 +825,11 @@ public final class MariStory {
         }
     }
 
-    /** Where "Mari?" never goes along: WHITE SPACE, BLACK SPACE (its room and its sequences), RED SPACE. */
+    /** Where "Mari?" never goes along: WHITE SPACE, BLACK SPACE (its room and its sequences), RED SPACE, the fears' arenas. */
     private static boolean noMari(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level) {
         return level == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || level == com.omori.omorimod.blackspace.BlackSpace.LEVEL
-                || level == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES || level == com.omori.omorimod.redspace.RedSpace.LEVEL;
+                || level == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES || level == com.omori.omorimod.redspace.RedSpace.LEVEL
+                || level == com.omori.omorimod.fear.FearArena.LEVEL;
     }
 
     private static void send(MariEntity mari, ServerLevel to, Vec3 at) {

@@ -122,9 +122,16 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
     /** How much further the water's haze reaches on SOMETHING IN THE WATER in its well. */
     private static final float HAZE = 2.5F;
 
-    /** Those, now (at the camera: {@code cam}), after the dark (client/FearArenaClient). */
+    /** SOMETHING IN THE DARKs, now (at the camera: {@code cam}), after the dark (client/FearArenaClient). */
     public static void drawOverTheDark(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partialTick) {
         drawNow(OVER_THE_DARK, pose, buffers, cam, partialTick);
+    }
+
+    /**
+     * SOMETHING IN THE WATER in its well, now, with less of the deep water's haze; before the dark at the bottom of its
+     * water (client/FearArenaClient), which lies over its foot so it goes into the bottom unseen.
+     */
+    public static void drawThroughTheWater(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partialTick) {
         if (!THROUGH_THE_WATER.isEmpty()) {
             float fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
             com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd * HAZE);
