@@ -29,7 +29,7 @@ import java.io.InputStream;
 
 /**
  * "Mari?": a slim player's model in her skin. TOAST: OMORI's toast of a party member out of battle ($Toasted) in 3D,
- * floating up and down over its shadow, turned to the camera.
+ * floating up and down over its shadow, both turned to the camera.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity>> {
@@ -80,18 +80,21 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             return;
         }
         float time = entity.tickCount + partialTick;
+        // Turned to the camera, the toast and its shadow alike (the shadow lying along the toast's width under it).
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 at = entity.getPosition(partialTick);
+        float facing = (float) Math.atan2(camera.x - at.x, camera.z - at.z);
         // Its shadow on the ground.
         pose.pushPose();
         pose.translate(0, 0.02, 0);
+        pose.mulPose(Axis.YP.rotation(facing));
         pose.mulPose(Axis.XP.rotationDegrees(90));
         flat(buffers.getBuffer(RenderType.entityTranslucent(SHADOW)), pose, -SIZE / 2, -SIZE / 8, SIZE / 2, SIZE / 8, 0, 0, 0, 1, 1, light);
         pose.popPose();
         // The toast, bobbing (OMORI's: up and down a few pixels), facing the camera.
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        Vec3 at = entity.getPosition(partialTick);
         pose.pushPose();
         pose.translate(0, 0.35 + 0.08 * Mth.sin(time * 0.15F), 0);
-        pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
+        pose.mulPose(Axis.YP.rotation(facing));
         toast(buffers.getBuffer(RenderType.entityCutoutNoCull(TOAST)), pose, light);
         pose.popPose();
         if (shouldShowName(entity)) {

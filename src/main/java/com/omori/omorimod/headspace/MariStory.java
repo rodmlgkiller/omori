@@ -738,7 +738,10 @@ public final class MariStory {
             glitch(back.serverLevel(), at, mari);
             // As when she first appeared (MariCinematic): "Mari joined the game", to her OMORI.
             back.sendSystemMessage(Component.translatable("multiplayer.player.joined", "Mari").withStyle(net.minecraft.ChatFormatting.YELLOW));
-            OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "welcome." + back.getRandom().nextInt(3)));
+            // (TOAST says nothing.)
+            if (!mari.isToast()) {
+                OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "welcome." + back.getRandom().nextInt(3)));
+            }
         }
     }
 
@@ -782,7 +785,7 @@ public final class MariStory {
 
     /**
      * OMORI goes to another dimension: she goes along (TOAST too), beside it, except where she never goes (see
-     * {@link #noMari}): then she says she will wait at the picnic, and goes back there (waiting for it).
+     * {@link #noMari}): then she says she will wait at the picnic (TOAST says nothing), and goes back there (waiting for it).
      */
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
@@ -795,7 +798,10 @@ public final class MariStory {
         }
         for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
             if (noMari(event.getTo())) {
-                OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
+                // (TOAST says nothing.)
+                if (!mari.isToast()) {
+                    OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
+                }
                 mari.setOwner(null);
                 mari.setWaitingFor(player.getUUID());
                 ServerLevel forest = player.server.getLevel(Headspace.LEVEL);

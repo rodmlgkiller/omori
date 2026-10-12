@@ -303,6 +303,20 @@ public class MariEntity extends PathfinderMob {
         return !isToast() && !vanished();
     }
 
+    /** TOAST (a slice of bread) or faded away: her standing body isn't there to push anyone (OMORI) about. */
+    @Override
+    protected void pushEntities() {
+        if (!isToast() && !vanished()) {
+            super.pushEntities();
+        }
+    }
+
+    /** TOAST floats after OMORI, faded she is nowhere: no steps heard (nor felt). */
+    @Override
+    protected MovementEmission getMovementEmission() {
+        return isToast() || vanished() ? MovementEmission.NONE : super.getMovementEmission();
+    }
+
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);

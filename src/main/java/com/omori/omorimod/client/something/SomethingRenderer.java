@@ -56,7 +56,6 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
             case SOMETHING_IN_THE_WALLS -> new Sheet("in_the_walls", 460, 440, 4);
             case BABY_SPIDER -> new Sheet("baby_spider", 82, 69, 3);
             case SOMETHING_IN_THE_WATER -> WATER[0];
-            case BASIL -> new Sheet("basil", 722, 480, 4, 4, 1);
             case CINDI -> new Sheet("cindi", 131, 253, 4);
             case DOROTHI -> new Sheet("dorothi", 249, 330, 4);
             case LILLI -> new Sheet("lilli", 182, 175, 4);
@@ -117,15 +116,8 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
                 frame = Math.min(drawn.rows[1] - 1, (int) (dying * drawn.rows[1]));
                 alpha = 1 - dying * 0.5F;
             } else {
-                if (kind == SomethingKind.BASIL) {
-                    row = 2;
-                    frame = 0;
-                }
                 alpha = 1 - dying;
             }
-        } else if (kind == SomethingKind.BASIL && entity.hurtTime > 0) {
-            row = 1;
-            frame = entity.tickCount / 4 % drawn.rows[1];
         }
         float height = entity.getBbHeight(), width = height * drawn.cellW / drawn.cellH;
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();

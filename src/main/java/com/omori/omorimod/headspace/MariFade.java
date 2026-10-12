@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
  * "Mari?" never fights at OMORI's side: while the OMORI she follows is in combat (OmoriBattle), she fades away with her
  * glitch (unseen, untouchable, nobody's target, going along with OMORI where it goes); once the combat is over she is
  * back next to it with her glitch (now and then as SOMETHING, as always) and, at most every two minutes, "I'm sorry,
- * OMORI. Everything went... blurry." TOAST too. Not at her picnic (she defends it there, see MariPicnic). Faded too while
+ * OMORI. Everything went... blurry." (not TOAST: she fades and is back, but says nothing). Not at her picnic (she defends it there, see MariPicnic). Faded too while
  * OMORI is defeated and taken back to WHITE SPACE (OmoriDefeat), where she never goes along.
  */
 final class MariFade {
@@ -48,7 +48,8 @@ final class MariFade {
                 mari.setYHeadRot(yaw);
                 MariStory.glitch(level, at, mari);
                 long now = level.getGameTime();
-                if (now - mari.saidBlurry >= LINE_EVERY) {
+                // (TOAST says nothing.)
+                if (!mari.isToast() && now - mari.saidBlurry >= LINE_EVERY) {
                     mari.saidBlurry = now;
                     OmoriMessages.show(owner, Component.literal("MARI?"), Component.translatable(KEY + "blurry"));
                 }

@@ -26,7 +26,6 @@ public final class SomethingEntities {
         register(SomethingKind.SOMETHING_IN_THE_WALLS, 2.0F, 4.5F);
         register(SomethingKind.BABY_SPIDER, 0.6F, 0.5F);
         register(SomethingKind.SOMETHING_IN_THE_WATER, 2.5F, 3.5F);
-        register(SomethingKind.BASIL, 2.0F, 3.0F);
         register(SomethingKind.CINDI, 0.9F, 2.4F);
         register(SomethingKind.DOROTHI, 1.2F, 2.5F);
         register(SomethingKind.LILLI, 1.4F, 1.8F);

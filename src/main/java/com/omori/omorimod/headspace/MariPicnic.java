@@ -635,8 +635,11 @@ public final class MariPicnic {
         }
     }
 
-    /** Said in the chat as a player would, to everyone within 64 blocks. */
+    /** Said in the chat as a player would, to everyone within 64 blocks (TOAST says nothing). */
     private static void shout(MariEntity mari, Component what) {
+        if (mari.isToast()) {
+            return;
+        }
         Component line = Component.translatable("chat.type.text", Component.literal(MariEntity.NAME), what);
         for (ServerPlayer p : ((ServerLevel) mari.level()).players()) {
             if (p.distanceTo(mari) <= 64) {

@@ -168,7 +168,6 @@
   "something.se.gen_cut": {"sounds": ["omori:something/se/gen_cut"]},
   "something.se.se_bs_airbeam": {"sounds": ["omori:something/se/se_bs_airbeam"]},
   "something.se.se_bs_creature": {"sounds": ["omori:something/se/se_bs_creature"]},
-  "something.se.se_bs_deep_swell": {"sounds": ["omori:something/se/se_bs_deep_swell"]},
   "something.se.se_bs_drowning": {"sounds": ["omori:something/se/se_bs_drowning"]},
   "something.se.se_bs_popping": {"sounds": ["omori:something/se/se_bs_popping"]},
   "something.se.se_bs_scare3": {"sounds": ["omori:something/se/se_bs_scare3"]},

@@ -1,7 +1,6 @@
 package com.omori.omorimod.something;
 
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
 import com.omori.omorimod.emotion.Emotion;
@@ -19,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -49,7 +49,6 @@ public class SomethingMob extends OmoriFoe {
 
     private final SomethingKind kind;
     private int turnIn = SomethingKind.TURN_TICKS / 2;
-    private boolean firstTurn = true;
     /** Hits on it that miss (SALLI's DODGE). */
     private int dodges;
 
@@ -71,9 +70,23 @@ public class SomethingMob extends OmoriFoe {
             getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
         }
         xpReward = kind.fear() ? 60 : kind == SomethingKind.BABY_SPIDER ? 3 : 20;
-        bossBar = kind.fear() && !level.isClientSide ? new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE,
-                BossEvent.BossBarOverlay.PROGRESS) : null;
+        bossBar = kind.fear() && !level.isClientSide ? new ServerBossEvent(getDisplayName(), BAR_COLOR, BAR_OVERLAY) : null;
     }
+
+    /** A fear's boss bar: drawn as OMORI's enemy box (client FearBossBars), known by this colour and these notches. */
+    private static final BossEvent.BossBarColor BAR_COLOR = BossEvent.BossBarColor.PURPLE;
+    private static final BossEvent.BossBarOverlay BAR_OVERLAY = BossEvent.BossBarOverlay.NOTCHED_12;
+    /** How near a player must be to see a fear's bar (blocks). */
+    private static final double BAR_RANGE = 48;
+
+    public static boolean isFearBar(BossEvent.BossBarColor color, BossEvent.BossBarOverlay overlay) {
+        return color == BAR_COLOR && overlay == BAR_OVERLAY;
+    }
+
+    /** SOMETHING's own HEART and DEFENSE, whatever its level (its DEFENSE as OMORI's: no cap, 95% of each hit at most). */
+    public static final int SOMETHING_HEART = 143, SOMETHING_DEFENSE = 143;
+    /** A blow that takes anything (/kill, the void): even SOMETHING then. */
+    private boolean mortalBlow;
 
     public static AttributeSupplier.Builder attributes() {
         return createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.MOVEMENT_SPEED, 0.25)
@@ -144,8 +157,7 @@ public class SomethingMob extends OmoriFoe {
             getLookControl().setLookAt(target, 30, 30);
             if (--turnIn <= 0 && near && sees) {
                 turnIn = SomethingKind.TURN_TICKS;
-                act(firstTurn && kind == SomethingKind.BASIL ? SomethingSkill.NOTHING : kind.pick(random), target);
-                firstTurn = false;
+                act(kind.pick(random), target);
             }
         }
     }
@@ -205,12 +217,9 @@ public class SomethingMob extends OmoriFoe {
         }
         boolean there = target.isAlive() && near(target, 2);
         switch (skill) {
-            case ATTACK, SLAM, BASIL_ATTACK -> {
+            case ATTACK, SLAM -> {
                 if (there) {
                     hit(target, kind.shareOf(skill));
-                    if (skill == SomethingSkill.BASIL_ATTACK && target instanceof ServerPlayer player) {
-                        OmoriBattle.drainEnergy(player, 1);
-                    }
                 }
             }
             case ATTACK_TWICE -> {
@@ -396,17 +405,66 @@ public class SomethingMob extends OmoriFoe {
         }
         if (bossBar != null) {
             bossBar.setProgress(getHealth() / getMaxHealth());
-            if (tickCount % 20 == 0) {
+            // Off the screen of whoever is no longer near: gone elsewhere (another world), away, logged out, or it dead.
+            for (ServerPlayer player : List.copyOf(bossBar.getPlayers())) {
+                if (!sees(player)) {
+                    bossBar.removePlayer(player);
+                }
+            }
+            if (tickCount % 10 == 0) {
                 for (ServerPlayer player : ((ServerLevel) level()).players()) {
-                    boolean near = isAlive() && player.distanceToSqr(this) < 48 * 48;
-                    if (near && !bossBar.getPlayers().contains(player)) {
+                    if (sees(player) && !bossBar.getPlayers().contains(player)) {
                         bossBar.addPlayer(player);
-                    } else if (!near && bossBar.getPlayers().contains(player)) {
-                        bossBar.removePlayer(player);
                     }
                 }
             }
         }
+    }
+
+    /** Whether {@code player} has its bar: alive, both in the same world, near. */
+    private boolean sees(ServerPlayer player) {
+        return isAlive() && !isRemoved() && !player.isRemoved() && player.level() == level() && player.distanceToSqr(this) < BAR_RANGE * BAR_RANGE;
+    }
+
+    /** No longer followed by that player's game (gone elsewhere, too far, it unloaded or gone): its bar too. */
+    @Override
+    public void stopSeenByPlayer(ServerPlayer player) {
+        super.stopSeenByPlayer(player);
+        if (bossBar != null) {
+            bossBar.removePlayer(player);
+        }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (bossBar != null && !isAlive()) {
+            bossBar.removeAllPlayers();
+        }
+    }
+
+    // ---------------------------------------------------------------- SOMETHING, that never dies
+
+    @Override
+    protected void applyLevel() {
+        super.applyLevel();
+        if (kind == SomethingKind.SOMETHING) {
+            float hurt = getMaxHealth() > 0 ? Mth.clamp(getHealth() / getMaxHealth(), 0, 1) : 1;
+            getAttribute(Attributes.MAX_HEALTH).setBaseValue(SOMETHING_HEART);
+            setHealth(getMaxHealth() * hurt);
+            getAttribute(Attributes.ARMOR).setBaseValue(SOMETHING_DEFENSE);
+        }
+    }
+
+    @Override
+    public boolean omoriArmor() {
+        return kind == SomethingKind.SOMETHING;
+    }
+
+    /** SOMETHING: never below its last HEART (but /kill, the void). */
+    @Override
+    public void setHealth(float health) {
+        super.setHealth(kind == SomethingKind.SOMETHING && !mortalBlow ? Math.max(1, health) : health);
     }
 
     /** A pair of BABY SPIDERS out of the walls about it (at most four about). */
@@ -436,7 +494,12 @@ public class SomethingMob extends OmoriFoe {
             Popups.showAround(this, Popup.MISS, 0);
             return false;
         }
-        return super.hurt(source, amount);
+        mortalBlow = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+        try {
+            return super.hurt(source, amount);
+        } finally {
+            mortalBlow = false;
+        }
     }
 
     @Override

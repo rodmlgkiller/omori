@@ -6,7 +6,7 @@ package com.omori.omorimod.something;
  * by frame (something.se.*). Animations run at 15 frames a second, as in OMORI.
  */
 public enum SomethingSkill {
-    /** Nothing (or LIAR, which does nothing out of BLACK SPACE's BASIL): its turn goes by. */
+    /** Nothing: its turn goes by. */
     NOTHING(-1, 0),
     /** Its basic hit (the animation is its kind's: see SomethingKind#attackAnimation). */
     ATTACK(-1, 0),
@@ -46,8 +46,6 @@ public enum SomethingSkill {
     SELF_HAPPY(218, 0, 0, "ba_stat_up2"),
     /** NANCI's: itself ANGRY (or angrier). */
     SELF_ANGRY(218, 0, 0, "ba_stat_up2"),
-    /** BASIL's SOMETHING's hit: hardly a scratch, but its target's battle ENERGY down. */
-    BASIL_ATTACK(199, 0, 0, "se_bs_deep_swell"),
     /** The SOMETHING IN THE DARK's laugh (its "nothing"). */
     LAUGH(-1, 0, 0, "se_evil5"),
     /** A BABY SPIDER's crawling about (its "nothing"). */

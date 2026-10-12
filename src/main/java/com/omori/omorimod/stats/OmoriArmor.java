@@ -14,8 +14,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
- * Armor for omori players only (see LivingEntityMixin): the armor value is not capped at 30, and the vanilla formula
- * tops out at {@link OmoriStatsConfig#MAX_ARMOR_REDUCTION} (95%) instead of 80%. Everyone else keeps vanilla armor.
+ * Armor for omori players (and SOMETHING, see {@link #applies}; LivingEntityMixin): the armor value is not capped at 30,
+ * and the vanilla formula tops out at {@link OmoriStatsConfig#MAX_ARMOR_REDUCTION} (95%) instead of 80%. Everyone else
+ * keeps vanilla armor.
  */
 public final class OmoriArmor {
 
@@ -25,8 +26,10 @@ public final class OmoriArmor {
     private OmoriArmor() {
     }
 
+    /** OMORI players, and OMORI's enemies that are armored as OMORI is (SOMETHING: OmoriFoe#omoriArmor). */
     public static boolean applies(LivingEntity entity) {
-        return entity instanceof Player player && ClassUtil.hasClass(player, OmoriClassRules.OMORI);
+        return entity instanceof Player player && ClassUtil.hasClass(player, OmoriClassRules.OMORI)
+                || entity instanceof com.omori.omorimod.foe.OmoriFoe foe && foe.omoriArmor();
     }
 
     /** Vanilla's CombatRules#getDamageAfterAbsorb with the omori cap and the uncapped armor value. */
@@ -45,7 +48,8 @@ public final class OmoriArmor {
     /** The share of a hit of {@code damage} that omori's armor takes away (no enchantments). */
     private static float reduction(float armor, float toughness, float damage) {
         float maxPoints = (float) (OmoriStatsConfig.maxArmorReduction() / REDUCTION_PER_POINT);
-        float points = Mth.clamp(armor - damage / (2 + toughness / 4), armor * 0.2F, maxPoints);
+        // (Its least, a fifth of the armor, never over its most: a lot of armor never takes more than the whole hit.)
+        float points = Mth.clamp(armor - damage / (2 + toughness / 4), Math.min(armor * 0.2F, maxPoints), maxPoints);
         return points * REDUCTION_PER_POINT;
     }
 

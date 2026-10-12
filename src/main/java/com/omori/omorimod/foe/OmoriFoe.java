@@ -149,6 +149,11 @@ public abstract class OmoriFoe extends Monster {
         omoriDamage = OmoriArmor.hitFor((float) stats.defense(), share() * stats.heart());
     }
 
+    /** Whether its armor works as an OMORI's (OmoriArmor: no cap, up to 95% of a hit) instead of vanilla's. */
+    public boolean omoriArmor() {
+        return false;
+    }
+
     protected float hits() {
         return foeKind().hits();
     }

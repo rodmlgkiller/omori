@@ -2804,6 +2804,104 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("mari_toast");
+        // "Mari?" TOAST: says nothing (back from a fight), never pushes OMORI about (her standing body isn't there), makes
+        // no steps floating after it, and the toast's shadow turns with the camera as the toast does.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "time set noon",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(20, "(\"Mari?\" following, TOAST)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.summonFor(player);
+            if (mari == null) {
+                return false;
+            }
+            mari.setToast(true);
+            mari.setHealth(1);
+            return true;
+        });
+        step(40, () -> { });
+        net.minecraft.world.entity.monster.Husk[] toastFoe = {null};
+        serverCheck(1, "(OMORI hits a monster: a fight)", player -> {
+            toastFoe[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            toastFoe[0].moveTo(player.getX(), player.getY(), player.getZ() + 3, 180, 0);
+            toastFoe[0].setNoAi(true);
+            toastFoe[0].getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);
+            toastFoe[0].setHealth(200);
+            player.serverLevel().addFreshEntity(toastFoe[0]);
+            toastFoe[0].hurt(player.damageSources().playerAttack(player), 1);
+            return com.omori.omorimod.battle.OmoriBattle.get(player).inCombat();
+        });
+        step(3, () -> { });
+        serverCheck(1, "TOAST fades in the fight too", player -> maris(player).get(0).vanished());
+        serverCheck(1, "(the monster gone)", player -> {
+            toastFoe[0].discard();
+            return true;
+        });
+        step(215, () -> { });
+        serverCheck(1, "the fight over: TOAST back next to OMORI", player -> !maris(player).get(0).vanished() && maris(player).get(0).isToast());
+        step(5, () -> {
+            Component said = OmoriMessageBox.currentText();
+            LOGGER.info("[OMORITEST] said coming back: {}", said == null ? null : said.getString());
+            check("TOAST says nothing coming back from the fight", said == null
+                    || !said.getString().equals(Component.translatable("headspace.omori.mari.blurry").getString()));
+        });
+        // OMORI standing in her: never pushed.
+        serverCheck(1, "(OMORI stands in the TOAST)", player -> {
+            var mari = maris(player).get(0);
+            mari.moveTo(player.getX() + 0.2, player.getY(), player.getZ(), mari.getYRot(), 0);
+            return true;
+        });
+        Vec3[] stood = {Vec3.ZERO};
+        step(3, () -> stood[0] = mc.player.position());
+        step(30, () -> {
+            LOGGER.info("[OMORITEST] OMORI in the TOAST moved {}", mc.player.position().distanceTo(stood[0]));
+            check("TOAST never pushes OMORI (standing in her it stays put)", mc.player.position().distanceTo(stood[0]) < 0.01);
+        });
+        // Floating after OMORI: no steps.
+        java.util.List<String> toastSteps = new java.util.ArrayList<>();
+        boolean[] hearing = {false};
+        step(1, () -> {
+            hearing[0] = true;
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) -> {
+                var sound = event.getOriginalSound();
+                if (hearing[0] && sound != null && sound.getLocation().getPath().contains("step") && mc.player != null
+                        && mc.player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) > 2 * 2) {
+                    toastSteps.add(sound.getLocation() + " at " + Math.round(sound.getX()) + " " + Math.round(sound.getZ()));
+                }
+            });
+        });
+        commands(1, "tp @s 1010.5 -60 1000.5 90 0");
+        step(80, () -> {
+            hearing[0] = false;
+            LOGGER.info("[OMORITEST] steps heard from her: {}", toastSteps);
+            check("TOAST floating after OMORI makes no steps", toastSteps.isEmpty());
+        });
+        serverCheck(1, "...and she did come after it", player -> maris(player).get(0).distanceTo(player) < 4);
+        // Its shadow turned with the camera: looked at from the front, then from the side.
+        serverCheck(1, "(she stays)", player -> {
+            var mari = maris(player).get(0);
+            mari.setOwner(null);
+            mari.setNoAi(true);
+            mari.moveTo(1004.5, -60, 1000.5, 0, 0);
+            return true;
+        });
+        step(10, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1004.5, -58.4, 997.6), new Vec3(1004.5, -59.6, 1000.5)));
+        });
+        step(3, () -> screenshot("omoritest_toast_front.png"));
+        step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1007.4, -58.4, 1000.5), new Vec3(1004.5, -59.6, 1000.5))));
+        step(3, () -> screenshot("omoritest_toast_side.png"));
+        step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1006.6, -58.4, 998.4), new Vec3(1004.5, -59.6, 1000.5))));
+        step(3, () -> screenshot("omoritest_toast_corner.png"));
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
         section("mari_rejoin");
         // OMORI leaves the game and joins again: 5 s later she is back, "Mari joined the game" in its chat.
         java.util.List<Component> chat = new java.util.ArrayList<>();
@@ -6224,13 +6322,43 @@ public final class OmoriTestMod {
             return true;
         });
         commands(1, "kill @e[type=husk,distance=..80]");
+        // SOMETHING never dies: 143 HEART, 143 DEFENSE (OMORI's armor: 95% of a hit), down to its last HEART at most.
+        serverCheck(1, "SOMETHING: 143 HEART and 143 DEFENSE (a hit of 20 takes 1); never dies (but /kill)", player -> {
+            var level = player.serverLevel();
+            var something = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING).create(level);
+            something.moveTo(1002.5, -60, 1006.5, 0, 0);
+            something.setNoAi(true);
+            something.setOmoriLevel(25);
+            level.addFreshEntity(something);
+            float heart = something.getMaxHealth(), somethingHad0 = something.getHealth();
+            double defense = com.omori.omorimod.stats.OmoriArmor.uncappedArmor(something);
+            something.hurt(level.damageSources().playerAttack(player), 20);
+            float took = somethingHad0 - something.getHealth();
+            something.invulnerableTime = 0;
+            something.hurt(level.damageSources().playerAttack(player), 1_000_000);
+            float left = something.getHealth();
+            boolean alive = something.isAlive();
+            something.invulnerableTime = 0;
+            something.kill();
+            LOGGER.info("[OMORITEST] SOMETHING: HEART {}/{}, DEFENSE {}, took {} of 20; after a huge hit {} (alive {}); /kill: alive {}",
+                    somethingHad0, heart, defense, took, left, alive, something.isAlive());
+            return heart == 143 && somethingHad0 == 143 && defense == 143 && Math.abs(took - 1) < 0.01F && alive && left == 1 && !something.isAlive();
+        });
+        step(25, () -> { });
+        serverCheck(1, "(gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
         // The fear of spiders brings BABY SPIDERS about it while it is after someone.
         serverCheck(1, "(the fear of spiders, after a husk)", player -> {
             var level = player.serverLevel();
             var victim = net.minecraft.world.entity.EntityType.HUSK.create(level);
             victim.moveTo(1002.5, -60, 1014.5, 180, 0);
             victim.setNoAi(true);
-            victim.setInvulnerable(false);
+            // (Tough: alive when it calls them, 7.5 s on, whatever it does to the husk meanwhile.)
+            victim.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            victim.setHealth(1000);
             level.addFreshEntity(victim);
             var walls = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS).create(level);
             walls.moveTo(1002.5, -60, 1006.5, 0, 0);
@@ -6258,7 +6386,53 @@ public final class OmoriTestMod {
                     .forEach(net.minecraft.world.entity.Entity::discard);
             return true;
         });
-        commands(1, "kill @e[type=husk,distance=..80]", "class @s omori");
+        commands(1, "kill @e[type=husk,distance=..80]");
+        // The fears' bars: OMORI's enemy box at the top of the screen, one under the other; off the screen as soon as the
+        // player is in another world, and once the fear is dead (none left after going there and back either).
+        commands(1, "tp @s 1002.5 -60 1000.5 0 0");
+        serverCheck(1, "(the fears of drowning and of heights, near)", player -> {
+            var level = player.serverLevel();
+            com.omori.omorimod.something.SomethingKind[] fears = {com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER,
+                    com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK};
+            for (int i = 0; i < fears.length; i++) {
+                var fear = com.omori.omorimod.something.SomethingEntities.type(fears[i]).create(level);
+                fear.moveTo(998.5 + i * 8, -60, 1010.5, 180, 0);
+                fear.setNoAi(true);
+                fear.setOmoriLevel(45);
+                fear.addTag("fearbar");
+                level.addFreshEntity(fear);
+            }
+            return true;
+        });
+        step(30, () -> check("fears near: their bars, as OMORI's enemy box",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500));
+        step(1, () -> screenshot("omoritest_fear_bars.png"));
+        serverCheck(1, "(the fear of drowning hurt: 40% of it left)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER).forEach(m -> m.setHealth(m.getMaxHealth() * 0.4F));
+            return true;
+        });
+        step(30, () -> screenshot("omoritest_fear_bars_hurt.png"));
+        commands(1, "execute in minecraft:the_nether run tp @s 0 130 0 0 0");
+        step(40, () -> check("gone to another world: no fear's bar left on the screen",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000));
+        step(1, () -> screenshot("omoritest_fear_bars_elsewhere.png"));
+        commands(1, "execute in minecraft:overworld run tp @s 1002.5 -60 1000.5 0 0");
+        step(40, () -> check("back near them: their bars again",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500));
+        serverCheck(1, "(the fears dead)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.getTags().contains("fearbar")).forEach(net.minecraft.world.entity.LivingEntity::kill);
+            return true;
+        });
+        step(40, () -> check("the fears dead: their bars gone",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000));
+        commands(1, "execute in minecraft:the_nether run tp @s 0 130 0 0 0");
+        step(30, () -> { });
+        commands(1, "execute in minecraft:overworld run tp @s 1002.5 -60 1000.5 0 0");
+        step(40, () -> check("there and back after they died: still no bar",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000));
+        commands(1, "class @s omori");
         serverCheck(2, "a fear beaten by OMORI gives 10000 EXP and 1000 CLAMS more", player -> {
             var level = player.serverLevel();
             var dark = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK).create(level);
