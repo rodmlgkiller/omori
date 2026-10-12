@@ -11,7 +11,9 @@ import net.neoforged.neoforge.event.entity.living.LivingDrownEvent;
 /**
  * OMORI under water: no breath lost, as in OMORI's HEADSPACE (unlike other players), its breath coming back even there.
  * DROWNING (SOMETHING IN THE WATER) takes that away: it loses breath like anyone and, out of it, drowns for real,
- * each time a share of its HEART ({@link #DROWN_SHARE}) as Minecraft's 2 points are a share of a player's 20.
+ * each time a share of its HEART ({@link #DROWN_SHARE}) as Minecraft's 2 points are a share of a player's 20. In the fear
+ * of drowning's fight (fear/FearArena.holdsBreath) breath is the fight's: it goes only as SOMETHING IN THE WATER's turns
+ * take it, none comes back, and out of it anyone drowns.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class Breath {
@@ -25,7 +27,13 @@ public final class Breath {
     @SubscribeEvent
     public static void onBreathe(LivingBreatheEvent event) {
         LivingEntity entity = event.getEntity();
-        if (!event.canBreathe() && JuiceUtil.isOmori(entity) && !entity.hasEffect(ModEffects.DROWNING)) {
+        if (com.omori.omorimod.fear.FearArena.holdsBreath(entity)) {
+            // The fear of drowning's fight: breath only goes as its turns take it, none comes back; out of it, drowning.
+            boolean left = entity.getAirSupply() > 0;
+            event.setCanBreathe(left);
+            event.setRefillAirAmount(0);
+            event.setConsumeAirAmount(left ? 0 : 1);
+        } else if (!event.canBreathe() && JuiceUtil.isOmori(entity) && !entity.hasEffect(ModEffects.DROWNING)) {
             event.setCanBreathe(true);
         }
     }

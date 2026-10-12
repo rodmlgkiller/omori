@@ -1,5 +1,6 @@
 {
   "variants": {
-    "": {"model": "omori:block/fear_cord"}
+    "waterlogged=false": {"model": "omori:block/fear_cord"},
+    "waterlogged=true": {"model": "omori:block/fear_cord_wave"}
   }
 }

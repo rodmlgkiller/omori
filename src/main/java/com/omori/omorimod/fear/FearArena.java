@@ -34,7 +34,6 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -125,12 +124,12 @@ public final class FearArena {
             return x < 500 ? HEIGHTS : x < 1500 ? SPIDERS : DROWNING;
         }
 
-        /** Where one comes in (in the house), and which way one looks. */
+        /** Where one comes in (in the house; the fear of drowning: over its water, falling in), and which way one looks. */
         public Vec3 entry() {
             return switch (this) {
                 case HEIGHTS -> new Vec3(x + 0.5, HEIGHTS_ROOM + 1, -4.5);
                 case SPIDERS -> new Vec3(x + 0.5, SPIDERS_FLOOR + 1, 18.5);
-                case DROWNING -> new Vec3(x + 0.5, WELL_TOP + 1, -8.5);
+                case DROWNING -> new Vec3(x + 0.5, WELL_TOP + 3, -5.5);
             };
         }
 
@@ -566,26 +565,25 @@ public final class FearArena {
                 fear.setYBodyRot(180);
                 fear.setDeltaMovement(Vec3.ZERO);
                 holding(level, fight, players);
-                if (fight.phase == 3 && now >= fight.nextPulse) {
-                    fight.nextPulse = now + 20;
-                    for (ServerPlayer player : players) {
-                        if (player.isEyeInFluid(FluidTags.WATER)) {
-                            player.addEffect(new MobEffectInstance(ModEffects.DROWNING, 40, 0, false, true));
-                        }
-                    }
-                }
             }
         }
+    }
+
+    /**
+     * Whether {@code entity}'s breath is the fear of drowning's fight's (effect/Breath): down in its well while it goes on,
+     * none comes back and none goes by itself, only as SOMETHING IN THE WATER's turns take it (SomethingMob) — how long
+     * there is to beat it; out of it, drowning.
+     */
+    public static boolean holdsBreath(Entity entity) {
+        Fight fight = FIGHTS.get(Arena.DROWNING);
+        return fight != null && !fight.won && fight.fear != null && entity instanceof net.minecraft.world.entity.player.Player
+                && !entity.level().isClientSide && inWell(entity);
     }
 
     /** The black hands at the bottom of the water take {@code player} down to it (seen: FearHandsPayload). */
     private static void grab(ServerLevel level, Fight fight, ServerPlayer player) {
         if (fight.held.containsKey(player.getUUID())) {
             return;
-        }
-        if (player.getY() >= WELL_TOP - 0.5 || player.getZ() < -WELL_HALF + 4 && player.getY() >= WELL_TOP - 1.5) {
-            // (Still up in the house, over its floor: into the water first.)
-            player.teleportTo(level, player.getX(), WELL_TOP - 2, -WELL_HALF + 4.5, player.getYRot(), player.getXRot());
         }
         fight.held.put(player.getUUID(), new Held(player.getY(), 0));
         int bottom = wellBottom(fight.wellPhase);
@@ -865,14 +863,13 @@ public final class FearArena {
     private static void buildDrowning(ServerLevel level, Arena arena, RandomSource random) {
         int cx = arena.x;
         BlockState water = Blocks.WATER.defaultBlockState();
-        // The well: wallpaper walls, a black bottom, water up to the house's floor.
+        // The well: wallpaper walls, a black bottom, water up to WELL_TOP, a little dark over it (one comes in falling
+        // into the water).
         box(level, cx - 11, WELL_BOTTOM - 5, -11, cx + 11, WELL_TOP + 5, 11, wall());
         box(level, cx - 10, WELL_BOTTOM - 4, -10, cx + 10, WELL_BOTTOM, 10, dark());
         box(level, cx - 10, WELL_BOTTOM + 1, -10, cx + 10, WELL_TOP - 1, 10, water);
         box(level, cx - 10, WELL_TOP, -10, cx + 10, WELL_TOP + 4, 10, Blocks.AIR.defaultBlockState());
         box(level, cx - 11, WELL_TOP + 5, -11, cx + 11, WELL_TOP + 5, 11, dark());
-        // The house at the top, its floor over the water's north end.
-        box(level, cx - 10, WELL_TOP, -10, cx + 10, WELL_TOP, -7, floor());
         for (int x = -6; x <= 6; x += 6) {
             light(level, new BlockPos(cx + x, WELL_TOP + 3, -8), 9);
         }
@@ -897,38 +894,26 @@ public final class FearArena {
         for (int y : WELL_FLOORS) {
             box(level, cx - 10, y, -10, cx + 10, y, 10, floor());
         }
-        // The stairs down into the water, from the house to the first floor.
-        for (int i = 0; i <= 16; i++) {
-            box(level, cx - 1, WELL_TOP - 1 - i, -6 + i, cx + 1, WELL_TOP - 1 - i, -6 + i, steps().setValue(net.minecraft.world.level.block.StairBlock.WATERLOGGED, true));
-        }
         // Light, less and less going down.
         for (int x = -6; x <= 6; x += 12) for (int z = -6; z <= 6; z += 12) {
             light(level, new BlockPos(cx + x, WELL_FLOORS[0] + 4, z), 10);
             light(level, new BlockPos(cx + x, WELL_FLOORS[1] + 4, z), 6);
             light(level, new BlockPos(cx + x, WELL_BOTTOM + 4, z), 5);
         }
-        // At the bottom: seaweed, and the bubbles' columns (where one can breathe).
+        // At the bottom: seaweed.
         for (int i = 0; i < 70; i++) {
             BlockPos p = new BlockPos(cx - 9 + random.nextInt(19), WELL_BOTTOM + 1, -9 + random.nextInt(19));
             if (level.getBlockState(p).is(Blocks.WATER)) {
                 level.setBlock(p, (random.nextInt(3) == 0 ? Blocks.KELP : Blocks.SEAGRASS).defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
-        for (int[] c : new int[][]{{-7, -7}, {7, 7}, {-7, 7}}) {
-            level.setBlock(new BlockPos(cx + c[0], WELL_BOTTOM, c[1]), Blocks.SOUL_SAND.defaultBlockState(), Block.UPDATE_CLIENTS);
-            for (int y = WELL_BOTTOM + 1; y < WELL_FLOORS[1]; y++) {
-                level.setBlock(new BlockPos(cx + c[0], y, c[1]),
-                        Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, false), Block.UPDATE_CLIENTS);
-            }
-        }
-        // Black hands reaching up from every bottom of the water, on their cords, as weed (those that will hold whoever
-        // goes down).
+        // Black hands reaching up from every bottom of the water, on their cords, as weed, swaying (those that will hold
+        // whoever goes down).
         for (int phase = 1; phase <= 3; phase++) {
             int bottom = wellBottom(phase);
             for (int i = 0; i < 26; i++) {
                 int x = cx - 9 + random.nextInt(19), z = -9 + random.nextInt(19), tall = 1 + random.nextInt(3);
-                if (z < -6 && phase == 1 || !level.getBlockState(new BlockPos(x, bottom + 1, z)).is(Blocks.WATER)) {
-                    // (Not under the stairs coming down, nor in a bubbles' column.)
+                if (!level.getBlockState(new BlockPos(x, bottom + 1, z)).is(Blocks.WATER)) {
                     continue;
                 }
                 for (int y = bottom + 1; y <= bottom + tall; y++) {

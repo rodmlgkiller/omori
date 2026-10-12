@@ -6816,11 +6816,13 @@ public final class OmoriTestMod {
             String id = arena.id();
             commands(1, "fear @s " + id + " face");
             checkOnceIn(com.omori.omorimod.fear.FearArena.LEVEL, 20, "(" + id + ": in its arena)", () -> true);
-            serverCheck(1, id + ": in the house of its arena, a fight going on", player -> {
+            serverCheck(1, id + ": in the house of its arena (the fear of drowning: fallen into its water), a fight going on", player -> {
                 Vec3 entry = arena.entry();
-                LOGGER.info("[OMORITEST] {} arena: at {} (entry {})", id, player.position(), entry);
-                return com.omori.omorimod.fear.FearArena.isIn(player.level()) && player.position().distanceTo(entry) < 2
-                        && com.omori.omorimod.fear.FearArena.fighting(arena);
+                LOGGER.info("[OMORITEST] {} arena: at {} (entry {}), in water {}", id, player.position(), entry, player.isInWater());
+                boolean there = arena == com.omori.omorimod.fear.FearArena.Arena.DROWNING
+                        ? com.omori.omorimod.fear.FearArena.inWell(player) && player.isInWater() && Math.abs(player.getX() - entry.x) < 2
+                        : player.position().distanceTo(entry) < 2;
+                return com.omori.omorimod.fear.FearArena.isIn(player.level()) && there && com.omori.omorimod.fear.FearArena.fighting(arena);
             });
             step(2, () -> mc.options.hideGui = true);
             step(3, () -> screenshot("omoritest_arena_" + id + "_entry.png"));
@@ -6943,24 +6945,41 @@ public final class OmoriTestMod {
                     step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 2.5, 56, 2.5), new Vec3(arena.x + 0.5, 56.5, 11))));
                     step(3, () -> screenshot("omoritest_arena_drowning_stacked.png"));
                     step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
-                    // At the bottom: OMORI drowns for real, but in the bubbles.
-                    commands(1, "gamemode survival", "effect give @s resistance 60 4 true");
-                    serverCheck(1, "(at the bottom of the well)", player -> {
+                    // Breath, the fight's: none comes back and none goes by itself; its turns take it; out of it, OMORI
+                    // drowns (no DROWNING, no bubbles at the bottom any more).
+                    int[] breathHad = {0};
+                    commands(1, "gamemode survival", "effect clear @s");
+                    serverCheck(1, "(at the bottom of the well, breath 200 of 300)", player -> {
                         player.teleportTo(arena.x + 0.5, 51, 0.5);
-                        player.setAirSupply(player.getMaxAirSupply());
+                        player.setAirSupply(200);
+                        return !player.level().getBlockState(net.minecraft.core.BlockPos.containing(arena.x - 7 + 0.5, com.omori.omorimod.fear.FearArena.WELL_BOTTOM, -7 + 0.5))
+                                .is(net.minecraft.world.level.block.Blocks.SOUL_SAND);
+                    });
+                    serverCheck(40, "drowning: in the fight breath neither comes back nor goes by itself", player -> {
+                        LOGGER.info("[OMORITEST] breath after 2 s: {}, drowning {}", player.getAirSupply(), player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING));
+                        breathHad[0] = player.getAirSupply();
+                        return player.getAirSupply() == 200 && !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
+                    });
+                    serverCheck(1, "(its WATER ATTACK on OMORI)", player -> {
+                        var fear = fearOf(player, arena);
+                        fear.act(com.omori.omorimod.something.SomethingSkill.WATER_ATTACK, player);
                         return true;
                     });
-                    serverCheck(60, "drowning: at the bottom OMORI drowns for real (DROWNING, its breath going)", player -> {
-                        LOGGER.info("[OMORITEST] at the bottom: breath {}, drowning {}", player.getAirSupply(), player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING));
-                        return player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING) && player.getAirSupply() < player.getMaxAirSupply() - 30;
+                    serverCheck(60, "drowning: its turns take OMORI's breath", player -> {
+                        LOGGER.info("[OMORITEST] breath after its WATER ATTACK: {} (was {})", player.getAirSupply(), breathHad[0]);
+                        return player.getAirSupply() < breathHad[0] && !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
                     });
-                    serverCheck(1, "(into a bubbles' column)", player -> {
-                        player.teleportTo(arena.x - 7 + 0.5, 51, -7 + 0.5);
-                        return player.level().getBlockState(net.minecraft.core.BlockPos.containing(arena.x - 7 + 0.5, 52, -7 + 0.5)).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN);
+                    float[] heartHad = {0};
+                    serverCheck(1, "(out of breath)", player -> {
+                        player.setHealth(player.getMaxHealth());
+                        heartHad[0] = player.getHealth();
+                        player.setAirSupply(0);
+                        player.invulnerableTime = 0;
+                        return true;
                     });
-                    serverCheck(40, "drowning: in the bubbles' column, breath again", player -> {
-                        LOGGER.info("[OMORITEST] in the bubbles: breath {}", player.getAirSupply());
-                        return player.getAirSupply() >= player.getMaxAirSupply() - 20;
+                    serverCheck(30, "drowning: out of breath, OMORI drowns", player -> {
+                        LOGGER.info("[OMORITEST] out of breath: HEART {} -> {}", heartHad[0], player.getHealth());
+                        return player.getHealth() < heartHad[0];
                     });
                     step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 6, 56, -8), new Vec3(arena.x, 52, 2))));
                     step(3, () -> screenshot("omoritest_arena_drowning_bottom.png"));

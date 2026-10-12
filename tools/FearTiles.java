@@ -26,6 +26,9 @@ public class FearTiles {
         write(handDown(tile(map, 448, 1984)), out, "fear_cord_end");
         // The same hand as drawn, reaching up (from the bottom of the fear of drowning's water, as weed).
         write(handUp(tile(map, 448, 1984)), out, "fear_hand_up");
+        // Under water, the cords and the hands on them sway (animated: WAVE_FRAMES frames, textures/block/*.mcmeta).
+        write(wave(cord(tile(map, 160, 1600))), out, "fear_cord_wave");
+        write(wave(handUp(tile(map, 448, 1984))), out, "fear_hand_up_wave");
         BufferedImage dark = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) dark.setRGB(x, y, 0xFF000000 | ((x * 7 + y * 13) % 29 == 0 ? 0x020410 : 0));
         write(dark, out, "fear_dark");
@@ -96,6 +99,25 @@ public class FearTiles {
             if (dark(flipped.getRGB(x, y)) && x + shift >= 0 && x + shift < T) c.setRGB(x + shift, y, 0xFF000000);
         }
         return c;
+    }
+
+    /** Under water's sway: frames, how far each way (px). */
+    static final int WAVE_FRAMES = 8, WAVE_PX = 2;
+
+    /**
+     * {@code t} swaying, its frames one under the other: each row moved sideways along a wave going up it, once round a
+     * tile's height (so a cord of them goes on from block to block, and a hand on top of one).
+     */
+    static BufferedImage wave(BufferedImage t) {
+        BufferedImage strip = new BufferedImage(T, T * WAVE_FRAMES, BufferedImage.TYPE_INT_ARGB);
+        for (int f = 0; f < WAVE_FRAMES; f++) for (int y = 0; y < T; y++) {
+            int shift = (int) Math.round(WAVE_PX * Math.sin(2 * Math.PI * (f / (double) WAVE_FRAMES + y / (double) T)));
+            for (int x = 0; x < T; x++) {
+                int from = x - shift;
+                strip.setRGB(x, f * T + y, from >= 0 && from < T ? t.getRGB(from, y) : 0);
+            }
+        }
+        return strip;
     }
 
     /** The hand as drawn (reaching up): the tile's near-black pixels, its wrist (its bottom rows) in the middle like the cords. */

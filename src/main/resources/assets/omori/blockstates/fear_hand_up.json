@@ -1,5 +1,6 @@
 {
   "variants": {
-    "": {"model": "omori:block/fear_hand_up"}
+    "waterlogged=false": {"model": "omori:block/fear_hand_up"},
+    "waterlogged=true": {"model": "omori:block/fear_hand_up_wave"}
   }
 }

@@ -30,8 +30,10 @@ import java.util.Map;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class FearHands {
 
-    private static final ResourceLocation CORD = OmoriSprites.rl("textures/block/fear_cord.png"),
-            HAND = OmoriSprites.rl("textures/block/fear_hand_up.png");
+    /** Swaying as the weed they are (the blocks' frames, tools/FearTiles: WAVE frames, a frame every WAVE_TICKS). */
+    private static final ResourceLocation CORD = OmoriSprites.rl("textures/block/fear_cord_wave.png"),
+            HAND = OmoriSprites.rl("textures/block/fear_hand_up_wave.png");
+    private static final int WAVE = 8, WAVE_TICKS = 3;
     /** Never held longer than this without word (ms): let go. */
     private static final long LONGEST_MS = 15000;
     /** The hands about its feet: their places (x, z off its middle) and how high up its legs they hold (blocks). */
@@ -81,6 +83,7 @@ public final class FearHands {
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        int frame = (int) ((mc.level.getGameTime() + partial) / WAVE_TICKS) % WAVE;
         for (Map.Entry<Integer, Holding> each : HELD.entrySet()) {
             Entity held = mc.level.getEntity(each.getKey());
             Vec3 feet = held.getPosition(partial);
@@ -88,12 +91,17 @@ public final class FearHands {
             for (int i = 0; i < HANDS.length; i++) {
                 float[] h = HANDS[i];
                 double x = feet.x + h[0] + (i % 2 == 0 ? sway : -sway), z = feet.z + h[1], top = feet.y + h[2];
-                float bottom = each.getValue().bottom();
+                int bottom = each.getValue().bottom();
                 pose.pushPose();
-                pose.translate(x - cam.x, 0, z - cam.z);
-                // The cord, from the bottom up to the hand; the hand round the leg.
-                cross(buffers.getBuffer(RenderType.entityCutoutNoCull(CORD)), pose, (float) (bottom - cam.y), (float) (top - 0.35 - cam.y), 0.5F, true);
-                cross(buffers.getBuffer(RenderType.entityCutoutNoCull(HAND)), pose, (float) (top - 0.55 - cam.y), (float) (top + 0.45 - cam.y), 0.5F, false);
+                pose.translate(x - cam.x, -cam.y, z - cam.z);
+                // The cord, from the bottom up to the hand, a block at a time as the blocks' are (so it sways as they do);
+                // the hand round the leg.
+                VertexConsumer cord = buffers.getBuffer(RenderType.entityCutoutNoCull(CORD));
+                for (double y = bottom; y < top - 0.35; y++) {
+                    double end = Math.min(y + 1, top - 0.35);
+                    cross(cord, pose, (float) y, (float) end, 0.5F, frame, (float) (end - y));
+                }
+                cross(buffers.getBuffer(RenderType.entityCutoutNoCull(HAND)), pose, (float) (top - 0.55), (float) (top + 0.45), 0.5F, frame, 1);
                 pose.popPose();
             }
         }
@@ -101,11 +109,13 @@ public final class FearHands {
         buffers.endBatch(RenderType.entityCutoutNoCull(HAND));
     }
 
-    /** Two crossed upright quads (as the blocks' cross models) from {@code y0} to {@code y1}, {@code half} wide each way. */
-    private static void cross(VertexConsumer out, PoseStack pose, float y0, float y1, float half, boolean tiled) {
+    /**
+     * Two crossed upright quads (as the blocks' cross models) from {@code y0} to {@code y1}, {@code half} wide each way:
+     * frame {@code frame} of its texture, the lowest {@code shown} of it (of a block).
+     */
+    private static void cross(VertexConsumer out, PoseStack pose, float y0, float y1, float half, int frame, float shown) {
         Matrix4f m = pose.last().pose();
-        // (A cord's texture once a block, up from its foot.)
-        float v0 = tiled ? -(y1 - y0) : 0, v1 = tiled ? 0 : 1;
+        float v0 = (frame + 1 - shown) / WAVE, v1 = (frame + 1F) / WAVE;
         float d = half * Mth.SQRT_OF_TWO / 2;
         quad(out, pose, m, -d, -d, d, d, y0, y1, v0, v1);
         quad(out, pose, m, -d, d, d, -d, y0, y1, v0, v1);
