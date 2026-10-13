@@ -6896,6 +6896,11 @@ public final class OmoriTestMod {
             step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_fight.png"));
             step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            if (drowning) {
+                commands(1, "gamemode survival");
+                breathGoing(1, 4);
+                commands(1, "gamemode creative");
+            }
             int[] arenaBefore = {0};
             // (The fear of drowning's floors give way once the screen is all black.)
             int settle = drowning ? com.omori.omorimod.fear.FearArena.BLACK_IN + 8 : 5;
@@ -6913,6 +6918,9 @@ public final class OmoriTestMod {
             });
             if (drowning) {
                 drowningStageOn(arena, 2);
+                commands(1, "gamemode survival");
+                breathGoing(2, 8);
+                commands(1, "gamemode creative");
             }
             step(drowning ? 5 : 40, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
             step(3, () -> screenshot("omoritest_arena_" + id + "_phase2.png"));
@@ -6988,29 +6996,29 @@ public final class OmoriTestMod {
                     step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 2.5, 56, 2.5), new Vec3(arena.x + 0.5, 56.5, 11))));
                     step(3, () -> screenshot("omoritest_arena_drowning_stacked.png"));
                     step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
-                    // Breath, the fight's: none comes back and none goes by itself; its turns take it; out of it, OMORI
-                    // drowns (no DROWNING, no bubbles at the bottom any more).
-                    int[] breathHad = {0};
+                    // Breath, the fight's: under its water it goes by itself, 16 a second at the last stage, none comes
+                    // back; its turns take none of it; out of it, OMORI drowns (no DROWNING, no bubbles any more).
                     commands(1, "gamemode survival", "effect clear @s");
-                    serverCheck(1, "(at the bottom of the well, breath 200 of 300)", player -> {
+                    serverCheck(1, "(at the bottom of the well)", player -> {
                         player.teleportTo(arena.x + 0.5, 51, 0.5);
-                        player.setAirSupply(200);
                         return !player.level().getBlockState(net.minecraft.core.BlockPos.containing(arena.x - 7 + 0.5, com.omori.omorimod.fear.FearArena.WELL_BOTTOM, -7 + 0.5))
                                 .is(net.minecraft.world.level.block.Blocks.SOUL_SAND);
                     });
-                    serverCheck(40, "drowning: in the fight breath neither comes back nor goes by itself", player -> {
-                        LOGGER.info("[OMORITEST] breath after 2 s: {}, drowning {}", player.getAirSupply(), player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING));
-                        breathHad[0] = player.getAirSupply();
-                        return player.getAirSupply() == 200 && !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
-                    });
+                    breathGoing(3, 16);
+                    int[] breathHad = {0};
+                    long[] breathAt = {0};
                     serverCheck(1, "(its WATER ATTACK on OMORI)", player -> {
+                        breathHad[0] = player.getAirSupply();
+                        breathAt[0] = player.level().getGameTime();
                         var fear = fearOf(player, arena);
                         fear.act(com.omori.omorimod.something.SomethingSkill.WATER_ATTACK, player);
                         return true;
                     });
-                    serverCheck(60, "drowning: its turns take OMORI's breath", player -> {
-                        LOGGER.info("[OMORITEST] breath after its WATER ATTACK: {} (was {})", player.getAirSupply(), breathHad[0]);
-                        return player.getAirSupply() < breathHad[0] && !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
+                    serverCheck(60, "drowning: its turns take none of OMORI's breath (only the fight's 16 a second goes)", player -> {
+                        long breathTicks = player.level().getGameTime() - breathAt[0];
+                        int lost = breathHad[0] - player.getAirSupply(), fight = (int) (breathTicks / com.omori.omorimod.fear.FearArena.BREATH_EVERY) * 4;
+                        LOGGER.info("[OMORITEST] breath after its WATER ATTACK: {} (was {}, {} ticks: the fight's {})", player.getAirSupply(), breathHad[0], breathTicks, fight);
+                        return Math.abs(lost - fight) <= 4 && !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
                     });
                     float[] heartHad = {0};
                     serverCheck(1, "(out of breath)", player -> {
@@ -7064,10 +7072,21 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] OMORI's breath drowning: {}", player.getAirSupply());
             return player.getAirSupply() < player.getMaxAirSupply() - 60;
         });
-        serverCheck(130, "DROWNING over: its breath back, under water", player -> {
-            LOGGER.info("[OMORITEST] OMORI's breath after drowning: {}", player.getAirSupply());
-            return player.getAirSupply() == player.getMaxAirSupply();
+        int[] airAfter = {0};
+        serverCheck(30, "(DROWNING over)", player -> {
+            airAfter[0] = player.getAirSupply();
+            return !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
         });
+        serverCheck(40, "DROWNING over, still under water: no more breath lost, but none back there either", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath after drowning, 2 s on under water: {} (was {})", player.getAirSupply(), airAfter[0]);
+            return player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && player.getAirSupply() == airAfter[0] && airAfter[0] < player.getMaxAirSupply();
+        });
+        commands(1, "tp @s 1012.5 -54 1012.5");
+        serverCheck(80, "out of the water: its breath back", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath out of the water: {}", player.getAirSupply());
+            return !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && player.getAirSupply() == player.getMaxAirSupply();
+        });
+        commands(5, "tp @s 1012.5 -60 1012.5 0 0");
         float[] breathHad = {0};
         serverCheck(1, "(drowning, out of breath)", player -> {
             player.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.omori.omorimod.effect.ModEffects.DROWNING, 60));
@@ -7475,6 +7494,22 @@ public final class OmoriTestMod {
      * The fear of drowning's fight gone on to {@code phase}: the screen all black meanwhile; then the hands at the bottom
      * hold OMORI and take it down as deep as the fear, and let go there; the fear at the new bottom (teleported there).
      */
+    /** The fear of drowning's fight at {@code stage}: under its water, {@code perSecond} breath goes a second, none comes back. */
+    private void breathGoing(int stage, int perSecond) {
+        long[] from = {0};
+        serverCheck(1, "(drowning, stage " + stage + ": full breath under its water)", player -> {
+            player.setAirSupply(player.getMaxAirSupply());
+            from[0] = player.level().getGameTime();
+            return player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
+        });
+        serverCheck(40, "drowning, stage " + stage + ": under its water " + perSecond + " breath a second goes, none comes back", player -> {
+            long ticks = player.level().getGameTime() - from[0];
+            int lost = player.getMaxAirSupply() - player.getAirSupply(), expected = (int) (ticks * perSecond / 20);
+            LOGGER.info("[OMORITEST] drowning, stage {}: breath {} after {} ticks (lost {}, about {})", stage, player.getAirSupply(), ticks, lost, expected);
+            return Math.abs(lost - expected) <= perSecond / 4 && com.omori.omorimod.fear.FearArena.phase(com.omori.omorimod.fear.FearArena.Arena.DROWNING) == stage;
+        });
+    }
+
     private void drowningStageOn(com.omori.omorimod.fear.FearArena.Arena arena, int phase) {
         Minecraft mc = Minecraft.getInstance();
         int bottom = com.omori.omorimod.fear.FearArena.wellBottom(phase);

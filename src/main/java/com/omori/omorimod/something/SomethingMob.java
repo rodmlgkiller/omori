@@ -117,19 +117,6 @@ public class SomethingMob extends OmoriFoe {
     }
 
     /**
-     * Breath its turns take in its well (of a player's 300; none comes back there, FearArena.holdsBreath): its hits, its
-     * DRAG DOWN, its WHIRLPOOL. About 25 a turn: some 35 seconds of breath, then drowning.
-     */
-    static final int BREATH_HIT = 24, BREATH_DRAGGED = 45, BREATH_WHIRLED = 30;
-
-    /** {@code amount} of {@code target}'s breath gone (in its well only). */
-    private void breathTaken(LivingEntity target, int amount) {
-        if (inItsWell() && inWellWithIt(target)) {
-            target.setAirSupply(Math.max(0, target.getAirSupply() - amount));
-        }
-    }
-
-    /**
      * A fear's boss bar: drawn as OMORI's red HP bar under its name (client FearBossBars), known by this colour and these
      * notches.
      */
@@ -289,8 +276,8 @@ public class SomethingMob extends OmoriFoe {
         boolean there = target.isAlive() && near(target, 2);
         switch (skill) {
             case ATTACK, SLAM -> {
-                if (there && hit(target, kind.shareOf(skill))) {
-                    breathTaken(target, BREATH_HIT);
+                if (there) {
+                    hit(target, kind.shareOf(skill));
                 }
             }
             case ATTACK_TWICE -> {
@@ -328,18 +315,16 @@ public class SomethingMob extends OmoriFoe {
                 }
             }
             case WATER_ATTACK -> {
-                if (there && trueHit(target, target.getMaxHealth() * 0.15F)) {
-                    breathTaken(target, BREATH_HIT);
+                if (there) {
+                    trueHit(target, target.getMaxHealth() * 0.15F);
                 }
             }
             case DRAG_DOWN -> {
                 if (there && trueHit(target, target.getHealth() * 0.5F)) {
                     pull(target, 0.8);
-                    if (inItsWell()) {
-                        // In its well: more of the breath that will not come back (FearArena.holdsBreath).
-                        breathTaken(target, BREATH_DRAGGED);
-                    } else {
+                    if (!inItsWell()) {
                         // Dragged under: half its breath gone, and drowning for real for a while (OMORI too, see Breath).
+                        // (In its well the fight takes the breath itself, FearArena.)
                         target.setAirSupply(Math.max(0, target.getAirSupply() - 150));
                         target.addEffect(new MobEffectInstance(ModEffects.DROWNING, DRAGGED_TICKS), this);
                     }
@@ -351,9 +336,7 @@ public class SomethingMob extends OmoriFoe {
                 for (LivingEntity each : around(8)) {
                     if (trueHit(each, each.getMaxHealth() * 0.1F)) {
                         pull(each, 0.6);
-                        if (inItsWell()) {
-                            breathTaken(each, BREATH_WHIRLED);
-                        } else {
+                        if (!inItsWell()) {
                             each.addEffect(new MobEffectInstance(ModEffects.DROWNING, WHIRLED_TICKS), this);
                         }
                         StatDowns.lower(each, ModEffects.SPEED_DOWN, 1, this, first);

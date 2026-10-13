@@ -565,14 +565,27 @@ public final class FearArena {
                 fear.setYBodyRot(180);
                 fear.setDeltaMovement(Vec3.ZERO);
                 holding(level, fight, players);
+                if (now % BREATH_EVERY == 0) {
+                    // Under the water, breath goes, the more each stage (how long there is to beat it).
+                    int taken = BREATH_TAKEN[Math.min(fight.phase, 3) - 1];
+                    for (ServerPlayer player : players) {
+                        if (inWell(player) && player.isEyeInFluid(FluidTags.WATER) && player.getAirSupply() > 0) {
+                            player.setAirSupply(Math.max(0, player.getAirSupply() - taken));
+                        }
+                    }
+                }
             }
         }
     }
 
+    /** DROWNING: the breath (of a player's 300) the fight takes under its water every BREATH_EVERY ticks, by stage: 4, 8, 16 a second. */
+    public static final int BREATH_EVERY = 5;
+    public static final int[] BREATH_TAKEN = {1, 2, 4};
+
     /**
      * Whether {@code entity}'s breath is the fear of drowning's fight's (effect/Breath): down in its well while it goes on,
-     * none comes back and none goes by itself, only as SOMETHING IN THE WATER's turns take it (SomethingMob) — how long
-     * there is to beat it; out of it, drowning.
+     * under its water none comes back and none goes by itself, only as the fight takes it (BREATH_TAKEN) — how long there
+     * is to beat it; out of it, drowning.
      */
     public static boolean holdsBreath(Entity entity) {
         Fight fight = FIGHTS.get(Arena.DROWNING);
