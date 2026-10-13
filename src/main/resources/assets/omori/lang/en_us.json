@@ -517,6 +517,8 @@
   "fear.omori.phase.drowning.3": "You can't breathe.",
   "fear.omori.fell": "You hit the ground.",
   "fear.omori.held": "SOMETHING drags you down",
+  "fear.omori.grabbed": "SOMETHING grabs you",
+  "fear.omori.struggle": "Struggle free!",
   "fear.omori.overcome.heights": "OMORI overcame the fear of heights.",
   "fear.omori.overcome.spiders": "OMORI overcame the fear of spiders.",
   "fear.omori.overcome.drowning": "OMORI overcame the fear of drowning.",

@@ -15,6 +15,7 @@ import com.omori.omorimod.something.SomethingKind;
 import com.omori.omorimod.something.SomethingMob;
 import com.omori.omorimod.whitespace.ReturnPoint;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -197,6 +198,9 @@ public final class FearArena {
         long blackAt = -1;
         int wellPhase = 1;
         final Map<UUID, Held> held = new java.util.HashMap<>();
+        /** DROWNING: when a black hand next comes for someone (-1: not yet set); whom one holds now. */
+        long nextGrab = -1;
+        final Map<UUID, Grab> grabbed = new java.util.HashMap<>();
         int phase = 1;
         boolean won;
 
@@ -466,6 +470,7 @@ public final class FearArena {
 
     private static void win(ServerLevel level, Fight fight, List<ServerPlayer> players) {
         fight.won = true;
+        letAllGo(fight, players);
         fight.endAt = level.getGameTime() + RETURN_DELAY;
         for (ServerPlayer player : players) {
             Headspace.setOvercome(player, fight.arena.fear, true);
@@ -548,16 +553,19 @@ public final class FearArena {
             case DROWNING -> {
                 long black = fight.blackAt < 0 ? -1 : now - fight.blackAt;
                 if (black == BLACK_IN) {
-                    // All black: the floors over its stage give way (and their hands), it is at the bottom now.
+                    // All black: the floors over its stage give way (and their hands), it is at the bottom now. (A black
+                    // hand holding anyone lets go: the hands at the bottom take everyone down next.)
                     while (fight.wellPhase < fight.phase) {
                         floorGives(level, arena, WELL_FLOORS[fight.wellPhase - 1]);
                         fight.wellPhase++;
                     }
                     sound(level, arena, se("se_bs_drowning"), 1);
+                    letAllGo(fight, players);
                 } else if (black == BLACK_IN + BLACK_HOLD) {
                     // The hands at the bottom take everyone down to it.
                     players.stream().filter(FearArena::inWell).forEach(player -> grab(level, fight, player));
                 }
+                handsAtTimes(level, fight, players, now, black);
                 // It stays at the bottom of the water against the far wall (SomethingMob.inItsWell).
                 Vec3 at = inTheWaterAt(fight.wellPhase, fear.getBbWidth());
                 fear.moveTo(at.x, at.y, at.z, 180, 0);
@@ -576,6 +584,161 @@ public final class FearArena {
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- DROWNING: a black hand now and then
+
+    /**
+     * DROWNING: a black hand comes for someone every so long (by stage: 13, 10, 7 seconds; from when the last let go),
+     * holds it and pulls it (1.5 blocks a second) to somewhere in the stage's water (its floor, or a black rock in the
+     * wall), and holds it there until it struggles free: keys pressed in turn, a letter then SPACE, so many times by stage
+     * (client/FearStruggleScreen).
+     */
+    public static final int[] GRAB_EVERY = {13 * 20, 10 * 20, 7 * 20};
+    public static final int[] GRAB_KEYS = {3, 4, 5};
+    private static final double GRAB_PULL = 1.5 / 20;
+    /** The letters asked for (none of them confusable with another). */
+    private static final String GRAB_LETTERS = "BCFGHJKLMNPRTVXYZ";
+    /** For tests: no hands at their times (only when {@link #grabSoon} says). */
+    private static boolean grabsOff;
+
+    /** Someone a black hand holds: where it pulls it to, where the hand comes out of, the keys it must press to get free. */
+    private record Grab(Vec3 to, Vec3 hand, String keys) {
+    }
+
+    /** For tests: the black hands at their times on or off. */
+    public static void grabsForTests(boolean on) {
+        grabsOff = !on;
+    }
+
+    /** For tests: a black hand for someone in the fear of drowning's well now. */
+    public static void grabSoon() {
+        Fight fight = FIGHTS.get(Arena.DROWNING);
+        if (fight != null) {
+            fight.nextGrab = 0;
+        }
+    }
+
+    /** For tests: where the black hand holding {@code player} pulls it to (null: none holds it). */
+    @Nullable
+    public static Vec3 grabbedTo(ServerPlayer player) {
+        Fight fight = FIGHTS.get(Arena.DROWNING);
+        Grab grab = fight == null ? null : fight.grabbed.get(player.getUUID());
+        return grab == null ? null : grab.to;
+    }
+
+    private static void handsAtTimes(ServerLevel level, Fight fight, List<ServerPlayer> players, long now, long black) {
+        int stage = Math.min(fight.wellPhase, 3) - 1;
+        if (fight.nextGrab < 0) {
+            fight.nextGrab = now + GRAB_EVERY[stage];
+        }
+        boolean blackout = black >= 0 && black <= BLACK_IN + BLACK_HOLD;
+        if (now >= fight.nextGrab && !blackout && (!grabsOff || fight.nextGrab == 0)) {
+            List<ServerPlayer> free = players.stream().filter(p -> inWell(p) && !fight.held.containsKey(p.getUUID())
+                    && !fight.grabbed.containsKey(p.getUUID())).toList();
+            if (!free.isEmpty()) {
+                ServerPlayer player = free.get(level.getRandom().nextInt(free.size()));
+                Grab spot = grabTo(level, fight, player);
+                StringBuilder keys = new StringBuilder();
+                for (int i = 0; i < GRAB_KEYS[stage]; i++) {
+                    keys.append(GRAB_LETTERS.charAt(level.getRandom().nextInt(GRAB_LETTERS.length()))).append(' ');
+                }
+                Vec3 hand = spot.hand;
+                fight.grabbed.put(player.getUUID(), new Grab(spot.to, hand, keys.toString()));
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                        new com.omori.omorimod.network.FearGrabPayload(player.getId(), true, hand.x, hand.y, hand.z, keys.toString()));
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), se("se_bs_creature"), SoundSource.HOSTILE, 1, 0.7F);
+                OmoriMessages.show(player, Component.translatable(KEY + "grabbed"));
+            }
+            fight.nextGrab = now + GRAB_EVERY[stage];
+        }
+        // Held: pulled to where the hand pulls it, and kept there.
+        for (ServerPlayer player : players) {
+            Grab grab = fight.grabbed.get(player.getUUID());
+            if (grab == null) {
+                continue;
+            }
+            Vec3 way = grab.to.subtract(player.position());
+            double far = way.length();
+            Vec3 pull = far > 0.3 ? way.scale(Math.min(GRAB_PULL, far) / far) : way.scale(0.5);
+            player.setDeltaMovement(pull);
+            player.hurtMarked = true;
+            player.fallDistance = 0;
+        }
+        fight.grabbed.keySet().removeIf(id -> players.stream().noneMatch(p -> p.getUUID().equals(id)));
+    }
+
+    /**
+     * Where the black hand pulls {@code player}: in the stage's water (from its bottom up to the floor that gave way, or
+     * the water's top), on its floor or at a black rock in its walls (half the time each, if there are rocks); and where
+     * the hand comes out of (the floor there, the rock's face). (No keys yet.)
+     */
+    private static Grab grabTo(ServerLevel level, Fight fight, ServerPlayer player) {
+        RandomSource random = level.getRandom();
+        int cx = Arena.DROWNING.x, bottom = wellBottom(fight.wellPhase);
+        int top = fight.wellPhase <= 1 ? WELL_TOP - 1 : WELL_FLOORS[fight.wellPhase - 2] - 1;
+        if (random.nextBoolean()) {
+            // Before a black rock in the wall: the water next to it, on the inside (room there for someone, and on the
+            // way in to it).
+            List<Grab> rocks = new java.util.ArrayList<>();
+            for (int x = -WELL_HALF; x <= WELL_HALF; x++) for (int z = -WELL_HALF; z <= WELL_HALF; z++) for (int y = bottom + 2; y < top - 1; y++) {
+                BlockPos at = new BlockPos(cx + x, y, z);
+                if (!water(level, at)) {
+                    continue;
+                }
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    // (The rock between it and the wall: it looks out of the well's middle.)
+                    boolean out = side.getStepX() * x + side.getStepZ() * z > 0;
+                    if (out && level.getBlockState(at.relative(side)).is(FearArenaBlocks.DARK.get()) && water(level, at.relative(side.getOpposite()))) {
+                        Vec3 to = new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                        rocks.add(new Grab(to, to.add(side.getStepX() * 0.5, 0.3, side.getStepZ() * 0.5), ""));
+                        break;
+                    }
+                }
+            }
+            if (!rocks.isEmpty()) {
+                return rocks.get(random.nextInt(rocks.size()));
+            }
+        }
+        // On its floor somewhere (not where it stands).
+        Vec3 at = new Vec3(cx + 0.5, bottom + 1, 0.5);
+        for (int tries = 0; tries < 20; tries++) {
+            Vec3 there = new Vec3(cx - 8 + random.nextInt(17) + 0.5, bottom + 1, -8 + random.nextInt(17) + 0.5);
+            if (there.distanceTo(player.position()) > 4) {
+                at = there;
+                break;
+            }
+        }
+        return new Grab(at, at, "");
+    }
+
+    /** Water at {@code at} and over it: room for someone. */
+    private static boolean water(ServerLevel level, BlockPos at) {
+        return level.getBlockState(at).is(Blocks.WATER) && level.getBlockState(at.above()).is(Blocks.WATER);
+    }
+
+    /** It pressed the keys in turn (FearStrugglePayload): free of the black hand. */
+    public static void struggledFree(ServerPlayer player) {
+        Fight fight = FIGHTS.get(Arena.DROWNING);
+        if (fight != null && fight.grabbed.remove(player.getUUID()) != null) {
+            letGo(player);
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED,
+                    SoundSource.PLAYERS, 0.8F, 1.2F);
+            fight.nextGrab = Math.max(fight.nextGrab, player.level().getGameTime() + GRAB_EVERY[Math.min(fight.wellPhase, 3) - 1]);
+        }
+    }
+
+    private static void letAllGo(Fight fight, List<ServerPlayer> players) {
+        for (ServerPlayer player : players) {
+            if (fight.grabbed.remove(player.getUUID()) != null) {
+                letGo(player);
+            }
+        }
+    }
+
+    private static void letGo(ServerPlayer player) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                new com.omori.omorimod.network.FearGrabPayload(player.getId(), false, 0, 0, 0, ""));
     }
 
     /** DROWNING: the breath (of a player's 300) the fight takes under its water every BREATH_EVERY ticks, by stage: 4, 8, 16 a second. */

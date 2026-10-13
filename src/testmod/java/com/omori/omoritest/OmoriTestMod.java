@@ -6893,6 +6893,8 @@ public final class OmoriTestMod {
         });
         commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 20, "(out of the arena again)", () -> true);
+        // (The black hands that come at their times, only when the tests say.)
+        step(0, () -> com.omori.omorimod.fear.FearArena.grabsForTests(false));
         for (com.omori.omorimod.fear.FearArena.Arena arena : com.omori.omorimod.fear.FearArena.Arena.values()) {
             String id = arena.id();
             commands(1, "fear @s " + id + " face");
@@ -6957,6 +6959,7 @@ public final class OmoriTestMod {
             if (drowning) {
                 commands(1, "gamemode survival");
                 breathGoing(1, 4);
+                blackHandGrab(arena, 1, true);
                 commands(1, "gamemode creative");
             }
             int[] arenaBefore = {0};
@@ -7063,6 +7066,7 @@ public final class OmoriTestMod {
                                 .is(net.minecraft.world.level.block.Blocks.SOUL_SAND);
                     });
                     breathGoing(3, 16);
+                    blackHandGrab(arena, 3, false);
                     int[] breathHad = {0};
                     long[] breathAt = {0};
                     serverCheck(1, "(its WATER ATTACK on OMORI)", player -> {
@@ -7108,6 +7112,7 @@ public final class OmoriTestMod {
                     () -> !com.omori.omorimod.fear.FearArena.fighting(arena));
             step(1, () -> mc.options.hideGui = false);
         }
+        step(0, () -> com.omori.omorimod.fear.FearArena.grabsForTests(true));
         commands(1, "class @s none", "gamemode creative", "effect clear @s");
 
         section("omori_breath");
@@ -7549,9 +7554,110 @@ public final class OmoriTestMod {
     }
 
     /**
-     * The fear of drowning's fight gone on to {@code phase}: the screen all black meanwhile; then the hands at the bottom
-     * hold OMORI and take it down as deep as the fear, and let go there; the fear at the new bottom (teleported there).
+     * The fear of drowning's fight at {@code stage}: a black hand (now, not at its time) holds OMORI and pulls it, 1.5
+     * blocks a second, to the floor or a black rock of the stage's water, and keeps holding it there; the keys to press in
+     * turn (a letter, SPACE, so many times by stage) in OMORI's windows; a wrong one and they start over; all of them and
+     * it lets go. ({@code all}: the pull and the holding on there too, and how it looks.)
      */
+    private void blackHandGrab(com.omori.omorimod.fear.FearArena.Arena arena, int stage, boolean all) {
+        Minecraft mc = Minecraft.getInstance();
+        Vec3[] to = {null}, from = {null};
+        long[] at = {0};
+        if (stage == 1) {
+            step(0, () -> check("drowning: a black hand every 13, 10, 7 seconds by stage",
+                    java.util.Arrays.equals(com.omori.omorimod.fear.FearArena.GRAB_EVERY, new int[] {260, 200, 140})));
+        }
+        serverCheck(1, "(drowning, stage " + stage + ": a black hand for OMORI now)", player -> {
+            com.omori.omorimod.fear.FearArena.grabSoon();
+            return true;
+        });
+        serverCheck(2, "drowning, stage " + stage + ": a black hand holds OMORI, pulling it to the floor or a black rock of the stage's water", player -> {
+            to[0] = com.omori.omorimod.fear.FearArena.grabbedTo(player);
+            from[0] = player.position();
+            at[0] = player.level().getGameTime();
+            int bottom = com.omori.omorimod.fear.FearArena.wellBottom(stage);
+            int top = stage == 1 ? com.omori.omorimod.fear.FearArena.WELL_TOP : com.omori.omorimod.fear.FearArena.WELL_FLOORS[stage - 2];
+            LOGGER.info("[OMORITEST] drowning, stage {}: held at {}, pulled to {} (next to it: {})", stage, from[0], to[0], to[0] == null ? "-"
+                    : java.util.stream.Stream.of(net.minecraft.core.Direction.values()).map(d -> player.level().getBlockState(
+                    net.minecraft.core.BlockPos.containing(to[0]).relative(d)).getBlock().getName().getString()).distinct().toList());
+            return to[0] != null && to[0].y >= bottom + 1 && to[0].y < top && Math.abs(to[0].x - (arena.x + 0.5)) <= 10 && Math.abs(to[0].z - 0.5) <= 10;
+        });
+        step(1, () -> {
+            var screen = com.omori.omorimod.client.FearStruggleScreen.open();
+            String keys = screen == null ? "" : screen.keys();
+            LOGGER.info("[OMORITEST] drowning, stage {}: keys to press \"{}\"", stage, keys);
+            boolean pattern = keys.length() == 2 * com.omori.omorimod.fear.FearArena.GRAB_KEYS[stage - 1];
+            for (int i = 0; pattern && i < keys.length(); i++) {
+                pattern = i % 2 == 1 ? keys.charAt(i) == ' ' : Character.isLetter(keys.charAt(i));
+            }
+            check("drowning, stage " + stage + ": the keys to press in turn on the screen (a letter, SPACE; "
+                    + com.omori.omorimod.fear.FearArena.GRAB_KEYS[stage - 1] + " times)", screen != null && pattern && com.omori.omorimod.client.FearHands.grabbed(mc.player));
+        });
+        if (all) {
+            serverCheck(20, "drowning: pulled 1.5 blocks a second", player -> {
+                double secs = (player.level().getGameTime() - at[0]) / 20.0;
+                double far = from[0].distanceTo(to[0]), gone = far - player.position().distanceTo(to[0]);
+                LOGGER.info("[OMORITEST] drowning: {} blocks nearer in {} s ({} a second; it was {} away)", gone, secs, gone / secs, far);
+                return far < 2.5 || Math.abs(gone / secs - 1.5) < 0.3;
+            });
+            // The hand's cord on the way, seen from beside it.
+            step(1, () -> {
+                Vec3 p = mc.player.position(), way = to[0].subtract(p).normalize(), side = way.cross(new Vec3(0, 1, 0));
+                side = side.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : side.normalize();
+                com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(p.add(way.scale(1.5)).add(side.scale(4.5)).add(0, 1.5, 0), p.add(way.scale(1.5))));
+            });
+            step(3, () -> screenshot("omoritest_arena_drowning_grab_cord.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            serverCheck(1, "(drowning: almost there)", player -> {
+                Vec3 near = to[0].add(from[0].subtract(to[0]).normalize().scale(1.5));
+                player.teleportTo(near.x, near.y, near.z);
+                return true;
+            });
+            serverCheck(60, "drowning: there, and still held", player -> {
+                LOGGER.info("[OMORITEST] drowning: at {} (pulled to {})", player.position(), to[0]);
+                return player.position().distanceTo(to[0]) < 0.8 && com.omori.omorimod.fear.FearArena.grabbedTo(player) != null;
+            });
+        }
+        // A wrong key (none of them asks for an A): from the start again.
+        step(1, () -> {
+            var screen = com.omori.omorimod.client.FearStruggleScreen.open();
+            if (screen != null) {
+                screen.charTyped(screen.keys().charAt(0), 0);
+                screen.charTyped(screen.keys().charAt(1), 0);
+                screen.charTyped('a', 0);
+            }
+            check("drowning, stage " + stage + ": a wrong key and from the start again", screen != null && screen.done() == 0);
+        });
+        if (all) {
+            step(12, () -> {
+                var screen = com.omori.omorimod.client.FearStruggleScreen.open();
+                if (screen != null) {
+                    screen.charTyped(Character.toLowerCase(screen.keys().charAt(0)), 0);
+                    screen.charTyped(' ', 0);
+                    screen.charTyped(screen.keys().charAt(2), 0);
+                }
+            });
+            step(1, () -> check("drowning: the keys pressed so far (small letters too)", com.omori.omorimod.client.FearStruggleScreen.open() != null
+                    && com.omori.omorimod.client.FearStruggleScreen.open().done() == 3));
+            step(2, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(mc.player.position().add(3, 1.5, -3), mc.player.position().add(0, 0.5, 0))));
+            step(3, () -> screenshot("omoritest_arena_drowning_grab.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        }
+        step(1, () -> {
+            var screen = com.omori.omorimod.client.FearStruggleScreen.open();
+            if (screen != null) {
+                for (int i = screen.done(); i < screen.keys().length(); i++) {
+                    screen.charTyped(screen.keys().charAt(i), 0);
+                }
+            }
+            check("drowning, stage " + stage + ": all the keys in turn and the screen goes", com.omori.omorimod.client.FearStruggleScreen.open() == null);
+        });
+        serverCheck(3, "drowning, stage " + stage + ": struggled free, the hand lets go", player ->
+                com.omori.omorimod.fear.FearArena.grabbedTo(player) == null);
+        step(1, () -> check("drowning, stage " + stage + ": nothing holds OMORI any more", !com.omori.omorimod.client.FearHands.grabbed(mc.player)
+                && com.omori.omorimod.client.FearStruggleScreen.open() == null));
+    }
+
     /** The fear of drowning's fight at {@code stage}: under its water, {@code perSecond} breath goes a second, none comes back. */
     private void breathGoing(int stage, int perSecond) {
         long[] from = {0};
@@ -7568,6 +7674,10 @@ public final class OmoriTestMod {
         });
     }
 
+    /**
+     * The fear of drowning's fight gone on to {@code phase}: the screen all black meanwhile; then the hands at the bottom
+     * hold OMORI and take it down as deep as the fear, and let go there; the fear at the new bottom (teleported there).
+     */
     private void drowningStageOn(com.omori.omorimod.fear.FearArena.Arena arena, int phase) {
         Minecraft mc = Minecraft.getInstance();
         int bottom = com.omori.omorimod.fear.FearArena.wellBottom(phase);

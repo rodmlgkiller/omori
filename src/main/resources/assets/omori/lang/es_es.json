@@ -521,6 +521,8 @@
   "fear.omori.phase.drowning.3": "Tan hondo... No puedes respirar.",
   "fear.omori.fell": "Caíste a la oscuridad.",
   "fear.omori.held": "SOMETHING te arrastra hacia abajo",
+  "fear.omori.grabbed": "SOMETHING te agarra",
+  "fear.omori.struggle": "¡Libérate!",
   "fear.omori.overcome.heights": "OMORI superó el miedo a las alturas.",
   "fear.omori.overcome.spiders": "OMORI superó el miedo a las arañas.",
   "fear.omori.overcome.drowning": "OMORI superó el miedo a ahogarse.",

@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
@@ -44,6 +45,10 @@ public final class FearHands {
     }
 
     private static final Map<Integer, Holding> HELD = new HashMap<>();
+    /** Who a black hand holds now and then (FearGrabPayload): where its cord comes from. */
+    private static final Map<Integer, Vec3> GRABBED = new HashMap<>();
+    /** The keys to get free of the hand holding this player now (for when it comes back to them: the pause menu...). */
+    private static String myKeys = "";
 
     static {
         FearHandsPayload.clientHandler = payload -> {
@@ -53,6 +58,45 @@ public final class FearHands {
                 HELD.remove(payload.entityId());
             }
         };
+        com.omori.omorimod.network.FearGrabPayload.clientHandler = payload -> {
+            Minecraft mc = Minecraft.getInstance();
+            boolean mine = mc.player != null && mc.player.getId() == payload.entityId();
+            if (payload.holding()) {
+                GRABBED.put(payload.entityId(), new Vec3(payload.x(), payload.y(), payload.z()));
+                if (mine) {
+                    myKeys = payload.keys();
+                    mc.setScreen(new FearStruggleScreen(myKeys));
+                }
+            } else {
+                GRABBED.remove(payload.entityId());
+                if (mine) {
+                    myKeys = "";
+                    if (mc.screen instanceof FearStruggleScreen) {
+                        mc.setScreen(null);
+                    }
+                }
+            }
+        };
+    }
+
+
+    /** For tests: whether a black hand holds {@code entity} now (one of those that come now and then). */
+    public static boolean grabbed(Entity entity) {
+        return GRABBED.containsKey(entity.getId());
+    }
+
+    /** Free of it (FearStruggleScreen, before the server says so). */
+    static void letGo(Entity entity) {
+        GRABBED.remove(entity.getId());
+    }
+
+    /** Still held and no screen (back from the pause menu, the chat...): the keys again, from the start. */
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.screen == null && !myKeys.isEmpty() && GRABBED.containsKey(mc.player.getId())) {
+            mc.setScreen(new FearStruggleScreen(myKeys));
+        }
     }
 
     private FearHands() {
@@ -69,14 +113,16 @@ public final class FearHands {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || HELD.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || HELD.isEmpty() && GRABBED.isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        if (mc.level == null || !com.omori.omorimod.fear.FearArena.isIn(mc.level)) {
             HELD.clear();
+            GRABBED.clear();
             return;
         }
+        drawGrabbed(event, mc);
         long now = Util.getMillis();
         HELD.entrySet().removeIf(e -> now - e.getValue().since() > LONGEST_MS || mc.level.getEntity(e.getKey()) == null);
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -107,6 +153,64 @@ public final class FearHands {
         }
         buffers.endBatch(RenderType.entityCutoutNoCull(CORD));
         buffers.endBatch(RenderType.entityCutoutNoCull(HAND));
+    }
+
+    /**
+     * The black hands that hold someone now and then: a cord from where it pulls it to (the floor, a rock in the wall) up
+     * to its ankle, swaying as the weed does, the hand round it.
+     */
+    private static void drawGrabbed(RenderLevelStageEvent event, Minecraft mc) {
+        if (GRABBED.isEmpty()) {
+            return;
+        }
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 cam = event.getCamera().getPosition();
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        int frame = (int) ((mc.level.getGameTime() + partial) / WAVE_TICKS) % WAVE;
+        Matrix4f m = pose.last().pose();
+        for (Map.Entry<Integer, Vec3> each : GRABBED.entrySet()) {
+            Entity held = mc.level.getEntity(each.getKey());
+            if (held == null) {
+                continue;
+            }
+            Vec3 from = each.getValue(), ankle = held.getPosition(partial).add(0, 0.2, 0), way = ankle.subtract(from);
+            double length = way.length();
+            if (length < 0.05) {
+                // (Pulled all the way: the hand holds it where it is.)
+                way = new Vec3(0, 1, 0);
+                length = 1;
+                from = ankle.subtract(way);
+            }
+            Vec3 along = way.scale(1 / length), wrist = ankle.subtract(along.scale(0.85));
+            double cord = Math.max(0, length - 0.85);
+            VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(CORD));
+            for (double d = 0; d < cord; d++) {
+                double end = Math.min(d + 1, cord);
+                ribbon(out, pose, m, from.add(along.scale(d)).subtract(cam), from.add(along.scale(end)).subtract(cam), 0.5F, frame, (float) (end - d));
+            }
+            ribbon(buffers.getBuffer(RenderType.entityCutoutNoCull(HAND)), pose, m, wrist.subtract(cam), ankle.add(along.scale(0.15)).subtract(cam), 0.5F,
+                    frame, 1);
+        }
+        buffers.endBatch(RenderType.entityCutoutNoCull(CORD));
+        buffers.endBatch(RenderType.entityCutoutNoCull(HAND));
+    }
+
+    /**
+     * A strip from {@code a} (its texture's foot) to {@code b} (camera-relative), {@code half} wide each way, turned to the
+     * camera: frame {@code frame} of its texture, the lowest {@code shown} of it.
+     */
+    private static void ribbon(VertexConsumer out, PoseStack pose, Matrix4f m, Vec3 a, Vec3 b, float half, int frame, float shown) {
+        Vec3 side = b.subtract(a).cross(a.add(b).scale(0.5));
+        if (side.lengthSqr() < 1e-8) {
+            side = new Vec3(1, 0, 0);
+        }
+        side = side.normalize().scale(half);
+        float v0 = (frame + 1 - shown) / WAVE, v1 = (frame + 1F) / WAVE;
+        vertex(out, pose, m, (float) (b.x - side.x), (float) (b.y - side.y), (float) (b.z - side.z), 0, v0);
+        vertex(out, pose, m, (float) (a.x - side.x), (float) (a.y - side.y), (float) (a.z - side.z), 0, v1);
+        vertex(out, pose, m, (float) (a.x + side.x), (float) (a.y + side.y), (float) (a.z + side.z), 1, v1);
+        vertex(out, pose, m, (float) (b.x + side.x), (float) (b.y + side.y), (float) (b.z + side.z), 1, v0);
     }
 
     /**
