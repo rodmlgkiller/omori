@@ -3506,6 +3506,15 @@ public final class OmoriTestMod {
         commands(1, "class @s omori", "gamemode creative", "effect clear @s", "emotion @s neutral", "time set noon",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "item replace entity @s weapon.mainhand with omori:shiny_knife");
         step(20, () -> mc.options.hideGui = true);
+        // Its left hand and the red hand get there together, at GRAB: neither waits for the other.
+        step(0, () -> {
+            float grab = com.omori.omorimod.battle.OmoriDefeat.GRAB;
+            boolean together = com.omori.omorimod.client.DefeatClient.reach(grab) >= 1 && com.omori.omorimod.client.DefeatClient.handsOut(grab) >= 1;
+            for (float at = grab - 6; at < grab - 0.01F; at += 0.25F) {
+                together &= com.omori.omorimod.client.DefeatClient.reach(at) < 0.999F && com.omori.omorimod.client.DefeatClient.handsOut(at) < 0.999F;
+            }
+            check("escape: OMORI's hand and the red hand get there together (no waiting)", together);
+        });
         // Kind, with a door, time, name; how much its knees and elbows bend then at least (negative: elbows forward, at most).
         Object[][] escapes = {
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 16F, "ground_fours", 1.5F, 0F},

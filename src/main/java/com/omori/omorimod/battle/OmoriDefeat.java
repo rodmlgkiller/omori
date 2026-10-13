@@ -69,7 +69,7 @@ import java.util.UUID;
 public final class OmoriDefeat {
 
     /** Its timeline, in ticks from the blow. */
-    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 61, END = 69;
+    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 60, END = 68;
     /** No door after all (it could not be made): it just goes dark. */
     public static final int END_WITHOUT_DOOR = 70;
     /**
