@@ -17,6 +17,7 @@
     "client.HumanoidModelMixin",
     "client.LivingEntityRendererMixin",
     "client.ClientPacketListenerAccessor",
+    "client.EntityRenderDispatcherMixin",
     "client.FontMixin",
     "client.ItemInHandLayerMixin",
     "client.ItemInHandRendererMixin",

@@ -104,9 +104,9 @@ public final class DefeatClient {
             return new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
         }
 
-        /** Where OMORI ends up being dragged: just in front of the doorway. */
+        /** Where OMORI ends up being dragged: off its feet before the doorway, its hands (ahead of it) in it. */
         Vec3 dragEnd() {
-            return door.add(doorFacing().scale(0.3));
+            return door.add(doorFacing().scale(FLIGHT_REACH * Mth.sin(FLIGHT_TILT * Mth.DEG_TO_RAD)));
         }
 
         float time(float partialTick) {
@@ -220,6 +220,20 @@ public final class DefeatClient {
     /** Holding on to the red hand, pulled: 0 to 1 (a yank as it takes hold). */
     static float pulled(float t) {
         return OmoriDefeat.ease((t - OmoriDefeat.GRAB) / 3);
+    }
+
+    /**
+     * Dragged in so fast it is yanked off the floor (from FLIGHT_FROM ticks after it takes hold, over FLIGHT_TICKS):
+     * tipped forward round its feet FLIGHT_TILT degrees and FLIGHT_LIFT blocks up, straight, its legs trailing, its
+     * arms up over its head (ahead of it), its hands FLIGHT_REACH blocks from its feet, in the red hand.
+     */
+    static final float FLIGHT_FROM = 1, FLIGHT_TICKS = 3, FLIGHT_TILT = 75, FLIGHT_LIFT = 0.5F, FLIGHT_REACH = 1.95F;
+    /** The red hand's fingers this far out from OMORI's feet, on the floor still: round its hands (they reach to 0.9). */
+    private static final float GRIP_AHEAD = 0.62F;
+
+    /** Off the floor, flying in: 0 to 1. */
+    static float flight(float t) {
+        return OmoriDefeat.ease((t - OmoriDefeat.GRAB - FLIGHT_FROM) / FLIGHT_TICKS);
     }
 
     /** How far along the drag: fast, from the yank to its door. */
@@ -350,8 +364,10 @@ public final class DefeatClient {
             return new float[]{fold * Mth.lerp(one, KNEES_THIGH, KNEEL_BACK_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_BACK_KNEE),
                     fold * Mth.lerp(one, KNEES_THIGH, KNEEL_FRONT_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_FRONT_KNEE)};
         }
-        float k = kneel(t), lean = s.hasDoor ? PULLED_LEAN * pulled(t) : 0;
-        return new float[]{(KNEES_THIGH - lean) * k, (KNEES_KNEE + lean) * k, (KNEES_THIGH - lean) * k, (KNEES_KNEE + lean) * k};
+        float k = kneel(t), lean = s.hasDoor ? PULLED_LEAN * pulled(t) : 0, f = s.hasDoor ? flight(t) : 0;
+        // (Off the floor: its legs trailing, a little bent, its feet up behind it.)
+        return new float[]{Mth.lerp(f, (KNEES_THIGH - lean) * k, 0.1F), Mth.lerp(f, (KNEES_KNEE + lean) * k, 0.5F),
+                Mth.lerp(f, (KNEES_THIGH - lean) * k, 0.04F), Mth.lerp(f, (KNEES_KNEE + lean) * k, 0.25F)};
     }
 
     /** How far under where it stands its hips are (blocks), its legs so bent ({@link #legs}): as low as the leg reaching lowest lets them. */
@@ -373,31 +389,36 @@ public final class DefeatClient {
      */
     private static void groundPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows) {
         float k = kneel(t), r = s.hasDoor ? reach(t) : 0, up = s.hasDoor ? lookUp(t) : 0, held = s.hasDoor ? pulled(t) : 0;
-        float fear = (0.012F + 0.03F * Mth.clamp((t - OmoriDefeat.DOOR_APPEARS) / 20, 0, 1) * (1 - r * 0.5F)) * (1 - held);
-        float shake = Mth.sin(ageInTicks * 2.7F) * fear, shake2 = Mth.cos(ageInTicks * 3.3F) * fear;
+        float f = s.hasDoor ? flight(t) : 0;
+        // Trembling a little, a little more as its door comes (not shaken about); still once it holds on to the red hand.
+        float fear = (0.004F + 0.01F * Mth.clamp((t - OmoriDefeat.DOOR_APPEARS) / 20, 0, 1) * (1 - r * 0.5F)) * (1 - held);
+        float shake = Mth.sin(ageInTicks * 1.3F) * fear, shake2 = Mth.cos(ageInTicks * 1.6F) * fear;
         float breath = Mth.sin(ageInTicks * 0.35F) * 0.04F;
 
-        // Legs: on its knees (legs), a little apart.
+        // Legs: on its knees (legs), a little apart; trailing, off the floor.
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
         model.rightLeg.zRot = 0.08F * k;
         model.leftLeg.zRot = -0.08F * k;
-        // Body: bent far over its hands on the floor (a little less, its head up); up some, reaching out to the red hand.
-        bend(model, (Mth.lerp(r, FOURS_HUNCH - 0.12F * up, GRAB_HUNCH) + breath * (1 - held)) * k + shake);
-        // Head: hanging, looking at the floor; up at its door, kept on it.
-        model.head.xRot = Mth.lerp(up, 1.0F, -0.25F) * k + shake2;
+        // Body: bent far over its hands on the floor (a little less, its head up); up some, reaching out to the red hand;
+        // straight, yanked off the floor (onRenderLivingPre tips it all forward).
+        bend(model, Mth.lerp(f, (Mth.lerp(r, FOURS_HUNCH - 0.12F * up, GRAB_HUNCH) + breath * (1 - held)) * k + shake, 0));
+        // Head: hanging, looking at the floor; up at its door, kept on it (flying in: up at it, over its arms).
+        model.head.xRot = Mth.lerp(f, Mth.lerp(up, 1.0F, -0.25F) * k + shake2, -0.75F);
         model.head.yRot = shake * 0.5F;
         model.head.zRot = 0;
-        // Arms: straight down, its hands on the floor; then out to the red hand, in together, holding it.
+        // Arms: straight down, its hands on the floor; then out to the red hand, in together, holding it; up over its
+        // head, ahead of it, flying in.
         float floor = -0.1F * k, out = -Mth.HALF_PI + 0.05F;
-        model.rightArm.xRot = Mth.lerp(r, floor + shake2 * 0.3F, out);
-        model.leftArm.xRot = Mth.lerp(r, floor - shake2 * 0.3F, out);
-        model.rightArm.yRot = Mth.lerp(r, 0, -HOLD_IN);
-        model.leftArm.yRot = Mth.lerp(r, 0, HOLD_IN);
-        model.rightArm.zRot = Mth.lerp(r, 0.06F * k, 0) + shake * 0.4F;
-        model.leftArm.zRot = Mth.lerp(r, -0.06F * k, 0) - shake * 0.4F;
+        model.rightArm.xRot = Mth.lerp(f, Mth.lerp(r, floor + shake2 * 0.3F, out), -Mth.PI + 0.1F);
+        model.leftArm.xRot = Mth.lerp(f, Mth.lerp(r, floor - shake2 * 0.3F, out), -Mth.PI + 0.1F);
+        model.rightArm.yRot = Mth.lerp(f, Mth.lerp(r, 0, -HOLD_IN), 0);
+        model.leftArm.yRot = Mth.lerp(f, Mth.lerp(r, 0, HOLD_IN), 0);
+        // (Raised, its hands come together turning round z the other way than hanging.)
+        model.rightArm.zRot = Mth.lerp(f, Mth.lerp(r, 0.06F * k, 0) + shake * 0.4F, 0.22F);
+        model.leftArm.zRot = Mth.lerp(f, Mth.lerp(r, -0.06F * k, 0) - shake * 0.4F, -0.22F);
         // (Its elbows bending as its hands come up off the floor; straight again, holding on.)
-        elbows[0] = elbows[1] = -0.6F * Mth.sin(r * Mth.PI);
+        elbows[0] = elbows[1] = -0.6F * Mth.sin(r * Mth.PI) * (1 - f);
         model.hat.copyFrom(model.head);
     }
 
@@ -659,6 +680,16 @@ public final class DefeatClient {
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
             pose.translate(0, -drop(legs(s, t)), 0);
         } else {
+            // Yanked off the floor, dragged in: tipped forward round its feet, up off the floor.
+            float f = s.hasDoor ? flight(t) : 0;
+            if (f > 0) {
+                float yaw = Mth.rotLerp(event.getPartialTick(), event.getEntity().yBodyRotO, event.getEntity().yBodyRot);
+                PoseStack pose = event.getPoseStack();
+                pose.translate(0, FLIGHT_LIFT * f, 0);
+                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
+                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(FLIGHT_TILT * f));
+                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+            }
             event.getPoseStack().translate(0, -drop(legs(s, t)), 0);
         }
         LOWERED.add(event.getEntity().getId());
@@ -807,8 +838,12 @@ public final class DefeatClient {
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(ARM));
         // One arm, low out of the doorway, to OMORI's wrists held out together.
         Vec3 from = s.door.add(facing.scale(0.04)).add(0, 1.0, 0);
-        // (Where its hands are, out to it together, reaching up off the floor: GRAB_HUNCH, HOLD_IN.)
-        Vec3 wrist = body.add(0, 1.0, 0).add(towardDoor.scale(0.85));
+        // (Where its hands are: out to it together, reaching up off the floor (GRAB_HUNCH, HOLD_IN), the red fingers round
+        // them; flying in, up over its head ahead of it.)
+        float f = flight(t), tilt = FLIGHT_TILT * Mth.DEG_TO_RAD;
+        Vec3 held = body.add(0, 1.0, 0).add(towardDoor.scale(GRIP_AHEAD));
+        Vec3 flying = body.add(0, FLIGHT_LIFT + FLIGHT_REACH * Mth.cos(tilt), 0).add(towardDoor.scale(FLIGHT_REACH * Mth.sin(tilt) - 0.25));
+        Vec3 wrist = held.lerp(flying, f);
         Vec3 to = from.add(wrist.subtract(from).scale(Math.min(1, e + overshoot)));
         drawArm(consumer, pose, camera, from, to, t, alpha, true);
     }
