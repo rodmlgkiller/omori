@@ -55,8 +55,8 @@ import java.util.UUID;
  * An OMORI defeated without its PLOT ARMOR doesn't die: it drops to its knees, its hands on the ground, its head
  * hanging (off its feet, once it has come down to the ground under it; dropping some of what it carries and of its EXP,
  * DefeatConfig); its WHITE DOOR comes out of nothing before it at least 5 blocks away (wherever it is, room for it or
- * not); OMORI lifts its head to it and it opens, a red hand reaches out of it, OMORI holds on to it with both hands and
- * it drags OMORI in, fast; and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
+ * not); OMORI lifts its head to it and it opens, a red hand reaches out of it, takes OMORI by its left hand and yanks
+ * it off its feet and in; and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
  * NEUTRAL. Meanwhile nothing hurts it. The door stays open a while (DefeatConfig) for anyone to follow; once OMORI's
  * arrival is over, WHITE SPACE gets a way back to where it fell, open as long, somewhere within 10 blocks of the
  * room's middle, for whoever followed it (never OMORI itself: it leaves WHITE SPACE its own way).
@@ -69,7 +69,7 @@ import java.util.UUID;
 public final class OmoriDefeat {
 
     /** Its timeline, in ticks from the blow. */
-    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 64, END = 72;
+    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 61, END = 69;
     /** No door after all (it could not be made): it just goes dark. */
     public static final int END_WITHOUT_DOOR = 70;
     /**
