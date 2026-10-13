@@ -3108,8 +3108,14 @@ public final class OmoriTestMod {
             return player.getHealth() == 1 && !com.omori.omorimod.battle.PlotArmor.ready(player);
         });
         int[] expBefore = {0};
+        // (Looking 40 degrees off the way its body faces: its door comes the way its body faces, as its client shows it, not
+        // where it looks.)
+        float[] facing = {0, 0};
+        step(1, () -> mc.player.setYRot(mc.player.getYRot() + 40));
         serverCheck(100, "no PLOT ARMOR: no death, taken", player -> {
             expBefore[0] = com.omori.omorimod.exp.OmoriExp.getTotal(player);
+            facing[0] = Minecraft.getInstance().player.yBodyRot;
+            facing[1] = player.getYRot();
             player.invulnerableTime = 0;
             player.hurt(player.damageSources().generic(), 200);
             return player.isAlive() && player.getHealth() == 1 && com.omori.omorimod.battle.OmoriDefeat.active(player);
@@ -3126,10 +3132,15 @@ public final class OmoriTestMod {
                             expBefore[0], exp, orbs);
                     return dropped == 40 && tofu == 5 && knifeOk(player) && exp == expBefore[0] - 40 && orbs > 0;
                 });
-        serverCheck(1, "...the WHITE DOOR coming, at least 5 blocks away", player -> {
+        serverCheck(1, "...the WHITE DOOR coming, at least 5 blocks away, before it the way its body faces (not where it looks)", player -> {
             var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(12));
             LOGGER.info("[OMORITEST] doors {}", doors.stream().map(d -> d.position() + " " + d.distanceTo(player)).toList());
-            return doors.size() == 1 && doors.get(0).distanceTo(player) >= 4.99;
+            if (doors.size() != 1) return false;
+            Vec3 to = doors.get(0).position().subtract(player.position());
+            float doorYaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+            LOGGER.info("[OMORITEST] door at {} degrees; body {}, looking {}", doorYaw, facing[0], facing[1]);
+            return doors.get(0).distanceTo(player) >= 4.99 && Math.abs(net.minecraft.util.Mth.wrapDegrees(doorYaw - facing[0])) < 15
+                    && Math.abs(net.minecraft.util.Mth.wrapDegrees(facing[1] - facing[0])) > 30;
         });
         step(6, () -> check("its own view: the defeat's screen", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
         step(1, () -> screenshot("omoritest_defeat_0_knees.png"));
@@ -3521,8 +3532,9 @@ public final class OmoriTestMod {
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 30F, "ground_head_up", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 51F, "ground_reaching", 1.5F, -0.3F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 54F, "ground_holding", 1.5F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 55F, "ground_yanked", 0.5F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 57F, "ground_dragged", 0.2F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 55.5F, "ground_yanked", 0.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 56.75F, "ground_tipping", 0.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 59F, "ground_dragged", 0.2F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.15F},
                 {com.omori.omorimod.battle.DefeatKind.STAB, false, 120F, "stab_knees", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 16, "rise_fours", 1.5F, 0F},

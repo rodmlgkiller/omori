@@ -142,6 +142,18 @@ public final class OmoriDefeat {
     private static final Map<UUID, Ground> LAST_GROUND = new HashMap<>();
     /** Where each player was last tick, and how it moved since the one before (the way it falls into the void). */
     private static final Map<UUID, Vec3> LAST_POSITION = new HashMap<>(), LAST_MOTION = new HashMap<>();
+    /** The way each player's body faces, as its own client shows it (BodyYawPayload): where its door comes, before it. */
+    private static final Map<UUID, Float> BODY_YAW = new HashMap<>();
+
+    /** BodyYawPayload: the way {@code player}'s body faces now, as its client shows it. */
+    public static void bodyYaw(ServerPlayer player, float yaw) {
+        BODY_YAW.put(player.getUUID(), yaw);
+    }
+
+    /** The way {@code player}'s body faces: as its client shows it (or as the server reckons it, not told yet). */
+    private static float bodyYaw(ServerPlayer player) {
+        return BODY_YAW.getOrDefault(player.getUUID(), player.yBodyRot);
+    }
 
     /** Where WHITE SPACE's way back leads, once OMORI's arrival there is over. */
     private record WayBack(ResourceKey<Level> level, Vec3 to, float yaw, long since) {
@@ -389,16 +401,17 @@ public final class OmoriDefeat {
 
     /**
      * Where the door comes, OMORI on the ground at {@code feet}: at least {@link #MIN_DOOR_DISTANCE} blocks away, standing
-     * on something, room for it, in sight (and a clear way there), as much in front of OMORI as can be; then anywhere in
-     * that ring standing on something; then anywhere in it with room for it; and walled in with no room anywhere, just in
-     * front of it all the same (it is OMORI's door: it comes wherever OMORI is).
+     * on something, room for it, in sight (and a clear way there), as much in front of OMORI (the way its body faces, not
+     * where it looks) as can be; then anywhere in that ring standing on something; then anywhere in it with room for it;
+     * and walled in with no room anywhere, just in front of it all the same (it is OMORI's door: it comes wherever OMORI
+     * is).
      */
     private static Vec3 doorSpot(ServerLevel level, ServerPlayer player, Vec3 feet) {
         Vec3 eye = feet.add(0, player.getEyeHeight(), 0);
         for (int pass = 0; pass < 3; pass++) {
             for (double distance : new double[]{6, 5.5, 7, 5, 8, 9}) {
                 for (int a = 0; a < 16; a++) {
-                    double angle = Math.toRadians(player.getYRot() + (a + 1) / 2 * 22.5 * (a % 2 == 0 ? 1 : -1));
+                    double angle = Math.toRadians(bodyYaw(player) + (a + 1) / 2 * 22.5 * (a % 2 == 0 ? 1 : -1));
                     double x = feet.x - Math.sin(angle) * distance, z = feet.z + Math.cos(angle) * distance;
                     for (int dy : new int[]{0, 1, -1, 2, -2, 3, -3}) {
                         BlockPos p = BlockPos.containing(x, feet.y + dy, z);
@@ -414,7 +427,7 @@ public final class OmoriDefeat {
                 }
             }
         }
-        Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot());
+        Vec3 ahead = Vec3.directionFromRotation(0, bodyYaw(player));
         return new Vec3(feet.x + ahead.x * MIN_DOOR_DISTANCE, feet.y, feet.z + ahead.z * MIN_DOOR_DISTANCE);
     }
 
@@ -711,6 +724,7 @@ public final class OmoriDefeat {
         WAYS_BACK.remove(event.getEntity().getUUID());
         LAST_POSITION.remove(event.getEntity().getUUID());
         LAST_MOTION.remove(event.getEntity().getUUID());
+        BODY_YAW.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
