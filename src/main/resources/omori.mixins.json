@@ -13,6 +13,7 @@
   "client": [
     "client.AbstractClientPlayerMixin",
     "client.CameraAccessor",
+    "client.HumanoidArmorLayerMixin",
     "client.HumanoidModelMixin",
     "client.LivingEntityRendererMixin",
     "client.ClientPacketListenerAccessor",

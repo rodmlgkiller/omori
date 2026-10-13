@@ -3548,6 +3548,9 @@ public final class OmoriTestMod {
         });
         step(10, () -> mc.options.hideGui = true);
         step(5, () -> screenshot("omoritest_ws_stand_knee.png"));
+        step(1, () -> check("on one knee, its legs bending at the knee: its right knee down, its left foot ahead",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.BentLegs.lastDrawn < 500
+                        && com.omori.omorimod.client.BentLegs.lastKnees[0] > 1.2F && com.omori.omorimod.client.BentLegs.lastKnees[1] > 1.1F));
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         step(5, () -> screenshot("omoritest_ws_stand_knee_back.png"));
         net.minecraft.world.entity.Marker[] sideCamera = {null};
@@ -3561,6 +3564,18 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.CameraFix.cameraOn(sideCamera[0]);
         });
         step(4, () -> screenshot("omoritest_ws_stand_knee_side.png"));
+        // Its knees close up, from its side and from before it a little to the side (the camera itself: first person).
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(1, () -> {
+            Vec3 hips = mc.player.position().add(0, 0.5, 0);
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(hips.add(Vec3.directionFromRotation(0, mc.player.getYRot() + 90).scale(2.2)), hips));
+        });
+        step(4, () -> screenshot("omoritest_ws_stand_knee_close.png"));
+        step(1, () -> {
+            Vec3 hips = mc.player.position().add(0, 0.5, 0);
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(hips.add(Vec3.directionFromRotation(0, mc.player.getYRot() + 35).scale(2.4)).add(0, 0.6, 0), hips));
+        });
+        step(4, () -> screenshot("omoritest_ws_stand_knee_close2.png"));
         step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
         step(1, () -> mc.options.hideGui = false);
         serverCheck(60, "up again: HEART and JUICE full, not taken", player -> {
