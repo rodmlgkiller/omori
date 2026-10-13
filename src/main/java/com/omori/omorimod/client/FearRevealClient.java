@@ -14,17 +14,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 
 /**
- * The fear of heights showing itself (fear/FearArena.reveal), seen through OMORI's eyes: nothing of the player's to do
- * (CinematicScreen); a noise behind, a moment, then the head turned round and up to it, up the stairs; the scare; kept on
- * it as the stairs give way and it comes down out of the dark, until the fight.
+ * A fear showing itself (fear/FearArena), seen through OMORI's eyes: nothing of the player's to do (CinematicScreen);
+ * the head turned to it (FearRevealPayload: when, how fast), kept on it as it comes; the scare (the screen shaking).
+ * The fear of heights: a noise behind, then round and up the stairs to it. The fear of spiders: up into the dark, it
+ * dropping out of it; or round to it, come down behind.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class FearRevealClient {
 
-    /** Ticks after the noise: when the head turns, how long it takes; the scare (FearArena.REVEAL_SCARE). */
-    private static final float TURN_FROM = 6, TURN_TICKS = 14, SCARE = 25;
-
-    private static int fearId = -1, ticks;
+    private static int fearId = -1, ticks, turnFrom, turnTicks, scareAt;
     private static long startMs;
     private static float fromYaw, fromPitch;
     private static boolean scared;
@@ -52,6 +50,9 @@ public final class FearRevealClient {
         }
         fearId = payload.fearId();
         ticks = payload.ticks();
+        turnFrom = payload.turnFrom();
+        turnTicks = Math.max(1, payload.turnTicks());
+        scareAt = payload.scareAt();
         startMs = Util.getMillis();
         fromYaw = mc.player.getYRot();
         fromPitch = mc.player.getXRot();
@@ -87,7 +88,7 @@ public final class FearRevealClient {
         Vec3 eye = player.getEyePosition(partial), at = fear.getPosition(partial).add(0, fear.getBbHeight() * 0.45, 0);
         double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-        float k = Mth.clamp((t - TURN_FROM) / TURN_TICKS, 0, 1);
+        float k = Mth.clamp((t - turnFrom) / turnTicks, 0, 1);
         k = k * k * (3 - 2 * k);
         float lookYaw = fromYaw + Mth.wrapDegrees(yaw - fromYaw) * k, lookPitch = Mth.lerp(k, fromPitch, pitch);
         player.setYRot(lookYaw);
@@ -96,7 +97,7 @@ public final class FearRevealClient {
         player.xRotO = lookPitch;
         player.setYHeadRot(lookYaw);
         player.yHeadRotO = lookYaw;
-        if (!scared && t >= SCARE) {
+        if (!scared && scareAt >= 0 && t >= scareAt) {
             scared = true;
             CameraShake.shake(600, 45, 1.4F, true);
         }

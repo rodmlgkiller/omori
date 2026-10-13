@@ -38,9 +38,15 @@ public final class SomethingEntities {
     }
 
     private static void register(SomethingKind kind, float width, float height) {
-        TYPES.put(kind, ENTITY_TYPES.register(kind.id, () -> EntityType.Builder.<SomethingMob>of(
-                (type, level) -> new SomethingMob(type, level, kind), MobCategory.MONSTER)
-                .sized(width, height).clientTrackingRange(10).build(kind.id)));
+        TYPES.put(kind, ENTITY_TYPES.register(kind.id, () -> {
+            EntityType.Builder<SomethingMob> builder = EntityType.Builder.<SomethingMob>of(
+                    (type, level) -> new SomethingMob(type, level, kind), MobCategory.MONSTER).sized(width, height).clientTrackingRange(10);
+            if (kind == SomethingKind.SOMETHING_IN_THE_WALLS) {
+                // (Up and down its cord fast in its room, fear/FearArena: where it is sent every tick.)
+                builder.updateInterval(1);
+            }
+            return builder.build(kind.id);
+        }));
     }
 
     public static EntityType<SomethingMob> type(SomethingKind kind) {

@@ -13,15 +13,19 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.function.Consumer;
 
 /**
- * Server -> a player come down to the fear of heights' landing (fear/FearArena): something behind, up the stairs; its
- * camera turned up to the fear {@code fearId} and kept on it for {@code ticks} (client/FearRevealClient).
+ * Server -> a player a fear shows itself to (fear/FearArena: the fear of heights up the stairs behind, the fear of spiders
+ * dropping out of the dark, or coming down behind it): its camera turned to the fear {@code fearId} ({@code turnFrom}
+ * ticks in, over {@code turnTicks}) and kept on it for {@code ticks}; the screen shaking at {@code scareAt} (-1: not;
+ * client/FearRevealClient).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record FearRevealPayload(int fearId, int ticks) implements CustomPacketPayload {
+public record FearRevealPayload(int fearId, int ticks, int turnFrom, int turnTicks, int scareAt) implements CustomPacketPayload {
 
     public static final Type<FearRevealPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "fear_reveal"));
     public static final StreamCodec<FriendlyByteBuf, FearRevealPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, FearRevealPayload::fearId, ByteBufCodecs.VAR_INT, FearRevealPayload::ticks, FearRevealPayload::new);
+            ByteBufCodecs.VAR_INT, FearRevealPayload::fearId, ByteBufCodecs.VAR_INT, FearRevealPayload::ticks,
+            ByteBufCodecs.VAR_INT, FearRevealPayload::turnFrom, ByteBufCodecs.VAR_INT, FearRevealPayload::turnTicks,
+            ByteBufCodecs.INT, FearRevealPayload::scareAt, FearRevealPayload::new);
 
     /** Set by the client code. */
     public static Consumer<FearRevealPayload> clientHandler = payload -> {

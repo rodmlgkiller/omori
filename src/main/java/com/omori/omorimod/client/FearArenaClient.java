@@ -148,6 +148,7 @@ public final class FearArenaClient {
         // (SOMETHING IN THE WATER under its well's dark: its foot gone into the bottom.)
         com.omori.omorimod.client.something.SomethingRenderer.drawThroughTheWater(event.getPoseStack(), buffers, cam, partial);
         wellBottomDark(event, buffers, cam);
+        spidersDark(event, buffers, cam);
         // (Anywhere: SOMETHING IN THE DARK's own dark, then it over it.)
         InTheDarkOverlay.draw(cam, event.getModelViewMatrix(), event.getProjectionMatrix(), partial);
         com.omori.omorimod.client.something.SomethingRenderer.drawOverTheDark(event.getPoseStack(), buffers, cam, partial);
@@ -205,6 +206,43 @@ public final class FearArenaClient {
     private static final int WELL_DARK_LAYERS = 16;
     private static final float[] WELL_DARK_TALL = {4, 5, 6}, WELL_DARK_MOST = {0.72F, 0.85F, 0.95F};
     private static final float[] WELL_DARK_TOP = {0x08 / 255F, 0x12 / 255F, 0x48 / 255F};
+
+    /**
+     * The fear of spiders' room: the dark over it, as the fear of heights' (layers), from SPIDERS_DARK_FROM over the floor
+     * thicker going up, nothing seen from SPIDERS_DARK_FULL: not how high it goes, nor its ceiling, nor the fear up there
+     * (drawn before it), nor where its cord goes.
+     */
+    private static void spidersDark(RenderLevelStageEvent event, MultiBufferSource.BufferSource buffers, Vec3 cam) {
+        if (!spidersRoom()) {
+            return;
+        }
+        int cx = FearArena.Arena.SPIDERS.x, half = FearArena.SPIDERS_HALF, floor = FearArena.SPIDERS_FLOOR;
+        float x0 = (float) (cx - half - cam.x), x1 = (float) (cx + half + 1 - cam.x), z0 = (float) (-half - cam.z), z1 = (float) (half + 1 - cam.z);
+        VertexConsumer out = buffers.getBuffer(FearRenderTypes.DARK);
+        Matrix4f m = event.getPoseStack().last().pose();
+        float from = FearArena.SPIDERS_DARK_FROM, full = FearArena.SPIDERS_DARK_FULL;
+        for (int k = 1; k <= SPIDERS_DARK_LAYERS; k++) {
+            // (From the bottom up: after k layers, 1 - k / n of what is over them seen.)
+            float alpha = 1F / (SPIDERS_DARK_LAYERS + 1 - k), y = from + (full - from) * (k - 1) / (SPIDERS_DARK_LAYERS - 1);
+            layer(out, m, x0, x1, z0, z1, (float) (floor + y - cam.y), alpha);
+        }
+        buffers.endBatch(FearRenderTypes.DARK);
+    }
+
+    private static final int SPIDERS_DARK_LAYERS = 20;
+
+    /** Whether the player is in the fear of spiders' arena, where its room's dark is drawn. */
+    private static boolean spidersRoom() {
+        return inArena() && FearArena.Arena.at(Minecraft.getInstance().player.getX()) == FearArena.Arena.SPIDERS;
+    }
+
+    /** For tests: how much the dark over the fear of spiders' room hides at {@code over} blocks over its floor (0 out of it). */
+    public static float spidersDarkness(float over) {
+        if (!spidersRoom()) {
+            return 0;
+        }
+        return Mth.clamp((over - FearArena.SPIDERS_DARK_FROM) / (FearArena.SPIDERS_DARK_FULL - FearArena.SPIDERS_DARK_FROM), 0, 1);
+    }
 
     /** For tests: how much of the bottom of the well's water its dark hides now (0 out of the well). */
     public static float wellDarkness() {

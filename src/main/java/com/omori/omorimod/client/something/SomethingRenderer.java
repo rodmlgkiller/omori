@@ -218,8 +218,28 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
             vertex(out, pose, m, right, y1, u1, v0, colour, overlay);
             y0 = y1;
         }
+        if (entity.onItsCord()) {
+            // In its room: its cord on up into the dark (its drawing's, the top of it stretched), out of sight where it
+            // ends. (Its egg's, elsewhere, as drawn.)
+            Sheet drawn = drawings[0];
+            float height = entity.getBbHeight(), width = height * drawn.cellW / drawn.cellH, perCell = width / drawn.cellW;
+            float left = -width / 2 + CORD_X[0] * perCell, right = -width / 2 + CORD_X[1] * perCell;
+            int columns = drawn.columns();
+            float u0 = (frame + CORD_X[0] / (float) drawn.cellW) / columns, u1 = (frame + CORD_X[1] / (float) drawn.cellW) / columns;
+            float v1 = CORD_ROWS / (float) drawn.cellH / drawn.rows.length;
+            VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(drawn.texture));
+            Matrix4f m = pose.last().pose();
+            vertex(out, pose, m, left, height + SomethingMob.CORD_UP, u0, 0, colour, overlay);
+            vertex(out, pose, m, left, height, u0, v1, colour, overlay);
+            vertex(out, pose, m, right, height, u1, v1, colour, overlay);
+            vertex(out, pose, m, right, height + SomethingMob.CORD_UP, u1, 0, colour, overlay);
+        }
         pose.popPose();
     }
+
+    /** SOMETHING IN THE WALLS' cord at the top of its drawing (in_the_walls.png, every frame): its columns, the rows stretched up. */
+    private static final int[] CORD_X = {226, 230};
+    private static final int CORD_ROWS = 3;
 
     /**
      * SOMETHING IN THE WATER's drawings stacked (in its well): the pixels a stage's room is tall (its tallest drawing's);

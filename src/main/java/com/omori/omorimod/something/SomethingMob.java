@@ -387,6 +387,44 @@ public class SomethingMob extends OmoriFoe {
         return hurtTarget(target, damageTo(target, share));
     }
 
+    /**
+     * SOMETHING IN THE WALLS come down on {@code target} unseen (its room, fear/FearArena): its ATTACK, but taking
+     * {@code share} of HEART, much more than its others.
+     */
+    public void ambush(LivingEntity target, float share) {
+        showAnimation(target, kind.attackAnimation);
+        playSe("ba_stab");
+        target.invulnerableTime = 0;
+        hit(target, share);
+    }
+
+    /** Its turn under way left undone (it goes off elsewhere: up into the dark, fear/FearArena); the next a whole turn on. */
+    public void dropTurn() {
+        pending.clear();
+        turnIn = SomethingKind.TURN_TICKS;
+    }
+
+    /** How far up SOMETHING IN THE WALLS' cord goes in its room, from its drawing's top (into the dark, out of sight). */
+    public static final float CORD_UP = 48;
+
+    /** Whether it hangs on its long cord: SOMETHING IN THE WALLS in its room (fear/FearArena). */
+    public boolean onItsCord() {
+        return kind == SomethingKind.SOMETHING_IN_THE_WALLS && com.omori.omorimod.fear.FearArena.inRoom(this);
+    }
+
+    @Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        net.minecraft.world.phys.AABB box = super.getBoundingBoxForCulling();
+        // (Its cord seen going up even when it is not.)
+        return onItsCord() ? box.expandTowards(0, CORD_UP, 0) : box;
+    }
+
+    /** The BABY SPIDERS drop out of the dark unhurt (as from SOMETHING IN THE WALLS' room's, FearArena). */
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        return kind != SomethingKind.BABY_SPIDER && super.causeFallDamage(distance, multiplier, source);
+    }
+
     /** A hit of so much, through any DEFENSE (OMORI's skills on HP: ENGULF, the water's). */
     private boolean trueHit(LivingEntity target, float amount) {
         return amount > 0 && target.hurt(damageSources().indirectMagic(this, this), amount);
@@ -482,7 +520,8 @@ public class SomethingMob extends OmoriFoe {
         if (!webs.isEmpty() && tickCount >= websGoAt) {
             clearWebs();
         }
-        if (kind == SomethingKind.SOMETHING_IN_THE_WALLS && getTarget() != null && tickCount % 300 == 150) {
+        if (kind == SomethingKind.SOMETHING_IN_THE_WALLS && getTarget() != null && tickCount % 300 == 150 && !onItsCord()) {
+            // (In its room its spiders come down out of the dark instead, FearArena.)
             callSpiders();
         }
         if (bossBar != null) {
