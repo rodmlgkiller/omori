@@ -6881,6 +6881,28 @@ public final class OmoriTestMod {
         });
         commands(1, "class @s none", "gamemode creative");
 
+        section("fear_stats");
+        // The fears stronger in the order they are met: IN THE DARK, IN THE WALLS, IN THE WATER (levels, HEART, hits).
+        serverCheck(1, "the fears stronger in turn: IN THE DARK, IN THE WALLS, IN THE WATER", player -> {
+            com.omori.omorimod.something.SomethingKind[] order = {com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK,
+                    com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS, com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER};
+            boolean stronger = true;
+            float heartWas = 0, hitWas = 0;
+            int levelWas = 0;
+            for (var kind : order) {
+                var mob = com.omori.omorimod.something.SomethingEntities.type(kind).create(player.serverLevel());
+                mob.setOmoriLevel(kind.mostLevel());
+                float heart = mob.getMaxHealth(), hit = kind.share() * com.omori.omorimod.stats.OmoriStats.forLevel(kind.mostLevel()).heart();
+                LOGGER.info("[OMORITEST] {}: levels {}-{}, HEART {} at its most, a hit {} ({} of HEART)", kind, kind.fewestLevel(), kind.mostLevel(), heart, hit, kind.share());
+                stronger &= kind.fewestLevel() > levelWas && heart > heartWas && hit > hitWas;
+                levelWas = kind.fewestLevel();
+                heartWas = heart;
+                hitWas = hit;
+                mob.discard();
+            }
+            return stronger;
+        });
+
         section("fear_arenas.setup");
         // The fears' arenas: in by /fear ... face; the fear there 3 s later; its place changing as its HEART goes; beaten,
         // the fear overcome, and 5 s later back where one was.
