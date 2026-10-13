@@ -195,17 +195,36 @@ public final class DefeatClient {
         return 1 + 0.07F * Mth.sin(s * 0.9F) * (float) Math.exp(-s * 0.3);
     }
 
-    /** Its arms pulled out towards the door: 0 hanging to 1 straight out. */
-    static float reach(float t) {
-        return OmoriDefeat.ease((t - (OmoriDefeat.GRAB - 4)) / 5);
+    /**
+     * Taken on the ground, after the blow (OmoriDefeat's timeline): on its knees and hands, its head hanging; its head
+     * up at its door (LOOK_UP_AT, over LOOK_UP_TICKS) before it opens; its hands up off the floor to the red hand
+     * coming out (from REACH_FROM ticks before it holds it, over REACH_TICKS), holding it with both; dragged in, fast.
+     */
+    private static final float LOOK_UP_AT = 17, LOOK_UP_TICKS = 8, REACH_FROM = 7, REACH_TICKS = 6;
+    /**
+     * How far over it is bent at its waist on its knees and hands (its hands just on the floor, its arms straight down),
+     * and reaching out to the red hand; how far in its arms go then (its hands together on it).
+     */
+    static final float FOURS_HUNCH = 1.3F, GRAB_HUNCH = 0.55F, HOLD_IN = 0.45F;
+
+    /** Its head up at its door: 0 hanging to 1 up. */
+    static float lookUp(float t) {
+        return OmoriDefeat.ease((t - LOOK_UP_AT) / LOOK_UP_TICKS);
     }
 
-    /** How far along the drag. */
+    /** Its arms up off the floor to the red hand: 0 on the floor to 1 out to it, holding it. */
+    static float reach(float t) {
+        return OmoriDefeat.ease((t - (OmoriDefeat.GRAB - REACH_FROM)) / REACH_TICKS);
+    }
+
+    /** Holding on to the red hand, pulled: 0 to 1 (a yank as it takes hold). */
+    static float pulled(float t) {
+        return OmoriDefeat.ease((t - OmoriDefeat.GRAB) / 3);
+    }
+
+    /** How far along the drag: fast, from the yank to its door. */
     static float dragProgress(float t) {
-        float d = (t - OmoriDefeat.GRAB) / (OmoriDefeat.DRAG_END - OmoriDefeat.GRAB);
-        // Slow, a jerk, faster: being hauled in.
-        d = Mth.clamp(d, 0, 1);
-        return OmoriDefeat.ease(d * d * 0.6F + d * 0.4F);
+        return OmoriDefeat.ease(Mth.clamp((t - OmoriDefeat.GRAB) / (OmoriDefeat.DRAG_END - OmoriDefeat.GRAB), 0, 1));
     }
 
     /** The red hands out of the doorway: 0 to 1 (reaching OMORI at GRAB). */
@@ -270,6 +289,11 @@ public final class DefeatClient {
         }
         float partial = ageInTicks - entity.tickCount;
         float t = s.time(partial);
+        // (Nothing left over from another pose of the shared model: bent at the waist or not, each puts its own.)
+        model.body.z = 0;
+        model.head.z = 0;
+        model.rightArm.z = 0;
+        model.leftArm.z = 0;
         model.rightArm.x = -5;
         model.leftArm.x = 5;
         float[] legs = legs(s, t), elbows = new float[2];
@@ -326,7 +350,7 @@ public final class DefeatClient {
             return new float[]{fold * Mth.lerp(one, KNEES_THIGH, KNEEL_BACK_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_BACK_KNEE),
                     fold * Mth.lerp(one, KNEES_THIGH, KNEEL_FRONT_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_FRONT_KNEE)};
         }
-        float k = kneel(t), lean = s.hasDoor ? PULLED_LEAN * reach(t) : 0;
+        float k = kneel(t), lean = s.hasDoor ? PULLED_LEAN * pulled(t) : 0;
         return new float[]{(KNEES_THIGH - lean) * k, (KNEES_KNEE + lean) * k, (KNEES_THIGH - lean) * k, (KNEES_KNEE + lean) * k};
     }
 
@@ -342,14 +366,14 @@ public final class DefeatClient {
     }
 
     /**
-     * Taken where it fell: down on its knees, slumped, trembling more and more as the hands come, its arms hanging, a
-     * little bent; then held by the red hand, pulled straight out to the door, still.
+     * Taken where it fell: down on its knees and hands (bent far over them, its arms straight down to the floor), its
+     * head hanging, looking at the floor, trembling more and more as its door comes; its head up at its door before it
+     * opens; its hands up off the floor to the red hand coming out, together, both holding it (its elbows bending on the
+     * way up); then pulled straight out to the door, still, dragged in.
      */
     private static void groundPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows) {
-        float k = kneel(t), r = s.hasDoor ? reach(t) : 0;
-        // Trembling, more and more as the hands come; still once it holds on to the red hand.
-        float held = s.hasDoor ? Mth.clamp((t - (OmoriDefeat.GRAB - 1)) / 2, 0, 1) : 0;
-        float fear = (0.012F + 0.03F * Mth.clamp((t - OmoriDefeat.DOOR_OPENS) / 20, 0, 1) * (1 - r * 0.5F)) * (1 - held);
+        float k = kneel(t), r = s.hasDoor ? reach(t) : 0, up = s.hasDoor ? lookUp(t) : 0, held = s.hasDoor ? pulled(t) : 0;
+        float fear = (0.012F + 0.03F * Mth.clamp((t - OmoriDefeat.DOOR_APPEARS) / 20, 0, 1) * (1 - r * 0.5F)) * (1 - held);
         float shake = Mth.sin(ageInTicks * 2.7F) * fear, shake2 = Mth.cos(ageInTicks * 3.3F) * fear;
         float breath = Mth.sin(ageInTicks * 0.35F) * 0.04F;
 
@@ -358,24 +382,22 @@ public final class DefeatClient {
         model.leftLeg.yRot = 0;
         model.rightLeg.zRot = 0.08F * k;
         model.leftLeg.zRot = -0.08F * k;
-        // Body: slumped forward from its hips, more when pulled.
-        bend(model, 0.32F * k + 0.25F * r + breath * k + shake);
-        // Head: hanging, up at the door as it opens, down again when seized.
-        float lookUp = s.hasDoor ? OmoriDefeat.ease((t - OmoriDefeat.DOOR_OPENS) / 10) * (1 - r * 0.6F) : 0;
-        model.head.xRot = Mth.lerp(lookUp, 0.65F, -0.05F) * k + shake2;
+        // Body: bent far over its hands on the floor (a little less, its head up); up some, reaching out to the red hand.
+        bend(model, (Mth.lerp(r, FOURS_HUNCH - 0.12F * up, GRAB_HUNCH) + breath * (1 - held)) * k + shake);
+        // Head: hanging, looking at the floor; up at its door, kept on it.
+        model.head.xRot = Mth.lerp(up, 1.0F, -0.25F) * k + shake2;
         model.head.yRot = shake * 0.5F;
         model.head.zRot = 0;
-        // Arms: limp at its sides, bent a little at the elbows, then pulled straight out to the door.
-        float hang = -0.18F * k + breath * 0.5F;
-        float out = -Mth.HALF_PI - 0.12F - model.body.xRot * 0.3F;
-        model.rightArm.xRot = Mth.lerp(r, hang, out) + shake2 * 0.6F;
-        model.leftArm.xRot = Mth.lerp(r, hang, out) - shake2 * 0.6F;
-        model.rightArm.yRot = Mth.lerp(r, 0, -0.18F);
-        model.leftArm.yRot = Mth.lerp(r, 0, 0.18F);
-        model.rightArm.zRot = Mth.lerp(r, 0.14F * k, 0.03F) + shake * 0.4F;
-        model.leftArm.zRot = Mth.lerp(r, -0.14F * k, -0.03F) - shake * 0.4F;
-        elbows[0] = (-0.45F * k + breath + shake2) * (1 - r);
-        elbows[1] = (-0.45F * k + breath - shake2) * (1 - r);
+        // Arms: straight down, its hands on the floor; then out to the red hand, in together, holding it.
+        float floor = -0.1F * k, out = -Mth.HALF_PI + 0.05F;
+        model.rightArm.xRot = Mth.lerp(r, floor + shake2 * 0.3F, out);
+        model.leftArm.xRot = Mth.lerp(r, floor - shake2 * 0.3F, out);
+        model.rightArm.yRot = Mth.lerp(r, 0, -HOLD_IN);
+        model.leftArm.yRot = Mth.lerp(r, 0, HOLD_IN);
+        model.rightArm.zRot = Mth.lerp(r, 0.06F * k, 0) + shake * 0.4F;
+        model.leftArm.zRot = Mth.lerp(r, -0.06F * k, 0) - shake * 0.4F;
+        // (Its elbows bending as its hands come up off the floor; straight again, holding on.)
+        elbows[0] = elbows[1] = -0.6F * Mth.sin(r * Mth.PI);
         model.hat.copyFrom(model.head);
     }
 
@@ -385,19 +407,20 @@ public final class DefeatClient {
     }
 
     /**
-     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there, bent a
-     * little at the elbows (no waving), its legs held ready to land, its knees a little bent (not kicking), looking down
-     * at the door it falls into.
+     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there, out to
+     * its sides (its hands well off its head), bent a little at the elbows (no waving), its legs held ready to land, its
+     * knees a little bent (not kicking), looking down at the door it falls into.
      */
     private static void fallPose(HumanoidModel<?> model, Sequence s, float t, float[] elbows) {
         float raise = fallRaise(s, t);
-        model.rightArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.12F);
-        model.leftArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.12F);
+        model.rightArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F);
+        model.leftArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F);
         model.rightArm.yRot = 0;
         model.leftArm.yRot = 0;
-        model.rightArm.zRot = Mth.lerp(raise, 0.1F, 0.2F);
-        model.leftArm.zRot = Mth.lerp(raise, -0.1F, -0.2F);
-        elbows[0] = elbows[1] = -0.35F * raise;
+        // (Raised, turning round z takes its right arm out the other way than hanging: towards -x, its left to +x.)
+        model.rightArm.zRot = Mth.lerp(raise, 0.1F, -0.55F);
+        model.leftArm.zRot = Mth.lerp(raise, -0.1F, 0.55F);
+        elbows[0] = elbows[1] = -0.2F * raise;
         // Legs ready to land (legs): one a little forward, the other a little back, apart; still.
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
@@ -529,7 +552,7 @@ public final class DefeatClient {
             elbows[1] = -0.1F * oneKnee * k;
             ry = 0;
             ly = 0.15F * oneKnee * k;
-            hunch = Mth.lerp(oneKnee, 1.15F, 0.35F) * k + breath * k;
+            hunch = Mth.lerp(oneKnee, FOURS_HUNCH, 0.35F) * k + breath * k;
             head = Mth.lerp(oneKnee, 0.6F, 0.3F) * k;
         }
         // Lying on its face: straight, its face turned a little up off the floor.
@@ -708,7 +731,14 @@ public final class DefeatClient {
             return;
         }
         if (s.fall()) {
-            // Falling into its door: on as it was falling (the door is where it will be), never slowed down.
+            // Falling straight down into its door (right under it, OmoriDefeat), never slowed down: nothing of the way it
+            // was going takes it sideways (a little nearer over the door each tick, if it is off it).
+            Vec3 v = player.getDeltaMovement();
+            player.setDeltaMovement(0, v.y, 0);
+            double toX = s.door.x - player.getX(), toZ = s.door.z - player.getZ();
+            if (toX * toX + toZ * toZ > 1e-4) {
+                player.setPos(player.getX() + toX * 0.35, player.getY(), player.getZ() + toZ * 0.35);
+            }
             player.fallDistance = 0;
             return;
         }
@@ -777,7 +807,8 @@ public final class DefeatClient {
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(ARM));
         // One arm, low out of the doorway, to OMORI's wrists held out together.
         Vec3 from = s.door.add(facing.scale(0.04)).add(0, 1.0, 0);
-        Vec3 wrist = body.add(0, 0.98, 0).add(towardDoor.scale(0.23));
+        // (Where its hands are, out to it together, reaching up off the floor: GRAB_HUNCH, HOLD_IN.)
+        Vec3 wrist = body.add(0, 1.0, 0).add(towardDoor.scale(0.85));
         Vec3 to = from.add(wrist.subtract(from).scale(Math.min(1, e + overshoot)));
         drawArm(consumer, pose, camera, from, to, t, alpha, true);
     }

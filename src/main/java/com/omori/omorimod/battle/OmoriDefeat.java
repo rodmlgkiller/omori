@@ -52,28 +52,30 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * An OMORI defeated without its PLOT ARMOR doesn't die: it drops to its knees (off its feet, once it has come down to the
- * ground under it; dropping some of what it carries and of its EXP, DefeatConfig), its WHITE DOOR comes out of nothing
- * at least 5 blocks away (wherever it is, room for it or not) and opens, red hands reach out of it, grab OMORI and drag
- * it in, and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
+ * An OMORI defeated without its PLOT ARMOR doesn't die: it drops to its knees, its hands on the ground, its head
+ * hanging (off its feet, once it has come down to the ground under it; dropping some of what it carries and of its EXP,
+ * DefeatConfig); its WHITE DOOR comes out of nothing before it at least 5 blocks away (wherever it is, room for it or
+ * not); OMORI lifts its head to it and it opens, a red hand reaches out of it, OMORI holds on to it with both hands and
+ * it drags OMORI in, fast; and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
  * NEUTRAL. Meanwhile nothing hurts it. The door stays open a while (DefeatConfig) for anyone to follow; once OMORI's
  * arrival is over, WHITE SPACE gets a way back to where it fell, open as long, somewhere within 10 blocks of the
  * room's middle, for whoever followed it (never OMORI itself: it leaves WHITE SPACE its own way).
- * /kill takes it the same way. Falling into the void instead, its door shows up at once lying under it (ahead the
- * way it was going), OMORI falls into it arms up, and it all goes where it last stood (its things, the way back).
+ * /kill takes it the same way. Falling into the void instead, its door shows up at once lying right under it (the way
+ * it was going its top), OMORI falls straight down into it (whatever way it was going no longer taking it anywhere) arms
+ * up, and it all goes where it last stood (its things, the way back).
  * The clients play it all (client/DefeatClient) from {@link DefeatPayload}.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OmoriDefeat {
 
     /** Its timeline, in ticks from the blow. */
-    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 72, END = 80;
+    public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 64, END = 72;
     /** No door after all (it could not be made): it just goes dark. */
     public static final int END_WITHOUT_DOOR = 70;
     /**
-     * Falling into the void: the door shows up lying under it at once and opens (FALL_OPENS); OMORI just goes on falling
-     * as it was (never slowed down) and is in it after at most FALL_MOST ticks (where it will be by then, or above the
-     * void that would take the door itself); all dark FALL_AFTER ticks later.
+     * Falling into the void: the door shows up lying right under it at once and opens (FALL_OPENS); OMORI falls on
+     * straight down (never slowed down, nothing taking it sideways) and is in it after at most FALL_MOST ticks (where it
+     * will be by then, or above the void that would take the door itself); all dark FALL_AFTER ticks later.
      */
     public static final int FALL_OPENS = 2, FALL_MOST = 30, FALL_AFTER = 10;
     /**
@@ -321,15 +323,16 @@ public final class OmoriDefeat {
         Vec3 moved = LAST_MOTION.getOrDefault(player.getUUID(), Vec3.ZERO);
         Vec3 heading = moved.multiply(1, 0, 1);
         float yaw = heading.lengthSqr() > 1e-4 ? yawTowards(Vec3.ZERO, heading) : player.getYRot();
-        // Where it will be, falling on as it is (as its client moves it: the air slows it, gravity pulls it), when it gets
-        // low enough or after FALL_MOST ticks: the door there.
+        // Where it will be, falling straight down from where it is (its client keeps it from going on sideways, see
+        // client/DefeatClient; gravity pulls it, the air slows it), when it gets low enough or after FALL_MOST ticks: the
+        // door there, right under it.
         double lowest = level.getMinBuildHeight() - FALL_DOOR_LOWEST, gravity = player.getGravity();
-        Vec3 velocity = new Vec3(moved.x * 0.91, (moved.y - gravity) * 0.98, moved.z * 0.91);
+        double fall = (moved.y - gravity) * 0.98;
         Vec3 spot = origin;
         int fallIn = 0;
         while (fallIn < FALL_MOST && (fallIn == 0 || spot.y > lowest)) {
-            spot = spot.add(velocity);
-            velocity = new Vec3(velocity.x * 0.91, (velocity.y - gravity) * 0.98, velocity.z * 0.91);
+            spot = spot.add(0, fall, 0);
+            fall = (fall - gravity) * 0.98;
             fallIn++;
         }
         WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);

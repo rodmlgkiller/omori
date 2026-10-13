@@ -3294,6 +3294,8 @@ public final class OmoriTestMod {
         step(3, () -> mc.player.setDeltaMovement(0.3, 0, 0));
         // Its height each tick while it falls to its door (never slowed down: it drops more each tick).
         List<Double> fallHeights = new ArrayList<>();
+        // How far off over its door (sideways) it is each tick while it falls to it: never (whatever way it was going).
+        double[] offDoor = {0};
         long[] fell = {-1, -1};
         Vec3[] fellFrom = {Vec3.ZERO};
         int[] shot = {0};
@@ -3316,15 +3318,18 @@ public final class OmoriTestMod {
                     LOGGER.info("[OMORITEST] fell from {} doors {} dropped at the ground {}", player.position(),
                             doors.stream().map(d -> d.position() + " lying " + d.lying() + " yaw " + d.getYRot()).toList(), count);
                     boolean ok = doors.size() == 1 && doors.get(0).lying() && doors.get(0).getY() < player.getY() - 5
-                            && doors.get(0).getX() > player.getX() + 0.5 && Math.abs(doors.get(0).getZ() - player.getZ()) < 0.5;
+                            && Math.abs(doors.get(0).getX() - player.getX()) < 0.5 && Math.abs(doors.get(0).getZ() - player.getZ()) < 0.5;
                     if (!ok) failures++;
-                    LOGGER.info("[OMORITEST] {} into the void: taken, its door lying under it, ahead the way it went", ok ? "PASS" : "FAIL");
+                    LOGGER.info("[OMORITEST] {} into the void: taken, its door lying right under it", ok ? "PASS" : "FAIL");
                     boolean things = count == 5 && player.getInventory().countItem(net.minecraft.world.item.Items.DIRT) == 5;
                     if (!things) failures++;
                     LOGGER.info("[OMORITEST] {} ...half its things dropped where it last stood", things ? "PASS" : "FAIL");
                 });
                 var falling = mc.player == null ? null : com.omori.omorimod.client.DefeatClient.of(mc.player);
                 if (falling != null && falling.fall() && mc.player.getY() > falling.door().y) {
+                    if (fell[1] >= 3) {
+                        offDoor[0] = Math.max(offDoor[0], Math.hypot(mc.player.getX() - falling.door().x, mc.player.getZ() - falling.door().z));
+                    }
                     fallHeights.add(mc.player.getY());
                 }
                 if (fell[1] >= 1 && fell[1] < 3) {
@@ -3356,6 +3361,8 @@ public final class OmoriTestMod {
             }
             LOGGER.info("[OMORITEST] fall heights {}", fallHeights);
             check("...never slowed down on its way to its door: faster and faster", faster);
+            LOGGER.info("[OMORITEST] fall: at most {} off over its door", offDoor[0]);
+            check("...straight down into its door, not going on the way it was going", offDoor[0] < 0.3);
         });
         serverCheck(1, "...fallen into its door: WHITE SPACE, HEART full", player -> {
             LOGGER.info("[OMORITEST] after the fall {} at {} health {}", player.level().dimension().location(), player.position(),
@@ -3501,9 +3508,12 @@ public final class OmoriTestMod {
         step(20, () -> mc.options.hideGui = true);
         // Kind, with a door, time, name; how much its knees and elbows bend then at least (negative: elbows forward, at most).
         Object[][] escapes = {
-                {com.omori.omorimod.battle.DefeatKind.GROUND, false, 30F, "ground_knees", 1.5F, -0.3F},
-                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 62F, "ground_pulled", 1.5F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.3F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 16F, "ground_fours", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 30F, "ground_head_up", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 51F, "ground_reaching", 1.5F, -0.3F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 55F, "ground_holding", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 59F, "ground_dragged", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.15F},
                 {com.omori.omorimod.battle.DefeatKind.STAB, false, 120F, "stab_knees", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 16, "rise_fours", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 28, "rise_one_knee", 1.2F, -0.3F},
@@ -3532,6 +3542,15 @@ public final class OmoriTestMod {
                 check("escape, " + name + ": its legs bending at the knee" + (elbows < 0 ? ", its arms at the elbow" : ""),
                         net.minecraft.Util.getMillis() - com.omori.omorimod.client.BentLimbs.lastDrawn < 500
                                 && Math.max(bent[0], bent[1]) >= knees && (elbows >= 0 || Math.min(bent[2], bent[3]) <= elbows));
+                if (kind == com.omori.omorimod.battle.DefeatKind.FALL) {
+                    // (Right after being bent over the red hand: nothing of that left on it.)
+                    var model = ((net.minecraft.client.renderer.entity.player.PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player)).getModel();
+                    LOGGER.info("[OMORITEST] fall: body z {} head z {} arms z {} {}, arms out {} {}", model.body.z, model.head.z, model.rightArm.z,
+                            model.leftArm.z, model.rightArm.zRot, model.leftArm.zRot);
+                    check("escape, fall: all of it in one piece, its arms up out to its sides (its hands off its head)",
+                            model.body.z == 0 && model.head.z == 0 && model.rightArm.z == 0 && model.leftArm.z == 0
+                                    && model.rightArm.zRot < -0.4F && model.leftArm.zRot > 0.4F);
+                }
             });
         }
         step(1, () -> {
