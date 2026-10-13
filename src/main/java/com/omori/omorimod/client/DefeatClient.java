@@ -611,7 +611,14 @@ public final class DefeatClient {
             player.fallDistance = 0;
             return;
         }
-        player.setDeltaMovement(Vec3.ZERO);
+        // Going nowhere, but coming down if it was off its feet (to where it all happens, the sequence's origin).
+        player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getCameraEntity() != player && mc.getConnection() != null && t < OmoriDefeat.GRAB && player.getY() > s.origin.y - 0.5) {
+            // (Its client says nothing of where it goes while the camera is off it: where it comes down to, told here.)
+            mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(
+                    player.getX(), player.getY(), player.getZ(), player.onGround()));
+        }
         if (s.hasDoor && t >= OmoriDefeat.GRAB) {
             Vec3 at = s.position(t);
             player.setPos(at.x, at.y, at.z);

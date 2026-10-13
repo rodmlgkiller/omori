@@ -52,9 +52,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * An OMORI defeated without its PLOT ARMOR doesn't die: it drops to its knees (dropping some of what it carries and of
- * its EXP, DefeatConfig), its WHITE DOOR comes out of nothing at least 5 blocks away and opens, red hands reach out of
- * it, grab OMORI and drag it in, and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
+ * An OMORI defeated without its PLOT ARMOR doesn't die: it drops to its knees (off its feet, once it has come down to the
+ * ground under it; dropping some of what it carries and of its EXP, DefeatConfig), its WHITE DOOR comes out of nothing
+ * at least 5 blocks away (wherever it is, room for it or not) and opens, red hands reach out of it, grab OMORI and drag
+ * it in, and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
  * NEUTRAL. Meanwhile nothing hurts it. The door stays open a while (DefeatConfig) for anyone to follow; once OMORI's
  * arrival is over, WHITE SPACE gets a way back to where it fell, open as long, somewhere within 10 blocks of the
  * room's middle, for whoever followed it (never OMORI itself: it leaves WHITE SPACE its own way).
@@ -67,7 +68,7 @@ public final class OmoriDefeat {
 
     /** Its timeline, in ticks from the blow. */
     public static final int DOOR_APPEARS = 10, DOOR_OPENS = 28, HANDS_OUT = 44, GRAB = 54, DRAG_END = 72, END = 80;
-    /** No room for the door: it just goes dark. */
+    /** No door after all (it could not be made): it just goes dark. */
     public static final int END_WITHOUT_DOOR = 70;
     /**
      * Falling into the void: the door shows up lying under it at once and opens (FALL_OPENS); OMORI just goes on falling
@@ -185,7 +186,8 @@ public final class OmoriDefeat {
     private static void standInWhiteSpace(ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
         player.setDeltaMovement(Vec3.ZERO);
-        Vec3 origin = player.position();
+        // (Up in the air: on one knee once it comes down, where it lands.)
+        Vec3 landed = landing(level, player), origin = landed != null ? landed : player.position();
         Sequence sequence = new Sequence(level.dimension(), now, origin, player.getYRot(), null, origin, 0, DefeatKind.STAND, 0);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
@@ -238,7 +240,7 @@ public final class OmoriDefeat {
         player.setSprinting(false);
         player.setDeltaMovement(Vec3.ZERO);
         long now = level.getGameTime();
-        Vec3 origin = player.position();
+        Vec3 landed = landing(level, player), origin = landed != null ? landed : player.position();
         Sequence sequence = new Sequence(level.dimension(), now, origin, player.getYRot(), null, origin, 0, DefeatKind.STAB, 0);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
@@ -261,33 +263,50 @@ public final class OmoriDefeat {
         return new Sequence(player.level().dimension(), now, at, player.getYRot(), null, at, 0, DefeatKind.RISE, 0);
     }
 
+    /**
+     * On the ground: its door always comes, wherever it is (see {@link #doorSpot}). Off its feet (mid-jump, thrown up) it
+     * falls to the ground under it first, as anything would (its client lets it fall, see client/DefeatClient), and it all
+     * happens there; with no ground under it at all, its door comes lying under it as it falls ({@link #startFall}).
+     */
     private static void startOnTheGround(ServerPlayer player, ServerLevel level) {
-        long now = level.getGameTime();
-        player.setDeltaMovement(Vec3.ZERO);
-        dropLosses(player, null);
-        Vec3 origin = player.position();
-        Vec3 spot = doorSpot(level, player);
-        UUID doorId = null;
-        float doorYaw = 0;
-        float yaw = player.getYRot();
-        if (spot != null) {
-            // The door faces OMORI; OMORI turns to it.
-            doorYaw = yawTowards(spot, origin);
-            yaw = yawTowards(origin, spot);
-            WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);
-            if (door != null) {
-                door.moveTo(spot.x, spot.y, spot.z, doorYaw, 0);
-                door.setYHeadRot(doorYaw);
-                door.schedule(now + DOOR_APPEARS, now + DOOR_OPENS, now + DOOR_OPENS + DefeatConfig.doorOpenTicks());
-                level.addFreshEntity(door);
-                doorId = door.getUUID();
-            }
+        Vec3 origin = landing(level, player);
+        if (origin == null) {
+            startFall(player, level);
+            return;
         }
-        player.connection.teleport(origin.x, origin.y, origin.z, yaw, 15);
-        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot == null ? origin : spot, doorYaw, DefeatKind.GROUND, 0);
+        long now = level.getGameTime();
+        player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
+        dropLosses(player, null);
+        Vec3 spot = doorSpot(level, player, origin);
+        UUID doorId = null;
+        // The door faces OMORI; OMORI turns to it.
+        float doorYaw = yawTowards(spot, origin), yaw = yawTowards(origin, spot);
+        WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);
+        if (door != null) {
+            door.moveTo(spot.x, spot.y, spot.z, doorYaw, 0);
+            door.setYHeadRot(doorYaw);
+            door.schedule(now + DOOR_APPEARS, now + DOOR_OPENS, now + DOOR_OPENS + DefeatConfig.doorOpenTicks());
+            level.addFreshEntity(door);
+            doorId = door.getUUID();
+        }
+        // (Turned to it where it is: still up in the air, if it was, falling.)
+        player.connection.teleport(player.getX(), player.getY(), player.getZ(), yaw, 15);
+        Sequence sequence = new Sequence(level.dimension(), now, origin, yaw, doorId, spot, doorYaw, DefeatKind.GROUND, 0);
         ACTIVE.put(player.getUUID(), sequence);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                new DefeatPayload(player.getId(), true, now, origin, spot != null, sequence.doorPos, doorYaw, DefeatKind.GROUND, 0));
+                new DefeatPayload(player.getId(), true, now, origin, doorId != null, spot, doorYaw, DefeatKind.GROUND, 0));
+    }
+
+    /** Where it comes down falling straight down (where it stands, on the ground), or null: nothing under it (the void). */
+    @Nullable
+    private static Vec3 landing(ServerLevel level, ServerPlayer player) {
+        Vec3 feet = player.position();
+        if (player.onGround()) {
+            return feet;
+        }
+        HitResult under = level.clip(new ClipContext(feet, new Vec3(feet.x, level.getMinBuildHeight() - 1, feet.z),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        return under.getType() == HitResult.Type.MISS ? null : new Vec3(feet.x, under.getLocation().y, feet.z);
     }
 
     /**
@@ -366,13 +385,14 @@ public final class OmoriDefeat {
     }
 
     /**
-     * Where the door comes: at least {@link #MIN_DOOR_DISTANCE} blocks away, standing on something, room for it, in sight
-     * (and a clear way there), as much in front of OMORI as can be; then anywhere in that ring.
+     * Where the door comes, OMORI on the ground at {@code feet}: at least {@link #MIN_DOOR_DISTANCE} blocks away, standing
+     * on something, room for it, in sight (and a clear way there), as much in front of OMORI as can be; then anywhere in
+     * that ring standing on something; then anywhere in it with room for it; and walled in with no room anywhere, just in
+     * front of it all the same (it is OMORI's door: it comes wherever OMORI is).
      */
-    @Nullable
-    private static Vec3 doorSpot(ServerLevel level, ServerPlayer player) {
-        Vec3 eye = player.getEyePosition(), feet = player.position();
-        for (int pass = 0; pass < 2; pass++) {
+    private static Vec3 doorSpot(ServerLevel level, ServerPlayer player, Vec3 feet) {
+        Vec3 eye = feet.add(0, player.getEyeHeight(), 0);
+        for (int pass = 0; pass < 3; pass++) {
             for (double distance : new double[]{6, 5.5, 7, 5, 8, 9}) {
                 for (int a = 0; a < 16; a++) {
                     double angle = Math.toRadians(player.getYRot() + (a + 1) / 2 * 22.5 * (a % 2 == 0 ? 1 : -1));
@@ -380,7 +400,7 @@ public final class OmoriDefeat {
                     for (int dy : new int[]{0, 1, -1, 2, -2, 3, -3}) {
                         BlockPos p = BlockPos.containing(x, feet.y + dy, z);
                         Vec3 spot = new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
-                        if (spot.distanceTo(feet) < MIN_DOOR_DISTANCE - 0.01 || !standing(level, p)) {
+                        if (spot.distanceTo(feet) < MIN_DOOR_DISTANCE - 0.01 || !(pass < 2 ? standing(level, p) : room(level, p))) {
                             continue;
                         }
                         if (pass == 0 && (!clear(level, player, eye, spot.add(0, 1.4, 0)) || !clear(level, player, feet.add(0, 0.6, 0), spot.add(0, 0.6, 0)))) {
@@ -391,13 +411,18 @@ public final class OmoriDefeat {
                 }
             }
         }
-        return null;
+        Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot());
+        return new Vec3(feet.x + ahead.x * MIN_DOOR_DISTANCE, feet.y, feet.z + ahead.z * MIN_DOOR_DISTANCE);
     }
 
     private static boolean standing(ServerLevel level, BlockPos p) {
-        return level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)
-                && level.noCollision(new AABB(p.getX() + 0.1, p.getY(), p.getZ() + 0.1, p.getX() + 0.9, p.getY() + 2.8, p.getZ() + 0.9))
+        return level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP) && room(level, p)
                 && level.getFluidState(p).isEmpty() && level.getFluidState(p.above()).isEmpty();
+    }
+
+    /** Room for the door (standing on something or not). */
+    private static boolean room(ServerLevel level, BlockPos p) {
+        return level.noCollision(new AABB(p.getX() + 0.1, p.getY(), p.getZ() + 0.1, p.getX() + 0.9, p.getY() + 2.8, p.getZ() + 0.9));
     }
 
     private static boolean clear(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to) {
@@ -472,14 +497,16 @@ public final class OmoriDefeat {
             }
             long t = player.level().getGameTime() - s.start;
             if (!s.fall()) {
-                // (Falling, its client moves it on as it was.)
-                player.setDeltaMovement(Vec3.ZERO);
+                // (Falling, its client moves it on as it was; on the ground, it may still be coming down to it.)
+                player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
             }
             player.fallDistance = 0;
             boolean held = s.kind != DefeatKind.GROUND || t < GRAB;
-            if (!s.fall() && held && player.position().distanceToSqr(s.origin) > 0.09) {
-                // Kept on its knees where it fell (its client drags it along later, see client/DefeatClient).
-                player.connection.teleport(s.origin.x, s.origin.y, s.origin.z, s.yaw, player.getXRot());
+            // Kept on its knees where it fell (its client drags it along later, see client/DefeatClient); coming down to
+            // its ground if it was off its feet (only never under it).
+            double dx = player.getX() - s.origin.x, dz = player.getZ() - s.origin.z, dy = Math.min(0, player.getY() - s.origin.y);
+            if (!s.fall() && held && dx * dx + dy * dy + dz * dz > 0.09) {
+                player.connection.teleport(s.origin.x, Math.max(player.getY(), s.origin.y), s.origin.z, s.yaw, player.getXRot());
             }
             if (!s.fall() && s.door != null && t == HANDS_OUT) {
                 player.level().playSound(null, s.doorPos.x, s.doorPos.y + 1.2, s.doorPos.z, ModSounds.DEFEAT_RED_HANDS.get(),

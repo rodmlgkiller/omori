@@ -3434,6 +3434,64 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("defeat_anywhere");
+        // Taken wherever it is: walled in with no room for its door anywhere about it, its door still comes (and its
+        // red hand); off its feet (mid-jump, up in the air), it comes down to the ground under it first, not frozen there.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run fill 1020 -61 1020 1040 -54 1040 glass",
+                "execute in minecraft:overworld run fill 1030 -60 1030 1030 -58 1030 air",
+                "execute in minecraft:overworld run tp @s 1030.5 -60 1030.5 0 0", "kill @e[type=item,distance=..30]");
+        serverCheck(20, "(config: nothing lost, door open 8 s; walled in glass, no room for a door anywhere about it)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(600, "0", "0", 8);
+            return player.blockPosition().equals(new net.minecraft.core.BlockPos(1030, -60, 1030));
+        });
+        commands(1, "kill @s");
+        serverCheck(3, "walled in: its WHITE DOOR comes all the same", player -> {
+            var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(12));
+            LOGGER.info("[OMORITEST] walled in: doors {}", doors.stream().map(d -> d.position() + " " + d.distanceTo(player)).toList());
+            return com.omori.omorimod.battle.OmoriDefeat.active(player) && doors.size() == 1 && doors.get(0).distanceTo(player) >= 4.99;
+        });
+        step(2, () -> {
+            var s = mc.player == null ? null : com.omori.omorimod.client.DefeatClient.of(mc.player);
+            check("...seen with its door (its red hand will reach out)", s != null && s.hasDoor());
+        });
+        step(50, () -> screenshot("omoritest_defeat_walled_hand.png"));
+        serverCheck(60, "...in WHITE SPACE", player -> WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+        step(30, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        commands(20, "kill @e[type=omori:white_door]", "execute in minecraft:overworld run tp @s 1050.5 -60 1050.5 0 0");
+        // (Back where its chunks are loaded: the glass gone.)
+        commands(20, "fill 1020 -60 1020 1040 -54 1040 air", "fill 1020 -61 1020 1040 -61 1040 grass_block");
+        // Up in the air, then taken.
+        commands(20, "tp @s 1050.5 -53 1050.5 0 0");
+        commands(1, "kill @s");
+        double[] takenAt = {0};
+        serverCheck(1, "(taken up in the air)", player -> {
+            takenAt[0] = player.getY();
+            LOGGER.info("[OMORITEST] taken at {}", player.position());
+            return com.omori.omorimod.battle.OmoriDefeat.active(player) && player.getY() > -56;
+        });
+        step(3, () -> {
+            var s = mc.player == null ? null : com.omori.omorimod.client.DefeatClient.of(mc.player);
+            check("...where it all happens: the ground under it", s != null && Math.abs(s.origin().y - (-60)) < 0.01 && s.hasDoor());
+        });
+        serverCheck(30, "...it comes down to the ground, not frozen up there", player -> {
+            LOGGER.info("[OMORITEST] taken in the air: now at {} (was {})", player.position(), takenAt[0]);
+            return com.omori.omorimod.battle.OmoriDefeat.active(player) && player.getY() < -59.9;
+        });
+        step(5, () -> screenshot("omoritest_defeat_air_landed.png"));
+        serverCheck(80, "...in WHITE SPACE", player -> WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player));
+        step(30, () -> {
+            if (mc.screen instanceof WhiteSpaceIntroScreen intro) intro.skip();
+        });
+        commands(20, "kill @e[type=omori:white_door]", "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(1, "(defaults back)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(20, "10%", "25%", 20);
+            com.omori.omorimod.battle.PlotArmor.restore(player);
+            return true;
+        });
+
         section("white_space_stand");
         // Defeated in WHITE SPACE itself (here /kill, past PLOT ARMOR): not taken anywhere; on one knee, hurt, nothing
         // takes its last HEART, the players around it pushed away, "OMORI did not succumb." typed over it; it gets up,

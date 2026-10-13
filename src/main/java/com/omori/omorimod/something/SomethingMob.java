@@ -316,11 +316,11 @@ public class SomethingMob extends OmoriFoe {
             }
             case WATER_ATTACK -> {
                 if (there) {
-                    trueHit(target, target.getMaxHealth() * 0.15F);
+                    trueHit(target, damageTo(target, kind.shareOf(skill), true));
                 }
             }
             case DRAG_DOWN -> {
-                if (there && trueHit(target, target.getHealth() * 0.5F)) {
+                if (there && trueHit(target, damageTo(target, kind.shareOf(skill), true))) {
                     pull(target, 0.8);
                     if (!inItsWell()) {
                         // Dragged under: half its breath gone, and drowning for real for a while (OMORI too, see Breath).
@@ -334,7 +334,7 @@ public class SomethingMob extends OmoriFoe {
             case WHIRLPOOL -> {
                 boolean first = true;
                 for (LivingEntity each : around(8)) {
-                    if (trueHit(each, each.getMaxHealth() * 0.1F)) {
+                    if (trueHit(each, damageTo(each, kind.shareOf(skill), true))) {
                         pull(each, 0.6);
                         if (!inItsWell()) {
                             each.addEffect(new MobEffectInstance(ModEffects.DROWNING, WHIRLED_TICKS), this);

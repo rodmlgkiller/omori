@@ -17,13 +17,17 @@ import static com.omori.omorimod.something.SomethingSkill.*;
  * HP over OMORI's hit, ATTACK x 2 - their DEFENSE, over four); and they act once a turn, a turn every 3 seconds, picking
  * what to do as their AI did (each skill tried in turn, with its chance). Beaten, what they gave (EXP, CLAMS: the fears
  * 10000 and 1000, the BABY SPIDERS 500 and 100, the others nothing, as in BLACK SPACE).
+ * <p>
+ * The fears (bosses) are the exception: fought alone, not by a party of four, their hits are each a fixed amount fair for
+ * an OMORI of their level, never a share of what the one they hit has (17-22% of that OMORI's HEART, a little over the
+ * strongest glitches' 15%): their ATTACK, SHOVE, and SOMETHING IN THE WATER's WATER ATTACK, DRAG DOWN, WHIRLPOOL.
  */
 public enum SomethingKind implements FoeKind {
     //      id                       levels   hits  share   Minecraft's  EXP    CLAMS reach  speed  attack anim  turn: skill, chance...
     SOMETHING("something", 20, 30, 4, 0.30F, 6, 0, 0, 2.5F, 0.2F, -1, new Object[]{ENGULF, 1F}),
-    SOMETHING_IN_THE_DARK("something_in_the_dark", 42, 48, 28, 0.55F, 12, 10000, 1000, 5, 0.12F, 140,
+    SOMETHING_IN_THE_DARK("something_in_the_dark", 42, 48, 28, 0.18F, 12, 10000, 1000, 5, 0.12F, 140,
             new Object[]{ATTACK, 0.35F, LAUGH, 0.15F, REDUCE_ATTACK_ALL, 0.25F, DEFENCE_UP, 0.3F, SHOVE, 1F}),
-    SOMETHING_IN_THE_WALLS("something_in_the_walls", 40, 46, 17, 0.563F, 12, 10000, 1000, 5, 0.12F, 287,
+    SOMETHING_IN_THE_WALLS("something_in_the_walls", 40, 46, 17, 0.17F, 12, 10000, 1000, 5, 0.12F, 287,
             new Object[]{ATTACK, 0.25F, NOTHING, 0.15F, SPIN_WEB, 0.2F, ATTACK_ALL, 1F}),
     BABY_SPIDER("something_baby_spider", 40, 46, 1, 0.063F, 2, 500, 100, 1.6F, 0.35F, 127,
             new Object[]{ATTACK, 0.35F, CRAWL, 1F}),
@@ -78,13 +82,21 @@ public enum SomethingKind implements FoeKind {
         return NOTHING;
     }
 
-    /** The share of HEART a skill's hit takes (its own formula's, where it isn't its ATTACK's). */
+    /**
+     * The share of HEART (of an OMORI of its level: a fixed amount) a skill's hit takes (its own formula's, where it isn't
+     * its ATTACK's; the fears', fair for one OMORI alone).
+     */
     public float shareOf(SomethingSkill skill) {
         return switch (skill) {
-            // ATTACK x 3 - DEFENSE; ATTACK x 2 (no DEFENSE); ATTACK (no DEFENSE): against a level 40-45 OMORI.
+            // ATTACK x 3 - DEFENSE; ATTACK x 2 (no DEFENSE): against a level 40-45 OMORI.
             case SLAM -> 0.783F;
             case SCREAM -> 0.609F;
-            case SHOVE -> 0.377F;
+            // SOMETHING IN THE DARK's ATTACK as is (no DEFENSE); SOMETHING IN THE WATER's skills (in OMORI 15% of the most
+            // HEART, half of what is left, 10% of the most: here as much of its level's OMORI's, whoever is hit).
+            case SHOVE -> 0.16F;
+            case WATER_ATTACK -> 0.15F;
+            case DRAG_DOWN -> 0.22F;
+            case WHIRLPOOL -> 0.10F;
             default -> share;
         };
     }
