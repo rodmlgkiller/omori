@@ -53,21 +53,20 @@ public final class DefeatClient {
     private static final float HAND_U = 0.45F;
     /** The arm's width (the picture's 120 px) and its hand's length (the picture's last 105 px), in blocks. */
     private static final float ARM_WIDTH = 0.78F, HAND_LENGTH = 0.62F;
-    /** How far it sinks on its knees (its legs folded back under it). */
-    private static final float KNEEL_DROP = 0.62F;
     /** Lying on its face: how far its middle is off the ground (half its head's depth, its face on the floor). */
     private static final float LYING_LIFT = 0.25F;
-    /** How far it sinks on one knee, its legs straight (getting up, RISE). */
-    private static final float STAND_DROP = 0.42F;
     /**
-     * On one knee in WHITE SPACE, its legs bending at the knee (BentLegs): its right thigh a little back, that shin flat
-     * on the floor behind it; its left thigh forward and down, that shin straight down to its foot. (Each half of a leg 6
-     * pixels: its hips as high over the floor on either leg, KNEEL_HIPS pixels, so much lower than standing.)
+     * Its legs and arms bend at the knee and the elbow (BentLimbs), and it sinks as low as its legs so bent take it
+     * (drop). On its knees (taken, STAB, RISE): its thighs a little forward, its shins flat on the floor behind it. On one
+     * knee (WHITE SPACE, RISE): its right thigh a little back, that shin flat behind it; its left thigh forward and down,
+     * that shin straight down to its foot (its hips as high over the floor on either leg, KNEEL_HIPS pixels).
      */
+    static final float KNEES_THIGH = -0.12F, KNEES_KNEE = Mth.HALF_PI - KNEES_THIGH;
     static final float KNEEL_BACK_THIGH = 0.2F, KNEEL_BACK_KNEE = Mth.HALF_PI - KNEEL_BACK_THIGH;
     static final float KNEEL_HIPS = 6 * Mth.cos(KNEEL_BACK_THIGH) + 2;
     static final float KNEEL_FRONT_THIGH = -(float) Math.acos((KNEEL_HIPS - 6) / 6), KNEEL_FRONT_KNEE = -KNEEL_FRONT_THIGH;
-    private static final float ONE_KNEE_DROP = (12 - KNEEL_HIPS) / 16;
+    /** Pulled to its door: its thighs going forward this much more (its shins still on the floor). */
+    private static final float PULLED_LEAN = 0.3F;
 
     /** A defeat as the server told it (DefeatPayload). */
     public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, DefeatKind kind, int fallIn) {
@@ -166,6 +165,19 @@ public final class DefeatClient {
         return ACTIVE.get(entity.getId());
     }
 
+    /**
+     * For tests: {@code entity} in a defeat of {@code kind} as the server would tell it (where it is; its door, if it has
+     * one, 4 blocks before it), its time held at timeForTests; null: none.
+     */
+    public static void showForTests(Entity entity, @Nullable DefeatKind kind, boolean hasDoor) {
+        if (kind == null) {
+            ACTIVE.remove(entity.getId());
+            return;
+        }
+        Vec3 at = entity.position(), door = at.add(Vec3.directionFromRotation(0, entity.getYRot()).scale(4));
+        ACTIVE.put(entity.getId(), new Sequence(0, at, hasDoor, door, entity.getYRot() + 180, kind, 30));
+    }
+
     /** For tests: whether the local player is being taken. */
     public static boolean taken() {
         Minecraft mc = Minecraft.getInstance();
@@ -226,6 +238,18 @@ public final class DefeatClient {
 
     // ---------------------------------------------------------------- its pose
 
+    /** How much its limbs bend now (BentLimbs), by who: right knee, left knee, right elbow, left elbow; its arms drawn so (1) or not (0). */
+    private static final Map<Integer, float[]> BENDS = new HashMap<>();
+    /** Those of whoever's model was posed last (its things in hand on its forearms, PlayerModelMixin); null: none bending. */
+    @Nullable
+    public static float[] posedBends;
+
+    /** BentLimbs: how much {@code entity}'s limbs bend now (right knee, left knee, right elbow, left elbow, arms drawn); null: none. */
+    @Nullable
+    public static float[] bends(Entity entity) {
+        return BENDS.get(entity.getId());
+    }
+
     /** HumanoidModelMixin: its pose at this moment. */
     public static void pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
         Sequence s = entity instanceof Player ? of(entity) : null;
@@ -240,31 +264,88 @@ public final class DefeatClient {
                 model.leftArm.x = 5;
                 model.hat.copyFrom(model.head);
             }
+            BENDS.remove(entity.getId());
+            posedBends = null;
             return;
         }
         float partial = ageInTicks - entity.tickCount;
         float t = s.time(partial);
         model.rightArm.x = -5;
         model.leftArm.x = 5;
+        float[] legs = legs(s, t), elbows = new float[2];
         if (s.fall()) {
-            fallPose(model, s, t);
-            return;
+            fallPose(model, s, t, elbows);
+        } else if (s.stand()) {
+            standPose(model, t, ageInTicks);
+        } else if (s.stab() || s.rise()) {
+            stabPose(model, s, t, ageInTicks, elbows);
+        } else {
+            groundPose(model, s, t, ageInTicks, elbows);
+        }
+        model.rightLeg.xRot = legs[0];
+        model.leftLeg.xRot = legs[2];
+        // Its limbs drawn bending instead (BentLimbs): its legs always; its arms but in WHITE SPACE, where it may be seen
+        // through its own eyes, and in its STAB, where its arms hold its knife as they are.
+        boolean arms = !s.stand() && !s.stab();
+        model.rightLeg.visible = false;
+        model.leftLeg.visible = false;
+        if (arms) {
+            model.rightArm.visible = false;
+            model.leftArm.visible = false;
+        }
+        if (model instanceof net.minecraft.client.model.PlayerModel<?> player) {
+            player.rightPants.visible = false;
+            player.leftPants.visible = false;
+            if (arms) {
+                player.rightSleeve.visible = false;
+                player.leftSleeve.visible = false;
+            }
+        }
+        float[] bends = {legs[1], legs[3], arms ? elbows[0] : 0, arms ? elbows[1] : 0, arms ? 1 : 0};
+        BENDS.put(entity.getId(), bends);
+        posedBends = bends;
+    }
+
+    /**
+     * Its legs at {@code t}: right thigh (from the hip), right knee, left thigh, left knee (radians; a knee bending its
+     * foot back). Taken: down on its knees, its thighs going forward as it is pulled to its door. Falling: its knees a
+     * little bent, ready to land. WHITE SPACE: on one knee. STAB: on its knees, straightening as it falls on its face;
+     * RISE: the other way, then onto one knee, then up.
+     */
+    static float[] legs(Sequence s, float t) {
+        if (s.fall()) {
+            float raise = fallRaise(s, t);
+            return new float[]{-0.3F * raise, 0.6F * raise, 0.12F * raise, 0.35F * raise};
         }
         if (s.stand()) {
-            standPose(model, t, ageInTicks);
-            // Its legs drawn bending at the knee instead (BentLegs).
-            model.rightLeg.visible = false;
-            model.leftLeg.visible = false;
-            if (model instanceof net.minecraft.client.model.PlayerModel<?> player) {
-                player.rightPants.visible = false;
-                player.leftPants.visible = false;
-            }
-            return;
+            float a = standKneel(t);
+            return new float[]{a * KNEEL_BACK_THIGH, a * KNEEL_BACK_KNEE, a * KNEEL_FRONT_THIGH, a * KNEEL_FRONT_KNEE};
         }
         if (s.stab() || s.rise()) {
-            stabPose(model, s, t, ageInTicks);
-            return;
+            float fold = stabKneel(s, t) * (1 - lying(s, t)), one = s.rise() ? riseOneKnee(t) : 0;
+            return new float[]{fold * Mth.lerp(one, KNEES_THIGH, KNEEL_BACK_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_BACK_KNEE),
+                    fold * Mth.lerp(one, KNEES_THIGH, KNEEL_FRONT_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_FRONT_KNEE)};
         }
+        float k = kneel(t), lean = s.hasDoor ? PULLED_LEAN * reach(t) : 0;
+        return new float[]{(KNEES_THIGH - lean) * k, (KNEES_KNEE + lean) * k, (KNEES_THIGH - lean) * k, (KNEES_KNEE + lean) * k};
+    }
+
+    /** How far under where it stands its hips are (blocks), its legs so bent ({@link #legs}): as low as the leg reaching lowest lets them. */
+    static float drop(float[] legs) {
+        return Math.max(0, 12 - Math.max(legReach(legs[0], legs[1]), legReach(legs[2], legs[3]))) / 16;
+    }
+
+    /** How far under its hip a leg reaches (pixels): its thigh, then its shin and that's thickness (2 pixels each side). */
+    private static float legReach(float thigh, float knee) {
+        float shin = thigh + knee;
+        return 6 * Mth.cos(thigh) + Math.max(0, 6 * Mth.cos(shin)) + 2 * Math.abs(Mth.sin(shin));
+    }
+
+    /**
+     * Taken where it fell: down on its knees, slumped, trembling more and more as the hands come, its arms hanging, a
+     * little bent; then held by the red hand, pulled straight out to the door, still.
+     */
+    private static void groundPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows) {
         float k = kneel(t), r = s.hasDoor ? reach(t) : 0;
         // Trembling, more and more as the hands come; still once it holds on to the red hand.
         float held = s.hasDoor ? Mth.clamp((t - (OmoriDefeat.GRAB - 1)) / 2, 0, 1) : 0;
@@ -272,21 +353,19 @@ public final class DefeatClient {
         float shake = Mth.sin(ageInTicks * 2.7F) * fear, shake2 = Mth.cos(ageInTicks * 3.3F) * fear;
         float breath = Mth.sin(ageInTicks * 0.35F) * 0.04F;
 
-        // Legs: folded back under it (lying behind, it on its knees), a little apart.
-        model.rightLeg.xRot = k * Mth.HALF_PI;
-        model.leftLeg.xRot = k * Mth.HALF_PI;
+        // Legs: on its knees (legs), a little apart.
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
         model.rightLeg.zRot = 0.08F * k;
         model.leftLeg.zRot = -0.08F * k;
-        // Body: slumped forward, more when pulled.
-        model.body.xRot = 0.32F * k + 0.25F * r + breath * k + shake;
+        // Body: slumped forward from its hips, more when pulled.
+        bend(model, 0.32F * k + 0.25F * r + breath * k + shake);
         // Head: hanging, up at the door as it opens, down again when seized.
         float lookUp = s.hasDoor ? OmoriDefeat.ease((t - OmoriDefeat.DOOR_OPENS) / 10) * (1 - r * 0.6F) : 0;
         model.head.xRot = Mth.lerp(lookUp, 0.65F, -0.05F) * k + shake2;
         model.head.yRot = shake * 0.5F;
         model.head.zRot = 0;
-        // Arms: limp at its sides, then pulled straight out to the door.
+        // Arms: limp at its sides, bent a little at the elbows, then pulled straight out to the door.
         float hang = -0.18F * k + breath * 0.5F;
         float out = -Mth.HALF_PI - 0.12F - model.body.xRot * 0.3F;
         model.rightArm.xRot = Mth.lerp(r, hang, out) + shake2 * 0.6F;
@@ -295,24 +374,31 @@ public final class DefeatClient {
         model.leftArm.yRot = Mth.lerp(r, 0, 0.18F);
         model.rightArm.zRot = Mth.lerp(r, 0.14F * k, 0.03F) + shake * 0.4F;
         model.leftArm.zRot = Mth.lerp(r, -0.14F * k, -0.03F) - shake * 0.4F;
+        elbows[0] = (-0.45F * k + breath + shake2) * (1 - r);
+        elbows[1] = (-0.45F * k + breath - shake2) * (1 - r);
         model.hat.copyFrom(model.head);
     }
 
+    /** Falling: its arms up and its knees bent (ready to land): 0 to 1, at once as it starts falling. */
+    static float fallRaise(Sequence s, float t) {
+        return OmoriDefeat.ease(t / Math.min(6, Math.max(2, s.fallIn / 2F)));
+    }
+
     /**
-     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there (no
-     * waving), its legs held ready to land (not kicking), looking down at the door it falls into.
+     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there, bent a
+     * little at the elbows (no waving), its legs held ready to land, its knees a little bent (not kicking), looking down
+     * at the door it falls into.
      */
-    private static void fallPose(HumanoidModel<?> model, Sequence s, float t) {
-        float raise = OmoriDefeat.ease(t / Math.min(6, Math.max(2, s.fallIn / 2F)));
+    private static void fallPose(HumanoidModel<?> model, Sequence s, float t, float[] elbows) {
+        float raise = fallRaise(s, t);
         model.rightArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.12F);
         model.leftArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.12F);
         model.rightArm.yRot = 0;
         model.leftArm.yRot = 0;
         model.rightArm.zRot = Mth.lerp(raise, 0.1F, 0.2F);
         model.leftArm.zRot = Mth.lerp(raise, -0.1F, -0.2F);
-        // Legs ready to land: one a little forward, the other a little back, apart; still.
-        model.rightLeg.xRot = Mth.lerp(raise, 0, -0.3F);
-        model.leftLeg.xRot = Mth.lerp(raise, 0, 0.12F);
+        elbows[0] = elbows[1] = -0.35F * raise;
+        // Legs ready to land (legs): one a little forward, the other a little back, apart; still.
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
         model.rightLeg.zRot = Mth.lerp(raise, 0, 0.14F);
@@ -414,7 +500,7 @@ public final class DefeatClient {
      * on its face (lying straight, its face just off the floor). RISE: from its face onto its knees (hands pushing),
      * onto one knee (its left foot ahead, a hand on that knee), then up.
      */
-    private static void stabPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks) {
+    private static void stabPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows) {
         float k = stabKneel(s, t), l = lying(s, t), oneKnee = s.rise() ? riseOneKnee(t) : 0;
         float breath = Mth.sin(ageInTicks * 0.3F) * 0.03F;
         float rx, lx, ry, ly, hunch, head;
@@ -434,14 +520,17 @@ public final class DefeatClient {
             rx = Mth.lerp(l, rx, -0.3F);
             lx = Mth.lerp(l, lx, -0.3F);
         } else {
-            // Its hands on the floor pushing it up; on one knee, its left hand on that knee; then at its sides.
-            float push = Math.max(l, (1 - oneKnee) * k);
-            rx = -1.3F * push;
-            lx = Mth.lerp(oneKnee, -1.3F * push, -0.75F * k);
-            ry = -0.1F * push;
-            ly = Mth.lerp(oneKnee, 0.1F * push, 0.15F * k);
-            hunch = (0.3F + 0.05F * oneKnee) * k + breath * k;
-            head = 0.3F * k;
+            // On its hands and knees pushing itself up (bent far over them, its arms straight down to the floor); onto
+            // one knee, its left hand on that knee, its right arm hanging a little bent; then up. (Lying: its arms in
+            // under it.)
+            rx = Mth.lerp(l, -0.12F * k, -0.3F);
+            lx = Mth.lerp(l, Mth.lerp(oneKnee, -0.12F, -0.3F) * k, -0.3F);
+            elbows[0] = -0.35F * oneKnee * k;
+            elbows[1] = -0.1F * oneKnee * k;
+            ry = 0;
+            ly = 0.15F * oneKnee * k;
+            hunch = Mth.lerp(oneKnee, 1.15F, 0.35F) * k + breath * k;
+            head = Mth.lerp(oneKnee, 0.6F, 0.3F) * k;
         }
         // Lying on its face: straight, its face turned a little up off the floor.
         hunch *= 1 - l;
@@ -465,10 +554,8 @@ public final class DefeatClient {
         model.head.xRot = head;
         model.head.yRot = 0;
         model.head.zRot = 0;
-        // On its knees: legs folded back under it (straightening as it lies down); on one knee, its left leg ahead.
+        // On its knees (legs: straightening as it lies down; on one knee, its left leg ahead), a little apart.
         float fold = k * (1 - l);
-        model.rightLeg.xRot = fold * Mth.lerp(oneKnee, Mth.HALF_PI, 1.15F);
-        model.leftLeg.xRot = fold * Mth.lerp(oneKnee, Mth.HALF_PI, -1.2F);
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
         model.rightLeg.zRot = 0.08F * fold;
@@ -498,29 +585,16 @@ public final class DefeatClient {
         return OmoriDefeat.ease(t / 8) * (1 - OmoriDefeat.ease((t - OmoriDefeat.STAND_RISES) / 12));
     }
 
-    /** BentLegs: how much its knees bend now (right, left; radians): on one knee in WHITE SPACE; null: not bending them. */
-    @Nullable
-    public static float[] knees(LivingEntity entity, float partial) {
-        Sequence s = entity instanceof Player ? of(entity) : null;
-        if (s == null || !s.stand()) {
-            return null;
-        }
-        float a = standKneel(s.time(partial));
-        return new float[]{a * KNEEL_BACK_KNEE, a * KNEEL_FRONT_KNEE};
-    }
-
     /**
      * On one knee, hurt: its right knee on the ground (that thigh straight down, the shin flat behind it), its left foot
-     * flat ahead (that thigh forward, the shin straight down: the knees bending, BentLegs), slumped, its head down,
+     * flat ahead (that thigh forward, the shin straight down: the knees bending, BentLimbs), slumped, its head down,
      * breathing hard, its left hand on its left knee, its right arm hanging; then it gets up.
      */
     private static void standPose(HumanoidModel<?> model, float t, float ageInTicks) {
         float a = standKneel(t);
         float breath = Mth.sin(ageInTicks * 0.3F) * 0.05F;
-        model.rightLeg.xRot = Mth.lerp(a, model.rightLeg.xRot, KNEEL_BACK_THIGH);
         model.rightLeg.yRot = Mth.lerp(a, model.rightLeg.yRot, 0);
         model.rightLeg.zRot = Mth.lerp(a, model.rightLeg.zRot, 0.04F);
-        model.leftLeg.xRot = Mth.lerp(a, model.leftLeg.xRot, KNEEL_FRONT_THIGH);
         model.leftLeg.yRot = Mth.lerp(a, model.leftLeg.yRot, 0);
         model.leftLeg.zRot = Mth.lerp(a, model.leftLeg.zRot, -0.04F);
         bend(model, Mth.lerp(a, 0, 0.35F + breath));
@@ -553,17 +627,16 @@ public final class DefeatClient {
         float t = s.time(event.getPartialTick());
         if (s.stab() || s.rise()) {
             // On its knees, then on its face (tipped forward round the ground under it, its legs straightening).
-            float k = stabKneel(s, t), l = lying(s, t);
+            float l = lying(s, t);
             float yaw = Mth.rotLerp(event.getPartialTick(), event.getEntity().yBodyRotO, event.getEntity().yBodyRot);
             PoseStack pose = event.getPoseStack();
             pose.translate(0, LYING_LIFT * l, 0);
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90 * l));
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
-            float oneKnee = s.rise() ? riseOneKnee(t) : 0;
-            pose.translate(0, -Mth.lerp(oneKnee, KNEEL_DROP, STAND_DROP) * k * (1 - l), 0);
+            pose.translate(0, -drop(legs(s, t)), 0);
         } else {
-            event.getPoseStack().translate(0, s.stand() ? -ONE_KNEE_DROP * standKneel(t) : -KNEEL_DROP * Math.min(1, kneel(t)), 0);
+            event.getPoseStack().translate(0, -drop(legs(s, t)), 0);
         }
         LOWERED.add(event.getEntity().getId());
     }
@@ -586,7 +659,7 @@ public final class DefeatClient {
         // On one knee in WHITE SPACE: its own eyes lower too (back up as it gets up, the camera easing back after).
         Sequence s = mc.player == null ? null : of(mc.player);
         if (s != null && s.stand() && mc.getCameraEntity() == mc.player) {
-            float eye = mc.player.getEyeHeight() - ONE_KNEE_DROP * standKneel(s.time(partial));
+            float eye = mc.player.getEyeHeight() - drop(legs(s, s.time(partial)));
             com.omori.omorimod.mixin.client.CameraAccessor camera = (com.omori.omorimod.mixin.client.CameraAccessor) mc.gameRenderer.getMainCamera();
             camera.omori$setEyeHeight(eye);
             camera.omori$setEyeHeightOld(eye);
@@ -763,5 +836,7 @@ public final class DefeatClient {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ACTIVE.clear();
         LOWERED.clear();
+        BENDS.clear();
+        posedBends = null;
     }
 }

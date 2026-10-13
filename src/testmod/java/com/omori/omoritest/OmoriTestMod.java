@@ -3492,6 +3492,55 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("escape_poses");
+        // OMORI's defeats, its limbs bending at the knee and elbow (BentLimbs), each held at its moments (as the server
+        // would tell it, on the player itself), seen from its side and from before it a little to the side; its knife in
+        // its hand on its forearm.
+        commands(1, "class @s omori", "gamemode creative", "effect clear @s", "emotion @s neutral", "time set noon",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "item replace entity @s weapon.mainhand with omori:shiny_knife");
+        step(20, () -> mc.options.hideGui = true);
+        // Kind, with a door, time, name; how much its knees and elbows bend then at least (negative: elbows forward, at most).
+        Object[][] escapes = {
+                {com.omori.omorimod.battle.DefeatKind.GROUND, false, 30F, "ground_knees", 1.5F, -0.3F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 62F, "ground_pulled", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.3F},
+                {com.omori.omorimod.battle.DefeatKind.STAB, false, 120F, "stab_knees", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 16, "rise_fours", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 28, "rise_one_knee", 1.2F, -0.3F},
+        };
+        for (Object[] escape : escapes) {
+            var kind = (com.omori.omorimod.battle.DefeatKind) escape[0];
+            String name = (String) escape[3];
+            float knees = (Float) escape[4], elbows = (Float) escape[5];
+            step(1, () -> {
+                com.omori.omorimod.client.DefeatClient.timeForTests = (Float) escape[2];
+                com.omori.omorimod.client.DefeatClient.showForTests(mc.player, kind, (Boolean) escape[1]);
+            });
+            step(3, () -> {
+                Vec3 hips = mc.player.position().add(0, 0.6, 0);
+                com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(hips.add(Vec3.directionFromRotation(0, mc.player.getYRot() + 90).scale(2.6)), hips));
+            });
+            step(3, () -> screenshot("omoritest_escape_" + name + "_side.png"));
+            step(1, () -> {
+                Vec3 hips = mc.player.position().add(0, 0.6, 0);
+                com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(hips.add(Vec3.directionFromRotation(0, mc.player.getYRot() + 35).scale(2.8)).add(0, 0.7, 0), hips));
+            });
+            step(3, () -> {
+                screenshot("omoritest_escape_" + name + "_front.png");
+                float[] bent = com.omori.omorimod.client.BentLimbs.lastBends;
+                LOGGER.info("[OMORITEST] escape {}: knees {} {}, elbows {} {}", name, bent[0], bent[1], bent[2], bent[3]);
+                check("escape, " + name + ": its legs bending at the knee" + (elbows < 0 ? ", its arms at the elbow" : ""),
+                        net.minecraft.Util.getMillis() - com.omori.omorimod.client.BentLimbs.lastDrawn < 500
+                                && Math.max(bent[0], bent[1]) >= knees && (elbows >= 0 || Math.min(bent[2], bent[3]) <= elbows));
+            });
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.DefeatClient.showForTests(mc.player, null, false);
+            com.omori.omorimod.client.DefeatClient.timeForTests = null;
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+
         section("white_space_stand");
         // Defeated in WHITE SPACE itself (here /kill, past PLOT ARMOR): not taken anywhere; on one knee, hurt, nothing
         // takes its last HEART, the players around it pushed away, "OMORI did not succumb." typed over it; it gets up,
@@ -3549,8 +3598,8 @@ public final class OmoriTestMod {
         step(10, () -> mc.options.hideGui = true);
         step(5, () -> screenshot("omoritest_ws_stand_knee.png"));
         step(1, () -> check("on one knee, its legs bending at the knee: its right knee down, its left foot ahead",
-                net.minecraft.Util.getMillis() - com.omori.omorimod.client.BentLegs.lastDrawn < 500
-                        && com.omori.omorimod.client.BentLegs.lastKnees[0] > 1.2F && com.omori.omorimod.client.BentLegs.lastKnees[1] > 1.1F));
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.BentLimbs.lastDrawn < 500
+                        && com.omori.omorimod.client.BentLimbs.lastBends[0] > 1.2F && com.omori.omorimod.client.BentLimbs.lastBends[1] > 1.1F));
         step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         step(5, () -> screenshot("omoritest_ws_stand_knee_back.png"));
         net.minecraft.world.entity.Marker[] sideCamera = {null};

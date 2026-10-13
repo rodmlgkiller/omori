@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Legs bending at the knee (client/BentLegs: OMORI on one knee in WHITE SPACE): no leggings nor boots meanwhile (they
+ * Legs bending at the knee (client/BentLimbs: OMORI's defeats): no leggings nor boots meanwhile (they
  * would go on the legs as whole, straight boxes, as the model's own are).
  */
 @Mixin(HumanoidArmorLayer.class)
@@ -23,7 +23,7 @@ public abstract class HumanoidArmorLayerMixin<T extends LivingEntity, M extends 
             at = @At("HEAD"), cancellable = true)
     private void omori$bentLegs(PoseStack pose, MultiBufferSource buffers, T entity, EquipmentSlot slot, int light, A model, float limbSwing,
                                 float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
-        if ((slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) && DefeatClient.knees(entity, partialTick) != null) {
+        if ((slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) && DefeatClient.bends(entity) != null) {
             ci.cancel();
         }
     }
