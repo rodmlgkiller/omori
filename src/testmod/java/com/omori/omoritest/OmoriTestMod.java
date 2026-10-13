@@ -3535,7 +3535,8 @@ public final class OmoriTestMod {
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 55.5F, "ground_yanked", 0.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 56.75F, "ground_tipping", 0.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 59F, "ground_dragged", 0.2F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.15F},
+                {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.1F},
+                {com.omori.omorimod.battle.DefeatKind.FALL, false, 21F, "fall_later", 0.3F, -0.1F},
                 {com.omori.omorimod.battle.DefeatKind.STAB, false, 120F, "stab_knees", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 16, "rise_fours", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 28, "rise_one_knee", 1.2F, -0.3F},
@@ -3569,9 +3570,9 @@ public final class OmoriTestMod {
                     var model = ((net.minecraft.client.renderer.entity.player.PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player)).getModel();
                     LOGGER.info("[OMORITEST] fall: body z {} head z {} arms z {} {}, arms out {} {}", model.body.z, model.head.z, model.rightArm.z,
                             model.leftArm.z, model.rightArm.zRot, model.leftArm.zRot);
-                    check("escape, fall: all of it in one piece, its arms up out to its sides (its hands off its head)",
+                    check("escape, " + name + ": all of it in one piece, its arms up close by its head but out of it",
                             model.body.z == 0 && model.head.z == 0 && model.rightArm.z == 0 && model.leftArm.z == 0
-                                    && model.rightArm.zRot < -0.4F && model.leftArm.zRot > 0.4F);
+                                    && model.rightArm.zRot < -0.22F && model.rightArm.zRot > -0.36F && model.leftArm.zRot > 0.22F && model.leftArm.zRot < 0.36F);
                 }
             });
         }

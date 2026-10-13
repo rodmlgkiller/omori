@@ -400,7 +400,10 @@ public final class DefeatClient {
     static float[] legs(Sequence s, float t) {
         if (s.fall()) {
             float raise = fallRaise(s, t);
-            return new float[]{-0.3F * raise, 0.6F * raise, 0.12F * raise, 0.35F * raise};
+            // (Drifting a little, one leg then the other.)
+            float drift = Mth.sin(t * 0.3F);
+            return new float[]{(-0.3F + 0.08F * drift) * raise, (0.6F + 0.15F * drift) * raise, (0.12F - 0.08F * drift) * raise,
+                    (0.35F - 0.15F * drift) * raise};
         }
         if (s.stand()) {
             float a = standKneel(t);
@@ -482,27 +485,40 @@ public final class DefeatClient {
     }
 
     /**
-     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there, out to
-     * its sides (its hands well off its head), bent a little at the elbows (no waving), its legs held ready to land, its
-     * knees a little bent (not kicking), looking down at the door it falls into.
+     * Falling, its arms up: turned out from its sides only so far round z (radians), close by its head but never into it
+     * (its sleeves' inner side just outside its hat's at its ears, 4.25 pixels from its middle); fluttering a little more
+     * or less than that.
+     */
+    static final float FALL_ARMS_OUT = 0.28F, FALL_FLUTTER = 0.05F;
+    /** Its middle, where it turns a little round, falling (blocks up from its feet). */
+    private static final float FALL_MIDDLE = 0.9F;
+
+    /**
+     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there, close by
+     * its head, bent a little at the elbows, its legs held ready to land, its knees a little bent, looking down at the door
+     * it falls into; all of it fluttering a little in the air rushing past, each its own way (onRenderLivingPre turns it a
+     * little too, slowly).
      */
     private static void fallPose(HumanoidModel<?> model, Sequence s, float t, float[] elbows) {
         float raise = fallRaise(s, t);
-        model.rightArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F);
-        model.leftArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F);
+        float right = Mth.sin(t * 0.35F), left = Mth.sin(t * 0.4F + 2), drift = Mth.sin(t * 0.25F + 1);
+        model.rightArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F + 0.06F * right);
+        model.leftArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F + 0.06F * left);
         model.rightArm.yRot = 0;
         model.leftArm.yRot = 0;
         // (Raised, turning round z takes its right arm out the other way than hanging: towards -x, its left to +x.)
-        model.rightArm.zRot = Mth.lerp(raise, 0.1F, -0.55F);
-        model.leftArm.zRot = Mth.lerp(raise, -0.1F, 0.55F);
-        elbows[0] = elbows[1] = -0.2F * raise;
-        // Legs ready to land (legs): one a little forward, the other a little back, apart; still.
+        model.rightArm.zRot = Mth.lerp(raise, 0.1F, -FALL_ARMS_OUT - FALL_FLUTTER * left);
+        model.leftArm.zRot = Mth.lerp(raise, -0.1F, FALL_ARMS_OUT + FALL_FLUTTER * right);
+        elbows[0] = (-0.2F + 0.08F * right) * raise;
+        elbows[1] = (-0.2F + 0.08F * left) * raise;
+        // Legs ready to land (legs): one a little forward, the other a little back, apart, drifting.
         model.rightLeg.yRot = 0;
         model.leftLeg.yRot = 0;
-        model.rightLeg.zRot = Mth.lerp(raise, 0, 0.14F);
-        model.leftLeg.zRot = Mth.lerp(raise, 0, -0.14F);
+        model.rightLeg.zRot = Mth.lerp(raise, 0, 0.14F + 0.03F * drift);
+        model.leftLeg.zRot = Mth.lerp(raise, 0, -0.14F + 0.03F * drift);
         model.body.xRot = 0;
-        model.head.xRot = 0.6F;
+        model.head.xRot = 0.6F + 0.05F * drift * raise;
+        // (Not turned aside: its head's corners would go into its arms, so close by it.)
         model.head.yRot = 0;
         model.head.zRot = 0;
         model.hat.copyFrom(model.head);
@@ -718,11 +734,22 @@ public final class DefeatClient {
             event.setCanceled(true);
             return;
         }
-        if (s.fall()) {
-            return;
-        }
         event.getPoseStack().pushPose();
         float t = s.time(event.getPartialTick());
+        if (s.fall()) {
+            // Turning a little in the air as it falls, round its middle: pitching and rolling, slowly, each its own way.
+            float raise = fallRaise(s, t);
+            float yaw = Mth.rotLerp(event.getPartialTick(), event.getEntity().yBodyRotO, event.getEntity().yBodyRot);
+            PoseStack pose = event.getPoseStack();
+            pose.translate(0, FALL_MIDDLE, 0);
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(4 * Mth.sin(t * 0.21F) * raise));
+            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(5 * Mth.sin(t * 0.17F + 1.3F) * raise));
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+            pose.translate(0, -FALL_MIDDLE, 0);
+            LOWERED.add(event.getEntity().getId());
+            return;
+        }
         if (s.stab() || s.rise()) {
             // On its knees, then on its face (tipped forward round the ground under it, its legs straightening).
             float l = lying(s, t);
