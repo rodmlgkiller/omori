@@ -207,6 +207,8 @@ public final class DefeatClient {
      * LEFT_HAND blocks).
      */
     static final float FOURS_HUNCH = 1.3F, GRAB_HUNCH = 0.55F, LEFT_IN = 0.15F, LEFT_HAND = 0.22F;
+    /** Its left arm held out to the red hand: down from its shoulder so far (radians off straight down), bent so much at its elbow. */
+    static final float LEFT_OUT = 1.05F, LEFT_ELBOW = -0.3F;
 
     /** Its head up at its door: 0 hanging to 1 up. */
     static float lookUp(float t) {
@@ -230,8 +232,8 @@ public final class DefeatClient {
      * trailing along it.
      */
     static final float FLIGHT_FROM = 0, FLIGHT_TICKS = 2, FLIGHT_TILT = 75, FLIGHT_LIFT = 0.5F, FLIGHT_REACH = 1.95F;
-    /** The red hand's fingers this far out from OMORI's feet, on the floor still: round its left hand (it reaches to 0.95). */
-    private static final float GRIP_AHEAD = 0.62F;
+    /** The red hand's fingers, on the floor still: this far out from OMORI's feet and up, round its left hand and its wrist (LEFT_OUT, LEFT_ELBOW: its hand 0.9 out, 0.83 up). */
+    private static final float GRIP_AHEAD = 0.55F, GRIP_UP = 0.83F;
 
     /** Off the floor, flying in: 0 to 1. */
     static float flight(float t) {
@@ -413,7 +415,7 @@ public final class DefeatClient {
         // Arms: straight down, its hands on the floor; then its left out to the red hand, a little in (before its face),
         // taken by it, its right let hang, relaxed, a little bent; flying in, its left up over its head, ahead of it, its
         // right trailing along it.
-        float floor = -0.1F * k, out = -Mth.HALF_PI + 0.05F;
+        float floor = -0.1F * k, out = -LEFT_OUT;
         model.leftArm.xRot = Mth.lerp(f, Mth.lerp(r, floor - shake2 * 0.3F, out), -Mth.PI + 0.1F);
         model.leftArm.yRot = Mth.lerp(f, Mth.lerp(r, 0, LEFT_IN), 0);
         // (Raised, turning round z takes it in the other way than hanging.)
@@ -423,7 +425,7 @@ public final class DefeatClient {
         model.rightArm.zRot = Mth.lerp(f, Mth.lerp(r, 0.06F * k, 0.1F) + shake * 0.4F * (1 - r), 0.15F);
         // (Its left elbow bending as its hand comes up off the floor, straight again, taken; its right a little bent.)
         elbows[0] = Mth.lerp(f, -0.35F * r, -0.3F);
-        elbows[1] = -0.6F * Mth.sin(r * Mth.PI) * (1 - f);
+        elbows[1] = (-0.6F * Mth.sin(r * Mth.PI) + LEFT_ELBOW * r) * (1 - f);
         model.hat.copyFrom(model.head);
     }
 
@@ -842,11 +844,11 @@ public final class DefeatClient {
         float overshoot = t < OmoriDefeat.GRAB ? 0.06F * Mth.sin(Mth.clamp(e, 0, 1) * Mth.PI) : 0;
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(ARM));
         // One arm, low out of the doorway, to OMORI's left hand held out to it.
-        Vec3 from = s.door.add(facing.scale(0.04)).add(0, 1.0, 0);
+        Vec3 from = s.door.add(facing.scale(0.04)).add(0, GRIP_UP, 0);
         // (Where its left hand is: out to it, reaching up off the floor, a little to its left (GRAB_HUNCH, LEFT_IN), the
         // red fingers round it; flying in, up over its head ahead of it, as much to its left.)
         float f = flight(t), tilt = FLIGHT_TILT * Mth.DEG_TO_RAD;
-        Vec3 held = body.add(0, 1.0, 0).add(towardDoor.scale(GRIP_AHEAD)).add(bodySide.scale(LEFT_HAND));
+        Vec3 held = body.add(0, GRIP_UP, 0).add(towardDoor.scale(GRIP_AHEAD)).add(bodySide.scale(LEFT_HAND));
         Vec3 flying = body.add(0, FLIGHT_LIFT + FLIGHT_REACH * Mth.cos(tilt), 0).add(towardDoor.scale(FLIGHT_REACH * Mth.sin(tilt) - 0.25))
                 .add(bodySide.scale(LEFT_HAND + 0.03));
         Vec3 wrist = held.lerp(flying, f);
