@@ -21,17 +21,18 @@ import static com.omori.omorimod.something.SomethingSkill.*;
  * The fears (bosses) are the exception: fought alone, not by a party of four, their hits are each a fixed amount fair for
  * an OMORI of their level, never a share of what the one they hit has (17-22% of that OMORI's HEART, a little over the
  * strongest glitches' 15%): their ATTACK, SHOVE, and SOMETHING IN THE WATER's WATER ATTACK, DRAG DOWN, WHIRLPOOL.
+ * They take more of OMORI's hits than that besides: SOMETHING IN THE DARK 30% more, SOMETHING IN THE WATER 20% more.
  */
 public enum SomethingKind implements FoeKind {
     //      id                       levels   hits  share   Minecraft's  EXP    CLAMS reach  speed  attack anim  turn: skill, chance...
     SOMETHING("something", 20, 30, 4, 0.30F, 6, 0, 0, 2.5F, 0.2F, -1, new Object[]{ENGULF, 1F}),
-    SOMETHING_IN_THE_DARK("something_in_the_dark", 42, 48, 28, 0.18F, 12, 10000, 1000, 5, 0.12F, 140,
+    SOMETHING_IN_THE_DARK("something_in_the_dark", 42, 48, 28 * 1.3F, 0.18F, 12, 10000, 1000, 5, 0.12F, 140,
             new Object[]{ATTACK, 0.35F, LAUGH, 0.15F, REDUCE_ATTACK_ALL, 0.25F, DEFENCE_UP, 0.3F, SHOVE, 1F}),
     SOMETHING_IN_THE_WALLS("something_in_the_walls", 40, 46, 17, 0.17F, 12, 10000, 1000, 5, 0.12F, 287,
             new Object[]{ATTACK, 0.25F, NOTHING, 0.15F, SPIN_WEB, 0.2F, ATTACK_ALL, 1F}),
     BABY_SPIDER("something_baby_spider", 40, 46, 1, 0.063F, 2, 500, 100, 1.6F, 0.35F, 127,
             new Object[]{ATTACK, 0.35F, CRAWL, 1F}),
-    SOMETHING_IN_THE_WATER("something_in_the_water", 44, 50, 32, 0.15F, 10, 10000, 1000, 6, 0.1F, 140,
+    SOMETHING_IN_THE_WATER("something_in_the_water", 44, 50, 32 * 1.2F, 0.15F, 10, 10000, 1000, 6, 0.1F, 140,
             new Object[]{WATER_ATTACK, 0.4F, NOTHING, 0.25F, DRAG_DOWN, 0.4F, WHIRLPOOL, 1F}),
     CINDI("something_cindi", 35, 45, 2, 0.457F, 8, 0, 0, 3, 0.25F, 144, new Object[]{ATTACK, 0.65F, NOTHING, 0.4F, SLAM, 1F}),
     DOROTHI("something_dorothi", 35, 45, 2, 0.348F, 6, 0, 0, 3, 0.25F, 129,
@@ -47,7 +48,8 @@ public enum SomethingKind implements FoeKind {
     public static final int TURN_TICKS = 60;
 
     public final String id;
-    private final int fewestLevel, mostLevel, hits;
+    private final int fewestLevel, mostLevel;
+    private final float hits;
     private final float share, minecraftDamage;
     private final int exp, clams;
     /** How near it must be to act on someone (blocks between them), and how fast it goes. */
@@ -56,7 +58,7 @@ public enum SomethingKind implements FoeKind {
     public final int attackAnimation;
     private final Object[] turn;
 
-    SomethingKind(String id, int fewestLevel, int mostLevel, int hits, float share, float minecraftDamage, int exp, int clams,
+    SomethingKind(String id, int fewestLevel, int mostLevel, float hits, float share, float minecraftDamage, int exp, int clams,
                   float reach, float speed, int attackAnimation, Object[] turn) {
         this.id = id;
         this.fewestLevel = fewestLevel;

@@ -419,6 +419,33 @@ public class SomethingMob extends OmoriFoe {
         return onItsCord() ? box.expandTowards(0, CORD_UP, 0) : box;
     }
 
+    /** Brought by another (SOMETHING IN THE WALLS' BABY SPIDERS): beaten, it gives nothing (no CLAMS, no EXP). */
+    private boolean summoned;
+
+    public void markSummoned() {
+        summoned = true;
+        xpReward = 0;
+    }
+
+    @Override
+    public boolean givesNothing() {
+        return summoned;
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("Summoned", summoned);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.getBoolean("Summoned")) {
+            markSummoned();
+        }
+    }
+
     /** The BABY SPIDERS drop out of the dark unhurt (as from SOMETHING IN THE WALLS' room's, FearArena). */
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
@@ -611,6 +638,7 @@ public class SomethingMob extends OmoriFoe {
             spider.moveTo(getX() + random.nextGaussian() * 1.5, getY(), getZ() + random.nextGaussian() * 1.5, random.nextFloat() * 360, 0);
             spider.setOmoriLevel(omoriLevel());
             spider.finalizeSpawn(level, level.getCurrentDifficultyAt(blockPosition()), net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED, null);
+            spider.markSummoned();
             spider.setTarget(getTarget());
             level.addFreshEntity(spider);
         }
@@ -619,6 +647,10 @@ public class SomethingMob extends OmoriFoe {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (isInvulnerable() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            // (Untouchable, a fear showing itself or past a stage, fear/FearArena: even by a creative player.)
+            return false;
+        }
         if (dodges > 0 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !level().isClientSide) {
             dodges--;
             Popups.showAround(this, Popup.MISS, 0);

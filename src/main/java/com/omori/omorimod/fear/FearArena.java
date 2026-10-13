@@ -63,8 +63,9 @@ import java.util.UUID;
  *     less, AFRAID.</li>
  *     <li>SPIDERS: down the hall into a big room of webs, the walls full of the spiders' black nests, a dark over it hiding
  *     how high it goes; nothing there until one comes in: then it drops out of the dark before them. Every so long it goes
- *     back up into the dark and comes down again (behind someone, somewhere, or after its BABY SPIDERS rain down); the
- *     webs spread, then the lights go out (the dark coming over the eyes now and then).</li>
+ *     back up into the dark and comes down again (behind someone, somewhere, or after its BABY SPIDERS rain down), and
+ *     at once, untouchable a while, as its HEART reaches each stage; the webs spread, then the lights go out (the
+ *     dark over the eyes until the end).</li>
  *     <li>DROWNING: down the stairs into a flooded well, black rocks on its walls; each time the floor gives way and
  *     everyone sinks deeper, the water darker (FearArenaClient); at the bottom, by the seaweed, OMORI drowns for real
  *     (DROWNING, see effect/Breath) but in the bubbles' columns.</li>
@@ -198,7 +199,7 @@ public final class FearArena {
         final Arena arena;
         @Nullable
         UUID fear;
-        long spawnAt, endAt = -1, nextPulse, revealAt = -1;
+        long spawnAt, endAt = -1, revealAt = -1;
         /** DROWNING: when everything went black for the next stage; the stage the well is at (its floors gone); who the hands hold. */
         long blackAt = -1;
         int wellPhase = 1;
@@ -219,6 +220,8 @@ public final class FearArena {
         boolean ambushHits;
         final List<Integer> rainAt = new java.util.ArrayList<>();
         int forcedMove = -1;
+        /** SPIDERS: until when it is untouchable, a stage's threshold just past (-1: it is not). */
+        long shieldUntil = -1;
         int phase = 1;
         boolean won;
 
@@ -385,6 +388,9 @@ public final class FearArena {
         while (fight.phase < phase) {
             fight.phase++;
             changes(level, arena, fight.phase, players);
+            if (arena == Arena.SPIDERS) {
+                shieldAndClimb(level, fight, mob, now);
+            }
         }
         during(level, fight, mob, players, now);
     }
@@ -577,9 +583,14 @@ public final class FearArena {
                 }
             }
             case SPIDERS -> {
-                if (fight.phase == 3 && now >= fight.nextPulse) {
-                    fight.nextPulse = now + 240;
-                    players.forEach(p -> p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0, false, false)));
+                if (fight.phase == 3) {
+                    // The last stage: the dark over the eyes until the fight is over (kept up; gone a while after leaving).
+                    for (ServerPlayer player : players) {
+                        MobEffectInstance dark = player.getEffect(MobEffects.DARKNESS);
+                        if (dark == null || dark.getDuration() < 60) {
+                            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));
+                        }
+                    }
                 }
                 climbs(level, fight, fear, players, now);
             }
@@ -623,10 +634,19 @@ public final class FearArena {
 
     /**
      * SPIDERS: the room (on SPIDERS_FLOOR): blocks about its middle each way, how tall; the dark over it, from so high over
-     * the floor, thicker going up, nothing seen from so high (client/FearArenaClient); how high over the floor the fear
-     * hangs up there, out of sight.
+     * the floor, thicker going up little by little (spidersDark), nothing seen from so high (client/FearArenaClient); how
+     * high over the floor the fear hangs up there, out of sight.
      */
-    public static final int SPIDERS_HALF = 20, SPIDERS_TALL = 40, SPIDERS_DARK_FROM = 6, SPIDERS_DARK_FULL = 16, HANG = 26;
+    public static final int SPIDERS_HALF = 20, SPIDERS_TALL = 44, SPIDERS_DARK_FROM = 6, SPIDERS_DARK_FULL = 30, HANG = 33;
+
+    /** How much of what is {@code over} blocks over the fear of spiders' floor its dark hides (0 to 1, smoothly). */
+    public static float spidersDark(double over) {
+        float s = Mth.clamp((float) (over - SPIDERS_DARK_FROM) / (SPIDERS_DARK_FULL - SPIDERS_DARK_FROM), 0, 1);
+        return s * s * (3 - 2 * s);
+    }
+
+    /** Its HEART at a stage's threshold: untouchable this long (ticks), going up into the dark meanwhile. */
+    public static final int PHASE_SHIELD = 60;
     /**
      * Its showing itself (ticks from someone coming into the room): the camera taken up into the dark before them; it
      * drops out of it (from WALLS_DROP) onto the floor before them (WALLS_LAND: the scare); the fight from
@@ -647,7 +667,7 @@ public final class FearArena {
      */
     public static final int[] CLIMB_EVERY = {10 * 20, 9 * 20, 8 * 20};
     public static final int CLIMB_UP = 10, UP_WAIT = 40, AMBUSH_DOWN = 40, DROP_TICKS = 40, RAIN_TICKS = 60, FALL_TICKS = 6;
-    public static final float AMBUSH_FROM = 12, AMBUSH_TO = 4, AMBUSH_SHARE = 0.5F;
+    public static final float AMBUSH_FROM = 15, AMBUSH_TO = 5, AMBUSH_SHARE = 0.5F;
     public static final int[] RAIN_SPIDERS = {4, 7, 10};
     public static final int AMBUSH = 0, DROP = 1, RAIN = 2;
     /** At most this many BABY SPIDERS about the room. */
@@ -743,23 +763,50 @@ public final class FearArena {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), se("ba_something_bite"), SoundSource.HOSTILE, 1.4F, 0.7F);
     }
 
+    /**
+     * Its HEART at a stage's threshold: untouchable a while (PHASE_SHIELD), and up into the dark at once (unless it is up
+     * there or on its way already).
+     */
+    private static void shieldAndClimb(ServerLevel level, Fight fight, SomethingMob fear, long now) {
+        fear.setInvulnerable(true);
+        fight.shieldUntil = now + PHASE_SHIELD;
+        level.playSound(null, fear.getX(), fear.getY() + 2, fear.getZ(), se("se_bs_creature"), SoundSource.HOSTILE, 1.6F, 0.8F);
+        if (fight.climb == Climb.NONE) {
+            startClimb(level, fight, fear, now);
+        }
+    }
+
+    /** Up its cord into the dark, fast: nothing of its own any more (its turn under way left undone). */
+    private static void startClimb(ServerLevel level, Fight fight, SomethingMob fear, long now) {
+        fight.climbFrom = fear.position();
+        climb(fight, Climb.UP, now);
+        fear.setNoAi(true);
+        fear.setNoGravity(true);
+        fear.getNavigation().stop();
+        fear.dropTurn();
+        level.playSound(null, fear.getX(), fear.getY() + 3, fear.getZ(), se("ba_web"), SoundSource.HOSTILE, 1.4F, 1.3F);
+    }
+
+    /** For tests: whether the fear of spiders is untouchable now, a stage's threshold just past. */
+    public static boolean shielded() {
+        Fight fight = FIGHTS.get(Arena.SPIDERS);
+        return fight != null && fight.shieldUntil >= 0;
+    }
+
     /** Up into the dark and down again (see CLIMB_EVERY), tick by tick. */
     private static void climbs(ServerLevel level, Fight fight, SomethingMob fear, List<ServerPlayer> players, long now) {
         int stage = Math.min(fight.phase, 3) - 1;
         RandomSource random = level.getRandom();
+        if (fight.shieldUntil >= 0 && now >= fight.shieldUntil) {
+            fight.shieldUntil = -1;
+            fear.setInvulnerable(false);
+        }
         if (fight.climb == Climb.NONE) {
             if (fight.nextClimb < 0) {
                 fight.nextClimb = now + CLIMB_EVERY[stage];
             }
             if (now >= fight.nextClimb && (!climbsOff || fight.nextClimb == 0)) {
-                // Up its cord into the dark, fast.
-                fight.climbFrom = fear.position();
-                climb(fight, Climb.UP, now);
-                fear.setNoAi(true);
-                fear.setNoGravity(true);
-                fear.getNavigation().stop();
-                fear.dropTurn();
-                level.playSound(null, fear.getX(), fear.getY() + 3, fear.getZ(), se("ba_web"), SoundSource.HOSTILE, 1.4F, 1.3F);
+                startClimb(level, fight, fear, now);
             }
             return;
         }
@@ -791,7 +838,8 @@ public final class FearArena {
                     } else if (move == RAIN) {
                         fight.rainAt.clear();
                         for (int i = 0; i < RAIN_SPIDERS[stage]; i++) {
-                            fight.rainAt.add(random.nextInt(RAIN_TICKS));
+                            // (From its first tick up there: tick 0 is the one it comes to it.)
+                            fight.rainAt.add(1 + random.nextInt(RAIN_TICKS - 1));
                         }
                         climb(fight, Climb.RAIN, now);
                         level.playSound(null, from.x, floor + SPIDERS_DARK_FROM, from.z, se("se_bugs4"), SoundSource.HOSTILE, 2, 0.8F);
@@ -915,6 +963,7 @@ public final class FearArena {
         spider.setOmoriLevel(fear.omoriLevel());
         spider.finalizeSpawn(level, level.getCurrentDifficultyAt(spider.blockPosition()), MobSpawnType.MOB_SUMMONED, null);
         spider.addTag(SPIDER_TAG);
+        spider.markSummoned();
         List<ServerPlayer> there = players.stream().filter(p -> inRoom(p) && p.isAlive()).toList();
         if (!there.isEmpty()) {
             spider.setTarget(there.get(random.nextInt(there.size())));
@@ -1310,7 +1359,7 @@ public final class FearArena {
         // dark, client/FearArenaClient, from SPIDERS_DARK_FROM up), its ceiling far up.
         box(level, cx - h, y + 1, -h, cx + h, top - 1, h, Blocks.AIR.defaultBlockState());
         box(level, cx - h, y, -h, cx + h, y, h, floor());
-        int seen = y + SPIDERS_DARK_FROM + 4;
+        int seen = y + SPIDERS_DARK_FULL;
         walls(level, cx - h - 1, -h - 1, cx + h + 1, h + 1, y, seen - 1, wall());
         walls(level, cx - h - 1, -h - 1, cx + h + 1, h + 1, seen, top, dark());
         box(level, cx - h - 1, top, -h - 1, cx + h + 1, top, h + 1, dark());

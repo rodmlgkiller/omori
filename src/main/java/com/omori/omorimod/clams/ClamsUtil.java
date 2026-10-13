@@ -59,8 +59,12 @@ public final class ClamsUtil {
             return;
         }
         Charm charm = CharmUtil.worn(player);
-        // One of OMORI's enemies (a glitch, a SOMETHING): also the CLAMS and EXP it gave in OMORI (foe/OmoriFoe).
+        // One of OMORI's enemies (a glitch, a SOMETHING): also the CLAMS and EXP it gave in OMORI (foe/OmoriFoe); one another
+        // brought, nothing.
         com.omori.omorimod.foe.OmoriFoe glitch = foe instanceof com.omori.omorimod.foe.OmoriFoe g ? g : null;
+        if (glitch != null && glitch.givesNothing()) {
+            return;
+        }
         int earned = (worth(foe) + (glitch != null ? glitch.clamsGiven() : 0)) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
         add(player, earned);
         int exp = glitch == null ? 0 : (int) Math.round(glitch.expGiven() * (charm == null ? 1 : charm.expMultiplier()));

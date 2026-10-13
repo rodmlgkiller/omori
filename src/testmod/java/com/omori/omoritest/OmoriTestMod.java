@@ -6624,6 +6624,29 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
             mc.options.hideGui = false;
         });
+        // The BABY SPIDERS it brought give OMORI nothing beaten (no CLAMS, no EXP); one that came by itself does.
+        commands(1, "class @s omori");
+        serverCheck(1, "the BABY SPIDERS the fear of spiders brought give nothing beaten; one come by itself does", player -> {
+            var level = player.serverLevel();
+            var brought = level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.BABY_SPIDER && m.isAlive()).get(0);
+            int clamsHad = ClamsUtil.get(player);
+            long exp = OmoriExp.getTotal(player);
+            brought.hurt(player.damageSources().playerAttack(player), 10000);
+            int orbs = level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, brought.getBoundingBox().inflate(4)).size();
+            boolean nothing = !brought.isAlive() && ClamsUtil.get(player) == clamsHad && OmoriExp.getTotal(player) == exp && orbs == 0;
+            var own = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.BABY_SPIDER).create(level);
+            own.moveTo(1008.5, -60, 1010.5, 0, 0);
+            own.setNoAi(true);
+            own.setOmoriLevel(43);
+            own.finalizeSpawn(level, level.getCurrentDifficultyAt(own.blockPosition()), net.minecraft.world.entity.MobSpawnType.SPAWN_EGG, null);
+            level.addFreshEntity(own);
+            own.hurt(player.damageSources().playerAttack(player), 10000);
+            LOGGER.info("[OMORITEST] baby spiders beaten: brought: CLAMS {} EXP {} orbs {}; come by itself: CLAMS {} -> {}, EXP {} -> {}", clamsHad, exp, orbs,
+                    clamsHad, ClamsUtil.get(player), exp, OmoriExp.getTotal(player));
+            return nothing && ClamsUtil.get(player) > clamsHad && OmoriExp.getTotal(player) > exp;
+        });
+        commands(1, "class @s none");
         serverCheck(1, "(gone)", player -> {
             player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
                     .forEach(net.minecraft.world.entity.Entity::discard);
@@ -6858,7 +6881,7 @@ public final class OmoriTestMod {
         });
         commands(1, "class @s none", "gamemode creative");
 
-        section("fear_arenas");
+        section("fear_arenas.setup");
         // The fears' arenas: in by /fear ... face; the fear there 3 s later; its place changing as its HEART goes; beaten,
         // the fear overcome, and 5 s later back where one was.
         commands(1, "class @s omori", "gamemode creative", "effect clear @s", "emotion @s neutral", "time set noon",
@@ -6870,6 +6893,7 @@ public final class OmoriTestMod {
             }
             return true;
         });
+        section("fear_arenas.mari");
         // "Mari?" following OMORI does not go into the arenas: back at her picnic, waiting, without a word (she only says
         // she will wait as OMORI goes into WHITE SPACE).
         serverCheck(20, "(\"Mari?\" following; her picnic's chunk loaded, to see her there)", player -> {
@@ -6894,10 +6918,13 @@ public final class OmoriTestMod {
         commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 20, "(out of the arena again)", () -> true);
         // (The black hands that come at their times, only when the tests say.)
+        section("fear_arenas.setup");
         step(0, () -> com.omori.omorimod.fear.FearArena.grabsForTests(false));
         step(0, () -> com.omori.omorimod.fear.FearArena.climbsForTests(false));
         for (com.omori.omorimod.fear.FearArena.Arena arena : com.omori.omorimod.fear.FearArena.Arena.values()) {
             String id = arena.id();
+            // (Each arena a part of its own, -Psections=fear_arenas.spiders...: the arenas' setup and end come with it.)
+            section("fear_arenas." + id);
             commands(1, "fear @s " + id + " face");
             checkOnceIn(com.omori.omorimod.fear.FearArena.LEVEL, 20, "(" + id + ": in its arena)", () -> true);
             serverCheck(1, id + ": in the house of its arena (the fear of drowning: fallen into its water), a fight going on", player -> {
@@ -6983,6 +7010,9 @@ public final class OmoriTestMod {
                 LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
                 return com.omori.omorimod.fear.FearArena.phase(arena) == 2 && (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? after > arenaBefore[0] : after < arenaBefore[0]);
             });
+            if (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS) {
+                spidersShield(arena, 2);
+            }
             if (drowning) {
                 drowningStageOn(arena, 2);
                 commands(1, "gamemode survival");
@@ -7015,6 +7045,9 @@ public final class OmoriTestMod {
                 LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
                 return com.omori.omorimod.fear.FearArena.phase(arena) == 3 && after != arenaBefore[0];
             });
+            if (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS) {
+                spidersShield(arena, 3);
+            }
             if (drowning) {
                 drowningStageOn(arena, 3);
             }
@@ -7039,8 +7072,15 @@ public final class OmoriTestMod {
                     });
                     commands(1, "gamemode creative", "emotion @s neutral");
                 }
-                case SPIDERS -> serverCheck(1, "spiders: the lights out, the dark over the eyes", player ->
-                        player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
+                case SPIDERS -> {
+                    serverCheck(1, "spiders: the lights out, the dark over the eyes", player ->
+                            player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
+                    serverCheck(150, "spiders: the dark over the eyes stays on, to the end of the fight", player -> {
+                        var dark = player.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
+                        LOGGER.info("[OMORITEST] spiders, the last stage's dark: {}", dark);
+                        return dark != null && dark.getDuration() > 40;
+                    });
+                }
                 case DROWNING -> {
                     // At the bottom of the water of its stage (now the well's), its back to the wall across from the
                     // way in, facing it; the drawings of its stages before stacked over it (its body as tall); a blow on
@@ -7118,6 +7158,7 @@ public final class OmoriTestMod {
                     () -> !com.omori.omorimod.fear.FearArena.fighting(arena));
             step(1, () -> mc.options.hideGui = false);
         }
+        section("fear_arenas.end");
         step(0, () -> com.omori.omorimod.fear.FearArena.grabsForTests(true));
         step(0, () -> com.omori.omorimod.fear.FearArena.climbsForTests(true));
         commands(1, "class @s none", "gamemode creative", "effect clear @s");
@@ -7269,8 +7310,20 @@ public final class OmoriTestMod {
         section = name;
     }
 
+    /**
+     * Whether the steps added now run. A part of a section ("fear_arenas.spiders") runs with its section or alone; the
+     * section's own setup and end ("fear_arenas.setup", "fear_arenas.end") with any of its parts.
+     */
     private boolean sectionEnabled() {
-        return SECTIONS.isEmpty() || section.equals("setup") || section.equals("end") || SECTIONS.contains(section);
+        if (SECTIONS.isEmpty() || section.equals("setup") || section.equals("end") || SECTIONS.contains(section)) {
+            return true;
+        }
+        int dot = section.indexOf('.');
+        if (dot < 0) {
+            return false;
+        }
+        String group = section.substring(0, dot), part = section.substring(dot + 1);
+        return SECTIONS.contains(group) || (part.equals("setup") || part.equals("end")) && SECTIONS.stream().anyMatch(s -> s.startsWith(group + "."));
     }
 
     private void step(int waitTicks, Runnable action) {
@@ -7495,7 +7548,8 @@ public final class OmoriTestMod {
             var dark = com.omori.omorimod.fear.FearArenaBlocks.DARK.get();
             boolean big = level.getBlockState(new net.minecraft.core.BlockPos(arena.x + h, floor, h)).is(com.omori.omorimod.fear.FearArenaBlocks.FLOOR.get())
                     && level.getBlockState(new net.minecraft.core.BlockPos(arena.x - h, floor + com.omori.omorimod.fear.FearArena.SPIDERS_TALL - 1, -h)).isAir()
-                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x, floor + 20, -h - 1)).is(dark)
+                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x, floor + 20, -h - 1)).is(com.omori.omorimod.fear.FearArenaBlocks.WALLPAPER.get())
+                    && level.getBlockState(new net.minecraft.core.BlockPos(arena.x, floor + com.omori.omorimod.fear.FearArena.SPIDERS_DARK_FULL + 2, -h - 1)).is(dark)
                     && level.getBlockState(new net.minecraft.core.BlockPos(arena.x, floor + com.omori.omorimod.fear.FearArena.SPIDERS_TALL, 0)).is(dark)
                     && !level.getBlockState(new net.minecraft.core.BlockPos(arena.x + 5, floor + 1, h + 1)).isAir();
             LOGGER.info("[OMORITEST] spiders before: fear {}, room {}", !noFear, big);
@@ -7542,6 +7596,37 @@ public final class OmoriTestMod {
     }
 
     /**
+     * The fear of spiders' HEART at a stage's threshold: untouchable a few seconds (a blow takes nothing) and up into the
+     * dark at once; then to be hurt again, and down again (somewhere: the tests say so). (Put back in the room's middle.)
+     */
+    private void spidersShield(com.omori.omorimod.fear.FearArena.Arena arena, int stage) {
+        int floor = com.omori.omorimod.fear.FearArena.SPIDERS_FLOOR;
+        serverCheck(1, "spiders, stage " + stage + ": its HEART at the threshold: untouchable, up into the dark at once", player -> {
+            var fear = fearOf(player, arena);
+            float had = fear.getHealth();
+            fear.invulnerableTime = 0;
+            fear.hurt(player.damageSources().playerAttack(player), 20);
+            var climbing = com.omori.omorimod.fear.FearArena.climbing();
+            LOGGER.info("[OMORITEST] spiders, stage {}: {} ({}), shielded {}, HEART {} -> {}", stage, fear.position(), climbing,
+                    com.omori.omorimod.fear.FearArena.shielded(), had, fear.getHealth());
+            com.omori.omorimod.fear.FearArena.climbNow(com.omori.omorimod.fear.FearArena.DROP);
+            return com.omori.omorimod.fear.FearArena.shielded() && fear.isInvulnerable() && fear.getHealth() == had
+                    && (climbing == com.omori.omorimod.fear.FearArena.Climb.UP || climbing == com.omori.omorimod.fear.FearArena.Climb.WAIT);
+        });
+        serverCheck(com.omori.omorimod.fear.FearArena.PHASE_SHIELD, "spiders, stage " + stage + ": a few seconds later, to be hurt again", player ->
+                !com.omori.omorimod.fear.FearArena.shielded() && !fearOf(player, arena).isInvulnerable());
+        serverCheck(30, "spiders, stage " + stage + ": down again", player -> {
+            var fear = fearOf(player, arena);
+            LOGGER.info("[OMORITEST] spiders, stage {}, down: {} ({})", stage, fear.position(), com.omori.omorimod.fear.FearArena.climbing());
+            boolean down = com.omori.omorimod.fear.FearArena.climbing() == com.omori.omorimod.fear.FearArena.Climb.NONE && Math.abs(fear.getY() - (floor + 1)) < 0.1;
+            Vec3 at = arena.fearAt();
+            fear.setNoAi(true);
+            fear.teleportTo(at.x, at.y, at.z);
+            return down;
+        });
+    }
+
+    /**
      * The fear of spiders' fight: the dark over its room; up into the dark fast and down again: somewhere (slowly); after
      * its BABY SPIDERS rained down out of the dark (none hurt by the fall); behind OMORI, unseen (the camera turned to it,
      * the scare, a blow much worse than its others) or seen in time (all that but the blow).
@@ -7550,9 +7635,10 @@ public final class OmoriTestMod {
         Minecraft mc = Minecraft.getInstance();
         int floor = com.omori.omorimod.fear.FearArena.SPIDERS_FLOOR, hang = com.omori.omorimod.fear.FearArena.HANG;
         int up = com.omori.omorimod.fear.FearArena.CLIMB_UP, waits = com.omori.omorimod.fear.FearArena.UP_WAIT;
-        step(1, () -> check("spiders: a dark over the room from 6 blocks up, nothing seen from 16",
-                com.omori.omorimod.client.FearArenaClient.spidersDarkness(5) == 0 && com.omori.omorimod.client.FearArenaClient.spidersDarkness(11) > 0.4F
-                        && com.omori.omorimod.client.FearArenaClient.spidersDarkness(16) >= 1));
+        step(1, () -> check("spiders: a dark over the room from 6 blocks up, thicker little by little, nothing seen from 30",
+                com.omori.omorimod.client.FearArenaClient.spidersDarkness(5) == 0 && com.omori.omorimod.client.FearArenaClient.spidersDarkness(10) < 0.15F
+                        && Math.abs(com.omori.omorimod.client.FearArenaClient.spidersDarkness(18) - 0.5F) < 0.05F
+                        && com.omori.omorimod.client.FearArenaClient.spidersDarkness(26) > 0.85F && com.omori.omorimod.client.FearArenaClient.spidersDarkness(30) >= 1));
         serverCheck(1, "(spiders: OMORI before it, looking up)", player -> {
             player.teleportTo(player.serverLevel(), arena.x + 0.5, floor + 1, 7.5, 180, -55);
             return true;
@@ -7602,6 +7688,16 @@ public final class OmoriTestMod {
             return spiders.size() == spidersHad[0] + com.omori.omorimod.fear.FearArena.RAIN_SPIDERS[0]
                     && spiders.stream().allMatch(s -> s.getHealth() >= s.getMaxHealth() && s.onGround() && s.getY() < floor + 2)
                     && com.omori.omorimod.fear.FearArena.climbing() == com.omori.omorimod.fear.FearArena.Climb.NONE;
+        });
+        serverCheck(1, "spiders: its BABY SPIDERS give nothing beaten (no CLAMS, no EXP)", player -> {
+            var spider = fearSpiders(player).get(0);
+            int clams = ClamsUtil.get(player);
+            long exp = OmoriExp.getTotal(player);
+            spider.hurt(player.damageSources().playerAttack(player), 10000);
+            int orbs = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, spider.getBoundingBox().inflate(4)).size();
+            LOGGER.info("[OMORITEST] a spider of its beaten: dead {}, CLAMS {} -> {}, EXP {} -> {}, orbs {}", !spider.isAlive(), clams, ClamsUtil.get(player),
+                    exp, OmoriExp.getTotal(player), orbs);
+            return !spider.isAlive() && ClamsUtil.get(player) == clams && OmoriExp.getTotal(player) == exp && orbs == 0;
         });
         commands(1, "kill @e[tag=" + com.omori.omorimod.fear.FearArena.SPIDER_TAG + "]");
         // Behind OMORI, unseen: the camera turned, the scare, its blow.

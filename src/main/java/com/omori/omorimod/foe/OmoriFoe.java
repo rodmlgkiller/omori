@@ -228,6 +228,11 @@ public abstract class OmoriFoe extends Monster {
         }
     }
 
+    /** Whether beaten it gives nothing at all: no CLAMS, no EXP (brought by another foe: SOMETHING IN THE WALLS' spiders). */
+    public boolean givesNothing() {
+        return false;
+    }
+
     /** The share of its OMORI enemy's EXP and CLAMS it gives (a dust slime's pieces, less). */
     protected float rewardShare() {
         return 1;

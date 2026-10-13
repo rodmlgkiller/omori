@@ -220,16 +220,18 @@ public final class FearArenaClient {
         float x0 = (float) (cx - half - cam.x), x1 = (float) (cx + half + 1 - cam.x), z0 = (float) (-half - cam.z), z1 = (float) (half + 1 - cam.z);
         VertexConsumer out = buffers.getBuffer(FearRenderTypes.DARK);
         Matrix4f m = event.getPoseStack().last().pose();
-        float from = FearArena.SPIDERS_DARK_FROM, full = FearArena.SPIDERS_DARK_FULL;
+        float from = FearArena.SPIDERS_DARK_FROM, full = FearArena.SPIDERS_DARK_FULL, seen = 1;
         for (int k = 1; k <= SPIDERS_DARK_LAYERS; k++) {
-            // (From the bottom up: after k layers, 1 - k / n of what is over them seen.)
-            float alpha = 1F / (SPIDERS_DARK_LAYERS + 1 - k), y = from + (full - from) * (k - 1) / (SPIDERS_DARK_LAYERS - 1);
+            // (From the bottom up: past each layer, only what FearArena.spidersDark leaves of what is over it seen.)
+            float y = from + (full - from) * k / SPIDERS_DARK_LAYERS, left = 1 - FearArena.spidersDark(y);
+            float alpha = seen <= 0 ? 1 : 1 - left / seen;
             layer(out, m, x0, x1, z0, z1, (float) (floor + y - cam.y), alpha);
+            seen = left;
         }
         buffers.endBatch(FearRenderTypes.DARK);
     }
 
-    private static final int SPIDERS_DARK_LAYERS = 20;
+    private static final int SPIDERS_DARK_LAYERS = 40;
 
     /** Whether the player is in the fear of spiders' arena, where its room's dark is drawn. */
     private static boolean spidersRoom() {
@@ -238,10 +240,7 @@ public final class FearArenaClient {
 
     /** For tests: how much the dark over the fear of spiders' room hides at {@code over} blocks over its floor (0 out of it). */
     public static float spidersDarkness(float over) {
-        if (!spidersRoom()) {
-            return 0;
-        }
-        return Mth.clamp((over - FearArena.SPIDERS_DARK_FROM) / (FearArena.SPIDERS_DARK_FULL - FearArena.SPIDERS_DARK_FROM), 0, 1);
+        return spidersRoom() ? FearArena.spidersDark(over) : 0;
     }
 
     /** For tests: how much of the bottom of the well's water its dark hides now (0 out of the well). */
