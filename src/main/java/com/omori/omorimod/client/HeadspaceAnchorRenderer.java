@@ -76,7 +76,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static int viewerMap = -1;
     private static long viewerFrame = -1;
 
-    /** Whether map id isn't drawn for whoever is on the other side (on the beach, the PYREFLY FOREST; and back). */
+    /**
+     * Whether map id isn't drawn: not there yet (ForestSegments), or for whoever is on the other side (on the beach, the
+     * PYREFLY FOREST; and back).
+     */
     private static boolean hidden(int id) {
         Minecraft mc = Minecraft.getInstance();
         long frame = mc.getFrameTimeNs();
@@ -85,7 +88,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
             viewerMap = Headspace.mapAt(camera.x, camera.y, camera.z);
         }
-        return beach(viewerMap) && pyrefly(id) || pyrefly(viewerMap) && beach(id);
+        // (A part of the forest not there yet, ForestSegments: never drawn.)
+        return !com.omori.omorimod.headspace.ForestSegments.clientOpen(id) || beach(viewerMap) && pyrefly(id) || pyrefly(viewerMap) && beach(id);
     }
 
     private static final ResourceLocation WEB = OmoriSprites.rl("textures/headspace/objects_web.png");

@@ -284,6 +284,14 @@ public final class HsWorld {
         return owner != null && owner == id;
     }
 
+    /** The map that has the piece's tile at map id's tile (tx, ty) (itself, another laid there), or -1. */
+    public static int owner(int id, int tx, int ty) {
+        init();
+        Placement p = PLACED.get(id);
+        Integer owner = OWNER.get(layer(p.piece, p.y)).get(key(p.offX + tx, p.offY + ty));
+        return owner == null ? -1 : owner;
+    }
+
     /** Whether any map has the piece tile next to map id's tile (tx, ty). */
     public static boolean anyone(int id, int tx, int ty) {
         init();

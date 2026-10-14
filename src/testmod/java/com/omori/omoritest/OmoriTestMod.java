@@ -147,7 +147,9 @@ public final class OmoriTestMod {
                 "effect give @s minecraft:instant_health 1 10 true");
         // The user's own world may have a CHARM worn: none for the tests.
         commands(5, "effect clear @s", "charm @s equip none", "omoriexp @s set 0", "class @s none", "class @s omori",
-                "emotion @s happy", "juice @s set 13", "xp set @s 7 levels", "xp set @s 10 points");
+                "emotion @s happy", "juice @s set 13", "xp set @s 7 levels", "xp set @s 10 points",
+                // (The whole Vast Forest there for the tests; forest_segments locks it its own way.)
+                "vastforest unlock all");
         serverCheck(5, "level 1: full 33/33 HEART, juice 13/20", player -> player.getMaxHealth() == 33
                 && player.getHealth() == 33 && JuiceUtil.get(player).current() == 13 && JuiceUtil.get(player).max() == 20);
         step(1, () -> command("emotion @s afraid"));
@@ -2011,7 +2013,7 @@ public final class OmoriTestMod {
                 step(40, () -> screenshot("omoritest_bd_" + name + ".png"));
                 commands(1, "gamemode survival", forestTp(bridge, bx + 0.5F + 3 * dx, by + 0.5F + 3 * dy, 1.05F + 2 * level, yaw, 0));
                 step(5, () -> mc.options.keyUp.setDown(true));
-                step(25, () -> mc.options.keyUp.setDown(false));
+                step(40, () -> mc.options.keyUp.setDown(false));
                 boolean opens = Headspace.known(t.map());
                 serverCheck(5, name + (opens ? ": walked into, at the bridge it leads to" : ": shut (nowhere to go), still on the bridge"), player -> {
                     int now = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
@@ -2223,6 +2225,64 @@ public final class OmoriTestMod {
         step(40, () -> screenshot("omoritest_rocks_above.png"));
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
+
+        section("forest_segments");
+        // The Vast Forest a piece at a time: all locked, only the stump and the playground; glitches where the rest
+        // would begin; walking on there, walled; brought into a part that isn't there, back at the stump. The beach
+        // unlocked, walked onto. The pinwheels and the train station's there, not the bridges: glitches where they meet.
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, "vastforest lock all");
+        step(10, () -> {
+            var edges = com.omori.omorimod.client.ForestGlitchTraces.edges();
+            LOGGER.info("[OMORITEST] glitch edges, all locked: {}", edges.size());
+            check("all locked: glitches where the rest of the forest would begin", edges.size() > 20
+                    && !com.omori.omorimod.headspace.ForestSegments.clientOpen(90) && com.omori.omorimod.headspace.ForestSegments.clientOpen(92));
+        });
+        step(1, () -> mc.options.hideGui = true);
+        String[][] segViews = {{"stump_north", "89", "10.5", "9", "4", "180", "8"}, {"stump_west", "89", "6", "14.5", "4", "90", "8"},
+                {"stump_east", "89", "15", "15.5", "4", "-90", "8"}, {"playground_south", "92", "23", "37", "5", "0", "12"}};
+        for (String[] v : segViews) {
+            commands(1, forestTp(Integer.parseInt(v[1]), Float.parseFloat(v[2]), Float.parseFloat(v[3]), Float.parseFloat(v[4]),
+                    Float.parseFloat(v[5]), Float.parseFloat(v[6])));
+            step(50, () -> screenshot("omoritest_segments_" + v[0] + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival", forestTp(89, 10.5F, 4.5F, 1.05F, 180, 0));
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(50, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "walking on to the beach, not there: walled at the stump's edge", player -> {
+            int at = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            LOGGER.info("[OMORITEST] walked north: map {} tile y {}", at, Headspace.tileY(89, player.getZ()));
+            return at == 89 && Headspace.tileY(89, player.getZ()) >= 0;
+        });
+        commands(1, forestTp(95, 20.5F, 20.5F, 1.05F, 0, 0));
+        serverCheck(20, "brought into the crossroads, not there: back at the stump", player -> {
+            int at = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            LOGGER.info("[OMORITEST] after /tp into map 95: map {}", at);
+            return at == Headspace.STUMP;
+        });
+        commands(1, "vastforest unlock beach", forestTp(89, 10.5F, 4.5F, 1.05F, 180, 0));
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(60, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "the beach unlocked: walked onto", player -> {
+            int at = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            LOGGER.info("[OMORITEST] walked north, the beach unlocked: map {}", at);
+            return at == 90;
+        });
+        step(10, () -> screenshot("omoritest_segments_beach_open.png"));
+        commands(1, "vastforest unlock crops", "vastforest unlock windmills", "vastforest unlock train", "gamemode spectator",
+                forestTp(99, 78, 38.5F, 4, -90, 8));
+        step(1, () -> mc.options.hideGui = true);
+        step(60, () -> screenshot("omoritest_segments_bridges_locked.png"));
+        commands(1, "vastforest unlock bridges");
+        step(60, () -> screenshot("omoritest_segments_bridges_open.png"));
+        step(1, () -> {
+            mc.options.hideGui = false;
+            LOGGER.info("[OMORITEST] glitch edges, all but the stump's three and BASIL's: {}", com.omori.omorimod.client.ForestGlitchTraces.edges().size());
+        });
+        commands(1, "vastforest unlock all", "gamemode survival");
+        step(5, () -> check("all unlocked: no glitches", com.omori.omorimod.client.ForestGlitchTraces.edges().isEmpty()));
 
         section("keyhole");
         // NEIGHBOR'S ROOM's door: LOOK INTO THE KEYHOLE goes straight to SOMETHING (every time it's open), then for 5

@@ -212,6 +212,10 @@ public final class Headspace {
         if (levelOf(id) != level.dimension() || !BUILT.add(level.dimension().location() + ":" + id)) {
             return;
         }
+        if (!ForestSegments.open(level.getServer(), id)) {
+            // Not there yet: nothing of it laid out (what meets it walls it off; the client doesn't draw it).
+            return;
+        }
         ensureMap(level, id);
         placeLadders(level, id);
     }
@@ -225,14 +229,15 @@ public final class Headspace {
         for (int ty = -1; ty <= map.height; ty++) {
             for (int tx = -1; tx <= map.width; tx++) {
                 boolean own = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && HsWorld.owns(id, tx, ty);
-                boolean edge = !own && !HsWorld.anyone(id, tx, ty) && nextToOwn(id, map, tx, ty) && !ladderTop(id, tx, ty);
+                // (Another map's not there yet, ForestSegments: walled as where none goes on.)
+                boolean edge = !own && !openOwned(level, id, tx, ty) && nextToOwn(id, map, tx, ty) && !ladderTop(id, tx, ty);
                 if (!own && !edge) {
                     continue;
                 }
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
                 // Trees and things at the forest's edge stop players at their trunks, not a whole tile; but not where
                 // the ground beside it is higher (a deck's or a terrace's edge): a drop, walled.
-                boolean solid = edge || blockedWay(map, tx, ty) || map.solid(tx, ty)
+                boolean solid = edge || blockedWay(level, map, tx, ty) || map.solid(tx, ty)
                         && (!trunksOnly(map, tx, ty) || own && highestBeside(id, map, tx, ty) > 2 * map.level(tx, ty));
                 // Raised ground: floor up to its height (stairs: half steps up to it, going north).
                 int ground = own ? 2 * map.level(tx, ty) : 0;
@@ -671,14 +676,28 @@ public final class Headspace {
         return t.x0() > 0 && walkable(map, t.x0() - 1, t.y0()) ? 6 : 0;
     }
 
-    /** A way out to somewhere not here (further than the fears let anyone go): closed. */
-    private static boolean blockedWay(HsMap map, int tx, int ty) {
+    /**
+     * A way out to somewhere not here (further than the fears let anyone go, or not there yet: ForestSegments):
+     * closed.
+     */
+    private static boolean blockedWay(ServerLevel level, HsMap map, int tx, int ty) {
         for (HsMap.Transfer t : map.transfers) {
-            if (t.contains(tx, ty) && !known(t.map()) && t.map() != NEIGHBORS_ROOM) {
+            if (t.contains(tx, ty) && t.map() != NEIGHBORS_ROOM && (!known(t.map()) || !ForestSegments.open(level.getServer(), t.map()))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether a map that is there (ForestSegments) has the piece's tile at map id's tile (tx, ty). */
+    private static boolean openOwned(ServerLevel level, int id, int tx, int ty) {
+        int owner = HsWorld.owner(id, tx, ty);
+        return owner >= 0 && ForestSegments.open(level.getServer(), owner);
+    }
+
+    /** The forest's segments changed (ForestSegments): each map laid out again as players come by. */
+    public static void relayOut() {
+        BUILT.clear();
     }
 
     // ---------------------------------------------------------------- going places
@@ -690,7 +709,7 @@ public final class Headspace {
 
     public static void go(ServerPlayer player, int id, int tx, int ty, int dir) {
         ServerLevel level = player.server.getLevel(levelOf(id));
-        if (level == null || !known(id)) {
+        if (level == null || !known(id) || !ForestSegments.open(player.server, id)) {
             return;
         }
         ensure(level, id);
@@ -742,6 +761,11 @@ public final class Headspace {
             go(player, id, Mth.floor(tileX(id, player.getX())), Mth.floor(tileY(id, player.getZ())), 0);
             return;
         }
+        if (forest && !ForestSegments.open(player.server, id) && !player.isSpectator()) {
+            // A part of the forest not there yet (ForestSegments; /tp, or locked with them in it): back at the stump.
+            enterFromNeighbors(player);
+            return;
+        }
         // However the player got there (/tp too), the map is there, and the ones it meets.
         ensure(player.serverLevel(), id);
         for (int next : HsWorld.neighbours(id)) {
@@ -776,7 +800,7 @@ public final class Headspace {
             }
             // Where maps meet, the way is walked; up a ladder, climbed.
             // (Not in BLACK SPACE's sequences: their ways out are their own, RAFT's raft asking first.)
-            if (on && !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) || t.map() == NEIGHBORS_ROOM)
+            if (on && !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) && ForestSegments.open(player.server, t.map()) || t.map() == NEIGHBORS_ROOM)
                     && (inside || !com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level()))) {
                 way = t;
             }
