@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * OMORI's WATERMELONS (DW_IMPORTANTOBJ / DW_IMPORTANTOBJ_2, character 3: green, items; blue, CHARMS) in 3D, a block's
- * pixels: a round melon (14 across, 20 high, its stem over that) in voxels, its stripes top to bottom as OMORI's
+ * pixels: a round melon (14 across, 18 high, its stem over that) in voxels, its stripes top to bottom as OMORI's
  * (wavy, 8 of them round it), dark where it sits, its little stem leaning as drawn. Only the faces seen, merged into
  * as few as can be (one colour each), each a flat element of the block model sampling its colour from a palette
  * texture (4 x 4 texels per colour, so mipmaps keep it). Also the smashed melon's bits for its particles (rind and
@@ -41,7 +41,7 @@ public class Watermelon {
             // (Taller than a block: smaller in a slot, in the hand, on the ground, to fit as a block does.)
             Files.writeString(res.resolve("models/item/" + kind.id + ".json"), "{\n  \"parent\": \"omori:block/" + kind.id + "\",\n"
                     + "  \"display\": {\n"
-                    + "    \"gui\": {\"rotation\": [30, 225, 0], \"translation\": [0, -2, 0], \"scale\": [0.45, 0.45, 0.45]},\n"
+                    + "    \"gui\": {\"rotation\": [30, 225, 0], \"translation\": [0, -2, 0], \"scale\": [0.48, 0.48, 0.48]},\n"
                     + "    \"ground\": {\"rotation\": [0, 0, 0], \"translation\": [0, 3, 0], \"scale\": [0.2, 0.2, 0.2]},\n"
                     + "    \"fixed\": {\"rotation\": [0, 0, 0], \"translation\": [0, -2, 0], \"scale\": [0.4, 0.4, 0.4]},\n"
                     + "    \"thirdperson_righthand\": {\"rotation\": [75, 45, 0], \"translation\": [0, 2, 0], \"scale\": [0.28, 0.28, 0.28]},\n"
@@ -57,7 +57,7 @@ public class Watermelon {
     /** The melon: -1 empty, else a colour index. */
     static int[][][] voxels() {
         int[][][] v = new int[N][N][N];
-        double cx = 8, cy = 10, cz = 8, rx = 7, ry = 10, rz = 7;
+        double cx = 8, cy = 9, cz = 8, rx = 7, ry = 9, rz = 7;
         for (int x = 0; x < N; x++) for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) {
             double dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, dz = (z + 0.5 - cz) / rz;
             if (dx * dx + dy * dy + dz * dz > 1) {
@@ -66,15 +66,15 @@ public class Watermelon {
             }
             // Stripes from top to bottom, 8 round it, their edges wavy.
             double turn = Math.atan2(z + 0.5 - cz, x + 0.5 - cx) / (2 * Math.PI) * 8;
-            double wave = 0.09 * Math.sin((y + 0.5) / 20 * Math.PI * 2.4 + Math.floor(turn) * 1.7);
+            double wave = 0.09 * Math.sin((y + 0.5) / 18 * Math.PI * 2.4 + Math.floor(turn) * 1.7);
             double f = turn + wave - Math.floor(turn + wave);
             v[x][y][z] = y == 0 ? OUTLINE : f < 0.42 ? STRIPE : RIND;
         }
         // Its stem, leaning as drawn, dark where it goes in.
-        v[8][19][7] = OUTLINE;
-        v[8][20][7] = STEM_DARK;
-        v[8][21][7] = STEM_LIGHT;
-        v[7][22][7] = STEM_LIGHT;
+        v[8][17][7] = OUTLINE;
+        v[8][18][7] = STEM_DARK;
+        v[8][19][7] = STEM_LIGHT;
+        v[7][20][7] = STEM_LIGHT;
         return v;
     }
 

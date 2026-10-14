@@ -40,7 +40,7 @@ public class WatermelonBlock extends Block {
 
     public enum Kind { ITEMS, CHARMS }
 
-    private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 20, 15), Block.box(7, 20, 7, 9, 23, 8));
+    private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 18, 15), Block.box(7, 18, 7, 9, 21, 8));
 
     private final Kind kind;
 
