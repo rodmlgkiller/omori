@@ -1175,17 +1175,21 @@ public final class OmoriTestMod {
         serverCheck(2, "PAPER BAG: back to NEUTRAL", player -> EmotionUtil.get(player) == Emotion.NEUTRAL);
         commands(1, "emotion @s sad");
         serverCheck(2, "PAPER BAG: can't feel SAD", player -> EmotionUtil.get(player) == Emotion.NEUTRAL);
-        // ABBI'S EYE: everything within 16 blocks is OBSERVED, not further.
+        // ABBI'S EYE: everything within 16 blocks is OBSERVED, not further; never "Mari?".
         commands(1, "tp @s 1000 -60 1000 0 0", "kill @e[type=husk,distance=..40]", "charm @s equip abbis_eye",
                 "summon minecraft:husk 1000.5 -60 1010.5 {NoAI:1b,Tags:[\"near\"]}",
-                "summon minecraft:husk 1000.5 -60 1022.5 {NoAI:1b,Tags:[\"far\"]}");
-        serverCheck(25, "ABBI'S EYE: the husk 10 blocks away is OBSERVED, the one 22 away isn't", player -> {
+                "summon minecraft:husk 1000.5 -60 1022.5 {NoAI:1b,Tags:[\"far\"]}", "mari summon");
+        serverCheck(25, "ABBI'S EYE: the husk 10 blocks away is OBSERVED, the one 22 away isn't, nor \"Mari?\" by OMORI", player -> {
             List<Husk> husks = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(30));
             husks.forEach(husk -> LOGGER.info("[OMORITEST] ABBI'S EYE: {} at {} from {}, observed {}", husk.getTags(),
                     husk.distanceTo(player), player.position(), husk.hasEffect(ModEffects.OBSERVED)));
+            var mari = maris(player);
+            mari.forEach(m -> LOGGER.info("[OMORITEST] ABBI'S EYE: \"Mari?\" {} from OMORI, observed {}", m.distanceTo(player), m.hasEffect(ModEffects.OBSERVED)));
             return husks.size() == 2 && husks.stream().allMatch(husk ->
-                    husk.hasEffect(ModEffects.OBSERVED) == husk.getTags().contains("near"));
+                    husk.hasEffect(ModEffects.OBSERVED) == husk.getTags().contains("near"))
+                    && mari.size() == 1 && mari.get(0).distanceTo(player) < 16 && !mari.get(0).hasEffect(ModEffects.OBSERVED);
         });
+        commands(1, "mari reset");
         // CHEF'S HAT: +5% of max JUICE every 3 s.
         commands(1, "kill @e[type=husk,distance=..40]", "charm @s equip chefs_hat", "juice @s set 0");
         serverCheck(65, "CHEF'S HAT: JUICE comes back", player -> JuiceUtil.get(player).current() > 0);
@@ -1966,6 +1970,57 @@ public final class OmoriTestMod {
         commands(1, forestTp(90, 16, 12, 4, 150, 15));
         step(60, () -> screenshot("omoritest_pb_beach_right.png"));
         commands(1, "gamemode survival");
+
+        section("bridge_doors");
+        // The bridges' doors of smoke (maps 101, 102, 104: OMORI's "Bridge" ways that teleport), each over its bridge and
+        // as wide as it; walked into, OMORI is at the bridge it leads to (VAST FOREST PIER, map 326, isn't here: that one
+        // stays shut). The white drawing in the middle of the playground's ground is walked over.
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        step(1, () -> mc.options.hideGui = true);
+        commands(20, forestTp(92, 18.5F, 20.5F, 9, 0, 70));
+        step(60, () -> screenshot("omoritest_bd_playground_drawing.png"));
+        commands(1, "gamemode survival", forestTp(92, 16.5F, 23.5F, 1.05F, -90, 10));
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(45, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "the playground's white drawing walked over (no wall on it)", player -> {
+            float tx = Headspace.tileX(Headspace.PLAYGROUND, player.getX());
+            LOGGER.info("[OMORITEST] walked from tile 16.5 to {} (row {})", tx, Headspace.tileY(Headspace.PLAYGROUND, player.getZ()));
+            return tx > 20.5F;
+        });
+        for (int bridge : new int[]{101, 102, 103, 104}) {
+            com.omori.omorimod.headspace.HsMap m = Headspace.map(bridge);
+            for (com.omori.omorimod.headspace.HsMap.Transfer t : m.transfers) {
+                if (!"Bridge".equalsIgnoreCase(t.name()) || HsWorld.seam(bridge, t.map())) continue;
+                boolean west = t.x1() == 0, east = t.x0() == m.width - 1, across = west || east;
+                // (The bridge's tile in the way: what is walked on.)
+                int bx = t.x0(), by = t.y0();
+                for (int a = across ? t.y0() : t.x0(); a <= (across ? t.y1() : t.x1()); a++) {
+                    char c = across ? m.cell(t.x0(), a) : m.cell(a, t.y0());
+                    if (c == '.' || c == ',') {
+                        if (across) by = a; else bx = a;
+                        break;
+                    }
+                }
+                int dx = west ? 1 : east ? -1 : 0, dy = across ? 0 : 1;
+                float yaw = west ? 90 : east ? -90 : 180;
+                int level = m.level(bx, by);
+                String name = bridge + "_" + (west ? "west" : east ? "east" : "north") + "_to_" + t.map();
+                // (Seen from the middle of the bridge as drawn: east-west ones, their planks' side under them, 4 px further south.)
+                commands(1, "gamemode spectator", forestTp(bridge, bx + 0.5F + 4 * dx, by + 0.5F + 4 * dy + (across ? 0.125F : 0), 2.6F + 2 * level, yaw, 5));
+                step(40, () -> screenshot("omoritest_bd_" + name + ".png"));
+                commands(1, "gamemode survival", forestTp(bridge, bx + 0.5F + 3 * dx, by + 0.5F + 3 * dy, 1.05F + 2 * level, yaw, 0));
+                step(5, () -> mc.options.keyUp.setDown(true));
+                step(25, () -> mc.options.keyUp.setDown(false));
+                boolean opens = Headspace.known(t.map());
+                serverCheck(5, name + (opens ? ": walked into, at the bridge it leads to" : ": shut (nowhere to go), still on the bridge"), player -> {
+                    int now = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+                    LOGGER.info("[OMORITEST] {}: now on map {} at tile {}, {}", name, now, Headspace.tileX(now, player.getX()), Headspace.tileY(now, player.getZ()));
+                    return now == (opens ? t.map() : bridge);
+                });
+            }
+        }
+        step(1, () -> mc.options.hideGui = false);
 
         section("keyhole");
         // NEIGHBOR'S ROOM's door: LOOK INTO THE KEYHOLE goes straight to SOMETHING (every time it's open), then for 5

@@ -481,6 +481,7 @@ public final class BlackSpace {
     public static boolean sequenceTick(ServerPlayer player, int map, float x, float y) {
         // What was to happen by now (on a ride's map too: back to the room at its end).
         List<Later> due = LATER.get(player.getUUID());
+        Level was = player.level();
         if (due != null) {
             long now = player.level().getGameTime();
             for (Later l : List.copyOf(due)) {
@@ -490,9 +491,14 @@ public final class BlackSpace {
                 }
             }
         }
+        if (player.level() != was) {
+            // (Taken elsewhere by one of them: nothing more of this map now.)
+            return true;
+        }
         BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
         if (sequence == null || player.isSpectator() || !inSequences(player.level())) {
-            return !inSequences(player.level());
+            // (Not one of BLACK SPACE's sequences: the Vast Forest goes on as ever, its ways, "Mari?", its fears.)
+            return false;
         }
         repeat(player, sequence, x);
         spiderTick(player, sequence);

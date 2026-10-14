@@ -72,11 +72,12 @@ public final class CharmEffects {
             return;
         }
         long time = player.level().getGameTime();
-        // ABBI'S EYE: everything around stays OBSERVED (misses omori players 75% of the time).
+        // ABBI'S EYE: everything around stays OBSERVED (misses omori players 75% of the time), but "Mari?".
         if (charm.has(CharmEffect.OBSERVE_AROUND) && time % OBSERVE_EVERY_TICKS == 0) {
             for (LivingEntity entity : player.level().getEntitiesOfClass(LivingEntity.class,
                     player.getBoundingBox().inflate(OBSERVE_RANGE),
-                    entity -> entity != player && entity.isAlive() && entity.distanceTo(player) <= OBSERVE_RANGE)) {
+                    entity -> entity != player && !(entity instanceof com.omori.omorimod.headspace.MariEntity) && entity.isAlive()
+                            && entity.distanceTo(player) <= OBSERVE_RANGE)) {
                 entity.addEffect(new MobEffectInstance(ModEffects.OBSERVED, OBSERVE_TICKS, 0, false, false, true), player);
             }
         }

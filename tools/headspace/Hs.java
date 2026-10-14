@@ -77,9 +77,9 @@ public class Hs {
 
     /**
      * Areas (map, tiles x0, y0, x1, y1 inclusive) walked on whatever OMORI's collision says: RAFT STUMP's river and its
-     * banks, where its ride is watched from.
+     * banks, where its ride is watched from; the white drawing in the middle of the playground's ground.
      */
-    static final int[][] OPEN = {{304, 0, 24, 99, 34}};
+    static final int[][] OPEN = {{304, 0, 24, 99, 34}, {92, 18, 23, 18, 24}};
 
     static boolean inArea(int[][] areas, int id, int tx, int ty) {
         for (int[] a : areas) if (a[0] == id && tx >= a[1] && tx <= a[3] && ty >= a[2] && ty <= a[4]) return true;
