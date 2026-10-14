@@ -2320,7 +2320,9 @@ public final class OmoriTestMod {
         commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "clear @s", "recycle reset",
                 "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
-        commands(20, forestTp(92, 23, 36, 1, 180, 10), "vastforest lock all", "vastforest story start", "mari reset");
+        commands(20, forestTp(92, 23, 36, 1, 180, 10), "vastforest lock all", "vastforest story start", "mari reset",
+                // (Nothing of the user's world to fight meanwhile.)
+                "kill @e[type=!minecraft:player,distance=..160]", "effect give @s minecraft:resistance 900 4 true");
         step(40, () -> { });
         serverCheck(1, "from the start: no RECYCLING MACHINE, no way out", player -> {
             boolean machine = player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity;
@@ -2542,7 +2544,7 @@ public final class OmoriTestMod {
         step(1, () -> {
             mc.options.hideGui = true;
             Vec3 p = com.omori.omorimod.headspace.ForestStory.portal();
-            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(p.add(1.5, 0.6, -5), p));
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(p.add(1, 0.4, -3.2), p));
         });
         for (int i = 0; i < 3; i++) {
             int k = i;
@@ -2555,8 +2557,8 @@ public final class OmoriTestMod {
         // Into it: the loading screen, glitched; the Overworld's spawn; what she says there.
         serverCheck(1, "(OMORI into the way out, \"Mari?\" beside)", player -> {
             Vec3 p = com.omori.omorimod.headspace.ForestStory.portal();
-            maris(player).get(0).teleportTo(p.x + 1.5, p.y - 2, p.z + 1);
-            player.teleportTo(player.serverLevel(), p.x, p.y - 2, p.z + 0.5, 180, 0);
+            maris(player).get(0).teleportTo(p.x + 1.5, p.y - com.omori.omorimod.headspace.ForestStory.PORTAL_UP, p.z + 1);
+            player.teleportTo(player.serverLevel(), p.x, p.y - com.omori.omorimod.headspace.ForestStory.PORTAL_UP, p.z + 0.5, 180, 0);
             return true;
         });
         step(6, () -> {
@@ -2621,7 +2623,7 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
             mc.options.hideGui = false;
         });
-        commands(1, "kill @e[type=omori:key]", "vastforest unlock all", "recycle reset", "clear @s");
+        commands(1, "kill @e[type=omori:key]", "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s");
 
         section("keyhole");
         // NEIGHBOR'S ROOM's door: LOOK INTO THE KEYHOLE goes straight to SOMETHING (every time it's open), then for 5

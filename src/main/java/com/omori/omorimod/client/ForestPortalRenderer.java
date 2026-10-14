@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -24,9 +23,9 @@ import org.joml.Vector3f;
 import java.util.Random;
 
 /**
- * The way out of the playground (headspace/ForestStory): a dirt block twice as big, as a tesseract turning (the
+ * The way out of the playground (headspace/ForestStory): a grass block, as a tesseract turning (the
  * Wikipedia's "Rotating Tesseract": turning in the plane of x and w, seen in perspective from the fourth dimension),
- * its faces the dirt block's, solid; floating over the ground, glitching (jumping, stretched, torn apart, skipping,
+ * its faces the grass block's, solid; floating over the ground, glitching (jumping, stretched, torn apart, skipping,
  * red and cyan ghosts of it); torn into being all at once when it comes.
  */
 public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlockEntity> {
@@ -34,11 +33,13 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
     /** How long (ticks) it takes to come, glitching hard. */
     public static final int APPEAR_TICKS = 40;
     /** Its size: the 4D cube's half side (blocks, before perspective); the eye's distance in w; how fast it turns. */
-    private static final float HALF = 1, EYE = 3, TURN = 0.035F;
+    private static final float HALF = 0.5F, EYE = 3, TURN = 0.035F;
     /** Its 16 corners (each coordinate -1 or 1: bit i of the index, axis i). */
     private static final float[][] CORNERS = new float[16][4];
     /** Its 24 square faces: corners' indices round each. */
     private static final int[][] FACES = new int[24][];
+    /** The two axes each face lies along. */
+    private static final int[][] AXES = new int[24][];
 
     static {
         for (int i = 0; i < 16; i++) {
@@ -55,6 +56,7 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
                 for (int c = 0; c < 4; c++) if (c != a && c != b) others[o++] = c;
                 for (int fixed = 0; fixed < 4; fixed++) {
                     int base = (fixed & 1) << others[0] | (fixed >> 1 & 1) << others[1];
+                    AXES[f] = new int[]{a, b};
                     FACES[f++] = new int[]{base, base | 1 << a, base | 1 << a | 1 << b, base | 1 << b};
                 }
             }
@@ -109,7 +111,7 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
             return;
         }
         float size = coming && r.nextInt(3) == 0 ? 0.35F + 1.4F * r.nextFloat() : 1;
-        float jump = hard * (coming ? 1.2F : 0.5F);
+        float jump = hard * (coming ? 0.8F : 0.35F);
         float dx = (r.nextFloat() - 0.5F) * 2 * jump, dy = (r.nextFloat() - 0.5F) * jump, dz = (r.nextFloat() - 0.5F) * 2 * jump;
         // Stretched along one way, turned a jump ahead or back (frames skipped).
         float[] stretch = {1, 1, 1};
@@ -123,16 +125,15 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
         pose.mulPose(Axis.XP.rotation(0.35F));
         pose.scale(size * stretch[0], size * stretch[1], size * stretch[2]);
         Vector3f[] at = project(now * TURN + skip);
-        TextureAtlasSprite dirt = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(Blocks.DIRT.defaultBlockState());
         VertexConsumer c = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
-        faces(c, pose, pose.last().pose(), at, dirt, 0xFFFFFF, hard, r);
+        faces(c, pose, pose.last().pose(), at, -1, hard, r);
         // Red and cyan ghosts of it beside it.
         int ghosts = coming ? 1 + r.nextInt(2) : r.nextFloat() < 0.15F + hard ? 1 : 0;
         for (int g = 0; g < ghosts; g++) {
             pose.pushPose();
-            float apart = 0.2F + 0.4F * r.nextFloat() * (0.5F + hard);
+            float apart = 0.12F + 0.25F * r.nextFloat() * (0.5F + hard);
             pose.translate((r.nextFloat() - 0.5F) * 2 * apart, (r.nextFloat() - 0.5F) * apart, (r.nextFloat() - 0.5F) * 2 * apart);
-            faces(c, pose, pose.last().pose(), at, dirt, r.nextBoolean() ? 0xFF2B4E : 0x2BF6FF, hard, r);
+            faces(c, pose, pose.last().pose(), at, r.nextBoolean() ? 0xFF2B4E : 0x2BF6FF, hard, r);
             pose.popPose();
         }
         pose.popPose();
@@ -151,21 +152,44 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
         return out;
     }
 
-    /** Its faces, each the dirt block's face (lit from above and the front); torn apart ({@code hard}: how much). */
-    private static void faces(VertexConsumer c, PoseStack pose, Matrix4f m, Vector3f[] at, TextureAtlasSprite dirt, int tint,
-                              float hard, Random r) {
-        float[][] uv = {{dirt.getU0(), dirt.getV0()}, {dirt.getU1(), dirt.getV0()}, {dirt.getU1(), dirt.getV1()}, {dirt.getU0(), dirt.getV1()}};
-        for (int[] face : FACES) {
+    /** The grass block's top, as the plains colour it (its sides' grass is drawn green already). */
+    private static final int GRASS = 0x91BD59;
+
+    private static TextureAtlasSprite sprite(String name) {
+        return Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(net.minecraft.resources.ResourceLocation.withDefaultNamespace("block/" + name));
+    }
+
+    /**
+     * Its faces, a grass block's (lit from above and the front): those along the up axis (y, which its turn leaves be)
+     * its side, grass up; those across it its top (y +1, green) or its bottom (dirt). Torn apart ({@code hard}: how
+     * much); {@code tint} -1 as it is, else all of that colour (its ghosts).
+     */
+    private static void faces(VertexConsumer c, PoseStack pose, Matrix4f m, Vector3f[] at, int tint, float hard, Random r) {
+        TextureAtlasSprite top = sprite("grass_block_top"), side = sprite("grass_block_side"), bottom = sprite("dirt");
+        for (int f = 0; f < FACES.length; f++) {
+            int[] face = FACES[f];
+            int ax = AXES[f][0], bx = AXES[f][1];
+            boolean upright = ax == 1 || bx == 1;
+            boolean isTop = !upright && (face[0] >> 1 & 1) == 1;
+            TextureAtlasSprite s = upright ? side : isTop ? top : bottom;
+            int color = tint >= 0 ? tint : isTop ? GRASS : 0xFFFFFF;
             Vector3f a = at[face[0]], b = at[face[1]], d = at[face[3]];
             Vector3f n = new Vector3f(b).sub(a).cross(new Vector3f(d).sub(a));
             float len = n.length();
             float shade = len < 1e-5F ? 0.8F : 0.62F + 0.3F * Math.abs(n.y / len) + 0.15F * Math.abs(n.z / len);
-            int red = (int) ((tint >> 16 & 255) * Math.min(1, shade)), green = (int) ((tint >> 8 & 255) * Math.min(1, shade)),
-                    blue = (int) ((tint & 255) * Math.min(1, shade));
+            int red = (int) ((color >> 16 & 255) * Math.min(1, shade)), green = (int) ((color >> 8 & 255) * Math.min(1, shade)),
+                    blue = (int) ((color & 255) * Math.min(1, shade));
+            // Each corner's place on the picture: a side's across (its other axis) and up (y +1 at its top).
+            int across = upright ? (ax == 1 ? bx : ax) : ax, down = upright ? 1 : bx;
+            float[][] uv = new float[4][];
+            for (int i = 0; i < 4; i++) {
+                boolean u1 = (face[i] >> across & 1) == 1, v1 = upright ? (face[i] >> 1 & 1) == 0 : (face[i] >> down & 1) == 1;
+                uv[i] = new float[]{u1 ? s.getU1() : s.getU0(), v1 ? s.getV1() : s.getV0()};
+            }
             // Torn off: the face pushed out of its place.
             float tx = 0, ty = 0, tz = 0;
             if (hard > 0 && r.nextFloat() < hard * 0.25F) {
-                float far = 0.08F + 0.3F * r.nextFloat() * hard;
+                float far = (0.08F + 0.3F * r.nextFloat() * hard) * HALF;
                 tx = (r.nextFloat() - 0.5F) * 2 * far;
                 ty = (r.nextFloat() - 0.5F) * 2 * far;
                 tz = (r.nextFloat() - 0.5F) * 2 * far;

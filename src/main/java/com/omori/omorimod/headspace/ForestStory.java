@@ -38,7 +38,7 @@ import java.util.UUID;
  * The Vast Forest's story so far (the world's): "Mari?" met (her first words, OMORI asked to come along: it can't say
  * no); at the playground's way into the crossroads, the glitches where the forest isn't (her worry); come back, the
  * RECYCLING MACHINE glitches into being by the hopscotch; used, what it says (and the LOST DATA in the mirror); the
- * mirror gives it; recycled, a BREAD ("underwhelming"); then a dirt block, a tesseract, floats by the egg on the
+ * mirror gives it; recycled, a BREAD ("underwhelming"); then a grass block, a tesseract, floats by the egg on the
  * ground: a way out to the Overworld's spawn, one way, through a glitched loading screen; there, the first time, what
  * "Mari?" says. Its beats are played by the client (StoryPayload: its lines, its cinematics; client/ForestStoryClient),
  * which tells the server when one is over (StoryActionPayload).
@@ -56,8 +56,8 @@ public final class ForestStory {
      * middle than the mark is, the RECYCLING MACHINE glitches into being.
      */
     private static final float BACK_X = 23.595F, BACK_Y = 36.795F, MIDDLE_X = 21, MIDDLE_Y = 23;
-    /** The way out: by the egg on the ground (the user's spot, the playground's tiles), its middle 2 blocks up; half its size. */
-    public static final float PORTAL_X = 19.035F, PORTAL_Y = 35.96F, PORTAL_UP = 2, PORTAL_HALF = 1;
+    /** The way out: by the egg on the ground (the user's spot, the playground's tiles), its middle 1.5 blocks up (a block, floating); half its size. */
+    public static final float PORTAL_X = 19.035F, PORTAL_Y = 35.96F, PORTAL_UP = 1.5F, PORTAL_HALF = 0.5F;
     /** How near "Mari?" must be (following OMORI) to say anything. */
     private static final double MARI_NEAR = 16;
 
