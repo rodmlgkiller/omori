@@ -56,9 +56,9 @@ import java.util.UUID;
  * hanging (off its feet, once it has come down to the ground under it; dropping some of what it carries and of its EXP,
  * DefeatConfig); its WHITE DOOR comes out of nothing before it at least 5 blocks away (wherever it is, room for it or
  * not); OMORI lifts its head to it and it opens, a red hand reaches out of it, takes OMORI by its left hand and yanks
- * it off its feet and in; and it wakes up in WHITE SPACE, in the middle of its room, its HEART and JUICE full and
- * NEUTRAL. Meanwhile nothing hurts it. The door stays open a while (DefeatConfig) for anyone to follow; once OMORI's
- * arrival is over, WHITE SPACE gets a way back to where it fell, open as long, somewhere within 10 blocks of the
+ * it off its feet and in; and it wakes up in WHITE SPACE, in the middle of its room, part of its HEART and JUICE
+ * back (DefeatConfig), NEUTRAL. Meanwhile nothing hurts it. The door stays open a while (DefeatConfig) for anyone to
+ * follow; once OMORI's arrival is over, WHITE SPACE gets a way back to where it fell, open as long, somewhere within 10 blocks of the
  * room's middle, for whoever followed it (never OMORI itself: it leaves WHITE SPACE its own way).
  * /kill takes it the same way. Falling into the void instead, its door shows up at once lying right under it (the way
  * it was going its top), OMORI falls straight down into it (whatever way it was going no longer taking it anywhere) arms
@@ -80,8 +80,8 @@ public final class OmoriDefeat {
     public static final int FALL_OPENS = 2, FALL_MOST = 30, FALL_AFTER = 10;
     /**
      * Defeated in WHITE SPACE itself (no going back to it): on one knee, hurt, nothing can take its last HEART, pushing
-     * away the players around it; "OMORI did not succumb." over it (STAND_SAYS); it gets up (STAND_RISES) and is whole
-     * again, HEART and JUICE (STAND_END).
+     * away the players around it; "OMORI did not succumb." over it (STAND_SAYS); it gets up (STAND_RISES) with part of its
+     * HEART and JUICE back (STAND_END, DefeatConfig).
      */
     public static final int STAND_SAYS = 12, STAND_RISES = 60, STAND_END = 74;
     /**
@@ -540,11 +540,9 @@ public final class OmoriDefeat {
                 it.remove();
                 switch (s.kind) {
                     case STAND -> {
-                        // Up again, whole.
+                        // Up again, with what it gets back (whiteSpace.notSuccumbRecoveryPercent).
                         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
-                        player.setHealth(player.getMaxHealth());
-                        Juice juice = JuiceUtil.get(player);
-                        JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+                        recover(player, DefeatConfig.notSuccumbRecoveryPercent());
                     }
                     case STAB -> next.put(entry.getKey(), afterStab(player));
                     case RISE -> PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
@@ -588,10 +586,10 @@ public final class OmoriDefeat {
         }
     }
 
-    /** Through the door: WHITE SPACE, everything as new. */
+    /** Through the door: WHITE SPACE, with what it gets back there (defeat.escapeRecoveryPercent). */
     private static void finish(ServerPlayer player, Sequence s) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, DefeatPayload.over(player.getId()));
-        restore(player);
+        restore(player, DefeatConfig.escapeRecoveryPercent());
         Ground ground = s.fall() && player.server.getLevel(s.level) instanceof ServerLevel fellIn ? lastGround(player, fellIn) : null;
         WhiteSpace.send(player);
         Vec3 back = s.origin;
@@ -613,11 +611,20 @@ public final class OmoriDefeat {
         }
     }
 
-    /** HEART and JUICE full, NEUTRAL, nothing harmful on it. */
-    private static void restore(ServerPlayer player) {
-        player.setHealth(player.getMaxHealth());
+    /**
+     * Defeated, {@code percent} of its max HEART and JUICE back: its HEART (gone but its last 1) back to that much, never
+     * less than it has; its JUICE that much more, up to its max.
+     */
+    private static void recover(ServerPlayer player, int percent) {
+        double share = percent / 100.0;
+        player.setHealth(Math.max(player.getHealth(), Math.max(1, Math.round(player.getMaxHealth() * share))));
         Juice juice = JuiceUtil.get(player);
-        JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+        JuiceUtil.setAndSync(player, juice.withCurrent(Math.min(juice.max(), juice.current() + (int) Math.round(juice.max() * share))));
+    }
+
+    /** {@code percent} of its HEART and JUICE back ({@link #recover}), NEUTRAL, nothing harmful on it. */
+    private static void restore(ServerPlayer player, int percent) {
+        recover(player, percent);
         EmotionUtil.setAndSync(player, Emotion.NEUTRAL);
         player.clearFire();
         player.setAirSupply(player.getMaxAirSupply());
@@ -715,7 +722,9 @@ public final class OmoriDefeat {
                 Vec3 at = lastGround(player, level).at;
                 player.moveTo(at.x, at.y, at.z, player.getYRot(), 0);
             }
-            restore(player);
+            // What it would have got back (its STAB, nothing: it was not defeated).
+            restore(player, left.stand() ? DefeatConfig.notSuccumbRecoveryPercent()
+                    : left.kind == DefeatKind.GROUND || left.fall() ? DefeatConfig.escapeRecoveryPercent() : 0);
             if (!left.stand() && left.kind != DefeatKind.RISE) {
                 // (Got up again in WHITE SPACE, it is there already.)
                 player.getPersistentData().putBoolean(PENDING_TAG, true);

@@ -3065,6 +3065,7 @@ public final class OmoriTestMod {
                 "kill @e[type=experience_orb,distance=..30]");
         serverCheck(20, "(config: back after 2 s, half the EXP and things, door open 8 s)", player -> {
             com.omori.omorimod.battle.DefeatConfig.setForTests(2, "50%", "50%", 8);
+            com.omori.omorimod.battle.DefeatConfig.setRecoveryForTests(50, 50);
             com.omori.omorimod.battle.PlotArmor.restore(player);
             return true;
         });
@@ -3144,9 +3145,10 @@ public final class OmoriTestMod {
         });
         step(6, () -> check("its own view: the defeat's screen", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
         step(1, () -> screenshot("omoritest_defeat_0_knees.png"));
-        serverCheck(1, "nothing hurts it meanwhile", player -> {
+        serverCheck(1, "nothing hurts it meanwhile (its JUICE down to 2)", player -> {
             player.invulnerableTime = 0;
             player.hurt(player.damageSources().generic(), 200);
+            com.omori.omorimod.juice.JuiceUtil.setAndSync(player, com.omori.omorimod.juice.JuiceUtil.get(player).withCurrent(2));
             return player.getHealth() == 1 && com.omori.omorimod.battle.OmoriDefeat.active(player);
         });
         step(22, () -> screenshot("omoritest_defeat_1_door.png"));
@@ -3156,12 +3158,13 @@ public final class OmoriTestMod {
         step(7, () -> screenshot("omoritest_defeat_5_dragged.png"));
         step(8, () -> screenshot("omoritest_defeat_6_in.png"));
         step(25, () -> { });
-        serverCheck(1, "WHITE SPACE: the room's middle, HEART and JUICE full, NEUTRAL", player -> {
+        serverCheck(1, "WHITE SPACE: the room's middle, HEART back to 50%, JUICE 50% more (escapeRecoveryPercent), NEUTRAL", player -> {
             var juice = com.omori.omorimod.juice.JuiceUtil.get(player);
-            LOGGER.info("[OMORITEST] arrived {} at {} health {} juice {} emotion {}", player.level().dimension().location(), player.position(),
-                    player.getHealth(), juice, EmotionUtil.get(player));
+            LOGGER.info("[OMORITEST] arrived {} at {} health {} / {} juice {} emotion {}", player.level().dimension().location(), player.position(),
+                    player.getHealth(), player.getMaxHealth(), juice, EmotionUtil.get(player));
             return WhiteSpace.isIn(player.level()) && player.position().distanceTo(WhiteSpace.SPAWN) < 1
-                    && player.getHealth() == player.getMaxHealth() && juice.current() == juice.max()
+                    && player.getHealth() == Math.max(1, Math.round(player.getMaxHealth() * 0.5))
+                    && juice.current() == Math.min(juice.max(), 2 + (int) Math.round(juice.max() * 0.5))
                     && EmotionUtil.get(player) == com.omori.omorimod.emotion.Emotion.NEUTRAL;
         });
         step(30, () -> check("its arrival plays (with its skip button)", mc.screen instanceof WhiteSpaceIntroScreen));
@@ -3251,6 +3254,7 @@ public final class OmoriTestMod {
                 "kill @e[type=experience_orb,distance=..30]");
         serverCheck(20, "(config: nothing lost, door open 8 s; PLOT ARMOR ready)", player -> {
             com.omori.omorimod.battle.DefeatConfig.setForTests(600, "0", "0", 8);
+            com.omori.omorimod.battle.DefeatConfig.setRecoveryForTests(50, 50);
             com.omori.omorimod.battle.PlotArmor.restore(player);
             return com.omori.omorimod.battle.PlotArmor.ready(player);
         });
@@ -3375,10 +3379,10 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] fall: at most {} off over its door", offDoor[0]);
             check("...straight down into its door, not going on the way it was going", offDoor[0] < 0.3);
         });
-        serverCheck(1, "...fallen into its door: WHITE SPACE, HEART full", player -> {
-            LOGGER.info("[OMORITEST] after the fall {} at {} health {}", player.level().dimension().location(), player.position(),
-                    player.getHealth());
-            return fell[0] >= 0 && WhiteSpace.isIn(player.level()) && player.getHealth() == player.getMaxHealth()
+        serverCheck(1, "...fallen into its door: WHITE SPACE, HEART back to 50% (escapeRecoveryPercent)", player -> {
+            LOGGER.info("[OMORITEST] after the fall {} at {} health {} / {}", player.level().dimension().location(), player.position(),
+                    player.getHealth(), player.getMaxHealth());
+            return fell[0] >= 0 && WhiteSpace.isIn(player.level()) && player.getHealth() == Math.max(1, Math.round(player.getMaxHealth() * 0.5))
                     && !com.omori.omorimod.battle.OmoriDefeat.active(player);
         });
         step(30, () -> {
@@ -3586,9 +3590,10 @@ public final class OmoriTestMod {
         section("white_space_stand");
         // Defeated in WHITE SPACE itself (here /kill, past PLOT ARMOR): not taken anywhere; on one knee, hurt, nothing
         // takes its last HEART, the players around it pushed away, "OMORI did not succumb." typed over it; it gets up,
-        // HEART and JUICE full.
+        // its HEART back to whiteSpace.notSuccumbRecoveryPercent (here 25%, not the escape's 50%), its JUICE that much more.
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral");
-        serverCheck(20, "(to WHITE SPACE)", player -> {
+        serverCheck(20, "(to WHITE SPACE; getting up gives back 25%, escaping 50%)", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setRecoveryForTests(50, 25);
             WhiteSpace.send(player);
             return true;
         });
@@ -3669,11 +3674,14 @@ public final class OmoriTestMod {
         step(4, () -> screenshot("omoritest_ws_stand_knee_close2.png"));
         step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
         step(1, () -> mc.options.hideGui = false);
-        serverCheck(60, "up again: HEART and JUICE full, not taken", player -> {
+        serverCheck(60, "up again: HEART back to 25%, JUICE (1) 25% more (notSuccumbRecoveryPercent), not taken", player -> {
             var juice = com.omori.omorimod.juice.JuiceUtil.get(player);
-            LOGGER.info("[OMORITEST] up: taken {} health {} juice {}", com.omori.omorimod.battle.OmoriDefeat.active(player), player.getHealth(), juice);
-            return !com.omori.omorimod.battle.OmoriDefeat.active(player) && player.getHealth() == player.getMaxHealth()
-                    && juice.current() == juice.max() && WhiteSpace.isIn(player.level());
+            LOGGER.info("[OMORITEST] up: taken {} health {} / {} juice {}", com.omori.omorimod.battle.OmoriDefeat.active(player), player.getHealth(),
+                    player.getMaxHealth(), juice);
+            boolean ok = !com.omori.omorimod.battle.OmoriDefeat.active(player) && player.getHealth() == Math.max(1, Math.round(player.getMaxHealth() * 0.25))
+                    && juice.current() == Math.min(juice.max(), 1 + (int) Math.round(juice.max() * 0.25)) && WhiteSpace.isIn(player.level());
+            com.omori.omorimod.battle.DefeatConfig.setRecoveryForTests(50, 50);
+            return ok;
         });
         step(1, () -> screenshot("omoritest_ws_stand_up.png"));
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
@@ -7012,8 +7020,8 @@ public final class OmoriTestMod {
         section("foe_config");
         // OMORI's enemies as strong for OMORI as its table (omori-server.toml) makes it: with the table as it comes, as ever;
         // OMORI hitting harder there (ATTACK, SPEED, LUCK, HIT), their HEART as much bigger, so beating them takes as long;
-        // OMORI's HEART bigger, their hits as much harder. Reloaded, those already there take theirs again (hurt staying as
-        // hurt); the table back, they are as they were.
+        // OMORI's HEART bigger, their hits as much harder; SOMETHING itself keeps its HEART and DEFENSE. Reloaded, those
+        // already there take theirs again (hurt staying as hurt); the table back, they are as they were.
         java.util.List<java.util.List<? extends Integer>> tableWas = new java.util.ArrayList<>();
         java.util.List<com.omori.omorimod.foe.OmoriFoe> configFoes = new java.util.ArrayList<>();
         float[] configHeartWas = new float[3], configHitWas = new float[3];
@@ -7075,9 +7083,15 @@ public final class OmoriTestMod {
                 LOGGER.info("[OMORITEST] {} level {}: OMORI {}x as hard -> HEART {} (health {} x {}, was {}), its hit {} (was {}, OMORI's HEART {}x)",
                         configFoe.getType().getDescriptionId(), configLevels[i], ratio, heart, configFoe.getMaxHealth(), configFoe.heartScale(),
                         configHeartWas[i], configFoe.omoriDamage(), configHitWas[i], hitRatio);
-                ok &= ratio > 1.5 && Math.abs(heart - configHeartWas[i] * ratio) <= 0.5 * ratio + 0.51
+                // (SOMETHING itself: its 143 HEART and DEFENSE whatever the table says.)
+                double grows = i == 2 ? 1 : ratio;
+                ok &= ratio > 1.5 && Math.abs(heart - configHeartWas[i] * grows) <= 0.5 * grows + 0.51
                         && Math.abs(configFoe.omoriDamage() - configHitWas[i] * hitRatio) < 0.05;
             }
+            var something = configFoes.get(2);
+            LOGGER.info("[OMORITEST] SOMETHING: HEART {}, armor {}", something.getMaxHealth(), something.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR));
+            ok &= something.getMaxHealth() == com.omori.omorimod.something.SomethingMob.SOMETHING_HEART
+                    && something.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR) == com.omori.omorimod.something.SomethingMob.SOMETHING_DEFENSE;
             // IN THE WALLS past a mob's 1024: a hit of 100 takes as much less of its health.
             var walls = configFoes.get(1);
             float wallsWas = walls.getHealth();

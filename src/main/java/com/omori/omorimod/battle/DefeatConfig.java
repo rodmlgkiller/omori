@@ -9,7 +9,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class DefeatConfig {
 
     public static final ModConfigSpec SPEC;
-    private static final ModConfigSpec.IntValue PLOT_ARMOR_RECHARGE, PLOT_ARMOR_GRACE, DOOR_OPEN;
+    private static final ModConfigSpec.IntValue PLOT_ARMOR_RECHARGE, PLOT_ARMOR_GRACE, DOOR_OPEN, ESCAPE_RECOVERY, STAND_RECOVERY;
     private static final ModConfigSpec.ConfigValue<String> EXP_LOST, ITEMS_LOST;
     private static final ModConfigSpec.BooleanValue KEEP_LEVEL;
 
@@ -30,6 +30,14 @@ public final class DefeatConfig {
                 .define("itemsLost", "25%", DefeatConfig::validAmount);
         DOOR_OPEN = builder.comment("Seconds the WHITE DOOR (and WHITE SPACE's way back) stays open after it opens; anyone can go through.")
                 .defineInRange("doorOpenSeconds", 20, 1, 3600);
+        ESCAPE_RECOVERY = builder.comment("% of its max HEART and JUICE OMORI gets back as it reaches WHITE SPACE (dragged in by the red hands,",
+                        "or fallen into its door from the void): its HEART comes back to that much, its JUICE gets that much more (100: all).")
+                .defineInRange("escapeRecoveryPercent", 50, 0, 100);
+        builder.pop();
+        builder.comment("Defeated in WHITE SPACE itself (\"OMORI did not succumb.\"): it gets up again where it is.").push("whiteSpace");
+        STAND_RECOVERY = builder.comment("% of its max HEART and JUICE OMORI gets back as it gets up: its HEART comes back to that much, its",
+                        "JUICE gets that much more (100: all).")
+                .defineInRange("notSuccumbRecoveryPercent", 50, 0, 100);
         builder.pop();
         SPEC = builder.build();
     }
@@ -100,6 +108,22 @@ public final class DefeatConfig {
 
     public static int doorOpenTicks() {
         return get(DOOR_OPEN) * 20;
+    }
+
+    /** % of its max HEART and JUICE OMORI gets back reaching WHITE SPACE defeated (defeat.escapeRecoveryPercent). */
+    public static int escapeRecoveryPercent() {
+        return get(ESCAPE_RECOVERY);
+    }
+
+    /** % of its max HEART and JUICE OMORI gets back getting up in WHITE SPACE (whiteSpace.notSuccumbRecoveryPercent). */
+    public static int notSuccumbRecoveryPercent() {
+        return get(STAND_RECOVERY);
+    }
+
+    /** For tests: what OMORI gets back, reaching WHITE SPACE defeated and getting up there. */
+    public static void setRecoveryForTests(int escapePercent, int notSuccumbPercent) {
+        ESCAPE_RECOVERY.set(escapePercent);
+        STAND_RECOVERY.set(notSuccumbPercent);
     }
 
     /** For tests: the config's values set at once. */
