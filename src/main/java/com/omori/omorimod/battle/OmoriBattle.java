@@ -194,7 +194,7 @@ public final class OmoriBattle {
         sync(player);
     }
 
-    private static void sync(ServerPlayer player) {
+    public static void sync(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new SyncBattlePayload(get(player)));
     }
 }

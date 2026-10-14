@@ -1297,7 +1297,8 @@ public final class OmoriTestMod {
             closed[0] = true;
             mc.setScreen(null);
         });
-        commands(1, "keys @s reset", "kill @e[type=omori:key]", "gamemode survival", "class @s omori",
+        // (No "Mari?" following the player from the user's world: her in front would take the clicks.)
+        commands(1, "mari reset", "keys @s reset", "kill @e[type=omori:key]", "gamemode survival", "class @s omori",
                 "tp @s 1000.5 -60 1000.5 0 45", "item replace entity @s hotbar.1 with omori:key_w 2");
         step(5, () -> HangmanScreen.open());
         step(2, () -> check("no KEYS yet: the HANGMAN doesn't open", mc.screen == null));
@@ -1392,6 +1393,21 @@ public final class OmoriTestMod {
         });
         step(1, () -> mc.options.hideGui = false);
         commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0");
+
+        section("keys_sync");
+        // The client knows the player's KEYS (and CLAMS) after changing dimension, there and back.
+        commands(1, "keys @s reset", "keys @s give W", "keys @s give E", "clams @s set 37", "gamemode survival", "class @s omori");
+        step(5, () -> check("KEYS W, E and 37 CLAMS known", clientKeys("WE") && clientClams() == 37));
+        commands(1, "execute in minecraft:the_nether run tp @s 0 120 0");
+        step(40, () -> check("in the Nether: still known", mc.level.dimension() == net.minecraft.world.level.Level.NETHER && clientKeys("WE") && clientClams() == 37));
+        commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0");
+        step(40, () -> check("back in the Overworld: still known", mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && clientKeys("WE") && clientClams() == 37));
+        commands(1, "keys @s give L");
+        step(5, () -> check("a new KEY known", clientKeys("WEL")));
+        commands(1, "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        step(40, () -> check("in NEIGHBOR'S ROOM: still known", clientKeys("WEL") && clientClams() == 37));
+        commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0", "keys @s reset", "clams @s set 0");
+        step(20, () -> check("reset: none known", clientKeys("") && clientClams() == 0));
 
         section("whitespace");
         // WHITE SPACE: the first (long) arrival and the camera coming down, OMORI's start there (four things, their
@@ -9203,6 +9219,23 @@ public final class OmoriTestMod {
         Vec3 d = at.add(0, 1, 0).subtract(mc.player.getEyePosition());
         mc.player.setYRot((float) (Math.atan2(d.z, d.x) * 180 / Math.PI) - 90);
         mc.player.setXRot((float) -(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * 180 / Math.PI));
+    }
+
+    /** Whether the client's player knows exactly these HANGMAN KEYS (any order). */
+    private static boolean clientKeys(String letters) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return false;
+        var known = new java.util.TreeSet<>(com.omori.omorimod.hangman.Hangman.get(player).letters());
+        var wanted = new java.util.TreeSet<String>();
+        for (char c : letters.toCharArray()) wanted.add(String.valueOf(c));
+        LOGGER.info("[OMORITEST] client KEYS {} (wanted {})", known, wanted);
+        return known.equals(wanted);
+    }
+
+    /** The client's player's CLAMS, as it knows them. */
+    private static int clientClams() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? -1 : player.getData(com.omori.omorimod.ModAttachments.CLAMS);
     }
 
     /** Whether the scene's message box shows this line (by its lang key). */
