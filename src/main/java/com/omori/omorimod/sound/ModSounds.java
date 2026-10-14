@@ -120,6 +120,12 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MIRROR_GHOST = register("headspace.ghost_moving");
     /** A picnic eaten (OMORI's SE_Picnic). */
     public static final DeferredHolder<SoundEvent, SoundEvent> PICNIC = register("headspace.picnic");
+    /** The RECYCLING MACHINE recycling (OMORI's ★ RECYCLE: SE_can, GEN_beep, SE_recyling, se_elevator_ding, BA_rumble_2). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_CAN = register("recycle.can");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_BEEP = register("recycle.beep");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_TUNE = register("recycle.tune");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_DING = register("recycle.ding");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_RUMBLE = register("recycle.rumble");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     // OMORI menu (played only for the player using it).

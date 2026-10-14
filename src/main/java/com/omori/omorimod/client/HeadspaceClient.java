@@ -82,6 +82,8 @@ public final class HeadspaceClient {
     @SubscribeEvent
     public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
         ShopScreen.init0();
+        RecycleScreen.init0();
+        RecycleClient.init0();
         JamOverlay.init0();
         PlotArmorClient.init0();
         DefeatClient.init0();
@@ -111,8 +113,8 @@ public final class HeadspaceClient {
         if (!inForest() || mc.player == null) {
             return;
         }
-        if (MariCinematic.silent()) {
-            // MARI's picture breaking up: no music.
+        if (MariCinematic.silent() || RecycleClient.silent()) {
+            // MARI's picture breaking up, or a RECYCLING MACHINE recycling: no music.
             event.setMusic(null);
             return;
         }

@@ -1,0 +1,380 @@
+package com.omori.omorimod.recycle;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HeadspaceBlocks;
+import com.omori.omorimod.headspace.HsMap;
+import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.item.ModItems;
+import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.network.RecycleAbsorbPayload;
+import com.omori.omorimod.network.RecyclePayload;
+import com.omori.omorimod.sound.ModSounds;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/**
+ * FOREST PLAYGROUND's RECYCLING MACHINE (OMORI's objects_jy_recyclebin, in 3D: client/RecycleMachineRenderer): east of
+ * the hopscotch, facing it. It asks for things (its list, used); whoever stands within 3 blocks in front of its chute
+ * has them taken from their inventory one by one, flying into it (dropped there, the same). Given all it asked for,
+ * it recycles as OMORI's does (★ RECYCLE, CE 404: the music hushed, its can, its beep, its recycling tune while it
+ * jiggles, the ding, its screen's wave, a rumble) and gives what it gives out of its door; then asks for the next.
+ * What it has been given is the world's.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class RecycleMachine {
+
+    private static final String KEY = "headspace." + OmoriMod.MOD_ID + ".recycle.";
+
+    /** Where: map 92, its front on tile column 30's west edge, its middle on row 34's north edge, facing the hopscotch. */
+    public static final int FRONT_TILE_X = 30, MIDDLE_TILE_Y = 34;
+    public static final Direction FACING = Direction.WEST;
+    /**
+     * Its model's pixels (recycle/machine.json, made by tools/RecycleMachine: x as drawn, y up, z out of its
+     * front): its middle across, how far it reaches (its back, its hose), its chute's hole and its door.
+     */
+    public static final double MIDDLE_PX = 27.5, LEFT_PX = 1, RIGHT_PX = 64, BACK_PX = -28, TOP_PX = 55;
+    public static final Vec3 HOLE_PX = new Vec3(17.5, 7.5, 2.5), DOOR_PX = new Vec3(48.5, 5, 2);
+    /** How near its chute (blocks) things are taken, in front of it. */
+    public static final double REACH = 3;
+    /** One thing taken every so many ticks; its flight into the chute (ticks). */
+    public static final int ABSORB_EVERY = 5, FLIGHT_TICKS = 20;
+    /**
+     * Its recycling, ticks after the last thing went in (OMORI's frames / 3): the can (40 frames), the beep (50 more),
+     * the tune (20 more; 13 s, jiggling), the ding, its screen's wave (30 frames later), a rumble, what it gives.
+     */
+    public static final int CAN_AT = 13, BEEP_AT = 30, TUNE_AT = 37, TUNE_TICKS = 260, DING_AT = TUNE_AT + TUNE_TICKS + 2,
+            WAVE_AT = DING_AT + 10, RUMBLE_AT = WAVE_AT + 13, GIVE_AT = RUMBLE_AT + 17, DONE_AT = GIVE_AT + 30;
+
+    /** So many of something. */
+    public record Need(Supplier<? extends Item> item, int count) {
+    }
+
+    /** What it asks for, and what it gives for it. */
+    public record Request(List<Need> needs, Supplier<ItemStack> reward) {
+    }
+
+    /** What it asks for, in turn (for now, a try: LOST DATA for OMORI's BREAD). */
+    public static final List<Request> REQUESTS = List.of(
+            new Request(List.of(new Need(ModItems.LOST_DATA, 5)), () -> new ItemStack(ModItems.BREAD.get())));
+
+    private static long nextTake;
+
+    private RecycleMachine() {
+    }
+
+    // ---------------------------------------------------------------- where
+
+    private static HsWorld.Placement at() {
+        return HsWorld.placement(Headspace.PLAYGROUND);
+    }
+
+    private static int ground() {
+        HsMap map = Headspace.map(Headspace.PLAYGROUND);
+        return 2 * map.level(FRONT_TILE_X, MIDDLE_TILE_Y);
+    }
+
+    /** One of its model's points (px) in the world. */
+    public static Vec3 world(double x, double y, double z) {
+        HsWorld.Placement at = at();
+        Direction right = FACING.getCounterClockWise();
+        double across = (x - MIDDLE_PX) / 16, out = z / 16;
+        return new Vec3(at.blockX(FRONT_TILE_X) + FACING.getStepX() * out + right.getStepX() * across,
+                at.y() + 1 + ground() + y / 16,
+                at.blockZ(MIDDLE_TILE_Y) + FACING.getStepZ() * out + right.getStepZ() * across);
+    }
+
+    public static Vec3 hole() {
+        return world(HOLE_PX.x, HOLE_PX.y, HOLE_PX.z);
+    }
+
+    /** The blocks it stands in (its model's box, but what stands out of its front). */
+    private static List<BlockPos> footprint() {
+        Vec3 a = world(LEFT_PX, 0, BACK_PX), b = world(RIGHT_PX, TOP_PX, 0);
+        List<BlockPos> list = new ArrayList<>();
+        int x0 = (int) Math.floor(Math.min(a.x, b.x) + 1e-3), x1 = (int) Math.ceil(Math.max(a.x, b.x) - 1e-3);
+        int z0 = (int) Math.floor(Math.min(a.z, b.z) + 1e-3), z1 = (int) Math.ceil(Math.max(a.z, b.z) - 1e-3);
+        int y0 = (int) Math.floor(a.y), y1 = (int) Math.ceil(b.y);
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) for (int z = z0; z < z1; z++) list.add(new BlockPos(x, y, z));
+        return list;
+    }
+
+    /** The block that draws it (its model, its things flying in): its footprint's first. */
+    public static BlockPos pos() {
+        return footprint().get(0);
+    }
+
+    /**
+     * Laid out with the playground (Headspace): solid where it stands (used: its list), its block drawing it. Blocks
+     * by the playground's ground (y from its map's 0).
+     */
+    public static void place(Map<BlockPos, BlockState> blocks) {
+        int lift = at().y();
+        BlockPos main = pos();
+        for (BlockPos p : footprint()) {
+            blocks.put(p.below(lift), (p.equals(main) ? HeadspaceBlocks.RECYCLE_MACHINE : HeadspaceBlocks.RECYCLE_PART).get().defaultBlockState());
+        }
+    }
+
+    /** Whether a place is in front of its chute, near enough to have things taken. */
+    public static boolean inFront(Vec3 at) {
+        Vec3 hole = hole();
+        double outward = (at.x - hole.x) * FACING.getStepX() + (at.z - hole.z) * FACING.getStepZ();
+        return outward > -0.2 && at.distanceTo(hole) < REACH;
+    }
+
+    // ---------------------------------------------------------------- what it asks for
+
+    private static Data data(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_recycle");
+    }
+
+    /** What it asks for now (null: nothing more). */
+    private static Request current(Data data) {
+        return data.request < REQUESTS.size() ? REQUESTS.get(data.request) : null;
+    }
+
+    /** Which of its needs that is (still wanted), or -1. */
+    private static int need(Request request, Data data, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return -1;
+        }
+        for (int i = 0; i < request.needs().size(); i++) {
+            Need need = request.needs().get(i);
+            if (stack.is(need.item().get()) && data.given(i) < need.count()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean complete(Request request, Data data) {
+        for (int i = 0; i < request.needs().size(); i++) {
+            if (data.given(i) < request.needs().get(i).count()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Used: its list (what it asks for, how many it has of each), and what it says. */
+    public static void open(ServerPlayer player) {
+        Data data = data(player.server);
+        Request request = current(data);
+        List<RecyclePayload.Entry> entries = new ArrayList<>();
+        if (request != null) {
+            for (int i = 0; i < request.needs().size(); i++) {
+                Need need = request.needs().get(i);
+                entries.add(new RecyclePayload.Entry(new ItemStack(need.item().get()), Math.min(data.given(i), need.count()), need.count()));
+            }
+        }
+        String said = data.recycling >= 0 ? "busy" : request == null ? "nothing" : "asks";
+        PacketDistributor.sendToPlayer(player, new RecyclePayload(entries, Component.translatable(KEY + said)));
+    }
+
+    // ---------------------------------------------------------------- taking things, recycling
+
+    @SubscribeEvent
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != Headspace.LEVEL) {
+            return;
+        }
+        BlockPos pos = pos();
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof RecycleMachineBlockEntity)) {
+            return;
+        }
+        Data data = data(level.getServer());
+        long now = level.getGameTime();
+        if (data.recycling >= 0) {
+            recycle(level, data, now - data.recycling);
+            return;
+        }
+        Request request = current(data);
+        if (request == null || now < nextTake) {
+            return;
+        }
+        // Dropped in front of its chute first, then what those standing there carry.
+        AABB near = new AABB(hole(), hole()).inflate(REACH);
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, near, e -> e.isAlive() && inFront(e.position()))) {
+            int need = need(request, data, item.getItem());
+            if (need >= 0) {
+                ItemStack rest = item.getItem().copy();
+                ItemStack one = rest.split(1);
+                if (rest.isEmpty()) {
+                    item.discard();
+                } else {
+                    item.setItem(rest);
+                }
+                take(level, data, request, need, one, item.position().add(0, 0.25, 0), now);
+                return;
+            }
+        }
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator() || !player.isAlive() || !inFront(player.position().add(0, 0.9, 0))) {
+                continue;
+            }
+            Inventory inventory = player.getInventory();
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                // (Never what it wears.)
+                if (slot >= Inventory.INVENTORY_SIZE && slot < Inventory.INVENTORY_SIZE + 4) {
+                    continue;
+                }
+                int need = need(request, data, inventory.getItem(slot));
+                if (need >= 0) {
+                    ItemStack one = inventory.removeItem(slot, 1);
+                    take(level, data, request, need, one, player.position().add(0, 1.1, 0), now);
+                    return;
+                }
+            }
+        }
+    }
+
+    /** One thing taken: it flies into the chute (everyone near sees it); all it asked for, it recycles once it is in. */
+    private static void take(ServerLevel level, Data data, Request request, int need, ItemStack one, Vec3 from, long now) {
+        data.give(need);
+        nextTake = now + ABSORB_EVERY;
+        PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(pos()), new RecycleAbsorbPayload(pos(), one, from));
+        if (complete(request, data)) {
+            data.recycling = now + FLIGHT_TICKS;
+            data.setDirty();
+            sync(level, data);
+        }
+    }
+
+    /** Its recycling, {@code t} ticks after the last thing went in: OMORI's, step by step. */
+    private static void recycle(ServerLevel level, Data data, long t) {
+        if (t == CAN_AT) {
+            play(level, ModSounds.RECYCLE_CAN.get(), 1);
+        } else if (t == BEEP_AT) {
+            play(level, ModSounds.RECYCLE_BEEP.get(), 1.5F);
+        } else if (t == TUNE_AT) {
+            play(level, ModSounds.RECYCLE_TUNE.get(), 1);
+        } else if (t == DING_AT) {
+            play(level, ModSounds.RECYCLE_DING.get(), 1);
+        } else if (t == RUMBLE_AT) {
+            play(level, ModSounds.RECYCLE_RUMBLE.get(), 1);
+        } else if (t == GIVE_AT) {
+            Request request = current(data);
+            ItemStack reward = request == null ? ItemStack.EMPTY : request.reward().get();
+            if (!reward.isEmpty()) {
+                Vec3 door = world(DOOR_PX.x, DOOR_PX.y, DOOR_PX.z);
+                ItemEntity given = new ItemEntity(level, door.x, door.y, door.z, reward.copy());
+                given.setDeltaMovement(FACING.getStepX() * 0.18, 0.2, FACING.getStepZ() * 0.18);
+                given.setPickUpDelay(20);
+                level.addFreshEntity(given);
+                for (ServerPlayer player : level.players()) {
+                    if (player.distanceToSqr(door) < 24 * 24) {
+                        OmoriMessages.show(player, Component.translatable(KEY + "gave", reward.getHoverName()));
+                    }
+                }
+            }
+        } else if (t >= DONE_AT) {
+            // Done: on to what it asks for next.
+            data.request++;
+            data.given = new int[0];
+            data.recycling = -1;
+            data.setDirty();
+            sync(level, data);
+        }
+    }
+
+    private static void play(ServerLevel level, SoundEvent sound, float pitch) {
+        Vec3 at = world(MIDDLE_PX, 20, -12);
+        level.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, 1, pitch);
+    }
+
+    /** Its block told (everyone near sees it): when it started recycling, if it is. */
+    private static void sync(ServerLevel level, Data data) {
+        if (level.getBlockEntity(pos()) instanceof RecycleMachineBlockEntity machine) {
+            machine.setRecycling(data.recycling);
+        }
+    }
+
+    /** When it started (or starts) recycling, -1 if it isn't (its block, on being loaded). */
+    static long recycling(ServerLevel level) {
+        return data(level.getServer()).recycling;
+    }
+
+    /** Back as new: asking for its first things, nothing given (/recycle reset, tests). */
+    public static void reset(MinecraftServer server) {
+        Data data = data(server);
+        data.request = 0;
+        data.given = new int[0];
+        data.recycling = -1;
+        data.setDirty();
+        ServerLevel level = server.getLevel(Headspace.LEVEL);
+        if (level != null) {
+            sync(level, data);
+        }
+    }
+
+    /** For tests: how many of its first need it has now; what it asks for now (its index). */
+    public static int givenForTests(MinecraftServer server, int need) {
+        return data(server).given(need);
+    }
+
+    public static int requestForTests(MinecraftServer server) {
+        return data(server).request;
+    }
+
+    /** The world's: what it asks for now, how many of each it has, when it started recycling (-1: it isn't). */
+    static final class Data extends SavedData {
+        int request;
+        int[] given = new int[0];
+        long recycling = -1;
+
+        int given(int need) {
+            return need < given.length ? given[need] : 0;
+        }
+
+        void give(int need) {
+            if (need >= given.length) {
+                given = java.util.Arrays.copyOf(given, need + 1);
+            }
+            given[need]++;
+            setDirty();
+        }
+
+        static Data load(CompoundTag tag, HolderLookup.Provider registries) {
+            Data d = new Data();
+            d.request = tag.getInt("Request");
+            d.given = tag.getIntArray("Given");
+            d.recycling = tag.contains("Recycling") ? tag.getLong("Recycling") : -1;
+            return d;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putInt("Request", request);
+            tag.putIntArray("Given", given);
+            tag.putLong("Recycling", recycling);
+            return tag;
+        }
+    }
+}

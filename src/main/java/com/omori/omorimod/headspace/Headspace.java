@@ -436,6 +436,8 @@ public final class Headspace {
                 blocks.put(new BlockPos(at.blockX(MAILBOX_X) + dx, 2 * map.level(MAILBOX_X, MAILBOX_Y) + y, at.blockZ(MAILBOX_Y) + dz),
                         HeadspaceBlocks.MAILBOX.get().defaultBlockState());
             }
+            // The RECYCLING MACHINE by the hopscotch: solid, used (its list), drawn from its block.
+            com.omori.omorimod.recycle.RecycleMachine.place(blocks);
         }
         if (id == WEB_MAP) {
             // The spider web on the way to the LOST FOREST: nobody gets past it (but OMORI, not afraid, cuts it).

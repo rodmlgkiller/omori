@@ -27,6 +27,8 @@ public final class ModItems {
 
     public static final DeferredItem<ShinyKnifeItem> SHINY_KNIFE = ITEMS.register("shiny_knife", ShinyKnifeItem::new);
     public static final DeferredItem<SnackItem> BREAD = ITEMS.register("bread", () -> new SnackItem(() -> PocketItem.BREAD));
+    /** What the playground's RECYCLING MACHINE asks for first (recycle/RecycleMachine): glitching all over. */
+    public static final DeferredItem<LostDataItem> LOST_DATA = ITEMS.register("lost_data", LostDataItem::new);
 
     // TOYS (see Toy).
     public static final DeferredItem<ToyItem> JACKS = toy("jacks", () -> Toy.JACKS);

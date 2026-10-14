@@ -2022,6 +2022,162 @@ public final class OmoriTestMod {
         }
         step(1, () -> mc.options.hideGui = false);
 
+        section("recycle");
+        // The playground's RECYCLING MACHINE by the hopscotch (facing it): seen all round; its list; out of reach,
+        // nothing taken; dropped in front of its chute, taken; standing there, what it asks for taken from the
+        // inventory one by one (not the rest), each in higher; all of it, it recycles as OMORI's (no music, its
+        // jiggle), and a BREAD comes out of its door ("...dispensed BREAD"); then it asks for nothing more.
+        commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "recycle reset", "clear @s",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        serverCheck(20, "(by the RECYCLING MACHINE)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(27.5, 8, 120);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            return true;
+        });
+        step(40, () -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = true;
+        });
+        double[][] recycleViews = {{27.5, 26, 96, 27.5, 24, -14}, {-36, 44, 70, 27.5, 22, -14}, {92, 44, 70, 27.5, 22, -14},
+                {27.5, 46, -112, 27.5, 22, -14}, {27.5, 120, 46, 27.5, 20, -14}, {14, 14, 34, 17.5, 8, 0}};
+        String[] recycleViewNames = {"front", "left", "right", "back", "above", "chute"};
+        for (int i = 0; i < recycleViews.length; i++) {
+            double[] v = recycleViews[i];
+            String name = recycleViewNames[i];
+            step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(com.omori.omorimod.recycle.RecycleMachine.world(v[0], v[1], v[2]),
+                    com.omori.omorimod.recycle.RecycleMachine.world(v[3], v[4], v[5]))));
+            step(6, () -> screenshot("omoritest_recycle_" + name + ".png"));
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "its block there, drawing it; where it stands solid", player -> {
+            BlockPos pos = com.omori.omorimod.recycle.RecycleMachine.pos();
+            Vec3 middle = com.omori.omorimod.recycle.RecycleMachine.world(27.5, 16, -14);
+            boolean solid = !player.level().getBlockState(BlockPos.containing(middle)).getCollisionShape(player.level(), BlockPos.containing(middle)).isEmpty();
+            LOGGER.info("[OMORITEST] RECYCLING MACHINE at {} ({}), its middle {} solid {}", pos, player.level().getBlockState(pos), middle, solid);
+            return player.level().getBlockEntity(pos) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity && solid;
+        });
+        commands(1, "gamemode survival", "give @s omori:lost_data 3", "give @s minecraft:dirt 4");
+        serverCheck(1, "(OMORI 7 blocks in front of it, with 3 LOST DATA and dirt)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 112);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            return true;
+        });
+        serverCheck(20, "out of its reach: nothing taken", player -> com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0) == 0
+                && player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) == 3);
+        serverCheck(1, "(its list opened)", player -> {
+            useAt(player, com.omori.omorimod.recycle.RecycleMachine.pos());
+            return true;
+        });
+        step(10, () -> check("its list: LOST DATA, 0 of 5, what it says", mc.screen instanceof com.omori.omorimod.client.RecycleScreen s
+                && s.entries().size() == 1 && s.entries().get(0).item().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())
+                && s.entries().get(0).given() == 0 && s.entries().get(0).needed() == 5
+                && s.message().getString().equals(net.minecraft.network.chat.Component.translatable("headspace.omori.recycle.asks").getString())));
+        step(40, () -> screenshot("omoritest_recycle_list.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "(two LOST DATA dropped in front of its chute)", player -> {
+            for (int i = 0; i < 2; i++) {
+                Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(14 + 8 * i, 4, 22);
+                var dropped = new net.minecraft.world.entity.item.ItemEntity(player.level(), at.x, at.y, at.z,
+                        new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get()));
+                dropped.setPickUpDelay(400);
+                player.level().addFreshEntity(dropped);
+            }
+            return true;
+        });
+        step(1, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(com.omori.omorimod.recycle.RecycleMachine.world(-30, 30, 60),
+                    com.omori.omorimod.recycle.RecycleMachine.world(17.5, 10, 18)));
+        });
+        step(10, () -> screenshot("omoritest_recycle_flying.png"));
+        serverCheck(30, "dropped in front of its chute: both taken", player -> {
+            int given = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0);
+            long left = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(12),
+                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).size();
+            LOGGER.info("[OMORITEST] given {}, LOST DATA still on the ground {}", given, left);
+            return given == 2 && left == 0;
+        });
+        serverCheck(1, "(OMORI 2 blocks in front of its chute)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            return true;
+        });
+        step(9, () -> screenshot("omoritest_recycle_taking.png"));
+        long[] recycleStart = {-1};
+        serverCheck(25, "...what it asks for taken from the inventory, one by one, the dirt kept", player -> {
+            int given = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0);
+            LOGGER.info("[OMORITEST] given {}, LOST DATA left {}, dirt {}", given,
+                    player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()), player.getInventory().countItem(net.minecraft.world.item.Items.DIRT));
+            return given == 5 && player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) == 0
+                    && player.getInventory().countItem(net.minecraft.world.item.Items.DIRT) == 4;
+        });
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] last pitch {}", com.omori.omorimod.client.RecycleClient.lastPitch);
+            check("each one in a little higher (in a row)", com.omori.omorimod.client.RecycleClient.lastPitch > 0.8F);
+        });
+        serverCheck(1, "all it asked for: it recycles", player -> {
+            if (player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity m) {
+                recycleStart[0] = m.recycling();
+            }
+            LOGGER.info("[OMORITEST] recycling from {} (now {})", recycleStart[0], player.level().getGameTime());
+            return recycleStart[0] >= 0;
+        });
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(com.omori.omorimod.recycle.RecycleMachine.world(96, 26, 64),
+                com.omori.omorimod.recycle.RecycleMachine.world(27.5, 24, -14))));
+        step(com.omori.omorimod.recycle.RecycleMachine.TUNE_AT + 30, () -> check("no music while it recycles", com.omori.omorimod.client.RecycleClient.silent()));
+        for (int i = 0; i < 4; i++) {
+            int k = i;
+            step(i == 0 ? 0 : 2, () -> screenshot("omoritest_recycle_tune_" + k + ".png"));
+        }
+        serverCheck(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT - com.omori.omorimod.recycle.RecycleMachine.TUNE_AT - 22,
+                "(its ding, its wave, the rumble: then it gives)", player -> {
+                    LOGGER.info("[OMORITEST] {} ticks into its recycling", player.level().getGameTime() - recycleStart[0]);
+                    return true;
+                });
+        serverCheck(8, "a BREAD out of its door", player -> {
+            Vec3 door = com.omori.omorimod.recycle.RecycleMachine.world(48.5, 5, 2);
+            var breads = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(door, door).inflate(4),
+                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.BREAD.get()));
+            LOGGER.info("[OMORITEST] breads by its door {}", breads.stream().map(e -> e.position().toString()).toList());
+            return breads.size() == 1;
+        });
+        step(2, () -> {
+            var said = OmoriMessageBox.currentText();
+            LOGGER.info("[OMORITEST] said: {}", said == null ? null : said.getString());
+            check("...\"The RECYCLING MACHINE dispensed BREAD.\"", said != null && said.getString().contains("BREAD"));
+        });
+        step(10, () -> screenshot("omoritest_recycle_gave.png"));
+        serverCheck(com.omori.omorimod.recycle.RecycleMachine.DONE_AT - com.omori.omorimod.recycle.RecycleMachine.GIVE_AT,
+                "done: it asks for nothing more now, not recycling", player -> {
+                    boolean idle = player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity m
+                            && m.recycling() < 0;
+                    return com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server) == 1 && idle;
+                });
+        // LOST DATA itself: held, and in the inventory, glitching.
+        step(1, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        commands(1, "give @s omori:lost_data 2");
+        step(2, () -> mc.player.getInventory().selected = mc.player.getInventory().findSlotMatchingItem(new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get())));
+        step(20, () -> screenshot("omoritest_recycle_lost_data_held.png"));
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        step(10, () -> {
+            String a = new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get()).getHoverName().getString();
+            LOGGER.info("[OMORITEST] LOST DATA's name now: {}", a);
+            screenshot("omoritest_recycle_lost_data_inventory.png");
+        });
+        step(5, () -> {
+            String b = new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get()).getHoverName().getString();
+            LOGGER.info("[OMORITEST] LOST DATA's name a moment later: {}", b);
+            mc.setScreen(null);
+        });
+        commands(1, "recycle reset", "clear @s", "kill @e[type=item,distance=..20]");
+
         section("keyhole");
         // NEIGHBOR'S ROOM's door: LOOK INTO THE KEYHOLE goes straight to SOMETHING (every time it's open), then for 5
         // minutes the keyhole and the way back to WHITE SPACE are locked.

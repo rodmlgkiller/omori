@@ -619,6 +619,18 @@
   "headspace.omori.mari.angry.3": "...I'm not angry. I'm just disappointed.",
   "headspace.omori.mari.waits": "I'll wait for you at the picnic, okay?",
   "headspace.omori.mailbox.empty": "... On a closer look, there is no one inside.",
+  "headspace.omori.recycle.name": "RECYCLING MACHINE",
+  "headspace.omori.recycle.asks": "A RECYCLING MACHINE.
+It is asking for these. Stand in front of its chute to put them in.",
+  "headspace.omori.recycle.nothing": "A RECYCLING MACHINE.
+It doesn't want anything right now.",
+  "headspace.omori.recycle.busy": "The RECYCLING MACHINE is recycling...",
+  "headspace.omori.recycle.gave": "The RECYCLING MACHINE dispensed %s.
+Thanks for doing your part in keeping the environment clean.",
+  "headspace.omori.recycle.count": "GIVEN: %s/%s",
+  "item.omori.lost_data": "LOST DATA",
+  "block.omori.hs_recycle": "RECYCLING MACHINE",
+  "block.omori.hs_recycle_machine": "RECYCLING MACHINE",
   "headspace.omori.mailbox.taken": "You took %s.",
   "headspace.omori.mailbox.bought": "You bought %s.",
   "headspace.omori.mailbox.none_left": "There are none left.",
@@ -632,6 +644,7 @@
   "headspace.omori.mari.welcome.2": "Hello again, OMORI. I saved you a seat at the picnic.",
   "block.omori.hs_mailbox": "MAILBOX",
   "command.omori.mari.reset": "\"Mari?\" reset: her cinematic will play again at the playground.",
+  "command.omori.recycle.reset": "The RECYCLING MACHINE is as new: asking for its first things again.",
   "command.omori.mari.reset.none": "Couldn't reset \"Mari?\".",
   "command.omori.mari.summon": "\"Mari?\" is next to %s, following.",
   "command.omori.mari.summon.none": "Couldn't summon \"Mari?\".",

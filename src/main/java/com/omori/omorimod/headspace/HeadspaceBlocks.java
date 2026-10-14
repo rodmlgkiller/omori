@@ -41,10 +41,18 @@ public final class HeadspaceBlocks {
     public static final DeferredBlock<HsStepBlock> STEP = BLOCKS.register("hs_step", () -> new HsStepBlock(forest()));
     public static final DeferredBlock<HsTrunkBlock> TRUNK = BLOCKS.register("hs_trunk", () -> new HsTrunkBlock(forest()));
     public static final DeferredBlock<HsLadderBlock> LADDER = BLOCKS.register("hs_ladder", () -> new HsLadderBlock(forest()));
+    /** The playground's RECYCLING MACHINE (recycle/RecycleMachine): where it stands, and its block that draws it. */
+    public static final DeferredBlock<HsBlock> RECYCLE_PART = BLOCKS.register("hs_recycle", () -> new HsBlock(forest(), HsBlock.Kind.RECYCLE));
+    public static final DeferredBlock<com.omori.omorimod.recycle.RecycleMachineBlock> RECYCLE_MACHINE = BLOCKS.register("hs_recycle_machine",
+            () -> new com.omori.omorimod.recycle.RecycleMachineBlock(forest()));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HsAnchorBlockEntity>> ANCHOR_ENTITY =
             BLOCK_ENTITIES.register("hs_anchor", () -> BlockEntityType.Builder.of(HsAnchorBlockEntity::new, ANCHOR.get()).build(null));
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.omori.omorimod.recycle.RecycleMachineBlockEntity>> RECYCLE_MACHINE_ENTITY =
+            BLOCK_ENTITIES.register("hs_recycle_machine", () -> BlockEntityType.Builder.of(com.omori.omorimod.recycle.RecycleMachineBlockEntity::new,
+                    RECYCLE_MACHINE.get()).build(null));
 
     private HeadspaceBlocks() {
     }
