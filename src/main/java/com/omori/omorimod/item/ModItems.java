@@ -81,6 +81,10 @@ public final class ModItems {
         }
     }
 
+    /** OMORI's WATERMELONS (melon/WatermelonBlock), to be placed: the green one (SNACKS, TOYS), the blue one (CHARMS). */
+    public static final DeferredItem<BlockItem> WATERMELON = ITEMS.registerSimpleBlockItem(com.omori.omorimod.melon.WatermelonBlocks.WATERMELON);
+    public static final DeferredItem<BlockItem> CHARM_WATERMELON = ITEMS.registerSimpleBlockItem(com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELON);
+
     /**
      * The glitches (glitch/GlitchKind), in the order they come. Each egg its own icon, not tinted: half its mob's spawn egg,
      * half its OMORI enemy, glitching (textures/item/glitch_*_spawn_egg.png, animated; made by tools/GlitchEggs).

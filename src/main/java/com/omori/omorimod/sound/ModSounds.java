@@ -128,6 +128,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_RUMBLE = register("recycle.rumble");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
+    /** A WATERMELON smashed (OMORI's SE_Watermelon). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> WATERMELON_SMASH = register("watermelon.smash");
     // OMORI menu (played only for the player using it).
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_OPEN = register("menu.open");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_CURSOR = register("menu.cursor");

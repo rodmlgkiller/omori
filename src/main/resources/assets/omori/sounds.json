@@ -111,6 +111,7 @@
   "neighbors.locked_door": {"subtitle": "subtitles.omori.neighbors.locked_door", "sounds": ["omori:neighbors/se_locked_door"]},
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
   "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},
+  "watermelon.smash": {"subtitle": "subtitles.omori.watermelon.smash", "sounds": ["omori:blackspace/se/se_watermelon"]},
   "menu.open": {"sounds": ["omori:menu/open"]},
   "menu.cursor": {"sounds": ["omori:menu/cursor"]},
   "menu.select": {"sounds": ["omori:menu/select"]},
