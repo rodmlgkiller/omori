@@ -1369,6 +1369,30 @@ public final class OmoriTestMod {
         step(1, () -> selectSlot(0));
         step(1, () -> HangmanScreen.closeGame = () -> mc.stop());
 
+        section("spawn_key");
+        // The KEY S at the world's spawn from its start (once per world).
+        commands(1, "keys @s reset", "gamemode survival", "class @s omori");
+        serverCheck(1, "(by the world's spawn, looking at it)", player -> {
+            var level = player.server.overworld();
+            BlockPos spawn = level.getSharedSpawnPos();
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ());
+            player.teleportTo(level, spawn.getX() + 0.5, y, spawn.getZ() + 3.5, 180, 15);
+            return true;
+        });
+        serverCheck(20, "the KEY S lies at the world's spawn", player -> {
+            BlockPos spawn = player.server.overworld().getSharedSpawnPos();
+            var keys = player.serverLevel().getEntitiesOfClass(KeyEntity.class, new net.minecraft.world.phys.AABB(spawn).inflate(2, 64, 2),
+                    k -> k.letter() == 'S');
+            LOGGER.info("[OMORITEST] spawn {}, KEYS S there {}", spawn, keys.stream().map(k -> k.position().toString()).toList());
+            return keys.size() == 1;
+        });
+        step(5, () -> {
+            mc.options.hideGui = true;
+            screenshot("omoritest_spawn_key.png");
+        });
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0");
+
         section("whitespace");
         // WHITE SPACE: the first (long) arrival and the camera coming down, OMORI's start there (four things, their
         // scenes, the knife), later (short) arrivals, the loop, and what never happens there (weather, breaking,
