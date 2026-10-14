@@ -8,6 +8,7 @@ import com.omori.omorimod.headspace.MariEntity;
 import com.omori.omorimod.item.ShinyKnifeItem;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.stats.OmoriArmor;
+import com.omori.omorimod.stats.OmoriCombat;
 import com.omori.omorimod.stats.OmoriStats;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -47,6 +48,10 @@ public abstract class OmoriFoe extends Monster {
     private int omoriLevel;
     /** One of its hits on an OMORI. */
     private float omoriDamage;
+    /** The table it took its stats from (OmoriStats#tableVersion): reloaded, it takes them again. */
+    private int tableVersion = -1;
+    /** Its HEART over its Minecraft health: more than a mob can have (see {@link #setHeart}). */
+    private float heartScale = 1;
 
     protected OmoriFoe(EntityType<? extends OmoriFoe> type, Level level) {
         super(type, level);
@@ -116,6 +121,9 @@ public abstract class OmoriFoe extends Monster {
         if (!level().isClientSide && omoriLevel == 0) {
             // (Summoned as it was saved, with no level: one of its kind's.)
             setOmoriLevel(randomLevel());
+        } else if (!level().isClientSide && tableVersion != OmoriStats.tableVersion()) {
+            // The config reloaded: OMORI's table may say otherwise now.
+            applyLevel();
         }
     }
 
@@ -142,19 +150,53 @@ public abstract class OmoriFoe extends Monster {
     }
 
     /**
-     * Its stats for its level: as much HEART as that OMORI's hits ({@link FoeKind#hits}) take away, and hits that take
-     * that OMORI's {@link FoeKind#share} of HEART after its DEFENSE. (Again on each load: the table may have changed.)
-     * Hurt, it stays as hurt.
+     * How much harder than the table as it comes (OmoriStatsConfig's defaults) the configured one makes an OMORI of that
+     * level hit, all told: its hit ({@link #omoriHit}: ATTACK), how often it lands (HIT), its criticals (LUCK: x1.5 +2,
+     * OmoriCombat) and how often it swings (SPEED, OmoriStatsApplier). 1 with the default table.
+     */
+    public static float offenseRatio(int level) {
+        return offense(OmoriStats.forLevel(level)) / Math.max(1e-6F, offense(OmoriStats.defaultsForLevel(level)));
+    }
+
+    /** What an OMORI with these stats takes away in a while of hitting (in no unit: only compared). */
+    private static float offense(OmoriStats stats) {
+        double hit = Mth.clamp(stats.hit(), 0, 100) / 100, luck = Mth.clamp(stats.luck(), 0, 100) / 100;
+        double perHit = omoriHit(stats) * (1 + (OmoriCombat.CRIT_MULTIPLIER - 1) * luck) + OmoriCombat.CRIT_BONUS * luck;
+        return (float) (hit * perHit * Math.max(0, 1 + stats.speed() / 200));
+    }
+
+    /**
+     * Its stats for its level: as much HEART as that OMORI's hits ({@link FoeKind#hits}) take away with the table as it
+     * comes, as much more or less as the configured table makes that OMORI hit harder or softer ({@link #offenseRatio}),
+     * so beating it takes as long whatever the table says; and hits that take that OMORI's {@link FoeKind#share} of HEART
+     * after its DEFENSE (both as configured). Again on each load and config reload: the table may have changed. Hurt, it
+     * stays as hurt.
      */
     protected void applyLevel() {
         if (omoriLevel == 0) {
             return;
         }
-        OmoriStats stats = OmoriStats.forLevel(omoriLevel);
+        tableVersion = OmoriStats.tableVersion();
+        setHeart(hits() * omoriHit(OmoriStats.defaultsForLevel(omoriLevel)) * offenseRatio(omoriLevel));
+        omoriDamage = share() * (float) OmoriStats.forLevel(omoriLevel).heart();
+    }
+
+    /**
+     * Its HEART that much, hurt staying as hurt. Over what Minecraft lets a mob have (1024), it has that and takes as much
+     * less of each hit ({@link #heartScale}, OmoriCombat): all the same.
+     */
+    protected void setHeart(float heart) {
         float was = getMaxHealth(), hurt = was > 0 ? Mth.clamp(getHealth() / was, 0, 1) : 1;
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(1, Math.round(hits() * omoriHit(stats))));
+        AttributeInstance maxHealth = getAttribute(Attributes.MAX_HEALTH);
+        float most = (float) maxHealth.getAttribute().value().sanitizeValue(Double.MAX_VALUE);
+        heartScale = Math.max(1, heart / most);
+        maxHealth.setBaseValue(Math.max(1, Math.round(heart / heartScale)));
         setHealth(getMaxHealth() * hurt);
-        omoriDamage = share() * (float) stats.heart();
+    }
+
+    /** How many times its HEART is over its Minecraft health (1 most often): of each hit it takes that much less. */
+    public float heartScale() {
+        return heartScale;
     }
 
     /** Whether its armor works as an OMORI's (OmoriArmor: no cap, up to 95% of a hit) instead of vanilla's. */

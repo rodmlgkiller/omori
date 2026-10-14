@@ -50,7 +50,7 @@ import java.util.WeakHashMap;
 public final class OmoriCombat {
 
     private static final float VARIANCE = 0.2F;
-    private static final float CRIT_MULTIPLIER = 1.5F, CRIT_BONUS = 2;
+    public static final float CRIT_MULTIPLIER = 1.5F, CRIT_BONUS = 2;
     /** Vanilla ignores hits while the target is still flashing from the last one (unless they hit harder). */
     private static final int HURT_COOLDOWN_TICKS = 10;
     private static final int VANILLA_INVULNERABILITY_TICKS = 20;
@@ -175,6 +175,14 @@ public final class OmoriCombat {
         return HURT_COOLDOWN_TICKS + Math.min(blocking, VANILLA_INVULNERABILITY_TICKS - HURT_COOLDOWN_TICKS);
     }
 
+    /** One of OMORI's enemies with more HEART than a mob can have (OmoriFoe#heartScale): as much less of each hit. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onFoeDamagePre(LivingDamageEvent.Pre event) {
+        if (event.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe && foe.heartScale() > 1) {
+            event.setNewDamage(event.getNewDamage() / foe.heartScale());
+        }
+    }
+
     /**
      * After armor and before absorption: anyone SAD / ANGRY takes less / more (emotions.multiplyDamageTaken, see
      * EmotionEffects#damageTaken); anyone sad (omori or not, mobs too) pays part of the HP damage with JUICE, while it
@@ -228,7 +236,9 @@ public final class OmoriCombat {
      */
     @SubscribeEvent
     public static void onDamageTaken(LivingDamageEvent.Post event) {
-        int shown = Popup.displayAmount(event.getNewDamage());
+        // (Of HEART over a mob's: as much as it took of it, OmoriFoe#heartScale.)
+        int shown = Popup.displayAmount(event.getNewDamage()
+                * (event.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe ? foe.heartScale() : 1));
         if (shown <= 0) {
             return; // e.g. all of it went to JUICE, which shows its own prop
         }

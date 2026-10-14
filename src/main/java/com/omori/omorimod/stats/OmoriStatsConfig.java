@@ -31,7 +31,7 @@ public final class OmoriStatsConfig {
     static final List<Integer> DEFAULT_HIT = constant(100);
 
     public static final ModConfigSpec SPEC;
-    static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEART, JUICE, ATTACK, DEFENSE, SPEED, LUCK, HIT;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEART, JUICE, ATTACK, DEFENSE, SPEED, LUCK, HIT;
     private static final ModConfigSpec.DoubleValue MAX_ARMOR_REDUCTION;
     /** Damage taken by SAD / DEPRESSED / MISERABLE and ANGRY / ENRAGED / FURIOUS (see {@link #EMOTIONS_MULTIPLY_DAMAGE}). */
     static final List<Double> DEFAULT_SAD_TAKEN = List.of(0.9, 0.85, 0.8), DEFAULT_ANGRY_TAKEN = List.of(1.2, 1.3, 1.4);

@@ -108,10 +108,14 @@ public final class OmoriStatsApplier {
         }
     }
 
-    /** Editing omori-server.toml applies to everyone online. */
+    /** Editing omori-server.toml applies to everyone online, and to OMORI's enemies (OmoriFoe#tick). */
     @SubscribeEvent
     public static void onConfigReload(ModConfigEvent.Reloading event) {
-        if (event.getConfig().getSpec() == OmoriStatsConfig.SPEC && ServerLifecycleHooks.getCurrentServer() != null) {
+        if (event.getConfig().getSpec() != OmoriStatsConfig.SPEC) {
+            return;
+        }
+        OmoriStats.tableChanged();
+        if (ServerLifecycleHooks.getCurrentServer() != null) {
             var server = ServerLifecycleHooks.getCurrentServer();
             server.execute(() -> server.getPlayerList().getPlayers().forEach(player -> apply(player, false)));
         }

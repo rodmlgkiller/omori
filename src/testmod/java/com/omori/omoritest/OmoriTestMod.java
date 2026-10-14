@@ -7009,6 +7009,111 @@ public final class OmoriTestMod {
             return stronger;
         });
 
+        section("foe_config");
+        // OMORI's enemies as strong for OMORI as its table (omori-server.toml) makes it: with the table as it comes, as ever;
+        // OMORI hitting harder there (ATTACK, SPEED, LUCK, HIT), their HEART as much bigger, so beating them takes as long;
+        // OMORI's HEART bigger, their hits as much harder. Reloaded, those already there take theirs again (hurt staying as
+        // hurt); the table back, they are as they were.
+        java.util.List<java.util.List<? extends Integer>> tableWas = new java.util.ArrayList<>();
+        java.util.List<com.omori.omorimod.foe.OmoriFoe> configFoes = new java.util.ArrayList<>();
+        float[] configHeartWas = new float[3], configHitWas = new float[3];
+        int[] configLevels = {12, 45, 25};
+        var configTable = java.util.List.of(com.omori.omorimod.stats.OmoriStatsConfig.HEART, com.omori.omorimod.stats.OmoriStatsConfig.ATTACK,
+                com.omori.omorimod.stats.OmoriStatsConfig.SPEED, com.omori.omorimod.stats.OmoriStatsConfig.LUCK, com.omori.omorimod.stats.OmoriStatsConfig.HIT);
+        commands(1, "gamemode creative");
+        serverCheck(1, "the table as it comes: OMORI hitting as hard as ever at every level, three enemies as ever (one half hurt)", player -> {
+            boolean asItComes = true, asHard = true;
+            for (int level = 1; level <= 50; level++) {
+                asItComes &= com.omori.omorimod.stats.OmoriStats.forLevel(level).equals(com.omori.omorimod.stats.OmoriStats.defaultsForLevel(level));
+                asHard &= com.omori.omorimod.foe.OmoriFoe.offenseRatio(level) == 1;
+            }
+            configTable.forEach(value -> tableWas.add(java.util.List.copyOf(value.get())));
+            configFoes.add(com.omori.omorimod.glitch.GlitchEntities.type(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY).create(player.serverLevel()));
+            configFoes.add(com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS).create(player.serverLevel()));
+            configFoes.add(com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING).create(player.serverLevel()));
+            for (int i = 0; i < configFoes.size(); i++) {
+                var configFoe = configFoes.get(i);
+                configFoe.setNoAi(true);
+                configFoe.moveTo(player.getX() + 4 + 4 * i, player.getY(), player.getZ() + 6, 0, 0);
+                configFoe.setOmoriLevel(configLevels[i]);
+                player.serverLevel().addFreshEntity(configFoe);
+                configHeartWas[i] = configFoe.getMaxHealth();
+                configHitWas[i] = configFoe.omoriDamage();
+            }
+            var bunny = configFoes.get(0);
+            bunny.setHealth(bunny.getMaxHealth() / 2);
+            float bunnyHeart = Math.max(1, Math.round(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY.hits()
+                    * com.omori.omorimod.foe.OmoriFoe.omoriHit(com.omori.omorimod.stats.OmoriStats.forLevel(configLevels[0]))));
+            LOGGER.info("[OMORITEST] table as it comes {}, ratio 1 everywhere {}; HEART {} / {} / {}, hits {} / {} / {} (bunny as before: {})",
+                    asItComes, asHard, configHeartWas[0], configHeartWas[1], configHeartWas[2], configHitWas[0], configHitWas[1], configHitWas[2], bunnyHeart);
+            return asItComes && asHard && configHeartWas[0] == bunnyHeart
+                    && configHeartWas[2] == com.omori.omorimod.something.SomethingMob.SOMETHING_HEART;
+        });
+        serverCheck(1, "(the table changed: HEART x1.5, ATTACK x2, SPEED +100, LUCK 50, HIT 80; reloaded)", player -> {
+            com.omori.omorimod.stats.OmoriStatsConfig.HEART.set(tableWas.get(0).stream().map(v -> (int) Math.round(v * 1.5)).toList());
+            com.omori.omorimod.stats.OmoriStatsConfig.ATTACK.set(tableWas.get(1).stream().map(v -> v * 2).toList());
+            com.omori.omorimod.stats.OmoriStatsConfig.SPEED.set(tableWas.get(2).stream().map(v -> v + 100).toList());
+            com.omori.omorimod.stats.OmoriStatsConfig.LUCK.set(java.util.Collections.nCopies(50, 50));
+            com.omori.omorimod.stats.OmoriStatsConfig.HIT.set(java.util.Collections.nCopies(50, 80));
+            // (What OmoriStatsApplier does as omori-server.toml reloads.)
+            com.omori.omorimod.stats.OmoriStats.tableChanged();
+            return com.omori.omorimod.stats.OmoriStats.forLevel(12).hit() == 80;
+        });
+        serverCheck(5, "their HEART as much bigger as OMORI hits harder (the hurt one still half hurt), their hits as much harder as OMORI's HEART", player -> {
+            boolean ok = true;
+            for (int i = 0; i < configFoes.size(); i++) {
+                var configFoe = configFoes.get(i);
+                var now = com.omori.omorimod.stats.OmoriStats.forLevel(configLevels[i]);
+                var was = com.omori.omorimod.stats.OmoriStats.defaultsForLevel(configLevels[i]);
+                // (OMORI's hit, landing HIT% of the times, critical LUCK% of them (x1.5 +2), as often as its SPEED lets it.)
+                java.util.function.ToDoubleFunction<com.omori.omorimod.stats.OmoriStats> offense = s -> s.hit() / 100
+                        * (com.omori.omorimod.foe.OmoriFoe.omoriHit(s) * (1 + 0.5 * s.luck() / 100) + 2 * s.luck() / 100) * (1 + s.speed() / 200);
+                double ratio = offense.applyAsDouble(now) / offense.applyAsDouble(was);
+                double hitRatio = (double) now.heart() / was.heart();
+                // (Its HEART: its Minecraft health, times how much less of each hit it takes over a mob's 1024.)
+                float heart = configFoe.getMaxHealth() * configFoe.heartScale();
+                LOGGER.info("[OMORITEST] {} level {}: OMORI {}x as hard -> HEART {} (health {} x {}, was {}), its hit {} (was {}, OMORI's HEART {}x)",
+                        configFoe.getType().getDescriptionId(), configLevels[i], ratio, heart, configFoe.getMaxHealth(), configFoe.heartScale(),
+                        configHeartWas[i], configFoe.omoriDamage(), configHitWas[i], hitRatio);
+                ok &= ratio > 1.5 && Math.abs(heart - configHeartWas[i] * ratio) <= 0.5 * ratio + 0.51
+                        && Math.abs(configFoe.omoriDamage() - configHitWas[i] * hitRatio) < 0.05;
+            }
+            // IN THE WALLS past a mob's 1024: a hit of 100 takes as much less of its health.
+            var walls = configFoes.get(1);
+            float wallsWas = walls.getHealth();
+            walls.hurt(player.damageSources().generic(), 100);
+            LOGGER.info("[OMORITEST] IN THE WALLS: health {} / {} (x {}), a hit of 100 took {}", walls.getHealth(), walls.getMaxHealth(),
+                    walls.heartScale(), wallsWas - walls.getHealth());
+            ok &= walls.getMaxHealth() == 1024 && walls.heartScale() > 1
+                    && Math.abs((wallsWas - walls.getHealth()) * walls.heartScale() - 100) < 0.5;
+            var bunny = configFoes.get(0);
+            var fresh = com.omori.omorimod.glitch.GlitchEntities.type(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY).create(player.serverLevel());
+            fresh.setOmoriLevel(configLevels[0]);
+            LOGGER.info("[OMORITEST] the hurt one {} / {}; a new one {}", bunny.getHealth(), bunny.getMaxHealth(), fresh.getMaxHealth());
+            ok &= Math.abs(bunny.getHealth() / bunny.getMaxHealth() - 0.5F) < 0.02F && fresh.getMaxHealth() == bunny.getMaxHealth();
+            fresh.discard();
+            return ok;
+        });
+        serverCheck(1, "(the table back as it was; reloaded)", player -> {
+            for (int i = 0; i < configTable.size(); i++) {
+                configTable.get(i).set(tableWas.get(i));
+            }
+            com.omori.omorimod.stats.OmoriStats.tableChanged();
+            return true;
+        });
+        serverCheck(5, "the table back: the enemies as they were (the hurt one still half hurt)", player -> {
+            boolean ok = true;
+            for (int i = 0; i < configFoes.size(); i++) {
+                var configFoe = configFoes.get(i);
+                LOGGER.info("[OMORITEST] {}: HEART {} (was {}), its hit {} (was {})", configFoe.getType().getDescriptionId(), configFoe.getMaxHealth(), configHeartWas[i], configFoe.omoriDamage(), configHitWas[i]);
+                ok &= configFoe.getMaxHealth() == configHeartWas[i] && configFoe.heartScale() == 1 && Math.abs(configFoe.omoriDamage() - configHitWas[i]) < 0.001;
+            }
+            var bunny = configFoes.get(0);
+            ok &= Math.abs(bunny.getHealth() / bunny.getMaxHealth() - 0.5F) < 0.02F;
+            configFoes.forEach(net.minecraft.world.entity.Entity::discard);
+            return ok;
+        });
+
         section("fear_arenas.setup");
         // The fears' arenas: in by /fear ... face; the fear there 3 s later; its place changing as its HEART goes; beaten,
         // the fear overcome, and 5 s later back where one was.

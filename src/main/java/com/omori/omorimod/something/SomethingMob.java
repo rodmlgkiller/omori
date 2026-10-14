@@ -129,7 +129,11 @@ public class SomethingMob extends OmoriFoe {
         return color == BAR_COLOR && overlay == BAR_OVERLAY;
     }
 
-    /** SOMETHING's own HEART and DEFENSE, whatever its level (its DEFENSE as OMORI's: no cap, 95% of each hit at most). */
+    /**
+     * SOMETHING's own HEART and DEFENSE, whatever its level (its DEFENSE as OMORI's: no cap, 95% of each hit at most);
+     * its HEART that with OMORI's table as it comes, as much more as the configured one makes OMORI hit harder
+     * (OmoriFoe#offenseRatio).
+     */
     public static final int SOMETHING_HEART = 143, SOMETHING_DEFENSE = 143;
     /** How long DRAG DOWN and WHIRLPOOL leave their targets drowning (ModEffects.DROWNING). */
     static final int DRAGGED_TICKS = 10 * 20, WHIRLED_TICKS = 4 * 20;
@@ -606,9 +610,7 @@ public class SomethingMob extends OmoriFoe {
     protected void applyLevel() {
         super.applyLevel();
         if (kind == SomethingKind.SOMETHING) {
-            float hurt = getMaxHealth() > 0 ? Mth.clamp(getHealth() / getMaxHealth(), 0, 1) : 1;
-            getAttribute(Attributes.MAX_HEALTH).setBaseValue(SOMETHING_HEART);
-            setHealth(getMaxHealth() * hurt);
+            setHeart(SOMETHING_HEART * offenseRatio(omoriLevel()));
             getAttribute(Attributes.ARMOR).setBaseValue(SOMETHING_DEFENSE);
         }
     }

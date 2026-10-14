@@ -13,6 +13,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** OMORI's stats: the table values of a level (see {@link OmoriStatsConfig}), plus a charm, changed by an emotion. */
 public record OmoriStats(int heart, int juice, double attack, double defense, double speed, double luck, double hit) {
@@ -67,6 +68,27 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
         EmotionEffects effects = EmotionEffects.of(emotion);
         return new OmoriStats(heart, juice, attack * effects.attack(), defense * effects.defense(),
                 speed * effects.speed(), luck * effects.luck(), Math.max(0, hit - effects.hitPenalty()));
+    }
+
+    /** A level's row of the table as it comes (OmoriStatsConfig's defaults), whatever the config says. */
+    public static OmoriStats defaultsForLevel(int level) {
+        int index = Math.clamp(level, OmoriLevels.MIN_LEVEL, OmoriLevels.MAX_LEVEL) - 1;
+        return new OmoriStats(OmoriStatsConfig.DEFAULT_HEART.get(index), OmoriStatsConfig.DEFAULT_JUICE.get(index),
+                OmoriStatsConfig.DEFAULT_ATTACK.get(index), OmoriStatsConfig.DEFAULT_DEFENSE.get(index),
+                OmoriStatsConfig.DEFAULT_SPEED.get(index), OmoriStatsConfig.DEFAULT_LUCK.get(index),
+                OmoriStatsConfig.DEFAULT_HIT.get(index));
+    }
+
+    private static final AtomicInteger TABLE_VERSION = new AtomicInteger();
+
+    /** Grows each time the table may have changed (the config reloaded): who took its stats from it takes them again. */
+    public static int tableVersion() {
+        return TABLE_VERSION.get();
+    }
+
+    /** The config reloaded (OmoriStatsApplier). */
+    public static void tableChanged() {
+        TABLE_VERSION.incrementAndGet();
     }
 
     /** The configured value, or the default one if the config isn't loaded yet or its list is not 50 long. */
