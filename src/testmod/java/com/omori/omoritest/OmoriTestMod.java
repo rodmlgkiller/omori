@@ -2165,13 +2165,16 @@ public final class OmoriTestMod {
                     LOGGER.info("[OMORITEST] {} ticks into its recycling", player.level().getGameTime() - recycleStart[0]);
                     return true;
                 });
-        serverCheck(8, "a BREAD out of its door", player -> {
-            Vec3 door = com.omori.omorimod.recycle.RecycleMachine.world(48.5, 5, 2);
-            var breads = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(door, door).inflate(4),
+        serverCheck(8, "a BREAD out of its chute (where things go in)", player -> {
+            Vec3 chute = com.omori.omorimod.recycle.RecycleMachine.hole();
+            var breads = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(chute, chute).inflate(2.5),
                     e -> e.getItem().is(com.omori.omorimod.item.ModItems.BREAD.get()) && e.getAge() < 200);
-            LOGGER.info("[OMORITEST] breads by its door {}", breads.stream().map(e -> e.position().toString()).toList());
-            return breads.size() == 1;
+            // (OMORI stands in front of its chute: it may have picked it up by now.)
+            int picked = player.getInventory().countItem(com.omori.omorimod.item.ModItems.BREAD.get());
+            LOGGER.info("[OMORITEST] breads by its chute {} (chute {}), picked up {}", breads.stream().map(e -> e.position().toString()).toList(), chute, picked);
+            return breads.size() + picked == 1;
         });
+        step(1, () -> screenshot("omoritest_recycle_bread_out.png"));
         step(2, () -> {
             var said = OmoriMessageBox.currentText();
             LOGGER.info("[OMORITEST] said: {}", said == null ? null : said.getString());
@@ -2411,13 +2414,18 @@ public final class OmoriTestMod {
             scene().confirm();
         });
         serverCheck(20, "warned", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.WARNED);
-        // Back where it was: the RECYCLING MACHINE glitches into being.
-        commands(1, forestTp(92, 24, 40, 1, 180, 10));
+        // Back past the user's mark (tile 23.6, 36.8) on the way to the playground's middle: the RECYCLING MACHINE glitches
+        // into being (not before: just short of the mark, nothing).
+        commands(1, forestTp(92, 23.6F, 37.4F, 1, 180, 10));
+        serverCheck(10, "short of the mark: no RECYCLING MACHINE yet", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server)
+                == com.omori.omorimod.headspace.ForestStory.Stage.WARNED
+                && !(player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity));
+        commands(1, forestTp(92, 23.5F, 35.5F, 1, 180, 10));
         serverCheck(2, "(she is with OMORI)", player -> {
             maris(player).get(0).teleportTo(player.getX() + 1, player.getY(), player.getZ() + 1);
             return true;
         });
-        serverCheck(10, "back: the RECYCLING MACHINE is there", player -> {
+        serverCheck(10, "past the mark: the RECYCLING MACHINE is there", player -> {
             boolean machine = player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity m
                     && m.appeared() >= 0;
             return machine && "machine".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player))
@@ -2440,6 +2448,20 @@ public final class OmoriTestMod {
             scene().confirm();
         });
         step(20, () -> check("over: the camera free", scene() == null && com.omori.omorimod.client.ForestStoryClient.focused() == null));
+        // /recycle remove: its coming undone (gone); back out past the mark and in again: it comes again.
+        commands(1, "recycle remove");
+        step(10, () -> { });
+        serverCheck(1, "/recycle remove: gone, the story back before it", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server)
+                == com.omori.omorimod.headspace.ForestStory.Stage.WARNED
+                && !(player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity));
+        commands(1, forestTp(92, 23.6F, 39, 1, 180, 10));
+        commands(5, forestTp(92, 23.5F, 35.5F, 1, 180, 10));
+        serverCheck(10, "out and back past the mark: it comes again", player -> "machine".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player))
+                && player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity);
+        step(1, () -> mc.setScreen(null));
+        step(5, () -> { });
+        serverCheck(1, "(its beat over)", player -> com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null);
+        commands(1, forestTp(92, 24, 36, 1, 90, 10));
         // Used: what she makes of it; the LOST DATA in the mirror.
         serverCheck(1, "(the RECYCLING MACHINE used)", player -> {
             useAt(player, com.omori.omorimod.recycle.RecycleMachine.pos());
@@ -2489,9 +2511,9 @@ public final class OmoriTestMod {
             return true;
         });
         serverCheck(20, "taken: it recycles", player -> com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0) == 1);
-        serverCheck(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 10, "a BREAD out of its door", player -> {
-            Vec3 door = com.omori.omorimod.recycle.RecycleMachine.world(48.5, 5, 2);
-            var breads = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(door, door).inflate(4),
+        serverCheck(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 10, "a BREAD out of its chute", player -> {
+            Vec3 chute = com.omori.omorimod.recycle.RecycleMachine.hole();
+            var breads = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(chute, chute).inflate(2.5),
                     e -> e.getItem().is(com.omori.omorimod.item.ModItems.BREAD.get()) && e.getAge() < 200);
             return breads.size() == 1 && com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.RECYCLED;
         });
@@ -2504,10 +2526,12 @@ public final class OmoriTestMod {
         });
         serverCheck(20, "the way out comes", player -> player.level().getBlockState(com.omori.omorimod.headspace.ForestStory.portalPos())
                 .is(com.omori.omorimod.headspace.HeadspaceBlocks.PORTAL.get()) && "portal".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
-        step(5, () -> check("the camera turned to it", com.omori.omorimod.client.ForestStoryClient.focused() != null));
-        step(10, () -> screenshot("omoritest_story_portal_0.png"));
-        step(15, () -> screenshot("omoritest_story_portal_1.png"));
-        step(25, () -> screenshot("omoritest_story_portal_2.png"));
+        step(3, () -> check("the camera snapped to it, shaking hard, errors on the screen", com.omori.omorimod.client.ForestStoryClient.focused() != null
+                && com.omori.omorimod.client.CameraShake.shaking() && com.omori.omorimod.client.ForestStoryClient.screenErrors() > 0));
+        step(4, () -> screenshot("omoritest_story_portal_0.png"));
+        step(8, () -> screenshot("omoritest_story_portal_1.png"));
+        step(12, () -> screenshot("omoritest_story_portal_2.png"));
+        step(18, () -> screenshot("omoritest_story_portal_3.png"));
         step(40, () -> check("\"...\"", sceneLineIs("headspace.omori.story.portal.0")));
         step(10, () -> screenshot("omoritest_story_portal_line.png"));
         step(1, () -> {

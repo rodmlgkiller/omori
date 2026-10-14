@@ -65,8 +65,17 @@ public final class RecycleClient {
             }
         }
         if (machine.appeared() >= 0 && now - machine.appeared() < RecycleMachineRenderer.APPEAR_TICKS) {
-            // Glitching into being.
-            LostDataItem.specks(level, RecycleMachine.world(RecycleMachine.MIDDLE_PX, 24, -12), 1.6, 3);
+            // Glitching into being: its dust, its glitches heard.
+            Vec3 middle = RecycleMachine.world(RecycleMachine.MIDDLE_PX, 24, -12);
+            LostDataItem.specks(level, middle, 1.6, 3);
+            if (level.random.nextInt(3) == 0) {
+                level.playLocalSound(middle.x, middle.y, middle.z, com.omori.omorimod.sound.ModSounds.MARI_GLITCH.get(), SoundSource.BLOCKS,
+                        1, 0.5F + level.random.nextFloat() * 1.1F, false);
+            }
+            if (level.random.nextInt(15) == 0) {
+                level.playLocalSound(middle.x, middle.y, middle.z, com.omori.omorimod.sound.ModSounds.MARI_STATIC.get(), SoundSource.BLOCKS,
+                        0.7F, 0.7F + level.random.nextFloat() * 0.6F, false);
+            }
         }
         long started = machine.recycling();
         Minecraft mc = Minecraft.getInstance();

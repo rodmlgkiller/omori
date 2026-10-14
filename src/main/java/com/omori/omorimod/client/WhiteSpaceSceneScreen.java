@@ -362,10 +362,10 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "meet" -> screen.meet();
             case "warn" -> screen.storyLines("warn", 3);
             case "machine" -> screen.comes("machine", com.omori.omorimod.recycle.RecycleMachine.world(com.omori.omorimod.recycle.RecycleMachine.MIDDLE_PX, 28, -12),
-                    RecycleMachineRenderer.APPEAR_TICKS, 2);
+                    RecycleMachineRenderer.APPEAR_TICKS, 2, false);
             case "mirror" -> screen.storyLines("mirror", 1);
             case "underwhelming" -> screen.storyLines("underwhelming", 1);
-            case "portal" -> screen.comes("portal", com.omori.omorimod.headspace.ForestStory.portal(), ForestPortalRenderer.APPEAR_TICKS, 1);
+            case "portal" -> screen.comes("portal", com.omori.omorimod.headspace.ForestStory.portal(), ForestPortalRenderer.APPEAR_TICKS, 1, true);
             case "overworld" -> screen.storyLines("overworld", 4);
             default -> {
             }
@@ -444,11 +444,16 @@ public class WhiteSpaceSceneScreen extends Screen {
     }
 
     /**
-     * Something comes (the RECYCLING MACHINE, the way out): the camera turns to it while it glitches into being; then
-     * what "Mari?" says.
+     * Something comes (the RECYCLING MACHINE, the way out): the camera turns to it while it glitches into being (the way
+     * out {@code abruptly}: snapped to at once, the camera shaking hard, errors all over the screen); then what "Mari?"
+     * says.
      */
-    private void comes(String beat, net.minecraft.world.phys.Vec3 at, int appearTicks, int lines) {
-        then(call(() -> ForestStoryClient.focus(at, 45)), wait(45 + appearTicks * 3));
+    private void comes(String beat, net.minecraft.world.phys.Vec3 at, int appearTicks, int lines, boolean abruptly) {
+        int turn = abruptly ? 6 : 45;
+        if (abruptly) {
+            then(call(ForestStoryClient::portalShock));
+        }
+        then(call(() -> ForestStoryClient.focus(at, turn)), wait(turn + appearTicks * 3 + (abruptly ? 30 : 0)));
         for (int i = 0; i < lines; i++) {
             then(message(storyLine(beat + "." + i)));
         }

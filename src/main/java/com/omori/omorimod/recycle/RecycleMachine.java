@@ -44,7 +44,7 @@ import java.util.function.Supplier;
  * the hopscotch, facing it. It asks for things (its list, used); whoever stands within 3 blocks in front of its chute
  * has them taken from their inventory one by one, flying into it (dropped there, the same). Given all it asked for,
  * it recycles as OMORI's does (★ RECYCLE, CE 404: the music hushed, its can, its beep, its recycling tune while it
- * jiggles, the ding, its screen's wave, a rumble) and gives what it gives out of its door; then asks for the next.
+ * jiggles, the ding, its screen's wave, a rumble) and gives what it gives out of its chute; then asks for the next.
  * What it has been given is the world's.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -302,18 +302,21 @@ public final class RecycleMachine {
             Request request = current(data);
             ItemStack reward = request == null ? ItemStack.EMPTY : request.reward().get();
             if (!reward.isEmpty()) {
-                Vec3 door = world(DOOR_PX.x, DOOR_PX.y, DOOR_PX.z);
-                ItemEntity given = new ItemEntity(level, door.x, door.y, door.z, reward.copy());
-                given.setDeltaMovement(FACING.getStepX() * 0.18, 0.2, FACING.getStepZ() * 0.18);
+                // Out of its chute (where things go in), with the sound things make going in, a puff.
+                Vec3 out = hole().add(FACING.getStepX() * 0.35, 0, FACING.getStepZ() * 0.35);
+                ItemEntity given = new ItemEntity(level, out.x, out.y, out.z, reward.copy());
+                given.setDeltaMovement(FACING.getStepX() * 0.18, 0.22, FACING.getStepZ() * 0.18);
                 given.setPickUpDelay(20);
                 level.addFreshEntity(given);
+                level.playSound(null, out.x, out.y, out.z, net.minecraft.sounds.SoundEvents.DECORATED_POT_INSERT, SoundSource.BLOCKS, 1, 0.75F);
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, out.x, out.y, out.z, 4, 0.05, 0.05, 0.05, 0.02);
                 for (ServerPlayer player : level.players()) {
-                    if (player.distanceToSqr(door) < 24 * 24) {
+                    if (player.distanceToSqr(out) < 24 * 24) {
                         OmoriMessages.show(player, Component.translatable(KEY + "gave", reward.getHoverName()));
                     }
                 }
                 if (data.request == 0) {
-                    com.omori.omorimod.headspace.ForestStory.recycled(level, door);
+                    com.omori.omorimod.headspace.ForestStory.recycled(level, out);
                 }
             }
         } else if (t >= DONE_AT) {

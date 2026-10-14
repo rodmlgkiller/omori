@@ -215,6 +215,28 @@ public final class ForestStoryClient {
         if (mirrorGlitching()) {
             LostDataItem.specks(level, glass, 0.8, 3);
         }
+        // The way out tearing into being: its glitches heard, its dust.
+        if (stage().ordinal() >= ForestStory.Stage.PORTAL.ordinal() && level.isLoaded(ForestStory.portalPos())
+                && level.getBlockEntity(ForestStory.portalPos()) instanceof com.omori.omorimod.headspace.ForestPortalBlockEntity portal
+                && ForestPortalRenderer.coming(portal, level.getGameTime())) {
+            Vec3 p = ForestStory.portal();
+            if (RANDOM.nextInt(2) == 0) {
+                level.playLocalSound(p.x, p.y, p.z, ModSounds.MARI_GLITCH.get(), net.minecraft.sounds.SoundSource.BLOCKS,
+                        1.2F, 0.5F + RANDOM.nextFloat() * 1.1F, false);
+            }
+            if (RANDOM.nextInt(8) == 0) {
+                level.playLocalSound(p.x, p.y, p.z, ModSounds.MARI_STATIC.get(), net.minecraft.sounds.SoundSource.BLOCKS,
+                        0.8F, 0.7F + RANDOM.nextFloat() * 0.6F, false);
+            }
+            LostDataItem.specks(level, p, 1.6, 4);
+        }
+    }
+
+    /** The way out tears into being in front of the player: the camera shaking hard, errors all over its screen. */
+    static void portalShock() {
+        long ms = ForestPortalRenderer.APPEAR_TICKS * 50L + 500;
+        CameraShake.shake((long) (ms / WhiteSpaceSceneScreen.speed), 45, 7, true);
+        screenErrors(ms);
     }
 
     // ---------------------------------------------------------------- the way out's loading screen
@@ -238,8 +260,87 @@ public final class ForestStoryClient {
         return Util.getMillis() < loadingUntil;
     }
 
+    // ---------------------------------------------------------------- errors on the player's screen
+
+    /** The player's screen erroring (the way out tearing into being): since when, until when (ms). */
+    private static long errorsStart, errorsUntil = Long.MIN_VALUE / 2;
+
+    /** Errors all over the player's screen for {@code ms}, fading at the end. */
+    public static void screenErrors(long ms) {
+        errorsStart = Util.getMillis();
+        errorsUntil = errorsStart + Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
+    }
+
+    /** How hard the screen errors now (0: not at all). */
+    public static float screenErrors() {
+        long now = Util.getMillis();
+        if (now >= errorsUntil) {
+            return 0;
+        }
+        float t = (now - errorsStart) / (float) Math.max(1, errorsUntil - errorsStart);
+        return t < 0.7F ? 1 : 1 - (t - 0.7F) / 0.3F;
+    }
+
+    /**
+     * Torn bands (dark, red, cyan, white) shifted aside, the glitch's own drawings, black blocks and coloured pixels:
+     * {@code strength} 0 to 1 (how many).
+     */
+    private static void drawErrors(GuiGraphics g, Random r, float strength) {
+        int w = g.guiWidth(), h = g.guiHeight();
+        int bands = Math.round((3 + r.nextInt(6)) * strength * (1 + strength));
+        for (int i = 0; i < bands; i++) {
+            int y = r.nextInt(h), bh = 1 + r.nextInt(Math.max(2, h / 14)), shift = r.nextInt(41) - 20;
+            int color = switch (r.nextInt(4)) {
+                case 0 -> 0xB0000000;
+                case 1 -> 0x70FF2B4E;
+                case 2 -> 0x702BF6FF;
+                default -> 0x50FFFFFF;
+            };
+            g.fill(Math.max(0, shift), y, Math.min(w, w + shift), y + bh, color);
+        }
+        if (r.nextFloat() < 0.35F * (0.5F + strength)) {
+            RenderSystem.enableBlend();
+            int frame = r.nextInt(16), x = r.nextInt(Math.max(1, w - 32));
+            g.setColor(1, 1, 1, 0.8F);
+            g.blit(TRACE, x, 0, 32 + r.nextInt(64), h, 0, frame * 64, 32, 64, 32, 1024);
+            g.setColor(1, 1, 1, 1);
+        }
+        int blocks = Math.round(r.nextInt(5) * strength);
+        for (int i = 0; i < blocks; i++) {
+            int x = r.nextInt(w), y = r.nextInt(h), bw = 4 + r.nextInt(w / 6), bh = 2 + r.nextInt(h / 10);
+            g.fill(x, y, x + bw, y + bh, r.nextInt(3) == 0 ? 0xFF000000 : r.nextBoolean() ? 0xC0FF2B4E : 0xC02BF6FF);
+        }
+        int pixels = Math.round(r.nextInt(40) * strength);
+        for (int i = 0; i < pixels; i++) {
+            int x = r.nextInt(w), y = r.nextInt(h), s = 1 + r.nextInt(3);
+            g.fill(x, y, x + s, y + s, switch (r.nextInt(4)) {
+                case 0 -> 0xFF000000;
+                case 1 -> 0xFFFF2B4E;
+                case 2 -> 0xFF2BF6FF;
+                default -> 0xFFFFFFFF;
+            });
+        }
+    }
+
+    @SubscribeEvent
+    public static void onGuiRender(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        float strength = screenErrors();
+        if (strength <= 0 || Minecraft.getInstance().screen != null) {
+            return;
+        }
+        drawErrors(event.getGuiGraphics(), new Random(Util.getMillis() / 50), strength);
+    }
+
     @SubscribeEvent
     public static void onScreenRender(ScreenEvent.Render.Post event) {
+        float strength = screenErrors();
+        if (strength > 0) {
+            GuiGraphics g = event.getGuiGraphics();
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 400);
+            drawErrors(g, new Random(Util.getMillis() / 50), strength);
+            g.pose().popPose();
+        }
         if (!(event.getScreen() instanceof ReceivingLevelScreen) || !loadingGlitched()) {
             return;
         }
@@ -251,25 +352,7 @@ public final class ForestStoryClient {
         Random r = new Random(now / 60);
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
-        // Torn bands: dark, red, cyan, the glitch's own drawings.
-        int bands = 3 + r.nextInt(6);
-        for (int i = 0; i < bands; i++) {
-            int y = r.nextInt(h), bh = 1 + r.nextInt(Math.max(2, h / 14)), shift = r.nextInt(41) - 20;
-            int color = switch (r.nextInt(4)) {
-                case 0 -> 0xB0000000;
-                case 1 -> 0x70FF2B4E;
-                case 2 -> 0x702BF6FF;
-                default -> 0x50FFFFFF;
-            };
-            g.fill(Math.max(0, shift), y, Math.min(w, w + shift), y + bh, color);
-        }
-        if (r.nextInt(3) == 0) {
-            RenderSystem.enableBlend();
-            int frame = r.nextInt(16), x = r.nextInt(Math.max(1, w - 32));
-            g.setColor(1, 1, 1, 0.8F);
-            g.blit(TRACE, x, 0, 32 + r.nextInt(64), h, 0, frame * 64, 32, 64, 32, 1024);
-            g.setColor(1, 1, 1, 1);
-        }
+        drawErrors(g, r, 0.6F);
         // Its words, glitched, red and cyan apart.
         String text = Component.translatable("multiplayer.downloadingTerrain").getString();
         Component glitched = LostDataItem.glitched(text, now);

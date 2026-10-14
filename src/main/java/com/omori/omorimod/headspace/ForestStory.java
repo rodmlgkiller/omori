@@ -51,10 +51,13 @@ public final class ForestStory {
 
     /** The way into the crossroads (the playground's tiles): OMORI near the glitches there. */
     private static final float WARN_X0 = 19, WARN_X1 = 27, WARN_Y = 41.5F;
-    /** Where OMORI comes back to (the user's mark), how near. */
-    private static final float BACK_X = 24, BACK_Y = 40, BACK_R = 2.5F;
-    /** The way out: by the egg on the ground (the playground's tiles), its middle 2 blocks up; half its size. */
-    public static final float PORTAL_X = 19, PORTAL_Y = 38.5F, PORTAL_UP = 2, PORTAL_HALF = 1;
+    /**
+     * Coming back into the playground: past this mark (the user's: tile 23.6, 36.8) on the way to its middle, nearer its
+     * middle than the mark is, the RECYCLING MACHINE glitches into being.
+     */
+    private static final float BACK_X = 23.595F, BACK_Y = 36.795F, MIDDLE_X = 21, MIDDLE_Y = 23;
+    /** The way out: by the egg on the ground (the user's spot, the playground's tiles), its middle 2 blocks up; half its size. */
+    public static final float PORTAL_X = 19.035F, PORTAL_Y = 35.96F, PORTAL_UP = 2, PORTAL_HALF = 1;
     /** How near "Mari?" must be (following OMORI) to say anything. */
     private static final double MARI_NEAR = 16;
 
@@ -67,6 +70,8 @@ public final class ForestStory {
     private static final List<Later> LATER = new ArrayList<>();
     /** Players on their way out (the loading screen up), not to be sent twice. */
     private static final Set<UUID> LEAVING = new HashSet<>();
+    /** Whether each player was nearer the playground's middle than the mark, the last tick (null: not seen yet). */
+    private static final Map<UUID, Boolean> INSIDE = new java.util.HashMap<>();
 
     private ForestStory() {
     }
@@ -207,12 +212,15 @@ public final class ForestStory {
         }
         MinecraftServer server = player.server;
         Stage stage = stage(server);
+        // (Past the mark: from further out than it, to nearer the middle.)
+        boolean inside = Math.hypot(x - MIDDLE_X, y - MIDDLE_Y) < Math.hypot(BACK_X - MIDDLE_X, BACK_Y - MIDDLE_Y);
+        boolean wasOutside = Boolean.FALSE.equals(INSIDE.put(player.getUUID(), inside));
         if (stage == Stage.MET && y >= WARN_Y && x >= WARN_X0 && x <= WARN_X1 && mariWith(player) != null) {
             // Up to the glitches where the crossroads should be: she is worried.
             advance(server, Stage.WARNED);
             beat(player, "warn");
-        } else if (stage == Stage.WARNED && y < WARN_Y && Math.hypot(x - BACK_X, y - BACK_Y) < BACK_R && mariWith(player) != null) {
-            // Back where it was: the RECYCLING MACHINE glitches into being.
+        } else if (stage == Stage.WARNED && inside && wasOutside) {
+            // Back past the mark: the RECYCLING MACHINE glitches into being.
             advance(server, Stage.MACHINE);
             RecycleMachine.install(player.serverLevel());
             beat(player, "machine");
@@ -301,6 +309,11 @@ public final class ForestStory {
             if (level.getBlockEntity(portalPos()) instanceof ForestPortalBlockEntity portal) {
                 portal.setAppeared(level.getGameTime());
             }
+            // All at once: torn, loud (the glitches go on while it comes: client/ForestStoryClient).
+            Vec3 at = portal();
+            level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_DISTORT.get(), SoundSource.BLOCKS, 1.5F, 0.8F);
+            level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_STATIC.get(), SoundSource.BLOCKS, 1.5F, 1);
+            level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_GLITCH.get(), SoundSource.BLOCKS, 1.5F, 0.7F);
         }
         beat(player, "portal");
     }
@@ -355,6 +368,7 @@ public final class ForestStory {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         PLAYING.remove(event.getEntity().getUUID());
         LEAVING.remove(event.getEntity().getUUID());
+        INSIDE.remove(event.getEntity().getUUID());
     }
 
     /** For tests: the beat the player is in, or null. */
