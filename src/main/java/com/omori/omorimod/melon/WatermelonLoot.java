@@ -1,48 +1,28 @@
 package com.omori.omorimod.melon;
 
-import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.pocket.PocketItem;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
 
 import java.util.List;
 
 /**
  * What OMORI's WATERMELONS hold (OmoriSource Map002's "melon..." templates, copied onto the maps by their contents),
- * by how far OMORI has come: its level (1 to 50) taken as OMORI's chapters. Green ones a SNACK or a TOY; blue ones a
+ * by the stage of OMORI each is (four of each kind, placed where they belong). Green ones a SNACK or a TOY; blue ones a
  * CHARM (OmoriSource Map002's armor melons). In each stage, the ones OMORI's own melons hold there (the VAST FOREST's,
  * ORANGE OASIS's, PYREFLY FOREST's from its maps; later ones by how much they heal, as OMORI's shops have them).
  */
 public final class WatermelonLoot {
 
-    /** OMORI's chapters, by level. */
+    /** OMORI's chapters. */
     public enum Stage {
         /** The VAST FOREST, ORANGE OASIS, the PYREFLY FOREST. */
-        ONE(1, 10),
+        ONE,
         /** SWEETHEART'S CASTLE, the LAST RESORT, the DEEP WELL. */
-        TWO(11, 20),
+        TWO,
         /** HUMPHREY, the deeper parts of HEADSPACE. */
-        THREE(21, 35),
+        THREE,
         /** BLACK SPACE and after. */
-        FOUR(36, 50);
-
-        public final int from, to;
-
-        Stage(int from, int to) {
-            this.from = from;
-            this.to = to;
-        }
-
-        public static Stage of(int level) {
-            for (Stage s : values()) {
-                if (level <= s.to) return s;
-            }
-            return FOUR;
-        }
-
-        public static Stage of(Player player) {
-            return of(OmoriExp.getLevel(player));
-        }
+        FOUR
     }
 
     /** One thing it can hold, how likely (weight). */

@@ -31,10 +31,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One of OMORI's WATERMELONS (3D: tools/Watermelon): smashed (broken, not in creative), it bursts (OMORI's
- * SE_Watermelon) and gives what it holds, by how far its smasher has come (WatermelonLoot): the green one a SNACK or
- * a TOY (dropped where it was), the blue one a CHARM it hasn't got yet (straight to its CHARMS; none left of that
- * stage, one of another; all of them, a SNACK instead). Never itself.
+ * One of OMORI's WATERMELONS (3D: tools/Watermelon), of one of OMORI's stages (four of each: placed where they belong):
+ * smashed (broken, not in creative), it bursts (OMORI's SE_Watermelon) and gives what it holds, its stage's
+ * (WatermelonLoot): the green one a SNACK or a TOY (dropped where it was), the blue one a CHARM its smasher hasn't got
+ * yet (straight to its CHARMS; none left of that stage, one of the nearest other; all of them, a SNACK instead). Never
+ * itself.
  */
 public class WatermelonBlock extends Block {
 
@@ -43,19 +44,25 @@ public class WatermelonBlock extends Block {
     private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 18, 15), Block.box(7, 18, 7, 9, 21, 8));
 
     private final Kind kind;
+    private final WatermelonLoot.Stage stage;
 
-    public WatermelonBlock(Properties properties, Kind kind) {
+    public WatermelonBlock(Properties properties, Kind kind, WatermelonLoot.Stage stage) {
         super(properties);
         this.kind = kind;
+        this.stage = stage;
     }
 
     public Kind kind() {
         return kind;
     }
 
+    public WatermelonLoot.Stage stage() {
+        return stage;
+    }
+
     @Override
     protected MapCodec<? extends Block> codec() {
-        return simpleCodec(p -> new WatermelonBlock(p, kind));
+        return simpleCodec(p -> new WatermelonBlock(p, kind, stage));
     }
 
     @Override
@@ -74,7 +81,6 @@ public class WatermelonBlock extends Block {
     /** Smashed: the burst, then what it holds. */
     public void smash(ServerLevel level, BlockPos pos, ServerPlayer player) {
         level.playSound(null, pos, ModSounds.WATERMELON_SMASH.get(), SoundSource.BLOCKS, 1, 1);
-        WatermelonLoot.Stage stage = WatermelonLoot.Stage.of(player);
         if (kind == Kind.CHARMS) {
             Charm charm = charmFor(player, stage);
             if (charm != null) {
@@ -123,7 +129,9 @@ public class WatermelonBlock extends Block {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("block." + OmoriMod.MOD_ID + (kind == Kind.CHARMS ? ".charm_watermelon" : ".watermelon") + ".hint")
-                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        String key = "block." + OmoriMod.MOD_ID + (kind == Kind.CHARMS ? ".charm_watermelon" : ".watermelon");
+        tooltip.add(Component.translatable(key + ".hint").withStyle(net.minecraft.ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("block." + OmoriMod.MOD_ID + ".watermelon.stage." + (stage.ordinal() + 1))
+                .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
     }
 }

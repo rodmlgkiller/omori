@@ -1395,15 +1395,16 @@ public final class OmoriTestMod {
         commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0");
 
         section("watermelons");
-        // OMORI's WATERMELONS in 3D, on the creative tab; smashed, what they hold by OMORI's stage: the green one a
-        // SNACK or a TOY of that stage, the blue one a CHARM of that stage not had yet (then of the nearest other).
+        // OMORI's WATERMELONS in 3D, four of each kind (OMORI's stages) on the creative tab; smashed, what each holds is
+        // its own stage's, whatever OMORI's level: the green ones a SNACK or a TOY, the blue ones a CHARM not had yet
+        // (then of the nearest other stage).
         com.omori.omorimod.charm.CharmData[] charmsBefore = {null};
         commands(1, "mari reset", "gamemode survival", "class @s omori", "kill @e[type=item,distance=..30]",
                 "fill 997 -60 1001 1005 -58 1006 air", "setblock 999 -60 1003 omori:watermelon", "setblock 1001 -60 1003 omori:charm_watermelon",
                 "tp @s 1000.5 -60 997.5 0 0");
-        step(1, () -> check("both on OMORI's creative tab", com.omori.omorimod.item.ModItems.ITEMS.getEntries().stream()
-                .map(h -> h.get()).toList().containsAll(List.of(com.omori.omorimod.item.ModItems.WATERMELON.get(),
-                        com.omori.omorimod.item.ModItems.CHARM_WATERMELON.get()))));
+        step(1, () -> check("all eight on OMORI's creative tab", com.omori.omorimod.item.ModItems.WATERMELONS.size() == 8
+                && com.omori.omorimod.item.ModItems.ITEMS.getEntries().stream().map(h -> h.get()).toList()
+                .containsAll(com.omori.omorimod.item.ModItems.WATERMELONS.stream().map(h -> h.get()).toList())));
         step(1, () -> mc.options.hideGui = true);
         double[][] melonViews = {{1000.5, -58.2, 1000.2}, {997.4, -58.8, 1002.6}, {1003.6, -58.6, 1004.6}, {1000.5, -56.6, 1003.5}};
         String[] melonViewNames = {"front", "left", "back", "above"};
@@ -1417,25 +1418,35 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
             mc.options.hideGui = false;
         });
-        commands(1, "item replace entity @s hotbar.1 with omori:watermelon", "item replace entity @s hotbar.2 with omori:charm_watermelon");
+        // The eight in the hotbar (a fifth bigger as items).
+        serverCheck(1, "(the eight in the hotbar)", player -> {
+            for (int i = 0; i < 8; i++) {
+                player.getInventory().setItem(i + 1, new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.WATERMELONS.get(i).get()));
+            }
+            return true;
+        });
+        step(5, () -> mc.gui.getChat().clearMessages(false));
         step(5, () -> screenshot("omoritest_watermelons_hotbar.png"));
-        commands(1, "item replace entity @s hotbar.1 with air", "item replace entity @s hotbar.2 with air");
-        serverCheck(1, "(no CHARMS for now)", player -> {
+        step(1, () -> mc.player.getInventory().selected = 5);
+        step(10, () -> screenshot("omoritest_watermelons_held.png"));
+        serverCheck(1, "(hotbar cleared)", player -> {
+            for (int i = 1; i <= 8; i++) player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            player.getInventory().selected = 0;
             charmsBefore[0] = com.omori.omorimod.charm.CharmUtil.get(player);
             com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
             return true;
         });
-        int[] stageLevels = {1, 15, 30, 45};
-        for (int level : stageLevels) {
-            commands(1, "omoriexp @s level " + level);
-            serverCheck(2, "level " + level + ": the green ones give that stage's SNACKS and TOYS", player -> {
-                var stage = com.omori.omorimod.melon.WatermelonLoot.Stage.of(player);
+        // (OMORI at level 50: what they hold is their own stage's anyway.)
+        commands(1, "omoriexp @s level 50");
+        for (var stage : com.omori.omorimod.melon.WatermelonLoot.Stage.values()) {
+            serverCheck(2, "WATERMELON " + (stage.ordinal() + 1) + ": its stage's SNACKS and TOYS", player -> {
+                var block = com.omori.omorimod.melon.WatermelonBlocks.WATERMELONS.get(stage.ordinal()).get();
                 var allowed = com.omori.omorimod.melon.WatermelonLoot.items(stage).stream().map(e -> e.thing().item()).toList();
                 List<String> got = new ArrayList<>();
-                boolean ok = stage == com.omori.omorimod.melon.WatermelonLoot.Stage.of(level);
+                boolean ok = block.stage() == stage;
                 for (int i = 0; i < 8; i++) {
                     BlockPos at = new BlockPos(999, -60, 1003);
-                    player.level().setBlockAndUpdate(at, com.omori.omorimod.melon.WatermelonBlocks.WATERMELON.get().defaultBlockState());
+                    player.level().setBlockAndUpdate(at, block.defaultBlockState());
                     player.gameMode.destroyBlock(at);
                     var drops = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(1.5));
                     ok &= drops.size() == 1 && allowed.contains(drops.get(0).getItem().getItem()) && player.level().getBlockState(at).isAir();
@@ -1444,17 +1455,16 @@ public final class OmoriTestMod {
                         d.discard();
                     });
                 }
-                LOGGER.info("[OMORITEST] stage {} (level {}): {}", stage, level, got);
+                LOGGER.info("[OMORITEST] stage {}: {}", stage, got);
                 return ok;
             });
         }
-        commands(1, "omoriexp @s level 1");
-        serverCheck(2, "level 1: the blue ones give the first stage's CHARMS, one each, none twice; then the next stage's", player -> {
+        serverCheck(2, "CHARM WATERMELON 1: the first stage's CHARMS, one each, none twice; then the next stage's", player -> {
             var first = com.omori.omorimod.melon.WatermelonLoot.charms(com.omori.omorimod.melon.WatermelonLoot.Stage.ONE);
             boolean ok = true;
             for (int i = 0; i < first.size() + 1; i++) {
                 BlockPos at = new BlockPos(1001, -60, 1003);
-                player.level().setBlockAndUpdate(at, com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELON.get().defaultBlockState());
+                player.level().setBlockAndUpdate(at, com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELONS.get(0).get().defaultBlockState());
                 player.gameMode.destroyBlock(at);
             }
             var owned = com.omori.omorimod.charm.CharmUtil.get(player).owned();
@@ -1474,16 +1484,17 @@ public final class OmoriTestMod {
             return ok;
         });
         step(5, () -> screenshot("omoritest_watermelons_charm_got.png"));
-        commands(1, "omoriexp @s level 45");
-        serverCheck(2, "level 45: a CHARM of the last stage", player -> {
-            com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
-            BlockPos at = new BlockPos(1001, -60, 1003);
-            player.level().setBlockAndUpdate(at, com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELON.get().defaultBlockState());
-            player.gameMode.destroyBlock(at);
-            var owned = com.omori.omorimod.charm.CharmUtil.get(player).owned();
-            LOGGER.info("[OMORITEST] level 45 blue melon: {}", owned);
-            return owned.size() == 1 && com.omori.omorimod.melon.WatermelonLoot.charms(com.omori.omorimod.melon.WatermelonLoot.Stage.FOUR).contains(owned.get(0));
-        });
+        for (var stage : com.omori.omorimod.melon.WatermelonLoot.Stage.values()) {
+            serverCheck(2, "CHARM WATERMELON " + (stage.ordinal() + 1) + ": a CHARM of its stage", player -> {
+                com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
+                BlockPos at = new BlockPos(1001, -60, 1003);
+                player.level().setBlockAndUpdate(at, com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELONS.get(stage.ordinal()).get().defaultBlockState());
+                player.gameMode.destroyBlock(at);
+                var owned = com.omori.omorimod.charm.CharmUtil.get(player).owned();
+                LOGGER.info("[OMORITEST] blue melon {}: {}", stage, owned);
+                return owned.size() == 1 && com.omori.omorimod.melon.WatermelonLoot.charms(stage).contains(owned.get(0));
+            });
+        }
         serverCheck(1, "(CHARMS as they were)", player -> {
             com.omori.omorimod.charm.CharmUtil.setAndSync(player, charmsBefore[0]);
             return true;

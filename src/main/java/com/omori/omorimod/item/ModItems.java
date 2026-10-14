@@ -17,6 +17,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -81,9 +82,16 @@ public final class ModItems {
         }
     }
 
-    /** OMORI's WATERMELONS (melon/WatermelonBlock), to be placed: the green one (SNACKS, TOYS), the blue one (CHARMS). */
-    public static final DeferredItem<BlockItem> WATERMELON = ITEMS.registerSimpleBlockItem(com.omori.omorimod.melon.WatermelonBlocks.WATERMELON);
-    public static final DeferredItem<BlockItem> CHARM_WATERMELON = ITEMS.registerSimpleBlockItem(com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELON);
+    /**
+     * OMORI's WATERMELONS (melon/WatermelonBlock), to be placed: the green ones (SNACKS, TOYS), then the blue ones
+     * (CHARMS), each of OMORI's four stages in turn.
+     */
+    public static final List<DeferredItem<BlockItem>> WATERMELONS = java.util.stream.Stream.concat(
+                    com.omori.omorimod.melon.WatermelonBlocks.WATERMELONS.stream(), com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELONS.stream())
+            .map(ITEMS::registerSimpleBlockItem).toList();
+    /** The first stage's. */
+    public static final DeferredItem<BlockItem> WATERMELON = WATERMELONS.get(0);
+    public static final DeferredItem<BlockItem> CHARM_WATERMELON = WATERMELONS.get(com.omori.omorimod.melon.WatermelonLoot.Stage.values().length);
 
     /**
      * The glitches (glitch/GlitchKind), in the order they come. Each egg its own icon, not tinted: half its mob's spawn egg,

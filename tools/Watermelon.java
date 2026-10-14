@@ -38,18 +38,26 @@ public class Watermelon {
             palette(kind, res.resolve("textures/block/" + kind.id + ".png"));
             particles(kind, res.resolve("textures/block/" + kind.id + "_particle.png"));
             Files.writeString(res.resolve("models/block/" + kind.id + ".json"), model(kind, voxels));
-            // (Taller than a block: smaller in a slot, in the hand, on the ground, to fit as a block does.)
+            // (Taller than a block: smaller in a slot, in the hand, on the ground, to fit as a block does; then a fifth
+            // bigger, as the user wanted them.)
             Files.writeString(res.resolve("models/item/" + kind.id + ".json"), "{\n  \"parent\": \"omori:block/" + kind.id + "\",\n"
                     + "  \"display\": {\n"
-                    + "    \"gui\": {\"rotation\": [30, 225, 0], \"translation\": [0, -2, 0], \"scale\": [0.48, 0.48, 0.48]},\n"
-                    + "    \"ground\": {\"rotation\": [0, 0, 0], \"translation\": [0, 3, 0], \"scale\": [0.2, 0.2, 0.2]},\n"
-                    + "    \"fixed\": {\"rotation\": [0, 0, 0], \"translation\": [0, -2, 0], \"scale\": [0.4, 0.4, 0.4]},\n"
-                    + "    \"thirdperson_righthand\": {\"rotation\": [75, 45, 0], \"translation\": [0, 2, 0], \"scale\": [0.28, 0.28, 0.28]},\n"
-                    + "    \"firstperson_righthand\": {\"rotation\": [0, 45, 0], \"translation\": [0, -1, 0], \"scale\": [0.3, 0.3, 0.3]},\n"
-                    + "    \"firstperson_lefthand\": {\"rotation\": [0, 225, 0], \"translation\": [0, -1, 0], \"scale\": [0.3, 0.3, 0.3]}\n"
+                    + "    \"gui\": {\"rotation\": [30, 225, 0], \"translation\": [0, -2, 0], \"scale\": [0.576, 0.576, 0.576]},\n"
+                    + "    \"ground\": {\"rotation\": [0, 0, 0], \"translation\": [0, 3, 0], \"scale\": [0.24, 0.24, 0.24]},\n"
+                    + "    \"fixed\": {\"rotation\": [0, 0, 0], \"translation\": [0, -2, 0], \"scale\": [0.48, 0.48, 0.48]},\n"
+                    + "    \"thirdperson_righthand\": {\"rotation\": [75, 45, 0], \"translation\": [0, 2, 0], \"scale\": [0.336, 0.336, 0.336]},\n"
+                    + "    \"firstperson_righthand\": {\"rotation\": [0, 45, 0], \"translation\": [0, -1, 0], \"scale\": [0.36, 0.36, 0.36]},\n"
+                    + "    \"firstperson_lefthand\": {\"rotation\": [0, 225, 0], \"translation\": [0, -1, 0], \"scale\": [0.36, 0.36, 0.36]}\n"
                     + "  }\n}\n");
-            Files.writeString(res.resolve("blockstates/" + kind.id + ".json"),
-                    "{\n  \"variants\": {\n    \"\": { \"model\": \"omori:block/" + kind.id + "\" }\n  }\n}\n");
+            // OMORI's four stages of it (the first its plain id): all alike.
+            for (int stage = 1; stage <= 4; stage++) {
+                String id = stage == 1 ? kind.id : kind.id + "_" + stage;
+                Files.writeString(res.resolve("blockstates/" + id + ".json"),
+                        "{\n  \"variants\": {\n    \"\": { \"model\": \"omori:block/" + kind.id + "\" }\n  }\n}\n");
+                if (stage > 1) {
+                    Files.writeString(res.resolve("models/item/" + id + ".json"), "{\n  \"parent\": \"omori:item/" + kind.id + "\"\n}\n");
+                }
+            }
             System.out.println(kind.id + ": written");
         }
     }

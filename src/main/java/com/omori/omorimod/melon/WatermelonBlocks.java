@@ -8,7 +8,15 @@ import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** OMORI's WATERMELONS (WatermelonBlock): the green one (SNACKS, TOYS) and the blue one (CHARMS). */
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * OMORI's WATERMELONS (WatermelonBlock): the green one (SNACKS, TOYS) and the blue one (CHARMS), each in OMORI's four
+ * stages (WatermelonLoot.Stage): watermelon, watermelon_2..4; charm_watermelon, charm_watermelon_2..4. All of a kind
+ * look alike, as OMORI's do.
+ */
 public final class WatermelonBlocks {
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(OmoriMod.MOD_ID);
@@ -19,10 +27,27 @@ public final class WatermelonBlocks {
                 .noLootTable().pushReaction(PushReaction.BLOCK);
     }
 
-    public static final DeferredBlock<WatermelonBlock> WATERMELON = BLOCKS.register("watermelon",
-            () -> new WatermelonBlock(melon(MapColor.COLOR_LIGHT_GREEN), WatermelonBlock.Kind.ITEMS));
-    public static final DeferredBlock<WatermelonBlock> CHARM_WATERMELON = BLOCKS.register("charm_watermelon",
-            () -> new WatermelonBlock(melon(MapColor.COLOR_LIGHT_BLUE), WatermelonBlock.Kind.CHARMS));
+    /** The green ones, stages 1 to 4; the blue ones, stages 1 to 4. */
+    public static final List<DeferredBlock<WatermelonBlock>> WATERMELONS = stages("watermelon", WatermelonBlock.Kind.ITEMS, MapColor.COLOR_LIGHT_GREEN);
+    public static final List<DeferredBlock<WatermelonBlock>> CHARM_WATERMELONS = stages("charm_watermelon", WatermelonBlock.Kind.CHARMS,
+            MapColor.COLOR_LIGHT_BLUE);
+
+    /** The first stage's (the VAST FOREST's). */
+    public static final DeferredBlock<WatermelonBlock> WATERMELON = WATERMELONS.get(0);
+    public static final DeferredBlock<WatermelonBlock> CHARM_WATERMELON = CHARM_WATERMELONS.get(0);
+
+    /** Its id at that stage: the first stage's plain, the others numbered. */
+    public static String id(String kind, WatermelonLoot.Stage stage) {
+        return stage == WatermelonLoot.Stage.ONE ? kind : kind + "_" + (stage.ordinal() + 1);
+    }
+
+    private static List<DeferredBlock<WatermelonBlock>> stages(String kind, WatermelonBlock.Kind loot, MapColor color) {
+        List<DeferredBlock<WatermelonBlock>> list = new ArrayList<>();
+        for (WatermelonLoot.Stage stage : WatermelonLoot.Stage.values()) {
+            list.add(BLOCKS.register(id(kind, stage), () -> new WatermelonBlock(melon(color), loot, stage)));
+        }
+        return Collections.unmodifiableList(list);
+    }
 
     private WatermelonBlocks() {
     }
