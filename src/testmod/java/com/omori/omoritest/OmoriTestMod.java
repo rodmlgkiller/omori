@@ -2033,6 +2033,8 @@ public final class OmoriTestMod {
         serverCheck(20, "(by the RECYCLING MACHINE)", player -> {
             Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(27.5, 8, 120);
             player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            // (Nothing lying about from before: what it gives is counted.)
+            player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(40)).forEach(net.minecraft.world.entity.Entity::discard);
             return true;
         });
         step(40, () -> {
@@ -2141,7 +2143,7 @@ public final class OmoriTestMod {
         serverCheck(8, "a BREAD out of its door", player -> {
             Vec3 door = com.omori.omorimod.recycle.RecycleMachine.world(48.5, 5, 2);
             var breads = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(door, door).inflate(4),
-                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.BREAD.get()));
+                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.BREAD.get()) && e.getAge() < 200);
             LOGGER.info("[OMORITEST] breads by its door {}", breads.stream().map(e -> e.position().toString()).toList());
             return breads.size() == 1;
         });
@@ -2177,6 +2179,50 @@ public final class OmoriTestMod {
             mc.setScreen(null);
         });
         commands(1, "recycle reset", "clear @s", "kill @e[type=item,distance=..20]");
+
+        section("sign_rocks");
+        // The signpost out of the playground pointed at where it is drawn (its post, its arms; not beside it); NORTH
+        // COAST's boulders standing in the water as its other rocks do.
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        com.omori.omorimod.headspace.HsMap signMap = Headspace.map(95);
+        com.omori.omorimod.headspace.HsMap.Thing sign = signMap.things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::sign).findFirst().orElseThrow();
+        double signX0 = HsWorld.placement(95).blockX(0) + sign.left() / 16.0, signPost = HsWorld.placement(95).blockX(0) + (sign.left() + 15.5) / 16.0;
+        double signZ = HsWorld.placement(95).blockZ(0) + sign.planeZ() / 16.0, signY = HsWorld.placement(95).y() + 1;
+        double[][] signAims = {{signPost, signY + 1.2, 1}, {signX0 + 0.45, signY + 2.1, 1}, {signX0 - 0.7, signY + 1.2, 0}};
+        String[] signAimNames = {"its post", "its arm", "beside it"};
+        // (Over it first, flying: the map laid out under OMORI before it stands on it.)
+        commands(20, forestTp(95, (sign.left() + 16) / 32F, sign.planeZ() / 32F + 2, 4, 180, 10));
+        commands(60, "gamemode survival");
+        for (int i = 0; i < signAims.length; i++) {
+            double[] aim = signAims[i];
+            String name = signAimNames[i];
+            serverCheck(1, "(in front of the signpost, looking at " + name + ")", player -> {
+                double ex = signPost, ez = signZ + 3.2, ey = signY;
+                double dx = aim[0] - ex, dy = aim[1] - (ey + player.getEyeHeight()), dz = signZ - ez;
+                float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+                player.teleportTo(player.serverLevel(), ex, ey, ez, yaw, pitch);
+                return true;
+            });
+            step(i == 0 ? 60 : 10, () -> {
+                boolean onSign = mc.hitResult instanceof BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                        && mc.level.getBlockState(b.getBlockPos()).is(com.omori.omorimod.headspace.HeadspaceBlocks.SIGN.get());
+                LOGGER.info("[OMORITEST] looking at {}: {}", name, mc.hitResult);
+                check("the signpost pointed at: " + name + (aim[2] > 0 ? " (it)" : " (not it)"), onSign == (aim[2] > 0));
+                screenshot("omoritest_sign_" + name.replace(' ', '_') + ".png");
+            });
+        }
+        commands(1, "gamemode spectator", forestTp(90, 10, 20, 6, 180, 15));
+        step(1, () -> mc.options.hideGui = true);
+        step(60, () -> screenshot("omoritest_rocks_beach.png"));
+        commands(1, forestTp(90, 7, 9, 4, 120, 10));
+        step(40, () -> screenshot("omoritest_rocks_left.png"));
+        commands(1, forestTp(90, 13, 9, 4, -120, 10));
+        step(40, () -> screenshot("omoritest_rocks_right.png"));
+        commands(1, forestTp(90, 10, 16, 22, 180, 50));
+        step(40, () -> screenshot("omoritest_rocks_above.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
 
         section("keyhole");
         // NEIGHBOR'S ROOM's door: LOOK INTO THE KEYHOLE goes straight to SOMETHING (every time it's open), then for 5

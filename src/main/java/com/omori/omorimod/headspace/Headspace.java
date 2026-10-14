@@ -336,10 +336,14 @@ public final class Headspace {
                 continue;
             }
             if (thing.sign()) {
-                // Its post, read where it stands (OMORI's event: a message).
-                int sx = Mth.floor(at.blockX(0) + (thing.left() + 15.5) / 16), sz = Mth.floor(at.blockZ(0) + thing.planeZ() / 16.0);
-                for (int y = 2 * map.level(tileX, tileY) + 1; y <= 2 * map.level(tileX, tileY) + 3; y++) {
-                    blocks.put(new BlockPos(sx, y, sz), HeadspaceBlocks.SIGN.get().defaultBlockState());
+                // Read where it is drawn (OMORI's event: a message): blocks all along its picture (signShape: what of
+                // each is pointed at, its post walked into).
+                int sz = Mth.floor(at.blockZ(0) + thing.planeZ() / 16.0);
+                int sx0 = Mth.floor(at.blockX(0) + thing.left() / 16.0), sx1 = Mth.ceil(at.blockX(0) + (thing.left() + thing.w()) / 16.0);
+                for (int sx = sx0; sx < sx1; sx++) {
+                    for (int y = 2 * map.level(tileX, tileY) + 1; y <= 2 * map.level(tileX, tileY) + 3; y++) {
+                        blocks.put(new BlockPos(sx, y, sz), HeadspaceBlocks.SIGN.get().defaultBlockState());
+                    }
                 }
                 continue;
             }
@@ -947,6 +951,49 @@ public final class Headspace {
             java.util.Arrays.fill(out, true);
         }
         return out;
+    }
+
+    /** Each signpost block: what of it is pointed at (its picture's plane there), and what is walked into (its post). */
+    private static volatile Map<BlockPos, net.minecraft.world.phys.shapes.VoxelShape[]> signShapes;
+
+    /**
+     * A signpost block's shape where its picture is drawn (HeadspaceAnchorRenderer: on its plane, its post 15.5 px in):
+     * to point at ({@code collision} false: the picture, post and arms) or to walk into (its post); null if no
+     * signpost is drawn there.
+     */
+    @Nullable
+    public static net.minecraft.world.phys.shapes.VoxelShape signShape(BlockPos pos, boolean collision) {
+        Map<BlockPos, net.minecraft.world.phys.shapes.VoxelShape[]> shapes = signShapes;
+        if (shapes == null) {
+            shapes = new HashMap<>();
+            for (int id : MAPS) {
+                HsMap map = map(id);
+                HsWorld.Placement at = HsWorld.placement(id);
+                for (HsMap.Thing t : map.things) {
+                    if (!t.sign()) continue;
+                    int tileX = Math.floorDiv(t.left() + t.w() / 2, 32), tileY = Math.floorDiv(t.planeZ(), 32);
+                    double x0 = at.blockX(0) + t.left() / 16.0, x1 = x0 + t.w() / 16.0, post = at.blockX(0) + (t.left() + 15.5) / 16.0;
+                    double z = at.blockZ(0) + t.planeZ() / 16.0, y0 = at.y() + 1 + 2 * map.level(tileX, tileY), y1 = y0 + t.h() / 16.0;
+                    int bz = Mth.floor(z);
+                    double dz = z - bz;
+                    for (int bx = Mth.floor(x0); bx < Mth.ceil(x1); bx++) {
+                        for (int by = (int) y0; by < y0 + 3; by++) {
+                            double top = Math.min(1, y1 - by);
+                            if (top <= 0) continue;
+                            var seen = net.minecraft.world.phys.shapes.Shapes.box(Math.max(0, x0 - bx), 0, Math.max(0, dz - 0.12),
+                                    Math.min(1, x1 - bx), top, Math.min(1, dz + 0.12));
+                            double p0 = Math.max(0, post - 0.1 - bx), p1 = Math.min(1, post + 0.1 - bx);
+                            var walked = p1 > p0 ? net.minecraft.world.phys.shapes.Shapes.box(p0, 0, Math.max(0, dz - 0.1), p1, 1, Math.min(1, dz + 0.1))
+                                    : net.minecraft.world.phys.shapes.Shapes.empty();
+                            shapes.put(new BlockPos(bx, by, bz), new net.minecraft.world.phys.shapes.VoxelShape[]{seen, walked});
+                        }
+                    }
+                }
+            }
+            signShapes = shapes;
+        }
+        var s = shapes.get(pos);
+        return s == null ? null : s[collision ? 1 : 0];
     }
 
     /** The signpost out of the playground read (map 95's "Basil Sign": signs.message_100). */

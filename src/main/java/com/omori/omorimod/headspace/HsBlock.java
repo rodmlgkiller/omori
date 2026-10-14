@@ -55,7 +55,7 @@ public class HsBlock extends Block {
         return switch (kind) {
             case PLAIN -> Shapes.empty();
             case MIRROR, MAILBOX, TALK_WALL, RECYCLE -> Shapes.block();
-            case SIGN -> POST;
+            case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, false), POST);
             case PICNIC, TALK -> FOOD;
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
@@ -65,7 +65,7 @@ public class HsBlock extends Block {
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
-            case SIGN -> POST;
+            case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, true), POST);
             case PICNIC, TALK -> Shapes.empty();
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
@@ -76,6 +76,12 @@ public class HsBlock extends Block {
     @Override
     protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         return true;
+    }
+
+    /** A signpost's shape is where its picture is drawn (Headspace.signShape: by its block): never cached as one. */
+    @Override
+    public boolean hasDynamicShape() {
+        return kind == Kind.SIGN || super.hasDynamicShape();
     }
 
     @Override

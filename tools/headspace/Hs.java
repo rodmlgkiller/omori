@@ -247,6 +247,86 @@ public class Hs {
     static final Set<Integer> EDGE_UPRIGHT = Set.of(505);
     /** BLACK SPACE's maps whose ponds lie on the floor (their water, its rim): only the trees in them and the lamp stand. */
     static final Set<Integer> WATER_FLOOR = Set.of(507);
+    /**
+     * Maps whose boulders in the water (DW_NorthLake's, 0..3 x 7..9, drawn tile by tile: NORTH COAST's rock walls) stand
+     * up as the other rocks do, each pile (2 x 2 tiles) a picture of its own on its bottom edge, the water under them.
+     */
+    static final Set<Integer> BOULDERS_STAND = Set.of(90);
+
+    /** One of DW_NorthLake's boulder tiles (its three piles at 0..5 x 7..8, their band at 0..3 x 9..10). */
+    static boolean boulder(Tiled.Ts ts, int local) {
+        if (!ts.name().equals("DW_NorthLake.json")) return false;
+        int lx = local % ts.cols(), ly = local / ts.cols();
+        return ly >= 7 && ly <= 8 && lx <= 5 || ly >= 9 && ly <= 10 && lx <= 3;
+    }
+
+    /**
+     * The map's boulders standing up (BOULDERS_STAND): each whole pile (its four tiles where they go) one picture, the
+     * rest a tile each, their pictures the tileset's own (nothing over or under them), cut to what is drawn, each on its
+     * bottom edge.
+     */
+    static List<Sprite> boulders(List<Layer> layers, List<Tiled.Ts> tss, int w, int h) {
+        // Every boulder tile drawn (whichever layer: a pile's top may be drawn over another's bottom), as x, y, lx, ly.
+        Tiled.Ts ts = null;
+        Set<List<Integer>> tiles = new LinkedHashSet<>();
+        for (Layer l : layers) {
+            if (!l.json.has("data")) continue;
+            JsonArray d = l.json.getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                Tiled.Ts t = gid == 0 ? null : Tiled.find(tss, gid);
+                if (t == null || t.img() == null || !boulder(t, (int) (gid - t.first()))) continue;
+                ts = t;
+                int local = (int) (gid - t.first());
+                tiles.add(List.of(i % w, i / w, local % t.cols(), local / t.cols()));
+            }
+        }
+        List<Sprite> out = new ArrayList<>();
+        if (ts == null) return out;
+        Set<List<Integer>> used = new HashSet<>();
+        // Whole piles first (their four tiles where they go), then the band's top over its bottom, then what is left.
+        for (int pass = 0; pass < 3; pass++) {
+            for (List<Integer> t : tiles) {
+                if (used.contains(t)) continue;
+                int x = t.get(0), y = t.get(1), lx = t.get(2), ly = t.get(3), tw = 1, th = 1;
+                if (pass == 0) {
+                    if (ly != 7 || lx % 2 != 0) continue;
+                    List<List<Integer>> pile = List.of(t, List.of(x + 1, y, lx + 1, 7), List.of(x, y + 1, lx, 8), List.of(x + 1, y + 1, lx + 1, 8));
+                    if (!tiles.containsAll(pile) || pile.stream().anyMatch(used::contains)) continue;
+                    used.addAll(pile);
+                    tw = 2;
+                    th = 2;
+                } else if (pass == 1) {
+                    List<Integer> under = List.of(x, y + 1, lx, 10);
+                    if (ly != 9 || !tiles.contains(under) || used.contains(under)) continue;
+                    used.add(t);
+                    used.add(under);
+                    th = 2;
+                } else {
+                    used.add(t);
+                }
+                BufferedImage pic = ts.img().getSubimage(lx * T, ly * T, tw * T, th * T);
+                int x0 = tw * T, x1 = -1, y0 = th * T, y1 = -1;
+                for (int py = 0; py < th * T; py++) for (int px = 0; px < tw * T; px++) {
+                    if ((pic.getRGB(px, py) >>> 24) < 128) continue;
+                    x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+                }
+                if (x1 < 0) continue;
+                BufferedImage cut = img(x1 - x0 + 1, y1 - y0 + 1);
+                cut.getGraphics().drawImage(pic.getSubimage(x0, y0, x1 - x0 + 1, y1 - y0 + 1), 0, 0, null);
+                int bottom = y * T + y1 + 1;
+                // (Each its own: never merged with those it overlaps.)
+                STYLE.put(cut, 0);
+                out.add(new Sprite(cut, x * T + x0, y * T + y0, bottom - 6, bottom));
+            }
+        }
+        return out;
+    }
+
+    /** Whether this map's boulders are left out of its ground, to stand up (BOULDERS_STAND). */
+    static boolean standing(Tiled.Ts ts, int local) {
+        return BOULDERS_STAND.contains(MAP_ID) && boulder(ts, local);
+    }
 
     /** A pond's water (or the grass in it): deep blue. */
     static boolean water(int c) {
@@ -594,6 +674,9 @@ public class Hs {
         List<Sprite> sprites = new ArrayList<>();
         sprites.addAll(objectSprites);
         sprites.addAll(pickets);
+        if (BOULDERS_STAND.contains(id)) {
+            sprites.addAll(boulders(layers, tss, w, h));
+        }
         List<List<Integer>> groups = new ArrayList<>();
         for (int i = 0; i < w * h; i++) {
             if (coll[i] != 0 || seen[i]) continue;
@@ -1178,6 +1261,11 @@ public class Hs {
                 if (ts == null || !ts.name().equals("DW_NorthLake.json")) continue;
                 int local = (int) (gid - ts.first()), lx = local % ts.cols(), ly = local / ts.cols();
                 if (lx > 3 || ly < 7 || ly > 9 || cells[i] == '.' || cells[i] == ',' || cells[i] == 'o') continue;
+                if (BOULDERS_STAND.contains(id)) {
+                    // (Standing up as pictures instead, BOULDERS_STAND: the water under them, not walked.)
+                    cells[i] = '~';
+                    continue;
+                }
                 levels[i] = 1;
                 kinds[i] = 'k';
                 cells[i] = '#';
@@ -2244,7 +2332,8 @@ public class Hs {
                 if (ts == null || ts.img() == null || ts.name().startsWith("Tile_")) continue;
                 int local = (int) (gid - ts.first()), sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
                 // (Not a stamped thing's own tiles: a lamp's foot drawn with the water round it.)
-                if (inStamp(ts.name(), local % ts.cols(), local / ts.cols()) || WITH_STAMPS.contains(ts.name() + "@" + local % ts.cols() + "," + local / ts.cols())) continue;
+                if (inStamp(ts.name(), local % ts.cols(), local / ts.cols()) || WITH_STAMPS.contains(ts.name() + "@" + local % ts.cols() + "," + local / ts.cols())
+                        || standing(ts, local)) continue;
                 int x0 = (i % w) * T, y0 = (i / w) * T, opaque = 0, taken = 0;
                 for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
                     int c = ts.img().getRGB(sx + x, sy + y);
@@ -2273,7 +2362,7 @@ public class Hs {
             if (ts == null || ts.img() == null || ts.name().startsWith("Tile_") || onlyTileset != null && !ts.name().equals(onlyTileset)) continue;
             int local = (int) (gid - ts.first()), x = (i % w) * T, y = (i / w) * T;
             // (Grass and flowers stand up on their own: DECOR.)
-            if (decor(ts, local)) continue;
+            if (decor(ts, local) || standing(ts, local)) continue;
             int lx = local % ts.cols(), ly = local / ts.cols();
             if (inStamp(ts.name(), lx, ly)) continue;
             if (ts.name().equals("DW_VastForest.json") && (PICKETS.contains(lx + "," + ly) || lx >= 19 && lx <= 21 && ly >= 10 && ly <= 12
@@ -2316,7 +2405,7 @@ public class Hs {
                 if (ts == null || ts.name().equals(skipTileset) || ts.name().startsWith("Tile_")) continue;
                 int local = (int) (gid - ts.first());
                 // (Grass and flowers stand up on their own: DECOR.)
-                if (decor(ts, local)) continue;
+                if (decor(ts, local) || standing(ts, local)) continue;
                 int x = (i % w) * T, y = (i / w) * T;
                 if (ts.img() != null) {
                     int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();

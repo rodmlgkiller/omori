@@ -44,26 +44,34 @@ public class RecycleMachine {
                 front(30, 26, 24, 38),
                 top(24, 28, null),
                 west(28, 38, BODY), east(28, 38, BODY), back(24, 38, BODY));
-        // The monitor standing on it (its grid lit or not with the frame), and the little box in front of it.
-        box(33, 38, -16, 48, 55, -7,
-                front(33, 3, 15, 17),
-                plain(15, 9, 0xFF7D99FE, OUTLINE),
-                plain(9, 17, PANEL, OUTLINE), plain(9, 17, PANEL, OUTLINE), plain(15, 17, PANEL, OUTLINE));
-        box(44, 38, -5, 53, 47, -1,
-                front(44, 16, 9, 9),
+        // The monitor standing on it (its grid lit or not with the frame), and the little box in front of it: as drawn
+        // (columns 33..46, rows 3..18; 43..51, rows 16..23), sunk a pixel into the top.
+        box(33, 37, -16, 47, 53, -7,
+                front(33, 3, 14, 16),
+                plain(14, 9, 0xFF7D99FE, OUTLINE),
+                plain(9, 16, PANEL, OUTLINE), plain(9, 16, PANEL, OUTLINE), plain(14, 16, PANEL, OUTLINE));
+        box(43, 37, -5, 52, 45, -1,
+                front(43, 16, 9, 8),
                 plain(9, 4, TOP, OUTLINE),
-                plain(4, 9, PANEL, OUTLINE), plain(4, 9, PANEL, OUTLINE), plain(9, 9, PANEL, OUTLINE));
-        // On the front, standing out: the screen's frame, the chute (where things go in), the buttons, the door
-        // (where things come out) and its knob.
-        raised(6, 18, 29, 32, 1, front(6, 32, 23, 14), PANEL);
-        raised(12, 3, 24, 18, 2, front(12, 47, 12, 15), PANEL);
-        raised(34, 31, 38, 35, 1, front(34, 29, 4, 4), PINK_DARK);
-        raised(40, 31, 44, 35, 1, front(40, 29, 4, 4), PINK_DARK);
-        raised(46, 31, 50, 35, 1, front(46, 29, 4, 4), PINK_DARK);
-        raised(5, 9, 9, 13, 1, front(5, 51, 4, 4), PINK_DARK);
-        raised(35, 8, 40, 13, 1, front(35, 51, 5, 5), PINK_DARK);
-        raised(44, 1, 53, 15, 1, front(44, 49, 9, 14), PANEL);
-        raised(47, 4, 50, 7, 2, front(47, 57, 3, 3), PINK_DARK);
+                plain(4, 8, PANEL, OUTLINE), plain(4, 8, PANEL, OUTLINE), plain(9, 8, PANEL, OUTLINE));
+        // On the front, standing out as drawn, pixel by pixel (how far each stands out): the three buttons up top,
+        // the screen's frame (its glass sunk in it), the chute (where things go in, its hole sunk), the pink buttons,
+        // the door (where things come out) and its knob.
+        int[][] out = new int[64][64];
+        for (int x : new int[]{33, 39, 45}) plus(out, x, 28, 2);
+        rounded(out, 5, 32, 26, 44, 2);
+        fill(out, 7, 34, 24, 42, 1);
+        fill(out, 11, 48, 21, 58, 3);
+        fill(out, 12, 47, 20, 47, 3);
+        fill(out, 12, 59, 20, 59, 3);
+        fill(out, 13, 46, 19, 46, 3);
+        fill(out, 13, 60, 19, 60, 3);
+        fill(out, 15, 54, 17, 56, 0);
+        plus(out, 5, 50, 2);
+        fill(out, 35, 51, 38, 54, 2);
+        fill(out, 42, 48, 52, 61, 1);
+        plus(out, 46, 56, 2);
+        relief(out);
         // The handle on top (a pink arch over the left part, its legs halfway back) and the hose on the right side.
         arch(16, 38, 35, 11.5, 6.5, -14, -10, false);
         arch(54, 18, 8, 10, 5.5, -16, -11, true);
@@ -200,16 +208,68 @@ public class RecycleMachine {
         return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
     }
 
-    /** Something on the front standing out by {@code out} px: its front the drawing's, its edges {@code edge}. */
-    static void raised(int x0, int y0, int x1, int y1, int out, Face front, int edge) {
-        int w = x1 - x0, h = y1 - y0;
-        BufferedImage top = outlined(w, out, edge, OUTLINE), side = outlined(out, h, edge, OUTLINE);
-        for (int x = 0; x < w; x++) top.setRGB(x, 0, OUTLINE);
-        for (int y = 0; y < h; y++) side.setRGB(0, y, OUTLINE);
-        Face t = put(top), s = put(side), sm = put(mirror(side));
-        box(x0, y0, 0, x1, y1, out, front, t, s, sm, null);
-        // (Its underside: the same as its top.)
-        boxes.set(boxes.size() - 1, boxes.get(boxes.size() - 1).replace("}}", ", \"down\": " + t.json() + "}}"));
+    // ---------------------------------------------------------------- the front's relief
+
+    /** A button drawn as a cross, 4 x 4 from (x, row): its pixels but its corners. */
+    static void plus(int[][] out, int x, int row, int d) {
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+            if ((i == 0 || i == 3) && (j == 0 || j == 3)) continue;
+            out[row + j][x + i] = d;
+        }
+    }
+
+    /** Columns x0..x1, rows r0..r1 (inclusive). */
+    static void fill(int[][] out, int x0, int r0, int x1, int r1, int d) {
+        for (int r = r0; r <= r1; r++) for (int x = x0; x <= x1; x++) out[r][x] = d;
+    }
+
+    /** The same, its four corner pixels left out (as drawn: rounded). */
+    static void rounded(int[][] out, int x0, int r0, int x1, int r1, int d) {
+        fill(out, x0, r0, x1, r1, d);
+        out[r0][x0] = out[r0][x1] = out[r1][x0] = out[r1][x1] = 0;
+    }
+
+    /**
+     * The front standing out by {@code out[row][x]} px at each of the drawing's pixels (0: flush): each row's runs
+     * stand out with their pixels in front; where a neighbour stands out less, its edge shows (the edge's own pixels,
+     * stretched back). Faces only, as degenerate boxes (one face each).
+     */
+    static void relief(int[][] out) {
+        for (int r = 0; r < 64; r++) {
+            int y0 = 63 - r, y1 = 64 - r;
+            int x = 0;
+            while (x < 64) {
+                int d = out[r][x];
+                if (d == 0) { x++; continue; }
+                int s = x;
+                while (x < 64 && out[r][x] == d) x++;
+                // Its front.
+                quad("south", s, y0, d, x, y1, d, front(s, r, x - s, 1));
+                // Its ends, where the pixel beside stands out less.
+                int left = s > 0 ? out[r][s - 1] : 0, right = x < 64 ? out[r][x] : 0;
+                if (left < d) quad("west", s, y0, left, s, y1, d, front(s, r, 1, 1));
+                if (right < d) quad("east", x, y0, right, x, y1, d, front(x - 1, r, 1, 1));
+                // Its top and underside where the row over and under stand out less (in stretches alike).
+                for (int dir = -1; dir <= 1; dir += 2) {
+                    int nr = r + dir;
+                    int c = s;
+                    while (c < x) {
+                        int nd = nr >= 0 && nr < 64 ? out[nr][c] : 0;
+                        if (nd >= d) { c++; continue; }
+                        int cs = c;
+                        while (c < x && (nr >= 0 && nr < 64 ? out[nr][c] : 0) == nd) c++;
+                        if (dir < 0) quad("up", cs, y1, nd, c, y1, d, front(cs, r, c - cs, 1));
+                        else quad("down", cs, y0, nd, c, y0, d, front(cs, r, c - cs, 1));
+                    }
+                }
+            }
+        }
+    }
+
+    /** A single face (the box between those corners, flat). */
+    static void quad(String face, double x0, double y0, double z0, double x1, double y1, double z1, Face f) {
+        boxes.add(String.format(Locale.ROOT, "{\"from\": [%s, %s, %s], \"to\": [%s, %s, %s], \"faces\": {\"%s\": %s}}",
+                n(x0), n(y0), n(z0), n(x1), n(y1), n(z1), face, f.json()));
     }
 
     /**

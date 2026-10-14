@@ -60,7 +60,7 @@ public final class RecycleMachine {
      * front): its middle across, how far it reaches (its back, its hose), its chute's hole and its door.
      */
     public static final double MIDDLE_PX = 27.5, LEFT_PX = 1, RIGHT_PX = 64, BACK_PX = -28, TOP_PX = 55;
-    public static final Vec3 HOLE_PX = new Vec3(17.5, 7.5, 2.5), DOOR_PX = new Vec3(48.5, 5, 2);
+    public static final Vec3 HOLE_PX = new Vec3(16.5, 8.5, 0.5), DOOR_PX = new Vec3(47.5, 6, 2);
     /** How near its chute (blocks) things are taken, in front of it. */
     public static final double REACH = 3;
     /** One thing taken every so many ticks; its flight into the chute (ticks). */
