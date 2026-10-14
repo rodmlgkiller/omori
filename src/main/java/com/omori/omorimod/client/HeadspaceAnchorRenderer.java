@@ -208,6 +208,27 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     // (Clouds too: standing up there, turned to the camera.)
                     matrix.rotateY((float) Math.atan2(dx, dz));
                 }
+                // Near where the forest isn't yet (once "Mari?" has appeared): jumping aside, stretched, flickering
+                // out, a red or cyan ghost beside it.
+                float glitch = ForestGlitchTraces.near(pos.getX() + thing.x, pos.getZ() + thing.z);
+                if (glitch > 0) {
+                    long seed = (long) (thing.x * 73856093) ^ (long) (thing.z * 19349663) ^ (long) (pos.asLong() * 31);
+                    long slot = net.minecraft.Util.getMillis() / 70 + (seed & 15);
+                    if (ForestGlitchTraces.roll(seed + slot) < glitch * 0.16F) {
+                        continue;
+                    }
+                    if (ForestGlitchTraces.roll(seed + slot * 3 + 1) < glitch * 0.55F) {
+                        matrix.translate((ForestGlitchTraces.roll(seed + slot * 5 + 2) - 0.5F) * 1.1F * glitch, 0, 0)
+                                .scale(1 + (ForestGlitchTraces.roll(seed + slot * 7 + 3) - 0.5F) * 0.5F * glitch, 1, 1);
+                    }
+                    if (ForestGlitchTraces.roll(seed + slot * 11 + 4) < glitch * 0.35F) {
+                        boolean red = ForestGlitchTraces.roll(seed + slot * 13 + 5) < 0.5F;
+                        RenderSystem.setShaderColor(red ? 1 : 0.3F, red ? 0.3F : 1, red ? 0.4F : 1, 1);
+                        thing.mesh.drawWithShader(new Matrix4f(matrix).translate((red ? -0.22F : 0.22F) * (0.5F + glitch), 0, -0.05F),
+                                RenderSystem.getProjectionMatrix(), shader);
+                        RenderSystem.setShaderColor(1, 1, 1, 1);
+                    }
+                }
                 thing.mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
             }
             VertexBuffer.unbind();
@@ -404,11 +425,20 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             row = side < 45 || side >= 315 ? 0 : side < 135 ? 2 : side < 225 ? 3 : 1;
         }
         int frame = new int[]{0, 1, 2, 1}[(int) (net.minecraft.Util.getMillis() / 200 % 4)];
-        int column = character * 3 + frame, fixedRow = row;
+        int column = character * 3 + frame;
+        // Giving the LOST DATA (ForestStoryClient): glitching through any of its drawings, pushed aside.
+        float[] glitch = ForestStoryClient.mirrorGlitch();
+        float aside = 0;
+        if (glitch != null) {
+            column = (int) glitch[0];
+            row = (int) glitch[1];
+            aside = glitch[2];
+        }
+        int fixedColumn = column, fixedRow = row;
         boolean[] mask = THING_MASKS.computeIfAbsent(-1, k -> readMask(MIRROR, 384, 512));
         VertexBuffer mesh = MESHES.computeIfAbsent("mirror:" + column + "," + row, key -> {
             Quads quads = new Quads();
-            addPicture(quads, mask, new Pic(column * 32, fixedRow * 64, 32, 64, 384, 512), -1, 0, 0);
+            addPicture(quads, mask, new Pic(fixedColumn * 32, fixedRow * 64, 32, 64, 384, 512), -1, 0, 0);
             return quads.upload();
         });
         if (mesh == null) {
@@ -419,7 +449,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         type.setupRenderState();
         mesh.bind();
         Matrix4f matrix = new Matrix4f(modelView).translate(x, 1, z)
-                .rotateY((float) Math.atan2(camera.x - (pos.getX() + x), camera.z - (pos.getZ() + z)));
+                .rotateY((float) Math.atan2(camera.x - (pos.getX() + x), camera.z - (pos.getZ() + z))).translate(aside, 0, 0);
         mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
         VertexBuffer.unbind();
         type.clearRenderState();
@@ -1584,7 +1614,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         return ax < t.aw() && ay < t.ah() && mask[ay * t.aw() + ax];
     }
 
-    private static boolean[] readMask(ResourceLocation texture, int w, int h) {
+    static boolean[] readMask(ResourceLocation texture, int w, int h) {
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
         boolean[] mask = new boolean[w * h];
         if (resource.isPresent()) {

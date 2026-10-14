@@ -80,9 +80,9 @@ public final class RecycleMachine {
     public record Request(List<Need> needs, Supplier<ItemStack> reward) {
     }
 
-    /** What it asks for, in turn (for now, a try: LOST DATA for OMORI's BREAD). */
+    /** What it asks for, in turn (first: the LOST DATA the mirror gives, for OMORI's BREAD: headspace/ForestStory). */
     public static final List<Request> REQUESTS = List.of(
-            new Request(List.of(new Need(ModItems.LOST_DATA, 5)), () -> new ItemStack(ModItems.BREAD.get())));
+            new Request(List.of(new Need(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())));
 
     private static long nextTake;
 
@@ -131,15 +131,32 @@ public final class RecycleMachine {
     }
 
     /**
-     * Laid out with the playground (Headspace): solid where it stands (used: its list), its block drawing it. Blocks
-     * by the playground's ground (y from its map's 0).
+     * Laid out with the playground (Headspace), once it is there (ForestStory: it glitched into being): solid where it
+     * stands (used: its list), its block drawing it. Blocks by the playground's ground (y from its map's 0).
      */
-    public static void place(Map<BlockPos, BlockState> blocks) {
+    public static void place(Map<BlockPos, BlockState> blocks, MinecraftServer server) {
+        if (!com.omori.omorimod.headspace.ForestStory.machineThere(server)) {
+            return;
+        }
         int lift = at().y();
         BlockPos main = pos();
         for (BlockPos p : footprint()) {
             blocks.put(p.below(lift), (p.equals(main) ? HeadspaceBlocks.RECYCLE_MACHINE : HeadspaceBlocks.RECYCLE_PART).get().defaultBlockState());
         }
+    }
+
+    /** There now (ForestStory), glitching into being: its blocks set at once, its clients told when it came. */
+    public static void install(ServerLevel level) {
+        BlockPos main = pos();
+        for (BlockPos p : footprint()) {
+            level.setBlock(p, (p.equals(main) ? HeadspaceBlocks.RECYCLE_MACHINE : HeadspaceBlocks.RECYCLE_PART).get().defaultBlockState(), 3);
+        }
+        if (level.getBlockEntity(main) instanceof RecycleMachineBlockEntity machine) {
+            machine.setAppeared(level.getGameTime());
+        }
+        Vec3 at = world(MIDDLE_PX, 20, -12);
+        level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_GLITCH.get(), SoundSource.BLOCKS, 1.2F, 0.6F);
+        level.playSound(null, at.x, at.y, at.z, ModSounds.MARI_STATIC.get(), SoundSource.BLOCKS, 1, 0.8F);
     }
 
     /** Whether a place is in front of its chute, near enough to have things taken. */
@@ -195,7 +212,9 @@ public final class RecycleMachine {
             }
         }
         String said = data.recycling >= 0 ? "busy" : request == null ? "nothing" : "asks";
-        PacketDistributor.sendToPlayer(player, new RecyclePayload(entries, Component.translatable(KEY + said)));
+        // (Before its first request is done: what "Mari?" makes of it, ForestStory.)
+        Component line = data.recycling < 0 ? com.omori.omorimod.headspace.ForestStory.machineLine(player) : null;
+        PacketDistributor.sendToPlayer(player, new RecyclePayload(entries, line != null ? line : Component.translatable(KEY + said)));
     }
 
     // ---------------------------------------------------------------- taking things, recycling
@@ -292,6 +311,9 @@ public final class RecycleMachine {
                     if (player.distanceToSqr(door) < 24 * 24) {
                         OmoriMessages.show(player, Component.translatable(KEY + "gave", reward.getHoverName()));
                     }
+                }
+                if (data.request == 0) {
+                    com.omori.omorimod.headspace.ForestStory.recycled(level, door);
                 }
             }
         } else if (t >= DONE_AT) {

@@ -135,6 +135,7 @@ public final class MariStory {
                 spawn(player.serverLevel(), p, yawTo(p, player.position()));
                 data.appeared = true;
                 data.setDirty();
+                ForestStory.sync(player.server);
             }
             case MARI_FOLLOW -> {
                 MariEntity mari = talkedTo(player, Scene.MARI_TALK, Scene.MARI_SORRY, Scene.MARI_TALK_PICNIC);
@@ -202,6 +203,11 @@ public final class MariStory {
             OmoriMessages.show(player, Component.translatable(KEY + "stares"));
             return;
         }
+        if (ForestStory.meet(player, mari)) {
+            // The first time: her first words (ForestStory), instead.
+            TALKING.remove(player.getUUID());
+            return;
+        }
         Data data = data(player.server);
         Scene scene;
         if (mari.isToast()) {
@@ -251,6 +257,11 @@ public final class MariStory {
 
     private static Data data(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_mari");
+    }
+
+    /** Whether "Mari?" has appeared (her cinematic over). */
+    public static boolean appeared(MinecraftServer server) {
+        return data(server).appeared;
     }
 
     /** Whether "Mari?" has appeared; which one is her; whose she is, where she was last; whether she is away. */
@@ -405,6 +416,7 @@ public final class MariStory {
         Vec3 at = safeSpot(player.serverLevel(), player.position().add(1.5, 0, 0));
         MariEntity mari = spawn(player.serverLevel(), at, yawTo(at, player.position()));
         mari.setOwner(player.getUUID());
+        ForestStory.sync(player.server);
         return mari;
     }
 
@@ -423,6 +435,7 @@ public final class MariStory {
         data.waiting = data.sorry = data.away = data.awayToast = false;
         data.setDirty();
         WATCHING.remove(player.getUUID());
+        ForestStory.sync(player.server);
     }
 
     // ---------------------------------------------------------------- comings and goings

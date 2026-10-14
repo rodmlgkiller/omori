@@ -35,6 +35,8 @@ public class RecycleMachineBlockEntity extends BlockEntity {
     };
 
     private long recycling = -1;
+    /** When it glitched into being (the game's time: ForestStory), -1 if it was always there. */
+    private long appeared = -1;
     /** The client's: what is on its way in; when it last swallowed something (game time), how many so far in a row. */
     public final List<Flight> flights = new ArrayList<>();
     public long swallowed = -1000;
@@ -57,6 +59,18 @@ public class RecycleMachineBlockEntity extends BlockEntity {
         }
     }
 
+    public long appeared() {
+        return appeared;
+    }
+
+    void setAppeared(long at) {
+        appeared = at;
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
@@ -69,18 +83,21 @@ public class RecycleMachineBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putLong("Recycling", recycling);
+        tag.putLong("Appeared", appeared);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         recycling = tag.contains("Recycling") ? tag.getLong("Recycling") : -1;
+        appeared = tag.contains("Appeared") ? tag.getLong("Appeared") : -1;
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("Recycling", recycling);
+        tag.putLong("Appeared", appeared);
         return tag;
     }
 

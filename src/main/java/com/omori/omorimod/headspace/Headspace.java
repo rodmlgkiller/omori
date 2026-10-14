@@ -446,7 +446,9 @@ public final class Headspace {
                         HeadspaceBlocks.MAILBOX.get().defaultBlockState());
             }
             // The RECYCLING MACHINE by the hopscotch: solid, used (its list), drawn from its block.
-            com.omori.omorimod.recycle.RecycleMachine.place(blocks);
+            com.omori.omorimod.recycle.RecycleMachine.place(blocks, level.getServer());
+            // The way out (ForestStory), once it came.
+            ForestStory.place(blocks, level.getServer());
         }
         if (id == WEB_MAP) {
             // The spider web on the way to the LOST FOREST: nobody gets past it (but OMORI, not afraid, cuts it).
@@ -783,6 +785,7 @@ public final class Headspace {
         }
         if (forest) {
             MariStory.tick(player, id, x, y);
+            ForestStory.tick(player, id, x, y);
         }
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;
@@ -1027,6 +1030,10 @@ public final class Headspace {
 
     /** FOREST PLAYGROUND's mirror: from just in front of it, facing it, OMORI alone in it (event 51, CE 403). */
     public static void useMirror(ServerPlayer player) {
+        // (The LOST DATA in it, ForestStory: it gives it.)
+        if (ForestStory.mirror(player)) {
+            return;
+        }
         int id = mapAt(player.getX(), player.getY(), player.getZ());
         float x = tileX(id, player.getX()), y = tileY(id, player.getZ());
         float side = mirrorSide(player);

@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -41,7 +42,7 @@ public final class ForestGlitchTraces {
     private static final double DRAWN = 112, SPECKS = 24;
 
     /** An edge: a tile's side (2 blocks along x or z), the ground's height, which way the missing part is. */
-    record Edge(double x0, double z0, double x1, double z1, double y, double outX, double outZ) {
+    public record Edge(int id, double x0, double z0, double x1, double z1, double y, double outX, double outZ) {
     }
 
     private static List<Edge> edges = List.of();
@@ -69,15 +70,114 @@ public final class ForestGlitchTraces {
                             if (owner < 0 || owner == id || ForestSegments.clientOpen(owner)) continue;
                             double x = at.blockX(tx), z = at.blockZ(ty), y = at.y() + 1 + 2 * map.level(tx, ty);
                             list.add(d[0] != 0
-                                    ? new Edge(x + (d[0] > 0 ? 2 : 0), z, x + (d[0] > 0 ? 2 : 0), z + 2, y, d[0], 0)
-                                    : new Edge(x, z + (d[1] > 0 ? 2 : 0), x + 2, z + (d[1] > 0 ? 2 : 0), y, 0, d[1]));
+                                    ? new Edge(id, x + (d[0] > 0 ? 2 : 0), z, x + (d[0] > 0 ? 2 : 0), z + 2, y, d[0], 0)
+                                    : new Edge(id, x, z + (d[1] > 0 ? 2 : 0), x + 2, z + (d[1] > 0 ? 2 : 0), y, 0, d[1]));
                         }
                     }
                 }
             }
             edges = list;
+            near = spread(list);
         }
         return edges;
+    }
+
+    // ---------------------------------------------------------------- spreading (once "Mari?" has appeared)
+
+    /** How far (blocks) the glitches spread into the forest that is there. */
+    private static final double SPREAD = 10;
+    /** How glitched each block round the edges is (0 to 1; its x, z packed). */
+    private static java.util.Map<Long, Float> near = java.util.Map.of();
+
+    private static java.util.Map<Long, Float> spread(List<Edge> list) {
+        java.util.Map<Long, Float> out = new java.util.HashMap<>();
+        int reach = (int) Math.ceil(SPREAD);
+        for (Edge e : list) {
+            for (int x = (int) Math.floor(Math.min(e.x0, e.x1)) - reach; x <= Math.max(e.x0, e.x1) + reach; x++) {
+                for (int z = (int) Math.floor(Math.min(e.z0, e.z1)) - reach; z <= Math.max(e.z0, e.z1) + reach; z++) {
+                    // (The block's middle from the edge, on the side that is there.)
+                    double cx = x + 0.5, cz = z + 0.5;
+                    if ((cx - e.x0) * e.outX + (cz - e.z0) * e.outZ > 0) continue;
+                    double px = Mth.clamp(cx, Math.min(e.x0, e.x1), Math.max(e.x0, e.x1)), pz = Mth.clamp(cz, Math.min(e.z0, e.z1), Math.max(e.z0, e.z1));
+                    double d = Math.hypot(cx - px, cz - pz);
+                    if (d >= SPREAD) continue;
+                    float w = (float) (1 - d / SPREAD);
+                    out.merge(net.minecraft.world.level.ChunkPos.asLong(x, z), w, Math::max);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * How glitched what stands at (x, z) of the Vast Forest is (0 to 1): near where it goes on into what isn't there,
+     * once "Mari?" has appeared (its pictures jump, flicker, ghost red and cyan: HeadspaceAnchorRenderer).
+     */
+    public static float near(double x, double z) {
+        if (!ForestStoryClient.mariAppeared()) {
+            return 0;
+        }
+        edges();
+        Float w = near.get(net.minecraft.world.level.ChunkPos.asLong(Mth.floor(x), Mth.floor(z)));
+        return w == null ? 0 : w;
+    }
+
+    /** A number from 0 to 1 for that seed (the same each time). */
+    static float roll(long seed) {
+        long h = seed * 0x9E3779B97F4A7C15L;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return (h >>> 40) / (float) (1L << 24);
+    }
+
+    /** Where the edges glitch the ground beside them: torn patches of it, shifted, some red or cyan. */
+    private static void tears(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, List<Edge> list, long now) {
+        if (!ForestStoryClient.mariAppeared()) {
+            return;
+        }
+        Matrix4f m = pose.last().pose();
+        for (int i = 0; i < list.size(); i++) {
+            Edge e = list.get(i);
+            double mx = (e.x0 + e.x1) / 2 - camera.x, mz = (e.z0 + e.z1) / 2 - camera.z;
+            if (mx * mx + mz * mz > TEARS * TEARS) continue;
+            HsMap map = Headspace.map(e.id);
+            HsWorld.Placement at = HsWorld.placement(e.id);
+            float tw = map.width * 32F, th = map.height * 32F;
+            VertexConsumer c = buffers.getBuffer(RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                    "textures/headspace/" + e.id + ".png")));
+            long base = (long) (e.x0 * 73856093) ^ (long) (e.z0 * 19349663) ^ (long) (e.y * 83492791);
+            for (int k = 0; k < 4; k++) {
+                long seed = base * 31 + k * 7919L + now / (60 + k * 25);
+                if (roll(seed) > 0.55F) continue;
+                // Along the edge, a little into the forest that is there (the edge's own tile).
+                float along = roll(seed + 1) * 2, into = roll(seed + 2) * 1.6F;
+                float w = 0.25F + roll(seed + 3) * 1.3F, h = 0.12F + roll(seed + 4) * 0.5F;
+                float shift = (roll(seed + 5) - 0.5F) * 20;
+                boolean alongX = e.outX == 0;
+                double ax = alongX ? Math.min(e.x0, e.x1) + along : e.x0 - e.outX * into;
+                double az = alongX ? e.z0 - e.outZ * into : Math.min(e.z0, e.z1) + along;
+                float x0 = (float) ax, z0 = (float) az, x1 = x0 + (alongX ? w : h), z1 = z0 + (alongX ? h : w);
+                float y = (float) e.y + 0.015F + k * 0.002F;
+                // The ground's picture there, torn sideways.
+                float u0 = (float) ((x0 - at.blockX(0)) * 16 + (alongX ? shift : 0)) / tw, u1 = u0 + (x1 - x0) * 16 / tw;
+                float v0 = (float) ((z0 - at.blockZ(0)) * 16 + (alongX ? 0 : shift)) / th, v1 = v0 + (z1 - z0) * 16 / th;
+                float tint = roll(seed + 6);
+                int color = tint < 0.2F ? 0xFFFF6A80 : tint < 0.4F ? 0xFF6AF8FF : tint < 0.5F ? 0xFF404040 : 0xFFFFFFFF;
+                flat(c, pose, m, x0, z0, x1, z1, y, u0, v0, u1, v1, color);
+            }
+        }
+    }
+
+    /** How far from the camera (blocks) the ground is torn. */
+    private static final double TEARS = 48;
+
+    private static void flat(VertexConsumer c, PoseStack pose, Matrix4f m, float x0, float z0, float x1, float z1, float y,
+                             float u0, float v0, float u1, float v1, int color) {
+        c.addVertex(m, x0, y, z0).setColor(color).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
+        c.addVertex(m, x0, y, z1).setColor(color).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
+        c.addVertex(m, x1, y, z1).setColor(color).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
+        c.addVertex(m, x1, y, z0).setColor(color).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 1, 0);
     }
 
     @SubscribeEvent
@@ -120,6 +220,8 @@ public final class ForestGlitchTraces {
             }
         }
         buffers.endBatch(RenderType.entityTranslucent(TEXTURE));
+        tears(pose, buffers, camera, list, now);
+        buffers.endBatch();
         pose.popPose();
     }
 

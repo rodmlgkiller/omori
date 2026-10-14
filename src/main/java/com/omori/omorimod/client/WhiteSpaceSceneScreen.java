@@ -45,6 +45,7 @@ public class WhiteSpaceSceneScreen extends Screen {
     private static final int BLACK = 0xFF000000, WHITE = 0xFFFFFFFF;
     /** Fadeout / Fadein Screen. */
     private static final int FADE = 24;
+    private static final java.util.Random RANDOM = new java.util.Random();
 
     /** For tests: how many times faster than OMORI. */
     public static float speed = 1;
@@ -142,6 +143,9 @@ public class WhiteSpaceSceneScreen extends Screen {
         Phase phase = Phase.OPENING;
         float phaseStart = frame();
         int selected, sounded;
+        /** A choice that can't be chosen (-1: none): it glitches into {@code instead} (since glitchStart, -1: not yet). */
+        int forbidden = -1, instead;
+        float glitchStart = -1;
 
         Message(Component text, List<Component> choices, int cancel, @Nullable IntConsumer chosen) {
             this.text = text;
@@ -218,6 +222,9 @@ public class WhiteSpaceSceneScreen extends Screen {
             case MARI_BUSY -> then(message(mariLine("busy")), send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
             case MARI_TOAST -> then(message(mariLine("toast")));
             case PICNIC -> picnic();
+            case STORY -> {
+                // (Its beat: see story.)
+            }
         }
     }
 
@@ -336,6 +343,126 @@ public class WhiteSpaceSceneScreen extends Screen {
             then(message(Component.translatable("headspace." + OmoriMod.MOD_ID + ".mirror")), wait(5), fadeOut(), erase(20),
                     wait(10), fadeIn());
         }
+    }
+
+    // ---------------------------------------------------------------- the Vast Forest's story (headspace/ForestStory)
+
+    private static final String STORY = "headspace." + OmoriMod.MOD_ID + ".story.";
+    /** How long (frames) a choice that can't be chosen glitches, and how long it shows what it became before it is. */
+    private static final int GLITCH_FRAMES = 80, SETTLE_FRAMES = 30;
+    /** The beat played (ForestStoryClient), told to the server when it is over or closed: null once it has been. */
+    @Nullable
+    private String beat;
+
+    /** A beat of the Vast Forest's story: "Mari?"'s lines, its cinematic. */
+    public static WhiteSpaceSceneScreen story(String beat) {
+        WhiteSpaceSceneScreen screen = new WhiteSpaceSceneScreen(Scene.STORY, false);
+        screen.beat = beat;
+        switch (beat) {
+            case "meet" -> screen.meet();
+            case "warn" -> screen.storyLines("warn", 3);
+            case "machine" -> screen.comes("machine", com.omori.omorimod.recycle.RecycleMachine.world(com.omori.omorimod.recycle.RecycleMachine.MIDDLE_PX, 28, -12),
+                    RecycleMachineRenderer.APPEAR_TICKS, 2);
+            case "mirror" -> screen.storyLines("mirror", 1);
+            case "underwhelming" -> screen.storyLines("underwhelming", 1);
+            case "portal" -> screen.comes("portal", com.omori.omorimod.headspace.ForestStory.portal(), ForestPortalRenderer.APPEAR_TICKS, 1);
+            case "overworld" -> screen.storyLines("overworld", 4);
+            default -> {
+            }
+        }
+        return screen;
+    }
+
+    private static Component storyLine(String key) {
+        return Component.translatable(STORY + key);
+    }
+
+    private void storyLines(String beat, int count) {
+        then(wait(10));
+        for (int i = 0; i < count; i++) {
+            then(message(storyLine(beat + "." + i)));
+        }
+    }
+
+    /**
+     * "Mari?"'s first words: hello, every-; where is everyone? They were here a moment ago; "let's find them together.
+     * Do you want to join me?" YES / NO: NO can't be: it glitches (the camera shaking) into YES. Then she's glad, she'll
+     * keep OMORI company.
+     */
+    private void meet() {
+        storyLines("meet", 3);
+        Step ask = message(storyLine("meet.3"), List.of(line("yes"), line("no")), -1, null);
+        then(f -> {
+            boolean done = ask.update(f);
+            Message m = message;
+            if (m != null && m.text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                    && t.getKey().equals(STORY + "meet.3")) {
+                m.forbidden = 1;
+                m.instead = 0;
+                glitching(m);
+            }
+            return done;
+        });
+        for (int i = 4; i < 7; i++) {
+            then(message(storyLine("meet." + i)));
+        }
+    }
+
+    /** A choice that can't be chosen, chosen: it glitches, then it is the other one, and that is chosen. */
+    private void glitching(Message m) {
+        if (m.glitchStart < 0) {
+            return;
+        }
+        float t = frame() - m.glitchStart;
+        if (t < GLITCH_FRAMES && RANDOM.nextInt(3) == 0) {
+            play(ModSounds.MARI_GLITCH, 0.6F + RANDOM.nextFloat() * 0.9F);
+        }
+        if (t >= GLITCH_FRAMES + SETTLE_FRAMES && m.phase == Phase.WAITING) {
+            play(ModSounds.MENU_SELECT, 1);
+            close(m, m.instead);
+        }
+    }
+
+    private void startGlitch(Message m) {
+        m.glitchStart = frame();
+        play(ModSounds.MARI_GLITCH, 1);
+        play(ModSounds.MARI_STATIC, 1);
+        CameraShake.shake((long) (GLITCH_FRAMES * 1000 / 60F / speed), 70, 2.5F, true);
+    }
+
+    /** The choices as shown: one that can't be chosen, glitching into the other once chosen. */
+    private List<Component> shownChoices(Message m) {
+        if (m.glitchStart < 0) {
+            return m.choices;
+        }
+        float t = frame() - m.glitchStart;
+        List<Component> shown = new java.util.ArrayList<>(m.choices);
+        String from = m.choices.get(m.forbidden).getString(), to = m.choices.get(m.instead).getString();
+        shown.set(m.forbidden, t >= GLITCH_FRAMES ? m.choices.get(m.instead)
+                : com.omori.omorimod.item.LostDataItem.glitched(t < GLITCH_FRAMES * 0.55F ? from : to, Util.getMillis()));
+        return shown;
+    }
+
+    /**
+     * Something comes (the RECYCLING MACHINE, the way out): the camera turns to it while it glitches into being; then
+     * what "Mari?" says.
+     */
+    private void comes(String beat, net.minecraft.world.phys.Vec3 at, int appearTicks, int lines) {
+        then(call(() -> ForestStoryClient.focus(at, 45)), wait(45 + appearTicks * 3));
+        for (int i = 0; i < lines; i++) {
+            then(message(storyLine(beat + "." + i)));
+        }
+        then(call(ForestStoryClient::unfocus));
+    }
+
+    @Override
+    public void removed() {
+        if (beat != null) {
+            ForestStoryClient.unfocus();
+            PacketDistributor.sendToServer(new com.omori.omorimod.network.StoryActionPayload(beat));
+            beat = null;
+        }
+        super.removed();
     }
 
     // ---------------------------------------------------------------- NEIGHBOR'S ROOM (map 88)
@@ -701,9 +828,17 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (m == null || page >= 0) {
             return;
         }
+        if (m.glitchStart >= 0) {
+            // (Glitching: nothing to do but watch.)
+            return;
+        }
         if (m.phase == Phase.TYPING) {
             m.phase(Phase.WAITING);
         } else if (m.phase == Phase.WAITING) {
+            if (m.selected == m.forbidden) {
+                startGlitch(m);
+                return;
+            }
             if (!m.choices.isEmpty()) {
                 play(ModSounds.MENU_SELECT, 1);
             }
@@ -735,7 +870,7 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     private void move(int direction) {
         Message m = message;
-        if (m != null && m.phase == Phase.WAITING && m.choices.size() > 1) {
+        if (m != null && m.phase == Phase.WAITING && m.choices.size() > 1 && m.glitchStart < 0) {
             m.selected = Math.floorMod(m.selected + direction, m.choices.size());
             play(ModSounds.MENU_CURSOR, 1);
         }
@@ -842,7 +977,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             OmoriMessageBox.toBox(graphics);
             OmoriMessageBox.draw(graphics, message.speaker, message.text, message.typed(), message.openness());
             if (message.phase == Phase.WAITING && !message.choices.isEmpty()) {
-                OmoriMessageBox.drawChoices(graphics, message.choices, message.selected, message.text);
+                OmoriMessageBox.drawChoices(graphics, shownChoices(message), message.selected, message.text);
             }
             graphics.pose().popPose();
         }

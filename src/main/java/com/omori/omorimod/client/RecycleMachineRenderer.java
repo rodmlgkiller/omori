@@ -51,6 +51,8 @@ public class RecycleMachineRenderer implements BlockEntityRenderer<RecycleMachin
     private static final int[][] WAVE_FRAMES = {{2, 3}, {1, 3}, {0, 3}, {2, 2}, {0, 2}, {1, 2}};
     /** How long (ticks) a thing going in squeezes it. */
     private static final float SWALLOW_TICKS = 6;
+    /** How long (ticks) it takes to glitch into being (ForestStory: the first time it is there). */
+    public static final int APPEAR_TICKS = 100;
 
     private record Box(float x0, float y0, float z0, float x1, float y1, float z1, float[][] faces) {
     }
@@ -135,6 +137,25 @@ public class RecycleMachineRenderer implements BlockEntityRenderer<RecycleMachin
         float now = machine.getLevel().getGameTime() + partialTick;
         float[] look = look(machine, now);
         BlockPos pos = machine.getBlockPos();
+        // Glitching into being: there and not, jumping aside, stretched, its screen any of its frames, red or cyan.
+        float appear = machine.appeared() >= 0 ? (now - machine.appeared()) / APPEAR_TICKS : 1;
+        int tint = 0xFFFFFF;
+        float jumpX = 0, jumpZ = 0, tall = 1;
+        boolean shown = true;
+        if (appear < 1) {
+            float k = Mth.clamp(appear, 0, 1);
+            java.util.Random r = new java.util.Random((long) (now / 1.5F) * 0x9E3779B97F4A7C15L);
+            shown = r.nextFloat() < 0.25F + 0.75F * k * k;
+            jumpX = (r.nextFloat() - 0.5F) * 14 * (1 - k);
+            jumpZ = (r.nextFloat() - 0.5F) * 6 * (1 - k);
+            tall = 1 + (r.nextFloat() - 0.5F) * 0.6F * (1 - k);
+            tint = r.nextFloat() < 0.4F * (1 - k) ? (r.nextBoolean() ? 0xFF2B4E : 0x2BF6FF) : 0xFFFFFF;
+            look = new float[]{r.nextInt(3), r.nextInt(4), 0};
+        } else if (machine.appeared() >= 0 && appear < 1.6F) {
+            // (Settled, still flickering a little.)
+            java.util.Random r = new java.util.Random((long) (now / 2) * 0x9E3779B97F4A7C15L);
+            jumpX = r.nextInt(5) == 0 ? (r.nextFloat() - 0.5F) * 3 : 0;
+        }
         Vec3 front = RecycleMachine.world(RecycleMachine.MIDDLE_PX, 0, 0);
         pose.pushPose();
         pose.translate(front.x - pos.getX(), front.y - pos.getY(), front.z - pos.getZ());
@@ -153,11 +174,12 @@ public class RecycleMachineRenderer implements BlockEntityRenderer<RecycleMachin
             }
         }
         pose.scale(wide, 1 + stretch, wide);
-        pose.translate(-RecycleMachine.MIDDLE_PX, 0, 14);
+        pose.translate(-RecycleMachine.MIDDLE_PX + jumpX, 0, 14 + jumpZ);
+        pose.scale(1, tall, 1);
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
         Matrix4f m = pose.last().pose();
         float du = look[0] * frame, dv = look[1] * frame;
-        for (Box b : model) {
+        for (Box b : shown ? model : List.<Box>of()) {
             for (int f = 0; f < b.faces.length; f++) {
                 float[] uv = b.faces[f];
                 if (uv == null) continue;
@@ -168,7 +190,7 @@ public class RecycleMachineRenderer implements BlockEntityRenderer<RecycleMachin
                     v0 += dv;
                     v1 += dv;
                 }
-                face(consumer, pose, m, b, f, u0 / size, v0 / size, u1 / size, v1 / size);
+                face(consumer, pose, m, b, f, u0 / size, v0 / size, u1 / size, v1 / size, tint);
             }
         }
         pose.popPose();
@@ -203,10 +225,9 @@ public class RecycleMachineRenderer implements BlockEntityRenderer<RecycleMachin
     /** Lit as drawn on its front and top; its sides, back and underside darker (the Vast Forest's light). */
     private static final float[] SHADE = {1, 0.62F, 0.84F, 0.72F, 1, 0.55F};
 
-    private static void face(VertexConsumer c, PoseStack pose, Matrix4f m, Box b, int f, float u0, float v0, float u1, float v1) {
+    private static void face(VertexConsumer c, PoseStack pose, Matrix4f m, Box b, int f, float u0, float v0, float u1, float v1, int tint) {
         float x0 = b.x0, y0 = b.y0, z0 = b.z0, x1 = b.x1, y1 = b.y1, z1 = b.z1;
-        int grey = (int) (SHADE[f] * 255);
-        int color = 0xFF000000 | grey << 16 | grey << 8 | grey;
+        int color = 0xFF000000 | (int) (SHADE[f] * (tint >> 16 & 255)) << 16 | (int) (SHADE[f] * (tint >> 8 & 255)) << 8 | (int) (SHADE[f] * (tint & 255));
         // Corners as seen from outside: top left, bottom left, bottom right, top right.
         float[][] q = switch (f) {
             case 0 -> new float[][]{{x0, y1, z1}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}};

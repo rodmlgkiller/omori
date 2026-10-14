@@ -238,11 +238,20 @@ public class MariEntity extends PathfinderMob {
         if (MariPicnic.safe(this) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
+        // Falls never hurt her.
+        if (source.is(DamageTypeTags.IS_FALL)) {
+            return false;
+        }
         // Nothing an OMORI does hurts her (its skills, toys, what it sets off).
         if (source.getEntity() instanceof Player player && JuiceUtil.isOmori(player)) {
             return false;
         }
         return super.hurt(source, amount);
+    }
+
+    @Override
+    public boolean causeFallDamage(float fallDistance, float multiplier, DamageSource source) {
+        return false;
     }
 
     /** Back on her feet: HEART to {@code share} of its most, JUICE full. */

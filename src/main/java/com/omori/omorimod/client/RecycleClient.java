@@ -64,6 +64,10 @@ public final class RecycleClient {
                 swallowed(level, machine, flight, now);
             }
         }
+        if (machine.appeared() >= 0 && now - machine.appeared() < RecycleMachineRenderer.APPEAR_TICKS) {
+            // Glitching into being.
+            LostDataItem.specks(level, RecycleMachine.world(RecycleMachine.MIDDLE_PX, 24, -12), 1.6, 3);
+        }
         long started = machine.recycling();
         Minecraft mc = Minecraft.getInstance();
         boolean near = mc.player != null && mc.player.position().distanceTo(RecycleMachine.hole()) < 48;

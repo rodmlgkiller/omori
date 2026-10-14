@@ -2029,7 +2029,8 @@ public final class OmoriTestMod {
         // nothing taken; dropped in front of its chute, taken; standing there, what it asks for taken from the
         // inventory one by one (not the rest), each in higher; all of it, it recycles as OMORI's (no music, its
         // jiggle), and a BREAD comes out of its door ("...dispensed BREAD"); then it asks for nothing more.
-        commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "recycle reset", "clear @s",
+        // (Its story told: it is there, "Mari?" has nothing more to say about it.)
+        commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "recycle reset", "clear @s", "vastforest story visited",
                 "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         serverCheck(20, "(by the RECYCLING MACHINE)", player -> {
@@ -2064,32 +2065,30 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] RECYCLING MACHINE at {} ({}), its middle {} solid {}", pos, player.level().getBlockState(pos), middle, solid);
             return player.level().getBlockEntity(pos) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity && solid;
         });
-        commands(1, "gamemode survival", "give @s omori:lost_data 3", "give @s minecraft:dirt 4");
-        serverCheck(1, "(OMORI 7 blocks in front of it, with 3 LOST DATA and dirt)", player -> {
+        commands(1, "gamemode survival", "give @s omori:lost_data 1", "give @s minecraft:dirt 4");
+        serverCheck(1, "(OMORI 7 blocks in front of it, with a LOST DATA and dirt)", player -> {
             Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 112);
             player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
             return true;
         });
         serverCheck(20, "out of its reach: nothing taken", player -> com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0) == 0
-                && player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) == 3);
+                && player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) == 1);
         serverCheck(1, "(its list opened)", player -> {
             useAt(player, com.omori.omorimod.recycle.RecycleMachine.pos());
             return true;
         });
-        step(10, () -> check("its list: LOST DATA, 0 of 5, what it says", mc.screen instanceof com.omori.omorimod.client.RecycleScreen s
+        step(10, () -> check("its list: LOST DATA, 0 of 1, what it says", mc.screen instanceof com.omori.omorimod.client.RecycleScreen s
                 && s.entries().size() == 1 && s.entries().get(0).item().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())
-                && s.entries().get(0).given() == 0 && s.entries().get(0).needed() == 5
+                && s.entries().get(0).given() == 0 && s.entries().get(0).needed() == 1
                 && s.message().getString().equals(net.minecraft.network.chat.Component.translatable("headspace.omori.recycle.asks").getString())));
         step(40, () -> screenshot("omoritest_recycle_list.png"));
         step(1, () -> mc.setScreen(null));
-        serverCheck(1, "(two LOST DATA dropped in front of its chute)", player -> {
-            for (int i = 0; i < 2; i++) {
-                Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(14 + 8 * i, 4, 22);
-                var dropped = new net.minecraft.world.entity.item.ItemEntity(player.level(), at.x, at.y, at.z,
-                        new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get()));
-                dropped.setPickUpDelay(400);
-                player.level().addFreshEntity(dropped);
-            }
+        serverCheck(1, "(a LOST DATA dropped in front of its chute)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(18, 4, 22);
+            var dropped = new net.minecraft.world.entity.item.ItemEntity(player.level(), at.x, at.y, at.z,
+                    new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get()));
+            dropped.setPickUpDelay(400);
+            player.level().addFreshEntity(dropped);
             return true;
         });
         step(1, () -> {
@@ -2098,30 +2097,30 @@ public final class OmoriTestMod {
                     com.omori.omorimod.recycle.RecycleMachine.world(17.5, 10, 18)));
         });
         step(10, () -> screenshot("omoritest_recycle_flying.png"));
-        serverCheck(30, "dropped in front of its chute: both taken", player -> {
+        serverCheck(30, "dropped in front of its chute: taken, and it recycles", player -> {
             int given = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0);
             long left = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(12),
                     e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).size();
-            LOGGER.info("[OMORITEST] given {}, LOST DATA still on the ground {}", given, left);
-            return given == 2 && left == 0;
+            boolean recycling = player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity m
+                    && m.recycling() >= 0;
+            LOGGER.info("[OMORITEST] given {}, LOST DATA still on the ground {}, recycling {}", given, left, recycling);
+            return given == 1 && left == 0 && recycling;
         });
+        // (Again from the start: this time from OMORI's inventory.)
+        commands(1, "recycle reset");
         serverCheck(1, "(OMORI 2 blocks in front of its chute)", player -> {
             Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
             player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
             return true;
         });
-        step(9, () -> screenshot("omoritest_recycle_taking.png"));
+        step(5, () -> screenshot("omoritest_recycle_taking.png"));
         long[] recycleStart = {-1};
-        serverCheck(25, "...what it asks for taken from the inventory, one by one, the dirt kept", player -> {
+        serverCheck(25, "...what it asks for taken from the inventory, the dirt kept", player -> {
             int given = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0);
             LOGGER.info("[OMORITEST] given {}, LOST DATA left {}, dirt {}", given,
                     player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()), player.getInventory().countItem(net.minecraft.world.item.Items.DIRT));
-            return given == 5 && player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) == 0
+            return given == 1 && player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) == 0
                     && player.getInventory().countItem(net.minecraft.world.item.Items.DIRT) == 4;
-        });
-        step(1, () -> {
-            LOGGER.info("[OMORITEST] last pitch {}", com.omori.omorimod.client.RecycleClient.lastPitch);
-            check("each one in a little higher (in a row)", com.omori.omorimod.client.RecycleClient.lastPitch > 0.8F);
         });
         serverCheck(1, "all it asked for: it recycles", player -> {
             if (player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity m) {
@@ -2283,6 +2282,298 @@ public final class OmoriTestMod {
         });
         commands(1, "vastforest unlock all", "gamemode survival");
         step(5, () -> check("all unlocked: no glitches", com.omori.omorimod.client.ForestGlitchTraces.edges().isEmpty()));
+
+        section("forest_story");
+        // The Vast Forest's story: at first no RECYCLING MACHINE; "Mari?" there, the glitches spread round the parts
+        // not there; met (her first words; NO glitches into YES); with her at the way into the crossroads, her worry;
+        // back, the RECYCLING MACHINE glitches into being (the camera on it); used, what she makes of it, the LOST
+        // DATA in the mirror; the mirror gives it; recycled (1), a BREAD, "underwhelming"; the way out comes (a dirt
+        // tesseract); into it: a glitched loading screen, the Overworld's spawn, her words there. Falls don't hurt her;
+        // the KEYS a pixel deep.
+        commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "clear @s", "recycle reset",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 23, 36, 1, 180, 10), "vastforest lock all", "vastforest story start", "mari reset");
+        step(40, () -> { });
+        serverCheck(1, "from the start: no RECYCLING MACHINE, no way out", player -> {
+            boolean machine = player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity;
+            boolean portal = player.level().getBlockState(com.omori.omorimod.headspace.ForestStory.portalPos()).is(com.omori.omorimod.headspace.HeadspaceBlocks.PORTAL.get());
+            LOGGER.info("[OMORITEST] story {}, machine {}, portal {}", com.omori.omorimod.headspace.ForestStory.stage(player.server), machine, portal);
+            return com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.START && !machine && !portal;
+        });
+        step(1, () -> check("before \"Mari?\": no glitches spreading", !com.omori.omorimod.client.ForestStoryClient.mariAppeared()));
+        commands(1, "gamemode survival", forestTp(92, 23, 37, 1, 0, 10), "mari summon");
+        step(10, () -> {
+            var edge = com.omori.omorimod.client.ForestGlitchTraces.edges().get(0);
+            float near = com.omori.omorimod.client.ForestGlitchTraces.near((edge.x0() + edge.x1()) / 2 - edge.outX() * 0.8, (edge.z0() + edge.z1()) / 2 - edge.outZ() * 0.8);
+            LOGGER.info("[OMORITEST] glitch beside an edge: {}", near);
+            check("\"Mari?\" there: the glitches spread round the parts not there", com.omori.omorimod.client.ForestStoryClient.mariAppeared() && near > 0.5F);
+        });
+        step(1, () -> mc.options.hideGui = true);
+        String[][] spreadViews = {{"playground", "92", "23", "39", "3", "0", "22"}, {"stump", "89", "10.5", "5", "3", "180", "18"}};
+        for (String[] v : spreadViews) {
+            commands(1, "gamemode spectator", forestTp(Integer.parseInt(v[1]), Float.parseFloat(v[2]), Float.parseFloat(v[3]), Float.parseFloat(v[4]),
+                    Float.parseFloat(v[5]), Float.parseFloat(v[6])));
+            step(50, () -> screenshot("omoritest_story_spread_" + v[0] + "_a.png"));
+            step(7, () -> screenshot("omoritest_story_spread_" + v[0] + "_b.png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival", forestTp(92, 23, 37, 1, 0, 10));
+        serverCheck(20, "(\"Mari?\" beside OMORI, talked to)", player -> {
+            var mari = maris(player).get(0);
+            mari.teleportTo(player.getX() + 1.5, player.getY(), player.getZ() + 1.5);
+            mari.interact(player, InteractionHand.MAIN_HAND);
+            return "meet".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player));
+        });
+        step(15, () -> check("her first words", sceneLineIs("headspace.omori.story.meet.0")));
+        step(20, () -> screenshot("omoritest_story_meet_0.png"));
+        for (int i = 1; i <= 3; i++) {
+            int line = i;
+            step(1, () -> {
+                scene().confirm();
+                scene().confirm();
+            });
+            step(15, () -> check("her line " + line, sceneLineIs("headspace.omori.story.meet." + line)));
+        }
+        step(1, () -> scene().confirm());
+        step(5, () -> {
+            LOGGER.info("[OMORITEST] asked: {}", scene().choices().stream().map(Component::getString).toList());
+            check("\"Do you want to join me?\" YES / NO", scene().choices().size() == 2);
+            screenshot("omoritest_story_meet_ask.png");
+        });
+        step(1, () -> scene().choose(1));
+        step(4, () -> {
+            check("NO: it glitches, the camera shaking (still asked)", com.omori.omorimod.client.CameraShake.shaking()
+                    && sceneLineIs("headspace.omori.story.meet.3"));
+            screenshot("omoritest_story_meet_no_0.png");
+        });
+        step(10, () -> screenshot("omoritest_story_meet_no_1.png"));
+        step(14, () -> screenshot("omoritest_story_meet_no_2.png"));
+        step(30, () -> check("...into YES: she goes on", sceneLineIs("headspace.omori.story.meet.4")));
+        for (int i = 5; i <= 6; i++) {
+            int line = i;
+            step(1, () -> {
+                scene().confirm();
+                scene().confirm();
+            });
+            step(15, () -> check("her line " + line, sceneLineIs("headspace.omori.story.meet." + line)));
+        }
+        step(10, () -> screenshot("omoritest_story_meet_6.png"));
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        serverCheck(20, "met: she comes along", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.MET
+                && player.getUUID().equals(maris(player).get(0).owner()) && com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null);
+        // At the way into the crossroads, with her: her worry.
+        commands(1, forestTp(92, 23, 41.7F, 1, 0, 10));
+        serverCheck(2, "(she is with OMORI)", player -> {
+            maris(player).get(0).teleportTo(player.getX() + 1, player.getY(), player.getZ() - 1.5);
+            return true;
+        });
+        serverCheck(10, "with her by the glitches: her worry", player -> "warn".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        step(15, () -> check("\"W-what is this?\"", sceneLineIs("headspace.omori.story.warn.0")));
+        step(10, () -> screenshot("omoritest_story_warn_0.png"));
+        for (int i = 1; i <= 2; i++) {
+            int line = i;
+            step(1, () -> {
+                scene().confirm();
+                scene().confirm();
+            });
+            step(15, () -> check("her line " + line, sceneLineIs("headspace.omori.story.warn." + line)));
+        }
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        serverCheck(20, "warned", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.WARNED);
+        // Back where it was: the RECYCLING MACHINE glitches into being.
+        commands(1, forestTp(92, 24, 40, 1, 180, 10));
+        serverCheck(2, "(she is with OMORI)", player -> {
+            maris(player).get(0).teleportTo(player.getX() + 1, player.getY(), player.getZ() + 1);
+            return true;
+        });
+        serverCheck(10, "back: the RECYCLING MACHINE is there", player -> {
+            boolean machine = player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity m
+                    && m.appeared() >= 0;
+            return machine && "machine".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player))
+                    && com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.MACHINE;
+        });
+        step(10, () -> check("the camera turned to it", com.omori.omorimod.client.ForestStoryClient.focused() != null));
+        step(10, () -> screenshot("omoritest_story_machine_0.png"));
+        step(20, () -> screenshot("omoritest_story_machine_1.png"));
+        step(25, () -> screenshot("omoritest_story_machine_2.png"));
+        step(40, () -> screenshot("omoritest_story_machine_3.png"));
+        step(30, () -> check("\"What is that?\"", sceneLineIs("headspace.omori.story.machine.0")));
+        step(10, () -> screenshot("omoritest_story_machine_line.png"));
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        step(15, () -> check("her line 1", sceneLineIs("headspace.omori.story.machine.1")));
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        step(20, () -> check("over: the camera free", scene() == null && com.omori.omorimod.client.ForestStoryClient.focused() == null));
+        // Used: what she makes of it; the LOST DATA in the mirror.
+        serverCheck(1, "(the RECYCLING MACHINE used)", player -> {
+            useAt(player, com.omori.omorimod.recycle.RecycleMachine.pos());
+            return true;
+        });
+        step(10, () -> check("its list: 1 LOST DATA; what \"Mari?\" makes of it", mc.screen instanceof com.omori.omorimod.client.RecycleScreen s
+                && s.entries().size() == 1 && s.entries().get(0).needed() == 1
+                && s.message().getContents() instanceof TranslatableContents t && t.getKey().equals("headspace.omori.story.machine_hint")));
+        step(40, () -> screenshot("omoritest_story_machine_hint.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "hinted", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.HINTED);
+        commands(1, forestTp(92, 20.5F, 31.2F, 1, 180, 8));
+        step(30, () -> {
+            check("the LOST DATA in the mirror", com.omori.omorimod.client.ForestStoryClient.stage() == com.omori.omorimod.headspace.ForestStory.Stage.HINTED);
+            screenshot("omoritest_story_mirror_lost_data.png");
+        });
+        serverCheck(1, "the mirror used: it gives it", player -> {
+            Headspace.useMirror(player);
+            return com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.GIVEN;
+        });
+        step(4, () -> {
+            check("the mirror glitching", com.omori.omorimod.client.ForestStoryClient.mirrorGlitching());
+            screenshot("omoritest_story_mirror_glitch.png");
+        });
+        serverCheck(20, "a LOST DATA out of the mirror", player -> !player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                player.getBoundingBox().inflate(10), e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).isEmpty());
+        step(5, () -> screenshot("omoritest_story_mirror_after.png"));
+        serverCheck(1, "(she is with OMORI)", player -> {
+            maris(player).get(0).teleportTo(player.getX() + 1, player.getY(), player.getZ() + 1);
+            return true;
+        });
+        step(20, () -> check("\"OMORI, wait, that's the thing the machine asked for!\"", sceneLineIs("headspace.omori.story.mirror.0")));
+        step(10, () -> screenshot("omoritest_story_mirror_line.png"));
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        // Given to the RECYCLING MACHINE: a BREAD; 2 s later, "underwhelming"; then the way out comes.
+        step(15, () -> { });
+        serverCheck(1, "(OMORI with the LOST DATA in front of its chute, \"Mari?\" beside)", player -> {
+            player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(20),
+                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).forEach(e -> e.getItem().setCount(0));
+            player.getInventory().add(new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get()));
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            maris(player).get(0).teleportTo(at.x + 1, at.y, at.z + 1.5);
+            return true;
+        });
+        serverCheck(20, "taken: it recycles", player -> com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0) == 1);
+        serverCheck(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 10, "a BREAD out of its door", player -> {
+            Vec3 door = com.omori.omorimod.recycle.RecycleMachine.world(48.5, 5, 2);
+            var breads = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(door, door).inflate(4),
+                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.BREAD.get()) && e.getAge() < 200);
+            return breads.size() == 1 && com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.RECYCLED;
+        });
+        step(10, () -> check("not yet: 2 s later", !sceneLineIs("headspace.omori.story.underwhelming.0")));
+        step(40, () -> check("\"Well, that's underwhelming.\"", sceneLineIs("headspace.omori.story.underwhelming.0")));
+        step(10, () -> screenshot("omoritest_story_underwhelming.png"));
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        serverCheck(20, "the way out comes", player -> player.level().getBlockState(com.omori.omorimod.headspace.ForestStory.portalPos())
+                .is(com.omori.omorimod.headspace.HeadspaceBlocks.PORTAL.get()) && "portal".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        step(5, () -> check("the camera turned to it", com.omori.omorimod.client.ForestStoryClient.focused() != null));
+        step(10, () -> screenshot("omoritest_story_portal_0.png"));
+        step(15, () -> screenshot("omoritest_story_portal_1.png"));
+        step(25, () -> screenshot("omoritest_story_portal_2.png"));
+        step(40, () -> check("\"...\"", sceneLineIs("headspace.omori.story.portal.0")));
+        step(10, () -> screenshot("omoritest_story_portal_line.png"));
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        serverCheck(20, "it is there", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.PORTAL);
+        step(1, () -> {
+            mc.options.hideGui = true;
+            Vec3 p = com.omori.omorimod.headspace.ForestStory.portal();
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(p.add(1.5, 0.6, -5), p));
+        });
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            step(i == 0 ? 10 : 9, () -> screenshot("omoritest_story_tesseract_" + k + ".png"));
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        // Into it: the loading screen, glitched; the Overworld's spawn; what she says there.
+        serverCheck(1, "(OMORI into the way out, \"Mari?\" beside)", player -> {
+            Vec3 p = com.omori.omorimod.headspace.ForestStory.portal();
+            maris(player).get(0).teleportTo(p.x + 1.5, p.y - 2, p.z + 1);
+            player.teleportTo(player.serverLevel(), p.x, p.y - 2, p.z + 0.5, 180, 0);
+            return true;
+        });
+        step(6, () -> {
+            check("Minecraft's loading screen, glitched", mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen
+                    && com.omori.omorimod.client.ForestStoryClient.loadingGlitched());
+            screenshot("omoritest_story_loading_0.png");
+        });
+        step(8, () -> screenshot("omoritest_story_loading_1.png"));
+        serverCheck(40, "at the Overworld's spawn", player -> {
+            LOGGER.info("[OMORITEST] after the way out: {} {}", player.level().dimension().location(), player.position());
+            return player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        });
+        step(85, () -> check("\"Where are we?\"", sceneLineIs("headspace.omori.story.overworld.0")));
+        step(10, () -> screenshot("omoritest_story_overworld_0.png"));
+        for (int i = 1; i <= 3; i++) {
+            int line = i;
+            step(1, () -> {
+                scene().confirm();
+                scene().confirm();
+            });
+            step(15, () -> check("her line " + line, sceneLineIs("headspace.omori.story.overworld." + line)));
+        }
+        step(5, () -> screenshot("omoritest_story_overworld_3.png"));
+        step(1, () -> {
+            scene().confirm();
+            scene().confirm();
+        });
+        serverCheck(20, "visited", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.VISITED);
+        // Her falls don't hurt her.
+        float[] mariHeart = {0};
+        serverCheck(1, "(\"Mari?\" 25 blocks up)", player -> {
+            var all = maris(player);
+            if (all.isEmpty()) return false;
+            var mari = all.get(0);
+            mariHeart[0] = mari.getHealth();
+            mari.teleportTo(mari.getX(), mari.getY() + 25, mari.getZ());
+            return true;
+        });
+        serverCheck(60, "fallen: not hurt", player -> {
+            var mari = maris(player).get(0);
+            LOGGER.info("[OMORITEST] Mari's HEART {} -> {}, on the ground {}", mariHeart[0], mari.getHealth(), mari.onGround());
+            return mari.onGround() && mari.getHealth() == mariHeart[0] && !mari.isToast();
+        });
+        // The KEYS: a pixel deep, their edges black.
+        commands(1, "keys @s reset", "kill @e[type=omori:key]", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 20");
+        serverCheck(5, "(a KEY placed)", player -> {
+            var key = new com.omori.omorimod.hangman.KeyEntity(com.omori.omorimod.hangman.ModEntities.KEY.get(), player.level());
+            key.setLetter('W');
+            key.moveTo(1000.5, -60, 1002, 0, 0);
+            player.level().addFreshEntity(key);
+            return true;
+        });
+        step(1, () -> mc.options.hideGui = true);
+        double[][] keyViews = {{1000.5, -58.9, 1000.6}, {1001.6, -59, 1001.2}, {1000.2, -58.5, 1003.4}};
+        for (int i = 0; i < keyViews.length; i++) {
+            double[] v = keyViews[i];
+            int k = i;
+            step(i == 0 ? 10 : 3, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(v[0], v[1], v[2]), new Vec3(1000.5, -59.5, 1002))));
+            step(4, () -> screenshot("omoritest_story_key_" + k + ".png"));
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        commands(1, "kill @e[type=omori:key]", "vastforest unlock all", "recycle reset", "clear @s");
 
         section("keyhole");
         // NEIGHBOR'S ROOM's door: LOOK INTO THE KEYHOLE goes straight to SOMETHING (every time it's open), then for 5

@@ -60,6 +60,21 @@ public final class MariFaces {
         line("mailbox.scold.0", "stern");
         line("mailbox.scold.1", "worried");
         line("mailbox.scold.2", "stern");
+        // The Vast Forest's story (headspace/ForestStory): met; the glitches; the RECYCLING MACHINE; the mirror; the
+        // BREAD; the way out; the Overworld.
+        String[] meet = {"laugh", "worried", "worried", "laugh", "gentle", "content", "hollow_smile"};
+        for (int i = 0; i < meet.length; i++) line("story.meet." + i, meet[i]);
+        line("story.warn.0", "worried");
+        line("story.warn.1", "surprised");
+        line("story.warn.2", "stern");
+        line("story.machine.0", "hollow_flat");
+        line("story.machine.1", "surprised");
+        line("story.machine_hint", "talk");
+        line("story.mirror.0", "worried");
+        line("story.underwhelming.0", "stern");
+        line("story.portal.0", "faceless");
+        String[] overworld = {"surprised", "worried", "gentle", "laugh"};
+        for (int i = 0; i < overworld.length; i++) line("story.overworld." + i, overworld[i]);
     }
 
     private MariFaces() {

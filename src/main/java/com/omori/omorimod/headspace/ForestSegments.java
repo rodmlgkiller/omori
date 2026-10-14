@@ -188,7 +188,25 @@ public final class ForestSegments {
                     for (Segment s : Segment.values()) sb.append(sb.isEmpty() ? "" : ", ").append(s.id()).append(open.contains(s) ? " ✔" : " ✖");
                     c.getSource().sendSuccess(() -> Component.literal(sb.toString()), false);
                     return open.size();
-                })));
+                }))
+                // The story so far (ForestStory): set back to a stage, or shown.
+                .then(Commands.literal("story").executes(c -> {
+                    ForestStory.Stage now = ForestStory.stage(c.getSource().getServer());
+                    c.getSource().sendSuccess(() -> Component.translatable("command.omori.vastforest.story", now.name().toLowerCase(Locale.ROOT)), false);
+                    return now.ordinal();
+                }).then(Commands.argument("stage", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(
+                        Arrays.stream(ForestStory.Stage.values()).map(s -> s.name().toLowerCase(Locale.ROOT)), b)).executes(c -> {
+                    String id = StringArgumentType.getString(c, "stage");
+                    for (ForestStory.Stage s : ForestStory.Stage.values()) {
+                        if (s.name().equalsIgnoreCase(id)) {
+                            ForestStory.reset(c.getSource().getServer(), s);
+                            c.getSource().sendSuccess(() -> Component.translatable("command.omori.vastforest.story", id), true);
+                            return 1;
+                        }
+                    }
+                    c.getSource().sendFailure(Component.translatable("command.omori.vastforest.unknown_stage", id));
+                    return 0;
+                }))));
     }
 
     private static int run(CommandSourceStack source, String id, boolean open) {

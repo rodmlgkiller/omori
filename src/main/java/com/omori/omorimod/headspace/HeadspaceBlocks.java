@@ -49,6 +49,11 @@ public final class HeadspaceBlocks {
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HsAnchorBlockEntity>> ANCHOR_ENTITY =
             BLOCK_ENTITIES.register("hs_anchor", () -> BlockEntityType.Builder.of(HsAnchorBlockEntity::new, ANCHOR.get()).build(null));
+    /** The way out of the playground (ForestStory): its block, drawing it. */
+    public static final DeferredBlock<ForestPortalBlock> PORTAL = BLOCKS.register("hs_portal", () -> new ForestPortalBlock(forest()));
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ForestPortalBlockEntity>> PORTAL_ENTITY =
+            BLOCK_ENTITIES.register("hs_portal", () -> BlockEntityType.Builder.of(ForestPortalBlockEntity::new, PORTAL.get()).build(null));
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.omori.omorimod.recycle.RecycleMachineBlockEntity>> RECYCLE_MACHINE_ENTITY =
             BLOCK_ENTITIES.register("hs_recycle_machine", () -> BlockEntityType.Builder.of(com.omori.omorimod.recycle.RecycleMachineBlockEntity::new,

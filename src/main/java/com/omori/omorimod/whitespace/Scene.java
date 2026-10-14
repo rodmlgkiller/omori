@@ -20,12 +20,14 @@ public enum Scene {
     /** Lines someone says (BLACK SPACE's sequences: DialoguePayload). */
     DIALOGUE,
     /** A picnic: "Would you like to eat some?" YES: the screen white, eating, everyone well again. */
-    PICNIC;
+    PICNIC,
+    /** The Vast Forest's story (headspace/ForestStory): a beat's lines, its cinematic. */
+    STORY;
 
     /** Whether it plays in any dimension ("Mari?" goes along with OMORI, her picnic with her); else only OMORI's places. */
     public boolean anywhere() {
         return switch (this) {
-            case MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST, MARI_SORRY, MARI_TALK_PICNIC, MARI_BUSY, PICNIC -> true;
+            case MARI_TALK, MARI_TALK_FOLLOWING, MARI_TOAST, MARI_SORRY, MARI_TALK_PICNIC, MARI_BUSY, PICNIC, STORY -> true;
             default -> false;
         };
     }

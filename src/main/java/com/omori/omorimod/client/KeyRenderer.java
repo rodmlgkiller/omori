@@ -18,13 +18,17 @@ import org.joml.Matrix4f;
 
 /**
  * A HANGMAN KEY: OMORI's BLACKLETTERS sprite, standing upright and turned towards the camera, stepping through its 3
- * frames like the KEYS on OMORI's maps. Drawn only for omori players that haven't picked it up (KeyEntity.clientSees);
+ * frames like the KEYS on OMORI's maps, a pixel deep (its edges black). Drawn only for omori players that haven't picked it up (KeyEntity.clientSees);
  * no shadow, no name.
  */
 public class KeyRenderer extends EntityRenderer<KeyEntity> {
 
     /** One block wide: OMORI's 32 px KEY on its 32 px tile. */
     private static final float SIZE = 1;
+    /** One of its pixels deep. */
+    private static final float DEPTH = SIZE / KeySprites.SIZE;
+    /** Which of the KEYS' drawings' pixels are there (read once). */
+    private static boolean[] mask;
 
     public KeyRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -48,17 +52,55 @@ public class KeyRenderer extends EntityRenderer<KeyEntity> {
         int color = owned ? 0x80FFFFFF : 0xFFFFFFFF;
         VertexConsumer consumer = buffers.getBuffer(owned ? RenderType.entityTranslucent(KeySprites.MAP)
                 : RenderType.entityCutoutNoCull(KeySprites.MAP));
-        float half = SIZE / 2;
-        vertex(consumer, pose, matrix, -half, SIZE, u0, v0, light, color);
-        vertex(consumer, pose, matrix, -half, 0, u0, v1, light, color);
-        vertex(consumer, pose, matrix, half, 0, u1, v1, light, color);
-        vertex(consumer, pose, matrix, half, SIZE, u1, v0, light, color);
+        float half = SIZE / 2, front = DEPTH / 2, back = -DEPTH / 2;
+        // Its picture in front and behind, a pixel apart.
+        vertex(consumer, pose, matrix, -half, SIZE, front, u0, v0, light, color);
+        vertex(consumer, pose, matrix, -half, 0, front, u0, v1, light, color);
+        vertex(consumer, pose, matrix, half, 0, front, u1, v1, light, color);
+        vertex(consumer, pose, matrix, half, SIZE, front, u1, v0, light, color);
+        vertex(consumer, pose, matrix, half, SIZE, back, u1, v0, light, color);
+        vertex(consumer, pose, matrix, half, 0, back, u1, v1, light, color);
+        vertex(consumer, pose, matrix, -half, 0, back, u0, v1, light, color);
+        vertex(consumer, pose, matrix, -half, SIZE, back, u0, v0, light, color);
+        // Its pixels' edges between them, black (like the Vast Forest's trees').
+        if (mask == null) {
+            mask = HeadspaceAnchorRenderer.readMask(KeySprites.MAP, KeySprites.MAP_W, KeySprites.MAP_H);
+        }
+        int black = color & 0xFF000000;
+        float px = SIZE / KeySprites.SIZE;
+        for (int py = 0; py < KeySprites.SIZE; py++) {
+            for (int pxi = 0; pxi < KeySprites.SIZE; pxi++) {
+                if (!opaque(uv, pxi, py)) continue;
+                boolean up = !opaque(uv, pxi, py - 1), down = !opaque(uv, pxi, py + 1);
+                boolean left = !opaque(uv, pxi - 1, py), right = !opaque(uv, pxi + 1, py);
+                if (!up && !down && !left && !right) continue;
+                float x0 = -half + pxi * px, x1 = x0 + px, y1 = SIZE - py * px, y0 = y1 - px;
+                float u = (uv[0] + pxi + 0.5F) / KeySprites.MAP_W, v = (uv[1] + py + 0.5F) / KeySprites.MAP_H;
+                if (up) side(consumer, pose, matrix, x0, y1, back, x0, y1, front, x1, y1, front, x1, y1, back, u, v, light, black);
+                if (down) side(consumer, pose, matrix, x0, y0, front, x0, y0, back, x1, y0, back, x1, y0, front, u, v, light, black);
+                if (left) side(consumer, pose, matrix, x0, y1, back, x0, y0, back, x0, y0, front, x0, y1, front, u, v, light, black);
+                if (right) side(consumer, pose, matrix, x1, y1, front, x1, y0, front, x1, y0, back, x1, y1, back, u, v, light, black);
+            }
+        }
         pose.popPose();
     }
 
-    private static void vertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float y, float u, float v,
+    /** Whether the KEY's pixel (x, y) of its drawing at uv is there. */
+    private static boolean opaque(int[] uv, int x, int y) {
+        return x >= 0 && y >= 0 && x < KeySprites.SIZE && y < KeySprites.SIZE && mask[(uv[1] + y) * KeySprites.MAP_W + uv[0] + x];
+    }
+
+    private static void side(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float ax, float ay, float az, float bx, float by, float bz,
+                             float cx, float cy, float cz, float dx, float dy, float dz, float u, float v, int light, int color) {
+        vertex(consumer, pose, matrix, ax, ay, az, u, v, light, color);
+        vertex(consumer, pose, matrix, bx, by, bz, u, v, light, color);
+        vertex(consumer, pose, matrix, cx, cy, cz, u, v, light, color);
+        vertex(consumer, pose, matrix, dx, dy, dz, u, v, light, color);
+    }
+
+    private static void vertex(VertexConsumer consumer, PoseStack pose, Matrix4f matrix, float x, float y, float z, float u, float v,
                                int light, int color) {
-        consumer.addVertex(matrix, x, y, 0).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+        consumer.addVertex(matrix, x, y, z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light).setNormal(pose.last(), 0, 1, 0);
     }
 
