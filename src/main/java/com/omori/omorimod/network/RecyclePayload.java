@@ -20,10 +20,23 @@ import java.util.function.Consumer;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record RecyclePayload(List<Entry> entries, Component message) implements CustomPacketPayload {
 
-    /** Something it asks for: how many it has, how many it wants. */
-    public record Entry(ItemStack item, int given, int needed) {
-        static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(ItemStack.OPTIONAL_STREAM_CODEC, Entry::item,
+    /**
+     * Something it asks for: what it shows (any of them: in turn, a second each), its name if not the item's (any of a
+     * kind: "SAPLINGS"...), how many it has, how many it wants.
+     */
+    public record Entry(List<ItemStack> items, java.util.Optional<Component> label, int given, int needed) {
+        static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
+                ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), Entry::items, ComponentSerialization.OPTIONAL_STREAM_CODEC, Entry::label,
                 ByteBufCodecs.VAR_INT, Entry::given, ByteBufCodecs.VAR_INT, Entry::needed, Entry::new);
+
+        /** The one shown now. */
+        public ItemStack item() {
+            return items.isEmpty() ? ItemStack.EMPTY : items.get((int) (net.minecraft.Util.getMillis() / 1000 % items.size()));
+        }
+
+        public Component name() {
+            return label.orElseGet(() -> item().getHoverName());
+        }
     }
 
     public static final Type<RecyclePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "recycle"));

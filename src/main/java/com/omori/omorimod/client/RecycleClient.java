@@ -37,12 +37,19 @@ public final class RecycleClient {
     private static boolean hushed;
     /** For tests: the pitch the last thing in was heard at. */
     public static float lastPitch;
+    /** For tests: how many things heard setting off into it. */
+    public static int absorbSounds;
 
     static {
         RecycleAbsorbPayload.clientHandler = payload -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null && mc.level.getBlockEntity(payload.pos()) instanceof RecycleMachineBlockEntity machine) {
                 machine.flights.add(new RecycleMachineBlockEntity.Flight(payload.item(), payload.from(), mc.level.getGameTime()));
+                // Off it goes: OMORI's swish, where it was.
+                Vec3 from = payload.from();
+                mc.level.playLocalSound(from.x, from.y, from.z, com.omori.omorimod.sound.ModSounds.RECYCLE_ABSORB.get(), SoundSource.BLOCKS,
+                        0.8F, 0.9F + mc.level.random.nextFloat() * 0.25F, false);
+                absorbSounds++;
             }
         };
         RecycleMachineBlockEntity.clientTicker = RecycleClient::tick;

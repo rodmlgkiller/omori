@@ -2331,6 +2331,149 @@ public final class OmoriTestMod {
         });
         commands(1, "recycle reset", "clear @s", "kill @e[type=item,distance=..20]");
 
+        section("recycle_crops");
+        // The RECYCLING MACHINE's second request: 5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt (only what
+        // it asks for: the rest kept, a second flower of a kind too); each heard setting off; recycled, the KEY F out
+        // of its chute; then the CROPS come back, glitching with their noise, the camera on them, until they hold.
+        long[] cropsRecycleStart = {-1};
+        int[] absorbBefore = {0};
+        commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "clear @s", "vastforest story visited", "vastforest lock crops",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        serverCheck(20, "(by the RECYCLING MACHINE, asking for its second things)", player -> {
+            com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, 1);
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 112);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            return com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server) == 1;
+        });
+        commands(20, "gamemode survival", "effect give @s minecraft:resistance 900 4 true", "kill @e[type=item,distance=..60]",
+                "give @s minecraft:oak_sapling 4", "give @s minecraft:birch_sapling 2", "give @s minecraft:wheat_seeds 6", "give @s minecraft:pumpkin_seeds 4",
+                "give @s minecraft:dandelion 2", "give @s minecraft:poppy", "give @s minecraft:blue_orchid", "give @s minecraft:allium",
+                "give @s minecraft:azure_bluet", "give @s minecraft:red_tulip", "give @s minecraft:oak_log 6", "give @s minecraft:spruce_log 4",
+                "give @s minecraft:dirt 34");
+        serverCheck(1, "(its list opened)", player -> {
+            useAt(player, com.omori.omorimod.recycle.RecycleMachine.pos());
+            return true;
+        });
+        step(10, () -> {
+            var s = mc.screen instanceof com.omori.omorimod.client.RecycleScreen r ? r : null;
+            LOGGER.info("[OMORITEST] second request's list: {}", s == null ? null : s.entries().stream().map(e -> e.name().getString() + " " + e.given() + "/" + e.needed()).toList());
+            check("its list: saplings 5, seeds 10, flowers 6 (different), logs 10, dirt 30", s != null && s.entries().size() == 5
+                    && s.entries().stream().map(e -> e.needed()).toList().equals(List.of(5, 10, 6, 10, 30)));
+        });
+        step(30, () -> screenshot("omoritest_recycle_crops_list.png"));
+        step(1, () -> mc.setScreen(null));
+        step(1, () -> absorbBefore[0] = com.omori.omorimod.client.RecycleClient.absorbSounds);
+        serverCheck(1, "(OMORI 2 blocks in front of its chute)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            return true;
+        });
+        step(30, () -> screenshot("omoritest_recycle_crops_taking.png"));
+        serverCheck(320, "all it asked for taken (6 different flowers), the rest kept; it recycles", player -> {
+            var inv = player.getInventory();
+            int[] given = new int[5];
+            for (int i = 0; i < 5; i++) given[i] = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, i);
+            int saplings = inv.countItem(net.minecraft.world.item.Items.OAK_SAPLING) + inv.countItem(net.minecraft.world.item.Items.BIRCH_SAPLING);
+            int dandelions = inv.countItem(net.minecraft.world.item.Items.DANDELION), dirt = inv.countItem(net.minecraft.world.item.Items.DIRT);
+            if (player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity m) {
+                cropsRecycleStart[0] = m.recycling();
+            }
+            LOGGER.info("[OMORITEST] given {}, saplings left {}, dandelions left {}, dirt left {}, recycling from {} (now {})", java.util.Arrays.toString(given),
+                    saplings, dandelions, dirt, cropsRecycleStart[0], player.level().getGameTime());
+            return java.util.Arrays.equals(given, new int[]{5, 10, 6, 10, 30}) && saplings == 1 && dandelions == 1 && dirt == 4
+                    && inv.countItem(net.minecraft.world.item.Items.WHEAT_SEEDS) + inv.countItem(net.minecraft.world.item.Items.PUMPKIN_SEEDS) == 0
+                    && cropsRecycleStart[0] >= 0;
+        });
+        step(1, () -> {
+            int heard = com.omori.omorimod.client.RecycleClient.absorbSounds - absorbBefore[0];
+            LOGGER.info("[OMORITEST] heard setting off: {}", heard);
+            check("each one heard setting off into it", heard >= 61);
+        });
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(com.omori.omorimod.recycle.RecycleMachine.world(96, 26, 64),
+                com.omori.omorimod.recycle.RecycleMachine.world(27.5, 24, -14))));
+        step(com.omori.omorimod.recycle.RecycleMachine.TUNE_AT + 20, () -> screenshot("omoritest_recycle_crops_recycling.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        serverCheck(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT - com.omori.omorimod.recycle.RecycleMachine.TUNE_AT - 15,
+                "the KEY F out of its chute", player -> {
+                    Vec3 chute = com.omori.omorimod.recycle.RecycleMachine.hole();
+                    var keyF = com.omori.omorimod.item.ModItems.KEYS.get('F').get();
+                    long out = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(chute, chute).inflate(3),
+                            e -> e.getItem().is(keyF)).size();
+                    LOGGER.info("[OMORITEST] {} ticks into its recycling: KEY F out {}, picked {}", player.level().getGameTime() - cropsRecycleStart[0],
+                            out, player.getInventory().countItem(keyF));
+                    return out + player.getInventory().countItem(keyF) == 1;
+                });
+        serverCheck(40, "then the CROPS come back: there, the camera on them", player -> {
+            LOGGER.info("[OMORITEST] CROPS there {}, playing {}", com.omori.omorimod.headspace.ForestSegments.open(player.server, 95),
+                    com.omori.omorimod.headspace.ForestStory.playingForTests(player));
+            return com.omori.omorimod.headspace.ForestSegments.open(player.server, 95)
+                    && "crops".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player));
+        });
+        step(2, () -> check("...glitching into being", com.omori.omorimod.client.ForestStoryClient.restoringForTests()
+                && com.omori.omorimod.client.ForestStoryClient.cinematicForTests()));
+        step(10, () -> screenshot("omoritest_recycle_crops_restore_0.png"));
+        step(25, () -> screenshot("omoritest_recycle_crops_restore_1.png"));
+        step(35, () -> screenshot("omoritest_recycle_crops_restore_2.png"));
+        step(45, () -> screenshot("omoritest_recycle_crops_restore_3.png"));
+        step(40, () -> {
+            check("...until they hold", !com.omori.omorimod.client.ForestStoryClient.restoringForTests());
+            screenshot("omoritest_recycle_crops_restored.png");
+        });
+        step(40, () -> check("the cinematic over", scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests()));
+        commands(1, "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s", "kill @e[type=item,distance=..60]");
+
+        section("knife_mining");
+        // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
+        // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "mari reset", "kill @e[type=item,distance=..30]",
+                "execute in minecraft:overworld run fill 998 -60 1001 1003 -57 1004 air", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
+                "give @s minecraft:dirt 3");
+        step(2, () -> mc.player.getInventory().selected = 1);
+        serverCheck(2, "a block selected, not the knife: still as fast as an iron tool (stone, logs, dirt), what needs iron drops, obsidian doesn't", player -> {
+            BlockPos at = new BlockPos(1000, -59, 1002);
+            float stone = player.getDigSpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), at);
+            float log = player.getDigSpeed(net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), at);
+            float dirt = player.getDigSpeed(net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), at);
+            boolean diamond = player.hasCorrectToolForDrops(net.minecraft.world.level.block.Blocks.DIAMOND_ORE.defaultBlockState(), player.level(), at);
+            boolean iron = player.hasCorrectToolForDrops(net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState(), player.level(), at);
+            boolean obsidian = player.hasCorrectToolForDrops(net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState(), player.level(), at);
+            LOGGER.info("[OMORITEST] selected {}: dig speed stone {}, log {}, dirt {}; drops diamond ore {}, iron ore {}, obsidian {}",
+                    player.getMainHandItem(), stone, log, dirt, diamond, iron, obsidian);
+            return !player.getMainHandItem().is(com.omori.omorimod.item.ModItems.SHINY_KNIFE.get())
+                    && stone >= 5.9F && log >= 5.9F && dirt >= 5.9F && diamond && iron && !obsidian;
+        });
+        int[] slashesBefore = {0};
+        String[][] digs = {{"stone", "cobblestone"}, {"oak_log", "oak_log"}, {"dirt", "dirt"}, {"iron_ore", "raw_iron"}, {"diamond_ore", "diamond"}};
+        for (String[] dig : digs) {
+            commands(1, "kill @e[type=item,distance=..30]", "execute in minecraft:overworld run setblock 1000 -59 1002 minecraft:" + dig[0],
+                    "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+            step(3, () -> {
+                slashesBefore[0] = com.omori.omorimod.client.MiningSlashes.count;
+                holdAttack(true);
+            });
+            // Held as a player holds it (the game digging tick by tick); a look while it goes.
+            step(6, () -> {
+                if (dig[0].equals("stone")) screenshot("omoritest_knife_mining_stone.png");
+                if (dig[0].equals("oak_log")) screenshot("omoritest_knife_mining_log.png");
+            });
+            step(30, () -> holdAttack(false));
+            serverCheck(5, "dug " + dig[0] + " with the knife: " + dig[1] + " dropped", player -> {
+                var drops = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(4),
+                        e -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getItem().getItem()).getPath().equals(dig[1]));
+                boolean picked = player.getInventory().countItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(dig[1]))) > (dig[1].equals("dirt") ? 3 : 0);
+                LOGGER.info("[OMORITEST] {}: block now {}, drops {}, picked {}", dig[0], player.level().getBlockState(new BlockPos(1000, -59, 1002)), drops.size(), picked);
+                return player.level().getBlockState(new BlockPos(1000, -59, 1002)).isAir() && (!drops.isEmpty() || picked);
+            });
+            step(1, () -> {
+                int slashes = com.omori.omorimod.client.MiningSlashes.count - slashesBefore[0];
+                LOGGER.info("[OMORITEST] slashes while digging {}: {}", dig[0], slashes);
+                check("OMORI's slashes cutting into the " + dig[0], slashes >= 2);
+            });
+        }
+        step(1, () -> mc.player.getInventory().selected = 0);
+        commands(1, "clear @s", "kill @e[type=item,distance=..30]", "execute in minecraft:overworld run fill 998 -60 1001 1003 -57 1004 air");
+
         section("sign_rocks");
         // The signpost out of the playground pointed at where it is drawn (its post, its arms; not beside it); NORTH
         // COAST's boulders standing in the water as its other rocks do.
@@ -9326,6 +9469,22 @@ public final class OmoriTestMod {
         Vec3 d = at.add(0, 1, 0).subtract(mc.player.getEyePosition());
         mc.player.setYRot((float) (Math.atan2(d.z, d.x) * 180 / Math.PI) - 90);
         mc.player.setXRot((float) -(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * 180 / Math.PI));
+    }
+
+    /**
+     * The attack key held (or let go) as a player holds it: the game only goes on attacking while the mouse is held by
+     * its window, which a test window in the background never is; it is told it is.
+     */
+    private static void holdAttack(boolean down) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            java.lang.reflect.Field grabbed = net.minecraft.client.MouseHandler.class.getDeclaredField("mouseGrabbed");
+            grabbed.setAccessible(true);
+            grabbed.setBoolean(mc.mouseHandler, down);
+        } catch (ReflectiveOperationException e) {
+            LOGGER.warn("[OMORITEST] can't hold the mouse", e);
+        }
+        mc.options.keyAttack.setDown(down);
     }
 
     /** Whether the client's player knows exactly these HANGMAN KEYS (any order). */

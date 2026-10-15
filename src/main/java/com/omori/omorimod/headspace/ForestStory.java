@@ -297,6 +297,41 @@ public final class ForestStory {
         });
     }
 
+    /** How long (ticks) the CROPS take to come back, glitching, until they hold. */
+    public static final int RESTORE_TICKS = 140;
+
+    /** Where the playground goes on into the CROPS (its way south, a little past it): where the camera looks. */
+    public static Vec3 cropsSeam() {
+        HsWorld.Placement at = HsWorld.placement(Headspace.PLAYGROUND);
+        return new Vec3(at.blockX(0) + 2 * 23.5, at.y() + 2.5, at.blockZ(0) + 2 * 47);
+    }
+
+    /**
+     * The RECYCLING MACHINE gave its second request's KEY F: the CROPS come back (ForestSegments), glitching into
+     * being with their noise until they hold, everyone in the forest seeing it; whoever was nearest watching (the
+     * camera on them).
+     */
+    public static void restoreCrops(ServerLevel level, Vec3 at) {
+        MinecraftServer server = level.getServer();
+        if (ForestSegments.unlocked(server).contains(ForestSegments.Segment.CROPS)) {
+            return;
+        }
+        later(server, 30, () -> {
+            ForestSegments.set(server, ForestSegments.Segment.CROPS, true);
+            Vec3 seam = cropsSeam();
+            level.playSound(null, seam.x, seam.y, seam.z, ModSounds.MARI_DISTORT.get(), SoundSource.BLOCKS, 2, 0.8F);
+            level.playSound(null, seam.x, seam.y, seam.z, ModSounds.MARI_STATIC.get(), SoundSource.BLOCKS, 2, 0.9F);
+            ServerPlayer nearest = null;
+            for (ServerPlayer p : level.players()) {
+                PacketDistributor.sendToPlayer(p, payload(server, "fx:restore:crops"));
+                if (p.distanceToSqr(at) < 40 * 40 && (nearest == null || p.distanceToSqr(at) < nearest.distanceToSqr(at))) nearest = p;
+            }
+            if (nearest != null && !PLAYING.containsKey(nearest.getUUID())) {
+                beat(nearest, "crops");
+            }
+        });
+    }
+
     /** The way out comes (a cinematic for whoever made it come). */
     private static void showPortal(ServerPlayer player) {
         if (portalThere(player.server)) {

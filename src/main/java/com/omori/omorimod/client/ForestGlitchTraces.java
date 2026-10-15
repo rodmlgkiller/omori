@@ -56,31 +56,48 @@ public final class ForestGlitchTraces {
         Set<ForestSegments.Segment> open = ForestSegments.clientUnlocked();
         if (open != edgesFor) {
             edgesFor = open;
-            List<Edge> list = new ArrayList<>();
-            int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (int id : Headspace.MAPS) {
-                if (Headspace.levelOf(id) != Headspace.LEVEL || !ForestSegments.clientOpen(id)) continue;
-                HsMap map = Headspace.map(id);
-                HsWorld.Placement at = HsWorld.placement(id);
-                for (int ty = 0; ty < map.height; ty++) {
-                    for (int tx = 0; tx < map.width; tx++) {
-                        if (!HsWorld.owns(id, tx, ty)) continue;
-                        for (int[] d : dirs) {
-                            int owner = HsWorld.owner(id, tx + d[0], ty + d[1]);
-                            if (owner < 0 || owner == id || ForestSegments.clientOpen(owner)) continue;
-                            double x = at.blockX(tx), z = at.blockZ(ty), y = at.y() + 1 + 2 * map.level(tx, ty);
-                            list.add(d[0] != 0
-                                    ? new Edge(id, x + (d[0] > 0 ? 2 : 0), z, x + (d[0] > 0 ? 2 : 0), z + 2, y, d[0], 0)
-                                    : new Edge(id, x, z + (d[1] > 0 ? 2 : 0), x + 2, z + (d[1] > 0 ? 2 : 0), y, 0, d[1]));
-                        }
-                    }
-                }
-            }
-            edges = list;
-            near = spread(list);
+            edges = compute(open);
+            near = spread(edges);
         }
         return edges;
     }
+
+    /** The edges there would be with those segments there. */
+    public static List<Edge> compute(Set<ForestSegments.Segment> open) {
+        List<Edge> list = new ArrayList<>();
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int id : Headspace.MAPS) {
+            if (Headspace.levelOf(id) != Headspace.LEVEL || !there(open, id)) continue;
+            HsMap map = Headspace.map(id);
+            HsWorld.Placement at = HsWorld.placement(id);
+            for (int ty = 0; ty < map.height; ty++) {
+                for (int tx = 0; tx < map.width; tx++) {
+                    if (!HsWorld.owns(id, tx, ty)) continue;
+                    for (int[] d : dirs) {
+                        int owner = HsWorld.owner(id, tx + d[0], ty + d[1]);
+                        if (owner < 0 || owner == id || there(open, owner)) continue;
+                        double x = at.blockX(tx), z = at.blockZ(ty), y = at.y() + 1 + 2 * map.level(tx, ty);
+                        list.add(d[0] != 0
+                                ? new Edge(id, x + (d[0] > 0 ? 2 : 0), z, x + (d[0] > 0 ? 2 : 0), z + 2, y, d[0], 0)
+                                : new Edge(id, x, z + (d[1] > 0 ? 2 : 0), x + 2, z + (d[1] > 0 ? 2 : 0), y, 0, d[1]));
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
+    private static boolean there(Set<ForestSegments.Segment> open, int map) {
+        ForestSegments.Segment s = ForestSegments.of(map);
+        return s == null || open.contains(s);
+    }
+
+    /**
+     * A segment coming back (ForestStoryClient): the edges it had with the forest that was there, still glitching
+     * while it does, fewer and fewer ({@code fading}: 0 all, 1 none).
+     */
+    public static List<Edge> fadingEdges = List.of();
+    public static float fading = 1;
 
     // ---------------------------------------------------------------- spreading (once "Mari?" has appeared)
 
@@ -188,7 +205,9 @@ public final class ForestGlitchTraces {
             return;
         }
         List<Edge> list = edges();
-        if (list.isEmpty()) {
+        // (A segment coming back: its old edges too, going.)
+        List<Edge> going = fading < 1 ? fadingEdges : List.of();
+        if (list.isEmpty() && going.isEmpty()) {
             return;
         }
         Vec3 camera = event.getCamera().getPosition();
@@ -199,10 +218,12 @@ public final class ForestGlitchTraces {
         VertexConsumer c = buffers.getBuffer(RenderType.entityTranslucent(TEXTURE));
         Matrix4f m = pose.last().pose();
         long now = net.minecraft.Util.getMillis();
-        for (int i = 0; i < list.size(); i++) {
-            Edge e = list.get(i);
+        for (int i = 0; i < list.size() + going.size(); i++) {
+            boolean old = i >= list.size();
+            Edge e = old ? going.get(i - list.size()) : list.get(i);
             double mx = (e.x0 + e.x1) / 2 - camera.x, mz = (e.z0 + e.z1) / 2 - camera.z;
             if (mx * mx + mz * mz > DRAWN * DRAWN) continue;
+            if (old && roll((long) (e.x0 * 31 + e.z0 * 17) + now / 50) < fading) continue;
             // Two curtains, the second a little into what is missing, each at its own frame (some frames skipped).
             for (int layer = 0; layer < 2; layer++) {
                 long seed = (long) (e.x0 * 31 + e.z0 * 17) + layer * 7919L;
@@ -213,7 +234,7 @@ public final class ForestGlitchTraces {
                 double off = 0.02 + layer * 0.35;
                 float x0 = (float) (e.x0 + e.outX * off), x1 = (float) (e.x1 + e.outX * off);
                 float z0 = (float) (e.z0 + e.outZ * off), z1 = (float) (e.z1 + e.outZ * off);
-                float y0 = (float) e.y - 0.02F, y1 = (float) e.y + HIGH * (layer == 0 ? 1 : 0.8F);
+                float y0 = (float) e.y - 0.02F, y1 = (float) e.y + HIGH * (layer == 0 ? 1 : 0.8F) * (old ? 1 - 0.6F * fading : 1);
                 int alpha = layer == 0 ? 255 : 170;
                 quad(c, pose, m, x0, z0, x1, z1, y0, y1, v0, v1, alpha);
                 quad(c, pose, m, x1, z1, x0, z0, y0, y1, v0, v1, alpha);

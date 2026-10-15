@@ -38,6 +38,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -83,6 +84,7 @@ public final class ForestStoryClient {
             case "" -> {
             }
             case "fx:mirror" -> mirrorGlitch = Util.getMillis();
+            case "fx:restore:crops" -> restore(com.omori.omorimod.headspace.ForestSegments.Segment.CROPS);
             case "fx:loading" -> loading();
             default -> mc.setScreen(WhiteSpaceSceneScreen.story(payload.beat()));
         }
@@ -97,6 +99,121 @@ public final class ForestStoryClient {
     /** Whether "Mari?" has appeared (from then on the glitches spread round the forest's missing parts). */
     public static boolean mariAppeared() {
         return mari;
+    }
+
+    // ---------------------------------------------------------------- a segment coming back
+
+    /** The segment coming back (ForestStory.restoreCrops), since when (ms); null when none is. */
+    @Nullable
+    private static com.omori.omorimod.headspace.ForestSegments.Segment restoring;
+    private static long restoreStart;
+
+    private static void restore(com.omori.omorimod.headspace.ForestSegments.Segment segment) {
+        restoring = segment;
+        restoreStart = Util.getMillis();
+        // Its old edges with the forest that was there: still glitching while it comes, fewer and fewer.
+        java.util.Set<com.omori.omorimod.headspace.ForestSegments.Segment> before =
+                java.util.EnumSet.noneOf(com.omori.omorimod.headspace.ForestSegments.Segment.class);
+        before.addAll(com.omori.omorimod.headspace.ForestSegments.clientUnlocked());
+        before.remove(segment);
+        java.util.Set<ForestGlitchTraces.Edge> now = new java.util.HashSet<>(ForestGlitchTraces.edges());
+        ForestGlitchTraces.fadingEdges = ForestGlitchTraces.compute(before).stream().filter(e -> !now.contains(e)).toList();
+        ForestGlitchTraces.fading = 0;
+    }
+
+    /** How far the segment coming back has come (0 to 1). */
+    private static float restoreProgress() {
+        float ms = ForestStory.RESTORE_TICKS * 50F / WhiteSpaceSceneScreen.speed;
+        return Mth.clamp((Util.getMillis() - restoreStart) / ms, 0, 1);
+    }
+
+    /** How settled a map is: 1 (there for good), less while its segment comes back, glitching. */
+    public static float settled(int map) {
+        if (restoring == null || com.omori.omorimod.headspace.ForestSegments.of(map) != restoring) {
+            return 1;
+        }
+        return restoreProgress();
+    }
+
+    /** For tests: whether a segment is coming back now. */
+    public static boolean restoringForTests() {
+        return restoring != null;
+    }
+
+    /** Its noise while it comes: glitches, static, thinning out; settled, the click of a screen going off. */
+    private static void restoreTick(Level level) {
+        if (restoring == null) {
+            return;
+        }
+        float p = restoreProgress();
+        ForestGlitchTraces.fading = p;
+        Vec3 seam = ForestStory.cropsSeam();
+        if (p >= 1) {
+            level.playLocalSound(seam.x, seam.y, seam.z, ModSounds.MARI_TV_OFF.get(), net.minecraft.sounds.SoundSource.BLOCKS, 1.5F, 1, false);
+            restoring = null;
+            ForestGlitchTraces.fading = 1;
+            ForestGlitchTraces.fadingEdges = List.of();
+            return;
+        }
+        if (RANDOM.nextFloat() < 0.5F * (1 - p) + 0.1F) {
+            level.playLocalSound(seam.x, seam.y, seam.z, ModSounds.MARI_GLITCH.get(), net.minecraft.sounds.SoundSource.BLOCKS,
+                    0.4F + 1.2F * (1 - p), 0.5F + RANDOM.nextFloat() * 1.1F, false);
+        }
+        if (RANDOM.nextInt(14) == 0) {
+            level.playLocalSound(seam.x, seam.y, seam.z, ModSounds.MARI_STATIC.get(), net.minecraft.sounds.SoundSource.BLOCKS,
+                    1 - 0.7F * p, 0.7F + RANDOM.nextFloat() * 0.6F, false);
+        }
+        for (ForestGlitchTraces.Edge e : ForestGlitchTraces.fadingEdges) {
+            if (RANDOM.nextFloat() < 0.05F * (1 - p)) {
+                LostDataItem.specks(level, new Vec3((e.x0() + e.x1()) / 2, e.y() + RANDOM.nextFloat() * 3, (e.z0() + e.z1()) / 2), 0.6, 2);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- a cinematic's own camera
+
+    /** A camera of its own (a marker), gliding from one place to another over its time, looking at one point. */
+    @Nullable
+    private static net.minecraft.world.entity.Marker cinematic;
+    private static Vec3 camFrom = Vec3.ZERO, camTo = Vec3.ZERO, camLook = Vec3.ZERO;
+    private static long camStart, camMs;
+
+    /** The camera out of OMORI's head: from {@code from} to {@code to} over {@code ms}, looking at {@code look}. */
+    public static void cinematic(Vec3 from, Vec3 to, Vec3 look, long ms) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        cinematic = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        camFrom = from;
+        camTo = to;
+        camLook = look;
+        camStart = Util.getMillis();
+        camMs = Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
+        placeCamera();
+        CameraFix.cameraOn(cinematic);
+    }
+
+    /** Back in OMORI's head. */
+    public static void endCinematic() {
+        Minecraft mc = Minecraft.getInstance();
+        if (cinematic != null && mc.player != null) {
+            CameraFix.cameraOn(mc.player);
+        }
+        cinematic = null;
+    }
+
+    /** For tests: whether a cinematic's camera is on. */
+    public static boolean cinematicForTests() {
+        return cinematic != null;
+    }
+
+    private static void placeCamera() {
+        float t = Mth.clamp((Util.getMillis() - camStart) / (float) camMs, 0, 1), ease = t * t * (3 - 2 * t);
+        Vec3 at = camFrom.lerp(camTo, ease), to = camLook.subtract(at);
+        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
+        cinematic.moveTo(at.x, at.y, at.z, yaw, pitch);
+        cinematic.setOldPosAndRot();
     }
 
     // ---------------------------------------------------------------- the camera
@@ -126,6 +243,9 @@ public final class ForestStoryClient {
 
     @SubscribeEvent
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
+        if (cinematic != null) {
+            placeCamera();
+        }
         LocalPlayer player = Minecraft.getInstance().player;
         if (focus == null || player == null) {
             return;
@@ -207,6 +327,7 @@ public final class ForestStoryClient {
         if (level == null || mc.isPaused() || level.dimension() != Headspace.LEVEL) {
             return;
         }
+        restoreTick(level);
         HsWorld.Placement at = HsWorld.placement(Headspace.PLAYGROUND);
         Vec3 glass = new Vec3(at.blockX(Headspace.MIRROR_X) + 1, at.y() + 1 + 31 / 16F, at.blockZ(Headspace.MIRROR_Y) + 1);
         if (stage() == ForestStory.Stage.HINTED && RANDOM.nextInt(6) == 0) {
@@ -379,8 +500,12 @@ public final class ForestStoryClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         stage = 0;
+        cinematic = null;
         mari = false;
         focus = null;
+        restoring = null;
+        ForestGlitchTraces.fading = 1;
+        ForestGlitchTraces.fadingEdges = List.of();
         loadingUntil = Long.MIN_VALUE / 2;
     }
 }

@@ -72,17 +72,46 @@ public final class RecycleMachine {
     public static final int CAN_AT = 13, BEEP_AT = 30, TUNE_AT = 37, TUNE_TICKS = 260, DING_AT = TUNE_AT + TUNE_TICKS + 2,
             WAVE_AT = DING_AT + 10, RUMBLE_AT = WAVE_AT + 13, GIVE_AT = RUMBLE_AT + 17, DONE_AT = GIVE_AT + 30;
 
-    /** So many of something. */
-    public record Need(Supplier<? extends Item> item, int count) {
+    /**
+     * So many of something: one item, or any of a tag's ({@code label}: its name in the list; {@code distinct}: each a
+     * different one, as "6 different flowers").
+     */
+    public record Need(java.util.function.Predicate<ItemStack> matches, Supplier<List<ItemStack>> shown, @javax.annotation.Nullable String label,
+                       int count, boolean distinct) {
+
+        static Need of(Supplier<? extends Item> item, int count) {
+            return new Need(stack -> stack.is(item.get()), () -> List.of(new ItemStack(item.get())), null, count, false);
+        }
+
+        static Need of(net.minecraft.tags.TagKey<Item> tag, String label, int count, boolean distinct) {
+            return new Need(stack -> stack.is(tag), () -> {
+                List<ItemStack> list = new ArrayList<>();
+                for (var holder : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(tag)) {
+                    if (list.size() >= 16) break;
+                    list.add(new ItemStack(holder));
+                }
+                return list;
+            }, label, count, distinct);
+        }
     }
 
     /** What it asks for, and what it gives for it. */
     public record Request(List<Need> needs, Supplier<ItemStack> reward) {
     }
 
-    /** What it asks for, in turn (first: the LOST DATA the mirror gives, for OMORI's BREAD: headspace/ForestStory). */
+    /**
+     * What it asks for, in turn: first the LOST DATA the mirror gives, for OMORI's BREAD (headspace/ForestStory); then
+     * the forest's things (5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt) for the KEY F, and the
+     * CROPS come back (ForestStory.restoreCrops).
+     */
     public static final List<Request> REQUESTS = List.of(
-            new Request(List.of(new Need(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())));
+            new Request(List.of(Need.of(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())),
+            new Request(List.of(Need.of(net.minecraft.tags.ItemTags.SAPLINGS, "saplings", 5, false),
+                    Need.of(net.neoforged.neoforge.common.Tags.Items.SEEDS, "seeds", 10, false),
+                    Need.of(net.minecraft.tags.ItemTags.FLOWERS, "flowers", 6, true),
+                    Need.of(net.minecraft.tags.ItemTags.LOGS, "logs", 10, false),
+                    Need.of(() -> net.minecraft.world.item.Items.DIRT, 30)),
+                    () -> new ItemStack(ModItems.KEYS.get('F').get())));
 
     private static long nextTake;
 
@@ -184,7 +213,7 @@ public final class RecycleMachine {
         }
         for (int i = 0; i < request.needs().size(); i++) {
             Need need = request.needs().get(i);
-            if (stack.is(need.item().get()) && data.given(i) < need.count()) {
+            if (need.matches().test(stack) && data.given(i) < need.count() && !(need.distinct() && data.gave(i, stack))) {
                 return i;
             }
         }
@@ -208,7 +237,8 @@ public final class RecycleMachine {
         if (request != null) {
             for (int i = 0; i < request.needs().size(); i++) {
                 Need need = request.needs().get(i);
-                entries.add(new RecyclePayload.Entry(new ItemStack(need.item().get()), Math.min(data.given(i), need.count()), need.count()));
+                Component label = need.label() == null ? null : Component.translatable(KEY + "need." + need.label());
+                entries.add(new RecyclePayload.Entry(need.shown().get(), java.util.Optional.ofNullable(label), Math.min(data.given(i), need.count()), need.count()));
             }
         }
         String said = data.recycling >= 0 ? "busy" : request == null ? "nothing" : "asks";
@@ -276,7 +306,7 @@ public final class RecycleMachine {
 
     /** One thing taken: it flies into the chute (everyone near sees it); all it asked for, it recycles once it is in. */
     private static void take(ServerLevel level, Data data, Request request, int need, ItemStack one, Vec3 from, long now) {
-        data.give(need);
+        data.give(need, one);
         nextTake = now + ABSORB_EVERY;
         PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(pos()), new RecycleAbsorbPayload(pos(), one, from));
         if (complete(request, data)) {
@@ -317,12 +347,16 @@ public final class RecycleMachine {
                 }
                 if (data.request == 0) {
                     com.omori.omorimod.headspace.ForestStory.recycled(level, out);
+                } else if (data.request == 1) {
+                    // (The KEY F: then the CROPS come back.)
+                    com.omori.omorimod.headspace.ForestStory.restoreCrops(level, out);
                 }
             }
         } else if (t >= DONE_AT) {
             // Done: on to what it asks for next.
             data.request++;
             data.given = new int[0];
+            data.kinds.clear();
             data.recycling = -1;
             data.setDirty();
             sync(level, data);
@@ -351,6 +385,7 @@ public final class RecycleMachine {
         Data data = data(server);
         data.request = 0;
         data.given = new int[0];
+        data.kinds.clear();
         data.recycling = -1;
         data.setDirty();
         ServerLevel level = server.getLevel(Headspace.LEVEL);
@@ -368,21 +403,39 @@ public final class RecycleMachine {
         return data(server).request;
     }
 
-    /** The world's: what it asks for now, how many of each it has, when it started recycling (-1: it isn't). */
+    /** For tests: set to that request, nothing given. */
+    public static void requestForTests(MinecraftServer server, int request) {
+        reset(server);
+        Data data = data(server);
+        data.request = request;
+        data.setDirty();
+    }
+
+    /**
+     * The world's: what it asks for now, how many of each it has (and which kinds, for needs of different ones: "need:item
+     * id"), when it started recycling (-1: it isn't).
+     */
     static final class Data extends SavedData {
         int request;
         int[] given = new int[0];
+        final List<String> kinds = new ArrayList<>();
         long recycling = -1;
 
         int given(int need) {
             return need < given.length ? given[need] : 0;
         }
 
-        void give(int need) {
+        /** Whether one of that kind went in for that need already. */
+        boolean gave(int need, ItemStack stack) {
+            return kinds.contains(need + ":" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        }
+
+        void give(int need, ItemStack stack) {
             if (need >= given.length) {
                 given = java.util.Arrays.copyOf(given, need + 1);
             }
             given[need]++;
+            kinds.add(need + ":" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
             setDirty();
         }
 
@@ -391,6 +444,8 @@ public final class RecycleMachine {
             d.request = tag.getInt("Request");
             d.given = tag.getIntArray("Given");
             d.recycling = tag.contains("Recycling") ? tag.getLong("Recycling") : -1;
+            net.minecraft.nbt.ListTag kinds = tag.getList("Kinds", net.minecraft.nbt.Tag.TAG_STRING);
+            for (int i = 0; i < kinds.size(); i++) d.kinds.add(kinds.getString(i));
             return d;
         }
 
@@ -399,6 +454,9 @@ public final class RecycleMachine {
             tag.putInt("Request", request);
             tag.putIntArray("Given", given);
             tag.putLong("Recycling", recycling);
+            net.minecraft.nbt.ListTag kinds = new net.minecraft.nbt.ListTag();
+            for (String k : this.kinds) kinds.add(net.minecraft.nbt.StringTag.valueOf(k));
+            tag.put("Kinds", kinds);
             return tag;
         }
     }

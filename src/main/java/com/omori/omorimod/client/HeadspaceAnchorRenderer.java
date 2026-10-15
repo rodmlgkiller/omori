@@ -177,9 +177,22 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         int cx = (pos.getX() - at.blockX(0)) / 2, cy = (pos.getZ() - at.blockZ(0)) / 2;
         Chunk chunk = CHUNKS.computeIfAbsent(((long) id << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF),
                 key -> build(map, at, cx, cy));
+        // Coming back (ForestStoryClient: its segment restored): there and not, a part at a time, jumping about.
+        float settled = ForestStoryClient.settled(id);
+        float unsettled = 1 - settled;
+        long partSeed = pos.asLong() * 0x9E3779B97F4A7C15L;
+        if (unsettled > 0 && ForestGlitchTraces.roll(partSeed + net.minecraft.Util.getMillis() / 60) > 0.12F + settled * settled) {
+            return;
+        }
         pose.pushPose();
         // The anchor is under the floor: everything is drawn from y 0 of the world (a map in the sky, higher).
         pose.translate(0, -pos.getY() + at.y(), 0);
+        if (unsettled > 0) {
+            long slot = net.minecraft.Util.getMillis() / 90;
+            float jump = 1.6F * unsettled * unsettled;
+            pose.translate((ForestGlitchTraces.roll(partSeed + slot * 3) - 0.5F) * 2 * jump, (ForestGlitchTraces.roll(partSeed + slot * 5) - 0.5F) * jump,
+                    (ForestGlitchTraces.roll(partSeed + slot * 7) - 0.5F) * 2 * jump);
+        }
         Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
         for (Part part : chunk.ground) {
             part.type.setupRenderState();
@@ -210,7 +223,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
                 // Near where the forest isn't yet (once "Mari?" has appeared): jumping aside, stretched, flickering
                 // out, a red or cyan ghost beside it.
-                float glitch = ForestGlitchTraces.near(pos.getX() + thing.x, pos.getZ() + thing.z);
+                float glitch = Math.max(unsettled, ForestGlitchTraces.near(pos.getX() + thing.x, pos.getZ() + thing.z));
                 if (glitch > 0) {
                     long seed = (long) (thing.x * 73856093) ^ (long) (thing.z * 19349663) ^ (long) (pos.asLong() * 31);
                     long slot = net.minecraft.Util.getMillis() / 70 + (seed & 15);

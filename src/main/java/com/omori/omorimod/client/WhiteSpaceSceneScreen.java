@@ -367,10 +367,29 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "underwhelming" -> screen.storyLines("underwhelming", 1);
             case "portal" -> screen.comes("portal", com.omori.omorimod.headspace.ForestStory.portal(), ForestPortalRenderer.APPEAR_TICKS, 1, true);
             case "overworld" -> screen.storyLines("overworld", 4);
+            case "crops" -> screen.cropsComeBack();
             default -> {
             }
         }
         return screen;
+    }
+
+    /**
+     * The CROPS come back (ForestStory.restoreCrops): a camera of its own high over where the playground goes on into
+     * them, gliding down towards them, shaking a little, while they glitch into being until they hold; then back.
+     */
+    private void cropsComeBack() {
+        int ticks = com.omori.omorimod.headspace.ForestStory.RESTORE_TICKS;
+        com.omori.omorimod.headspace.HsWorld.Placement at = com.omori.omorimod.headspace.HsWorld.placement(com.omori.omorimod.headspace.Headspace.PLAYGROUND);
+        double x = at.blockX(0) + 2 * 23.5;
+        net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(x, at.y() + 16, at.blockZ(0) + 2 * 37);
+        net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(x, at.y() + 10, at.blockZ(0) + 2 * 41);
+        net.minecraft.world.phys.Vec3 look = new net.minecraft.world.phys.Vec3(x, at.y() + 1, at.blockZ(0) + 2 * 57);
+        then(call(() -> {
+            ForestStoryClient.cinematic(from, to, look, ticks * 50L + 1000);
+            CameraShake.shake((long) (ticks * 50 * 0.75F / speed), 70, 2, true);
+            ForestStoryClient.screenErrors(900);
+        }), wait(ticks * 3 + 50), call(ForestStoryClient::endCinematic));
     }
 
     private static Component storyLine(String key) {
@@ -464,6 +483,7 @@ public class WhiteSpaceSceneScreen extends Screen {
     public void removed() {
         if (beat != null) {
             ForestStoryClient.unfocus();
+            ForestStoryClient.endCinematic();
             PacketDistributor.sendToServer(new com.omori.omorimod.network.StoryActionPayload(beat));
             beat = null;
         }

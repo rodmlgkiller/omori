@@ -105,7 +105,7 @@ public class RecycleScreen extends Screen {
             graphics.renderItem(e.item(), 0, 0);
             graphics.renderItemDecorations(font, e.item(), 0, 0, "");
             graphics.pose().popPose();
-            text(graphics, e.item().getHoverName(), LIST_X + 72, y + 5, done ? GREY : WHITE);
+            text(graphics, e.name(), LIST_X + 72, y + 5, done ? GREY : WHITE);
             Component count = Component.literal(e.given() + "/" + e.needed());
             text(graphics, count, LIST_X + LIST_W - 16 - width(count), y + 5, done ? YELLOW : WHITE);
             if (i == selected) {
@@ -122,7 +122,7 @@ public class RecycleScreen extends Screen {
             graphics.renderItem(e.item(), 0, 0);
             graphics.renderItemDecorations(font, e.item(), 0, 0, "");
             graphics.pose().popPose();
-            Component name = e.item().getHoverName();
+            Component name = e.name();
             text(graphics, name, 525 - width(name) / 2F, LIST_Y + 120, WHITE);
             Component count = Component.translatable("headspace.omori.recycle.count", e.given(), e.needed());
             text(graphics, count, 525 - width(count) / 2F, LIST_Y + 150, e.given() >= e.needed() ? YELLOW : WHITE);

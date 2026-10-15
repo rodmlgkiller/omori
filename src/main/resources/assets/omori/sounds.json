@@ -104,6 +104,7 @@
   "recycle.tune": {"sounds": [{"name": "omori:recycle/se_recycling", "attenuation_distance": 32}]},
   "recycle.ding": {"sounds": [{"name": "omori:blackspace/se/se_elevator_ding", "attenuation_distance": 24}]},
   "recycle.rumble": {"sounds": [{"name": "omori:recycle/ba_rumble_2", "attenuation_distance": 24}]},
+  "recycle.absorb": {"subtitle": "subtitles.omori.recycle.absorb", "sounds": [{"name": "omori:blackspace/se/gen_swish", "attenuation_distance": 20}]},
   "neighbors.toaster": {"subtitle": "subtitles.omori.neighbors.toaster", "sounds": ["omori:neighbors/se_toaster"]},
   "neighbors.keyhole": {"sounds": ["omori:neighbors/keyhole"]},
   "neighbors.something_disappears": {"sounds": ["omori:neighbors/se_something_disappears"]},

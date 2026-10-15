@@ -126,6 +126,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_TUNE = register("recycle.tune");
     public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_DING = register("recycle.ding");
     public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_RUMBLE = register("recycle.rumble");
+    /** Something starting to fly into the RECYCLING MACHINE's chute (OMORI's GEN_Swish). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_ABSORB = register("recycle.absorb");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_MUNCH = register("item.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     /** A WATERMELON smashed (OMORI's SE_Watermelon). */
