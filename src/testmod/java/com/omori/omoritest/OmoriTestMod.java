@@ -1485,20 +1485,21 @@ public final class OmoriTestMod {
         });
         step(5, () -> screenshot("omoritest_watermelons_charm_got.png"));
         // Only what OMORI's own blue melons hold, each in its stage (none of the gifts, none never given).
-        serverCheck(1, "the blue melons hold OMORI's melon CHARMS only, where they are: 11, 10, 6, none in BLACK SPACE", player -> {
+        serverCheck(1, "the blue melons hold OMORI's melon CHARMS only, where they are: 11, 6, 6; the OLD SHOE's four hairclips in the fourth", player -> {
             List<List<String>> stages = java.util.Arrays.stream(com.omori.omorimod.melon.WatermelonLoot.Stage.values())
                     .map(com.omori.omorimod.melon.WatermelonLoot::charms).toList();
             LOGGER.info("[OMORITEST] blue melons by stage: {}", stages);
             List<String> notMelons = List.of("rubber_duck", "hard_hat", "seashell_necklace", "friendship_bracelet", "cool_glasses", "nerdy_glasses",
                     "five_leaf_clover", "flower_clip", "bottle_cap", "cactus", "oven_mitts", "three_d_glasses", "baby_chicken");
-            return stages.stream().map(List::size).toList().equals(List.of(11, 10, 6, 0))
+            return stages.stream().map(List::size).toList().equals(List.of(11, 6, 6, 4))
                     && stages.get(0).containsAll(List.of("red_ribbon", "backpack", "gold_watch_fake", "blanket", "breadphones", "magical_bean"))
-                    && stages.get(1).containsAll(List.of("rose_hairclip", "fox_tail", "inner_tube", "gold_watch", "clam_coin"))
+                    && stages.get(1).containsAll(List.of("fox_tail", "inner_tube", "gold_watch", "clam_coin"))
                     && stages.get(2).containsAll(List.of("baseball_cap", "paper_bag", "onion_ring", "appendix"))
+                    && stages.get(3).equals(List.of("tulip_hairstick", "gladiolus_hairband", "cactus_hairclip", "rose_hairclip"))
                     && stages.stream().flatMap(List::stream).noneMatch(notMelons::contains);
         });
         for (var stage : com.omori.omorimod.melon.WatermelonLoot.Stage.values()) {
-            serverCheck(2, "CHARM WATERMELON " + (stage.ordinal() + 1) + ": a CHARM of its stage (IV: of the stage before, none of OMORI's being there)", player -> {
+            serverCheck(2, "CHARM WATERMELON " + (stage.ordinal() + 1) + ": a CHARM of its stage", player -> {
                 com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
                 BlockPos at = new BlockPos(1001, -60, 1003);
                 player.level().setBlockAndUpdate(at, com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELONS.get(stage.ordinal()).get().defaultBlockState());

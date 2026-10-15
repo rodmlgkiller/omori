@@ -62,8 +62,8 @@ public final class WatermelonLoot {
 
     /**
      * The blue ones' CHARMS (charm/Charms ids), by stage: only the ones OMORI's blue melons hold (Map002's melon
-     * templates copied onto the maps, and the melons placed by hand), in the stage where they are. None of OMORI's are in
-     * BLACK SPACE or after: a fourth-stage melon gives one of the stage before ({@link WatermelonBlock#charmFor}).
+     * templates copied onto the maps, and the melons placed by hand), in the stage where they are; except the OLD SHOE's
+     * four hairclips, the strongest, which the user put in the fourth stage (none of OMORI's melons are in BLACK SPACE).
      */
     public static List<String> charms(Stage stage) {
         return switch (stage) {
@@ -71,13 +71,13 @@ public final class WatermelonLoot {
             // OASIS (and TOAST's grave once the BREAD TWINS are beaten), the PYREFLY FOREST (PYREFLY IV, TO LOST FOREST).
             case ONE -> List.of("gold_watch_fake", "backpack", "blanket", "red_ribbon", "bracelet", "three_leaf_clover", "wishbone",
                     "breadphones", "cat_ears", "faux_tail", "magical_bean");
-            // BASIL saved: the OLD SHOE's four; SWEETHEART DUNGEON 3; the UNDERWATER HIGHWAY (PEARL CAVE, PUZZLE CAVE); the
-            // LAST RESORT (hotel rooms, MR. JAWSUM's office).
-            case TWO -> List.of("tulip_hairstick", "gladiolus_hairband", "cactus_hairclip", "rose_hairclip", "fox_tail", "inner_tube",
-                    "gold_watch", "clam_coin", "fedora", "punching_bag");
+            // BASIL saved: SWEETHEART DUNGEON 3; the UNDERWATER HIGHWAY (PEARL CAVE, PUZZLE CAVE); the LAST RESORT (hotel
+            // rooms, MR. JAWSUM's office).
+            case TWO -> List.of("fox_tail", "inner_tube", "gold_watch", "clam_coin", "fedora", "punching_bag");
             // HUMPHREY: the SLIME GIRLS' lair (MOLLY, MARINA's maze, MEDUSA's river and the room before her), THE ABYSS.
             case THREE -> List.of("homework", "heart_string", "onion_ring", "appendix", "baseball_cap", "paper_bag");
-            case FOUR -> List.of();
+            // The OLD SHOE's (in OMORI once BASIL is saved).
+            case FOUR -> List.of("tulip_hairstick", "gladiolus_hairband", "cactus_hairclip", "rose_hairclip");
         };
     }
 
