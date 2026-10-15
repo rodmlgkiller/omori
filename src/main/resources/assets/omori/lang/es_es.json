@@ -349,6 +349,7 @@
   "skill.omori.bread_slice": "BREAD SLICE",
   "skill.omori.bread_slice.description": "Si esta habilidad derrota a un enemigo, consigues BREAD.",
   "message.omori.pocket.cooldown": "¡No puedes volver a comer tan pronto!",
+  "message.omori.toy.cooldown": "¡No puedes usar otro TOY tan pronto!",
   "message.omori.pocket.stored": "%s se ha guardado en tu POCKET.",
   "message.omori.pocket.got": "¡Has conseguido %s!",
   "subtitles.omori.item.munch": "OMORI come",

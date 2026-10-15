@@ -1216,6 +1216,7 @@ public final class OmoriTestMod {
                     && StatDowns.tier(husk, ModEffects.SPEED_DOWN) == 1)
                     && PocketUtil.get(player).count(PocketItem.JACKS) == 1;
         });
+        toysReady();
         // DYNAMITE: 150 x 75/400 = 28.1 to every foe (NEUTRAL: HIT 100, so no MISS).
         commands(1, "data merge entity @e[tag=toyed,tag=left,limit=1] {Health:100f}",
                 "data merge entity @e[tag=toyed,tag=!left,limit=1] {Health:100f}");
@@ -1225,25 +1226,30 @@ public final class OmoriTestMod {
         serverCheck(14, "DYNAMITE: 28.1 to both", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
                 player.getBoundingBox().inflate(10), husk -> husk.getTags().contains("toyed")).stream()
                 .allMatch(husk -> Math.abs(100 - husk.getHealth() - 150 * 75 / 400F) < 0.05F));
+        toysReady();
         // PRESENT on a foe: ANGRY.
         step(2, () -> SkillTargeting.useToy(Toy.PRESENT, true));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         serverCheck(3, "PRESENT: the husk is ANGRY", player -> player.serverLevel().getEntitiesOfClass(Husk.class,
                 player.getBoundingBox().inflate(10), husk -> husk.getTags().contains("toyed")).stream()
                 .anyMatch(husk -> EmotionUtil.get(husk) == Emotion.ANGRY));
+        toysReady();
         // SPARKLER on yourself (right click), twice: HAPPY, then ECSTATIC.
         step(2, () -> SkillTargeting.useToy(Toy.SPARKLER, true));
         step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         serverCheck(3, "SPARKLER on yourself: HAPPY", player -> EmotionUtil.get(player) == Emotion.HAPPY);
+        toysReady();
         step(2, () -> SkillTargeting.useToy(Toy.SPARKLER, true));
         step(3, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         serverCheck(3, "SPARKLER again: ECSTATIC; none left", player -> EmotionUtil.get(player) == Emotion.ECSTATIC
                 && PocketUtil.get(player).count(PocketItem.SPARKLER) == 0);
+        toysReady();
         // RAIN CLOUD: you and every living entity within 16 blocks SAD, straight away.
         step(2, () -> SkillTargeting.useToy(Toy.RAIN_CLOUD, true));
         serverCheck(3, "RAIN CLOUD: you and both husks SAD", player -> EmotionUtil.get(player) == Emotion.SAD
                 && player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(10),
                 husk -> husk.getTags().contains("toyed")).stream().allMatch(husk -> EmotionUtil.get(husk) == Emotion.SAD));
+        toysReady();
         // From the hand: DANDELION on yourself, back to NEUTRAL; the item is used up.
         commands(1, "item replace entity @s hotbar.1 with omori:dandelion");
         step(2, () -> mc.player.getInventory().selected = 1);
@@ -1253,16 +1259,44 @@ public final class OmoriTestMod {
         serverCheck(3, "DANDELION from the hand: NEUTRAL, item used up", player -> EmotionUtil.get(player) == Emotion.NEUTRAL
                 && player.getInventory().getItem(1).isEmpty());
         step(1, () -> mc.player.getInventory().selected = 0);
+        // One TOY used, every TOY waits 5 s (the hand's and the POCKET's alike); the snacks don't.
+        toysReady();
+        commands(1, "item replace entity @s hotbar.1 with omori:jacks", "item replace entity @s hotbar.2 with omori:dynamite",
+                "item replace entity @s hotbar.3 with omori:candy");
+        step(2, () -> SkillTargeting.useToy(Toy.CONFETTI, true));
+        serverCheck(3, "a TOY used (CONFETTI): every TOY waits, the snacks don't", player -> {
+            boolean toysWait = java.util.Arrays.stream(PocketItem.values()).filter(i -> i.category() == PocketItem.Category.TOYS)
+                    .allMatch(i -> player.getCooldowns().isOnCooldown(i.item()));
+            LOGGER.info("[OMORITEST] after CONFETTI: CONFETTI left {}, toys wait {}, snacks wait {}", PocketUtil.get(player).count(PocketItem.CONFETTI),
+                    toysWait, PocketUtil.onSnackCooldown(player));
+            return PocketUtil.get(player).count(PocketItem.CONFETTI) == 1 && toysWait && !PocketUtil.onSnackCooldown(player);
+        });
+        step(2, () -> {
+            SkillTargeting.useToy(Toy.JACKS, true);
+            check("...another TOY right away: refused before picking", !SkillTargeting.active());
+        });
+        serverCheck(1, "...and refused by the server too (AIR HORN still 2)", player ->
+                !com.omori.omorimod.toy.ToyUtil.use(player, Toy.AIR_HORN, true, List.of()) && PocketUtil.get(player).count(PocketItem.AIR_HORN) == 2);
+        step(10, () -> screenshot("omoritest_toy_cooldown.png"));
+        serverCheck(PocketUtil.TOY_COOLDOWN_TICKS - 12, "5 s on: a TOY can be used again (AIR HORN)", player ->
+                com.omori.omorimod.toy.ToyUtil.use(player, Toy.AIR_HORN, true, List.of()) && PocketUtil.get(player).count(PocketItem.AIR_HORN) == 1);
+        commands(1, "item replace entity @s hotbar.1 with air", "item replace entity @s hotbar.2 with air", "item replace entity @s hotbar.3 with air");
+        toysReady();
         commands(1, "kill @e[type=husk,distance=..40]", "pocket @s take all 999", "emotion @s neutral");
 
         section("snacks");
         // The OMORI creative tab, with the SHINY KNIFE on it and every item.
-        step(1, () -> check("the OMORI tab: SHINY KNIFE icon, every item of the mod",
-                ModItems.TAB.get().getIconItem().is(ModItems.SHINY_KNIFE.get())
-                        && ModItems.ITEMS.getEntries().size() == PocketItem.values().length + 1 + Hangman.ALPHABET.length()
-                        + 1 + WhiteSpaceObject.values().length));
-        // SNACKS, each one eaten straight away (the 5 s snack cooldown is cleared in between).
-        commands(1, "tp @s 1000 -60 1000 0 0", "omoriexp @s level 20", "emotion @s neutral", "effect clear @s");
+        step(1, () -> {
+            var tab = ModItems.TAB.get();
+            tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(mc.level.enabledFeatures(), true, mc.level.registryAccess()));
+            var shown = tab.getDisplayItems().stream().map(net.minecraft.world.item.ItemStack::getItem).collect(java.util.stream.Collectors.toSet());
+            check("the OMORI tab: SHINY KNIFE icon, every item of the mod", tab.getIconItem().is(ModItems.SHINY_KNIFE.get())
+                    && ModItems.ITEMS.getEntries().stream().allMatch(item -> shown.contains(item.get()))
+                    && java.util.Arrays.stream(PocketItem.values()).allMatch(item -> shown.contains(item.item())));
+        });
+        // SNACKS, each one eaten straight away (the 5 s snack cooldown is cleared in between). (Survival, in the overworld:
+        // the test hits hurt, and OMORI's places catch the void.)
+        commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0", "gamemode survival", "omoriexp @s level 20", "emotion @s neutral", "effect clear @s");
         float[] before = new float[2];
         snackCheck("CHOCOLATE heals 40% of max HEART", PocketItem.CHOCOLATE, "damage @s 60 minecraft:generic", before,
                 player -> Math.abs(player.getHealth() - before[0] - player.getMaxHealth() * 0.4F) < 0.01F);
@@ -1279,11 +1313,12 @@ public final class OmoriTestMod {
                         && Math.abs(OmoriStats.current(player).luck() - OmoriStats.forLevel(20).luck() * 1.2) < 1e-6);
         // DEFENSE UP 1 and SNO-CONE: a 10 hit becomes 10 x 0.9 / 1.2 = 7.5.
         recordHealth(25); // after the hurt cooldown of the test hit above
-        commands(1, "damage @s 10 minecraft:out_of_world"); // no armor in the way
+        commands(1, "damage @s 10 minecraft:magic"); // no armor in the way (not the void: it takes an OMORI to its door)
         // (+-20% variance on omori players: 6..9; without them it would be 8..12.)
         serverCheck(2, "DEFENSE UP and SNO-CONE: 10 -> 7.5 taken", player -> recordedHealth - player.getHealth() >= 6 && recordedHealth - player.getHealth() <= 9);
         // LIFE JAM: picked like a toy, but nobody is TOAST, so it can't be used.
         commands(1, "effect clear @s", "pocket @s give life_jam 1");
+        toysReady(); // (a snack, it waits after the SNO-CONE)
         step(2, () -> SkillTargeting.useToy(Toy.LIFE_JAM, true));
         step(3, () -> check("LIFE JAM: picking, with no one to pick", SkillTargeting.active() && SkillTargeting.targets().isEmpty()));
         step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
@@ -6984,6 +7019,7 @@ public final class OmoriTestMod {
             return mari.isToast();
         });
         step(10, () -> faceMari(true));
+        toysReady();
         step(1, () -> SkillTargeting.useToy(Toy.LIFE_JAM, true));
         step(5, () -> faceMari(true));
         step(5, () -> check("LIFE JAM: TOAST \"Mari?\" picked", SkillTargeting.targets().stream()
@@ -8617,6 +8653,16 @@ public final class OmoriTestMod {
             return PocketUtil.eat(player, snack);
         });
         serverCheck(2, name, check);
+    }
+
+    /** The TOYS (and snacks) usable again straight away: their 5 s waits cleared (the client told too). */
+    private void toysReady() {
+        serverCheck(1, "(TOYS usable again)", player -> {
+            for (PocketItem item : PocketItem.values()) {
+                player.getCooldowns().removeCooldown(item.item());
+            }
+            return true;
+        });
     }
 
     private void recordHealth(int waitTicks) {

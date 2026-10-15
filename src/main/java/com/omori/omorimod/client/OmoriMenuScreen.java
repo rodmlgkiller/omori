@@ -386,6 +386,11 @@ public class OmoriMenuScreen extends Screen {
                 // A toy: the menu closes and its target is picked like a skill's (or it goes to every friend at once).
                 Toy toy = pocketIndex < items.size() ? Toy.of(items.get(pocketIndex)) : null;
                 if (toy != null) {
+                    // (5 s between toys; the JAMS wait with the snacks.)
+                    if (PocketUtil.onCooldown(player(), toy.pocketItem().category())) {
+                        play(ModSounds.MENU_BUZZER);
+                        return;
+                    }
                     play(ModSounds.MENU_SELECT);
                     SkillTargeting.useToy(toy, true);
                     return;
@@ -857,10 +862,10 @@ public class OmoriMenuScreen extends Screen {
             drawText(graphics, text(item.displayName().copy()), 22, 357, WHITE, 1.25F);
             drawFitted(graphics, text(item.description().copy()), 22, 387, 590, WHITE, false);
             drawFitted(graphics, text(item.effect().copy()), 22, 410, 590, WHITE, false);
-            // Snacks wait 5 s between bites, from the hand or from here.
+            // Snacks wait 5 s between bites, toys 5 s between uses, from the hand or from here.
             float cooldown = player().getCooldowns().getCooldownPercent(item.item(), 0);
             if (cooldown > 0) {
-                String seconds = String.format(Locale.ROOT, "%.1f", cooldown * PocketUtil.SNACK_COOLDOWN_TICKS / 20F);
+                String seconds = String.format(Locale.ROOT, "%.1f", cooldown * PocketUtil.cooldownTicks(item.category()) / 20F);
                 drawRight(graphics, text(Component.translatable(KEY + "skills.wait", seconds)), 612, 357, GREY);
             }
         }

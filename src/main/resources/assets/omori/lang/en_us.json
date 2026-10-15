@@ -345,6 +345,7 @@
   "skill.omori.bread_slice": "BREAD SLICE",
   "skill.omori.bread_slice.description": "If this skill defeats a foe, gain BREAD.",
   "message.omori.pocket.cooldown": "You can't eat again so soon!",
+  "message.omori.toy.cooldown": "You can't use another TOY so soon!",
   "message.omori.pocket.stored": "%s was put in your POCKET.",
   "message.omori.pocket.got": "Got %s!",
   "subtitles.omori.item.munch": "OMORI eats",

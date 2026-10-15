@@ -10,6 +10,7 @@ import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.network.UseSkillPayload;
 import com.omori.omorimod.network.UseToyPayload;
 import com.omori.omorimod.item.ToyItem;
+import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.toy.Toy;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillUtil;
@@ -98,6 +99,12 @@ public final class SkillTargeting {
 
     /** Starts using a TOY: picking its target like a skill's, or, for the toys that go to every friend, using it now. */
     public static void useToy(Toy chosen, boolean fromPocket) {
+        // 5 s between toys (the JAMS: between snacks); the server says why.
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && PocketUtil.onCooldown(player, chosen.pocketItem().category())) {
+            SkillWheelScreen.play(ModSounds.MENU_BUZZER.value());
+            return;
+        }
         if (chosen.target() == Toy.Target.FRIENDS) {
             PacketDistributor.sendToServer(new UseToyPayload(chosen.id(), fromPocket, List.of()));
             SkillWheelScreen.play(ModSounds.MENU_SELECT.value());

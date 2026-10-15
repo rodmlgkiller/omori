@@ -1,8 +1,12 @@
 package com.omori.omorimod.toy;
 
+import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
 import com.omori.omorimod.skill.SkillUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,6 +32,13 @@ public final class ToyUtil {
         if (!JuiceUtil.isOmori(player) || !player.isAlive()) {
             return false;
         }
+        // 5 s between TOYS (and the JAMS, snacks, between snacks), from the hand or from the POCKET.
+        PocketItem.Category kind = toy.pocketItem().category();
+        if (PocketUtil.onCooldown(player, kind)) {
+            OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID
+                    + (kind == PocketItem.Category.TOYS ? ".toy.cooldown" : ".pocket.cooldown")));
+            return false;
+        }
         List<LivingEntity> targets = targets(player, toy, requested);
         if (targets.isEmpty()) {
             return false;
@@ -45,6 +56,7 @@ public final class ToyUtil {
             player.getItemInHand(hand).shrink(1);
         }
         ToyEffects.apply(toy, player, targets);
+        PocketUtil.startCooldown(player, kind);
         return true;
     }
 

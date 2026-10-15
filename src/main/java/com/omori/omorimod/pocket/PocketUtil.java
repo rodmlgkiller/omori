@@ -22,14 +22,41 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The POCKET and its snacks. Eating a snack (from the hand or from the POCKET menu) puts every snack on a
- * {@link #SNACK_COOLDOWN_TICKS} cooldown, shown on the items like an ender pearl's.
+ * {@link #SNACK_COOLDOWN_TICKS} cooldown, using a TOY every toy on a {@link #TOY_COOLDOWN_TICKS} one (each kind its
+ * own), shown on the items like an ender pearl's.
  */
 public final class PocketUtil {
 
     /** After eating a snack, no snack can be eaten for 5 seconds, whichever way. */
     public static final int SNACK_COOLDOWN_TICKS = 100;
+    /** After using a TOY, no TOY can be used for 5 seconds, whichever way. */
+    public static final int TOY_COOLDOWN_TICKS = 100;
 
     private PocketUtil() {
+    }
+
+    /** How long every item of that kind waits once one is used. */
+    public static int cooldownTicks(PocketItem.Category category) {
+        return category == PocketItem.Category.TOYS ? TOY_COOLDOWN_TICKS : SNACK_COOLDOWN_TICKS;
+    }
+
+    /** Whether that kind (SNACKS, TOYS) is waiting after one was used. */
+    public static boolean onCooldown(Player player, PocketItem.Category category) {
+        for (PocketItem item : PocketItem.values()) {
+            if (item.category() == category && player.getCooldowns().isOnCooldown(item.item())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** One of that kind used: all of them wait. */
+    public static void startCooldown(Player player, PocketItem.Category category) {
+        for (PocketItem item : PocketItem.values()) {
+            if (item.category() == category) {
+                player.getCooldowns().addCooldown(item.item(), cooldownTicks(category));
+            }
+        }
     }
 
     public static PocketData get(Player player) {
@@ -42,12 +69,7 @@ public final class PocketUtil {
     }
 
     public static boolean onSnackCooldown(Player player) {
-        for (PocketItem item : PocketItem.values()) {
-            if (item.category() == PocketItem.Category.SNACKS && player.getCooldowns().isOnCooldown(item.item())) {
-                return true;
-            }
-        }
-        return false;
+        return onCooldown(player, PocketItem.Category.SNACKS);
     }
 
     /**
@@ -88,11 +110,7 @@ public final class PocketUtil {
             case NONE -> {
             }
         }
-        for (PocketItem item : PocketItem.values()) {
-            if (item.category() == PocketItem.Category.SNACKS) {
-                player.getCooldowns().addCooldown(item.item(), SNACK_COOLDOWN_TICKS);
-            }
-        }
+        startCooldown(player, PocketItem.Category.SNACKS);
         return true;
     }
 
