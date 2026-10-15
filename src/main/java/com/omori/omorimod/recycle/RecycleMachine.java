@@ -95,8 +95,14 @@ public final class RecycleMachine {
         }
     }
 
-    /** What it asks for, and what it gives for it. */
-    public record Request(List<Need> needs, Supplier<ItemStack> reward) {
+    /**
+     * What it asks for, and what it gives for it: out of its chute; or, a HANGMAN KEY ({@code key}), set down on the
+     * ground just in front of its chute, to be picked up as KEYS are ({@code reward} then only names it).
+     */
+    public record Request(List<Need> needs, Supplier<ItemStack> reward, @javax.annotation.Nullable Character key) {
+        Request(List<Need> needs, Supplier<ItemStack> reward) {
+            this(needs, reward, null);
+        }
     }
 
     /**
@@ -111,9 +117,17 @@ public final class RecycleMachine {
                     Need.of(net.minecraft.tags.ItemTags.FLOWERS, "flowers", 6, true),
                     Need.of(net.minecraft.tags.ItemTags.LOGS, "logs", 10, false),
                     Need.of(() -> net.minecraft.world.item.Items.DIRT, 30)),
-                    () -> new ItemStack(ModItems.KEYS.get('F').get())));
+                    () -> new ItemStack(ModItems.KEYS.get('F').get()), 'F'));
 
-    private static long nextTake;
+    /**
+     * When the next thing may set off into it (ticks, a fraction kept): each one in a row a tenth sooner than the last
+     * (its combo), at most 2 a tick; nothing to take, the combo is over.
+     */
+    private static double nextTake;
+    private static int combo;
+    public static final double COMBO_FASTER = 0.9, FASTEST_EVERY = 0.5;
+    /** Who has its list open (RecyclePayload, until RecycleClosedPayload): kept up to date as it changes. */
+    private static final java.util.Set<java.util.UUID> WATCHING = new java.util.HashSet<>();
 
     private RecycleMachine() {
     }
@@ -141,6 +155,11 @@ public final class RecycleMachine {
 
     public static Vec3 hole() {
         return world(HOLE_PX.x, HOLE_PX.y, HOLE_PX.z);
+    }
+
+    /** Where a KEY it gives is set down: on the ground just in front of its chute. */
+    public static Vec3 keySpot() {
+        return world(HOLE_PX.x, 0, 20);
     }
 
     /** The blocks it stands in (its model's box, but what stands out of its front). */
@@ -229,9 +248,17 @@ public final class RecycleMachine {
         return true;
     }
 
-    /** Used: its list (what it asks for, how many it has of each), and what it says. */
+    /** Used: its list (what it asks for, how many it has of each), and what it says; kept up to date while open. */
     public static void open(ServerPlayer player) {
         Data data = data(player.server);
+        // (Before its first request is done: what "Mari?" makes of it, ForestStory.)
+        Component line = data.recycling < 0 ? com.omori.omorimod.headspace.ForestStory.machineLine(player) : null;
+        PacketDistributor.sendToPlayer(player, new RecyclePayload(entries(data), line != null ? line : said(data), false));
+        WATCHING.add(player.getUUID());
+    }
+
+    /** What it asks for now, how many it has of each. */
+    private static List<RecyclePayload.Entry> entries(Data data) {
         Request request = current(data);
         List<RecyclePayload.Entry> entries = new ArrayList<>();
         if (request != null) {
@@ -241,10 +268,38 @@ public final class RecycleMachine {
                 entries.add(new RecyclePayload.Entry(need.shown().get(), java.util.Optional.ofNullable(label), Math.min(data.given(i), need.count()), need.count()));
             }
         }
-        String said = data.recycling >= 0 ? "busy" : request == null ? "nothing" : "asks";
-        // (Before its first request is done: what "Mari?" makes of it, ForestStory.)
-        Component line = data.recycling < 0 ? com.omori.omorimod.headspace.ForestStory.machineLine(player) : null;
-        PacketDistributor.sendToPlayer(player, new RecyclePayload(entries, line != null ? line : Component.translatable(KEY + said)));
+        return entries;
+    }
+
+    /** What it says of itself: recycling, asking for things, wanting nothing. */
+    private static Component said(Data data) {
+        return Component.translatable(KEY + (data.recycling >= 0 ? "busy" : current(data) == null ? "nothing" : "asks"));
+    }
+
+    /** Its list closed (RecycleClosedPayload). */
+    public static void closed(ServerPlayer player) {
+        WATCHING.remove(player.getUUID());
+    }
+
+    /** Those with its list open (near it) see it as it is now. */
+    private static void refresh(ServerLevel level, Data data) {
+        if (WATCHING.isEmpty()) {
+            return;
+        }
+        RecyclePayload payload = new RecyclePayload(entries(data), said(data), true);
+        for (java.util.Iterator<java.util.UUID> it = WATCHING.iterator(); it.hasNext(); ) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(it.next());
+            if (player == null || player.level() != level || player.distanceToSqr(hole()) > 24 * 24) {
+                it.remove();
+                continue;
+            }
+            PacketDistributor.sendToPlayer(player, payload);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        WATCHING.remove(event.getEntity().getUUID());
     }
 
     // ---------------------------------------------------------------- taking things, recycling
@@ -264,11 +319,23 @@ public final class RecycleMachine {
             recycle(level, data, now - data.recycling);
             return;
         }
-        Request request = current(data);
-        if (request == null || now < nextTake) {
-            return;
+        // (Its time from another world, ahead of this one's: from now.)
+        if (nextTake > now + ABSORB_EVERY) {
+            nextTake = now;
         }
-        // Dropped in front of its chute first, then what those standing there carry.
+        // As many as are due (in a combo, more and more often).
+        for (int n = 0; n < 4 && now >= nextTake && data.recycling < 0; n++) {
+            Request request = current(data);
+            if (request == null || !takeOne(level, data, request, now)) {
+                // (Nothing to take: its combo is over.)
+                combo = 0;
+                return;
+            }
+        }
+    }
+
+    /** The next thing it asks for that is there: dropped in front of its chute first, then what those standing there carry. */
+    private static boolean takeOne(ServerLevel level, Data data, Request request, long now) {
         AABB near = new AABB(hole(), hole()).inflate(REACH);
         for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, near, e -> e.isAlive() && inFront(e.position()))) {
             int need = need(request, data, item.getItem());
@@ -281,7 +348,7 @@ public final class RecycleMachine {
                     item.setItem(rest);
                 }
                 take(level, data, request, need, one, item.position().add(0, 0.25, 0), now);
-                return;
+                return true;
             }
         }
         for (ServerPlayer player : level.players()) {
@@ -298,22 +365,35 @@ public final class RecycleMachine {
                 if (need >= 0) {
                     ItemStack one = inventory.removeItem(slot, 1);
                     take(level, data, request, need, one, player.position().add(0, 1.1, 0), now);
-                    return;
+                    return true;
                 }
             }
         }
+        return false;
     }
 
-    /** One thing taken: it flies into the chute (everyone near sees it); all it asked for, it recycles once it is in. */
+    /**
+     * One thing taken: it flies into the chute (everyone near sees it), the next one a tenth sooner (its combo); all it
+     * asked for, it recycles once it is in. Its list, open, shows it.
+     */
     private static void take(ServerLevel level, Data data, Request request, int need, ItemStack one, Vec3 from, long now) {
         data.give(need, one);
-        nextTake = now + ABSORB_EVERY;
+        double every = Math.max(FASTEST_EVERY, ABSORB_EVERY * Math.pow(COMBO_FASTER, combo));
+        nextTake = Math.max(nextTake, now) + every;
+        combo++;
         PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(pos()), new RecycleAbsorbPayload(pos(), one, from));
         if (complete(request, data)) {
             data.recycling = now + FLIGHT_TICKS;
+            combo = 0;
             data.setDirty();
             sync(level, data);
         }
+        refresh(level, data);
+    }
+
+    /** For tests: how many in a row it has taken now (its combo). */
+    public static int comboForTests() {
+        return combo;
     }
 
     /** Its recycling, {@code t} ticks after the last thing went in: OMORI's, step by step. */
@@ -334,10 +414,22 @@ public final class RecycleMachine {
             if (!reward.isEmpty()) {
                 // Out of its chute (where things go in), with the sound things make going in, a puff.
                 Vec3 out = hole().add(FACING.getStepX() * 0.35, 0, FACING.getStepZ() * 0.35);
-                ItemEntity given = new ItemEntity(level, out.x, out.y, out.z, reward.copy());
-                given.setDeltaMovement(FACING.getStepX() * 0.18, 0.22, FACING.getStepZ() * 0.18);
-                given.setPickUpDelay(20);
-                level.addFreshEntity(given);
+                if (request.key() != null) {
+                    // A KEY: set down on the ground just in front of its chute, as KEYS lie about.
+                    Vec3 spot = keySpot();
+                    com.omori.omorimod.hangman.KeyEntity key = com.omori.omorimod.hangman.ModEntities.KEY.get().create(level);
+                    if (key != null) {
+                        key.setLetter(request.key());
+                        key.moveTo(spot.x, spot.y, spot.z, 0, 0);
+                        level.addFreshEntity(key);
+                    }
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, spot.x, spot.y + 0.4, spot.z, 8, 0.2, 0.2, 0.2, 0.02);
+                } else {
+                    ItemEntity given = new ItemEntity(level, out.x, out.y, out.z, reward.copy());
+                    given.setDeltaMovement(FACING.getStepX() * 0.18, 0.22, FACING.getStepZ() * 0.18);
+                    given.setPickUpDelay(20);
+                    level.addFreshEntity(given);
+                }
                 level.playSound(null, out.x, out.y, out.z, net.minecraft.sounds.SoundEvents.DECORATED_POT_INSERT, SoundSource.BLOCKS, 1, 0.75F);
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, out.x, out.y, out.z, 4, 0.05, 0.05, 0.05, 0.02);
                 for (ServerPlayer player : level.players()) {
@@ -360,6 +452,7 @@ public final class RecycleMachine {
             data.recycling = -1;
             data.setDirty();
             sync(level, data);
+            refresh(level, data);
         }
     }
 
@@ -385,12 +478,15 @@ public final class RecycleMachine {
         Data data = data(server);
         data.request = 0;
         data.given = new int[0];
+        combo = 0;
+        nextTake = 0;
         data.kinds.clear();
         data.recycling = -1;
         data.setDirty();
         ServerLevel level = server.getLevel(Headspace.LEVEL);
         if (level != null) {
             sync(level, data);
+            refresh(level, data);
         }
     }
 

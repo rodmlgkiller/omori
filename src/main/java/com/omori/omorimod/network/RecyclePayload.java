@@ -16,9 +16,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Server -> client: the RECYCLING MACHINE used (recycle/RecycleMachine): what it asks for, how many it has of each, what is said. */
+/**
+ * Server -> client: the RECYCLING MACHINE used (recycle/RecycleMachine): what it asks for, how many it has of each, what is
+ * said; or ({@code refresh}) the same, changed, for a list already open (closed: nothing).
+ */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record RecyclePayload(List<Entry> entries, Component message) implements CustomPacketPayload {
+public record RecyclePayload(List<Entry> entries, Component message, boolean refresh) implements CustomPacketPayload {
 
     /**
      * Something it asks for: what it shows (any of them: in turn, a second each), its name if not the item's (any of a
@@ -43,7 +46,7 @@ public record RecyclePayload(List<Entry> entries, Component message) implements 
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RecyclePayload> STREAM_CODEC = StreamCodec.composite(
             Entry.CODEC.apply(ByteBufCodecs.list()), RecyclePayload::entries, ComponentSerialization.STREAM_CODEC, RecyclePayload::message,
-            RecyclePayload::new);
+            ByteBufCodecs.BOOL, RecyclePayload::refresh, RecyclePayload::new);
 
     /** Set by the client (RecycleScreen); never called on a dedicated server. */
     public static Consumer<RecyclePayload> clientHandler = payload -> {

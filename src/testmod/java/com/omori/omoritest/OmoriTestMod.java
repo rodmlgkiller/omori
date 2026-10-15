@@ -2351,7 +2351,11 @@ public final class OmoriTestMod {
                 "give @s minecraft:dandelion 2", "give @s minecraft:poppy", "give @s minecraft:blue_orchid", "give @s minecraft:allium",
                 "give @s minecraft:azure_bluet", "give @s minecraft:red_tulip", "give @s minecraft:oak_log 6", "give @s minecraft:spruce_log 4",
                 "give @s minecraft:dirt 34");
-        serverCheck(1, "(its list opened)", player -> {
+        // In front of its chute, its list open: the list kept up to date as things go in, each one sooner than the last.
+        step(1, () -> absorbBefore[0] = com.omori.omorimod.client.RecycleClient.absorbSounds);
+        serverCheck(1, "(OMORI 2 blocks in front of its chute, its list opened)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
             useAt(player, com.omori.omorimod.recycle.RecycleMachine.pos());
             return true;
         });
@@ -2361,16 +2365,15 @@ public final class OmoriTestMod {
             check("its list: saplings 5, seeds 10, flowers 6 (different), logs 10, dirt 30", s != null && s.entries().size() == 5
                     && s.entries().stream().map(e -> e.needed()).toList().equals(List.of(5, 10, 6, 10, 30)));
         });
-        step(30, () -> screenshot("omoritest_recycle_crops_list.png"));
-        step(1, () -> mc.setScreen(null));
-        step(1, () -> absorbBefore[0] = com.omori.omorimod.client.RecycleClient.absorbSounds);
-        serverCheck(1, "(OMORI 2 blocks in front of its chute)", player -> {
-            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
-            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
-            return true;
+        step(12, () -> {
+            var s = mc.screen instanceof com.omori.omorimod.client.RecycleScreen r ? r : null;
+            int shown = s == null ? 0 : s.entries().stream().mapToInt(e -> e.given()).sum();
+            LOGGER.info("[OMORITEST] the open list now: {} given, {} updates", shown, s == null ? 0 : s.updates);
+            check("its open list kept up to date as things go in", s != null && s.updates > 3 && shown > 3);
+            screenshot("omoritest_recycle_crops_list.png");
         });
-        step(30, () -> screenshot("omoritest_recycle_crops_taking.png"));
-        serverCheck(320, "all it asked for taken (6 different flowers), the rest kept; it recycles", player -> {
+        step(1, () -> mc.setScreen(null));
+        serverCheck(85, "all it asked for taken (6 different flowers), the rest kept, each a tenth sooner (in ~65 ticks, not 300); it recycles", player -> {
             var inv = player.getInventory();
             int[] given = new int[5];
             for (int i = 0; i < 5; i++) given[i] = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, i);
@@ -2393,17 +2396,25 @@ public final class OmoriTestMod {
         step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(com.omori.omorimod.recycle.RecycleMachine.world(96, 26, 64),
                 com.omori.omorimod.recycle.RecycleMachine.world(27.5, 24, -14))));
         step(com.omori.omorimod.recycle.RecycleMachine.TUNE_AT + 20, () -> screenshot("omoritest_recycle_crops_recycling.png"));
-        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
         serverCheck(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT - com.omori.omorimod.recycle.RecycleMachine.TUNE_AT - 15,
-                "the KEY F out of its chute", player -> {
-                    Vec3 chute = com.omori.omorimod.recycle.RecycleMachine.hole();
+                "the KEY F set down just in front of its chute (not an item)", player -> {
+                    Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
+                    var keys = player.level().getEntitiesOfClass(com.omori.omorimod.hangman.KeyEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(1.5),
+                            k -> k.letter() == 'F');
                     var keyF = com.omori.omorimod.item.ModItems.KEYS.get('F').get();
-                    long out = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(chute, chute).inflate(3),
-                            e -> e.getItem().is(keyF)).size();
-                    LOGGER.info("[OMORITEST] {} ticks into its recycling: KEY F out {}, picked {}", player.level().getGameTime() - cropsRecycleStart[0],
-                            out, player.getInventory().countItem(keyF));
-                    return out + player.getInventory().countItem(keyF) == 1;
+                    long items = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(16),
+                            e -> e.getItem().is(keyF)).size() + player.getInventory().countItem(keyF);
+                    LOGGER.info("[OMORITEST] {} ticks into its recycling: KEY F set down {} (at {}), as items {}", player.level().getGameTime() - cropsRecycleStart[0],
+                            keys.stream().map(k -> k.position().toString()).toList(), spot, items);
+                    return keys.size() == 1 && items == 0;
                 });
+        step(1, () -> {
+            mc.setScreen(null);
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(com.omori.omorimod.recycle.RecycleMachine.world(-6, 20, 56),
+                    com.omori.omorimod.recycle.RecycleMachine.keySpot()));
+        });
+        step(2, () -> screenshot("omoritest_recycle_crops_key.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
         serverCheck(40, "then the CROPS come back: there, the camera on them", player -> {
             LOGGER.info("[OMORITEST] CROPS there {}, playing {}", com.omori.omorimod.headspace.ForestSegments.open(player.server, 95),
                     com.omori.omorimod.headspace.ForestStory.playingForTests(player));
@@ -2421,7 +2432,51 @@ public final class OmoriTestMod {
             screenshot("omoritest_recycle_crops_restored.png");
         });
         step(40, () -> check("the cinematic over", scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests()));
-        commands(1, "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s", "kill @e[type=item,distance=..60]");
+        commands(1, "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s", "kill @e[type=item,distance=..60]",
+                "kill @e[type=omori:key,distance=..60]");
+
+        section("spawn_egg_levels");
+        // The mod's spawn eggs say what OMORI level their foes are to be faced at; SOMETHING's doesn't.
+        String[][] eggs = {{"glitch_sprout_mole", "1", "4"}, {"glitch_rabbit", "42", "50"}, {"something_in_the_dark", "40", "46"},
+                {"something_cindi", "35", "45"}, {"something", "", ""}};
+        for (String[] egg : eggs) {
+            step(1, () -> {
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("omori", egg[0] + "_spawn_egg"));
+                var lines = new net.minecraft.world.item.ItemStack(item).getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player,
+                        net.minecraft.world.item.TooltipFlag.Default.NORMAL);
+                String text = lines.stream().map(Component::getString).toList().toString();
+                String wanted = egg[1].isEmpty() ? null : Component.translatable("item.omori.spawn_egg.levels", Integer.parseInt(egg[1]), Integer.parseInt(egg[2])).getString();
+                LOGGER.info("[OMORITEST] {} egg: {}", egg[0], text);
+                check(egg[0] + "'s egg: " + (wanted == null ? "no level (SOMETHING)" : wanted), wanted == null
+                        ? lines.stream().noneMatch(l -> l.getContents() instanceof TranslatableContents t && t.getKey().startsWith("item.omori.spawn_egg.level"))
+                        && lines.size() >= 1
+                        : text.contains(wanted));
+            });
+        }
+        step(1, () -> mc.player.getInventory().setItem(1, new net.minecraft.world.item.ItemStack(
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("omori", "glitch_bug_bunny_spawn_egg")))));
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        step(5, () -> {
+            // (The mouse over the egg: its tooltip.)
+            var screen = (net.minecraft.client.gui.screens.inventory.InventoryScreen) mc.screen;
+            double guiScale = mc.getWindow().getGuiScale();
+            int left = (screen.width - 176) / 2, top = (screen.height - 166) / 2;
+            org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), (left + 8 + 18 + 8) * guiScale, (top + 142 + 8) * guiScale);
+            try {
+                for (String name : new String[]{"xpos", "ypos"}) {
+                    var field = net.minecraft.client.MouseHandler.class.getDeclaredField(name);
+                    field.setAccessible(true);
+                    field.setDouble(mc.mouseHandler, name.equals("xpos") ? (left + 8 + 18 + 8) * guiScale : (top + 142 + 8) * guiScale);
+                }
+            } catch (ReflectiveOperationException e) {
+                LOGGER.warn("[OMORITEST] no mouse to move", e);
+            }
+        });
+        step(5, () -> screenshot("omoritest_spawn_egg_levels.png"));
+        step(1, () -> {
+            mc.setScreen(null);
+            mc.player.getInventory().setItem(1, net.minecraft.world.item.ItemStack.EMPTY);
+        });
 
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
@@ -2429,7 +2484,8 @@ public final class OmoriTestMod {
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "mari reset", "kill @e[type=item,distance=..30]",
                 "execute in minecraft:overworld run fill 998 -60 1001 1003 -57 1004 air", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
                 "give @s minecraft:dirt 3");
-        step(2, () -> mc.player.getInventory().selected = 1);
+        // (On the ground first: after the trip from another dimension OMORI is still falling, and digging in the air is 5 times slower.)
+        step(20, () -> mc.player.getInventory().selected = 1);
         serverCheck(2, "a block selected, not the knife: still as fast as an iron tool (stone, logs, dirt), what needs iron drops, obsidian doesn't", player -> {
             BlockPos at = new BlockPos(1000, -59, 1002);
             float stone = player.getDigSpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), at);

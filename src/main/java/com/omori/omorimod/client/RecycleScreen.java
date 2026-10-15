@@ -37,7 +37,7 @@ public class RecycleScreen extends Screen {
             Minecraft mc = Minecraft.getInstance();
             if (mc.screen instanceof RecycleScreen screen) {
                 screen.update(payload);
-            } else {
+            } else if (!payload.refresh()) {
                 mc.setScreen(new RecycleScreen(payload));
                 play(ModSounds.MENU_OPEN);
             }
@@ -53,11 +53,25 @@ public class RecycleScreen extends Screen {
         update(payload);
     }
 
+    /** What it asks for, as it is now (kept up to date while open); what it says typed again only when it changes. */
     private void update(RecyclePayload payload) {
         entries = payload.entries();
-        message = payload.message();
-        messageStart = net.minecraft.Util.getMillis();
+        if (message == null || !payload.message().getString().equals(message.getString())) {
+            message = payload.message();
+            messageStart = net.minecraft.Util.getMillis();
+        }
         selected = Math.max(0, Math.min(selected, entries.size() - 1));
+        updates++;
+    }
+
+    /** For tests: how many times its list came (opened, then kept up to date). */
+    public int updates;
+
+    /** Closed: no more of it to be kept up to date. */
+    @Override
+    public void removed() {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(com.omori.omorimod.network.RecycleClosedPayload.INSTANCE);
+        super.removed();
     }
 
     @Override
