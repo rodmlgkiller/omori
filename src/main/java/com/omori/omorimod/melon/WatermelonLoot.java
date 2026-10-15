@@ -15,11 +15,11 @@ public final class WatermelonLoot {
 
     /** OMORI's chapters. */
     public enum Stage {
-        /** The VAST FOREST, ORANGE OASIS, the PYREFLY FOREST. */
+        /** The VAST FOREST, OTHERWORLD, PINWHEEL FOREST, ORANGE OASIS, the PYREFLY FOREST (until BASIL is saved). */
         ONE,
-        /** SWEETHEART'S CASTLE, the LAST RESORT, the DEEP WELL. */
+        /** BASIL saved: SWEETHEART'S CASTLE, the UNDERWATER HIGHWAY, the LAST RESORT, the DEEP WELL. */
         TWO,
-        /** HUMPHREY, the deeper parts of HEADSPACE. */
+        /** HUMPHREY (the SLIME GIRLS), THE ABYSS. */
         THREE,
         /** BLACK SPACE and after. */
         FOUR
@@ -60,16 +60,24 @@ public final class WatermelonLoot {
         };
     }
 
-    /** The blue ones' CHARMS (charm/Charms ids), by stage: OMORI's melons' armors, the weaker earlier. */
+    /**
+     * The blue ones' CHARMS (charm/Charms ids), by stage: only the ones OMORI's blue melons hold (Map002's melon
+     * templates copied onto the maps, and the melons placed by hand), in the stage where they are. None of OMORI's are in
+     * BLACK SPACE or after: a fourth-stage melon gives one of the stage before ({@link WatermelonBlock#charmFor}).
+     */
     public static List<String> charms(Stage stage) {
         return switch (stage) {
-            // (OMORI's own here: BRACELET, WISHBONE, CAT EARS, FAUX TAIL.)
-            case ONE -> List.of("bracelet", "wishbone", "cat_ears", "faux_tail", "baseball_cap", "rubber_duck", "flower_clip",
-                    "three_leaf_clover", "bottle_cap", "inner_tube");
-            case TWO -> List.of("cactus", "red_ribbon", "hard_hat", "homework", "oven_mitts", "backpack", "seashell_necklace",
-                    "friendship_bracelet", "cool_glasses", "three_d_glasses", "gold_watch_fake", "baby_chicken");
-            case THREE -> List.of("paper_bag", "punching_bag", "blanket", "fedora", "nerdy_glasses", "heart_string");
-            case FOUR -> List.of("clam_coin", "fox_tail", "gold_watch", "five_leaf_clover");
+            // OTHERWORLD (JUNKYARD (I), JUNKYARD ENTRANCE, OUTSKIRTS, OTHERWORLD LAKE), PINWHEEL FOREST WEST (both), ORANGE
+            // OASIS (and TOAST's grave once the BREAD TWINS are beaten), the PYREFLY FOREST (PYREFLY IV, TO LOST FOREST).
+            case ONE -> List.of("gold_watch_fake", "backpack", "blanket", "red_ribbon", "bracelet", "three_leaf_clover", "wishbone",
+                    "breadphones", "cat_ears", "faux_tail", "magical_bean");
+            // BASIL saved: the OLD SHOE's four; SWEETHEART DUNGEON 3; the UNDERWATER HIGHWAY (PEARL CAVE, PUZZLE CAVE); the
+            // LAST RESORT (hotel rooms, MR. JAWSUM's office).
+            case TWO -> List.of("tulip_hairstick", "gladiolus_hairband", "cactus_hairclip", "rose_hairclip", "fox_tail", "inner_tube",
+                    "gold_watch", "clam_coin", "fedora", "punching_bag");
+            // HUMPHREY: the SLIME GIRLS' lair (MOLLY, MARINA's maze, MEDUSA's river and the room before her), THE ABYSS.
+            case THREE -> List.of("homework", "heart_string", "onion_ring", "appendix", "baseball_cap", "paper_bag");
+            case FOUR -> List.of();
         };
     }
 
