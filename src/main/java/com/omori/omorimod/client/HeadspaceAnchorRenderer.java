@@ -176,7 +176,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         HsWorld.Placement at = HsWorld.placement(id);
         int cx = (pos.getX() - at.blockX(0)) / 2, cy = (pos.getZ() - at.blockZ(0)) / 2;
         Chunk chunk = CHUNKS.computeIfAbsent(((long) id << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF),
-                key -> build(map, at, cx, cy));
+                key -> build(map, cx, cy, Tiles.of(map.id)));
         // Coming back (ForestStoryClient: its segment restored): there and not, a part at a time, jumping about.
         float settled = ForestStoryClient.settled(id);
         float unsettled = 1 - settled;
@@ -331,6 +331,134 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             }
         }
         pose.popPose();
+    }
+
+    // ---------------------------------------------------------------- pieces drawn elsewhere (GLITCH RIFTS)
+
+    /** A piece of a map built to be drawn somewhere else: its parts (16 x 16 tiles each) and where each starts. */
+    public static final class Piece {
+        private final List<Chunk> chunks = new ArrayList<>();
+        private final List<int[]> starts = new ArrayList<>();
+        private final int x0, y0;
+
+        private Piece(int x0, int y0) {
+            this.x0 = x0;
+            this.y0 = y0;
+        }
+    }
+
+    /** Builds what {@code tiles} has of map id's tiles (x0, y0) to (x1, y1) (inclusive), to draw elsewhere. */
+    public static Piece piece(int id, int x0, int y0, int x1, int y1, Tiles tiles) {
+        HsMap map = Headspace.map(id);
+        Piece piece = new Piece(x0, y0);
+        for (int cy = y0; cy <= y1; cy += SIZE) {
+            for (int cx = x0; cx <= x1; cx += SIZE) {
+                int fx = cx, fy = cy, tx1 = Math.min(x1, cx + SIZE - 1), ty1 = Math.min(y1, cy + SIZE - 1);
+                Tiles inside = new Tiles() {
+                    public boolean own(int tx, int ty) {
+                        return tx >= fx && ty >= fy && tx <= tx1 && ty <= ty1 && tiles.own(tx, ty);
+                    }
+
+                    public boolean other(int tx, int ty) {
+                        return tiles.own(tx, ty);
+                    }
+
+                    public boolean buried(int index) {
+                        return tiles.buried(index);
+                    }
+                };
+                piece.chunks.add(build(map, cx, cy, inside));
+                piece.starts.add(new int[]{cx, cy});
+            }
+        }
+        return piece;
+    }
+
+    /** Lets go of a piece's buffers (its things' pictures are the map's, kept). */
+    public static void free(Piece piece) {
+        for (Chunk chunk : piece.chunks) {
+            for (Part part : chunk.ground) {
+                part.buffer.close();
+            }
+        }
+        piece.chunks.clear();
+    }
+
+    /**
+     * Draws a piece with its tile (x0, y0)'s corner at x, z of the world and the map's ground (its y 1) at y + 1 (the pose
+     * the camera's, before moving to it): glitched by {@code glitch} (0 to 1): its parts jumping about and missing for
+     * a moment, its things jumping aside, stretched, flickering, a red or cyan ghost beside them.
+     */
+    public static void drawPiece(Piece piece, PoseStack pose, Vec3 camera, double x, double y, double z, float glitch, long seed) {
+        long now = net.minecraft.Util.getMillis();
+        for (int i = 0; i < piece.chunks.size(); i++) {
+            Chunk chunk = piece.chunks.get(i);
+            int[] start = piece.starts.get(i);
+            double px = x + 2 * (start[0] - piece.x0), pz = z + 2 * (start[1] - piece.y0);
+            long partSeed = seed * 31 + i * 0x9E3779B97F4A7C15L;
+            if (glitch > 0 && ForestGlitchTraces.roll(partSeed + now / 70) < glitch * 0.08F) {
+                continue;
+            }
+            pose.pushPose();
+            pose.translate(px - camera.x, y - camera.y, pz - camera.z);
+            if (glitch > 0) {
+                long slot = now / 90;
+                float jump = 0.35F * glitch;
+                if (ForestGlitchTraces.roll(partSeed + slot) < 0.3F * glitch) {
+                    pose.translate((ForestGlitchTraces.roll(partSeed + slot * 3) - 0.5F) * 2 * jump, (ForestGlitchTraces.roll(partSeed + slot * 5) - 0.5F) * jump,
+                            (ForestGlitchTraces.roll(partSeed + slot * 7) - 0.5F) * 2 * jump);
+                }
+            }
+            Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
+            for (Part part : chunk.ground) {
+                part.type.setupRenderState();
+                part.buffer.bind();
+                part.buffer.drawWithShader(modelView, RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+                VertexBuffer.unbind();
+                part.type.clearRenderState();
+            }
+            if (!chunk.standing.isEmpty()) {
+                chunk.things.setupRenderState();
+                ShaderInstance shader = RenderSystem.getShader();
+                VertexBuffer bound = null;
+                for (Standing thing : chunk.standing) {
+                    double dx = camera.x - (px + thing.x), dz = camera.z - (pz + thing.z);
+                    if (dx * dx + dz * dz > THING_DISTANCE * THING_DISTANCE) {
+                        continue;
+                    }
+                    if (bound != thing.mesh) {
+                        thing.mesh.bind();
+                        bound = thing.mesh;
+                    }
+                    Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y, thing.z);
+                    if (!thing.fixed) {
+                        matrix.rotateY((float) Math.atan2(dx, dz));
+                    }
+                    if (glitch > 0) {
+                        long thingSeed = (long) (thing.x * 73856093) ^ (long) (thing.z * 19349663) ^ partSeed;
+                        long slot = now / 70 + (thingSeed & 15);
+                        if (ForestGlitchTraces.roll(thingSeed + slot) < glitch * 0.16F) {
+                            continue;
+                        }
+                        if (ForestGlitchTraces.roll(thingSeed + slot * 3 + 1) < glitch * 0.55F) {
+                            matrix.translate((ForestGlitchTraces.roll(thingSeed + slot * 5 + 2) - 0.5F) * 1.1F * glitch, 0, 0)
+                                    .scale(1 + (ForestGlitchTraces.roll(thingSeed + slot * 7 + 3) - 0.5F) * 0.5F * glitch, 1, 1);
+                        }
+                        if (ForestGlitchTraces.roll(thingSeed + slot * 11 + 4) < glitch * 0.35F) {
+                            boolean red = ForestGlitchTraces.roll(thingSeed + slot * 13 + 5) < 0.5F;
+                            RenderSystem.setShaderColor(red ? 1 : 0.3F, red ? 0.3F : 1, red ? 0.4F : 1, 1);
+                            thing.mesh.drawWithShader(new Matrix4f(matrix).translate((red ? -0.22F : 0.22F) * (0.5F + glitch), 0, -0.05F),
+                                    RenderSystem.getProjectionMatrix(), shader);
+                            RenderSystem.setShaderColor(1, 1, 1, 1);
+                        }
+                    }
+                    thing.mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
+                }
+                VertexBuffer.unbind();
+                chunk.things.clearRenderState();
+            }
+            pose.popPose();
+        }
     }
 
     /**
@@ -548,14 +676,44 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
     }
 
-    /** Coordinates relative to the anchor's x, z, and the world's y. */
-    private static Chunk build(HsMap map, HsWorld.Placement at, int cx, int cy) {
+    /**
+     * Which of a map's tiles a part of it is built with: in the Vast Forest, the map's own (where maps meet, the other's
+     * are the other's; trees buried under another map's ground left out); a GLITCH RIFT's (rift/GlitchRift), its shape.
+     */
+    public interface Tiles {
+        boolean own(int tx, int ty);
+
+        /** Whether another map goes on there (no earth drawn down that side). */
+        boolean other(int tx, int ty);
+
+        /** Whether the map's index-th thing is left out. */
+        boolean buried(int index);
+
+        static Tiles of(int id) {
+            return new Tiles() {
+                public boolean own(int tx, int ty) {
+                    return HsWorld.owns(id, tx, ty);
+                }
+
+                public boolean other(int tx, int ty) {
+                    return HsWorld.anyone(id, tx, ty);
+                }
+
+                public boolean buried(int index) {
+                    return Headspace.buried(id, index);
+                }
+            };
+        }
+    }
+
+    /** Coordinates relative to tile (cx, cy)'s corner, and the world's y (the map's own ground at 1). */
+    private static Chunk build(HsMap map, int cx, int cy, Tiles tiles) {
         float tw = map.width * T, th = map.height * T;
         float bx = -2 * cx, bz = -2 * cy;
         Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads();
         for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
-                if (!HsWorld.owns(map.id, tx, ty)) {
+                if (!tiles.own(tx, ty)) {
                     continue;
                 }
                 float x = bx + 2 * tx, z = bz + 2 * ty;
@@ -653,7 +811,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         int nx = tx + s[0], ny = ty + s[1];
                         // Stairs next to it start a tile lower.
                         // Another map's tile (where maps meet) counts as ground level.
-                        int below = !HsWorld.owns(map.id, nx, ny) ? 0 : map.kind(nx, ny) == 'r' ? map.level(nx, ny) - 1 : map.level(nx, ny);
+                        int below = !tiles.own(nx, ny) ? 0 : map.kind(nx, ny) == 'r' ? map.level(nx, ny) - 1 : map.level(nx, ny);
                         if (below >= level || s[1] == 1 && kind == 'f' || s[1] == 1 && kind == 'r') continue;
                         if (map.kind(nx, ny) == 'r' && kind == 'r') continue;
                         if (kind == 'r') {
@@ -701,7 +859,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             Quads edge = java.util.Arrays.stream(HsWorld.SKY).anyMatch(s -> s[1] == map.id) ? earth : cliff;
             for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
                 for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
-                    if (!HsWorld.owns(map.id, tx, ty)) {
+                    if (!tiles.own(tx, ty)) {
                         continue;
                     }
                     float x = bx + 2 * tx, z = bz + 2 * ty;
@@ -709,7 +867,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
-                        if (HsWorld.owns(map.id, nx, ny) || HsWorld.anyone(map.id, nx, ny)) {
+                        if (tiles.own(nx, ny) || tiles.other(nx, ny)) {
                             continue;
                         }
                         float top = 1 + 2 * map.level(tx, ty);
@@ -733,7 +891,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), T), 0, map.height - 1);
             // (Not a tree buried under another map's raised ground: Headspace.buried.)
             if (inChunk(cx, cy, tileX, tileY)
-                    && HsWorld.owns(map.id, tileX, tileY) && !Headspace.buried(map.id, index)) {
+                    && tiles.own(tileX, tileY) && !tiles.buried(index)) {
                 int pmask = thing.picket() ? picketMask(map, thing) : 0;
                 VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v() + (thing.picket() ? ":" + pmask : ""), key -> {
                     Quads quads = new Quads();

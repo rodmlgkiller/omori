@@ -1,0 +1,652 @@
+package com.omori.omorimod.rift;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.glitch.GlitchConfig;
+import com.omori.omorimod.glitch.GlitchKind;
+import com.omori.omorimod.glitch.GlitchMob;
+import com.omori.omorimod.glitch.GlitchSpawner;
+import com.omori.omorimod.headspace.ForestSegments;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HeadspaceBlocks;
+import com.omori.omorimod.headspace.HsMap;
+import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.network.RiftPayload;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * GLITCH RIFTS: once a part of the Vast Forest is restored (ForestSegments), distorted pieces of it tear into the
+ * Overworld near the players there (only the crops for now), its glitches coming out of them. Near each player in
+ * survival, every few minutes (GlitchConfig), wherever they go: never a set number of them to run out. Each MARKED a
+ * moment (an outline of glitches, the players near it glitching, shaking: client/RiftClient), then OPEN (the
+ * Overworld's blocks there taken, the forest's put in their place, its art drawn over them, glitched), its glitches
+ * coming as long as someone is near (a few at a time); then gone again (CLOSING), everything there put back as it was:
+ * after a while, or soon when nobody is near. So the world never fills up with them. /rift spawn|clear|list.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class GlitchRifts {
+
+    /** The segments whose rifts come, each with the map it tears out of. */
+    private static final Map<ForestSegments.Segment, Integer> SOURCES = Map.of(ForestSegments.Segment.CROPS, 95);
+    /** How long it is outlined before it tears in, how long it takes to go (ticks). */
+    public static final int MARK_TICKS = 40, CLOSE_TICKS = 30;
+    /** No two closer than this (blocks, middle to middle): a player with one this near gets no other. */
+    public static final double SPACING = 96;
+    /** How far in front of a player one comes (blocks, its middle). */
+    private static final double FROM = 15, TO = 26;
+    /** With nobody this near (blocks) for EMPTY_TICKS, it goes. */
+    private static final double NEAR = 64;
+    public static final int EMPTY_TICKS = 2400;
+    /** Its glitches come while someone is this near (blocks), one every SPAWN_EVERY ticks at most. */
+    private static final double LIVELY = 40;
+    public static final int SPAWN_EVERY = 160;
+    /** How many blocks over its own are cleared (trees, hills). */
+    private static final int CLEAR = 10;
+    /** Its glitches' mark (their rift's id). */
+    public static final String TAG = "omori_rift";
+    /** The first rift near a player comes this long (ticks) after its segment is there, give or take. */
+    private static final int FIRST_DELAY = 1200;
+    /** Per player: when (game time) the next rift may come near them. */
+    private static final Map<UUID, Long> NEXT = new HashMap<>();
+
+    private GlitchRifts() {
+    }
+
+    // ---------------------------------------------------------------- the world's
+
+    /** The rifts there are now. */
+    public static List<GlitchRift> rifts(MinecraftServer server) {
+        return List.copyOf(data(server).rifts);
+    }
+
+    @Nullable
+    public static GlitchRift byId(MinecraftServer server, int id) {
+        for (GlitchRift rift : data(server).rifts) {
+            if (rift.id == id) return rift;
+        }
+        return null;
+    }
+
+    private static Data data(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_glitch_rifts");
+    }
+
+    // ---------------------------------------------------------------- coming and going
+
+    @SubscribeEvent
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) {
+            return;
+        }
+        Data data = data(level.getServer());
+        long now = level.getGameTime();
+        for (GlitchRift rift : new ArrayList<>(data.rifts)) {
+            tick(level, data, rift, now);
+        }
+        if (now % 20 != 0 || !GlitchConfig.rifts()) {
+            return;
+        }
+        List<ForestSegments.Segment> open = new ArrayList<>(SOURCES.keySet());
+        open.retainAll(ForestSegments.unlocked(level.getServer()));
+        for (ServerPlayer player : level.players()) {
+            if (open.isEmpty() || player.isSpectator() || player.isCreative()) {
+                // (Its first one some time after there is one to come.)
+                NEXT.remove(player.getUUID());
+                continue;
+            }
+            long next = NEXT.computeIfAbsent(player.getUUID(), id -> now + FIRST_DELAY / 2 + level.random.nextInt(FIRST_DELAY));
+            if (now < next) {
+                continue;
+            }
+            if (data.rifts.stream().anyMatch(r -> r.distanceTo(player.getX(), player.getZ()) < SPACING)) {
+                // One near already: looked at again in a while.
+                NEXT.put(player.getUUID(), now + 600);
+                continue;
+            }
+            GlitchRift rift = openNear(player, open.get(level.random.nextInt(open.size())), false);
+            int min = GlitchConfig.riftMinMinutes(), max = Math.max(min, GlitchConfig.riftMaxMinutes());
+            // (Nowhere fit: tried again soon.)
+            NEXT.put(player.getUUID(), rift == null ? now + 200 : now + 1200L * min + level.random.nextInt(1200 * (max - min) + 1));
+        }
+    }
+
+    /** When the next rift may come near that player (game time; tests). */
+    public static void nextForTests(ServerPlayer player, long gameTime) {
+        NEXT.put(player.getUUID(), gameTime);
+    }
+
+    private static void tick(ServerLevel level, Data data, GlitchRift rift, long now) {
+        switch (rift.phase) {
+            case MARKED -> {
+                if (now - rift.since >= MARK_TICKS) {
+                    tear(level, rift);
+                    rift.phase = GlitchRift.Phase.OPEN;
+                    rift.since = now;
+                    rift.lastNear = now;
+                    rift.lastSpawn = now - SPAWN_EVERY + 20;
+                    data.setDirty();
+                    send(level.getServer(), rift, now);
+                }
+            }
+            case OPEN -> {
+                boolean near = false, lively = false;
+                for (ServerPlayer player : level.players()) {
+                    double d = rift.distanceTo(player.getX(), player.getZ());
+                    near |= d < NEAR && !player.isSpectator();
+                    lively |= d < LIVELY && !player.isSpectator();
+                }
+                if (near) {
+                    rift.lastNear = now;
+                }
+                if (now >= rift.until || now - rift.lastNear >= EMPTY_TICKS) {
+                    close(level, rift, now);
+                    return;
+                }
+                if (lively && now - rift.lastSpawn >= SPAWN_EVERY && glitches(level, rift).size() < GlitchConfig.riftMostAlive()) {
+                    // (None fit there just now: tried again in a second.)
+                    rift.lastSpawn = spawn(level, rift, level.random) != null ? now : now - SPAWN_EVERY + 20;
+                }
+            }
+            case CLOSING -> {
+                if (now - rift.since >= CLOSE_TICKS) {
+                    putBack(level, rift);
+                    data.rifts.remove(rift);
+                    data.setDirty();
+                    PacketDistributor.sendToAllPlayers(RiftPayload.gone(rift.id));
+                }
+            }
+        }
+    }
+
+    /** It goes (CLOSE_TICKS of glitching, then everything put back). */
+    public static void close(ServerLevel level, GlitchRift rift, long now) {
+        if (rift.phase == GlitchRift.Phase.CLOSING) {
+            return;
+        }
+        if (rift.phase == GlitchRift.Phase.MARKED) {
+            // (Nothing taken yet.)
+            rift.until = now;
+        }
+        rift.phase = GlitchRift.Phase.CLOSING;
+        rift.since = now;
+        data(level.getServer()).setDirty();
+        send(level.getServer(), rift, now);
+    }
+
+    /** Gone at once, everything put back (/rift clear, tests). */
+    public static void removeNow(ServerLevel level, GlitchRift rift) {
+        putBack(level, rift);
+        data(level.getServer()).rifts.remove(rift);
+        data(level.getServer()).setDirty();
+        PacketDistributor.sendToAllPlayers(RiftPayload.gone(rift.id));
+    }
+
+    private static void send(MinecraftServer server, GlitchRift rift, long now) {
+        PacketDistributor.sendToAllPlayers(RiftPayload.of(rift, now));
+    }
+
+    // ---------------------------------------------------------------- where one comes
+
+    /**
+     * A rift of that segment in front of the player (MARKED now): its shape a piece of the segment's map, where the
+     * ground is fit (land, not too steep, no water about, nothing kept in containers). {@code anywhere}: even with
+     * another one near. Null if nowhere fit was found.
+     */
+    @Nullable
+    public static GlitchRift openNear(ServerPlayer player, ForestSegments.Segment segment, boolean anywhere) {
+        ServerLevel level = player.serverLevel();
+        Integer map = SOURCES.get(segment);
+        if (map == null || level.dimension() != Level.OVERWORLD) {
+            return null;
+        }
+        Data data = data(level.getServer());
+        RandomSource random = level.random;
+        HsMap hs = Headspace.map(map);
+        for (int attempt = 0; attempt < 16; attempt++) {
+            Shape shape = shape(hs, map, random);
+            if (shape == null) {
+                continue;
+            }
+            float yaw = player.getYRot() + (random.nextFloat() - 0.5F) * 140;
+            double distance = FROM + random.nextDouble() * (TO - FROM);
+            double cx = player.getX() - Mth.sin(yaw * Mth.DEG_TO_RAD) * distance, cz = player.getZ() + Mth.cos(yaw * Mth.DEG_TO_RAD) * distance;
+            int originX = Mth.floor(cx) - shape.w, originZ = Mth.floor(cz) - shape.h;
+            if (!anywhere && data.rifts.stream().anyMatch(r -> Math.hypot(r.centreX() - cx, r.centreZ() - cz) < SPACING)) {
+                continue;
+            }
+            int[] site = site(level, hs, shape, originX, originZ);
+            if (site == null) {
+                continue;
+            }
+            long now = level.getGameTime();
+            GlitchRift rift = new GlitchRift(data.nextId++, segment, map, shape.x0, shape.y0, shape.w, shape.h, shape.mask,
+                    originX, site[0], originZ, site[1], random.nextLong());
+            rift.since = now;
+            rift.born = now;
+            long life = GlitchConfig.riftLifeMinutes() * 1200L;
+            rift.until = now + MARK_TICKS + life * 4 / 5 + random.nextInt((int) (life * 2 / 5) + 1);
+            rift.lastNear = now;
+            data.rifts.add(rift);
+            data.setDirty();
+            send(level.getServer(), rift, now);
+            return rift;
+        }
+        return null;
+    }
+
+    /** A piece of a map: tiles x0, y0, w by h, those in mask. */
+    record Shape(int x0, int y0, int w, int h, boolean[] mask) {
+    }
+
+    /**
+     * A new shape each time: round a walkable tile of the map, a blob with a ragged, wavy edge (a few waves of their own
+     * round it, bites out of its rim), all in one piece; only the map's own tiles. Null if none came out big enough.
+     */
+    @Nullable
+    static Shape shape(HsMap hs, int map, RandomSource random) {
+        int rx = 4 + random.nextInt(4), ry = 4 + random.nextInt(4);
+        int w = 2 * rx + 1, h = 2 * ry + 1;
+        if (hs.width <= w || hs.height <= h) {
+            return null;
+        }
+        for (int attempt = 0; attempt < 40; attempt++) {
+            int sx = rx + random.nextInt(hs.width - w + 1), sy = ry + random.nextInt(hs.height - h + 1);
+            if (hs.cell(sx, sy) != '.' || !HsWorld.owns(map, sx, sy)) {
+                continue;
+            }
+            double p2 = random.nextDouble() * Mth.TWO_PI, p3 = random.nextDouble() * Mth.TWO_PI, p5 = random.nextDouble() * Mth.TWO_PI;
+            double a2 = 0.12 + random.nextDouble() * 0.16, a3 = 0.06 + random.nextDouble() * 0.12, a5 = random.nextDouble() * 0.1;
+            boolean[] in = new boolean[w * h];
+            for (int j = 0; j < h; j++) {
+                for (int i = 0; i < w; i++) {
+                    int tx = sx - rx + i, ty = sy - ry + j;
+                    double dx = (i - rx) / (rx + 0.5), dy = (j - ry) / (ry + 0.5), d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+                    double r = 0.92 + a2 * Math.sin(2 * a + p2) + a3 * Math.sin(3 * a + p3) + a5 * Math.sin(5 * a + p5);
+                    // (Bites out of its rim.)
+                    boolean bitten = d > 0.6 * r && random.nextFloat() < 0.12F;
+                    in[j * w + i] = d <= r && !bitten && HsWorld.owns(map, tx, ty);
+                }
+            }
+            // All in one piece: what joins its middle.
+            boolean[] mask = new boolean[w * h];
+            Deque<int[]> todo = new ArrayDeque<>();
+            todo.add(new int[]{rx, ry});
+            mask[ry * w + rx] = in[ry * w + rx];
+            int size = 0, walkable = 0;
+            while (!todo.isEmpty() && mask[ry * w + rx]) {
+                int[] t = todo.poll();
+                size++;
+                if (hs.cell(sx - rx + t[0], sy - ry + t[1]) == '.') walkable++;
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int i = t[0] + d[0], j = t[1] + d[1];
+                    if (i >= 0 && j >= 0 && i < w && j < h && in[j * w + i] && !mask[j * w + i]) {
+                        mask[j * w + i] = true;
+                        todo.add(new int[]{i, j});
+                    }
+                }
+            }
+            if (size >= 24 && walkable * 100 >= size * 35) {
+                return new Shape(sx - rx, sy - ry, w, h, mask);
+            }
+        }
+        return null;
+    }
+
+    /** How high (blocks) a map's own blocks go over its floor: its highest ground and its walls over it. */
+    static int ownHeight(HsMap hs) {
+        int most = 0;
+        for (int y = 0; y < hs.height; y++) {
+            for (int x = 0; x < hs.width; x++) {
+                most = Math.max(most, hs.level(x, y));
+            }
+        }
+        return 2 * most + Headspace.WALL_HEIGHT + 1;
+    }
+
+    /**
+     * Where a shape could be laid with tile (x0, y0)'s corner at originX, originZ: its floor (the ground at its lower
+     * quarter) and the highest ground over it; null if the ground isn't fit: not all there yet, water or lava on it or
+     * round it, too steep, anything with something kept in it (chests, furnaces, beds...).
+     */
+    @Nullable
+    static int[] site(ServerLevel level, HsMap hs, Shape shape, int originX, int originZ) {
+        List<Integer> heights = new ArrayList<>();
+        for (int j = 0; j < shape.h; j++) {
+            for (int i = 0; i < shape.w; i++) {
+                if (!shape.mask[j * shape.w + i]) continue;
+                for (int dx = 0; dx < 2; dx++) {
+                    for (int dz = 0; dz < 2; dz++) {
+                        int x = originX + 2 * i + dx, z = originZ + 2 * j + dz;
+                        if (!level.hasChunkAt(new BlockPos(x, 0, z))) {
+                            return null;
+                        }
+                        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                        if (!level.getBlockState(new BlockPos(x, y - 1, z)).getFluidState().isEmpty()) {
+                            return null;
+                        }
+                        heights.add(y);
+                    }
+                }
+            }
+        }
+        if (heights.isEmpty()) {
+            return null;
+        }
+        heights.sort(Integer::compare);
+        int ground = heights.get(heights.size() / 4), floor = ground - 1, highest = heights.get(heights.size() - 1);
+        int own = ownHeight(hs);
+        if (highest - ground > 7 || ground - heights.get(0) > 5 || floor - 1 < level.getMinBuildHeight()
+                || floor + own + CLEAR >= level.getMaxBuildHeight()) {
+            return null;
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int j = -1; j <= shape.h; j++) {
+            for (int i = -1; i <= shape.w; i++) {
+                boolean mine = i >= 0 && j >= 0 && i < shape.w && j < shape.h && shape.mask[j * shape.w + i];
+                // (Round it too: nothing flows in.)
+                boolean round = !mine && near(shape, i, j);
+                if (!mine && !round) continue;
+                for (int dx = -1; dx < 3; dx++) {
+                    for (int dz = -1; dz < 3; dz++) {
+                        int x = originX + 2 * i + dx, z = originZ + 2 * j + dz;
+                        for (int y = Math.max(level.getMinBuildHeight(), floor - 3); y <= floor + own + CLEAR; y++) {
+                            pos.set(x, y, z);
+                            if (!level.getFluidState(pos).isEmpty() && y >= floor) {
+                                return null;
+                            }
+                            if (mine && level.getBlockEntity(pos) != null) {
+                                return null;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return new int[]{floor, highest};
+    }
+
+    private static boolean near(Shape shape, int i, int j) {
+        for (int dj = -1; dj <= 1; dj++) {
+            for (int di = -1; di <= 1; di++) {
+                int a = i + di, b = j + dj;
+                if (a >= 0 && b >= 0 && a < shape.w && b < shape.h && shape.mask[b * shape.w + a]) return true;
+            }
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- tearing in, putting back
+
+    /**
+     * Its tiles torn in: under its floor, earth down to the ground; from its floor up, the forest's own blocks for
+     * those tiles (copied from the Vast Forest, laid out there first if need be); over them, cleared. What was there is
+     * kept, to be put back; whoever is caught inside lifted out.
+     */
+    static void tear(ServerLevel level, GlitchRift rift) {
+        ServerLevel forest = level.getServer().getLevel(Headspace.LEVEL);
+        if (forest == null) {
+            return;
+        }
+        Headspace.ensure(forest, rift.map);
+        HsMap hs = Headspace.map(rift.map);
+        HsWorld.Placement at = HsWorld.placement(rift.map);
+        int own = ownHeight(hs);
+        BlockState sign = HeadspaceBlocks.SIGN.get().defaultBlockState(), wall = HeadspaceBlocks.WALL.get().defaultBlockState();
+        BlockState earth = Blocks.DIRT.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+        BlockPos.MutableBlockPos from = new BlockPos.MutableBlockPos();
+        for (int ty = rift.y0; ty < rift.y0 + rift.h; ty++) {
+            for (int tx = rift.x0; tx < rift.x0 + rift.w; tx++) {
+                if (!rift.owns(tx, ty)) continue;
+                for (int dx = 0; dx < 2; dx++) {
+                    for (int dz = 0; dz < 2; dz++) {
+                        int x = rift.blockX(tx) + dx, z = rift.blockZ(ty) + dz;
+                        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                        // (What is under its floor kept as it is too: the floor lets the light through, and grass would spread
+                        // onto the earth under it meanwhile.)
+                        for (int y = rift.floorY - 2; y < rift.floorY; y++) {
+                            BlockPos under = new BlockPos(x, y, z);
+                            rift.saved.putIfAbsent(under.asLong(), level.getBlockState(under));
+                        }
+                        for (int y = ground; y < rift.floorY; y++) {
+                            put(level, rift, new BlockPos(x, y, z), earth);
+                        }
+                        for (int y = 0; y <= own; y++) {
+                            from.set(at.blockX(tx) + dx, at.y() + y, at.blockZ(ty) + dz);
+                            BlockState state = forest.getBlockState(from);
+                            // (A signpost's shape is worked out where it stands in the forest: here, a plain wall.)
+                            put(level, rift, new BlockPos(x, rift.floorY + y, z), state.is(sign.getBlock()) ? wall : state);
+                        }
+                        for (int y = rift.floorY + own + 1; y <= rift.floorY + own + CLEAR; y++) {
+                            put(level, rift, new BlockPos(x, y, z), air);
+                        }
+                    }
+                }
+            }
+        }
+        lift(level, rift);
+    }
+
+    private static void put(ServerLevel level, GlitchRift rift, BlockPos pos, BlockState state) {
+        BlockState was = level.getBlockState(pos);
+        if (was.equals(state)) {
+            return;
+        }
+        rift.saved.putIfAbsent(pos.asLong(), was);
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    /** Everything it took put back as it was; its glitches gone with it. */
+    static void putBack(ServerLevel level, GlitchRift rift) {
+        for (Map.Entry<Long, BlockState> e : rift.saved.entrySet()) {
+            level.setBlock(BlockPos.of(e.getKey()), e.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        rift.saved.clear();
+        lift(level, rift);
+        for (Entity glitch : glitches(level, rift)) {
+            glitch.discard();
+        }
+    }
+
+    /** Players caught inside blocks there: up onto what is over them. */
+    private static void lift(ServerLevel level, GlitchRift rift) {
+        for (ServerPlayer player : level.players()) {
+            if (!rift.covers(player.getBlockX(), player.getBlockZ()) || level.noCollision(player)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, player.getBlockX(), player.getBlockZ());
+            player.teleportTo(player.getX(), y, player.getZ());
+        }
+    }
+
+    /** The bounds of what it covers (and a way round). */
+    private static AABB bounds(GlitchRift rift, double round) {
+        return new AABB(rift.originX - round, rift.floorY - 8 - round, rift.originZ - round,
+                rift.originX + 2 * rift.w + round, rift.top + 16 + round, rift.originZ + 2 * rift.h + round);
+    }
+
+    // ---------------------------------------------------------------- its glitches
+
+    /** Its glitches about now (wherever they went). */
+    public static List<GlitchMob> glitches(ServerLevel level, GlitchRift rift) {
+        return level.getEntitiesOfClass(GlitchMob.class, bounds(rift, 48), m -> m.getPersistentData().getInt(TAG) == rift.id);
+    }
+
+    /** One more of its glitches (its segment's: GlitchSpawner) on a walkable tile of it. */
+    @Nullable
+    public static GlitchMob spawn(ServerLevel level, GlitchRift rift, RandomSource random) {
+        HsMap hs = Headspace.map(rift.map);
+        GlitchKind[] kinds = GlitchSpawner.at(rift.map);
+        if (kinds.length == 0) {
+            return null;
+        }
+        // Its walkable tiles, a few of them tried in turn.
+        List<int[]> tiles = new ArrayList<>();
+        for (int ty = rift.y0; ty < rift.y0 + rift.h; ty++) {
+            for (int tx = rift.x0; tx < rift.x0 + rift.w; tx++) {
+                if (rift.owns(tx, ty) && hs.cell(tx, ty) == '.' && hs.kind(tx, ty) == '.') tiles.add(new int[]{tx, ty});
+            }
+        }
+        for (int attempt = 0; attempt < 8 && !tiles.isEmpty(); attempt++) {
+            int[] tile = tiles.remove(random.nextInt(tiles.size()));
+            int tx = tile[0], ty = tile[1];
+            GlitchKind kind = kinds[random.nextInt(kinds.length)];
+            GlitchMob glitch = GlitchSpawner.spawn(level, kind, rift.blockX(tx) + 1, rift.floorY + 1 + 2 * hs.level(tx, ty), rift.blockZ(ty) + 1,
+                    GlitchSpawner.levelAt(kind, rift.map, random), random);
+            if (glitch != null) {
+                glitch.getPersistentData().putInt(TAG, rift.id);
+                return glitch;
+            }
+        }
+        return null;
+    }
+
+    /** A rift's glitch whose rift is gone (left in a chunk saved while it was there): not back. */
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof GlitchMob glitch
+                && glitch.getPersistentData().contains(TAG) && byId(level.getServer(), glitch.getPersistentData().getInt(TAG)) == null) {
+            event.setCanceled(true);
+        }
+    }
+
+    // ---------------------------------------------------------------- the players told
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            tell(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && event.getTo() == Level.OVERWORLD) {
+            tell(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        NEXT.remove(event.getEntity().getUUID());
+    }
+
+    private static void tell(ServerPlayer player) {
+        long now = player.server.overworld().getGameTime();
+        for (GlitchRift rift : data(player.server).rifts) {
+            PacketDistributor.sendToPlayer(player, RiftPayload.of(rift, now));
+        }
+    }
+
+    // ---------------------------------------------------------------- /rift
+
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("rift").requires(source -> source.hasPermission(2))
+                .then(Commands.literal("spawn").executes(c -> spawnCommand(c.getSource().getPlayerOrException(), ForestSegments.Segment.CROPS))
+                        .then(Commands.argument("segment", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(
+                                SOURCES.keySet().stream().map(ForestSegments.Segment::id), b)).executes(c -> {
+                            ForestSegments.Segment s = ForestSegments.Segment.byId(StringArgumentType.getString(c, "segment"));
+                            if (s == null || !SOURCES.containsKey(s)) {
+                                c.getSource().sendFailure(Component.translatable("command.omori.rift.no_source", StringArgumentType.getString(c, "segment")));
+                                return 0;
+                            }
+                            return spawnCommand(c.getSource().getPlayerOrException(), s);
+                        })))
+                .then(Commands.literal("clear").executes(c -> {
+                    ServerLevel level = c.getSource().getServer().overworld();
+                    List<GlitchRift> all = rifts(c.getSource().getServer());
+                    for (GlitchRift rift : all) {
+                        removeNow(level, rift);
+                    }
+                    c.getSource().sendSuccess(() -> Component.translatable("command.omori.rift.cleared", all.size()), true);
+                    return all.size();
+                }))
+                .then(Commands.literal("list").executes(c -> {
+                    List<GlitchRift> all = rifts(c.getSource().getServer());
+                    StringBuilder sb = new StringBuilder();
+                    for (GlitchRift r : all) {
+                        sb.append(sb.isEmpty() ? "" : ", ").append("#").append(r.id).append(" ").append(r.segment.id()).append(" ")
+                                .append(r.phase.name().toLowerCase(Locale.ROOT)).append(" @ ").append((int) r.centreX()).append(" ")
+                                .append(r.floorY + 1).append(" ").append((int) r.centreZ());
+                    }
+                    c.getSource().sendSuccess(() -> all.isEmpty() ? Component.translatable("command.omori.rift.none") : Component.literal(sb.toString()), false);
+                    return all.size();
+                })));
+    }
+
+    private static int spawnCommand(ServerPlayer player, ForestSegments.Segment segment) {
+        GlitchRift rift = openNear(player, segment, true);
+        if (rift == null) {
+            player.sendSystemMessage(Component.translatable("command.omori.rift.nowhere"));
+            return 0;
+        }
+        player.sendSystemMessage(Component.translatable("command.omori.rift.spawned", segment.id(), (int) rift.centreX(), rift.floorY + 1, (int) rift.centreZ()));
+        return 1;
+    }
+
+    // ---------------------------------------------------------------- kept with the world
+
+    static final class Data extends SavedData {
+        final List<GlitchRift> rifts = new ArrayList<>();
+        int nextId = 1;
+
+        static Data load(CompoundTag tag, HolderLookup.Provider registries) {
+            Data d = new Data();
+            d.nextId = Math.max(1, tag.getInt("NextId"));
+            ListTag list = tag.getList("Rifts", Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                d.rifts.add(GlitchRift.load(list.getCompound(i), registries));
+            }
+            return d;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putInt("NextId", nextId);
+            ListTag list = new ListTag();
+            for (GlitchRift rift : rifts) list.add(rift.save());
+            tag.put("Rifts", list);
+            return tag;
+        }
+    }
+
+    /** (Its segments' maps, for the client's tests.) */
+    public static int[] sources() {
+        return SOURCES.values().stream().mapToInt(Integer::intValue).toArray();
+    }
+}

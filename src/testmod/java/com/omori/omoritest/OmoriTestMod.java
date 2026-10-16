@@ -2531,6 +2531,165 @@ public final class OmoriTestMod {
             mc.player.getInventory().setItem(1, net.minecraft.world.item.ItemStack.EMPTY);
         });
 
+        section("glitch_rifts");
+        // The crops restored: GLITCH RIFTS tear into the Overworld near players. One in front of OMORI: outlined 2 s
+        // (screen erroring, camera shaking), then torn in (the forest's blocks there, its art drawn), its glitches coming
+        // as long as someone is near (no set number: beaten, more come), a few at a time; gone again (nobody near, or
+        // its time up), everything as it was.
+        int[] riftId = {0};
+        java.util.Map<Long, BlockState> riftBefore = new java.util.HashMap<>();
+        double[] riftAt = new double[3];
+        java.util.function.Function<ServerPlayer, com.omori.omorimod.rift.GlitchRift> rift = player ->
+                com.omori.omorimod.rift.GlitchRifts.byId(player.server, riftId[0]);
+        commands(1, "vastforest unlock crops", "gamemode survival", "mari reset", "effect give @s minecraft:resistance 600 4 true",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "rift clear");
+        // (A clean field all round: grass, nothing on it; no bare earth for grass to spread onto while it is there.)
+        commands(20, "execute in minecraft:overworld run fill 965 -60 975 1036 -50 1012 air",
+                "execute in minecraft:overworld run fill 965 -60 1013 1036 -50 1050 air",
+                "execute in minecraft:overworld run fill 965 -62 975 1036 -62 1050 dirt",
+                "execute in minecraft:overworld run fill 965 -61 975 1036 -61 1050 grass_block", "kill @e[type=!player,distance=..80]");
+        serverCheck(10, "a rift of the crops in front of OMORI: outlined first, nothing taken yet", player -> {
+            var made = com.omori.omorimod.rift.GlitchRifts.openNear(player, com.omori.omorimod.headspace.ForestSegments.Segment.CROPS, true);
+            if (made == null) {
+                return false;
+            }
+            riftId[0] = made.id;
+            // What was there before, to see it all put back.
+            for (int x = made.originX - 1; x <= made.originX + 2 * made.w; x++) {
+                for (int z = made.originZ - 1; z <= made.originZ + 2 * made.h; z++) {
+                    for (int y = made.floorY - 2; y <= made.floorY + 20; y++) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        riftBefore.put(p.asLong(), player.serverLevel().getBlockState(p));
+                    }
+                }
+            }
+            double d = made.distanceTo(player.getX(), player.getZ());
+            LOGGER.info("[OMORITEST] rift #{}: map {} tiles {},{} {}x{} ({} of them), at {} {} {}, {} blocks off", made.id, made.map, made.x0, made.y0,
+                    made.w, made.h, made.size(), made.originX, made.floorY, made.originZ, d);
+            // (OMORI turned to it.)
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(),
+                    (float) Math.toDegrees(Math.atan2(-(made.centreX() - player.getX()), made.centreZ() - player.getZ())), 25);
+            return made.phase == com.omori.omorimod.rift.GlitchRift.Phase.MARKED && made.size() >= 24 && d >= 8 && d <= 30 && made.taken() == 0;
+        });
+        step(8, () -> {
+            Integer phase = com.omori.omorimod.client.RiftClient.riftsForTests().get(riftId[0]);
+            check("...the client sees it outlined; its screen erroring, its camera shaking", phase != null && phase == 0
+                    && com.omori.omorimod.client.ForestStoryClient.screenErrors() > 0 && com.omori.omorimod.client.CameraShake.shaking());
+            screenshot("omoritest_glitch_rifts_marked.png");
+        });
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.MARK_TICKS, "2 s on: torn in, the forest's floor where the Overworld's ground was", player -> {
+            var r = rift.apply(player);
+            if (r == null) return false;
+            int floors = 0, tiles = 0;
+            for (int ty = r.y0; ty < r.y0 + r.h; ty++) {
+                for (int tx = r.x0; tx < r.x0 + r.w; tx++) {
+                    if (!r.owns(tx, ty)) continue;
+                    tiles++;
+                    if (player.serverLevel().getBlockState(new BlockPos(r.blockX(tx), r.floorY, r.blockZ(ty)))
+                            .is(com.omori.omorimod.headspace.HeadspaceBlocks.FLOOR.get())) floors++;
+                }
+            }
+            LOGGER.info("[OMORITEST] rift {}: {} of its {} tiles floored, {} blocks taken", r.phase, floors, tiles, r.taken());
+            riftAt[0] = r.centreX();
+            riftAt[1] = r.floorY;
+            riftAt[2] = r.centreZ();
+            return r.phase == com.omori.omorimod.rift.GlitchRift.Phase.OPEN && floors == tiles && r.taken() > 0;
+        });
+        step(25, () -> {
+            Integer phase = com.omori.omorimod.client.RiftClient.riftsForTests().get(riftId[0]);
+            check("...the client draws it there", phase != null && phase == 1 && com.omori.omorimod.client.RiftClient.drawn > 0);
+            screenshot("omoritest_glitch_rifts_open.png");
+        });
+        // (A look from above.)
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(riftAt[0] - 18, riftAt[1] + 18, riftAt[2] - 18),
+                new Vec3(riftAt[0], riftAt[1] + 1, riftAt[2]))));
+        step(4, () -> screenshot("omoritest_glitch_rifts_above.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        // Its glitches: the crops' (LOST SPROUT MOLES), a few at a time, more as they are beaten.
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.SPAWN_EVERY + 20, "its glitches come out of it: the crops' moles", player -> {
+            var r = rift.apply(player);
+            var glitches = r == null ? List.<com.omori.omorimod.glitch.GlitchMob>of() : com.omori.omorimod.rift.GlitchRifts.glitches(player.serverLevel(), r);
+            LOGGER.info("[OMORITEST] its glitches: {}", glitches.stream().map(g -> g.kind() + " at " + g.blockPosition()).toList());
+            return !glitches.isEmpty() && glitches.stream().allMatch(g -> g.kind() == com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE);
+        });
+        step(5, () -> screenshot("omoritest_glitch_rifts_mole.png"));
+        for (int round = 0; round < 2; round++) {
+            serverCheck(1, "(its glitches beaten)", player -> {
+                com.omori.omorimod.rift.GlitchRifts.glitches(player.serverLevel(), rift.apply(player)).forEach(net.minecraft.world.entity.Entity::discard);
+                return true;
+            });
+            serverCheck(com.omori.omorimod.rift.GlitchRifts.SPAWN_EVERY + 20, "...and more come (no set number of them to run out)", player ->
+                    !com.omori.omorimod.rift.GlitchRifts.glitches(player.serverLevel(), rift.apply(player)).isEmpty());
+        }
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.SPAWN_EVERY * 3 + 20, "never more than a few at a time", player -> {
+            int n = com.omori.omorimod.rift.GlitchRifts.glitches(player.serverLevel(), rift.apply(player)).size();
+            LOGGER.info("[OMORITEST] its glitches about: {}", n);
+            return n >= 2 && n <= com.omori.omorimod.glitch.GlitchConfig.riftMostAlive();
+        });
+        serverCheck(1, "no other rift comes this near one", player ->
+                com.omori.omorimod.rift.GlitchRifts.openNear(player, com.omori.omorimod.headspace.ForestSegments.Segment.CROPS, false) == null);
+        // Gone (its time up): glitching away, then everything put back as it was, its glitches gone.
+        serverCheck(1, "its time up: it goes", player -> {
+            var r = rift.apply(player);
+            r.until = player.serverLevel().getGameTime();
+            return true;
+        });
+        step(4, () -> {
+            Integer phase = com.omori.omorimod.client.RiftClient.riftsForTests().get(riftId[0]);
+            check("...glitching away", phase != null && phase == 2);
+            screenshot("omoritest_glitch_rifts_closing.png");
+        });
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.CLOSE_TICKS, "...gone: every block put back as it was, its glitches gone", player -> {
+            int changed = 0;
+            for (java.util.Map.Entry<Long, BlockState> e : riftBefore.entrySet()) {
+                if (!player.serverLevel().getBlockState(BlockPos.of(e.getKey())).equals(e.getValue())) {
+                    if (changed++ < 8) LOGGER.info("[OMORITEST] not as it was: {} {} -> {}", BlockPos.of(e.getKey()), e.getValue(),
+                            player.serverLevel().getBlockState(BlockPos.of(e.getKey())));
+                }
+            }
+            long left = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(80),
+                    g -> g.getPersistentData().contains(com.omori.omorimod.rift.GlitchRifts.TAG)).size();
+            LOGGER.info("[OMORITEST] after it: {} blocks not as they were, {} of its glitches left", changed, left);
+            return rift.apply(player) == null && changed == 0 && left == 0;
+        });
+        step(2, () -> check("...and the client lets it go", !com.omori.omorimod.client.RiftClient.riftsForTests().containsKey(riftId[0])));
+        step(1, () -> screenshot("omoritest_glitch_rifts_after.png"));
+        // They come by themselves near a player in survival, every few minutes (here: now).
+        serverCheck(1, "(the next one near OMORI due now)", player -> {
+            com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime());
+            return true;
+        });
+        serverCheck(30, "one comes near OMORI by itself", player -> {
+            var all = com.omori.omorimod.rift.GlitchRifts.rifts(player.server);
+            if (all.size() != 1) return false;
+            riftId[0] = all.get(0).id;
+            return all.get(0).distanceTo(player.getX(), player.getZ()) <= 30;
+        });
+        // Nobody near it a while: it goes (here: as if it had been 2 minutes).
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.MARK_TICKS + 5, "(torn in; nobody near it for 2 minutes)", player -> {
+            var r = rift.apply(player);
+            if (r == null || r.phase != com.omori.omorimod.rift.GlitchRift.Phase.OPEN) return false;
+            r.lastNear = player.serverLevel().getGameTime() - com.omori.omorimod.rift.GlitchRifts.EMPTY_TICKS - 40;
+            // (OMORI away from it, out of NEAR.)
+            player.teleportTo(player.serverLevel(), r.centreX() + 120, -60, r.centreZ(), 0, 0);
+            return true;
+        });
+        serverCheck(5 + com.omori.omorimod.rift.GlitchRifts.CLOSE_TICKS, "...it goes by itself", player -> rift.apply(player) == null);
+        // None while the crops aren't there, nor round a player in creative.
+        commands(1, "vastforest lock crops", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(1, "(due now)", player -> {
+            com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime());
+            return true;
+        });
+        serverCheck(40, "none with the crops not restored", player -> com.omori.omorimod.rift.GlitchRifts.rifts(player.server).isEmpty());
+        commands(1, "vastforest unlock crops", "gamemode creative");
+        serverCheck(1, "(due now)", player -> {
+            com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime());
+            return true;
+        });
+        serverCheck(40, "none round a player in creative", player -> com.omori.omorimod.rift.GlitchRifts.rifts(player.server).isEmpty());
+        commands(1, "gamemode survival", "rift clear", "vastforest unlock all", "effect clear @s");
+
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
         // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.

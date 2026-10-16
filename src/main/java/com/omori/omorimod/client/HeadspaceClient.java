@@ -85,6 +85,7 @@ public final class HeadspaceClient {
         RecycleScreen.init0();
         RecycleClient.init0();
         ForestStoryClient.init0();
+        RiftClient.init0();
         JamOverlay.init0();
         PlotArmorClient.init0();
         DefeatClient.init0();
