@@ -1,6 +1,7 @@
 package com.omori.omorimod.glitch;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.headspace.ForestSegments;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.MariEntity;
 import net.minecraft.core.BlockPos;
@@ -19,36 +20,55 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import javax.annotation.Nullable;
 
 /**
- * The glitches come out in the Vast Forest where their OMORI enemies were (OMORI's maps' encounters): LOST SPROUT MOLES on
- * the way from the stump and to BASIL's, FOREST BUNNIES in PINWHEEL FOREST (a mole now and then), DUST BUNNIES in and at
- * the OLD SHOE, BUG BUNNIES and POTTED PLANTS in PYREFLY FOREST, GHOST BUNNIES in LOST FOREST (the others come in places of
- * OMORI's not here: only from spawn eggs and /summon). Never at the playground ("Mari?"'s), nor
- * close to "Mari?". A few at most round each player (GlitchConfig), out of sight a little way off; off for now (only spawn
- * eggs and /summon). Each of the OMORI level it would be met at there (PYREFLY FOREST's moles: the stronger ones).
+ * The glitches come out in the Vast Forest by its segments (ForestSegments), each with its OMORI enemies (OMORI's maps'
+ * encounters there): LOST SPROUT MOLES on the way to BASIL's (the crops, PATH TO BASIL), DUST BUNNIES at the OLD SHOE,
+ * FOREST BUNNIES and moles in PINWHEEL FOREST (more bunnies by the pinwheels, more moles on the coasts by the bridges, as
+ * many of each on the way to the train station), BUG BUNNIES and POTTED PLANTS in PYREFLY FOREST, GHOST BUNNIES in LOST
+ * FOREST (the others come in places of OMORI's not here: only from spawn eggs and /summon). None at the stump, the
+ * playground ("Mari?"'s), the beach, the long ladder or PYREFLY FOREST's way in, as in OMORI; nor close to "Mari?". A few
+ * at most round each player (GlitchConfig), out of sight a little way off; off for now (only spawn eggs and /summon). Each
+ * of the OMORI level it would be met at there (PYREFLY FOREST's moles: the stronger ones).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class GlitchSpawner {
 
     private static final GlitchKind[] NONE = {};
     private static final GlitchKind[] MOLES = {GlitchKind.SPROUT_MOLE};
-    private static final GlitchKind[] PINWHEEL = {GlitchKind.FOREST_BUNNY, GlitchKind.FOREST_BUNNY, GlitchKind.FOREST_BUNNY, GlitchKind.SPROUT_MOLE};
+    /** The pinwheels and KITE KID's: twice as many bunnies as moles. */
+    private static final GlitchKind[] PINWHEEL = {GlitchKind.FOREST_BUNNY, GlitchKind.FOREST_BUNNY, GlitchKind.SPROUT_MOLE};
+    /** The coasts by the bridges: twice as many moles as bunnies. */
+    private static final GlitchKind[] COASTS = {GlitchKind.SPROUT_MOLE, GlitchKind.SPROUT_MOLE, GlitchKind.FOREST_BUNNY};
+    /** PINWHEEL FOREST WEST and the train station's: as many of each. */
+    private static final GlitchKind[] TRAIN = {GlitchKind.FOREST_BUNNY, GlitchKind.SPROUT_MOLE};
     private static final GlitchKind[] OLD_SHOE = {GlitchKind.DUST_BUNNY, GlitchKind.DUST_BUNNY, GlitchKind.DUST_BUNNY, GlitchKind.FOREST_BUNNY};
     private static final GlitchKind[] PYREFLY = {GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.POTTED_PLANT,
             GlitchKind.POTTED_PLANT, GlitchKind.SPROUT_MOLE};
     private static final GlitchKind[] LOST_FOREST = {GlitchKind.GHOST_BUNNY};
+    /** PYREFLY FOREST's way in (left of the stump): none there in OMORI. */
+    private static final int PYREFLY_WAY_IN = 152;
+    /** From TO LOST FOREST on, the PYREFLY segment's maps are the LOST FOREST's. */
+    private static final int LOST_FOREST_FROM = 161;
+    /** PATH TO BASIL (II), the moles' way to the OLD SHOE. */
+    private static final int PATH_TO_BASIL = 96;
 
     private GlitchSpawner() {
     }
 
-    /** Which glitches come in a map of the Vast Forest (as many of one as it is listed). */
+    /** Which glitches come in a map of the Vast Forest, by its segment (as many of one as it is listed). */
     public static GlitchKind[] at(int map) {
-        return switch (map) {
-            case 89, 90, 95, 96, 117 -> MOLES;
-            case 99, 100, 101, 102, 103, 104, 105 -> PINWHEEL;
-            case 97, 98 -> OLD_SHOE;
-            case 152, 153, 154, 155, 156, 157, 158, 159, 160 -> PYREFLY;
-            case 161, 162, 163, 349, 350, 351, 352, 353, 354 -> LOST_FOREST;
-            default -> NONE;
+        ForestSegments.Segment segment = ForestSegments.of(map);
+        if (segment == null) {
+            // The stump and the playground (and anything not of the Vast Forest).
+            return NONE;
+        }
+        return switch (segment) {
+            case BEACH, LADDER -> NONE;
+            case CROPS -> MOLES;
+            case BASIL -> map == PATH_TO_BASIL ? MOLES : OLD_SHOE;
+            case WINDMILLS -> PINWHEEL;
+            case BRIDGES -> COASTS;
+            case TRAIN -> TRAIN;
+            case PYREFLY -> map == PYREFLY_WAY_IN ? NONE : map >= LOST_FOREST_FROM ? LOST_FOREST : PYREFLY;
         };
     }
 

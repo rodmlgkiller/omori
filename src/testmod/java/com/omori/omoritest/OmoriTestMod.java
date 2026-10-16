@@ -7521,10 +7521,21 @@ public final class OmoriTestMod {
         // For now none come by themselves.
         serverCheck(300, "none come by themselves (for now)", player ->
                 player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(64)).isEmpty());
-        serverCheck(1, "nothing comes at the playground; at PINWHEEL FOREST, its bunnies and moles",
-                player -> com.omori.omorimod.glitch.GlitchSpawner.at(92).length == 0
-                        && java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(99)).containsAll(
-                        java.util.List.of(com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE)));
+        // By segment: none at the stump (89), the playground (92), the beach (90), the long ladder (117), PYREFLY FOREST's way
+        // in (152); each other segment its own.
+        serverCheck(1, "nothing comes at the stump, the playground, the beach, the long ladder, PYREFLY's way in; each segment its own", player -> {
+            java.util.function.IntFunction<java.util.List<com.omori.omorimod.glitch.GlitchKind>> at =
+                    map -> java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(map));
+            for (int map : new int[]{89, 92, 90, 117, 152, 95, 96, 98, 99, 102, 103, 156, 161, 349}) {
+                LOGGER.info("[OMORITEST] glitches at map {} ({}): {}", map, com.omori.omorimod.headspace.ForestSegments.of(map), at.apply(map));
+            }
+            return java.util.stream.IntStream.of(89, 92, 90, 117, 152).allMatch(map -> at.apply(map).isEmpty())
+                    && at.apply(95).equals(java.util.List.of(com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE))
+                    && at.apply(98).contains(com.omori.omorimod.glitch.GlitchKind.DUST_BUNNY)
+                    && at.apply(99).containsAll(java.util.List.of(com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE))
+                    && at.apply(156).contains(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY)
+                    && at.apply(349).equals(java.util.List.of(com.omori.omorimod.glitch.GlitchKind.GHOST_BUNNY));
+        });
         serverCheck(1, "glitches come out round a player in PINWHEEL FOREST, of its own", player -> {
             java.util.List<com.omori.omorimod.glitch.GlitchMob> made = new java.util.ArrayList<>();
             for (int i = 0; i < 12; i++) {
