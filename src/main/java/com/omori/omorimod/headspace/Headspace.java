@@ -440,8 +440,8 @@ public final class Headspace {
             }
         }
         if (id == PLAYGROUND) {
-            // The MAILBOX (event 24): solid, and used (its shop).
-            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = 1; y <= 2; y++) {
+            // The MAILBOX (event 24): solid, and used (its shop); until "Mari?" takes it (MariShop).
+            for (int dx = 0; dx < 2 && !MariShop.mailboxTaken(level.getServer()); dx++) for (int dz = 0; dz < 2; dz++) for (int y = 1; y <= 2; y++) {
                 blocks.put(new BlockPos(at.blockX(MAILBOX_X) + dx, 2 * map.level(MAILBOX_X, MAILBOX_Y) + y, at.blockZ(MAILBOX_Y) + dz),
                         HeadspaceBlocks.MAILBOX.get().defaultBlockState());
             }

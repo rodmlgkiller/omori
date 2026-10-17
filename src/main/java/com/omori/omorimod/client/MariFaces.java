@@ -46,6 +46,19 @@ public final class MariFaces {
                 {"given", "laugh"}, {"recycled", "surprised"}, {"portal", "gentle"}, {"recycling", "content"}, {"new_request", "talk"},
                 {"needs", "talk"}, {"need", "content"}, {"need_none", "talk"}, {"needs_ready", "laugh"}, {"needs_find", "gentle"}, {"done", "real_smile"}};
         for (String[] s : story) line("mari.advice.story." + s[0], s[1]);
+        line("mari.advice.story.lemonade", "laugh");
+        line("mari.advice.story.lemonade_stand", "smug");
+        line("mari.advice.story.mailbox", "smug");
+        line("mari.advice.story.shop", "content");
+        // Her lemonade stand and her shop (headspace/MariShop).
+        String[][] shop = {{"story.lemonade.0", "laugh"}, {"story.lemonade.1", "content"}, {"story.lemonade.2", "laugh"}, {"story.lemonade_back.0", "smug"},
+                {"story.lemonade_after.0", "gentle"}, {"story.lemonade_after.1", "laugh"}, {"mari.shop.lemonade.open", "content"},
+                {"mari.shop.lemonade.free", "laugh"}, {"mari.shop.lemonade.bought", "content"}, {"mari.shop.lemonade.none_left", "worried"},
+                {"mari.shop.no_clams", "worried"}, {"mari.shop.greet.0", "laugh"}, {"mari.shop.greet.1", "content"}, {"mari.shop.greet.2", "talk"},
+                {"mari.shop.greet.3", "smug"}, {"mari.shop.greet.4", "smug"}, {"mari.shop.sale", "laugh"}, {"mari.shop.none_left", "worried"},
+                {"mari.shop.thanks.0", "laugh"}, {"mari.shop.thanks.1", "content"}, {"mari.shop.thanks.2", "real_smile"},
+                {"mari.shop.talk.0", "smug"}, {"mari.shop.talk.1", "content"}, {"mari.shop.talk.2", "laugh"}};
+        for (String[] s : shop) line(s[0], s[1]);
         // Her picnic.
         line("mari.picnic.ok", "laugh");
         line("mari.picnic.danger", "stern");

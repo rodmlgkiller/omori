@@ -140,6 +140,10 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.MariStory.act(player, action);
             return;
         }
+        if (action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_SHOW || action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK) {
+            com.omori.omorimod.headspace.MariShop.act(player, action);
+            return;
+        }
         if (action == WhiteSpaceActionPayload.Action.BLACK_SPACE_ENTER) {
             com.omori.omorimod.blackspace.BlackSpace.comeIn(player);
             return;

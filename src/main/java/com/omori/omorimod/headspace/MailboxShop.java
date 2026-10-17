@@ -64,7 +64,7 @@ public final class MailboxShop {
             Good g = GOODS.get(i);
             entries.add(new ShopPayload.Entry(new ItemStack(g.item().item()), paid ? g.price() : 0, stock.left(i)));
         }
-        PacketDistributor.sendToPlayer(player, new ShopPayload(entries, message, mari));
+        PacketDistributor.sendToPlayer(player, new ShopPayload(ShopPayload.MAILBOX, Component.literal("MAILBOX"), entries, message, mari));
     }
 
     /** One taken (at the price the player saw). */

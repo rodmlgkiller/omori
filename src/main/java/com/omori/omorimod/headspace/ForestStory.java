@@ -183,6 +183,8 @@ public final class ForestStory {
             }
             case "underwhelming" -> showPortal(player);
             default -> {
+                // (MARI's shop's.)
+                MariShop.finished(player, beat);
             }
         }
     }
@@ -432,6 +434,11 @@ public final class ForestStory {
     }
 
     /** For tests: the beat the player is in, or null. */
+    /** Whether a beat is being played for the player now. */
+    public static boolean busy(ServerPlayer player) {
+        return PLAYING.containsKey(player.getUUID());
+    }
+
     @Nullable
     public static String playingForTests(ServerPlayer player) {
         return PLAYING.get(player.getUUID());

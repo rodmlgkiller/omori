@@ -304,7 +304,8 @@ public class WhiteSpaceSceneScreen extends Screen {
                 case "follow_me" -> now(send(WhiteSpaceActionPayload.Action.MARI_FOLLOW), message(mariLine("follows")));
                 case "wait" -> now(send(WhiteSpaceActionPayload.Action.MARI_STAY), message(mariLine("stays")));
                 // (Over: she looks back at what she was doing.)
-                case "talk" -> now(message(mariLine("line." + new java.util.Random().nextInt(MARI_LINES))),
+                case "talk" -> now(message(mariLine(shopOpen && new java.util.Random().nextBoolean() ? "shop.talk." + new java.util.Random().nextInt(3)
+                                : "line." + new java.util.Random().nextInt(MARI_LINES))),
                         send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
                 case "advice" -> {
                     // What to do next (MariAdvicePayload, sent as she was talked to): each of its lines in turn.
@@ -322,13 +323,23 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /** Her ADVICE for where the story is (MariAdvicePayload, headspace/MariAdvice), the last she was talked to. */
     private static List<Component> advice = List.of();
+    /** Whether her shop is open (MariShop): she talks about it now and then. */
+    private static boolean shopOpen;
 
     static {
-        com.omori.omorimod.network.MariAdvicePayload.clientHandler = payload -> advice = payload.lines();
+        com.omori.omorimod.network.MariAdvicePayload.clientHandler = payload -> {
+            advice = payload.lines();
+            shopOpen = payload.shop();
+        };
     }
 
     /** (Loads the class, so its handlers are set.) */
     public static void init0() {
+    }
+
+    /** For tests: this scene's beat, and how many steps it has left. */
+    public String stateForTests() {
+        return beat + " (" + steps.size() + " steps left, now " + (step == null ? null : "running") + ")";
     }
 
     /** For tests: her ADVICE as told. */
@@ -392,6 +403,10 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "portal" -> screen.comes("portal", com.omori.omorimod.headspace.ForestStory.portal(), ForestPortalRenderer.APPEAR_TICKS, 1, true);
             case "overworld" -> screen.storyLines("overworld", 4);
             case "crops" -> screen.cropsComeBack();
+            case "lemonade" -> screen.lemonade();
+            case "lemonade_back" -> screen.storyLines("lemonade_back", 1);
+            case "lemonade_after" -> screen.lemonadeAfter();
+            case "mailbox_taken" -> screen.mailboxTaken();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -435,6 +450,36 @@ public class WhiteSpaceSceneScreen extends Screen {
             CameraShake.shake((long) (ticks * 50 * 0.75F / speed), 70, 2, true);
             ForestStoryClient.screenErrors(900);
         }), wait(ticks * 3 + 50), call(ForestStoryClient::endCinematic));
+    }
+
+    /**
+     * MARI's lemonade stand (headspace/MariShop): "OMORI, check this out!" from nowhere, OMORI turned away from the stand,
+     * looking about for her; her glitch at the stand (MARI_LEMONADE_SHOW), OMORI turns to it: there she is behind its
+     * counter: her famous lemonade, the first one free; half price for her great brother.
+     */
+    private void lemonade() {
+        net.minecraft.world.phys.Vec3 counter = com.omori.omorimod.headspace.MariShop.counter();
+        net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+        float toward = p == null ? 0 : (float) Math.toDegrees(Math.atan2(-(counter.x - p.getX()), counter.z - p.getZ()));
+        then(wait(10), call(() -> ForestStoryClient.lookAbout(toward + 180, 40)), wait(40),
+                message(storyLine("lemonade.0")), wait(80),
+                send(WhiteSpaceActionPayload.Action.MARI_LEMONADE_SHOW),
+                call(() -> {
+                    ForestStoryClient.focus(counter, 35);
+                    CameraShake.shake((long) (300 / speed), 60, 1.5F, true);
+                }), wait(70),
+                message(storyLine("lemonade.1")), message(storyLine("lemonade.2")), call(ForestStoryClient::unfocus));
+    }
+
+    /** The stand left after a lemonade: did OMORI like it? She'll open her own shop! A blink of black: she is with OMORI again. */
+    private void lemonadeAfter() {
+        then(wait(10), message(storyLine("lemonade_after.0")), message(storyLine("lemonade_after.1")),
+                fade(1, 3), send(WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK), wait(8), fade(0, 6));
+    }
+
+    /** Past the playground's MAILBOX with her: the screen black, what she does (OMORI only hears it). */
+    private void mailboxTaken() {
+        then(fadeOut(), wait(20), message(storyLine("mailbox_taken.0")), wait(10), fadeIn());
     }
 
     private static Component storyLine(String key) {
@@ -733,11 +778,16 @@ public class WhiteSpaceSceneScreen extends Screen {
     }
 
     private Step fade(float to) {
+        return fade(to, FADE);
+    }
+
+    /** To black (1) or back (0) over that many frames. */
+    private Step fade(float to, float frames) {
         boolean[] started = {false};
         return f -> {
             if (!started[0]) {
                 started[0] = true;
-                black.to(to, FADE);
+                black.to(to, frames);
             }
             return black.done();
         };

@@ -50,7 +50,11 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** WHITE SPACE: OMORI's arrival is over (played or skipped): its way back may come (battle/OmoriDefeat). */
         INTRO_DONE,
         /** WHITE SPACE's LAPTOP showed the way to BLACK SPACE (client/BlackSpaceEntryScreen): in. */
-        BLACK_SPACE_ENTER
+        BLACK_SPACE_ENTER,
+        /** The lemonade stand (headspace/MariShop): her glitch there, she is behind its counter. */
+        MARI_LEMONADE_SHOW,
+        /** The lemonade stand: in the dark a moment, she is back with OMORI. */
+        MARI_LEMONADE_BACK
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

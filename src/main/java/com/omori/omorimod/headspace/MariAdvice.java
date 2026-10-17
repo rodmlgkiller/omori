@@ -49,6 +49,16 @@ public final class MariAdvice {
             }
             return lines;
         }
+        // The machine wants nothing more: what comes after (MARI's lemonade stand, her shop).
+        if (ForestSegments.open(player.server, 105)) {
+            lines.add(line(switch (MariShop.stage(player.server)) {
+                case NONE -> "lemonade";
+                case STAND, TAKEN -> "lemonade_stand";
+                case BACK -> "mailbox";
+                case OPEN -> "shop";
+            }));
+            return lines;
+        }
         lines.add(line("done"));
         return lines;
     }

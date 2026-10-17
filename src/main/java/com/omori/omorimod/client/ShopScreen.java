@@ -34,6 +34,8 @@ public class ShopScreen extends Screen {
     /** Rows of things shown (the message box below covers more). */
     private static final int VISIBLE = 5;
 
+    private String shop = ShopPayload.MAILBOX;
+    private Component title = Component.literal("MAILBOX");
     private List<ShopPayload.Entry> entries;
     private Component message;
     private boolean mari;
@@ -63,6 +65,8 @@ public class ShopScreen extends Screen {
     }
 
     private void update(ShopPayload payload) {
+        shop = payload.shop();
+        title = payload.title();
         entries = payload.entries();
         message = payload.message();
         mari = payload.mari();
@@ -96,7 +100,7 @@ public class ShopScreen extends Screen {
         graphics.pose().scale(scale, scale, 1);
         // The shop's name.
         OmoriMenuScreen.box(graphics, 10, 11, 200, 54);
-        text(graphics, Component.literal("MAILBOX"), 26, 30, WHITE);
+        text(graphics, title, 26, 30, WHITE);
         // Its things: VISIBLE rows of them, following the hand (arrows when there are more up or down).
         int top = Math.max(0, Math.min(selected - VISIBLE / 2, entries.size() - VISIBLE));
         OmoriMenuScreen.box(graphics, LIST_X, LIST_Y, LIST_W, VISIBLE * ROW + 20);
@@ -127,16 +131,16 @@ public class ShopScreen extends Screen {
         graphics.blit(CLAM_ICON, 620 - 32, 71, 0, 0, 32, 32, 32, 32);
         Component clams = Component.literal(String.valueOf(ClamsUtil.get(Minecraft.getInstance().player)));
         text(graphics, clams, 620 - 36 - width(clams), 79, WHITE);
-        // What it is, and does (POCKET's words for it).
+        // What it is, and does (POCKET's words for it): under the list, between the speaker's name and "Mari?"'s face.
         if (!entries.isEmpty()) {
-            OmoriMenuScreen.box(graphics, 420, 112, 210, VISIBLE * ROW + 20 - 45);
+            OmoriMenuScreen.box(graphics, 120, LIST_Y + VISIBLE * ROW + 24, 290, 34);
             com.omori.omorimod.pocket.PocketItem item = com.omori.omorimod.pocket.PocketItem.byItem(entries.get(selected).item().getItem());
             graphics.pose().pushPose();
-            graphics.pose().translate(430, 122, 0);
-            graphics.pose().scale(1.1F, 1.1F, 1);
+            graphics.pose().translate(128, LIST_Y + VISIBLE * ROW + 29, 0);
+            graphics.pose().scale(1.05F, 1.05F, 1);
             Component about = item == null ? entries.get(selected).item().getHoverName()
                     : item.description().copy().append(" ").append(item.effect());
-            graphics.drawWordWrap(font, OmoriMenuScreen.text(about.copy()), 0, 0, 170, WHITE);
+            graphics.drawWordWrap(font, OmoriMenuScreen.text(about.copy()), 0, 0, 262, WHITE);
             graphics.pose().popPose();
         }
         graphics.pose().popPose();
@@ -208,7 +212,18 @@ public class ShopScreen extends Screen {
             return;
         }
         play(ModSounds.MENU_SELECT);
-        PacketDistributor.sendToServer(new ShopBuyPayload(selected, e.price()));
+        PacketDistributor.sendToServer(new ShopBuyPayload(shop, selected, e.price()));
+    }
+
+    /** Closed: the server told (MARI's lemonade stand waits for it). */
+    @Override
+    public void removed() {
+        super.removed();
+        PacketDistributor.sendToServer(new ShopBuyPayload(shop, ShopBuyPayload.CLOSED, 0));
+    }
+
+    public String shop() {
+        return shop;
     }
 
     /** For tests: choose a row. */

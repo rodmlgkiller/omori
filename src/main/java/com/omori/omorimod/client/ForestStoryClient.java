@@ -231,6 +231,7 @@ public final class ForestStoryClient {
         if (player == null) {
             return;
         }
+        about = false;
         focus = at;
         yaw0 = player.getYRot();
         pitch0 = player.getXRot();
@@ -240,6 +241,31 @@ public final class ForestStoryClient {
 
     public static void unfocus() {
         focus = null;
+        about = false;
+    }
+
+    /** OMORI looking about: turned to {@code yaw}, its head swinging {@code swing} degrees each way, until focused or unfocused. */
+    private static boolean about;
+    private static float aboutYaw, aboutSwing;
+    private static long aboutStart;
+
+    public static void lookAbout(float yaw, float swing) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        focus = null;
+        about = true;
+        aboutYaw = yaw;
+        aboutSwing = swing;
+        yaw0 = player.getYRot();
+        pitch0 = player.getXRot();
+        aboutStart = Util.getMillis();
+    }
+
+    /** For tests: whether OMORI is looking about. */
+    public static boolean lookingAboutForTests() {
+        return about;
     }
 
     /** For tests: what the camera is turned to, or null. */
@@ -252,6 +278,20 @@ public final class ForestStoryClient {
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
         if (cinematic != null) {
             placeCamera();
+        }
+        LocalPlayer about0 = Minecraft.getInstance().player;
+        if (about && about0 != null) {
+            // Turned away (half a second), then its head swinging one way and the other, looking for her.
+            float t = (Util.getMillis() - aboutStart) / WhiteSpaceSceneScreen.speed, turn = Mth.clamp(t / 500, 0, 1), ease = turn * turn * (3 - 2 * turn);
+            float y = yaw0 + Mth.wrapDegrees(aboutYaw - yaw0) * ease + aboutSwing * ease * Mth.sin(t / 1700F * Mth.TWO_PI);
+            float p = Mth.lerp(ease, pitch0, 5);
+            about0.setYRot(y);
+            about0.yRotO = y;
+            about0.setXRot(p);
+            about0.xRotO = p;
+            about0.setYHeadRot(y);
+            about0.yHeadRotO = y;
+            return;
         }
         LocalPlayer player = Minecraft.getInstance().player;
         if (focus == null || player == null) {

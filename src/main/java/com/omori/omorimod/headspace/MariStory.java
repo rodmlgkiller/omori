@@ -203,6 +203,11 @@ public final class MariStory {
             OmoriMessages.show(player, Component.translatable(KEY + "stares"));
             return;
         }
+        if (MariShop.talk(player, mari)) {
+            // At her lemonade stand: her lemonade.
+            TALKING.remove(player.getUUID());
+            return;
+        }
         if (ForestStory.meet(player, mari)) {
             // The first time: her first words (ForestStory), instead.
             TALKING.remove(player.getUUID());
@@ -228,7 +233,7 @@ public final class MariStory {
             scene = Scene.MARI_TALK;
         }
         // (Her ADVICE, if she is asked for it: for where the story is now.)
-        PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariAdvicePayload(MariAdvice.of(player)));
+        PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariAdvicePayload(MariAdvice.of(player), MariShop.stage(player.server) == MariShop.Stage.OPEN));
         WhiteSpaceStory.play(player, scene);
     }
 

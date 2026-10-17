@@ -265,7 +265,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             quadXY(consumer, pose, pose.last().pose(), -1, 6 / PX, 1, 2 + 6 / PX, 0, frame / 3F, 0, (frame + 1) / 3F, 1);
             pose.popPose();
         }
-        if (id == Headspace.PLAYGROUND && inChunk(cx, cy, Headspace.MAILBOX_X, Headspace.MAILBOX_Y)) {
+        // (Until "Mari?" takes it: while its block is there.)
+        if (id == Headspace.PLAYGROUND && inChunk(cx, cy, Headspace.MAILBOX_X, Headspace.MAILBOX_Y) && mailboxThere(at)) {
             drawMailbox(buffers, pose, x0 + 2 * Headspace.MAILBOX_X + 1, 1 + 2 * map.level(Headspace.MAILBOX_X, Headspace.MAILBOX_Y),
                     z0 + 2 * Headspace.MAILBOX_Y + 1);
         }
@@ -510,7 +511,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      * (a pixel a sixteenth of a block, as OMORI's 32 px tile is 2 blocks), 14 px deep, its sides each pixel's edge in
      * the colour just inside it (its blue, not its outline).
      */
-    private static void drawMailbox(MultiBufferSource buffers, PoseStack pose, float x, float y, float z) {
+    /** Whether the playground's MAILBOX is still there (its block: MariShop takes it). */
+    private static boolean mailboxThere(HsWorld.Placement at) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level == null || mc.level.getBlockState(new BlockPos(at.blockX(Headspace.MAILBOX_X), at.y() + 1 + 2 * Headspace.map(Headspace.PLAYGROUND)
+                .level(Headspace.MAILBOX_X, Headspace.MAILBOX_Y), at.blockZ(Headspace.MAILBOX_Y))).is(com.omori.omorimod.headspace.HeadspaceBlocks.MAILBOX.get());
+    }
+
+    public static void drawMailbox(MultiBufferSource buffers, PoseStack pose, float x, float y, float z) {
         if (mailboxMask == null) {
             mailboxMask = readMask(MAILBOX, 64, 32);
         }

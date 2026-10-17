@@ -20,12 +20,13 @@ import java.util.function.Consumer;
  * on with the story), said if it is asked for.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record MariAdvicePayload(List<Component> lines) implements CustomPacketPayload {
+public record MariAdvicePayload(List<Component> lines, boolean shop) implements CustomPacketPayload {
 
     public static final Type<MariAdvicePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "mari_advice"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MariAdvicePayload> STREAM_CODEC = StreamCodec.composite(
-            ComponentSerialization.TRUSTED_STREAM_CODEC.apply(ByteBufCodecs.list()), MariAdvicePayload::lines, MariAdvicePayload::new);
+            ComponentSerialization.TRUSTED_STREAM_CODEC.apply(ByteBufCodecs.list()), MariAdvicePayload::lines,
+            ByteBufCodecs.BOOL, MariAdvicePayload::shop, MariAdvicePayload::new);
 
     /** Set by the client (WhiteSpaceSceneScreen); never called on a dedicated server. */
     public static Consumer<MariAdvicePayload> clientHandler = payload -> {

@@ -74,6 +74,9 @@ public final class MariPicnic {
         boolean alongX;
         @Nullable
         UUID picnic, seat;
+        /** Her MAILBOX in a corner of it (MariShop), once it is her shop. */
+        @Nullable
+        UUID mailbox;
         long since;
         int unwatched;
         @Nullable
@@ -393,8 +396,25 @@ public final class MariPicnic {
                 PacketDistributor.sendToPlayer(p, new ShakePayload());
             }
         }
+        // Her MAILBOX in a corner (once she took the playground's), turned to the picnic.
+        if (MariShop.mailboxTaken(level.getServer())) {
+            MariMailboxEntity mailbox = com.omori.omorimod.hangman.ModEntities.MARI_MAILBOX.get().create(level);
+            if (mailbox != null) {
+                Vec3 m = mailbox(s);
+                float yaw = (float) Math.toDegrees(Math.atan2(-(s.center.x - m.x), s.center.z - m.z));
+                mailbox.moveTo(m.x, m.y, m.z, yaw, 0);
+                level.addFreshEntity(mailbox);
+                s.mailbox = mailbox.getUUID();
+            }
+        }
         s.stage = Stage.COMPLETE;
         sit(mari, level);
+    }
+
+    /** Where her MAILBOX stands at it: a corner, a block in (it is 2 blocks wide), on the basket's side. */
+    static Vec3 mailbox(State s) {
+        double along = -(PicnicEntity.LONG / 2.0 - 1), across = PicnicEntity.WIDE / 2.0 - 1;
+        return s.center.add(s.alongX ? along : across, 0, s.alongX ? across : along);
     }
 
     /** Sat down on the blanket by the basket (on a seat nobody sees), facing it. */
@@ -449,6 +469,10 @@ public final class MariPicnic {
             STANDING.remove(picnic);
             picnic.discard();
         }
+        if (s.mailbox != null && level.getEntity(s.mailbox) instanceof MariMailboxEntity mailbox) {
+            mailbox.discard();
+        }
+        s.mailbox = null;
         standUp(mari, level);
         if (s.fighting) {
             EmotionUtil.setAndSync(mari, Emotion.NEUTRAL);

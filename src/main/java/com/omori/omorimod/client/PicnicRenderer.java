@@ -43,6 +43,7 @@ public class PicnicRenderer extends EntityRenderer<PicnicEntity> {
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.PICNIC.get(), PicnicRenderer::new);
         event.registerEntityRenderer(ModEntities.MARI_THROWN.get(), MariThrownRenderer::new);
+        event.registerEntityRenderer(ModEntities.MARI_MAILBOX.get(), MariMailboxRenderer::new);
     }
 
     @Override
