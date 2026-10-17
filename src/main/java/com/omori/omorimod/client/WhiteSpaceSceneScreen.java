@@ -479,7 +479,7 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /** Past the playground's MAILBOX with her: the screen black, what she does (OMORI only hears it). */
     private void mailboxTaken() {
-        then(fadeOut(), wait(20), message(storyLine("mailbox_taken.0")), wait(10), fadeIn());
+        then(fadeOut(), send(WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE), wait(20), message(storyLine("mailbox_taken.0")), wait(10), fadeIn());
     }
 
     private static Component storyLine(String key) {

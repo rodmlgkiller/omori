@@ -41,10 +41,10 @@ import java.util.UUID;
  * she is behind its counter: her lemonade, the first one free, half price for her brother (client beats "lemonade",
  * WhiteSpaceSceneScreen). Until OMORI has had one it can't walk away ("lemonade_back"). It had one, the stand left:
  * did it like it? She'll open her own shop ("lemonade_after"); a blink of black and she is with OMORI again. Walking
- * past the playground's MAILBOX with her: she stays behind, unscrews it and fits it in her picnic basket
- * ("mailbox_taken"). From then on the MAILBOX stands in a corner of her picnics (MariMailboxEntity): SNACKS and TOYS at
- * OMORI's prices, picked anew every day for each OMORI (better and more the higher its level; MariConfig), now and then
- * a sale day.
+ * across the playground at its MAILBOX's row with her: she stays behind, unscrews it and fits it in her picnic basket
+ * ("mailbox_taken"; gone while the screen is black). From then on the MAILBOX stands in a corner of her picnics
+ * (MariMailboxEntity): SNACKS and TOYS at OMORI's prices, picked anew every day for each OMORI (better and more the
+ * higher its level; MariConfig), now and then a sale day.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class MariShop {
@@ -67,8 +67,8 @@ public final class MariShop {
 
     /** The lemonade stand's lemonades, the first free, the rest at half OMORI's price (150): her brother's discount. */
     public static final int LEMONADES = 5, LEMONADE_PRICE = 75;
-    /** How near the WATERMELON (blocks) OMORI must come with her, how far from the stand it may go, how near the MAILBOX. */
-    private static final double COME = 4.5, LEASH = 12, MAILBOX_NEAR = 4;
+    /** How near the WATERMELON (blocks) OMORI must come with her, how far from the stand it may go. */
+    private static final double COME = 4.5, LEASH = 12;
     /** How near "Mari?" (following OMORI) must be for any of it. */
     private static final double WITH = 12;
     /** OMORI's prices (OmoriSource Items.json). */
@@ -92,6 +92,8 @@ public final class MariShop {
 
     /** Who last had "come back" said to them (game time): not every tick. */
     private static final Map<UUID, Long> CALLED_BACK = new HashMap<>();
+    /** Where each player was last looked at (z): whether it went across the playground's MAILBOX row since. */
+    private static final Map<UUID, Double> LAST_Z = new HashMap<>();
 
     private MariShop() {
     }
@@ -144,12 +146,13 @@ public final class MariShop {
     // ---------------------------------------------------------------- the lemonade stand (map 105)
 
     /**
-     * The stand (map 105's: its picture's middle, 14 blocks in, its front 55.6 down): where she serves from, behind it, on
-     * the walkable tile there (row 26; the stand's own tile is walled).
+     * The stand (map 105's: its picture's middle, 14 blocks in, its front 55.6 down): where she serves from, just behind
+     * it. Within its walls (she takes no harm in them, MariEntity): what OMORI can come to of it stops 2 blocks before
+     * its front, so further back she would be out of its reach.
      */
     public static Vec3 behindCounter() {
         HsWorld.Placement at = HsWorld.placement(105);
-        return new Vec3(at.blockX(0) + 14, at.y() + 1, at.blockZ(0) + 53.4);
+        return new Vec3(at.blockX(0) + 14, at.y() + 1, at.blockZ(0) + 55.0);
     }
 
     /** The counter's front middle, at OMORI's eyes (the camera turns to it). */
@@ -180,8 +183,16 @@ public final class MariShop {
         MinecraftServer server = player.server;
         Stage stage = stage(server);
         // (Not at her stand any more, OMORI not having had one: TOAST, brought back elsewhere... as if it hadn't been yet.)
-        if (stage == Stage.STAND && !atStand(MariStory.find(server))) {
+        MariEntity serving = MariStory.find(server);
+        if (stage == Stage.STAND && !atStand(serving)) {
             stage = Stage.NONE;
+        }
+        // (Where she serves from: one left elsewhere at it by an older stand, put right.)
+        if ((stage == Stage.STAND || stage == Stage.TAKEN) && atStand(serving) && serving.position().distanceToSqr(behindCounter()) > 0.01) {
+            Vec3 stand = behindCounter();
+            serving.moveTo(stand.x, stand.y, stand.z, 0, 0);
+            serving.setYHeadRot(0);
+            serving.setYBodyRot(0);
         }
         switch (stage) {
             case NONE -> {
@@ -206,10 +217,13 @@ public final class MariShop {
                 }
             }
             case BACK -> {
-                // Past the playground's MAILBOX with her: she takes it.
-                HsWorld.Placement at = HsWorld.placement(Headspace.PLAYGROUND);
-                Vec3 box = new Vec3(at.blockX(Headspace.MAILBOX_X) + 1, at.y() + 1, at.blockZ(Headspace.MAILBOX_Y) + 1);
-                if (with(player) != null && Math.hypot(player.getX() - box.x, player.getZ() - box.z) < MAILBOX_NEAR) {
+                // Past the playground's MAILBOX with her: across its row, anywhere along it (wall to wall), walking (not
+                // brought there): she takes it.
+                double line = HsWorld.placement(Headspace.PLAYGROUND).blockZ(Headspace.MAILBOX_Y) + 1, z = player.getZ();
+                Double was = LAST_Z.put(player.getUUID(), z);
+                if (was != null && Math.abs(z - was) < 4 && (was - line) * (z - line) <= 0
+                        && Headspace.mapAt(player.getX(), player.getY(), z) == Headspace.PLAYGROUND && with(player) != null) {
+                    LAST_Z.remove(player.getUUID());
                     ForestStory.beat(player, "mailbox_taken");
                 }
             }
@@ -242,6 +256,11 @@ public final class MariShop {
 
     /** What came of the lemonade stand's beats. */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+        if (action == WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE) {
+            // (While OMORI sees nothing:) the playground's MAILBOX gone, in her basket.
+            if (stage(player.server) == Stage.BACK) set(player.server, Stage.OPEN);
+            return;
+        }
         MariEntity mari = MariStory.find(player.server);
         if (mari == null) {
             return;

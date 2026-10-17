@@ -54,7 +54,9 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** The lemonade stand (headspace/MariShop): her glitch there, she is behind its counter. */
         MARI_LEMONADE_SHOW,
         /** The lemonade stand: in the dark a moment, she is back with OMORI. */
-        MARI_LEMONADE_BACK
+        MARI_LEMONADE_BACK,
+        /** Past the playground's MAILBOX with her: the screen black, it is gone (in her basket). */
+        MARI_MAILBOX_TAKE
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

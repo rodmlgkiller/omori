@@ -2652,7 +2652,6 @@ public final class OmoriTestMod {
                     com.omori.omorimod.headspace.MariShop.behindCounter(), com.omori.omorimod.headspace.MariShop.stage(player.server), mari.isNoAi());
             LOGGER.info("[OMORITEST] ...free there: {}, HEART {}/{}", player.serverLevel().noCollision(mari), mari.getHealth(), mari.getMaxHealth());
             return mari.isInvisible() && mari.position().distanceTo(com.omori.omorimod.headspace.MariShop.behindCounter()) < 1
-                    && player.serverLevel().noCollision(mari)
                     && com.omori.omorimod.headspace.MariShop.stage(player.server) == com.omori.omorimod.headspace.MariShop.Stage.STAND;
         });
         until(120, "...OMORI looking about for her, turned away from the stand", () -> com.omori.omorimod.client.ForestStoryClient.lookingAboutForTests()
@@ -2685,12 +2684,20 @@ public final class OmoriTestMod {
         advance("headspace.omori.story.lemonade_back.0");
         until(60, "(over)", () -> scene() == null);
         // Her stand: 5 lemonades, the first free, the next ones 75.
-        serverCheck(1, "(talked to at her stand)", player -> {
+        // (As a player does it: from as near as the counter lets OMORI stand, a right click on her.)
+        serverCheck(1, "(OMORI before her counter)", player -> {
             var mari = maris(player).get(0);
-            player.teleportTo(player.serverLevel(), mari.getX(), player.getY(), mari.getZ() + 2.5, 180, 15);
-            mari.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            double z = mari.getZ() + 0.6;
+            while (z < mari.getZ() + 8 && !player.serverLevel().noCollision(player, player.getDimensions(player.getPose())
+                    .makeBoundingBox(mari.getX(), player.getY(), z))) {
+                z += 0.05;
+            }
+            player.teleportTo(player.serverLevel(), mari.getX(), player.getY(), z, 180, 0);
+            LOGGER.info("[OMORITEST] ...as near as OMORI stands: {} from her", String.format("%.2f", z - mari.getZ()));
             return true;
         });
+        step(3, () -> faceMari(true));
+        step(2, () -> LOGGER.info("[OMORITEST] ...clicked: {}", clickMari()));
         until(60, "her stand's shop: 5 lemonades, the first free", () -> mc.screen instanceof com.omori.omorimod.client.ShopScreen s
                 && s.shop().equals("lemonade") && s.entries().size() == 1 && s.entries().get(0).price() == 0 && s.entries().get(0).stock() == 5);
         step(5, () -> screenshot("omoritest_lemonade_shop.png"));
@@ -2715,15 +2722,30 @@ public final class OmoriTestMod {
         });
         until(60, "(over)", () -> scene() == null);
         serverCheck(2, "ADVICE now: past the playground's MAILBOX", player -> shopAdvice.apply(player).equals(List.of("mailbox")));
-        // Past the playground's MAILBOX with her: she takes it.
-        commands(1, forestTp(Headspace.PLAYGROUND, Headspace.MAILBOX_X + 1F, Headspace.MAILBOX_Y + 1.7F, 3, 180, 10));
-        serverCheck(20, "(\"Mari?\" with OMORI by the playground's MAILBOX)", player -> {
-            maris(player).get(0).teleportTo(player.getX() + 1, player.getY(), player.getZ() + 1);
+        // Across the playground at its MAILBOX's row with her (anywhere along it: far from the MAILBOX, by the west wall): she
+        // takes it.
+        commands(1, forestTp(Headspace.PLAYGROUND, 8.5F, Headspace.MAILBOX_Y - 0.4F, 3, 0, 10));
+        serverCheck(20, "(\"Mari?\" with OMORI on the MAILBOX's north side, not past it yet)", player -> {
+            maris(player).get(0).teleportTo(player.getX() + 1, player.getY(), player.getZ() - 1);
+            return com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null;
+        });
+        serverCheck(10, "(...across its row, walking)", player -> {
+            HsWorld.Placement at = HsWorld.placement(Headspace.PLAYGROUND);
+            player.teleportTo(player.serverLevel(), player.getX(), player.getY(), at.blockZ(Headspace.MAILBOX_Y + 1) + 0.4, 0, 10);
             return true;
         });
         serverUntil(40, "past the MAILBOX with her: the screen black, what she does", player ->
                 "mailbox_taken".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
         until(120, "...\"she unscrews the MAILBOX and fits it in her picnic basket\"", () -> sceneLineIs("headspace.omori.story.mailbox_taken.0"));
+        // (Gone already while OMORI sees nothing; on its screen too.)
+        serverUntil(10, "...the MAILBOX gone while the screen is black", player -> {
+            HsWorld.Placement at = HsWorld.placement(Headspace.PLAYGROUND);
+            BlockPos box = new BlockPos(at.blockX(Headspace.MAILBOX_X), at.y() + 1 + 2 * Headspace.map(Headspace.PLAYGROUND).level(Headspace.MAILBOX_X, Headspace.MAILBOX_Y),
+                    at.blockZ(Headspace.MAILBOX_Y));
+            return !player.serverLevel().getBlockState(box).is(com.omori.omorimod.headspace.HeadspaceBlocks.MAILBOX.get())
+                    && mc.level != null && !mc.level.getBlockState(box).is(com.omori.omorimod.headspace.HeadspaceBlocks.MAILBOX.get())
+                    && sceneLineIs("headspace.omori.story.mailbox_taken.0");
+        });
         step(5, () -> screenshot("omoritest_mailbox_taken.png"));
         advance("headspace.omori.story.mailbox_taken.0");
         until(80, "(over)", () -> scene() == null);
