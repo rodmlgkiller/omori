@@ -120,7 +120,7 @@ public final class MariShop {
         }
     }
 
-    /** From the start again (tests, /vastforest): no stand, the MAILBOX at the playground, the lemonades all there. */
+    /** From the start again (tests, /mari shop): no stand, the MAILBOX at the playground, the lemonades all there. */
     public static void reset(MinecraftServer server) {
         Data d = data(server);
         d.stage = Stage.NONE;
@@ -133,6 +133,29 @@ public final class MariShop {
             mari.setInvisible(false);
             mari.setNoAi(false);
         }
+    }
+
+    /**
+     * /mari shop: its story put back (or on) to a stage, "Mari?" brought to the player and following it (out of her
+     * stand). NONE: before her stand; BACK: the stand over, the MAILBOX still at the playground; OPEN: her shop. Not the
+     * stand's own stages (only by its cinematic): whether it was.
+     */
+    public static boolean toStage(ServerPlayer player, Stage stage) {
+        if (stage == Stage.STAND || stage == Stage.TAKEN) {
+            return false;
+        }
+        reset(player.server);
+        set(player.server, stage);
+        MariEntity mari = MariStory.find(player.server);
+        if (mari != null && !mari.isToast()) {
+            if (mari.level() == player.level()) {
+                Vec3 behind = player.position().subtract(player.getLookAngle().multiply(1.5, 0, 1.5));
+                Vec3 at = MariStory.safeSpot(player.serverLevel(), behind);
+                mari.moveTo(at.x, at.y, at.z, player.getYRot(), 0);
+            }
+            mari.setOwner(player.getUUID());
+        }
+        return true;
     }
 
     public static void setForTests(MinecraftServer server, Stage stage) {

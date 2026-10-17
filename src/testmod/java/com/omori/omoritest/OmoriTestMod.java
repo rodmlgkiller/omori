@@ -2623,13 +2623,13 @@ public final class OmoriTestMod {
         java.util.function.Function<ServerPlayer, List<String>> shopAdvice = player -> com.omori.omorimod.headspace.MariAdvice.of(player).stream()
                 .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest unlock all",
-                "effect give @s minecraft:resistance 900 4 true", "clams @s set 500", "omoriexp @s level 5");
-        // (From the start before going there: whatever the world was at.)
-        serverCheck(1, "(MARI's shop from the start)", player -> {
+                "effect give @s minecraft:resistance 900 4 true", "clams @s set 500", "omoriexp @s level 5",
+                // (From the start before going there, by its command: whatever the world was at.)
+                "mari shop none");
+        serverCheck(1, "MARI's shop from the start (/mari shop none)", player -> {
             com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, 3);
-            com.omori.omorimod.headspace.MariShop.reset(player.server);
             com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
-            return true;
+            return com.omori.omorimod.headspace.MariShop.stage(player.server) == com.omori.omorimod.headspace.MariShop.Stage.NONE;
         });
         commands(1, "vastforest story visited", forestTp(105, 6.5F, 37F, 3, 180, 10));
         step(1, () -> mc.setScreen(null));
