@@ -20,6 +20,13 @@ import java.util.List;
  */
 public final class HsMap {
 
+    /**
+     * The lemonade stand's counter (DW_VastForest's picture: the rows of its top, laid flat): how deep it is (blocks),
+     * from its front back; drawn so (HeadspaceAnchorRenderer), solid so (Headspace), "Mari?" just behind it (MariShop).
+     */
+    public static final int STAND_TOP_ROWS = 17;
+    public static final double STAND_DEPTH = STAND_TOP_ROWS / 16.0;
+
     /** A way to another map (an event of OMORI's: tiles x0..x1, y0..y1), to tile (tx, ty) facing dir (2, 4, 6, 8). */
     public record Transfer(int x0, int y0, int x1, int y1, int map, int tx, int ty, int dir, int face, String name) {
         public boolean contains(int x, int y) {

@@ -1242,7 +1242,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      * posts, and the pitcher standing on the counter.
      */
     private static void addStand(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
-        int aw = map.atlasWidth, ah = map.atlasHeight, skirt = 19, top = 17, sign = 37;
+        int aw = map.atlasWidth, ah = map.atlasHeight, skirt = 19, top = HsMap.STAND_TOP_ROWS, sign = 37;
         float w = t.w() / PX, left = -w / 2, high = skirt / PX, depth = top / PX, signY = high + 0.9F;
         addPicture(q, mask, new Pic(t.u(), t.v() + t.h() - skirt, t.w(), skirt, aw, ah), left, 0, 0);
         int from = q.size;

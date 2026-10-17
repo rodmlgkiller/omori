@@ -168,20 +168,30 @@ public final class MariShop {
 
     // ---------------------------------------------------------------- the lemonade stand (map 105)
 
+    /** Map 105's lemonade stand (its thing: where it is drawn). */
+    private static HsMap.Thing stand() {
+        for (HsMap.Thing thing : Headspace.map(105).things) {
+            if (thing.stand()) return thing;
+        }
+        throw new IllegalStateException("No lemonade stand in map 105");
+    }
+
     /**
-     * The stand (map 105's: its picture's middle, 14 blocks in, its front 55.6 down): where she serves from, just behind
-     * it. Within its walls (she takes no harm in them, MariEntity): what OMORI can come to of it stops 2 blocks before
-     * its front, so further back she would be out of its reach.
+     * Where she serves from: just behind the stand's counter (as deep as it is drawn and solid, HsMap.STAND_DEPTH), in
+     * its middle; OMORI before it reaches her. (A little within the wall of its tile beside: she takes no harm there,
+     * MariEntity.)
      */
     public static Vec3 behindCounter() {
         HsWorld.Placement at = HsWorld.placement(105);
-        return new Vec3(at.blockX(0) + 14, at.y() + 1, at.blockZ(0) + 55.0);
+        HsMap.Thing t = stand();
+        return new Vec3(at.blockX(0) + (t.left() + t.w() / 2.0) / 16, at.y() + 1, at.blockZ(0) + t.planeZ() / 16.0 - HsMap.STAND_DEPTH - 0.35);
     }
 
     /** The counter's front middle, at OMORI's eyes (the camera turns to it). */
     public static Vec3 counter() {
         HsWorld.Placement at = HsWorld.placement(105);
-        return new Vec3(at.blockX(0) + 14, at.y() + 2.4, at.blockZ(0) + 55.6);
+        HsMap.Thing t = stand();
+        return new Vec3(at.blockX(0) + (t.left() + t.w() / 2.0) / 16, at.y() + 2.4, at.blockZ(0) + t.planeZ() / 16.0);
     }
 
     /** Where OMORI comes to it (by the WATERMELON set down there). */

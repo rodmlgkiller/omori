@@ -359,16 +359,25 @@ public final class Headspace {
             }
             double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, cz = at.blockZ(0) + thing.planeZ() / 16.0;
             double half = thing.trunk() / 16.0;
+            // Its trunk's square round where it stands; the lemonade stand's, its counter as drawn (its width, from its
+            // front back: nothing in front of it, nor behind, where "Mari?" serves from: MariShop).
+            double west = cx - half, east = cx + half, north = cz - half, south = cz + half;
+            if (thing.stand()) {
+                west = cx - thing.w() / 32.0;
+                east = cx + thing.w() / 32.0;
+                north = cz - HsMap.STAND_DEPTH;
+                south = cz;
+            }
             int ground = 2 * map.level(tileX, tileY);
-            for (int x = Mth.floor(cx - half); x < cx + half; x++) {
-                for (int z = Mth.floor(cz - half); z < cz + half; z++) {
+            for (int x = Mth.floor(west); x < east; x++) {
+                for (int z = Mth.floor(north); z < south; z++) {
                     // Only on OMORI's solid tiles (a tree drawn over a path's edge doesn't stand in the path).
                     int btx = Math.floorDiv(x - at.blockX(0), 2), bty = Math.floorDiv(z - at.blockZ(0), 2);
                     if (!map.solid(btx, bty) && map.cell(tileX, tileY) != 'o') {
                         continue;
                     }
-                    int x0 = (int) Math.floor((Math.max(cx - half, x) - x) * 4), x1 = (int) Math.ceil((Math.min(cx + half, x + 1) - x) * 4);
-                    int z0 = (int) Math.floor((Math.max(cz - half, z) - z) * 4), z1 = (int) Math.ceil((Math.min(cz + half, z + 1) - z) * 4);
+                    int x0 = (int) Math.floor((Math.max(west, x) - x) * 4), x1 = (int) Math.ceil((Math.min(east, x + 1) - x) * 4);
+                    int z0 = (int) Math.floor((Math.max(north, z) - z) * 4), z1 = (int) Math.ceil((Math.min(south, z + 1) - z) * 4);
                     for (int y = ground + 1; y <= ground + WALL_HEIGHT; y++) {
                         BlockPos p = new BlockPos(x, y, z);
                         BlockState there = blocks.get(p);

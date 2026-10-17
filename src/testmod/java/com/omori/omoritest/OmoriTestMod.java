@@ -2685,16 +2685,19 @@ public final class OmoriTestMod {
         until(60, "(over)", () -> scene() == null);
         // Her stand: 5 lemonades, the first free, the next ones 75.
         // (As a player does it: from as near as the counter lets OMORI stand, a right click on her.)
-        serverCheck(1, "(OMORI before her counter)", player -> {
+        serverCheck(1, "OMORI before her counter, she behind it (behind its model; in OMORI's reach)", player -> {
             var mari = maris(player).get(0);
+            // (Its counter: drawn from its front back STAND_DEPTH.)
+            double back = com.omori.omorimod.headspace.MariShop.counter().z - com.omori.omorimod.headspace.HsMap.STAND_DEPTH;
             double z = mari.getZ() + 0.6;
             while (z < mari.getZ() + 8 && !player.serverLevel().noCollision(player, player.getDimensions(player.getPose())
                     .makeBoundingBox(mari.getX(), player.getY(), z))) {
                 z += 0.05;
             }
             player.teleportTo(player.serverLevel(), mari.getX(), player.getY(), z, 180, 0);
-            LOGGER.info("[OMORITEST] ...as near as OMORI stands: {} from her", String.format("%.2f", z - mari.getZ()));
-            return true;
+            LOGGER.info("[OMORITEST] ...as near as OMORI stands: {} from her; her back to the counter's: {}", String.format("%.2f", z - mari.getZ()),
+                    String.format("%.2f", back - mari.getBoundingBox().maxZ));
+            return mari.getBoundingBox().maxZ <= back && z - mari.getZ() < 2.6;
         });
         step(3, () -> faceMari(true));
         step(2, () -> LOGGER.info("[OMORITEST] ...clicked: {}", clickMari()));
