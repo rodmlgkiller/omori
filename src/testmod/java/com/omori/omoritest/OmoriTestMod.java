@@ -3028,6 +3028,75 @@ public final class OmoriTestMod {
         serverCheck(40, "none round a player in creative", player -> com.omori.omorimod.rift.GlitchRifts.rifts(player.server).isEmpty());
         commands(1, "gamemode survival", "rift clear", "vastforest unlock all", "effect clear @s");
 
+        section("tutorial_moles");
+        // The crops' three LOST SPROUT MOLES of OMORI's (ANGRY, HAPPY, SAD, where its were): there with the crops, each until
+        // it is beaten (never two of one), three times a mole's CLAMS and EXP; beaten, not again.
+        java.util.function.BiFunction<ServerPlayer, String, com.omori.omorimod.glitch.GlitchMob> tutorialMole = (player, id) ->
+                player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(80),
+                        m -> m.isAlive() && com.omori.omorimod.glitch.TutorialMoles.of(m) != null
+                                && com.omori.omorimod.glitch.TutorialMoles.of(m).id().equals(id)).stream().findFirst().orElse(null);
+        int[] beforeMole = new int[3];
+        commands(1, "class @s omori", "gamemode survival", "difficulty normal", "vastforest unlock all", "clear @s",
+                "effect give @s minecraft:resistance 900 4 true", "clams @s set 0", "omoriexp @s level 5");
+        serverCheck(1, "(none of them yet, none beaten)", player -> {
+            com.omori.omorimod.glitch.TutorialMoles.resetForTests(player.server);
+            return true;
+        });
+        commands(1, forestTp(com.omori.omorimod.glitch.TutorialMoles.MAP, 15.5F, 25.5F, 3, 120, 20));
+        for (com.omori.omorimod.glitch.TutorialMoles.Mole mole : com.omori.omorimod.glitch.TutorialMoles.MOLES) {
+            if (!mole.id().equals("angry")) {
+                // (Over to where it is.)
+                commands(1, forestTp(com.omori.omorimod.glitch.TutorialMoles.MAP, mole.tx() - 1.5F, mole.ty() + 2.5F, 3, 150, 20));
+            }
+            serverUntil(80, "the " + mole.emotion() + " one there, where OMORI's was: three times a mole's CLAMS and EXP, staying", player -> {
+                var m = tutorialMole.apply(player, mole.id());
+                if (m == null) return false;
+                LOGGER.info("[OMORITEST] ...{} at {} ({} off its tile), level {}, emotion {}, times {}, persistent {}", mole.id(), m.position(),
+                        String.format("%.1f", m.position().distanceTo(com.omori.omorimod.glitch.TutorialMoles.spot(mole))), m.omoriLevel(),
+                        com.omori.omorimod.emotion.EmotionUtil.get(m), m.rewardTimes(), m.isPersistenceRequired());
+                return m instanceof com.omori.omorimod.glitch.GlitchSproutMole && com.omori.omorimod.emotion.EmotionUtil.get(m) == mole.emotion()
+                        && m.rewardTimes() == 3 && m.isPersistenceRequired() && m.position().distanceTo(com.omori.omorimod.glitch.TutorialMoles.spot(mole)) < 8;
+            });
+            serverCheck(1, "...only that one of them near", player -> com.omori.omorimod.glitch.TutorialMoles.MOLES.stream()
+                    .filter(other -> tutorialMole.apply(player, other.id()) != null).count() == 1);
+            until(40, "...seen " + mole.emotion() + " (OMORI's screen)", () -> mc.level != null && mc.player != null
+                    && mc.level.getEntitiesOfClass(com.omori.omorimod.glitch.GlitchSproutMole.class, mc.player.getBoundingBox().inflate(80),
+                    m -> com.omori.omorimod.emotion.EmotionUtil.get(m) == mole.emotion()).size() >= 1);
+            if (mole.id().equals("happy")) {
+                serverCheck(1, "...never two of one: another HAPPY one doesn't come into the world", player -> {
+                    var copy = com.omori.omorimod.glitch.GlitchEntities.type(com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE).create(player.serverLevel());
+                    copy.getPersistentData().putString("omori:tutorial_mole", "happy");
+                    copy.moveTo(player.getX(), player.getY(), player.getZ(), 0, 0);
+                    return !player.serverLevel().addFreshEntity(copy);
+                });
+            }
+            step(5, () -> faceTutorialMole(mole.emotion()));
+            step(5, () -> screenshot("omoritest_tutorial_mole_" + mole.id() + ".png"));
+            // Beaten by OMORI: three times what such a mole gives.
+            serverCheck(1, "(OMORI beats it)", player -> {
+                var m = tutorialMole.apply(player, mole.id());
+                beforeMole[0] = ClamsUtil.get(player);
+                beforeMole[1] = OmoriExp.getTotal(player);
+                beforeMole[2] = ClamsUtil.worth(m);
+                m.setHealth(1);
+                m.invulnerableTime = 0;
+                m.hurt(player.damageSources().playerAttack(player), 1000);
+                return !m.isAlive();
+            });
+            serverCheck(2, "...three times its CLAMS and EXP", player -> {
+                var charm = com.omori.omorimod.charm.CharmUtil.worn(player);
+                int[] gives = com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE.gives(mole.emotion(), com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE.fewestLevel());
+                int oneClams = (beforeMole[2] + gives[1]) * (charm != null && charm.has(com.omori.omorimod.charm.CharmEffect.CLAMS_X2) ? 2 : 1);
+                int oneExp = (int) Math.round(gives[0] * (charm == null ? 1 : charm.expMultiplier()));
+                int gotClams = ClamsUtil.get(player) - beforeMole[0], gotExp = OmoriExp.getTotal(player) - beforeMole[1];
+                LOGGER.info("[OMORITEST] ...{}: {} CLAMS (one mole: {}), {} EXP (one mole: {})", mole.id(), gotClams, oneClams, gotExp, oneExp);
+                return gotClams == 3 * oneClams && gotExp == 3 * oneExp && oneExp > 0;
+            });
+            serverCheck(40, "...beaten: not again", player -> tutorialMole.apply(player, mole.id()) == null
+                    && com.omori.omorimod.glitch.TutorialMoles.beaten(player.server, mole));
+        }
+        commands(1, "effect clear @s");
+
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
         // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.
@@ -10019,6 +10088,26 @@ public final class OmoriTestMod {
                     double dy = mari.getBoundingBox().getCenter().y - mc.player.getEyeY();
                     float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)) + (toward ? 0 : 180);
                     float pitch = toward ? (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))) : 0;
+                    mc.player.setYRot(yaw);
+                    mc.player.setXRot(pitch);
+                    mc.player.yRotO = yaw;
+                    mc.player.xRotO = pitch;
+                    mc.player.setYHeadRot(yaw);
+                });
+    }
+
+    /** The player (client side) turned to the nearest LOST SPROUT MOLE of an emotion. */
+    private static void faceTutorialMole(com.omori.omorimod.emotion.Emotion emotion) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        mc.level.getEntitiesOfClass(com.omori.omorimod.glitch.GlitchSproutMole.class, mc.player.getBoundingBox().inflate(80),
+                        m -> com.omori.omorimod.emotion.EmotionUtil.get(m) == emotion).stream()
+                .min(java.util.Comparator.comparingDouble(m -> m.distanceToSqr(mc.player)))
+                .ifPresent(mole -> {
+                    double dx = mole.getX() - mc.player.getX(), dz = mole.getZ() - mc.player.getZ();
+                    double dy = mole.getBoundingBox().getCenter().y - mc.player.getEyeY();
+                    float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                    float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
                     mc.player.setYRot(yaw);
                     mc.player.setXRot(pitch);
                     mc.player.yRotO = yaw;

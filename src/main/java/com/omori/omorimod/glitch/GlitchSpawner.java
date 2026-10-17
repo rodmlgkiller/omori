@@ -119,6 +119,13 @@ public final class GlitchSpawner {
     /** A glitch of a kind standing on the ground about (x, z), from a few blocks over y down; null if there is none. */
     @Nullable
     public static GlitchMob spawn(ServerLevel level, GlitchKind kind, double x, int y, double z, int omoriLevel, RandomSource random) {
+        return spawn(level, kind, x, y, z, omoriLevel, random, null);
+    }
+
+    /** The same, made what it is to be ({@code before}) before it comes into the world. */
+    @Nullable
+    public static GlitchMob spawn(ServerLevel level, GlitchKind kind, double x, int y, double z, int omoriLevel, RandomSource random,
+                                  @Nullable java.util.function.Consumer<GlitchMob> before) {
         GlitchMob glitch = GlitchEntities.type(kind).create(level);
         if (glitch == null) {
             return null;
@@ -137,6 +144,9 @@ public final class GlitchSpawner {
                     glitch.setOmoriLevel(omoriLevel);
                 }
                 glitch.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
+                if (before != null) {
+                    before.accept(glitch);
+                }
                 level.addFreshEntity(glitch);
                 return glitch;
             }

@@ -52,6 +52,11 @@ public abstract class OmoriFoe extends Monster {
     private int tableVersion = -1;
     /** Its HEART over its Minecraft health: more than a mob can have (see {@link #setHeart}). */
     private float heartScale = 1;
+    /**
+     * How many times what it gives, beaten, it gives (CLAMS, EXP: ClamsUtil; Minecraft's too): more for one met on its own
+     * (glitch/TutorialMoles).
+     */
+    private int rewardTimes = 1;
 
     protected OmoriFoe(EntityType<? extends OmoriFoe> type, Level level) {
         super(type, level);
@@ -280,6 +285,20 @@ public abstract class OmoriFoe extends Monster {
         return 1;
     }
 
+    /** How many times what it gives (its CLAMS and EXP) it gives. */
+    public int rewardTimes() {
+        return rewardTimes;
+    }
+
+    public void setRewardTimes(int times) {
+        rewardTimes = Math.max(1, times);
+    }
+
+    @Override
+    protected int getBaseExperienceReward() {
+        return super.getBaseExperienceReward() * rewardTimes;
+    }
+
     /** OMORI EXP it gives, beaten (as its enemy gave them with its emotion; a share of it: rounded up or down by chance). */
     public int expGiven() {
         return byChance(foeKind().gives(EmotionUtil.get(this), omoriLevel)[0] * rewardShare());
@@ -299,6 +318,9 @@ public abstract class OmoriFoe extends Monster {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("OmoriLevel", omoriLevel);
+        if (rewardTimes != 1) {
+            tag.putInt("RewardTimes", rewardTimes);
+        }
     }
 
     @Override
@@ -306,6 +328,9 @@ public abstract class OmoriFoe extends Monster {
         super.readAdditionalSaveData(tag);
         if (tag.getInt("OmoriLevel") > 0) {
             setOmoriLevel(tag.getInt("OmoriLevel"));
+        }
+        if (tag.contains("RewardTimes")) {
+            setRewardTimes(tag.getInt("RewardTimes"));
         }
     }
 }

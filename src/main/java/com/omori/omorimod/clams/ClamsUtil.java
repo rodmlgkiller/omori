@@ -65,9 +65,11 @@ public final class ClamsUtil {
         if (glitch != null && glitch.givesNothing()) {
             return;
         }
-        int earned = (worth(foe) + (glitch != null ? glitch.clamsGiven() : 0)) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
+        // (All of it more, for one met on its own: the crops' three moles.)
+        int times = glitch != null ? glitch.rewardTimes() : 1;
+        int earned = (worth(foe) + (glitch != null ? glitch.clamsGiven() : 0)) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1) * times;
         add(player, earned);
-        int exp = glitch == null ? 0 : (int) Math.round(glitch.expGiven() * (charm == null ? 1 : charm.expMultiplier()));
+        int exp = glitch == null ? 0 : (int) Math.round(glitch.expGiven() * (charm == null ? 1 : charm.expMultiplier())) * times;
         if (exp > 0) {
             com.omori.omorimod.exp.OmoriExp.addAndSync(player, exp);
             OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned_exp", earned, exp));
