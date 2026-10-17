@@ -2547,6 +2547,16 @@ public final class OmoriTestMod {
         });
         step(2, () -> check("...glitching into being, a camera of its own", com.omori.omorimod.client.ForestStoryClient.restoringForTests()
                 && com.omori.omorimod.client.ForestStoryClient.cinematicForTests()));
+        serverCheck(1, "...the KEY T set down just in front of its chute (not an item)", player -> {
+            Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
+            var keys = player.level().getEntitiesOfClass(com.omori.omorimod.hangman.KeyEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(1.5),
+                    k -> k.letter() == 'T');
+            var keyT = com.omori.omorimod.item.ModItems.KEYS.get('T').get();
+            long items = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(16),
+                    e -> e.getItem().is(keyT)).size() + player.getInventory().countItem(keyT);
+            LOGGER.info("[OMORITEST] KEY T set down {} (at {}), as items {}", keys.stream().map(k -> k.position().toString()).toList(), spot, items);
+            return keys.size() == 1 && items == 0;
+        });
         step(15, () -> screenshot("omoritest_train_restore_0.png"));
         step(45, () -> screenshot("omoritest_train_restore_1.png"));
         step(80, () -> screenshot("omoritest_train_restored.png"));
@@ -2598,7 +2608,7 @@ public final class OmoriTestMod {
                     && player.serverLevel().getBlockState(at).isAir();
         });
         commands(1, "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s", "kill @e[type=item,distance=..60]",
-                "charm @s take all");
+                "charm @s take all", "execute in omori:vast_forest run kill @e[type=omori:key]");
         serverCheck(1, "(the melons back for the next tests)", player -> {
             com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
             return true;
