@@ -72,6 +72,8 @@ public class WatermelonBlock extends Block {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // (One set down in the Vast Forest: gone for good.)
+        ForestMelons.smashed(level, pos);
         if (level instanceof ServerLevel server && player instanceof ServerPlayer smasher && !smasher.isCreative()) {
             smash(server, pos, smasher);
         }

@@ -17,6 +17,8 @@ public final class GlitchConfig {
     public static final ModConfigSpec.IntValue RIFT_MAX_MINUTES;
     public static final ModConfigSpec.IntValue RIFT_LIFE_MINUTES;
     public static final ModConfigSpec.IntValue RIFT_MOST_ALIVE;
+    public static final ModConfigSpec.DoubleValue RIFT_LOWER_SHARE;
+    public static final ModConfigSpec.DoubleValue RIFT_FASTER_EACH_TIER;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -38,6 +40,11 @@ public final class GlitchConfig {
                 .defineInRange("rift.lifeMinutes", 8, 1, 120);
         RIFT_MOST_ALIVE = builder.comment("At most this many of a rift's glitches about at once (more keep coming as they are beaten).")
                 .defineInRange("rift.mostAlive", 3, 0, 16);
+        RIFT_LOWER_SHARE = builder.comment("With rifts of more than one restored segment: how often (0 to 1) one comes from a segment below the",
+                        "highest restored (shared among them alike); the rest of the time, from the highest.")
+                .defineInRange("rift.lowerShare", 0.4, 0, 1);
+        RIFT_FASTER_EACH_TIER = builder.comment("For each restored segment with rifts beyond the first, rifts come this much (0 to 1) sooner.")
+                .defineInRange("rift.fasterEachTier", 0.1, 0, 0.9);
         SPEC = builder.build();
     }
 
@@ -74,5 +81,13 @@ public final class GlitchConfig {
 
     public static int riftMostAlive() {
         return SPEC.isLoaded() ? RIFT_MOST_ALIVE.get() : RIFT_MOST_ALIVE.getDefault();
+    }
+
+    public static double riftLowerShare() {
+        return SPEC.isLoaded() ? RIFT_LOWER_SHARE.get() : RIFT_LOWER_SHARE.getDefault();
+    }
+
+    public static double riftFasterEachTier() {
+        return SPEC.isLoaded() ? RIFT_FASTER_EACH_TIER.get() : RIFT_FASTER_EACH_TIER.getDefault();
     }
 }

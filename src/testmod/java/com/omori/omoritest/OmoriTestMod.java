@@ -2488,6 +2488,122 @@ public final class OmoriTestMod {
         commands(1, "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s", "kill @e[type=item,distance=..60]",
                 "kill @e[type=omori:key,distance=..60]");
 
+        section("train_station");
+        // "Mari?"'s ADVICE follows the story: what the forest waits for; then what the machine asks for (once its list has
+        // been seen: each thing, how many it has, how many OMORI carries). The machine's third request (15 wool, 100
+        // sticks, 5 water buckets, 15 fences, 40 planks, 10 saplings): the TRAIN segment comes back (its cinematic), its
+        // rifts with it (likelier than the crops', all a tenth sooner); a CHARM WATERMELON by the lemonade stand.
+        java.util.function.Function<ServerPlayer, List<String>> adviceKeys = player -> com.omori.omorimod.headspace.MariAdvice.of(player).stream()
+                .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
+        commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "clear @s", "vastforest story hinted", "vastforest unlock crops",
+                "vastforest lock train", "mari reset", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        serverCheck(20, "ADVICE before the way out: the story's step (the LOST DATA in the mirror)", player -> {
+            LOGGER.info("[OMORITEST] advice (hinted): {}", adviceKeys.apply(player));
+            return adviceKeys.apply(player).equals(List.of("hinted"));
+        });
+        commands(1, "vastforest story visited");
+        serverCheck(2, "...then: the machine wants something new (its list not looked at yet)", player -> {
+            com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, 2);
+            com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
+            LOGGER.info("[OMORITEST] advice (new request): {}", adviceKeys.apply(player));
+            return adviceKeys.apply(player).equals(List.of("new_request"));
+        });
+        commands(1, "gamemode survival", "effect give @s minecraft:resistance 900 4 true", "kill @e[type=item,distance=..60]",
+                "give @s minecraft:white_wool 9", "give @s minecraft:stick 64");
+        serverCheck(2, "...once its list is seen: what it still wants, what it has, what OMORI carries", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 112);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            com.omori.omorimod.recycle.RecycleMachine.open(player);
+            var lines = com.omori.omorimod.headspace.MariAdvice.of(player);
+            LOGGER.info("[OMORITEST] advice (needs): {}", lines.stream().map(Component::getString).toList());
+            PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariAdvicePayload(lines));
+            return adviceKeys.apply(player).equals(List.of("needs", "need", "need", "need_none", "need_none", "need_none", "need_none", "needs_find"))
+                    && lines.get(1).getString().contains("9") && lines.get(2).getString().contains("64");
+        });
+        step(1, () -> mc.setScreen(null));
+        until(60, "...told to the client, to be said if asked for", () -> com.omori.omorimod.client.WhiteSpaceSceneScreen.adviceForTests().size() == 8);
+        // The rest of it given: everything it asks for, then it recycles.
+        commands(1, "give @s minecraft:white_wool 6", "give @s minecraft:stick 36", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket",
+                "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:oak_fence 15",
+                "give @s minecraft:oak_planks 40", "give @s minecraft:oak_sapling 10");
+        serverCheck(2, "...all of it carried: ADVICE says so", player -> {
+            LOGGER.info("[OMORITEST] advice (ready): {}", adviceKeys.apply(player));
+            return adviceKeys.apply(player).get(adviceKeys.apply(player).size() - 1).equals("needs_ready");
+        });
+        serverCheck(1, "(OMORI in front of its chute)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
+            return true;
+        });
+        serverUntil(500, "it takes the train station's things (15 wool, 100 sticks, 5 water buckets, 15 fences, 40 planks, 10 saplings) and recycles", player -> {
+            int[] given = new int[6];
+            for (int i = 0; i < 6; i++) given[i] = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, i);
+            return java.util.Arrays.equals(given, new int[]{15, 100, 5, 15, 40, 10}) && adviceKeys.apply(player).equals(List.of("recycling"));
+        });
+        serverUntil(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 80, "recycled: the TRAIN segment comes back, glitching, the camera on it", player -> {
+            return com.omori.omorimod.headspace.ForestSegments.open(player.server, 105) && com.omori.omorimod.headspace.ForestSegments.open(player.server, 103)
+                    && "restore:train".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player));
+        });
+        step(2, () -> check("...glitching into being, a camera of its own", com.omori.omorimod.client.ForestStoryClient.restoringForTests()
+                && com.omori.omorimod.client.ForestStoryClient.cinematicForTests()));
+        step(15, () -> screenshot("omoritest_train_restore_0.png"));
+        step(45, () -> screenshot("omoritest_train_restore_1.png"));
+        step(80, () -> screenshot("omoritest_train_restored.png"));
+        step(60, () -> check("the cinematic over", scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests()));
+        serverCheck(40, "the machine on to what comes next (nothing yet): ADVICE says it is happy", player -> {
+            LOGGER.info("[OMORITEST] request now {}, advice {}", com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server), adviceKeys.apply(player));
+            return com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server) == 3 && adviceKeys.apply(player).equals(List.of("done"));
+        });
+        // Its rifts: the crops' and the train station's, the higher likelier (60/40), all a tenth sooner.
+        serverCheck(1, "rifts of the crops and the train station's; the higher one's 60% of the time; a tenth sooner", player -> {
+            var open = com.omori.omorimod.rift.GlitchRifts.unlocked(player.server);
+            var random = net.minecraft.util.RandomSource.create(7);
+            int train = 0;
+            for (int i = 0; i < 10000; i++) {
+                if (com.omori.omorimod.rift.GlitchRifts.pick(open, random).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.TRAIN) train++;
+            }
+            long most = 0, fewest = Long.MAX_VALUE;
+            for (int i = 0; i < 200; i++) {
+                long t = com.omori.omorimod.rift.GlitchRifts.interval(open.size(), random);
+                most = Math.max(most, t);
+                fewest = Math.min(fewest, t);
+            }
+            LOGGER.info("[OMORITEST] rifts from {}: train {} of 10000; next in {} to {} ticks", open.stream().map(s -> s.segment().id()).toList(), train, fewest, most);
+            return open.size() == 2 && train > 5700 && train < 6300 && most <= Math.round(1200 * 6 * 0.9) && fewest >= Math.round(1200 * 3 * 0.9) - 1;
+        });
+        // The CHARM WATERMELON by the lemonade stand (where the user circled it).
+        commands(1, forestTp(105, 8.5F, 36F, 3, 160, 30));
+        serverCheck(40, "a CHARM WATERMELON (the first stage's) by the lemonade stand", player -> {
+            BlockPos at = com.omori.omorimod.melon.ForestMelons.pos(com.omori.omorimod.melon.ForestMelons.SPOTS.get(0));
+            LOGGER.info("[OMORITEST] by the stand at {}: {}", at, player.serverLevel().getBlockState(at));
+            return player.serverLevel().getBlockState(at).is(com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELONS.get(0).get());
+        });
+        step(1, () -> {
+            HsWorld.Placement at = HsWorld.placement(105);
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(at.blockX(0) + 2 * 9.5, at.y() + 9, at.blockZ(0) + 2 * 36.5),
+                    new Vec3(at.blockX(0) + 2 * 6.5, at.y() + 2, at.blockZ(0) + 2 * 27.5)));
+        });
+        step(10, () -> screenshot("omoritest_train_melon.png"));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        serverCheck(1, "smashed: a CHARM of its stage, and never back", player -> {
+            com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
+            BlockPos at = com.omori.omorimod.melon.ForestMelons.pos(com.omori.omorimod.melon.ForestMelons.SPOTS.get(0));
+            player.gameMode.destroyBlock(at);
+            var owned = com.omori.omorimod.charm.CharmUtil.get(player).owned();
+            Headspace.relayOut();
+            Headspace.ensure(player.serverLevel(), 105);
+            LOGGER.info("[OMORITEST] smashed: {}, there now {}", owned, player.serverLevel().getBlockState(at));
+            return owned.size() == 1 && com.omori.omorimod.melon.WatermelonLoot.charms(com.omori.omorimod.melon.WatermelonLoot.Stage.ONE).contains(owned.get(0))
+                    && player.serverLevel().getBlockState(at).isAir();
+        });
+        commands(1, "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s", "kill @e[type=item,distance=..60]",
+                "charm @s take all");
+        serverCheck(1, "(the melons back for the next tests)", player -> {
+            com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
+            return true;
+        });
+
         section("spawn_egg_levels");
         // The mod's spawn eggs say what OMORI level their foes are to be faced at; SOMETHING's doesn't.
         String[][] eggs = {{"glitch_sprout_mole", "1", "4"}, {"glitch_rabbit", "42", "50"}, {"something_in_the_dark", "40", "46"},
@@ -2541,7 +2657,8 @@ public final class OmoriTestMod {
         double[] riftAt = new double[3];
         java.util.function.Function<ServerPlayer, com.omori.omorimod.rift.GlitchRift> rift = player ->
                 com.omori.omorimod.rift.GlitchRifts.byId(player.server, riftId[0]);
-        commands(1, "vastforest unlock crops", "gamemode survival", "mari reset", "effect give @s minecraft:resistance 600 4 true",
+        // (Only the crops' rifts, none coming by themselves until asked for.)
+        commands(1, "vastforest lock all", "vastforest unlock crops", "gamemode survival", "mari reset", "effect give @s minecraft:resistance 600 4 true",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "rift clear");
         // (A clean field all round: grass, nothing on it; no bare earth for grass to spread onto while it is there.)
         commands(20, "execute in minecraft:overworld run fill 965 -60 975 1036 -50 1012 air",
@@ -2549,6 +2666,7 @@ public final class OmoriTestMod {
                 "execute in minecraft:overworld run fill 965 -62 975 1036 -62 1050 dirt",
                 "execute in minecraft:overworld run fill 965 -61 975 1036 -61 1050 grass_block", "kill @e[type=!player,distance=..80]");
         serverCheck(10, "a rift of the crops in front of OMORI: outlined first, nothing taken yet", player -> {
+            com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime() + 100000);
             var made = com.omori.omorimod.rift.GlitchRifts.openNear(player, com.omori.omorimod.headspace.ForestSegments.Segment.CROPS, true);
             if (made == null) {
                 return false;
@@ -2676,7 +2794,7 @@ public final class OmoriTestMod {
         });
         serverCheck(5 + com.omori.omorimod.rift.GlitchRifts.CLOSE_TICKS, "...it goes by itself", player -> rift.apply(player) == null);
         // None while the crops aren't there, nor round a player in creative.
-        commands(1, "vastforest lock crops", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(1, "vastforest lock all", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         serverCheck(1, "(due now)", player -> {
             com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime());
             return true;
@@ -8789,6 +8907,46 @@ public final class OmoriTestMod {
         }
     }
 
+    /** Set by a step to be run again next tick (a check waiting for something to happen: serverUntil). */
+    private boolean again;
+
+    /**
+     * Checks every tick on the server until {@code check} holds (at most {@code maxTicks} ticks): passes then, fails if
+     * it never does.
+     */
+    /** The same on the client: checks every tick until {@code check} holds (at most {@code maxTicks} ticks). */
+    private void until(int maxTicks, String name, java.util.function.BooleanSupplier check) {
+        int[] tried = {0};
+        step(1, () -> {
+            boolean ok = check.getAsBoolean();
+            if (!ok && ++tried[0] < maxTicks) {
+                again = true;
+                return;
+            }
+            LOGGER.info("[OMORITEST] {} {} (after {} ticks)", ok ? "PASS" : "FAIL", name, tried[0]);
+            tried[0] = 0;
+            if (!ok) {
+                failures++;
+            }
+        });
+    }
+
+    private void serverUntil(int maxTicks, String name, Predicate<ServerPlayer> check) {
+        int[] tried = {0};
+        step(1, () -> withServerPlayer(player -> {
+            boolean ok = check.test(player);
+            if (!ok && ++tried[0] < maxTicks) {
+                again = true;
+                return;
+            }
+            LOGGER.info("[OMORITEST] {} {} (after {} ticks)", ok ? "PASS" : "FAIL", name, tried[0]);
+            tried[0] = 0;
+            if (!ok) {
+                failures++;
+            }
+        }));
+    }
+
     private void serverCheck(int waitTicks, String name, Predicate<ServerPlayer> check) {
         step(waitTicks, () -> withServerPlayer(player -> {
             boolean ok = check.test(player);
@@ -9889,6 +10047,13 @@ public final class OmoriTestMod {
         if (stepIndex < steps.size()) {
             Step step = steps.get(stepIndex);
             step.action().run();
+            if (again) {
+                // (A check still waiting: again next tick.)
+                again = false;
+                stepIndex--;
+                countdown = 1;
+                return;
+            }
             countdown = stepIndex + 1 < steps.size() ? steps.get(stepIndex + 1).waitTicks() : 0;
         }
     }

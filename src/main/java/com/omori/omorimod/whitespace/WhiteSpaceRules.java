@@ -48,24 +48,29 @@ public final class WhiteSpaceRules {
     }
 
     // Breaking: stopped before it starts on the client (also creative's instant break), and on the server.
+    // (But a WATERMELON set down there: smashed.)
+
+    private static boolean melon(net.minecraft.world.level.block.state.BlockState state) {
+        return state.getBlock() instanceof com.omori.omorimod.melon.WatermelonBlock;
+    }
 
     @SubscribeEvent
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
-        if (in(event.getLevel())) {
+        if (in(event.getLevel()) && !melon(event.getLevel().getBlockState(event.getPos()))) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
-        if (in(event.getEntity().level())) {
+        if (in(event.getEntity().level()) && !melon(event.getState())) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onBreak(BlockEvent.BreakEvent event) {
-        if (in(event.getLevel())) {
+        if (in(event.getLevel()) && !melon(event.getState())) {
             event.setCanceled(true);
         }
     }

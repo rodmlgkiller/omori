@@ -41,6 +41,11 @@ public final class MariFaces {
         line("mari.advice.4", "smug");
         line("mari.advice.5", "content");
         line("mari.advice.6", "laugh");
+        // Her ADVICE for where the story is (headspace/MariAdvice).
+        String[][] story = {{"start", "laugh"}, {"met", "laugh"}, {"warned", "worried"}, {"machine", "surprised"}, {"hinted", "talk"},
+                {"given", "laugh"}, {"recycled", "surprised"}, {"portal", "gentle"}, {"recycling", "content"}, {"new_request", "talk"},
+                {"needs", "talk"}, {"need", "content"}, {"need_none", "talk"}, {"needs_ready", "laugh"}, {"needs_find", "gentle"}, {"done", "real_smile"}};
+        for (String[] s : story) line("mari.advice.story." + s[0], s[1]);
         // Her picnic.
         line("mari.picnic.ok", "laugh");
         line("mari.picnic.danger", "stern");

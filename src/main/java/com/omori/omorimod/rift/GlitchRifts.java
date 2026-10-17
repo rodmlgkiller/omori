@@ -53,8 +53,10 @@ import java.util.UUID;
 
 /**
  * GLITCH RIFTS: once a part of the Vast Forest is restored (ForestSegments), distorted pieces of it tear into the
- * Overworld near the players there (only the crops for now), its glitches coming out of them. Near each player in
- * survival, every few minutes (GlitchConfig), wherever they go: never a set number of them to run out. Each MARKED a
+ * Overworld near the players there (the crops', the train station's), its glitches coming out of them. Near each player in
+ * survival, every few minutes (GlitchConfig), wherever they go: never a set number of them to run out (and so a few
+ * at once, now and then). The higher a restored segment, the likelier its rifts: the highest's most of the time, the
+ * rest shared by those below (rift.lowerShare); each segment beyond the first makes them all come a tenth sooner. Each MARKED a
  * moment (an outline of glitches, the players near it glitching, shaking: client/RiftClient), then OPEN (the
  * Overworld's blocks there taken, the forest's put in their place, its art drawn over them, glitched), its glitches
  * coming as long as someone is near (a few at a time); then gone again (CLOSING), everything there put back as it was:
@@ -63,12 +65,17 @@ import java.util.UUID;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class GlitchRifts {
 
-    /** The segments whose rifts come, each with the map it tears out of. */
-    private static final Map<ForestSegments.Segment, Integer> SOURCES = Map.of(ForestSegments.Segment.CROPS, 95);
+    /** A segment whose rifts come, with the maps they tear out of. */
+    public record Source(ForestSegments.Segment segment, int... maps) {
+    }
+
+    /** The segments whose rifts come, from the lowest (its glitches' OMORI levels) to the highest. */
+    public static final List<Source> SOURCES = List.of(new Source(ForestSegments.Segment.CROPS, 95),
+            new Source(ForestSegments.Segment.TRAIN, 103, 105));
     /** How long it is outlined before it tears in, how long it takes to go (ticks). */
     public static final int MARK_TICKS = 40, CLOSE_TICKS = 30;
-    /** No two closer than this (blocks, middle to middle): a player with one this near gets no other. */
-    public static final double SPACING = 96;
+    /** No two closer than this (blocks, middle to middle): never one over another. */
+    public static final double SPACING = 40;
     /** How far in front of a player one comes (blocks, its middle). */
     private static final double FROM = 15, TO = 26;
     /** With nobody this near (blocks) for EMPTY_TICKS, it goes. */
@@ -123,8 +130,7 @@ public final class GlitchRifts {
         if (now % 20 != 0 || !GlitchConfig.rifts()) {
             return;
         }
-        List<ForestSegments.Segment> open = new ArrayList<>(SOURCES.keySet());
-        open.retainAll(ForestSegments.unlocked(level.getServer()));
+        List<Source> open = unlocked(level.getServer());
         for (ServerPlayer player : level.players()) {
             if (open.isEmpty() || player.isSpectator() || player.isCreative()) {
                 // (Its first one some time after there is one to come.)
@@ -135,16 +141,42 @@ public final class GlitchRifts {
             if (now < next) {
                 continue;
             }
-            if (data.rifts.stream().anyMatch(r -> r.distanceTo(player.getX(), player.getZ()) < SPACING)) {
-                // One near already: looked at again in a while.
-                NEXT.put(player.getUUID(), now + 600);
-                continue;
-            }
-            GlitchRift rift = openNear(player, open.get(level.random.nextInt(open.size())), false);
-            int min = GlitchConfig.riftMinMinutes(), max = Math.max(min, GlitchConfig.riftMaxMinutes());
+            GlitchRift rift = openNear(player, pick(open, level.random).segment(), false);
             // (Nowhere fit: tried again soon.)
-            NEXT.put(player.getUUID(), rift == null ? now + 200 : now + 1200L * min + level.random.nextInt(1200 * (max - min) + 1));
+            NEXT.put(player.getUUID(), rift == null ? now + 200 : now + interval(open.size(), level.random));
         }
+    }
+
+    /** The segments whose rifts come now (theirs restored), lowest first. */
+    public static List<Source> unlocked(MinecraftServer server) {
+        var restored = ForestSegments.unlocked(server);
+        return SOURCES.stream().filter(s -> restored.contains(s.segment())).toList();
+    }
+
+    /**
+     * Which of them a rift comes from: the highest most of the time; the rest of the time (rift.lowerShare) one of those
+     * below it, as likely as each other.
+     */
+    public static Source pick(List<Source> open, RandomSource random) {
+        if (open.size() == 1 || random.nextDouble() >= GlitchConfig.riftLowerShare()) {
+            return open.get(open.size() - 1);
+        }
+        return open.get(random.nextInt(open.size() - 1));
+    }
+
+    /** How long (ticks) until the next rift near a player: rift.minMinutes to rift.maxMinutes, a tenth less for each segment beyond the first. */
+    public static long interval(int segments, RandomSource random) {
+        int min = GlitchConfig.riftMinMinutes(), max = Math.max(min, GlitchConfig.riftMaxMinutes());
+        double sooner = Math.pow(1 - GlitchConfig.riftFasterEachTier(), Math.max(0, segments - 1));
+        return Math.round((1200L * min + random.nextInt(1200 * (max - min) + 1)) * sooner);
+    }
+
+    @Nullable
+    private static Source source(ForestSegments.Segment segment) {
+        for (Source s : SOURCES) {
+            if (s.segment() == segment) return s;
+        }
+        return null;
     }
 
     /** When the next rift may come near that player (game time; tests). */
@@ -232,14 +264,15 @@ public final class GlitchRifts {
     @Nullable
     public static GlitchRift openNear(ServerPlayer player, ForestSegments.Segment segment, boolean anywhere) {
         ServerLevel level = player.serverLevel();
-        Integer map = SOURCES.get(segment);
-        if (map == null || level.dimension() != Level.OVERWORLD) {
+        Source source = source(segment);
+        if (source == null || level.dimension() != Level.OVERWORLD) {
             return null;
         }
         Data data = data(level.getServer());
         RandomSource random = level.random;
-        HsMap hs = Headspace.map(map);
         for (int attempt = 0; attempt < 16; attempt++) {
+            int map = source.maps()[random.nextInt(source.maps().length)];
+            HsMap hs = Headspace.map(map);
             Shape shape = shape(hs, map, random);
             if (shape == null) {
                 continue;
@@ -249,6 +282,11 @@ public final class GlitchRifts {
             double cx = player.getX() - Mth.sin(yaw * Mth.DEG_TO_RAD) * distance, cz = player.getZ() + Mth.cos(yaw * Mth.DEG_TO_RAD) * distance;
             int originX = Mth.floor(cx) - shape.w, originZ = Mth.floor(cz) - shape.h;
             if (!anywhere && data.rifts.stream().anyMatch(r -> Math.hypot(r.centreX() - cx, r.centreZ() - cz) < SPACING)) {
+                continue;
+            }
+            // (Never over another one, even where it may come anywhere.)
+            if (data.rifts.stream().anyMatch(r -> originX - 2 < r.originX + 2 * r.w + 2 && r.originX - 2 < originX + 2 * shape.w + 2
+                    && originZ - 2 < r.originZ + 2 * r.h + 2 && r.originZ - 2 < originZ + 2 * shape.h + 2)) {
                 continue;
             }
             int[] site = site(level, hs, shape, originX, originZ);
@@ -579,9 +617,9 @@ public final class GlitchRifts {
         event.getDispatcher().register(Commands.literal("rift").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("spawn").executes(c -> spawnCommand(c.getSource().getPlayerOrException(), ForestSegments.Segment.CROPS))
                         .then(Commands.argument("segment", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(
-                                SOURCES.keySet().stream().map(ForestSegments.Segment::id), b)).executes(c -> {
+                                SOURCES.stream().map(s -> s.segment().id()), b)).executes(c -> {
                             ForestSegments.Segment s = ForestSegments.Segment.byId(StringArgumentType.getString(c, "segment"));
-                            if (s == null || !SOURCES.containsKey(s)) {
+                            if (s == null || source(s) == null) {
                                 c.getSource().sendFailure(Component.translatable("command.omori.rift.no_source", StringArgumentType.getString(c, "segment")));
                                 return 0;
                             }
@@ -647,6 +685,6 @@ public final class GlitchRifts {
 
     /** (Its segments' maps, for the client's tests.) */
     public static int[] sources() {
-        return SOURCES.values().stream().mapToInt(Integer::intValue).toArray();
+        return SOURCES.stream().flatMapToInt(s -> java.util.Arrays.stream(s.maps())).toArray();
     }
 }

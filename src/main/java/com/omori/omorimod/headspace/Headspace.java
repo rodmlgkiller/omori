@@ -465,6 +465,8 @@ public final class Headspace {
                 }
             }
         }
+        // Its WATERMELONS (not smashed yet).
+        com.omori.omorimod.melon.ForestMelons.place(blocks, level.getServer(), id);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int ty = -1; ty <= map.height; ty++) {
             for (int tx = -1; tx <= map.width; tx++) {

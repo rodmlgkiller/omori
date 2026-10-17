@@ -108,7 +108,8 @@ public final class RecycleMachine {
     /**
      * What it asks for, in turn: first the LOST DATA the mirror gives, for OMORI's BREAD (headspace/ForestStory); then
      * the forest's things (5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt) for the KEY F, and the
-     * CROPS come back (ForestStory.restoreCrops).
+     * CROPS come back (ForestStory.restore); then what the train station is made of (15 wool, 100 sticks, 5 water buckets,
+     * 15 fences, 40 planks, 10 saplings): it comes back.
      */
     public static final List<Request> REQUESTS = List.of(
             new Request(List.of(Need.of(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())),
@@ -117,7 +118,15 @@ public final class RecycleMachine {
                     Need.of(net.minecraft.tags.ItemTags.FLOWERS, "flowers", 6, true),
                     Need.of(net.minecraft.tags.ItemTags.LOGS, "logs", 10, false),
                     Need.of(() -> net.minecraft.world.item.Items.DIRT, 30)),
-                    () -> new ItemStack(ModItems.KEYS.get('F').get()), 'F'));
+                    () -> new ItemStack(ModItems.KEYS.get('F').get()), 'F'),
+            // The train station's (headspace/ForestStory.restore: the TRAIN segment, its rifts): nothing out of the chute.
+            new Request(List.of(Need.of(net.minecraft.tags.ItemTags.WOOL, "wool", 15, false),
+                    Need.of(() -> net.minecraft.world.item.Items.STICK, 100),
+                    Need.of(() -> net.minecraft.world.item.Items.WATER_BUCKET, 5),
+                    Need.of(net.minecraft.tags.ItemTags.FENCES, "fences", 15, false),
+                    Need.of(net.minecraft.tags.ItemTags.PLANKS, "planks", 40, false),
+                    Need.of(net.minecraft.tags.ItemTags.SAPLINGS, "saplings", 10, false)),
+                    () -> ItemStack.EMPTY));
 
     /**
      * When the next thing may set off into it (ticks, a fraction kept): each one in a row a tenth sooner than the last
@@ -255,6 +264,10 @@ public final class RecycleMachine {
         Component line = data.recycling < 0 ? com.omori.omorimod.headspace.ForestStory.machineLine(player) : null;
         PacketDistributor.sendToPlayer(player, new RecyclePayload(entries(data), line != null ? line : said(data), false));
         WATCHING.add(player.getUUID());
+        if (!data.seen && current(data) != null) {
+            data.seen = true;
+            data.setDirty();
+        }
     }
 
     /** What it asks for now, how many it has of each. */
@@ -269,6 +282,46 @@ public final class RecycleMachine {
             }
         }
         return entries;
+    }
+
+    /**
+     * What it asks for now, for "Mari?"'s ADVICE: each thing's name, how many it has and wants, how many of them the player
+     * carries (different ones it hasn't had, for those it wants all different); whether anyone has looked at its list
+     * since it asked; whether it is recycling. Null when it asks for nothing more.
+     */
+    public record Wanted(List<Component> names, int[] given, int[] needed, int[] carried, boolean seen, boolean recycling) {
+    }
+
+    @javax.annotation.Nullable
+    public static Wanted wanted(ServerPlayer player) {
+        Data data = data(player.server);
+        Request request = current(data);
+        if (request == null) {
+            return null;
+        }
+        int n = request.needs().size();
+        List<Component> names = new ArrayList<>();
+        int[] given = new int[n], needed = new int[n], carried = new int[n];
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < n; i++) {
+            Need need = request.needs().get(i);
+            names.add(need.label() != null ? Component.translatable(KEY + "need." + need.label()) : need.shown().get().get(0).getHoverName());
+            given[i] = Math.min(data.given(i), need.count());
+            needed[i] = need.count();
+            java.util.Set<Item> kinds = new java.util.HashSet<>();
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                ItemStack stack = inventory.getItem(slot);
+                if (slot >= Inventory.INVENTORY_SIZE && slot < Inventory.INVENTORY_SIZE + 4 || stack.isEmpty() || !need.matches().test(stack)) {
+                    continue;
+                }
+                if (!need.distinct()) {
+                    carried[i] += stack.getCount();
+                } else if (!data.gave(i, stack) && kinds.add(stack.getItem())) {
+                    carried[i]++;
+                }
+            }
+        }
+        return new Wanted(names, given, needed, carried, data.seen, data.recycling >= 0);
     }
 
     /** What it says of itself: recycling, asking for things, wanting nothing. */
@@ -411,9 +464,9 @@ public final class RecycleMachine {
         } else if (t == GIVE_AT) {
             Request request = current(data);
             ItemStack reward = request == null ? ItemStack.EMPTY : request.reward().get();
+            // Out of its chute (where things go in), with the sound things make going in, a puff.
+            Vec3 out = hole().add(FACING.getStepX() * 0.35, 0, FACING.getStepZ() * 0.35);
             if (!reward.isEmpty()) {
-                // Out of its chute (where things go in), with the sound things make going in, a puff.
-                Vec3 out = hole().add(FACING.getStepX() * 0.35, 0, FACING.getStepZ() * 0.35);
                 if (request.key() != null) {
                     // A KEY: set down on the ground just in front of its chute, as KEYS lie about.
                     Vec3 spot = keySpot();
@@ -437,11 +490,13 @@ public final class RecycleMachine {
                         OmoriMessages.show(player, Component.translatable(KEY + "gave", reward.getHoverName()));
                     }
                 }
-                if (data.request == 0) {
-                    com.omori.omorimod.headspace.ForestStory.recycled(level, out);
-                } else if (data.request == 1) {
-                    // (The KEY F: then the CROPS come back.)
-                    com.omori.omorimod.headspace.ForestStory.restoreCrops(level, out);
+            }
+            switch (data.request) {
+                case 0 -> com.omori.omorimod.headspace.ForestStory.recycled(level, out);
+                // (The KEY F: then the CROPS come back; the train station's things: it comes back.)
+                case 1 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.CROPS, out);
+                case 2 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.TRAIN, out);
+                default -> {
                 }
             }
         } else if (t >= DONE_AT) {
@@ -449,6 +504,7 @@ public final class RecycleMachine {
             data.request++;
             data.given = new int[0];
             data.kinds.clear();
+            data.seen = false;
             data.recycling = -1;
             data.setDirty();
             sync(level, data);
@@ -478,6 +534,7 @@ public final class RecycleMachine {
         Data data = data(server);
         data.request = 0;
         data.given = new int[0];
+        data.seen = false;
         combo = 0;
         nextTake = 0;
         data.kinds.clear();
@@ -516,6 +573,8 @@ public final class RecycleMachine {
         int[] given = new int[0];
         final List<String> kinds = new ArrayList<>();
         long recycling = -1;
+        /** Whether anyone has looked at its list since it asked for this ("Mari?"'s ADVICE: then she knows what it wants). */
+        boolean seen;
 
         int given(int need) {
             return need < given.length ? given[need] : 0;
@@ -540,6 +599,7 @@ public final class RecycleMachine {
             d.request = tag.getInt("Request");
             d.given = tag.getIntArray("Given");
             d.recycling = tag.contains("Recycling") ? tag.getLong("Recycling") : -1;
+            d.seen = tag.getBoolean("Seen");
             net.minecraft.nbt.ListTag kinds = tag.getList("Kinds", net.minecraft.nbt.Tag.TAG_STRING);
             for (int i = 0; i < kinds.size(); i++) d.kinds.add(kinds.getString(i));
             return d;
@@ -550,6 +610,7 @@ public final class RecycleMachine {
             tag.putInt("Request", request);
             tag.putIntArray("Given", given);
             tag.putLong("Recycling", recycling);
+            tag.putBoolean("Seen", seen);
             net.minecraft.nbt.ListTag kinds = new net.minecraft.nbt.ListTag();
             for (String k : this.kinds) kinds.add(net.minecraft.nbt.StringTag.valueOf(k));
             tag.put("Kinds", kinds);

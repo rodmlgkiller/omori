@@ -306,30 +306,55 @@ public final class ForestStory {
         return new Vec3(at.blockX(0) + 2 * 23.5, at.y() + 2.5, at.blockZ(0) + 2 * 47);
     }
 
-    /**
-     * The RECYCLING MACHINE gave its second request's KEY F: the CROPS come back (ForestSegments), glitching into
-     * being with their noise until they hold, everyone in the forest seeing it; whoever was nearest watching (the
-     * camera on them).
-     */
+    /** The RECYCLING MACHINE gave its second request's KEY F: the CROPS come back (see {@link #restore}). */
     public static void restoreCrops(ServerLevel level, Vec3 at) {
+        restore(level, ForestSegments.Segment.CROPS, at);
+    }
+
+    /**
+     * A request of the RECYCLING MACHINE done: a segment comes back (ForestSegments; its GLITCH RIFTS with it), glitching
+     * into being with its noise until it holds, everyone in the forest seeing it; whoever was nearest watching (a camera
+     * of its own on it: client beat "restore:&lt;segment&gt;", the crops' own).
+     */
+    public static void restore(ServerLevel level, ForestSegments.Segment segment, Vec3 at) {
         MinecraftServer server = level.getServer();
-        if (ForestSegments.unlocked(server).contains(ForestSegments.Segment.CROPS)) {
+        if (ForestSegments.unlocked(server).contains(segment)) {
             return;
         }
         later(server, 30, () -> {
-            ForestSegments.set(server, ForestSegments.Segment.CROPS, true);
-            Vec3 seam = cropsSeam();
+            ForestSegments.set(server, segment, true);
+            Vec3 seam = seam(segment);
             level.playSound(null, seam.x, seam.y, seam.z, ModSounds.MARI_DISTORT.get(), SoundSource.BLOCKS, 2, 0.8F);
             level.playSound(null, seam.x, seam.y, seam.z, ModSounds.MARI_STATIC.get(), SoundSource.BLOCKS, 2, 0.9F);
             ServerPlayer nearest = null;
             for (ServerPlayer p : level.players()) {
-                PacketDistributor.sendToPlayer(p, payload(server, "fx:restore:crops"));
+                PacketDistributor.sendToPlayer(p, payload(server, "fx:restore:" + segment.id()));
                 if (p.distanceToSqr(at) < 40 * 40 && (nearest == null || p.distanceToSqr(at) < nearest.distanceToSqr(at))) nearest = p;
             }
             if (nearest != null && !PLAYING.containsKey(nearest.getUUID())) {
-                beat(nearest, "crops");
+                beat(nearest, segment == ForestSegments.Segment.CROPS ? "crops" : "restore:" + segment.id());
             }
         });
+    }
+
+    /** The middle of a segment's maps (at their ground): what its cinematic looks at; null: the playground's. */
+    public static Vec3 middle( ForestSegments.Segment segment) {
+        double x0 = Double.MAX_VALUE, z0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, z1 = -Double.MAX_VALUE, y = 0;
+        for (int id : segment == null ? new int[]{Headspace.PLAYGROUND} : segment.maps) {
+            HsWorld.Placement at = HsWorld.placement(id);
+            HsMap map = Headspace.map(id);
+            x0 = Math.min(x0, at.blockX(0));
+            z0 = Math.min(z0, at.blockZ(0));
+            x1 = Math.max(x1, at.blockX(map.width));
+            z1 = Math.max(z1, at.blockZ(map.height));
+            y = at.y();
+        }
+        return new Vec3((x0 + x1) / 2, y + 1, (z0 + z1) / 2);
+    }
+
+    /** Where a segment's coming back is heard: the crops' by the playground's way south; the others' from their middle. */
+    public static Vec3 seam(ForestSegments.Segment segment) {
+        return segment == ForestSegments.Segment.CROPS ? cropsSeam() : middle(segment).add(0, 1.5, 0);
     }
 
     /** The way out comes (a cinematic for whoever made it come). */

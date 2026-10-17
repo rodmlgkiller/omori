@@ -306,13 +306,37 @@ public class WhiteSpaceSceneScreen extends Screen {
                 // (Over: she looks back at what she was doing.)
                 case "talk" -> now(message(mariLine("line." + new java.util.Random().nextInt(MARI_LINES))),
                         send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
-                case "advice" -> now(message(mariLine(advice())), send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
+                case "advice" -> {
+                    // What to do next (MariAdvicePayload, sent as she was talked to): each of its lines in turn.
+                    List<Step> steps = new java.util.ArrayList<>();
+                    for (Component line : advice.isEmpty() ? List.of(mariLine(advice())) : advice) {
+                        steps.add(message(line));
+                    }
+                    steps.add(send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
+                    now(steps.toArray(Step[]::new));
+                }
                 default -> now(send(WhiteSpaceActionPayload.Action.MARI_TALK_END));
             }
         }));
     }
 
-    /** Her advice: about OMORI being hurt if it is, else one of her tips. */
+    /** Her ADVICE for where the story is (MariAdvicePayload, headspace/MariAdvice), the last she was talked to. */
+    private static List<Component> advice = List.of();
+
+    static {
+        com.omori.omorimod.network.MariAdvicePayload.clientHandler = payload -> advice = payload.lines();
+    }
+
+    /** (Loads the class, so its handlers are set.) */
+    public static void init0() {
+    }
+
+    /** For tests: her ADVICE as told. */
+    public static List<Component> adviceForTests() {
+        return advice;
+    }
+
+    /** (Before the server tells her: about OMORI being hurt if it is, else one of her tips.) */
     private static final int MARI_ADVICE = 7;
 
     private static String advice() {
@@ -369,6 +393,10 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "overworld" -> screen.storyLines("overworld", 4);
             case "crops" -> screen.cropsComeBack();
             default -> {
+                if (beat.startsWith("restore:")) {
+                    var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
+                    if (segment != null) screen.segmentComesBack(segment);
+                }
             }
         }
         return screen;
@@ -385,6 +413,23 @@ public class WhiteSpaceSceneScreen extends Screen {
         net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(x, at.y() + 16, at.blockZ(0) + 2 * 37);
         net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(x, at.y() + 10, at.blockZ(0) + 2 * 41);
         net.minecraft.world.phys.Vec3 look = new net.minecraft.world.phys.Vec3(x, at.y() + 1, at.blockZ(0) + 2 * 57);
+        then(call(() -> {
+            ForestStoryClient.cinematic(from, to, look, ticks * 50L + 1000);
+            CameraShake.shake((long) (ticks * 50 * 0.75F / speed), 70, 2, true);
+            ForestStoryClient.screenErrors(900);
+        }), wait(ticks * 3 + 50), call(ForestStoryClient::endCinematic));
+    }
+
+    /**
+     * Another segment comes back (ForestStory.restore): a camera of its own coming from the playground's side, high over it,
+     * gliding down towards its middle while it glitches into being until it holds; then back.
+     */
+    private void segmentComesBack(com.omori.omorimod.headspace.ForestSegments.Segment segment) {
+        int ticks = com.omori.omorimod.headspace.ForestStory.RESTORE_TICKS;
+        net.minecraft.world.phys.Vec3 look = com.omori.omorimod.headspace.ForestStory.middle(segment);
+        net.minecraft.world.phys.Vec3 playground = com.omori.omorimod.headspace.ForestStory.middle(null);
+        net.minecraft.world.phys.Vec3 side = playground.subtract(look).multiply(1, 0, 1).normalize();
+        net.minecraft.world.phys.Vec3 from = look.add(side.scale(46)).add(0, 30, 0), to = look.add(side.scale(30)).add(0, 18, 0);
         then(call(() -> {
             ForestStoryClient.cinematic(from, to, look, ticks * 50L + 1000);
             CameraShake.shake((long) (ticks * 50 * 0.75F / speed), 70, 2, true);

@@ -84,9 +84,16 @@ public final class ForestStoryClient {
             case "" -> {
             }
             case "fx:mirror" -> mirrorGlitch = Util.getMillis();
-            case "fx:restore:crops" -> restore(com.omori.omorimod.headspace.ForestSegments.Segment.CROPS);
             case "fx:loading" -> loading();
-            default -> mc.setScreen(WhiteSpaceSceneScreen.story(payload.beat()));
+            default -> {
+                if (payload.beat().startsWith("fx:restore:")) {
+                    // A segment coming back (ForestStory.restore).
+                    var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(payload.beat().substring("fx:restore:".length()));
+                    if (segment != null) restore(segment);
+                } else {
+                    mc.setScreen(WhiteSpaceSceneScreen.story(payload.beat()));
+                }
+            }
         }
     }
 
@@ -147,7 +154,7 @@ public final class ForestStoryClient {
         }
         float p = restoreProgress();
         ForestGlitchTraces.fading = p;
-        Vec3 seam = ForestStory.cropsSeam();
+        Vec3 seam = ForestStory.seam(restoring);
         if (p >= 1) {
             level.playLocalSound(seam.x, seam.y, seam.z, ModSounds.MARI_TV_OFF.get(), net.minecraft.sounds.SoundSource.BLOCKS, 1.5F, 1, false);
             restoring = null;

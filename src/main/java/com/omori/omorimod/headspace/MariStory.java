@@ -227,6 +227,8 @@ public final class MariStory {
         } else {
             scene = Scene.MARI_TALK;
         }
+        // (Her ADVICE, if she is asked for it: for where the story is now.)
+        PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariAdvicePayload(MariAdvice.of(player)));
         WhiteSpaceStory.play(player, scene);
     }
 
