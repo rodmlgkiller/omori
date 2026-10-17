@@ -143,10 +143,13 @@ public final class MariShop {
 
     // ---------------------------------------------------------------- the lemonade stand (map 105)
 
-    /** The stand (map 105's: its picture's middle, 14 blocks in, its front 55.6 down): where she serves from, behind it. */
+    /**
+     * The stand (map 105's: its picture's middle, 14 blocks in, its front 55.6 down): where she serves from, behind it, on
+     * the walkable tile there (row 26; the stand's own tile is walled).
+     */
     public static Vec3 behindCounter() {
         HsWorld.Placement at = HsWorld.placement(105);
-        return new Vec3(at.blockX(0) + 14, at.y() + 1, at.blockZ(0) + 54.4);
+        return new Vec3(at.blockX(0) + 14, at.y() + 1, at.blockZ(0) + 53.4);
     }
 
     /** The counter's front middle, at OMORI's eyes (the camera turns to it). */
@@ -175,7 +178,12 @@ public final class MariShop {
             return;
         }
         MinecraftServer server = player.server;
-        switch (stage(server)) {
+        Stage stage = stage(server);
+        // (Not at her stand any more, OMORI not having had one: TOAST, brought back elsewhere... as if it hadn't been yet.)
+        if (stage == Stage.STAND && !atStand(MariStory.find(server))) {
+            stage = Stage.NONE;
+        }
+        switch (stage) {
             case NONE -> {
                 // By the WATERMELON at the train station, with her: her stand.
                 MariEntity mari = with(player);
@@ -184,7 +192,7 @@ public final class MariShop {
                 }
             }
             case STAND -> {
-                // Not away without a lemonade: back to the stand, "come back!".
+                // Not away without a lemonade (while she is there to sell it): back to the stand, "come back!".
                 Vec3 stand = behindCounter();
                 double d = Math.hypot(player.getX() - stand.x, player.getZ() - stand.z);
                 if (d > LEASH && d < LEASH * 4 && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 105) {
@@ -208,6 +216,11 @@ public final class MariShop {
             default -> {
             }
         }
+    }
+
+    /** Whether she is at her stand, on her feet. */
+    static boolean atStand(@Nullable MariEntity mari) {
+        return mari != null && !mari.isToast() && mari.isAlive() && mari.position().distanceTo(behindCounter()) < 2;
     }
 
     /** Off to her stand, unseen (invisible: not her fading, MariFade; her voice from nowhere: client beat "lemonade"). */

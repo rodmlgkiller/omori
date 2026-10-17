@@ -2622,12 +2622,18 @@ public final class OmoriTestMod {
         // takes it. At her picnics, her MAILBOX: SNACKS and TOYS at OMORI's prices, anew every day.
         java.util.function.Function<ServerPlayer, List<String>> shopAdvice = player -> com.omori.omorimod.headspace.MariAdvice.of(player).stream()
                 .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
-        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest unlock all", "vastforest story visited",
-                "effect give @s minecraft:resistance 900 4 true", "clams @s set 500", "omoriexp @s level 5", forestTp(105, 6.5F, 37F, 3, 180, 10));
-        serverCheck(30, "(MARI's shop from the start; \"Mari?\" following OMORI at the train station)", player -> {
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest unlock all",
+                "effect give @s minecraft:resistance 900 4 true", "clams @s set 500", "omoriexp @s level 5");
+        // (From the start before going there: whatever the world was at.)
+        serverCheck(1, "(MARI's shop from the start)", player -> {
             com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, 3);
             com.omori.omorimod.headspace.MariShop.reset(player.server);
             com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
+            return true;
+        });
+        commands(1, "vastforest story visited", forestTp(105, 6.5F, 37F, 3, 180, 10));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(30, "(\"Mari?\" following OMORI at the train station)", player -> {
             com.omori.omorimod.headspace.MariStory.summonFor(player);
             LOGGER.info("[OMORITEST] advice: {}", shopAdvice.apply(player));
             return shopAdvice.apply(player).equals(List.of("lemonade"));
@@ -2644,7 +2650,9 @@ public final class OmoriTestMod {
             var mari = maris(player).get(0);
             LOGGER.info("[OMORITEST] at the stand: invisible {}, at {} (counter {}), stage {}, no AI {}", mari.isInvisible(), mari.position(),
                     com.omori.omorimod.headspace.MariShop.behindCounter(), com.omori.omorimod.headspace.MariShop.stage(player.server), mari.isNoAi());
+            LOGGER.info("[OMORITEST] ...free there: {}, HEART {}/{}", player.serverLevel().noCollision(mari), mari.getHealth(), mari.getMaxHealth());
             return mari.isInvisible() && mari.position().distanceTo(com.omori.omorimod.headspace.MariShop.behindCounter()) < 1
+                    && player.serverLevel().noCollision(mari)
                     && com.omori.omorimod.headspace.MariShop.stage(player.server) == com.omori.omorimod.headspace.MariShop.Stage.STAND;
         });
         until(120, "...OMORI looking about for her, turned away from the stand", () -> com.omori.omorimod.client.ForestStoryClient.lookingAboutForTests()
@@ -2652,7 +2660,8 @@ public final class OmoriTestMod {
         step(30, () -> screenshot("omoritest_lemonade_call.png"));
         advance("headspace.omori.story.lemonade.0");
         until(300, "...her glitch at the stand, OMORI turned to it: there she is behind the counter", () -> sceneLineIs("headspace.omori.story.lemonade.1"));
-        serverCheck(1, "...seen now", player -> !maris(player).get(0).isInvisible());
+        serverCheck(1, "...seen now", player -> !maris(player).get(0).isInvisible()
+                && maris(player).get(0).getHealth() == maris(player).get(0).getMaxHealth() && !maris(player).get(0).isToast());
         step(5, () -> screenshot("omoritest_lemonade_welcome.png"));
         advance("headspace.omori.story.lemonade.1");
         until(120, "...half price for her great brother", () -> sceneLineIs("headspace.omori.story.lemonade.2"));

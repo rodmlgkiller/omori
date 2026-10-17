@@ -453,15 +453,15 @@ public class WhiteSpaceSceneScreen extends Screen {
     }
 
     /**
-     * MARI's lemonade stand (headspace/MariShop): "OMORI, check this out!" from nowhere, OMORI turned away from the stand,
-     * looking about for her; her glitch at the stand (MARI_LEMONADE_SHOW), OMORI turns to it: there she is behind its
+     * MARI's lemonade stand (headspace/MariShop): "OMORI, check this out!" from nowhere, OMORI turned away from the stand
+     * (its back to it, still); her glitch at the stand (MARI_LEMONADE_SHOW), OMORI turns to it: there she is behind its
      * counter: her famous lemonade, the first one free; half price for her great brother.
      */
     private void lemonade() {
         net.minecraft.world.phys.Vec3 counter = com.omori.omorimod.headspace.MariShop.counter();
         net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
         float toward = p == null ? 0 : (float) Math.toDegrees(Math.atan2(-(counter.x - p.getX()), counter.z - p.getZ()));
-        then(wait(10), call(() -> ForestStoryClient.lookAbout(toward + 180, 40)), wait(40),
+        then(wait(10), call(() -> ForestStoryClient.lookAbout(toward + 180, 0)), wait(40),
                 message(storyLine("lemonade.0")), wait(80),
                 send(WhiteSpaceActionPayload.Action.MARI_LEMONADE_SHOW),
                 call(() -> {

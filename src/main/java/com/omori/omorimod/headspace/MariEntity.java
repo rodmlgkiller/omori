@@ -238,8 +238,8 @@ public class MariEntity extends PathfinderMob {
         if (MariPicnic.safe(this) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
-        // Falls never hurt her.
-        if (source.is(DamageTypeTags.IS_FALL)) {
+        // Falls never hurt her; nor being inside a block (the Vast Forest's unseen walls are everywhere, her stand's too).
+        if (source.is(DamageTypeTags.IS_FALL) || source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) {
             return false;
         }
         // Nothing an OMORI does hurts her (its skills, toys, what it sets off).
