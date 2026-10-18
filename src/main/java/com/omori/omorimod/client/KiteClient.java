@@ -47,8 +47,9 @@ import java.util.Map;
 /**
  * KITE KID's kite (headspace/Kite) as seen. Held up by an OMORI falling from high up: its left arm raised (the model's,
  * HumanoidModelMixin), the kite over its hand by its string, flapping and swaying, opening as the arm goes up and folding
- * away as it comes down; in first person, the arm coming up from the view's lower left, the kite over it. Lying in
- * PINWHEEL FOREST, trembling (afraid of something), for an OMORI that hasn't taken it: each one sees its own.
+ * away as it comes down; in first person, half the arm up at the view's left, only the kite's string going up from its
+ * hand out of sight. Lying in PINWHEEL FOREST, trembling (afraid of something), for an OMORI that hasn't taken it: each
+ * one sees its own.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class KiteClient {
@@ -58,6 +59,8 @@ public final class KiteClient {
     private static final int FRAMES = 3;
     /** How big it is drawn (blocks: as wide as its drawing, as tall). */
     private static final float WIDE = 1.0F, TALL = WIDE * 82 / 66;
+    /** Its drawing's rows; from STRING down, only its string (the kite over it). */
+    private static final float ROWS = 82, STRING = 27;
     /** How long it takes to come out, and to be put away (ticks). */
     private static final float OPENING = 6, FOLDING = 4;
     /** Who holds it up (entity id): since when (game time), and since when it is being put away (or NONE). */
@@ -136,25 +139,30 @@ public final class KiteClient {
         model.leftArm.zRot = Mth.lerp(e, model.leftArm.zRot, 0.18F);
     }
 
+    private static void drawKite(PoseStack pose, MultiBufferSource buffers, int light, float ageInTicks, float out, boolean mirrored) {
+        drawKite(pose, buffers, light, ageInTicks, out, mirrored, 0);
+    }
+
     /**
      * The kite with its string's end at the pose's origin, going up (+y) from it; {@code mirrored}: its drawing turned
      * about (the kite to the right of its string, +x). Opened {@code out} (0..1), flapping, turned a little in the wind.
+     * Of its drawing, from {@code fromRow} down (STRING: its string alone).
      */
-    private static void drawKite(PoseStack pose, MultiBufferSource buffers, int light, float ageInTicks, float out, boolean mirrored) {
+    private static void drawKite(PoseStack pose, MultiBufferSource buffers, int light, float ageInTicks, float out, boolean mirrored, float fromRow) {
         float e = ease(out);
         pose.pushPose();
         pose.mulPose(Axis.ZP.rotationDegrees(Mth.sin(ageInTicks * 0.11F) * 7 * (mirrored ? -1 : 1)));
         pose.scale(e, e, e);
         int frame = (int) (ageInTicks / 4) % FRAMES;
-        float u0 = (float) frame / FRAMES, u1 = (float) (frame + 1) / FRAMES;
+        float u0 = (float) frame / FRAMES, u1 = (float) (frame + 1) / FRAMES, v0 = fromRow / ROWS, top = TALL * (1 - v0);
         // (Its string's end, the drawing's lower right, at the origin: the kite up to its left; mirrored, to its right.)
         float x0 = mirrored ? WIDE : -WIDE;
         VertexConsumer out2 = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         PoseStack.Pose at = pose.last();
-        vertex(out2, at, x0, TALL, u0, 0, light);
+        vertex(out2, at, x0, top, u0, v0, light);
         vertex(out2, at, x0, 0, u0, 1, light);
         vertex(out2, at, 0, 0, u1, 1, light);
-        vertex(out2, at, 0, TALL, u1, 0, light);
+        vertex(out2, at, 0, top, u1, v0, light);
         pose.popPose();
     }
 
@@ -235,11 +243,11 @@ public final class KiteClient {
                 arm(model.leftSleeve, pose, buffers.getBuffer(RenderType.entityTranslucent(skin)), light);
             }
         }
-        // Its hand: the arm's end (here up), its middle; the kite smaller here, over toward the view's middle, seen whole.
+        // Its hand: the arm's end (here up), its middle; from it only the kite's string, up out of sight (the kite over it).
         pose.translate(1 / 16F, 10 / 16F, 0);
-        pose.mulPose(Axis.ZP.rotationDegrees(-10));
-        pose.scale(0.45F, 0.45F, 0.45F);
-        drawKite(pose, buffers, light, age, out, true);
+        pose.mulPose(Axis.ZP.rotationDegrees(18));
+        pose.scale(1.6F, 1.6F, 1.6F);
+        drawKite(pose, buffers, light, age, out, true, STRING);
         pose.popPose();
         drawnInHand = net.minecraft.Util.getMillis();
     }
