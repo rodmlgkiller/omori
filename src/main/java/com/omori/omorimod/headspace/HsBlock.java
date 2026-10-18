@@ -18,12 +18,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The Vast Forest's invisible blocks (the maps' art is drawn by HeadspaceAnchor's renderer): its floor, the forest
  * and things nobody walks through, and the ones used: the mirror (looked at), the signpost (read), a picnic's food
  * (eaten), a bench (sat on), the RECYCLING MACHINE (its list), what says something in BLACK SPACE's sequences (talked
- * to).
+ * to), KITE KID's kite (taken, by each OMORI for itself: Kite).
  */
 public class HsBlock extends Block {
 
     public enum Kind {
-        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE
     }
 
     private final Kind kind;
@@ -59,6 +59,7 @@ public class HsBlock extends Block {
             case PICNIC, TALK -> FOOD;
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
+            case KITE -> Kite.shape(context);
         };
     }
 
@@ -66,7 +67,7 @@ public class HsBlock extends Block {
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, true), POST);
-            case PICNIC, TALK -> Shapes.empty();
+            case PICNIC, TALK, KITE -> Shapes.empty();
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             default -> Shapes.block();
@@ -78,10 +79,13 @@ public class HsBlock extends Block {
         return true;
     }
 
-    /** A signpost's shape is where its picture is drawn (Headspace.signShape: by its block): never cached as one. */
+    /**
+     * A signpost's shape is where its picture is drawn (Headspace.signShape: by its block); KITE KID's kite's, there only
+     * for an OMORI that hasn't taken it (Kite.shape): never cached as one.
+     */
     @Override
     public boolean hasDynamicShape() {
-        return kind == Kind.SIGN || super.hasDynamicShape();
+        return kind == Kind.SIGN || kind == Kind.KITE || super.hasDynamicShape();
     }
 
     @Override
@@ -103,6 +107,7 @@ public class HsBlock extends Block {
                 case MAILBOX -> MailboxShop.open(serverPlayer);
                 case RECYCLE -> com.omori.omorimod.recycle.RecycleMachine.open(serverPlayer);
                 case TALK, TALK_WALL -> com.omori.omorimod.blackspace.BlackSpace.talk(serverPlayer, pos);
+                case KITE -> Kite.take(serverPlayer);
                 default -> {
                 }
             }

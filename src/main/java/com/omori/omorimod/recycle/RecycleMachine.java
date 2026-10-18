@@ -108,8 +108,8 @@ public final class RecycleMachine {
     /**
      * What it asks for, in turn: first the LOST DATA the mirror gives, for OMORI's BREAD (headspace/ForestStory); then
      * the forest's things (5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt) for the KEY F, and the
-     * CROPS come back (ForestStory.restore); then what the train station is made of (15 wool, 100 sticks, 5 water buckets,
-     * 15 fences, 40 planks, 10 saplings): the KEY T, and it comes back.
+     * CROPS come back (ForestStory.restore); then what the train station is made of (100 sticks, 5 water buckets, 15
+     * fences, 40 planks, 10 saplings): the KEY T, and it comes back.
      */
     public static final List<Request> REQUESTS = List.of(
             new Request(List.of(Need.of(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())),
@@ -120,8 +120,7 @@ public final class RecycleMachine {
                     Need.of(() -> net.minecraft.world.item.Items.DIRT, 30)),
                     () -> new ItemStack(ModItems.KEYS.get('F').get()), 'F'),
             // The train station's (headspace/ForestStory.restore: the TRAIN segment, its rifts), and the KEY T set down.
-            new Request(List.of(Need.of(net.minecraft.tags.ItemTags.WOOL, "wool", 15, false),
-                    Need.of(() -> net.minecraft.world.item.Items.STICK, 100),
+            new Request(List.of(Need.of(() -> net.minecraft.world.item.Items.STICK, 100),
                     Need.of(() -> net.minecraft.world.item.Items.WATER_BUCKET, 5),
                     Need.of(net.minecraft.tags.ItemTags.FENCES, "fences", 15, false),
                     Need.of(net.minecraft.tags.ItemTags.PLANKS, "planks", 40, false),

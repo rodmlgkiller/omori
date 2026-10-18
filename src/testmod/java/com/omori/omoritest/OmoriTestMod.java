@@ -2490,13 +2490,14 @@ public final class OmoriTestMod {
 
         section("train_station");
         // "Mari?"'s ADVICE follows the story: what the forest waits for; then what the machine asks for (once its list has
-        // been seen: each thing, how many it has, how many OMORI carries). The machine's third request (15 wool, 100
-        // sticks, 5 water buckets, 15 fences, 40 planks, 10 saplings): the TRAIN segment comes back (its cinematic), its
+        // been seen: each thing, how many it has, how many OMORI carries). The machine's third request (100 sticks, 5
+        // water buckets, 15 fences, 40 planks, 10 saplings): the TRAIN segment comes back (its cinematic), its
         // rifts with it (likelier than the crops', all a tenth sooner); a CHARM WATERMELON by the lemonade stand.
         java.util.function.Function<ServerPlayer, List<String>> adviceKeys = player -> com.omori.omorimod.headspace.MariAdvice.of(player).stream()
                 .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
         commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "clear @s", "vastforest story hinted", "vastforest unlock crops",
-                "vastforest lock train", "mari reset", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+                "vastforest lock train", "mari reset", "mari shop none", "execute in omori:vast_forest run kill @e[type=omori:key]",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         serverCheck(20, "ADVICE before the way out: the story's step (the LOST DATA in the mirror)", player -> {
             LOGGER.info("[OMORITEST] advice (hinted): {}", adviceKeys.apply(player));
@@ -2510,7 +2511,7 @@ public final class OmoriTestMod {
             return adviceKeys.apply(player).equals(List.of("new_request"));
         });
         commands(1, "gamemode survival", "effect give @s minecraft:resistance 900 4 true", "kill @e[type=item,distance=..60]",
-                "give @s minecraft:white_wool 9", "give @s minecraft:stick 64");
+                "give @s minecraft:stick 64", "give @s minecraft:oak_fence 9");
         serverCheck(2, "...once its list is seen: what it still wants, what it has, what OMORI carries", player -> {
             Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 112);
             player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
@@ -2518,14 +2519,14 @@ public final class OmoriTestMod {
             var lines = com.omori.omorimod.headspace.MariAdvice.of(player);
             LOGGER.info("[OMORITEST] advice (needs): {}", lines.stream().map(Component::getString).toList());
             PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.MariAdvicePayload(lines, false));
-            return adviceKeys.apply(player).equals(List.of("needs", "need", "need", "need_none", "need_none", "need_none", "need_none", "needs_find"))
-                    && lines.get(1).getString().contains("9") && lines.get(2).getString().contains("64");
+            return adviceKeys.apply(player).equals(List.of("needs", "need", "need_none", "need", "need_none", "need_none", "needs_find"))
+                    && lines.get(1).getString().contains("64") && lines.get(3).getString().contains("9");
         });
         step(1, () -> mc.setScreen(null));
-        until(60, "...told to the client, to be said if asked for", () -> com.omori.omorimod.client.WhiteSpaceSceneScreen.adviceForTests().size() == 8);
+        until(60, "...told to the client, to be said if asked for", () -> com.omori.omorimod.client.WhiteSpaceSceneScreen.adviceForTests().size() == 7);
         // The rest of it given: everything it asks for, then it recycles.
-        commands(1, "give @s minecraft:white_wool 6", "give @s minecraft:stick 36", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket",
-                "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:oak_fence 15",
+        commands(1, "give @s minecraft:stick 36", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket",
+                "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:oak_fence 6",
                 "give @s minecraft:oak_planks 40", "give @s minecraft:oak_sapling 10");
         serverCheck(2, "...all of it carried: ADVICE says so", player -> {
             LOGGER.info("[OMORITEST] advice (ready): {}", adviceKeys.apply(player));
@@ -2536,10 +2537,12 @@ public final class OmoriTestMod {
             player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
             return true;
         });
-        serverUntil(500, "it takes the train station's things (15 wool, 100 sticks, 5 water buckets, 15 fences, 40 planks, 10 saplings) and recycles", player -> {
-            int[] given = new int[6];
-            for (int i = 0; i < 6; i++) given[i] = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, i);
-            return java.util.Arrays.equals(given, new int[]{15, 100, 5, 15, 40, 10}) && adviceKeys.apply(player).equals(List.of("recycling"));
+        // (Any KEY the world had there already gone, its chunk loaded now.)
+        commands(5, "execute in omori:vast_forest run kill @e[type=omori:key]");
+        serverUntil(500, "it takes the train station's things (100 sticks, 5 water buckets, 15 fences, 40 planks, 10 saplings) and recycles", player -> {
+            int[] given = new int[5];
+            for (int i = 0; i < 5; i++) given[i] = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, i);
+            return java.util.Arrays.equals(given, new int[]{100, 5, 15, 40, 10}) && adviceKeys.apply(player).equals(List.of("recycling"));
         });
         serverUntil(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 80, "recycled: the TRAIN segment comes back, glitching, the camera on it", player -> {
             return com.omori.omorimod.headspace.ForestSegments.open(player.server, 105) && com.omori.omorimod.headspace.ForestSegments.open(player.server, 103)
@@ -2880,7 +2883,11 @@ public final class OmoriTestMod {
         double[] riftAt = new double[3];
         java.util.function.Function<ServerPlayer, com.omori.omorimod.rift.GlitchRift> rift = player ->
                 com.omori.omorimod.rift.GlitchRifts.byId(player.server, riftId[0]);
-        // (Only the crops' rifts, none coming by themselves until asked for.)
+        // (Only the crops' rifts, none coming by themselves until asked for; each with its WATERMELON.)
+        serverCheck(1, "(rift.melonChance 1)", player -> {
+            com.omori.omorimod.glitch.GlitchConfig.RIFT_MELON_CHANCE.set(1.0);
+            return true;
+        });
         commands(1, "vastforest lock all", "vastforest unlock crops", "gamemode survival", "mari reset", "effect give @s minecraft:resistance 600 4 true",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "rift clear");
         // (A clean field all round: grass, nothing on it; no bare earth for grass to spread onto while it is there.)
@@ -2935,6 +2942,21 @@ public final class OmoriTestMod {
             riftAt[1] = r.floorY;
             riftAt[2] = r.centreZ();
             return r.phase == com.omori.omorimod.rift.GlitchRift.Phase.OPEN && floors == tiles && r.taken() > 0;
+        });
+        // (rift.melonChance 1 here:) a WATERMELON in it, of its level's stage (the crops' moles: the first).
+        serverCheck(1, "...a WATERMELON in it, of its level (the crops': SANDÍA I)", player -> {
+            var r = rift.apply(player);
+            List<String> melons = new ArrayList<>();
+            for (int x = r.originX; x < r.originX + 2 * r.w; x++) {
+                for (int z = r.originZ; z < r.originZ + 2 * r.h; z++) {
+                    for (int y = r.floorY + 1; y <= r.floorY + 6; y++) {
+                        BlockState state = player.serverLevel().getBlockState(new BlockPos(x, y, z));
+                        if (state.getBlock() instanceof com.omori.omorimod.melon.WatermelonBlock) melons.add(state.getBlock() + " at " + x + " " + y + " " + z);
+                    }
+                }
+            }
+            LOGGER.info("[OMORITEST] ...melons in it: {}", melons);
+            return melons.size() == 1 && melons.get(0).startsWith(com.omori.omorimod.melon.WatermelonBlocks.WATERMELONS.get(0).get().toString());
         });
         step(25, () -> {
             Integer phase = com.omori.omorimod.client.RiftClient.riftsForTests().get(riftId[0]);
@@ -3030,6 +3052,10 @@ public final class OmoriTestMod {
         });
         serverCheck(40, "none round a player in creative", player -> com.omori.omorimod.rift.GlitchRifts.rifts(player.server).isEmpty());
         commands(1, "gamemode survival", "rift clear", "vastforest unlock all", "effect clear @s");
+        serverCheck(1, "(rift.melonChance as it was)", player -> {
+            com.omori.omorimod.glitch.GlitchConfig.RIFT_MELON_CHANCE.set(0.25);
+            return true;
+        });
 
         section("tutorial_moles");
         // The crops' three LOST SPROUT MOLES of OMORI's (ANGRY, HAPPY, SAD, where its were): there with the crops, each until
@@ -3099,6 +3125,87 @@ public final class OmoriTestMod {
                     && com.omori.omorimod.glitch.TutorialMoles.beaten(player.server, mole));
         }
         commands(1, "effect clear @s");
+
+        section("kite");
+        // KITE KID's kite in PINWHEEL FOREST: each OMORI's own, lying there afraid until it takes it; taken ("Mari?" there):
+        // its lines, in its IMPORTANT things. Then falling from high up OMORI holds it up (left arm, slow falling), folding it
+        // away when it lands; a short fall, not.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "vastforest unlock all", "vastforest story visited",
+                "pocket @s take kite", "mari reset", "effect give @s minecraft:resistance 900 4 true",
+                String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %d %.2f 180 35", com.omori.omorimod.headspace.Kite.spot().getX() + 0.5,
+                        com.omori.omorimod.headspace.Kite.spot().getY(), com.omori.omorimod.headspace.Kite.spot().getZ() + 3.8));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(20, "(\"Mari?\" following OMORI there)", player -> {
+            com.omori.omorimod.headspace.MariStory.summonFor(player);
+            return com.omori.omorimod.headspace.Kite.there(player) && !com.omori.omorimod.headspace.Kite.has(player);
+        });
+        until(60, "the kite lying there, afraid (seen by this OMORI, that hasn't taken it)",
+                () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnLying < 200);
+        step(5, () -> screenshot("omoritest_kite_lying.png"));
+        // (Pointed at and right-clicked, as a player does.)
+        step(2, () -> {
+            Vec3 at = Vec3.atBottomCenterOf(com.omori.omorimod.headspace.Kite.spot()).add(0, 0.08, 0);
+            double dx = at.x - mc.player.getX(), dz = at.z - mc.player.getZ(), dy = at.y - mc.player.getEyeY();
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+            mc.player.setYRot(yaw);
+            mc.player.setXRot(pitch);
+            mc.player.yRotO = yaw;
+            mc.player.xRotO = pitch;
+        });
+        step(2, () -> {
+            LOGGER.info("[OMORITEST] ...pointed at: {}", mc.hitResult instanceof BlockHitResult b ? mc.level.getBlockState(b.getBlockPos()) + " at " + b.getBlockPos()
+                    : mc.hitResult == null ? "nothing" : mc.hitResult.getType());
+            net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        serverUntil(40, "taken: in its IMPORTANT things", player -> com.omori.omorimod.headspace.Kite.has(player)
+                && com.omori.omorimod.pocket.PocketUtil.get(player).items(com.omori.omorimod.pocket.PocketItem.Category.IMPORTANT)
+                .contains(com.omori.omorimod.pocket.PocketItem.KITE) && "kite_mari".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        until(80, "...\"Kite looks very afraid of something\"", () -> sceneLineIs("headspace.omori.story.kite.0"));
+        step(5, () -> screenshot("omoritest_kite_afraid.png"));
+        advance("headspace.omori.story.kite.0");
+        until(60, "...\"Kite was put in IMPORTANT items\"", () -> sceneLineIs("headspace.omori.story.kite.1"));
+        advance("headspace.omori.story.kite.1");
+        until(60, "...\"Mari?\": what it is good for", () -> sceneLineIs("headspace.omori.story.kite.mari"));
+        step(5, () -> screenshot("omoritest_kite_mari.png"));
+        advance("headspace.omori.story.kite.mari");
+        until(60, "(over)", () -> scene() == null);
+        step(10, () -> check("...not lying there any more for it", !com.omori.omorimod.headspace.Kite.there(mc.player)
+                && net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnLying > 300));
+        // A short fall (5 blocks down): not.
+        serverCheck(1, "(OMORI 5 blocks over the ground)", player -> {
+            player.teleportTo(player.getX(), player.getY() + 5, player.getZ());
+            return true;
+        });
+        serverCheck(8, "a short fall (5 blocks): not held up", player -> !com.omori.omorimod.headspace.Kite.out(player));
+        serverCheck(8, "...not", player -> !com.omori.omorimod.headspace.Kite.out(player));
+        serverUntil(60, "(landed)", player -> player.onGround());
+        // From high up (30 blocks): held up in its left hand, opened; slow falling until it lands, unhurt.
+        float[] kiteHeart = new float[1];
+        serverCheck(10, "(OMORI 30 blocks over the ground)", player -> {
+            kiteHeart[0] = player.getHealth();
+            player.teleportTo(player.getX(), player.getY() + 30, player.getZ());
+            return true;
+        });
+        serverUntil(30, "falling from high up: held up, opened, slow falling", player -> com.omori.omorimod.headspace.Kite.out(player)
+                && player.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING));
+        until(20, "...its left arm up, the kite over it (first person)", () -> com.omori.omorimod.client.KiteClient.out(mc.player, 0) >= 1
+                && net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnInHand < 200);
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        step(2, () -> screenshot("omoritest_kite_first_person.png"));
+        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        until(20, "...seen from outside: its left arm up, the kite over its hand", () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnHeld < 200);
+        step(3, () -> screenshot("omoritest_kite_held_front.png"));
+        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        step(4, () -> screenshot("omoritest_kite_held_back.png"));
+        serverCheck(1, "...still up there, falling slowly", player -> com.omori.omorimod.headspace.Kite.out(player) && player.getDeltaMovement().y > -0.6);
+        serverUntil(600, "landed: folded away, unhurt", player -> player.onGround() && !com.omori.omorimod.headspace.Kite.out(player)
+                && !player.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING) && player.getHealth() >= kiteHeart[0]);
+        until(20, "...put away (the client)", () -> com.omori.omorimod.client.KiteClient.out(mc.player, 0) == 0);
+        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // Not an OMORI: no kite for it there.
+        commands(1, "class @s none");
+        serverCheck(1, "not an OMORI: nothing lying there for it to take", player -> !com.omori.omorimod.headspace.Kite.there(player));
+        commands(1, "class @s omori", "effect clear @s");
 
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron

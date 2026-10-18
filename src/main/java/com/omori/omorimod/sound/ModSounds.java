@@ -132,6 +132,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> ITEM_GET = register("item.get");
     /** A WATERMELON smashed (OMORI's SE_Watermelon). */
     public static final DeferredHolder<SoundEvent, SoundEvent> WATERMELON_SMASH = register("watermelon.smash");
+    /** KITE KID's kite opened, or folded away (OMORI's GEN_clothy). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> KITE = register("item.kite");
     // OMORI menu (played only for the player using it).
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_OPEN = register("menu.open");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_CURSOR = register("menu.cursor");

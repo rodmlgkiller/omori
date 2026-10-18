@@ -113,6 +113,7 @@
   "item.munch": {"subtitle": "subtitles.omori.item.munch", "sounds": ["omori:item/munch"]},
   "item.get": {"subtitle": "subtitles.omori.item.get", "sounds": ["omori:item/get"]},
   "watermelon.smash": {"subtitle": "subtitles.omori.watermelon.smash", "sounds": ["omori:blackspace/se/se_watermelon"]},
+  "item.kite": {"subtitle": "subtitles.omori.item.kite", "sounds": ["omori:item/kite"]},
   "menu.open": {"sounds": ["omori:menu/open"]},
   "menu.cursor": {"sounds": ["omori:menu/cursor"]},
   "menu.select": {"sounds": ["omori:menu/select"]},

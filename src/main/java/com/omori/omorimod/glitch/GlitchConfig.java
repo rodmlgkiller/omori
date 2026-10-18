@@ -19,6 +19,7 @@ public final class GlitchConfig {
     public static final ModConfigSpec.IntValue RIFT_MOST_ALIVE;
     public static final ModConfigSpec.DoubleValue RIFT_LOWER_SHARE;
     public static final ModConfigSpec.DoubleValue RIFT_FASTER_EACH_TIER;
+    public static final ModConfigSpec.DoubleValue RIFT_MELON_CHANCE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -45,6 +46,9 @@ public final class GlitchConfig {
                 .defineInRange("rift.lowerShare", 0.4, 0, 1);
         RIFT_FASTER_EACH_TIER = builder.comment("For each restored segment with rifts beyond the first, rifts come this much (0 to 1) sooner.")
                 .defineInRange("rift.fasterEachTier", 0.1, 0, 0.9);
+        RIFT_MELON_CHANCE = builder.comment("How often (0 to 1) a rift comes with a WATERMELON in it: one of its level's (its glitches' OMORI",
+                        "levels: the stage of the game OMORI would be at), gone with the rift if nobody smashes it.")
+                .defineInRange("rift.melonChance", 0.25, 0, 1);
         SPEC = builder.build();
     }
 
@@ -89,5 +93,9 @@ public final class GlitchConfig {
 
     public static double riftFasterEachTier() {
         return SPEC.isLoaded() ? RIFT_FASTER_EACH_TIER.get() : RIFT_FASTER_EACH_TIER.getDefault();
+    }
+
+    public static double riftMelonChance() {
+        return SPEC.isLoaded() ? RIFT_MELON_CHANCE.get() : RIFT_MELON_CHANCE.getDefault();
     }
 }

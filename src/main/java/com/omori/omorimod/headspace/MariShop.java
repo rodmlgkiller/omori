@@ -201,7 +201,7 @@ public final class MariShop {
 
     /** "Mari?" following that OMORI, near it (to be part of it). */
     @Nullable
-    private static MariEntity with(ServerPlayer player) {
+    static MariEntity with(ServerPlayer player) {
         MariEntity mari = MariStory.find(player.server);
         return mari != null && !mari.isToast() && player.getUUID().equals(mari.owner()) && mari.level() == player.level()
                 && mari.distanceTo(player) < WITH ? mari : null;
@@ -374,7 +374,7 @@ public final class MariShop {
 
     /** What OMORI's level makes of the WATERMELONS' stages (their SNACKS and TOYS). */
     static WatermelonLoot.Stage stageFor(int level) {
-        return level <= 10 ? WatermelonLoot.Stage.ONE : level <= 20 ? WatermelonLoot.Stage.TWO : level <= 35 ? WatermelonLoot.Stage.THREE : WatermelonLoot.Stage.FOUR;
+        return WatermelonLoot.Stage.forLevel(level);
     }
 
     /** The day (Minecraft's: the Overworld's). */

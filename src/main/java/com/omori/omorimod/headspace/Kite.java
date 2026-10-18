@@ -1,0 +1,173 @@
+package com.omori.omorimod.headspace;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.KitePayload;
+import com.omori.omorimod.pocket.PocketItem;
+import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.sound.ModSounds;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * KITE KID's kite, lying on the ground in PINWHEEL FOREST (OMORI's map 100, by where KITE KID stood with it), afraid of
+ * something: each OMORI finds its own there (seen, pointed at and taken by each one for itself: client/KiteClient).
+ * Taken, it goes in its POCKET's IMPORTANT things ("Kite looks very afraid of something", "Kite was put in IMPORTANT
+ * items"; "Mari?", if she is with OMORI: what it is good for). From then on, falling from high up (more than FALL blocks
+ * all the way down), OMORI holds it up in its left hand: it opens with a flutter and OMORI floats down (slow falling)
+ * until it lands, when it folds it away again.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class Kite {
+
+    /** PINWHEEL FOREST (its BREAK TIME's kites: KITE KID's at 14, 6, KITE KID at 15, 7). */
+    public static final int MAP = 100;
+    private static final int TX = 14, TY = 7;
+    /** How far down a fall goes, all of it (blocks), for it to open. */
+    public static final double FALL = 10;
+    /** How fast down (blocks a tick) OMORI must be going: falling, not stepping off something. */
+    private static final double FALLING = 0.2;
+    /** Its slow falling: this long (ticks), kept up while it is open; taken off when it is folded away. */
+    private static final int SLOW = 40;
+    /** Lying there: pointed at (and taken) by an OMORI that hasn't taken it. */
+    private static final VoxelShape LYING = Block.box(1, 0, 1, 15, 3, 15);
+    /** The OMORIs holding it up now. */
+    private static final Set<UUID> OUT = new HashSet<>();
+
+    private Kite() {
+    }
+
+    /** Where it lies (in the world). */
+    public static BlockPos spot() {
+        HsWorld.Placement at = HsWorld.placement(MAP);
+        return new BlockPos(at.blockX(TX) + 1, at.y() + 1 + 2 * Headspace.map(MAP).level(TX, TY), at.blockZ(TY) + 1);
+    }
+
+    /** Its block in the map's (Headspace.ensureMap: as the map's other blocks, without its height). */
+    static void place(Map<BlockPos, BlockState> blocks, HsWorld.Placement at, HsMap map) {
+        blocks.put(new BlockPos(at.blockX(TX) + 1, 1 + 2 * map.level(TX, TY), at.blockZ(TY) + 1), HeadspaceBlocks.KITE.get().defaultBlockState());
+    }
+
+    /** Whether a player has it (in its IMPORTANT things). */
+    public static boolean has(Player player) {
+        return PocketUtil.get(player).count(PocketItem.KITE) > 0;
+    }
+
+    /** Whether it lies there for that player: an OMORI that hasn't taken it yet. */
+    public static boolean there(Player player) {
+        return JuiceUtil.isOmori(player) && !has(player);
+    }
+
+    /** Its block's shape for whoever asks (HsBlock): only an OMORI that hasn't taken it can point at it. */
+    static VoxelShape shape(CollisionContext context) {
+        return context instanceof EntityCollisionContext e && e.getEntity() instanceof Player player && there(player) ? LYING : Shapes.empty();
+    }
+
+    /** Taken: what it looks like, where it went; "Mari?"'s word if she is with OMORI (ForestStory beats "kite"). */
+    static void take(ServerPlayer player) {
+        if (!there(player) || ForestStory.busy(player)) {
+            return;
+        }
+        PocketUtil.add(player, PocketItem.KITE, 1);
+        ForestStory.beat(player, MariShop.with(player) != null ? "kite_mari" : "kite");
+    }
+
+    // ---------------------------------------------------------------- held up, falling
+
+    /** Whether that OMORI is holding it up now. */
+    public static boolean out(Player player) {
+        return OUT.contains(player.getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (out(player)) {
+            if (canHold(player) && !player.onGround()) {
+                MobEffectInstance slow = player.getEffect(MobEffects.SLOW_FALLING);
+                if (slow == null || !slow.isVisible() && slow.getDuration() < SLOW / 2) {
+                    player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, SLOW, 0, false, false, false));
+                }
+            } else {
+                fold(player);
+            }
+        } else if (canHold(player) && !player.onGround() && player.getDeltaMovement().y < -FALLING && player.fallDistance + depth(player) > FALL) {
+            open(player);
+        }
+    }
+
+    /** Whether it can be held up: an OMORI that has it, falling free (not flying, gliding, riding, in water, climbing). */
+    private static boolean canHold(ServerPlayer player) {
+        return player.isAlive() && !player.isSpectator() && !player.getAbilities().flying && !player.isFallFlying() && !player.isPassenger()
+                && !player.isInWater() && !player.isInLava() && !player.onClimbable() && JuiceUtil.isOmori(player) && has(player);
+    }
+
+    /** How far down the ground (or water) is under OMORI's feet (blocks; looked for FALL * 4 down). */
+    static double depth(ServerPlayer player) {
+        Vec3 from = player.position();
+        BlockHitResult hit = player.level().clip(new ClipContext(from, from.subtract(0, FALL * 4, 0), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.ANY, player));
+        return hit.getType() == HitResult.Type.MISS ? FALL * 4 : from.y - hit.getLocation().y;
+    }
+
+    private static void open(ServerPlayer player) {
+        OUT.add(player.getUUID());
+        player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, SLOW, 0, false, false, false));
+        flutter(player, 1);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new KitePayload(player.getId(), true));
+    }
+
+    /** Folded away (landed, or whatever else): its slow falling with it (only its own: a potion's stays). */
+    private static void fold(ServerPlayer player) {
+        OUT.remove(player.getUUID());
+        MobEffectInstance slow = player.getEffect(MobEffects.SLOW_FALLING);
+        if (slow != null && !slow.isVisible()) {
+            player.removeEffect(MobEffects.SLOW_FALLING);
+        }
+        flutter(player, 1.25F);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new KitePayload(player.getId(), false));
+    }
+
+    private static void flutter(ServerPlayer player, float pitch) {
+        player.level().playSound(null, player.getX(), player.getY() + 1.5, player.getZ(), ModSounds.KITE.get(), SoundSource.PLAYERS, 1, pitch);
+    }
+
+    /** Someone coming to see an OMORI holding it up: told so. */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getTarget() instanceof ServerPlayer holder && out(holder) && event.getEntity() instanceof ServerPlayer watcher) {
+            PacketDistributor.sendToPlayer(watcher, new KitePayload(holder.getId(), true));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        OUT.remove(event.getEntity().getUUID());
+    }
+}

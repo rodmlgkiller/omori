@@ -22,7 +22,12 @@ public final class WatermelonLoot {
         /** HUMPHREY (the SLIME GIRLS), THE ABYSS. */
         THREE,
         /** BLACK SPACE and after. */
-        FOUR
+        FOUR;
+
+        /** The stage OMORI is at, at a level (its levels then). */
+        public static Stage forLevel(int level) {
+            return level <= 10 ? ONE : level <= 20 ? TWO : level <= 35 ? THREE : FOUR;
+        }
     }
 
     /** One thing it can hold, how likely (weight). */

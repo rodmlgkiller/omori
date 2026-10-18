@@ -11,6 +11,8 @@ import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.melon.WatermelonBlocks;
+import com.omori.omorimod.melon.WatermelonLoot;
 import com.omori.omorimod.network.RiftPayload;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -498,7 +500,32 @@ public final class GlitchRifts {
                 }
             }
         }
+        if (level.getRandom().nextDouble() < GlitchConfig.riftMelonChance()) {
+            melon(level, rift, hs);
+        }
         lift(level, rift);
+    }
+
+    /**
+     * Now and then (GlitchConfig: rift.melonChance) a WATERMELON in it, on one of its walkable tiles: of its level's stage
+     * (its glitches' OMORI levels). Kept with the rest: gone with it if nobody smashed it.
+     */
+    private static void melon(ServerLevel level, GlitchRift rift, HsMap hs) {
+        List<int[]> tiles = new ArrayList<>();
+        for (int ty = rift.y0; ty < rift.y0 + rift.h; ty++) {
+            for (int tx = rift.x0; tx < rift.x0 + rift.w; tx++) {
+                if (rift.owns(tx, ty) && hs.cell(tx, ty) == '.' && hs.kind(tx, ty) == '.') tiles.add(new int[]{tx, ty});
+            }
+        }
+        if (tiles.isEmpty()) {
+            return;
+        }
+        RandomSource random = level.getRandom();
+        int[] tile = tiles.get(random.nextInt(tiles.size()));
+        WatermelonLoot.Stage stage = WatermelonLoot.Stage.forLevel(GlitchSpawner.mostLevelAt(rift.map));
+        BlockPos at = new BlockPos(rift.blockX(tile[0]) + random.nextInt(2), rift.floorY + 1 + 2 * hs.level(tile[0], tile[1]),
+                rift.blockZ(tile[1]) + random.nextInt(2));
+        put(level, rift, at, WatermelonBlocks.WATERMELONS.get(stage.ordinal()).get().defaultBlockState());
     }
 
     private static void put(ServerLevel level, GlitchRift rift, BlockPos pos, BlockState state) {

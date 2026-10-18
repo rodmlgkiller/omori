@@ -38,6 +38,8 @@ public final class HeadspaceBlocks {
     public static final DeferredBlock<HsBlock> TALK = BLOCKS.register("hs_talk", () -> new HsBlock(forest(), HsBlock.Kind.TALK));
     /** The same where nobody walks (part of a wall). */
     public static final DeferredBlock<HsBlock> TALK_WALL = BLOCKS.register("hs_talk_wall", () -> new HsBlock(forest(), HsBlock.Kind.TALK_WALL));
+    /** KITE KID's kite lying in PINWHEEL FOREST (headspace/Kite): there (pointed at, taken) only for an OMORI that hasn't taken it yet. */
+    public static final DeferredBlock<HsBlock> KITE = BLOCKS.register("hs_kite", () -> new HsBlock(forest(), HsBlock.Kind.KITE));
     public static final DeferredBlock<HsStepBlock> STEP = BLOCKS.register("hs_step", () -> new HsStepBlock(forest()));
     public static final DeferredBlock<HsTrunkBlock> TRUNK = BLOCKS.register("hs_trunk", () -> new HsTrunkBlock(forest()));
     public static final DeferredBlock<HsLadderBlock> LADDER = BLOCKS.register("hs_ladder", () -> new HsLadderBlock(forest()));

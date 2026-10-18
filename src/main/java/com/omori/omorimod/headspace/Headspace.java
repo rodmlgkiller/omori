@@ -459,6 +459,10 @@ public final class Headspace {
             // The way out (ForestStory), once it came.
             ForestStory.place(blocks, level.getServer());
         }
+        if (id == Kite.MAP) {
+            // KITE KID's kite, lying there (for the OMORIs that haven't taken it).
+            Kite.place(blocks, at, map);
+        }
         if (id == WEB_MAP) {
             // The spider web on the way to the LOST FOREST: nobody gets past it (but OMORI, not afraid, cuts it).
             for (BlockPos p : webBlocks(false)) {

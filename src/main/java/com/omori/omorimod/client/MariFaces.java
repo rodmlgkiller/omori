@@ -60,6 +60,8 @@ public final class MariFaces {
                 {"mari.shop.talk.0", "smug"}, {"mari.shop.talk.1", "content"}, {"mari.shop.talk.2", "laugh"}};
         for (String[] s : shop) line(s[0], s[1]);
         // Her picnic.
+        // KITE KID's kite taken with her there (headspace/Kite).
+        line("story.kite.mari", "gentle");
         line("mari.picnic.ok", "laugh");
         line("mari.picnic.danger", "stern");
         line("mari.picnic.no_room", "worried");

@@ -407,6 +407,8 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "lemonade_back" -> screen.storyLines("lemonade_back", 1);
             case "lemonade_after" -> screen.lemonadeAfter();
             case "mailbox_taken" -> screen.mailboxTaken();
+            case "kite" -> screen.kiteTaken(false);
+            case "kite_mari" -> screen.kiteTaken(true);
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -475,6 +477,14 @@ public class WhiteSpaceSceneScreen extends Screen {
     private void lemonadeAfter() {
         then(wait(10), message(storyLine("lemonade_after.0")), message(storyLine("lemonade_after.1")),
                 fade(1, 3), send(WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK), wait(8), fade(0, 6));
+    }
+
+    /** KITE KID's kite taken (headspace/Kite): afraid of something; in OMORI's IMPORTANT things; "Mari?"'s word if she is there. */
+    private void kiteTaken(boolean mari) {
+        then(wait(5), message(storyLine("kite.0")), message(storyLine("kite.1")));
+        if (mari) {
+            then(message(storyLine("kite.mari")));
+        }
     }
 
     /** Past the playground's MAILBOX with her: the screen black, what she does (OMORI only hears it). */

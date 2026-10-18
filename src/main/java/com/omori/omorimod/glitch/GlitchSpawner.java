@@ -78,6 +78,16 @@ public final class GlitchSpawner {
         return levels.fewestLevel + random.nextInt(levels.mostLevel - levels.fewestLevel + 1);
     }
 
+    /** The highest OMORI level of the glitches met in a map (0: none there). */
+    public static int mostLevelAt(int map) {
+        int most = 0;
+        for (GlitchKind kind : at(map)) {
+            GlitchKind levels = kind == GlitchKind.SPROUT_MOLE && at(map) == PYREFLY ? GlitchKind.BUG_BUNNY : kind;
+            most = Math.max(most, levels.mostLevel);
+        }
+        return most;
+    }
+
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !Headspace.isIn(level) || level.getGameTime() % 20 != 0

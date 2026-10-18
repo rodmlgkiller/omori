@@ -89,7 +89,9 @@ public enum PocketItem {
     CONFETTI("confetti", Category.TOYS, ModItems.CONFETTI),
     RAIN_CLOUD("rain_cloud", Category.TOYS, ModItems.RAIN_CLOUD),
     AIR_HORN("air_horn", Category.TOYS, ModItems.AIR_HORN),
-    DANDELION("dandelion", Category.TOYS, ModItems.DANDELION);
+    DANDELION("dandelion", Category.TOYS, ModItems.DANDELION),
+    // IMPORTANT: KITE KID's kite (headspace/Kite).
+    KITE("kite", Category.IMPORTANT, ModItems.KITE);
 
     public enum Category { SNACKS, TOYS, IMPORTANT }
 
