@@ -3226,6 +3226,69 @@ public final class OmoriTestMod {
         serverCheck(1, "not an OMORI: nothing lying there for it to take", player -> !com.omori.omorimod.headspace.Kite.there(player));
         commands(1, "class @s omori", "effect clear @s");
 
+        section("level_wand");
+        // The LEVEL WAND (creative): the tile looked at raised a level (its blocks laid out again, the map drawn again),
+        // kept in the edits' file; lowered back, as it was: nothing kept. A 3 x 3 brush; RESTORE; /leveledits clear.
+        commands(1, "class @s omori", "gamemode creative", "vastforest unlock all", "leveledits clear", "clear @s", "give @s omori:level_wand");
+        // (OMORI's knife keeps the first slot: the wand in the second, picked as a player does, its key.)
+        step(5, () -> {
+            for (int i = 0; i < 9; i++) {
+                if (mc.player.getInventory().getItem(i).getItem() instanceof com.omori.omorimod.item.LevelWandItem) {
+                    net.minecraft.client.KeyMapping.click(mc.options.keyHotbarSlots[i].getKey());
+                }
+            }
+        });
+        java.util.function.IntSupplier wandLevel = () -> Headspace.map(99).level(73, 15);
+        serverCheck(5, "(OMORI in PINWHEEL FOREST, looking at a tile)", player -> {
+            HsWorld.Placement at = HsWorld.placement(99);
+            player.teleportTo(player.server.getLevel(Headspace.levelOf(99)), at.blockX(73) + 1, at.y() + 1, at.blockZ(16) + 1.2, 180, 40);
+            return player.getMainHandItem().getItem() instanceof com.omori.omorimod.item.LevelWandItem;
+        });
+        step(1, () -> mc.setScreen(null));
+        until(60, "...the wand points at that tile (map 99: 73, 15)", () -> {
+            var t = com.omori.omorimod.item.LevelWandItem.target(mc.player);
+            return t != null && t.map() == 99 && t.tx() == 73 && t.ty() == 15;
+        });
+        step(5, () -> screenshot("omoritest_level_wand_aim.png"));
+        step(1, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "right click: raised a level (its floor two blocks up), kept in the file", player -> {
+            HsWorld.Placement at = HsWorld.placement(99);
+            BlockPos floor = new BlockPos(at.blockX(73), at.y() + 2, at.blockZ(15));
+            boolean kept = com.omori.omorimod.headspace.LevelEdits.tiles(99).stream().anyMatch(t -> t[0] == 73 && t[1] == 15);
+            String file = "";
+            try { file = java.nio.file.Files.readString(com.omori.omorimod.headspace.LevelEdits.file()); } catch (Exception ignored) { }
+            LOGGER.info("[OMORITEST] ...height {}, floor there {}, kept {}, file has it {}", wandLevel.getAsInt(), player.serverLevel().getBlockState(floor), kept,
+                    file.contains("\"73,15\""));
+            return wandLevel.getAsInt() == 1 && player.serverLevel().getBlockState(floor).is(com.omori.omorimod.headspace.HeadspaceBlocks.FLOOR.get())
+                    && kept && file.contains("\"73,15\"");
+        });
+        step(20, () -> screenshot("omoritest_level_wand_raised.png"));
+        // LOWER (its mode turned as sneak + scroll does): back as it was, nothing kept.
+        step(10, () -> PacketDistributor.sendToServer(new com.omori.omorimod.network.LevelWandPayload(1, 1)));
+        serverUntil(20, "...its mode now LOWER", player -> com.omori.omorimod.item.LevelWandItem.settings(player.getMainHandItem()).mode()
+                == com.omori.omorimod.item.LevelWandItem.Mode.LOWER);
+        step(10, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "LOWER: as it was again, nothing kept", player -> wandLevel.getAsInt() == 0
+                && com.omori.omorimod.headspace.LevelEdits.tiles(99).isEmpty());
+        // A 3 x 3 brush, RAISE: nine tiles; RESTORE: all of them back.
+        step(10, () -> PacketDistributor.sendToServer(new com.omori.omorimod.network.LevelWandPayload(0, 3)));
+        step(10, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "a 3 x 3 brush: nine tiles raised", player -> com.omori.omorimod.headspace.LevelEdits.tiles(99).size() == 9
+                && Headspace.map(99).level(72, 14) == Headspace.map(99).level(73, 15) && wandLevel.getAsInt() == 1);
+        step(20, () -> screenshot("omoritest_level_wand_brush.png"));
+        // (A 5 x 5 one: OMORI stood on one of them, now raised, and looks at where it is.)
+        step(10, () -> PacketDistributor.sendToServer(new com.omori.omorimod.network.LevelWandPayload(5, 5)));
+        step(10, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "RESTORE: all of them back", player -> com.omori.omorimod.headspace.LevelEdits.tiles(99).isEmpty() && wandLevel.getAsInt() == 0);
+        // /leveledits clear: whatever is left undone.
+        step(10, () -> PacketDistributor.sendToServer(new com.omori.omorimod.network.LevelWandPayload(0, 1)));
+        step(10, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "(one raised again)", player -> wandLevel.getAsInt() == 1);
+        commands(1, "leveledits clear");
+        serverUntil(20, "/leveledits clear: back as the map has it", player -> wandLevel.getAsInt() == 0
+                && com.omori.omorimod.headspace.LevelEdits.counts().isEmpty());
+        commands(1, "gamemode survival", "clear @s");
+
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
         // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.

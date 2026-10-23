@@ -717,6 +717,18 @@ public final class Headspace {
         BUILT.clear();
     }
 
+    /** One map's heights changed (the LEVEL WAND: LevelEdits): laid out again now, and the maps it meets. */
+    public static void relayOut(ServerLevel level, int id) {
+        BURIED.remove(id);
+        BUILT.remove(level.dimension().location() + ":" + id);
+        ensure(level, id);
+        for (int next : HsWorld.neighbours(id)) {
+            BURIED.remove(next);
+            BUILT.remove(level.dimension().location() + ":" + next);
+            ensure(level, next);
+        }
+    }
+
     // ---------------------------------------------------------------- going places
 
     /** Up NEIGHBOR'S ROOM's stairs and through its door: out in front of the stump. */

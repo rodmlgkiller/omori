@@ -234,7 +234,10 @@ public final class HsMap {
             if (in == null) {
                 throw new IllegalStateException("Missing " + path);
             }
-            return new HsMap(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+            HsMap map = new HsMap(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+            // (With its heights as changed in game, not yet in its file: LevelEdits.)
+            LevelEdits.applyTo(map);
+            return map;
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
         }
@@ -271,5 +274,12 @@ public final class HsMap {
     public boolean solid(int x, int y) {
         char c = cell(x, y);
         return c == '#' || c == '~' || c == 'o';
+    }
+
+    /** A tile's height and kind changed in game (the LEVEL WAND: LevelEdits); outside the map, nothing. */
+    public void edit(int x, int y, int level, char kind) {
+        if (x < 0 || y < 0 || x >= width || y >= height) return;
+        levels[y * width + x] = (byte) level;
+        kinds[y * width + x] = kind;
     }
 }

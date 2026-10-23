@@ -1818,6 +1818,19 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         return mask;
     }
 
+    /** One map's heights changed (the LEVEL WAND: client/LevelWandClient): its parts built again as they are drawn. */
+    public static void forgetMap(int id) {
+        var it = CHUNKS.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if ((e.getKey() >> 40) != id) continue;
+            for (Part part : e.getValue().ground) {
+                part.buffer.close();
+            }
+            it.remove();
+        }
+    }
+
     /** Another world (or resources reloaded): built again; the GPU buffers go. */
     public static void forget() {
         for (Chunk chunk : CHUNKS.values()) {

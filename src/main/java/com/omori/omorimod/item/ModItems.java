@@ -32,6 +32,8 @@ public final class ModItems {
     public static final DeferredItem<LostDataItem> LOST_DATA = ITEMS.register("lost_data", LostDataItem::new);
     /** KITE KID's kite: one of OMORI's IMPORTANT things (headspace/Kite), from its POCKET (not to be had otherwise). */
     public static final DeferredItem<Item> KITE = ITEMS.registerSimpleItem("kite", new Item.Properties().stacksTo(1));
+    /** The LEVEL WAND (creative): the Vast Forest's heights changed in game (LevelWandItem). */
+    public static final DeferredItem<LevelWandItem> LEVEL_WAND = ITEMS.register("level_wand", LevelWandItem::new);
 
     // TOYS (see Toy).
     public static final DeferredItem<ToyItem> JACKS = toy("jacks", () -> Toy.JACKS);

@@ -35,3 +35,16 @@ tiles), so it can be run again on any ground, hand-painted ones too (it was run 
 
 `--out` writes the results elsewhere instead of over the grounds; `--debug` writes each map's painted pixels (blue:
 water, green: grass, red: faces it couldn't place).
+
+## Heights changed in game (the LEVEL WAND)
+
+`omori:level_wand` (creative, or op): on the Vast Forest, right click raises (or lowers, sets, makes a cliff's face of,
+stairs of, restores) the tile looked at, or a 3 x 3 / 5 x 5 brush of them (sneak + scroll: mode; alt + scroll: brush;
+sneak + right click: picks a tile's height for SET). The map is laid out and drawn again at once. Every change is kept
+in `omori_level_edits.json` in the game's folder (`run/` in development), per map: tile `"x,y"` -> `level`, `kind` and
+what they were (`wasLevel`, `wasKind`); they are put back on the maps whenever they load. `/leveledits` lists them,
+`/leveledits clear [map]` undoes them.
+
+To make them the maps' own: write each tile's `level` and `kind` into `headspace/<id>.json` (`levels` and `kinds`, row
+`y`, column `x`), run `Unface.java` on those maps (a cliff lowered to the ground shows its face flat), and clear the
+file (`/leveledits clear`, or delete it).
