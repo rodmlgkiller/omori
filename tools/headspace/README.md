@@ -27,14 +27,16 @@ and its inside through (headspace/Headspace: walked into, facing them, when thei
 
 The purple cliff faces OMORI draws on the ground (water's banks, drops the mod has no height for) lie flat in 3D: a
 drop that isn't one. `Unface.java` paints them out of the ground pictures: along water, the water's own tile repeated
-up to the grass's blades (its light and dark edge lines with it); elsewhere the map's plain grass tile. It only touches
-the tiles drawn flat as they are (not raised cliffs, stairs, ladders, rocks, raised tops, nor the map's grass and wall
-tiles), so it can be run again on any ground, hand-painted ones too (it was run on 97, 99, 100, 102, 103, 104, 105):
+up to the grass's blades (its light and dark edge lines with it); elsewhere the map's plain grass tile. Raised ground's
+rounded corners on tiles lowered to the ground (see-through beyond their dark line, where the ground goes on square in
+3D) are filled with the grass too. It only touches the tiles drawn flat as they are (not raised cliffs, stairs, ladders,
+rocks, raised tops, nor the map's grass tile, or its wall tile on sheer maps), so it can be run again on any ground,
+hand-painted ones too (it was run on 97, 99, 100, 102, 103, 104, 105):
 
     java -cp gson-2.10.jar Unface.java <omori/src/main/resources/assets/omori> [--out dir] [--debug dir] <mapIds...>
 
 `--out` writes the results elsewhere instead of over the grounds; `--debug` writes each map's painted pixels (blue:
-water, green: grass, red: faces it couldn't place).
+water, green: grass, red: faces it couldn't place, magenta: corners filled).
 
 ## Heights changed in game (the LEVEL WAND)
 
@@ -45,6 +47,11 @@ in `omori_level_edits.json` in the game's folder (`run/` in development), per ma
 what they were (`wasLevel`, `wasKind`); they are put back on the maps whenever they load. `/leveledits` lists them,
 `/leveledits clear [map]` undoes them.
 
-To make them the maps' own: write each tile's `level` and `kind` into `headspace/<id>.json` (`levels` and `kinds`, row
-`y`, column `x`), run `Unface.java` on those maps (a cliff lowered to the ground shows its face flat), and clear the
-file (`/leveledits clear`, or delete it).
+To make them the maps' own, `BakeLevels.java` writes each tile's `level` and `kind` into `headspace/<id>.json`
+(`levels` and `kinds`, row `y`, column `x`; nothing else of the files changes) and empties the file (`--keep`: not):
+
+    java -cp gson-2.10.jar BakeLevels.java <run/omori_level_edits.json> <omori/src/main/resources/assets/omori>
+
+then run `Unface.java` on those maps (a cliff lowered to the ground shows its face flat, a raised corner its edge). A
+game running meanwhile reads the emptied file again (its maps already as they are now); its grounds' pictures are the
+new ones once it is started again.

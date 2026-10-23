@@ -26,7 +26,7 @@ import java.util.TreeMap;
 public final class LevelEdits {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** A tile changed: its height and kind now, and before. */
     public record Edit(int level, char kind, int wasLevel, char wasKind) {
@@ -34,6 +34,8 @@ public final class LevelEdits {
 
     /** Map -> tile (y * 65536 + x) -> its change; null until read from the file. */
     private static Map<Integer, Map<Long, Edit>> edits;
+    /** When the file was changed as last read or written (changed since, from outside: read again). */
+    private static long readAt;
 
     private LevelEdits() {
     }
@@ -46,11 +48,24 @@ public final class LevelEdits {
         return (long) ty * 65536 + tx;
     }
 
+    private static long modified() {
+        try {
+            return Files.getLastModifiedTime(file()).toMillis();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /**
+     * The edits; as the file has them now if it was changed from outside (written into the maps, and emptied: their
+     * tiles as they are now, not to be written back).
+     */
     private static Map<Integer, Map<Long, Edit>> edits() {
-        if (edits != null) {
+        if (edits != null && modified() == readAt) {
             return edits;
         }
         edits = new TreeMap<>();
+        readAt = modified();
         Path file = file();
         if (!Files.exists(file)) {
             return edits;
@@ -94,6 +109,7 @@ public final class LevelEdits {
         root.add("maps", maps);
         try {
             Files.writeString(file(), GSON.toJson(root), StandardCharsets.UTF_8);
+            readAt = modified();
         } catch (Exception e) {
             LOGGER.warn("Couldn't write {}", file(), e);
         }

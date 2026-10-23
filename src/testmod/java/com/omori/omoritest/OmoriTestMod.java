@@ -3287,6 +3287,25 @@ public final class OmoriTestMod {
         commands(1, "leveledits clear");
         serverUntil(20, "/leveledits clear: back as the map has it", player -> wandLevel.getAsInt() == 0
                 && com.omori.omorimod.headspace.LevelEdits.counts().isEmpty());
+        // Written into the maps meanwhile (tools/headspace/BakeLevels: the file emptied from outside): read again, the
+        // changes not written back; one after it, from the tile as it is.
+        step(10, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "(raised again, kept)", player -> wandLevel.getAsInt() == 1 && !com.omori.omorimod.headspace.LevelEdits.tiles(99).isEmpty());
+        serverCheck(1, "the file emptied from outside: read again (nothing kept), the tile as it is", player -> {
+            emptyLevelEdits();
+            return com.omori.omorimod.headspace.LevelEdits.counts().isEmpty() && wandLevel.getAsInt() == 1;
+        });
+        step(10, () -> PacketDistributor.sendToServer(new com.omori.omorimod.network.LevelWandPayload(1, 1)));
+        step(10, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "...lowered after it: kept as from height 1 (the old change not written back)", player -> {
+            String file = "";
+            try { file = java.nio.file.Files.readString(com.omori.omorimod.headspace.LevelEdits.file()); } catch (Exception ignored) { }
+            return wandLevel.getAsInt() == 0 && file.replaceAll("\\s", "").contains("\"73,15\":{\"level\":0,\"kind\":\".\",\"wasLevel\":1,");
+        });
+        serverCheck(1, "(emptied again: the map as its file has it)", player -> {
+            emptyLevelEdits();
+            return com.omori.omorimod.headspace.LevelEdits.counts().isEmpty() && wandLevel.getAsInt() == 0;
+        });
         commands(1, "gamemode survival", "clear @s");
 
         section("knife_mining");
@@ -10529,6 +10548,18 @@ public final class OmoriTestMod {
         HsWorld.Placement at = HsWorld.placement(map);
         return String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f %.1f %.1f",
                 at.blockX(0) + 2 * tx, y, at.blockZ(0) + 2 * ty, yaw, pitch);
+    }
+
+    /** The LEVEL WAND's edits' file emptied from outside the game (as tools/headspace/BakeLevels does). */
+    private static void emptyLevelEdits() {
+        try {
+            java.nio.file.Path file = com.omori.omorimod.headspace.LevelEdits.file();
+            java.nio.file.Files.writeString(file, "{\"maps\": {}}");
+            // (Its time surely another than the game's own last write.)
+            java.nio.file.Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /** Uses one of NEIGHBOR'S ROOM's things. */

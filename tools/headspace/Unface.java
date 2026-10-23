@@ -12,9 +12,13 @@ import java.util.*;
  * the grass's edge (its blades), the dark line along the water's edge with it; elsewhere the ground below it (the map's
  * plain grass tile), the blades along its top with it.
  * <p>
+ * Also, raised ground's rounded corner as OMORI draws it, on a tile on the ground now (a raised one lowered by the
+ * LEVEL WAND): see-through beyond its dark line, where in 3D the ground goes on square to the raised tiles round it (or
+ * to where nothing is drawn): painted with the map's grass, the corner's dark line and blades with it.
+ * <p>
  * Left as they are: the tiles the mod stands up or draws from (raised cliffs, 'f' tiles with a height; stairs, the tile
- * over them, ladders, rocks; the map's own grass and wall tiles), and the tiles it draws as plain grass anyway (raised
- * ground's tops).
+ * over them, ladders, rocks; the map's own grass tile, and its wall tile where its sheer cliffs are drawn from it), and
+ * the tiles it draws as plain grass anyway (raised ground's tops).
  * <p>
  * Usage: java -cp gson.jar Unface.java &lt;resources&gt; [--out dir] [--debug dir] ids...
  * (resources: src/main/resources/assets/omori; without --out the grounds are written over.)
@@ -54,6 +58,13 @@ public class Unface {
         return (c >>> 24) == 255;
     }
 
+    /** Nothing drawn there (or next to nothing). */
+    static boolean clear(int c) {
+        return (c >>> 24) < 128;
+    }
+
+    static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+
     public static void main(String[] args) throws Exception {
         Path res = Path.of(args[0]);
         Path out = null, debug = null;
@@ -72,7 +83,8 @@ public class Unface {
             BufferedImage ground = grounds.get(id);
             BufferedImage marks = debug == null ? null : new BufferedImage(ground.getWidth(), ground.getHeight(), BufferedImage.TYPE_INT_ARGB);
             int[] done = unface(map, ground, water, marks);
-            System.out.printf("map %d: %d faces painted out (%d with water, %d with grass, %d left), %d pixels%n", id, done[0], done[1], done[2], done[3], done[4]);
+            System.out.printf("map %d: %d faces painted out (%d with water, %d with grass, %d left), %d holes filled, %d pixels%n", id,
+                    done[0], done[1], done[2], done[3], done[5], done[4]);
             if (done[4] > 0) {
                 Path to = (out == null ? res.resolve("textures/headspace") : out).resolve(id + ".png");
                 Files.createDirectories(to.getParent());
@@ -116,7 +128,7 @@ public class Unface {
 
     /**
      * The map's flat faces painted out of its ground (marks, if given: each face's pixels, blue for water, green for
-     * grass, red for neither); how many faces (all, water, grass, neither) and pixels.
+     * grass, red for neither; holes filled, magenta); how many faces (all, water, grass, neither), pixels, and holes.
      */
     static int[] unface(JsonObject map, BufferedImage g, int[] water, BufferedImage marks) {
         int tw = map.get("width").getAsInt(), th = map.get("height").getAsInt();
@@ -124,6 +136,8 @@ public class Unface {
         JsonArray levels = map.getAsJsonArray("levels"), kinds = map.getAsJsonArray("kinds");
         int[] grassAt = map.has("grass") ? new int[]{map.getAsJsonArray("grass").get(0).getAsInt(), map.getAsJsonArray("grass").get(1).getAsInt()} : null;
         int[] wallAt = map.has("wall") ? new int[]{map.getAsJsonArray("wall").get(0).getAsInt(), map.getAsJsonArray("wall").get(1).getAsInt()} : null;
+        // (Its wall tile is drawn from only for its sheer cliffs.)
+        boolean sheer = map.has("sheer") && map.get("sheer").getAsBoolean();
         // The grass tile (to paint with), before anything is painted.
         int[] grass = null;
         if (grassAt != null) {
@@ -132,22 +146,104 @@ public class Unface {
         }
         // Which tiles are drawn flat as they are (and may be painted).
         boolean[] flat = new boolean[tw * th];
+        int[] heights = new int[tw * th];
         for (int ty = 0; ty < th; ty++) {
             String kr = kinds.get(ty).getAsString(), lr = levels.get(ty).getAsString();
             for (int tx = 0; tx < tw; tx++) {
                 char kind = tx < kr.length() ? kr.charAt(tx) : '.';
                 int level = tx < lr.length() ? lr.charAt(tx) - '0' : 0;
                 boolean used = kind == 'r' || kind == 't' || kind == 'l' || kind == 'k' || kind == 'f' && level > 0
-                        || grassAt != null && tx == grassAt[0] && ty == grassAt[1] || wallAt != null && tx == wallAt[0] && ty == wallAt[1];
+                        || grassAt != null && tx == grassAt[0] && ty == grassAt[1] || sheer && wallAt != null && tx == wallAt[0] && ty == wallAt[1];
                 // (Raised ground's tops are drawn as plain grass, not as they are.)
                 boolean plain = level > 0 && grassAt != null;
                 flat[ty * tw + tx] = !used && !plain;
+                heights[ty * tw + tx] = level;
             }
         }
         java.util.function.IntPredicate editable = p -> {
             int x = p % w, y = p / w;
             return x / 32 < tw && y / 32 < th && flat[y / 32 * tw + x / 32];
         };
+        int painted = 0, holes = 0;
+        BitSet paintedAt = new BitSet(w * h);
+        int[] stack = new int[w * h];
+        // Those corners: see-through pixels of the flat ground (in pieces, 4 ways round) against raised tiles, and
+        // elsewhere against the ground's edge (its dark line, blades, face): not out to the map's edge, nor to ground
+        // level with nothing drawn on it; not against other things drawn (a ladder's rungs; the ground itself, drawn so).
+        if (grass != null) {
+            boolean[] seen = new boolean[w * h];
+            for (int start = 0; start < w * h; start++) {
+                if (seen[start] || !editable.test(start) || !clear(g.getRGB(start % w, start / w))) continue;
+                List<Integer> px = new ArrayList<>();
+                boolean walled = true, raised = false;
+                int edge = 0, other = 0;
+                int sp = 0;
+                stack[sp++] = start;
+                seen[start] = true;
+                while (sp > 0) {
+                    int p = stack[--sp];
+                    px.add(p);
+                    int x = p % w, y = p / w;
+                    for (int[] s : SIDES) {
+                        int nx = x + s[0], ny = y + s[1];
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= h || nx / 32 >= tw || ny / 32 >= th) {
+                            walled = false;
+                            continue;
+                        }
+                        int q = ny * w + nx, c = g.getRGB(nx, ny);
+                        boolean see = clear(c);
+                        if (editable.test(q)) {
+                            if (see && !seen[q]) {
+                                seen[q] = true;
+                                stack[sp++] = q;
+                            } else if (!see) {
+                                if (near(c, SHORE, 16) || near(c, BLADES, 8) || near(c, FACE, FACE_NEAR)) edge++;
+                                else other++;
+                            }
+                        } else if (heights[ny / 32 * tw + nx / 32] > 0) {
+                            raised = true;
+                        } else if (see) {
+                            walled = false;
+                        } else {
+                            other++;
+                        }
+                    }
+                }
+                if (!walled || !raised || other > edge / 10) continue;
+                holes++;
+                int x0 = w, y0 = h, x1 = 0, y1 = 0;
+                for (int p : px) {
+                    x0 = Math.min(x0, p % w / 32);
+                    x1 = Math.max(x1, p % w / 32);
+                    y0 = Math.min(y0, p / w / 32);
+                    y1 = Math.max(y1, p / w / 32);
+                }
+                System.out.printf("  hole of %d pixels on tiles %d..%d, %d..%d%n", px.size(), x0, x1, y0, y1);
+                // Its pixels, and round it the edge's blades and (right by it) its dark line.
+                Set<Integer> paint = new HashSet<>(px);
+                for (int p : px) {
+                    int x = p % w, y = p / w;
+                    for (int dy = -BLADES_OVER; dy <= BLADES_OVER; dy++) {
+                        for (int dx = -BLADES_OVER; dx <= BLADES_OVER; dx++) {
+                            int nx = x + dx, ny = y + dy;
+                            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                            int q = ny * w + nx;
+                            if (!editable.test(q)) continue;
+                            int c = g.getRGB(nx, ny);
+                            boolean close = Math.abs(dx) <= 2 && Math.abs(dy) <= 2;
+                            if (near(c, BLADES, 8) || near(c, SHORE, 16) && close) paint.add(q);
+                        }
+                    }
+                }
+                for (int p : paint) {
+                    int x = p % w, y = p / w;
+                    g.setRGB(x, y, grass[(y & 31) * 32 + (x & 31)]);
+                    if (marks != null) marks.setRGB(x, y, 0xC0FF33FF);
+                    paintedAt.set(p);
+                    painted++;
+                }
+            }
+        }
         // Faces' pixels, in pieces (8 ways round).
         boolean[] face = new boolean[w * h];
         for (int p = 0; p < w * h; p++) {
@@ -156,9 +252,7 @@ public class Unface {
         }
         int[] piece = new int[w * h];
         Arrays.fill(piece, -1);
-        int pieces = 0, waterFaces = 0, grassFaces = 0, left = 0, painted = 0;
-        BitSet paintedAt = new BitSet(w * h);
-        int[] stack = new int[w * h];
+        int pieces = 0, waterFaces = 0, grassFaces = 0, left = 0;
         for (int start = 0; start < w * h; start++) {
             if (!face[start] || piece[start] >= 0) continue;
             // One face: its pixels.
@@ -286,7 +380,7 @@ public class Unface {
                 }
             }
         }
-        return new int[]{waterFaces + grassFaces + left, waterFaces, grassFaces, left, painted};
+        return new int[]{waterFaces + grassFaces + left, waterFaces, grassFaces, left, painted, holes};
     }
 
     /** Whether water is right by those pixels (within 2). */
