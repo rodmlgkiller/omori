@@ -61,6 +61,8 @@ public final class KiteClient {
     private static final float WIDE = 1.0F, TALL = WIDE * 82 / 66;
     /** Its drawing's rows; from STRING down, only its string (the kite over it). */
     private static final float ROWS = 82, STRING = 27;
+    /** How much bigger it is drawn lying there (to be seen from a way off). */
+    private static final float LYING = 1.25F;
     /** How long it takes to come out, and to be put away (ticks). */
     private static final float OPENING = 6, FOLDING = 4;
     /** Who holds it up (entity id): since when (game time), and since when it is being put away (or NONE). */
@@ -278,13 +280,14 @@ public final class KiteClient {
         float age = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        // Afraid of something: trembling where it lies.
-        pose.translate(spot.getX() + 0.5 - camera.x + Mth.sin(age * 2.7F) * 0.012F, spot.getY() + 0.03 - camera.y,
-                spot.getZ() + 0.5 - camera.z + Mth.cos(age * 3.3F) * 0.012F);
-        pose.mulPose(Axis.YP.rotationDegrees(160));
-        // Lying flat: its drawing's up to the north.
-        pose.mulPose(Axis.XP.rotationDegrees(-90));
-        pose.translate(-WIDE / 2, -TALL / 2, 0);
+        // Afraid of something: trembling where it lies. Fallen on its back: its string on the ground at its block's south
+        // side, itself propped up toward the north (seen from a way off by whoever comes from the south), bigger here.
+        pose.translate(spot.getX() + 0.5 - camera.x + Mth.sin(age * 2.7F) * 0.012F, spot.getY() + 0.02 - camera.y,
+                spot.getZ() + 0.9 - camera.z + Mth.cos(age * 3.3F) * 0.012F);
+        pose.mulPose(Axis.YP.rotationDegrees(15));
+        pose.mulPose(Axis.XP.rotationDegrees(-50));
+        pose.scale(LYING, LYING, LYING);
+        pose.translate(-WIDE / 2, 0, 0);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         int light = LevelRenderer.getLightColor(mc.level, spot);
         drawKite(pose, buffers, light, 0, 1, true);

@@ -3142,6 +3142,19 @@ public final class OmoriTestMod {
         until(60, "the kite lying there, afraid (seen by this OMORI, that hasn't taken it)",
                 () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnLying < 200);
         step(5, () -> screenshot("omoritest_kite_lying.png"));
+        // (Seen from a way off, as OMORI comes to it.)
+        serverCheck(1, "(OMORI 9 blocks off it)", player -> {
+            BlockPos spot = com.omori.omorimod.headspace.Kite.spot();
+            player.teleportTo(player.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 9.5, 180, 12);
+            return true;
+        });
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        step(10, () -> screenshot("omoritest_kite_far.png"));
+        serverCheck(1, "(OMORI back by it)", player -> {
+            BlockPos spot = com.omori.omorimod.headspace.Kite.spot();
+            player.teleportTo(player.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 3.8, 180, 35);
+            return true;
+        });
         // (Pointed at and right-clicked, as a player does.)
         step(2, () -> {
             Vec3 at = Vec3.atBottomCenterOf(com.omori.omorimod.headspace.Kite.spot()).add(0, 0.08, 0);

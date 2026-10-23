@@ -53,8 +53,8 @@ public final class Kite {
     private static final double FALLING = 0.2;
     /** Its slow falling: this long (ticks), kept up while it is open; taken off when it is folded away. */
     private static final int SLOW = 40;
-    /** Lying there: pointed at (and taken) by an OMORI that hasn't taken it. */
-    private static final VoxelShape LYING = Block.box(1, 0, 1, 15, 3, 15);
+    /** Lying there, propped up on its back (as drawn: KiteClient): pointed at (and taken) by an OMORI that hasn't taken it. */
+    private static final VoxelShape LYING = Block.box(0, 0, 0, 16, 14, 16);
     /** The OMORIs holding it up now. */
     private static final Set<UUID> OUT = new HashSet<>();
 
