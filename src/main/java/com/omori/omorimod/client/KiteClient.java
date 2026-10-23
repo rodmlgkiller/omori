@@ -63,6 +63,8 @@ public final class KiteClient {
     private static final float ROWS = 82, STRING = 27;
     /** The field of view the first person's hands are drawn with (GameRenderer: never the player's own setting). */
     private static final double HAND_FOV = 70;
+    /** How much bigger it is drawn held up (seen from outside). */
+    private static final float HELD_SIZE = 1.6F;
     /** How much bigger it is drawn lying there (to be seen from a way off). */
     private static final float LYING = 1.25F;
     /** How long it takes to come out, and to be put away (ticks). */
@@ -206,8 +208,9 @@ public final class KiteClient {
             }
             pose.pushPose();
             getParentModel().leftArm.translateAndRotate(pose);
-            // Its hand: the arm's end (12 pixels down it, from 2 over its shoulder), its middle.
+            // Its hand: the arm's end (12 pixels down it, from 2 over its shoulder), its middle; the kite big over it.
             pose.translate(1 / 16F, 10 / 16F, 0);
+            pose.scale(HELD_SIZE, HELD_SIZE, HELD_SIZE);
             drawKite(pose, buffers, light, ageInTicks, out, true);
             pose.popPose();
             drawnHeld = net.minecraft.Util.getMillis();
