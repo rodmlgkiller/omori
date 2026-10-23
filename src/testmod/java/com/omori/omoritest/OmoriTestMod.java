@@ -3143,9 +3143,9 @@ public final class OmoriTestMod {
                 () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnLying < 200);
         step(5, () -> screenshot("omoritest_kite_lying.png"));
         // (Seen from a way off, as OMORI comes to it.)
-        serverCheck(1, "(OMORI 9 blocks off it)", player -> {
+        serverCheck(1, "(OMORI 6 blocks off it)", player -> {
             BlockPos spot = com.omori.omorimod.headspace.Kite.spot();
-            player.teleportTo(player.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 9.5, 180, 12);
+            player.teleportTo(player.serverLevel(), spot.getX() - 1.5, spot.getY(), spot.getZ() + 6.5, 198, 20);
             return true;
         });
         step(1, () -> mc.gui.getChat().clearMessages(false));

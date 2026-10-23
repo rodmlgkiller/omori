@@ -22,3 +22,16 @@ Places inside a sequence's (`Bs.INSIDES`: the CHURCH OF SOMETHING, map 456, insi
 same way (Hs: in `BLACK_SPACE`, its back wall a `STAND` backdrop) and written by `Bs.java` to
 `assets/omori/blackspace/insides.json` (their events, no key, no RED HANDS); the mod lets the ways between a sequence
 and its inside through (headspace/Headspace: walked into, facing them, when their tiles can't be stepped on).
+
+## Flat cliff faces (`Unface.java`)
+
+The purple cliff faces OMORI draws on the ground (water's banks, drops the mod has no height for) lie flat in 3D: a
+drop that isn't one. `Unface.java` paints them out of the ground pictures: along water, the water's own tile repeated
+up to the grass's blades (its light and dark edge lines with it); elsewhere the map's plain grass tile. It only touches
+the tiles drawn flat as they are (not raised cliffs, stairs, ladders, rocks, raised tops, nor the map's grass and wall
+tiles), so it can be run again on any ground, hand-painted ones too (it was run on 97, 99, 100, 102, 103, 104, 105):
+
+    java -cp gson-2.10.jar Unface.java <omori/src/main/resources/assets/omori> [--out dir] [--debug dir] <mapIds...>
+
+`--out` writes the results elsewhere instead of over the grounds; `--debug` writes each map's painted pixels (blue:
+water, green: grass, red: faces it couldn't place).

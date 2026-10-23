@@ -34,7 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * KITE KID's kite, lying on the ground in PINWHEEL FOREST (OMORI's map 100, by where KITE KID stood with it), afraid of
+ * KITE KID's kite, lying on the ground in PINWHEEL FOREST (map 99, before the stairs up to the long ladder), afraid of
  * something: each OMORI finds its own there (seen, pointed at and taken by each one for itself: client/KiteClient).
  * Taken, it goes in its POCKET's IMPORTANT things ("Kite looks very afraid of something", "Kite was put in IMPORTANT
  * items"; "Mari?", if she is with OMORI: what it is good for). From then on, falling from high up (more than FALL blocks
@@ -44,9 +44,9 @@ import java.util.UUID;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class Kite {
 
-    /** PINWHEEL FOREST (its BREAK TIME's kites: KITE KID's at 14, 6, KITE KID at 15, 7). */
-    public static final int MAP = 100;
-    private static final int TX = 14, TY = 7;
+    /** PINWHEEL FOREST: down by the stairs up to the long ladder (their foot's to the north-east of it). */
+    public static final int MAP = 99;
+    private static final int TX = 75, TY = 14;
     /** How far down a fall goes, all of it (blocks), for it to open. */
     public static final double FALL = 10;
     /** How fast down (blocks a tick) OMORI must be going: falling, not stepping off something. */
