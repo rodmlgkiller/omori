@@ -61,6 +61,8 @@ public final class KiteClient {
     private static final float WIDE = 1.0F, TALL = WIDE * 82 / 66;
     /** Its drawing's rows; from STRING down, only its string (the kite over it). */
     private static final float ROWS = 82, STRING = 27;
+    /** The field of view the first person's hands are drawn with (GameRenderer: never the player's own setting). */
+    private static final double HAND_FOV = 70;
     /** How much bigger it is drawn lying there (to be seen from a way off). */
     private static final float LYING = 1.25F;
     /** How long it takes to come out, and to be put away (ticks). */
@@ -233,8 +235,8 @@ public final class KiteClient {
         pose.pushPose();
         // Half an arm raised at the view's left: its shoulder out past that edge (and over OMORI's HEART and JUICE, in the
         // corner), the forearm and hand up in sight; coming up from under as it opens. (Where that edge is: how wide the
-        // view is, a block in front.)
-        float edge = (float) Math.tan(Math.toRadians(mc.options.fov().get()) / 2) * mc.getWindow().getWidth() / mc.getWindow().getHeight();
+        // view is, a block in front, as the hands are drawn: always at HAND_FOV, whatever the player's FOV.)
+        float edge = (float) Math.tan(Math.toRadians(HAND_FOV) / 2) * mc.getWindow().getWidth() / mc.getWindow().getHeight();
         pose.translate(-edge - 0.15F, -0.35F - 0.6F * (1 - e) + Mth.sin(age * 0.15F) * 0.012F, -1);
         pose.mulPose(Axis.ZP.rotationDegrees(-25));
         if (mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {

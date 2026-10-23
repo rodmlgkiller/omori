@@ -3205,6 +3205,12 @@ public final class OmoriTestMod {
                 && net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnInHand < 200);
         step(1, () -> mc.gui.getChat().clearMessages(false));
         step(2, () -> screenshot("omoritest_kite_first_person.png"));
+        // (The same whatever the player's FOV: the hands are drawn at 70.)
+        step(1, () -> mc.options.fov().set(30));
+        step(3, () -> screenshot("omoritest_kite_first_person_fov30.png"));
+        step(1, () -> mc.options.fov().set(110));
+        step(3, () -> screenshot("omoritest_kite_first_person_fov110.png"));
+        step(1, () -> mc.options.fov().set(70));
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
         until(20, "...seen from outside: its left arm up, the kite over its hand", () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnHeld < 200);
         step(3, () -> screenshot("omoritest_kite_held_front.png"));
