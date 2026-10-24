@@ -16,6 +16,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import javax.annotation.Nullable;
+import java.util.Comparator;
 import java.util.function.Predicate;
 
 /**
@@ -26,6 +28,8 @@ import java.util.function.Predicate;
 public class KeyEntity extends Entity {
 
     private static final EntityDataAccessor<String> LETTER = SynchedEntityData.defineId(KeyEntity.class, EntityDataSerializers.STRING);
+    /** How near another KEY is to lie in the same place as this one (blocks round its box). */
+    private static final double SAME_PLACE = 0.25;
 
     /** Set by the client code: whether the local player sees (and can aim at) this KEY. */
     public static Predicate<KeyEntity> clientSees = key -> true;
@@ -101,13 +105,29 @@ public class KeyEntity extends Entity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (!JuiceUtil.isOmori(player) || Hangman.get(player).has(letter())) {
+        KeyEntity key = JuiceUtil.isOmori(player) ? forPlayer(player) : null;
+        if (key == null) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            pickUp(serverPlayer, letter());
+            pickUp(serverPlayer, key.letter());
         }
         return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
+    /**
+     * The KEY a player using this one picks up: this one; or, if it has it already, one lying in the same place that it
+     * hasn't (KEYS set down on the same spot, the recycling machine's: each one picked up in turn, whichever is pointed at,
+     * a creative player's that still sees the ones it has).
+     */
+    @Nullable
+    private KeyEntity forPlayer(Player player) {
+        KeyData keys = Hangman.get(player);
+        if (!keys.has(letter())) {
+            return this;
+        }
+        return level().getEntitiesOfClass(KeyEntity.class, getBoundingBox().inflate(SAME_PLACE), key -> key.isAlive() && !keys.has(key.letter()))
+                .stream().min(Comparator.comparingDouble(key -> key.distanceToSqr(this))).orElse(null);
     }
 
     /** The KEY becomes the player's, with OMORI's pickup scene and "N KEYS left...". */

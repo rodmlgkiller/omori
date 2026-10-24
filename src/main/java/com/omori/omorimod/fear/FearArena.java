@@ -177,6 +177,11 @@ public final class FearArena {
         return new Vec3(Arena.DROWNING.x + 0.5, wellBottom(phase) + 1, WELL_HALF + 1 - width / 2 - 0.05);
     }
 
+    /** Whether {@code entity} is in the fear of heights' arena (SOMETHING IN THE DARK's). */
+    public static boolean inHeights(Entity entity) {
+        return isIn(entity.level()) && Arena.at(entity.getX()) == Arena.HEIGHTS;
+    }
+
     /** Whether {@code entity} is down in the fear of drowning's well. */
     public static boolean inWell(Entity entity) {
         return isIn(entity.level()) && Arena.at(entity.getX()) == Arena.DROWNING && Math.abs(entity.getZ()) < WELL_HALF + 2

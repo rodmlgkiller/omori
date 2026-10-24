@@ -1,10 +1,13 @@
 package com.omori.omorimod.headspace;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.fear.FearArena;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.KitePayload;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.something.SomethingKind;
+import com.omori.omorimod.something.SomethingMob;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,7 +42,7 @@ import java.util.UUID;
  * Taken, it goes in its POCKET's IMPORTANT things ("Kite looks very afraid of something", "Kite was put in IMPORTANT
  * items"; "Mari?", if she is with OMORI: what it is good for). From then on, falling from high up (more than FALL blocks
  * all the way down), OMORI holds it up in its left hand: it opens with a flutter and OMORI floats down (slow falling)
- * until it lands, when it folds it away again.
+ * until it lands, when it folds it away again. Not in the Vast Forest, nor in SOMETHING IN THE DARK's fight.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class Kite {
@@ -53,6 +56,8 @@ public final class Kite {
     private static final double FALLING = 0.2;
     /** Its slow falling: this long (ticks), kept up while it is open; taken off when it is folded away. */
     private static final int SLOW = 40;
+    /** How near SOMETHING IN THE DARK (wherever it is) keeps it folded: as far as its dark reaches (InTheDarkOverlay). */
+    private static final double DARK_NEAR = 40;
     /** Lying there, propped up on its back (as drawn: KiteClient): pointed at (and taken) by an OMORI that hasn't taken it. */
     private static final VoxelShape LYING = Block.box(0, 0, 0, 16, 14, 16);
     /** The OMORIs holding it up now. */
@@ -117,15 +122,28 @@ public final class Kite {
             } else {
                 fold(player);
             }
-        } else if (canHold(player) && !player.onGround() && player.getDeltaMovement().y < -FALLING && player.fallDistance + depth(player) > FALL) {
+        } else if (!player.onGround() && player.getDeltaMovement().y < -FALLING && canHold(player) && player.fallDistance + depth(player) > FALL) {
             open(player);
         }
     }
 
-    /** Whether it can be held up: an OMORI that has it, falling free (not flying, gliding, riding, in water, climbing). */
+    /**
+     * Whether it can be held up: an OMORI that has it, falling free (not flying, gliding, riding, in water, climbing),
+     * where it may be.
+     */
     private static boolean canHold(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator() && !player.getAbilities().flying && !player.isFallFlying() && !player.isPassenger()
-                && !player.isInWater() && !player.isInLava() && !player.onClimbable() && JuiceUtil.isOmori(player) && has(player);
+                && !player.isInWater() && !player.isInLava() && !player.onClimbable() && JuiceUtil.isOmori(player) && has(player)
+                && mayHoldThere(player);
+    }
+
+    /**
+     * Not in the Vast Forest; nor in SOMETHING IN THE DARK's fight: its arena (the fear of heights'), or near it wherever
+     * else it is.
+     */
+    public static boolean mayHoldThere(Player player) {
+        return !Headspace.isIn(player.level()) && !FearArena.inHeights(player) && player.level().getEntitiesOfClass(SomethingMob.class,
+                player.getBoundingBox().inflate(DARK_NEAR), mob -> mob.kind() == SomethingKind.SOMETHING_IN_THE_DARK && mob.isAlive()).isEmpty();
     }
 
     /** How far down the ground (or water) is under OMORI's feet (blocks; looked for FALL * 4 down). */

@@ -1401,6 +1401,33 @@ public final class OmoriTestMod {
         step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
         serverCheck(5, "creative hit: the KEY is gone", player -> player.serverLevel()
                 .getEntitiesOfClass(KeyEntity.class, player.getBoundingBox().inflate(6)).isEmpty());
+        // Two KEYS in the same place (the recycling machine sets each one down on the same spot): picked up in turn,
+        // whichever is pointed at; in creative too, where the one it has is still seen there (and pointed at first).
+        commands(1, "gamemode survival", "keys @s reset", "tp @s 1000.5 -60 1000.5 0 35");
+        serverCheck(2, "(KEYS F and T set down on the same spot in front)", player -> {
+            for (char letter : new char[]{'F', 'T'}) {
+                KeyEntity key = com.omori.omorimod.hangman.ModEntities.KEY.get().create(player.level());
+                key.setLetter(letter);
+                key.moveTo(1000.5, -60, 1002.5, 0, 0);
+                player.level().addFreshEntity(key);
+            }
+            return true;
+        });
+        step(10, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(5, "the KEY pointed at picked up (one of them)", player -> Hangman.get(player).letters().size() == 1);
+        step(5, () -> check("...its scene", mc.screen instanceof KeyPickupScreen));
+        step(1, () -> mc.setScreen(null));
+        step(10, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(5, "...then the other, in the same place", player -> Hangman.get(player).has('F') && Hangman.get(player).has('T'));
+        step(1, () -> mc.setScreen(null));
+        commands(1, "keys @s reset", "keys @s give f", "gamemode creative", "tp @s 1000.5 -60 1000.5 0 35");
+        step(10, () -> check("creative: the KEY F it has pointed at (seen, in front of the T)", mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                && hit.getEntity() instanceof KeyEntity key && key.letter() == 'F'));
+        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverCheck(5, "...used: the KEY T in the same place picked up", player -> Hangman.get(player).has('T'));
+        step(5, () -> check("...its scene", mc.screen instanceof KeyPickupScreen));
+        step(1, () -> mc.setScreen(null));
+        commands(1, "kill @e[type=omori:key]");
         commands(1, "gamemode survival", "keys @s reset", "clear @s omori:key_w");
         step(1, () -> selectSlot(0));
         step(1, () -> HangmanScreen.closeGame = () -> mc.stop());
@@ -3184,11 +3211,28 @@ public final class OmoriTestMod {
         until(60, "(over)", () -> scene() == null);
         step(10, () -> check("...not lying there any more for it", !com.omori.omorimod.headspace.Kite.there(mc.player)
                 && net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnLying > 300));
-        // A short fall (5 blocks down): not.
-        serverCheck(1, "(OMORI 5 blocks over the ground)", player -> {
-            player.teleportTo(player.getX(), player.getY() + 5, player.getZ());
+        // Not in the Vast Forest: from high up there (30 blocks), not held up.
+        commands(1, "mari reset");
+        serverCheck(1, "(OMORI 30 blocks over the Vast Forest's ground)", player -> {
+            player.teleportTo(player.getX(), player.getY() + 30, player.getZ());
             return true;
         });
+        serverCheck(15, "the Vast Forest: falling from high up, not held up", player -> !player.onGround()
+                && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player));
+        serverUntil(80, "(landed)", player -> player.onGround() && !com.omori.omorimod.headspace.Kite.out(player));
+        // Nor in SOMETHING IN THE DARK's fight: its arena (the fear of heights'), over its abyss; near it, wherever it is.
+        commands(1, "execute in omori:fear_arenas run tp @s 8.5 300 30.5 0 0");
+        serverCheck(15, "the fear of heights' arena: falling from high up, not held up", player -> com.omori.omorimod.fear.FearArena.inHeights(player)
+                && !player.onGround() && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player));
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -30 1000.5 180 35",
+                "execute in minecraft:overworld run summon omori:something_in_the_dark 1012.5 -60 1000.5 {NoAI:1b,Tags:[\"omoritest_kite_dark\"]}");
+        serverCheck(15, "SOMETHING IN THE DARK near: falling from high up, not held up", player -> !player.onGround()
+                && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player)
+                && !player.level().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(40)).isEmpty());
+        serverUntil(80, "(landed)", player -> player.onGround() && !com.omori.omorimod.headspace.Kite.out(player));
+        commands(1, "kill @e[tag=omoritest_kite_dark]");
+        // Elsewhere: a short fall (5 blocks down), not.
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -55 1000.5 180 35");
         serverCheck(8, "a short fall (5 blocks): not held up", player -> !com.omori.omorimod.headspace.Kite.out(player));
         serverCheck(8, "...not", player -> !com.omori.omorimod.headspace.Kite.out(player));
         serverUntil(60, "(landed)", player -> player.onGround());
