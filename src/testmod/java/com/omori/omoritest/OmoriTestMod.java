@@ -3084,6 +3084,53 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("rift_forest_melons");
+        // A rift over the train station's CHARM WATERMELON (melon/ForestMelons: the Vast Forest's, once only): the forest's
+        // blocks torn in with it, but not that (smashed in the Overworld, it would be there again with every rift).
+        int[] forestRift = {-1};
+        var charmSpot = com.omori.omorimod.melon.ForestMelons.SPOTS.get(0);
+        serverCheck(1, "(rift.melonChance 0; the forest's melons back)", player -> {
+            com.omori.omorimod.glitch.GlitchConfig.RIFT_MELON_CHANCE.set(0.0);
+            com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
+            return true;
+        });
+        commands(1, "vastforest unlock all", "gamemode survival", "mari reset", "effect give @s minecraft:resistance 600 4 true",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "rift clear");
+        commands(20, "execute in minecraft:overworld run fill 965 -60 975 1036 -50 1012 air",
+                "execute in minecraft:overworld run fill 965 -60 1013 1036 -50 1050 air",
+                "execute in minecraft:overworld run fill 965 -62 975 1036 -62 1050 dirt",
+                "execute in minecraft:overworld run fill 965 -61 975 1036 -61 1050 grass_block", "kill @e[type=!player,distance=..80]");
+        serverCheck(1, "a rift of the train station over its CHARM WATERMELON's tile", player -> {
+            com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime() + 100000);
+            for (int attempt = 0; attempt < 400; attempt++) {
+                var made = com.omori.omorimod.rift.GlitchRifts.openNear(player, com.omori.omorimod.headspace.ForestSegments.Segment.TRAIN, true);
+                if (made == null) continue;
+                if (made.map == charmSpot.map() && made.owns(charmSpot.tx(), charmSpot.ty())) {
+                    forestRift[0] = made.id;
+                    LOGGER.info("[OMORITEST] rift #{} of map {} over tile {},{} ({} tries)", made.id, made.map, charmSpot.tx(), charmSpot.ty(), attempt + 1);
+                    return true;
+                }
+                com.omori.omorimod.rift.GlitchRifts.removeNow(player.serverLevel(), made);
+            }
+            return false;
+        });
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.MARK_TICKS + 5, "...torn in: the forest's blocks, but not its CHARM WATERMELON", player -> {
+            var r = com.omori.omorimod.rift.GlitchRifts.byId(player.server, forestRift[0]);
+            if (r == null) return false;
+            BlockPos at = new BlockPos(r.blockX(charmSpot.tx()) + charmSpot.dx(),
+                    r.floorY + 1 + 2 * Headspace.map(charmSpot.map()).level(charmSpot.tx(), charmSpot.ty()), r.blockZ(charmSpot.ty()) + charmSpot.dz());
+            BlockState there = player.serverLevel().getBlockState(at);
+            BlockState forest = player.server.getLevel(Headspace.LEVEL).getBlockState(com.omori.omorimod.melon.ForestMelons.pos(charmSpot));
+            LOGGER.info("[OMORITEST] rift {}: {} at {}; in the forest {}", r.phase, there, at, forest);
+            return r.phase == com.omori.omorimod.rift.GlitchRift.Phase.OPEN && r.taken() > 0
+                    && forest.getBlock() instanceof com.omori.omorimod.melon.WatermelonBlock && !(there.getBlock() instanceof com.omori.omorimod.melon.WatermelonBlock);
+        });
+        commands(1, "rift clear", "effect clear @s");
+        serverCheck(1, "(rift.melonChance as it was)", player -> {
+            com.omori.omorimod.glitch.GlitchConfig.RIFT_MELON_CHANCE.set(0.25);
+            return true;
+        });
+
         section("tutorial_moles");
         // The crops' three LOST SPROUT MOLES of OMORI's (ANGRY, HAPPY, SAD, where its were): there with the crops, each until
         // it is beaten (never two of one), three times a mole's CLAMS and EXP; beaten, not again.
@@ -3211,28 +3258,11 @@ public final class OmoriTestMod {
         until(60, "(over)", () -> scene() == null);
         step(10, () -> check("...not lying there any more for it", !com.omori.omorimod.headspace.Kite.there(mc.player)
                 && net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnLying > 300));
-        // Not in the Vast Forest: from high up there (30 blocks), not held up.
-        commands(1, "mari reset");
-        serverCheck(1, "(OMORI 30 blocks over the Vast Forest's ground)", player -> {
-            player.teleportTo(player.getX(), player.getY() + 30, player.getZ());
+        // A short fall (5 blocks down): not.
+        serverCheck(1, "(OMORI 5 blocks over the ground)", player -> {
+            player.teleportTo(player.getX(), player.getY() + 5, player.getZ());
             return true;
         });
-        serverCheck(15, "the Vast Forest: falling from high up, not held up", player -> !player.onGround()
-                && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player));
-        serverUntil(80, "(landed)", player -> player.onGround() && !com.omori.omorimod.headspace.Kite.out(player));
-        // Nor in SOMETHING IN THE DARK's fight: its arena (the fear of heights'), over its abyss; near it, wherever it is.
-        commands(1, "execute in omori:fear_arenas run tp @s 8.5 300 30.5 0 0");
-        serverCheck(15, "the fear of heights' arena: falling from high up, not held up", player -> com.omori.omorimod.fear.FearArena.inHeights(player)
-                && !player.onGround() && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player));
-        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -30 1000.5 180 35",
-                "execute in minecraft:overworld run summon omori:something_in_the_dark 1012.5 -60 1000.5 {NoAI:1b,Tags:[\"omoritest_kite_dark\"]}");
-        serverCheck(15, "SOMETHING IN THE DARK near: falling from high up, not held up", player -> !player.onGround()
-                && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player)
-                && !player.level().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(40)).isEmpty());
-        serverUntil(80, "(landed)", player -> player.onGround() && !com.omori.omorimod.headspace.Kite.out(player));
-        commands(1, "kill @e[tag=omoritest_kite_dark]");
-        // Elsewhere: a short fall (5 blocks down), not.
-        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -55 1000.5 180 35");
         serverCheck(8, "a short fall (5 blocks): not held up", player -> !com.omori.omorimod.headspace.Kite.out(player));
         serverCheck(8, "...not", player -> !com.omori.omorimod.headspace.Kite.out(player));
         serverUntil(60, "(landed)", player -> player.onGround());
@@ -3265,6 +3295,17 @@ public final class OmoriTestMod {
                 && !player.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING) && player.getHealth() >= kiteHeart[0]);
         until(20, "...put away (the client)", () -> com.omori.omorimod.client.KiteClient.out(mc.player, 0) == 0);
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // Not in SOMETHING IN THE DARK's fight: its arena (the fear of heights'), over its abyss; near it, wherever it is.
+        commands(1, "mari reset", "execute in omori:fear_arenas run tp @s 8.5 300 30.5 0 0");
+        serverCheck(15, "the fear of heights' arena: falling from high up, not held up", player -> com.omori.omorimod.fear.FearArena.inHeights(player)
+                && !player.onGround() && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player));
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -30 1000.5 180 35",
+                "execute in minecraft:overworld run summon omori:something_in_the_dark 1012.5 -60 1000.5 {NoAI:1b,Tags:[\"omoritest_kite_dark\"]}");
+        serverCheck(15, "SOMETHING IN THE DARK near: falling from high up, not held up", player -> !player.onGround()
+                && player.getDeltaMovement().y < -0.5 && !com.omori.omorimod.headspace.Kite.out(player)
+                && !player.level().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(40)).isEmpty());
+        serverUntil(80, "(landed)", player -> player.onGround() && !com.omori.omorimod.headspace.Kite.out(player));
+        commands(1, "kill @e[tag=omoritest_kite_dark]");
         // Not an OMORI: no kite for it there.
         commands(1, "class @s none");
         serverCheck(1, "not an OMORI: nothing lying there for it to take", player -> !com.omori.omorimod.headspace.Kite.there(player));

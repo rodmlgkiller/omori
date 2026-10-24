@@ -42,7 +42,7 @@ import java.util.UUID;
  * Taken, it goes in its POCKET's IMPORTANT things ("Kite looks very afraid of something", "Kite was put in IMPORTANT
  * items"; "Mari?", if she is with OMORI: what it is good for). From then on, falling from high up (more than FALL blocks
  * all the way down), OMORI holds it up in its left hand: it opens with a flutter and OMORI floats down (slow falling)
- * until it lands, when it folds it away again. Not in the Vast Forest, nor in SOMETHING IN THE DARK's fight.
+ * until it lands, when it folds it away again. Not in SOMETHING IN THE DARK's fight.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class Kite {
@@ -137,13 +137,10 @@ public final class Kite {
                 && mayHoldThere(player);
     }
 
-    /**
-     * Not in the Vast Forest; nor in SOMETHING IN THE DARK's fight: its arena (the fear of heights'), or near it wherever
-     * else it is.
-     */
+    /** Not in SOMETHING IN THE DARK's fight: its arena (the fear of heights'), or near it wherever else it is. */
     public static boolean mayHoldThere(Player player) {
-        return !Headspace.isIn(player.level()) && !FearArena.inHeights(player) && player.level().getEntitiesOfClass(SomethingMob.class,
-                player.getBoundingBox().inflate(DARK_NEAR), mob -> mob.kind() == SomethingKind.SOMETHING_IN_THE_DARK && mob.isAlive()).isEmpty();
+        return !FearArena.inHeights(player) && player.level().getEntitiesOfClass(SomethingMob.class, player.getBoundingBox().inflate(DARK_NEAR),
+                mob -> mob.kind() == SomethingKind.SOMETHING_IN_THE_DARK && mob.isAlive()).isEmpty();
     }
 
     /** How far down the ground (or water) is under OMORI's feet (blocks; looked for FALL * 4 down). */

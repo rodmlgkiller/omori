@@ -11,6 +11,7 @@ import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.melon.WatermelonBlock;
 import com.omori.omorimod.melon.WatermelonBlocks;
 import com.omori.omorimod.melon.WatermelonLoot;
 import com.omori.omorimod.network.RiftPayload;
@@ -490,8 +491,10 @@ public final class GlitchRifts {
                         for (int y = 0; y <= own; y++) {
                             from.set(at.blockX(tx) + dx, at.y() + y, at.blockZ(ty) + dz);
                             BlockState state = forest.getBlockState(from);
-                            // (A signpost's shape is worked out where it stands in the forest: here, a plain wall.)
-                            put(level, rift, new BlockPos(x, rift.floorY + y, z), state.is(sign.getBlock()) ? wall : state);
+                            // (A signpost's shape is worked out where it stands in the forest: here, a plain wall. The
+                            // forest's WATERMELONS stay there: once only, melon/ForestMelons; the rift has its own.)
+                            put(level, rift, new BlockPos(x, rift.floorY + y, z), state.is(sign.getBlock()) ? wall
+                                    : state.getBlock() instanceof WatermelonBlock ? air : state);
                         }
                         for (int y = rift.floorY + own + 1; y <= rift.floorY + own + CLEAR; y++) {
                             put(level, rift, new BlockPos(x, y, z), air);
