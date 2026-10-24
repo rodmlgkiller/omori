@@ -3393,6 +3393,92 @@ public final class OmoriTestMod {
         });
         commands(1, "gamemode survival", "clear @s");
 
+        section("headspace_water");
+        // The Vast Forest's water moving as in OMORI (client/HeadspaceWater): the ground see-through where its water is as
+        // drawn, one tile's picture under it changed every fifth of a second (38, 39, 70, 39); its banks as they are.
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all",
+                forestTp(97, 12, 21, HsWorld.placement(97).y() + 10, 180, 45));
+        step(1, () -> mc.options.hideGui = true);
+        step(60, () -> {
+            com.omori.omorimod.headspace.HsMap river = Headspace.map(97);
+            var ground = mc.getTextureManager().getTexture(com.omori.omorimod.client.HeadspaceGrounds.of(river));
+            com.mojang.blaze3d.platform.NativeImage pixels = ground instanceof net.minecraft.client.renderer.texture.DynamicTexture d ? d.getPixels() : null;
+            int[] seeThrough = new int[2];
+            for (int i = 0; pixels != null && i < 1024; i++) {
+                // (Tile 10, 7: the river's middle; 12, 11: the island's.)
+                if ((pixels.getPixelRGBA(10 * 32 + i % 32, 7 * 32 + i / 32) >>> 24) == 0) seeThrough[0]++;
+                if ((pixels.getPixelRGBA(12 * 32 + i % 32, 11 * 32 + i / 32) >>> 24) == 0) seeThrough[1]++;
+            }
+            LOGGER.info("[OMORITEST] map 97's ground: see-through pixels in the river's tile {}, in the island's {}", seeThrough[0], seeThrough[1]);
+            check("map 97: its river's water see-through (moving under it), its island as it is", pixels != null
+                    && com.omori.omorimod.client.HeadspaceGrounds.water(river, 10, 7) && !com.omori.omorimod.client.HeadspaceGrounds.water(river, 12, 11)
+                    && seeThrough[0] >= 512 && seeThrough[1] == 0);
+        });
+        java.util.Set<Integer> waterFrames = new java.util.HashSet<>();
+        for (int i = 0; i < 12; i++) {
+            step(2, () -> waterFrames.add(com.omori.omorimod.client.HeadspaceWater.shownForTests()));
+        }
+        step(1, () -> check("...its picture changing as it goes: all three of them in a second", waterFrames.containsAll(List.of(0, 1, 2))));
+        // (One after another: the water's picture in each as shown then.)
+        for (int i = 0; i < 6; i++) {
+            int shot = i;
+            step(3, () -> {
+                LOGGER.info("[OMORITEST] water shot {}: picture {}", shot, com.omori.omorimod.client.HeadspaceWater.shownForTests());
+                screenshot("omoritest_water_97_" + shot + ".png");
+            });
+        }
+        // (Low, from its bank: far off too, the water under the ground and the ground over it don't fight.)
+        commands(1, forestTp(97, 12, 3.5F, HsWorld.placement(97).y() + 1, 0, 8));
+        step(40, () -> screenshot("omoritest_water_97_low.png"));
+        commands(1, forestTp(101, 75, 16, HsWorld.placement(101).y() + 8, 180, 30));
+        step(60, () -> screenshot("omoritest_water_101.png"));
+        // The beach (NORTH COAST, map 90): its sea and its waves on the shore moving as in OMORI (its own moving tiles,
+        // tools/headspace/Moving.java); its bucket and spade and the pier's posts standing up, not drawn on the ground.
+        commands(1, forestTp(90, 10, 24, HsWorld.placement(90).y() + 6, 180, 20));
+        int[] shoreTile = {-1};
+        step(60, () -> {
+            com.omori.omorimod.headspace.HsMap beach = Headspace.map(90);
+            int shore = 0;
+            for (int tx = 0; tx < beach.width; tx++) {
+                if (com.omori.omorimod.client.HeadspaceGrounds.moving(beach, tx, 12) >= 0) {
+                    shore++;
+                    if (shoreTile[0] < 0 || tx == 14) shoreTile[0] = tx;
+                }
+            }
+            long standing = beach.things.stream().filter(t -> t.style() == 1 && t.top() >= 384 && t.top() <= 500
+                    && (t.left() == 131 || t.left() == 267 || t.left() == 332)).count();
+            LOGGER.info("[OMORITEST] map 90: the sea's tile 10, 3 under {}, {} of row 12's tiles moving; standing bucket and posts {}",
+                    com.omori.omorimod.client.HeadspaceGrounds.moving(beach, 10, 3), shore, standing);
+            check("map 90: its sea and its shore moving under its ground; its bucket and the pier's posts standing",
+                    com.omori.omorimod.client.HeadspaceGrounds.moving(beach, 10, 3) >= 0 && shore >= 10 && standing == 3);
+        });
+        java.util.Set<String> waves = new java.util.HashSet<>();
+        for (int i = 0; i < 15; i++) {
+            step(2, () -> waves.add(java.util.Arrays.toString(com.omori.omorimod.client.HeadspaceWater.showingForTests(90,
+                    com.omori.omorimod.client.HeadspaceGrounds.moving(Headspace.map(90), shoreTile[0], 12)))));
+        }
+        step(1, () -> check("...its waves moving: several pictures of them in a second and a half", waves.size() >= 3 && !waves.contains("null")));
+        for (int i = 0; i < 3; i++) {
+            int shot = i;
+            step(7, () -> screenshot("omoritest_beach_north_" + shot + ".png"));
+        }
+        commands(1, forestTp(90, 9.75F, 7.5F, HsWorld.placement(90).y() + 3, 0, 15));
+        step(40, () -> screenshot("omoritest_beach_from_pier.png"));
+        commands(1, forestTp(90, 2, 14, HsWorld.placement(90).y() + 2.5F, -90, 12));
+        step(40, () -> screenshot("omoritest_beach_shore_low.png"));
+        commands(1, forestTp(90, 16, 17, HsWorld.placement(90).y() + 5, 135, 30));
+        step(40, () -> screenshot("omoritest_beach_shore_above.png"));
+        commands(1, forestTp(90, 6.5F, 17.5F, HsWorld.placement(90).y() + 2.5F, 135, 30));
+        step(40, () -> screenshot("omoritest_beach_sand_things.png"));
+        commands(1, forestTp(90, 8, 28, HsWorld.placement(90).y() + 3, 180, 30));
+        step(40, () -> screenshot("omoritest_beach_flowers.png"));
+        // PYREFLY FOREST's pond under its fall (map 153), moving.
+        commands(1, forestTp(153, 12, 19, HsWorld.placement(153).y() + 7, 180, 35));
+        step(60, () -> screenshot("omoritest_pyrefly_pond_0.png"));
+        step(5, () -> screenshot("omoritest_pyrefly_pond_1.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
         // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.

@@ -38,6 +38,18 @@ hand-painted ones too (it was run on 97, 99, 100, 102, 103, 104, 105):
 `--out` writes the results elsewhere instead of over the grounds; `--debug` writes each map's painted pixels (blue:
 water, green: grass, red: faces it couldn't place, magenta: corners filled).
 
+## Moving tiles (`Moving.java`)
+
+OMORI animates some of its tiles (the Vast Forest's water, the NORTH COAST's sea and its waves on the shore, PYREFLY
+FOREST's water, falls and glowing buds...). `Moving.java` writes, for each map, the stacks of tiles there that move
+(each layer's frames, as its Tiled tilesets animate them) and their pictures (`headspace/<id>_moving.json`,
+`textures/headspace/<id>_moving.png`), only where the map's ground still shows them as drawn; the mod draws them moving
+under the ground there (client/HeadspaceWater). DW_VastForest's water (its tile 38) the mod finds itself, in any ground,
+hand-painted ones too. Run it again on a map whose ground is generated or painted anew:
+
+    javac -cp gson-2.10.jar -d cls Tiled.java Hs.java Moving.java
+    java -cp "gson-2.10.jar;cls" Moving <workDir> <omori/src/main/resources/assets/omori> <mapIds...>
+
 ## Heights changed in game (the LEVEL WAND)
 
 `omori:level_wand` (creative, or op): on the Vast Forest, right click raises (or lowers, sets, makes a cliff's face of,

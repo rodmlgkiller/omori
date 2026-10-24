@@ -714,11 +714,24 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
     }
 
+    /**
+     * Whether a tile's own picture is drawn flat on its top and nowhere else (as build draws it: not stairs or what is over
+     * them, a cliff's face, a ladder, raised ground's plain grass, a rock's sides, a sheer map's faces): where water may
+     * move under it, its ground see-through there (HeadspaceWater).
+     */
+    static boolean ownPictureFlat(HsMap map, int tx, int ty) {
+        char kind = map.kind(tx, ty);
+        if (kind == 'l' || kind == 't' || map.sheer) {
+            return false;
+        }
+        return map.level(tx, ty) == 0 || kind != 'r' && kind != 'f' && kind != 'k' && map.grassX < 0;
+    }
+
     /** Coordinates relative to tile (cx, cy)'s corner, and the world's y (the map's own ground at 1). */
     private static Chunk build(HsMap map, int cx, int cy, Tiles tiles) {
         float tw = map.width * T, th = map.height * T;
         float bx = -2 * cx, bz = -2 * cy;
-        Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads();
+        Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads(), water = new Quads(), moving = new Quads();
         for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                 if (!tiles.own(tx, ty)) {
@@ -777,6 +790,15 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else {
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
+                    // Its water (or other tiles) moving under it, the same quad (drawn first: the ground over it but where it
+                    // is see-through).
+                    int movingKind = HeadspaceGrounds.moving(map, tx, ty);
+                    if (movingKind >= 0 && ownPictureFlat(map, tx, ty)) {
+                        float[] uv = HeadspaceWater.uv(map.id, movingKind);
+                        moving.flat(x, z, x + 2, z + 2, top, uv[0], uv[1], uv[2], uv[3]);
+                    } else if (HeadspaceGrounds.water(map, tx, ty) && ownPictureFlat(map, tx, ty)) {
+                        water.flat(x, z, x + 2, z + 2, top, 0, 0, 1, 1);
+                    }
                 }
                 // A cave's roof over it: its grass on top, earth under, the cliff where it ends (its mouth).
                 if (map.roof(tx, ty) > 0) {
@@ -944,6 +966,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         // Fewer binds: the same pictures together.
         standing.sort(java.util.Comparator.comparingInt(s -> System.identityHashCode(s.mesh)));
         List<Part> parts = new ArrayList<>();
+        VertexBuffer wt = water.upload();
+        if (wt != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceWater.texture()), wt));
+        VertexBuffer mv = moving.upload();
+        if (mv != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceWater.movingTexture(map.id)), mv));
         VertexBuffer g = ground.upload();
         if (g != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceGrounds.of(map)), g));
         VertexBuffer e = earth.upload();

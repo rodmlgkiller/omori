@@ -1,0 +1,1 @@
+{"about":"Map 154's moving tiles (tools/headspace/Moving.java): per kind, its layers (bottom first), each its frames [cell of 154_moving.png, ms]; tiles [x, y, kind].","kinds":[[[[0,0]],[[1,0]],[[2,200],[3,200],[4,200],[3,200]]]],"tiles":[[8,6,0]]}

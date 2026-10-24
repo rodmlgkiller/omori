@@ -22,9 +22,10 @@ public class Hs {
      * their own (style 14).
      */
     static final Map<String, Set<String>> DECOR = Map.of(
-            // Tufts (2..4, 0); flowers and bell flowers (0..4, 1..3); single flowers down column 4.
+            // Tufts (2..4, 0); flowers and bell flowers (0..4, 1..3); single flowers down column 4; three flowers (6, 20:
+            // NORTH COAST's).
             "DW_VastForest.json", Set.of("2,0", "3,0", "4,0", "0,1", "1,1", "2,1", "3,1", "4,1", "0,2", "1,2", "2,2", "3,2", "4,2",
-                    "0,3", "1,3", "2,3", "3,3", "4,3", "4,6", "4,7", "4,8"),
+                    "0,3", "1,3", "2,3", "3,3", "4,3", "4,6", "4,7", "4,8", "6,20"),
             // Tufts and leafy sprouts; flowers, bell flowers, roses, lavender, glowing buds.
             "DW_Pyrefly.json", Set.of("4,0", "5,1", "14,4", "15,4", "14,5", "14,6", "12,2", "2,1", "3,1", "8,1", "9,1", "4,4", "5,5",
                     "2,6", "3,6", "4,6", "5,6", "2,7", "3,7", "4,7", "5,7", "2,8", "3,8", "4,8", "13,2", "14,2", "15,2", "13,3", "14,3",
@@ -1518,6 +1519,8 @@ public class Hs {
             // The OLD SHOE, the well, the signpost, the cattails.
             {"DW_VastForest.json", 4, 8, 4, 3}, {"DW_VastForest.json", 11, 9, 1, 2}, {"DW_VastForest.json", 9, 10, 1, 2},
             {"DW_VastForest.json", 8, 11, 1, 1},
+            // NORTH COAST's: the bucket and spade on the sand, the pier's two posts at the shore (UPRIGHT: where they lie).
+            {"DW_VastForest.json", 6, 11, 1, 1}, {"DW_VastForest.json", 30, 22, 1, 1}, {"DW_VastForest.json", 31, 22, 1, 1},
             {"general_use.json", 6, 0, 2, 1}, {"general_use.json", 8, 0, 2, 1}, {"general_use.json", 4, 0, 1, 1},
             {"general_use.json", 10, 0, 1, 1}, {"general_use.json", 10, 1, 1, 1}, {"general_use.json", 1, 3, 1, 1},
             {"general_use.json", 0, 3, 1, 2},
@@ -1529,8 +1532,12 @@ public class Hs {
             // and the fence's tops along its north edge.
             {"BS_Blackspace.json", 0, 19, 5, 6}, {"BS_BasilDeathTrap.json", 28, 21, 4, 6}, {"BS_BasilDeathTrap.json", 28, 21, 4, 2},
     };
-    /** Stamps that stand upright facing south as drawn (style 1) but are no benches (see FIXED). */
-    static final Set<String> UPRIGHT = Set.of("BS_Blackspace.json@0,19", "BS_BasilDeathTrap.json@28,21");
+    /**
+     * Stamps that stand upright facing south as drawn (style 1) but are no benches (see FIXED); found only where their
+     * tiles lie (the pier's posts would match its sides anywhere).
+     */
+    static final Set<String> UPRIGHT = Set.of("BS_Blackspace.json@0,19", "BS_BasilDeathTrap.json@28,21", "DW_VastForest.json@6,11",
+            "DW_VastForest.json@30,22", "DW_VastForest.json@31,22");
 
     static List<Stamp> stamps(List<Tiled.Ts> tss) {
         List<Stamp> out = new ArrayList<>();
