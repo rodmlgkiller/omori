@@ -3683,6 +3683,46 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
 
+        section("foggy_bridge");
+        // The pier past the EAST FOREST BRIDGE (map 326, the bridges' segment), as in OMORI: through the door of smoke at the
+        // bridge's way north (map 101, tile 73, 0), a teleport (a piece of its own, not laid beside the bridge); back
+        // through its own at its foot (17, 39). OMORI's fog over both (client/ForestFog), not on the coasts.
+        com.omori.omorimod.headspace.HsWorld.Placement bridgeAt = HsWorld.placement(101), pierAt = HsWorld.placement(326);
+        commands(1, "class @s omori", "gamemode survival", "vastforest unlock all", "mari reset", "effect give @s minecraft:resistance 600 4 true",
+                forestTp(101, 73.5F, 3.5F, bridgeAt.y() + 1, 180, 10));
+        serverCheck(1, "the pier: a piece of its own, past the bridge only through its fog", player ->
+                pierAt.piece() != bridgeAt.piece() && !HsWorld.seam(101, 326) && com.omori.omorimod.headspace.Headspace.known(326));
+        until(80, "on the EAST FOREST BRIDGE: OMORI's fog", () -> com.omori.omorimod.client.ForestFog.amount() >= 1);
+        step(10, () -> screenshot("omoritest_foggy_bridge_door.png"));
+        serverCheck(1, "(OMORI into its way north)", player -> {
+            player.teleportTo(player.serverLevel(), bridgeAt.blockX(73) + 1, bridgeAt.y() + 1, bridgeAt.blockZ(0) + 1, 180, 10);
+            return true;
+        });
+        serverUntil(40, "through the door of smoke: on the pier, at its foot", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 326
+                && Math.abs(player.getX() - (pierAt.blockX(17) + 1)) < 1 && Math.abs(player.getZ() - (pierAt.blockZ(39) + 1)) < 1);
+        serverCheck(1, "(a step up it)", player -> {
+            player.teleportTo(player.serverLevel(), pierAt.blockX(17) + 1, pierAt.y() + 1, pierAt.blockZ(37) + 1, 180, 10);
+            return true;
+        });
+        until(60, "...its fog too", () -> com.omori.omorimod.client.ForestFog.amount() >= 1);
+        step(20, () -> screenshot("omoritest_foggy_bridge_pier.png"));
+        commands(1, "gamemode spectator", forestTp(326, 17.5F, 38.5F, pierAt.y() + 14, 180, 45));
+        step(40, () -> screenshot("omoritest_foggy_bridge_above.png"));
+        commands(1, "gamemode survival");
+        serverCheck(5, "(back at its foot, then onto its way back)", player -> {
+            player.teleportTo(player.serverLevel(), pierAt.blockX(17) + 1, pierAt.y() + 1, pierAt.blockZ(38) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "(onto it)", player -> {
+            player.teleportTo(player.serverLevel(), pierAt.blockX(17) + 1, pierAt.y() + 1, pierAt.blockZ(39) + 1, 0, 10);
+            return true;
+        });
+        serverUntil(40, "through its door of smoke: back on the bridge, at its way north", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 101
+                && Math.abs(player.getX() - (bridgeAt.blockX(73) + 1)) < 1 && Math.abs(player.getZ() - (bridgeAt.blockZ(0) + 1)) < 1);
+        commands(1, forestTp(102, 15.5F, 11.5F, HsWorld.placement(102).y() + 1 + 2 * Headspace.map(102).level(15, 11), 90, 10));
+        until(80, "on the EAST COAST: no fog", () -> com.omori.omorimod.client.ForestFog.amount() <= 0);
+        commands(1, "effect clear @s");
+
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
         // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.

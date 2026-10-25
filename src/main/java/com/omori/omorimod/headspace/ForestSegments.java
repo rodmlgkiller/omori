@@ -57,8 +57,8 @@ public final class ForestSegments {
         WINDMILLS(99, 100),
         /** The train station's (west of the crossroads). */
         TRAIN(103, 105),
-        /** The bridges between the pinwheels and the train station's. */
-        BRIDGES(101, 102, 104);
+        /** The bridges between the pinwheels and the train station's (and the pier past the east one, in the fog). */
+        BRIDGES(101, 102, 104, 326);
 
         final int[] maps;
 

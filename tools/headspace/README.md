@@ -18,6 +18,12 @@ BLACK SPACE's sequences (`Hs.BLACK_SPACE`) are generated the same way (flat, bla
 
     java -cp gson-2.10.jar Bs.java <workDir> <omori/src/main/resources>
 
+The pier past the EAST FOREST BRIDGE (map 326, VAST FOREST PIER: OMORI's foggy maze of piers, its way back to the
+bridge and its music from `D326.json`) is generated the same way; where its trees and lamps stand in the sea the
+generator fills the ground with flat colour (water under what is solid), so those tiles were drawn again as OMORI's
+floor with `Repaint.java` (the tiles whose ground differed from OMORI's floor: 57 of them). Its sea is DW_VastForest's
+water, moving in the mod by itself.
+
 Places inside a sequence's (`Bs.INSIDES`: the CHURCH OF SOMETHING, map 456, inside SNOWY HILL's church) are made the
 same way (Hs: in `BLACK_SPACE`, its back wall a `STAND` backdrop) and written by `Bs.java` to
 `assets/omori/blackspace/insides.json` (their events, no key, no RED HANDS); the mod lets the ways between a sequence

@@ -44,12 +44,15 @@ public final class Headspace {
     public static final ResourceKey<Level> LEVEL =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "vast_forest"));
 
-    public static final int[] MAPS = java.util.stream.IntStream.concat(java.util.stream.IntStream.of(89, 90, 92, 117, 152, 153, 154,
-            155, 156, 157, 158, 159, 160, 161, 162, 163, 349, 350, 351, 352, 353, 354,
+    public static final int[] MAPS = java.util.stream.IntStream.concat(java.util.stream.IntStream.concat(java.util.stream.IntStream.of(89, 90,
+            92, 117, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 349, 350, 351, 352, 353, 354,
             // The Vast Forest past the playground: PINWHEEL FOREST (south, east, west), the old shoe, the coasts, the train station.
             95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105),
             // BLACK SPACE's sequences (blackspace/BlackSpaceSequence), each a piece of its own, black all round.
-            java.util.Arrays.stream(com.omori.omorimod.blackspace.BlackSpaceSequence.maps())).toArray();
+            java.util.Arrays.stream(com.omori.omorimod.blackspace.BlackSpaceSequence.maps())),
+            // The pier past the EAST FOREST BRIDGE, in the fog (HsWorld.APART). Last: each map's anchors are a level under the
+            // one before it (anchorY), the others' where they were.
+            java.util.stream.IntStream.of(326)).toArray();
     public static final int SLOT = 512, CHUNK = 16;
     /** The forest's (and walls') height in blocks. */
     public static final int WALL_HEIGHT = 3;

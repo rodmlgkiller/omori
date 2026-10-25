@@ -391,7 +391,7 @@ public class Hs {
         Files.createDirectories(dbg);
         for (int i = 3; i < a.length; i++) ALL.add(Integer.parseInt(a[i]));
         ALL.addAll(Set.of(88, 89, 90, 92, 117, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 349, 350, 351, 352, 353, 354,
-                95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105));
+                95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 326));
         for (int i = 3; i < a.length; i++) map(Integer.parseInt(a[i]), vf, res, dbg);
     }
 

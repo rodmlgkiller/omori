@@ -45,6 +45,13 @@ public final class HsWorld {
      */
     public static final int[][] SKY = {{99, 100, 77, 10, 20, 12, 47}};
 
+    /**
+     * Maps OMORI only goes into through its fog (the pier past the EAST FOREST BRIDGE, 326, its way north): never laid
+     * beside the map they are gone into from; a piece of their own, their ways teleports (doors of smoke, as the
+     * bridges' are).
+     */
+    public static final Set<Integer> APART = Set.of(326);
+
     private static final Map<Integer, Placement> PLACED = new HashMap<>();
     /** Per piece and height (layer 0 the ground, 1 the sky): tile (x, y) of the piece -> the map that has it. */
     private static final Map<Integer, Map<Long, Integer>> OWNER = new HashMap<>();
@@ -78,7 +85,7 @@ public final class HsWorld {
                 for (HsMap.Transfer t : ma.transfers) {
                     int b = t.map();
                     // (Nor a sequence and the place inside it: its doors are no edge, the church is gone into.)
-                    if (b == a || !Headspace.known(b) || PLACED.containsKey(b)
+                    if (b == a || !Headspace.known(b) || PLACED.containsKey(b) || APART.contains(a) || APART.contains(b)
                             || com.omori.omorimod.blackspace.BlackSpaceSequence.linked(a, b)) {
                         continue;
                     }
