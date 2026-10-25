@@ -6000,6 +6000,116 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("omori_guis");
+        // An OMORI's screens in OMORI's menu's style (OmoriGuiStyle): every window black with a white edge, its slots
+        // dark with a white edge, its words white; buttons black, OMORI's hand by the one pointed at; tooltips black
+        // with a white edge; the hotbar black. Not anyone else's, nor with the config off.
+        commands(20, "class @s omori", "gamemode survival", "tp @s 1000 -60 1000 0 0", "clear @s", "effect clear @s",
+                "give @s minecraft:iron_sword", "give @s minecraft:oak_log 16", "give @s minecraft:bread 5", "give @s minecraft:torch 32",
+                "setblock 1001 -60 1002 minecraft:chest", "setblock 999 -60 1002 minecraft:furnace", "setblock 1000 -60 1003 minecraft:crafting_table",
+                "item replace block 1001 -60 1002 container.0 with minecraft:diamond 5", "item replace block 1001 -60 1002 container.13 with minecraft:apple 3",
+                "item replace block 999 -60 1002 container.0 with minecraft:raw_iron 8", "item replace block 999 -60 1002 container.1 with minecraft:coal 8");
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        step(5, () -> {
+            ResourceLocation inventory = ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
+            ResourceLocation made = com.omori.omorimod.client.OmoriGuiStyle.texture(inventory);
+            LOGGER.info("[OMORITEST] the inventory drawn from {}", made);
+            check("the inventory drawn from OMORI's version of its picture", made.getNamespace().equals("omori"));
+            var pixels = mc.getTextureManager().getTexture(made) instanceof net.minecraft.client.renderer.texture.DynamicTexture d ? d.getPixels() : null;
+            // (inventory.png: its outline at 0, 5; its light grey at 5, 5; a slot's grey at 85, 70, its shadow at 85, 61. ABGR.)
+            check("...its window black, its edge white, its slots dark with a white edge", pixels != null
+                    && pixels.getPixelRGBA(0, 5) == 0xFFFFFFFF && pixels.getPixelRGBA(5, 5) == 0xFF000000
+                    && pixels.getPixelRGBA(85, 70) == 0xFF262626 && pixels.getPixelRGBA(85, 61) == 0xFFFFFFFF);
+            ResourceLocation atlas = com.omori.omorimod.client.OmoriGuiStyle.texture(com.omori.omorimod.client.OmoriGuiStyle.GUI_ATLAS);
+            var button = mc.getGuiSprites().getSprite(ResourceLocation.withDefaultNamespace("widget/button"));
+            var atlasPixels = mc.getTextureManager().getTexture(atlas) instanceof net.minecraft.client.renderer.texture.DynamicTexture d ? d.getPixels() : null;
+            LOGGER.info("[OMORITEST] the GUI sprites drawn from {}; a button's middle {}, its edge {}", atlas,
+                    atlasPixels == null ? "-" : Integer.toHexString(atlasPixels.getPixelRGBA(button.getX() + 5, button.getY() + 5)),
+                    atlasPixels == null ? "-" : Integer.toHexString(atlasPixels.getPixelRGBA(button.getX(), button.getY() + 5)));
+            check("the GUI sprites too: a button black with a grey edge", atlas.getNamespace().equals("omori") && atlasPixels != null
+                    && atlasPixels.getPixelRGBA(button.getX() + 5, button.getY() + 5) == 0xFF000000
+                    && atlasPixels.getPixelRGBA(button.getX(), button.getY() + 5) == 0xFFA0A0A0);
+            check("its dark grey words white", com.omori.omorimod.client.OmoriGuiStyle.color(0xFF404040) == 0xFFFFFFFF
+                    && com.omori.omorimod.client.OmoriGuiStyle.color(0xFF123456) == 0xFF123456);
+            // (The mouse over the sword, first in the hotbar: its tooltip.)
+            var screen = (net.minecraft.client.gui.screens.inventory.InventoryScreen) mc.screen;
+            int left = (screen.width - 176) / 2, top = (screen.height - 166) / 2;
+            mouseAt(left + 8 + 8, top + 142 + 8);
+        });
+        step(5, () -> screenshot("omoritest_guis_inventory.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "the chest opened", player -> {
+            BlockPos pos = new BlockPos(1001, -60, 1002);
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen", mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen));
+        step(1, () -> screenshot("omoritest_guis_chest.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "the furnace opened (burning)", player -> {
+            BlockPos pos = new BlockPos(999, -60, 1002);
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(60, () -> check("...its screen", mc.screen instanceof net.minecraft.client.gui.screens.inventory.FurnaceScreen));
+        step(1, () -> screenshot("omoritest_guis_furnace.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "the crafting table opened", player -> {
+            BlockPos pos = new BlockPos(1000, -60, 1003);
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> {
+            check("...its screen", mc.screen instanceof net.minecraft.client.gui.screens.inventory.CraftingScreen);
+            // Its recipe book open.
+            if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.CraftingScreen crafting) {
+                crafting.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.ImageButton).findFirst()
+                        .ifPresent(b -> ((net.minecraft.client.gui.components.ImageButton) b).onPress());
+            }
+        });
+        step(5, () -> screenshot("omoritest_guis_crafting.png"));
+        step(1, () -> {
+            if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.CraftingScreen crafting) {
+                crafting.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.ImageButton).findFirst()
+                        .ifPresent(b -> ((net.minecraft.client.gui.components.ImageButton) b).onPress());
+            }
+            mc.player.closeContainer();
+        });
+        // The pause menu: the mouse over its first button, OMORI's hand by it.
+        step(5, () -> mc.setScreen(new PauseScreen(true)));
+        step(5, () -> mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.AbstractButton).findFirst()
+                .ifPresent(c -> {
+                    var b = (net.minecraft.client.gui.components.AbstractButton) c;
+                    mouseAt(b.getX() + b.getWidth() / 2.0, b.getY() + b.getHeight() / 2.0);
+                }));
+        step(5, () -> screenshot("omoritest_guis_pause.png"));
+        step(1, () -> mc.setScreen(null));
+        commands(10, "gamemode creative");
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player,
+                mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get())));
+        step(10, () -> screenshot("omoritest_guis_creative.png"));
+        step(1, () -> mc.setScreen(null));
+        commands(10, "gamemode survival");
+        step(5, () -> screenshot("omoritest_guis_hotbar.png"));
+        // Anyone else: Minecraft's.
+        commands(20, "class @s none");
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        step(5, () -> {
+            ResourceLocation inventory = ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
+            check("not an OMORI: Minecraft's screens", com.omori.omorimod.client.OmoriGuiStyle.texture(inventory).equals(inventory)
+                    && com.omori.omorimod.client.OmoriGuiStyle.color(0xFF404040) == 0xFF404040);
+        });
+        step(1, () -> screenshot("omoritest_guis_not_omori.png"));
+        step(1, () -> mc.setScreen(null));
+        commands(20, "class @s omori");
+        step(1, () -> {
+            OmoriClientConfig.OMORI_GUIS.set(false);
+            ResourceLocation inventory = ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
+            check("(config off) Minecraft's screens", com.omori.omorimod.client.OmoriGuiStyle.texture(inventory).equals(inventory));
+            OmoriClientConfig.OMORI_GUIS.set(true);
+        });
+        commands(5, "clear @s", "setblock 1001 -60 1002 minecraft:air", "setblock 999 -60 1002 minecraft:air", "setblock 1000 -60 1003 minecraft:air");
+
         section("red_space");
         // RED SPACE: standing on its floor, which is not seen; dark red all round with the red hands on it; real red hands
         // floating far off; bs_listening. Back where it was.
@@ -11179,6 +11289,22 @@ public final class OmoriTestMod {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null) {
             mc.screen.keyPressed(key, 0, 0);
+        }
+    }
+
+    /** The mouse at a point of the screen (in its GUI's pixels), as if moved there. */
+    private static void mouseAt(double x, double y) {
+        Minecraft mc = Minecraft.getInstance();
+        double guiScale = mc.getWindow().getGuiScale();
+        GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), x * guiScale, y * guiScale);
+        try {
+            for (String name : new String[]{"xpos", "ypos"}) {
+                var field = net.minecraft.client.MouseHandler.class.getDeclaredField(name);
+                field.setAccessible(true);
+                field.setDouble(mc.mouseHandler, (name.equals("xpos") ? x : y) * guiScale);
+            }
+        } catch (ReflectiveOperationException e) {
+            LOGGER.warn("[OMORITEST] no mouse to move", e);
         }
     }
 

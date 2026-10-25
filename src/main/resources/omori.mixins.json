@@ -19,6 +19,7 @@
     "client.ClientPacketListenerAccessor",
     "client.EntityRenderDispatcherMixin",
     "client.FontMixin",
+    "client.GuiGraphicsMixin",
     "client.ItemInHandLayerMixin",
     "client.ItemInHandRendererMixin",
     "client.LocalPlayerMixin",
@@ -27,6 +28,7 @@
     "client.PlayerRendererMixin",
     "client.PlayerTabOverlayMixin",
     "client.SoundEngineMixin",
+    "client.TextureAtlasAccessor",
     "client.TrueTypeGlyphProviderDefinitionMixin",
     "client.TrueTypeGlyphProviderMixin"
   ],

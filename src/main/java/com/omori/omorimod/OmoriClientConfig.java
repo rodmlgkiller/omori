@@ -10,6 +10,7 @@ public final class OmoriClientConfig {
     public static final ModConfigSpec.IntValue PORTRAIT_PIXEL_SCALE;
     public static final ModConfigSpec.IntValue BAR_GUI_SCALE;
     public static final ModConfigSpec.BooleanValue USE_OMORI_FONT;
+    public static final ModConfigSpec.BooleanValue OMORI_GUIS;
     public static final ModConfigSpec.IntValue MESSAGE_BOX_SIZE;
 
     static {
@@ -36,6 +37,10 @@ public final class OmoriClientConfig {
         USE_OMORI_FONT = builder
                 .comment("While you have the omori class: draw all text with the OMORI font, in bold and without shadows.")
                 .define("omoriFont", true);
+        OMORI_GUIS = builder
+                .comment("While you have the omori class: every screen (inventories, chests, furnaces..., buttons, sliders, the hotbar,",
+                        "tooltips) in the style of OMORI's menu: black windows with white edges, white words.")
+                .define("omoriGuis", true);
         SPEC = builder.build();
     }
 
