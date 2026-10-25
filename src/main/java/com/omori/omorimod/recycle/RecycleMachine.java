@@ -530,8 +530,16 @@ public final class RecycleMachine {
 
     /** Back as new: asking for its first things, nothing given (/recycle reset, tests). */
     public static void reset(MinecraftServer server) {
+        ask(server, 0);
+    }
+
+    /**
+     * Asking for that request (its index in REQUESTS; their number: nothing more), nothing given for it yet, not recycling
+     * (/recycle request, tests). What it gave for those before stays given.
+     */
+    public static void ask(MinecraftServer server, int request) {
         Data data = data(server);
-        data.request = 0;
+        data.request = request;
         data.given = new int[0];
         data.seen = false;
         combo = 0;
@@ -552,15 +560,29 @@ public final class RecycleMachine {
     }
 
     public static int requestForTests(MinecraftServer server) {
-        return data(server).request;
+        return request(server);
     }
 
     /** For tests: set to that request, nothing given. */
     public static void requestForTests(MinecraftServer server, int request) {
-        reset(server);
-        Data data = data(server);
-        data.request = request;
-        data.setDirty();
+        ask(server, request);
+    }
+
+    /** What it asks for now: its index in REQUESTS (their number: nothing more). */
+    public static int request(MinecraftServer server) {
+        return data(server).request;
+    }
+
+    /** A request's things as its list names them ("5 SAPLINGS (any tree), 10 SEEDS (any), ..."). */
+    public static Component describe(Request request) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        for (int i = 0; i < request.needs().size(); i++) {
+            Need need = request.needs().get(i);
+            if (i > 0) out.append(", ");
+            out.append(need.count() + " ").append(need.label() != null ? Component.translatable(KEY + "need." + need.label())
+                    : need.shown().get().get(0).getHoverName());
+        }
+        return out;
     }
 
     /**

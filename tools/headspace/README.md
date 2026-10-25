@@ -50,6 +50,12 @@ hand-painted ones too. Run it again on a map whose ground is generated or painte
     javac -cp gson-2.10.jar -d cls Tiled.java Hs.java Moving.java
     java -cp "gson-2.10.jar;cls" Moving <workDir> <omori/src/main/resources/assets/omori> <mapIds...>
 
+`Repaint.java` draws some of a map's ground tiles again as OMORI's floor is there without the tiles `Moving.HIDDEN`
+leaves out of that map (NORTH COAST: the grass its trees' canopy hid at its edges, those trees' pieces, the wave piece
+by its pier), or copies another of its tiles (`x,y=sx,sy`); run `Moving.java` on the map after it:
+
+    java -cp "gson-2.10.jar;cls" Repaint <workDir> <omori/src/main/resources/assets/omori> 90 1,13 2,13 ... 19,16=18,16
+
 ## Heights changed in game (the LEVEL WAND)
 
 `omori:level_wand` (creative, or op): on the Vast Forest, right click raises (or lowers, sets, makes a cliff's face of,

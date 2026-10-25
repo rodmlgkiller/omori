@@ -15,8 +15,11 @@ import java.util.regex.*;
  * nothing to show), ',' walkable with canopy over it.
  */
 public class Hs {
-    /** Maps whose ground picture (textures/headspace/<id>.png) the user edited by hand. */
-    static final Set<Integer> USER_GROUND = Set.of(152, 153, 92, 95, 97, 99, 100, 101, 102, 103, 104, 105);
+    /**
+     * Maps whose ground picture (textures/headspace/<id>.png) the user edited by hand (90: NORTH COAST's edges and pier, drawn
+     * again by Repaint.java as the user asked).
+     */
+    static final Set<Integer> USER_GROUND = Set.of(152, 153, 92, 95, 97, 99, 100, 101, 102, 103, 104, 105, 90);
     /**
      * Grass and flowers of the forests' tilesets (tileset -> its tiles "x,y"): not drawn on the ground, they stand up on
      * their own (style 14).

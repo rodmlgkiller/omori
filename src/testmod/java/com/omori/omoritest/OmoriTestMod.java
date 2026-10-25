@@ -2410,6 +2410,14 @@ public final class OmoriTestMod {
             mc.setScreen(null);
         });
         commands(1, "recycle reset", "clear @s", "kill @e[type=item,distance=..20]");
+        // /recycle request: back to one of its requests in particular, nothing given for it yet.
+        commands(1, "recycle request 3");
+        serverCheck(1, "/recycle request 3: asking for the train station's things, none given yet", player ->
+                com.omori.omorimod.recycle.RecycleMachine.request(player.server) == 2
+                        && com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0) == 0);
+        commands(1, "recycle request");
+        commands(1, "recycle request 1");
+        serverCheck(1, "/recycle request 1: the first again", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server) == 0);
 
         section("recycle_crops");
         // The RECYCLING MACHINE's second request: 5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt (only what

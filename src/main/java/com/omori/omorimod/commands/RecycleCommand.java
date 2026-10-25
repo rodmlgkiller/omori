@@ -1,6 +1,7 @@
 package com.omori.omorimod.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.ForestStory;
 import com.omori.omorimod.recycle.RecycleMachine;
@@ -13,12 +14,22 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
  * /recycle reset: the playground's RECYCLING MACHINE as new (asking for its first things, nothing given). /recycle
- * remove: its coming undone (not there, as new; passing the mark again, it glitches into being again).
+ * request [1-3]: asking for that one of its requests (nothing given for it yet; what it gave before stays given), or,
+ * alone, which it asks for now. /recycle remove: its coming undone (not there, as new; passing the mark again, it
+ * glitches into being again).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class RecycleCommand {
 
+    private static final String KEY = "command." + OmoriMod.MOD_ID + ".recycle.";
+
     private RecycleCommand() {
+    }
+
+    /** What a request asks for and gives, for its messages: its number, its things, what it gives. */
+    private static Object[] said(int index) {
+        RecycleMachine.Request request = RecycleMachine.REQUESTS.get(index);
+        return new Object[]{index + 1, RecycleMachine.describe(request), request.reward().get().getHoverName()};
     }
 
     @SubscribeEvent
@@ -30,6 +41,20 @@ public final class RecycleCommand {
                     context.getSource().sendSuccess(() -> Component.translatable("command." + OmoriMod.MOD_ID + ".recycle.reset"), true);
                     return 1;
                 }))
+                // One of its requests in particular (1 to 3), nothing given for it yet; alone, which it asks for now.
+                .then(Commands.literal("request")
+                        .executes(context -> {
+                            int now = RecycleMachine.request(context.getSource().getServer());
+                            context.getSource().sendSuccess(() -> now < RecycleMachine.REQUESTS.size() ? Component.translatable(KEY + "request.now", said(now))
+                                    : Component.translatable(KEY + "request.none"), false);
+                            return now + 1;
+                        })
+                        .then(Commands.argument("request", IntegerArgumentType.integer(1, RecycleMachine.REQUESTS.size())).executes(context -> {
+                            int request = IntegerArgumentType.getInteger(context, "request");
+                            RecycleMachine.ask(context.getSource().getServer(), request - 1);
+                            context.getSource().sendSuccess(() -> Component.translatable(KEY + "request", said(request - 1)), true);
+                            return request;
+                        })))
                 // Its coming undone (ForestStory back to before it): gone, as new; walking past the mark again, it comes.
                 .then(Commands.literal("remove").executes(context -> {
                     var server = context.getSource().getServer();

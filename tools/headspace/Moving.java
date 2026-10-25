@@ -29,6 +29,13 @@ public class Moving {
     static final Set<String> LOOSE = Set.of("DW_VastForest.json:38");
     /** The longest a stack's moving is followed (ms) to see which of its pixels change. */
     static final long LONGEST = 60000;
+    /**
+     * Tiles left out of a map's floor (Repaint.java drew its ground again without them): NORTH COAST's grass under the
+     * trees at its edges (OMORI's canopy hid it; in 3D, squares of grass on the beach), those trees' own pieces there (they
+     * stand up) and the wave piece by its pier (sand standing out over the sea).
+     */
+    static final Map<Integer, Set<String>> HIDDEN = Map.of(90, Set.of("DW_NorthLake.json:256", "DW_NorthLake.json:257", "DW_VastForest.json:14",
+            "DW_VastForest.json:50", "DW_BeachPiece.json:0"));
 
     record Anim(int[] tiles, int[] ms, int total) {
         int at(long t) {
@@ -92,44 +99,7 @@ public class Moving {
         }
         JsonObject map = Tiled.json(Tiled.fetch("maps/map" + id + ".json", "map" + id + ".json"));
         int w = map.get("width").getAsInt(), h = map.get("height").getAsInt();
-        List<Tiled.Ts> tss = Tiled.tilesets(map);
-        Map<String, Map<Integer, Anim>> anims = animations(map);
-        // The floor's layers, as Hs orders them.
-        List<JsonObject> raw = new ArrayList<>();
-        for (JsonElement e : map.getAsJsonArray("layers")) Tiled.collect(e.getAsJsonObject(), raw);
-        List<Object[]> layers = new ArrayList<>();
-        for (int i = 0; i < raw.size(); i++) {
-            JsonObject l = raw.get(i);
-            String name = l.get("name").getAsString();
-            if (name.startsWith("COLLISION") || name.startsWith("REGION") || !l.has("data")) continue;
-            if (Hs.zIndex(l) < 5) layers.add(new Object[]{l, Hs.zIndex(l), i});
-        }
-        layers.sort(Comparator.<Object[]>comparingInt(o -> (int) o[1]).thenComparingInt(o -> (int) o[2]));
-        // Each map tile's stack (a bigger tile's parts on each tile it covers, from its foot's left).
-        List<List<Op>> stacks = new ArrayList<>();
-        for (int i = 0; i < w * h; i++) stacks.add(new ArrayList<>());
-        for (Object[] lo : layers) {
-            JsonArray d = ((JsonObject) lo[0]).getAsJsonArray("data");
-            for (int i = 0; i < w * h; i++) {
-                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
-                if (gid == 0) continue;
-                Tiled.Ts ts = Tiled.find(tss, gid);
-                if (ts == null || ts.name().startsWith("Tile_") || ts.img() == null) continue;
-                int local = (int) (gid - ts.first());
-                // (Not what stands up: the ground under it is what is under it.)
-                if (Hs.decor(ts, local) || Hs.standing(ts, local) || Hs.inStamp(ts.name(), local % ts.cols(), local / ts.cols())) continue;
-                int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
-                if (Hs.glow(ts.img(), sx, sy, ts.tw(), ts.th())) continue;
-                Anim anim = anims.getOrDefault(ts.name(), Map.of()).get(local);
-                int tx = i % w, ty = i / w, cw = ts.tw() / T, ch = ts.th() / T;
-                for (int cy = 0; cy < ch; cy++) {
-                    for (int cx = 0; cx < cw; cx++) {
-                        int mx = tx + cx, my = ty - ch + 1 + cy;
-                        if (mx >= 0 && my >= 0 && mx < w && my < h) stacks.get(my * w + mx).add(new Op(ts, local, cx * T, cy * T, anim));
-                    }
-                }
-            }
-        }
+        List<List<Op>> stacks = stacks(map, w, h);
         BufferedImage ground = ImageIO.read(groundFile.toFile());
         Map<String, Integer> kindIds = new LinkedHashMap<>(), cellIds = new LinkedHashMap<>();
         List<JsonArray> kinds = new ArrayList<>();
@@ -226,6 +196,51 @@ public class Moving {
         ImageIO.write(atlas, "png", atlasFile.toFile());
         System.out.printf("map %d: %d tiles moving (%d kinds, %d cells), %d of their pixels that change shown as drawn%n", id, moving, kinds.size(),
                 cellSources.size(), shown);
+    }
+
+    /** A map's floor, tile by tile: each tile's stack (a bigger tile's parts on each tile it covers, from its foot's left). */
+    static List<List<Op>> stacks(JsonObject map, int w, int h) throws Exception {
+        List<Tiled.Ts> tss = Tiled.tilesets(map);
+        Map<String, Map<Integer, Anim>> anims = animations(map);
+        Set<String> hidden = HIDDEN.getOrDefault(Hs.MAP_ID, Set.of());
+        // The floor's layers, as Hs orders them.
+        List<JsonObject> raw = new ArrayList<>();
+        for (JsonElement e : map.getAsJsonArray("layers")) Tiled.collect(e.getAsJsonObject(), raw);
+        List<Object[]> layers = new ArrayList<>();
+        for (int i = 0; i < raw.size(); i++) {
+            JsonObject l = raw.get(i);
+            String name = l.get("name").getAsString();
+            if (name.startsWith("COLLISION") || name.startsWith("REGION") || !l.has("data")) continue;
+            if (Hs.zIndex(l) < 5) layers.add(new Object[]{l, Hs.zIndex(l), i});
+        }
+        layers.sort(Comparator.<Object[]>comparingInt(o -> (int) o[1]).thenComparingInt(o -> (int) o[2]));
+        // Each map tile's stack (a bigger tile's parts on each tile it covers, from its foot's left).
+        List<List<Op>> stacks = new ArrayList<>();
+        for (int i = 0; i < w * h; i++) stacks.add(new ArrayList<>());
+        for (Object[] lo : layers) {
+            JsonArray d = ((JsonObject) lo[0]).getAsJsonArray("data");
+            for (int i = 0; i < w * h; i++) {
+                long gid = d.get(i).getAsLong() & 0x1FFFFFFFL;
+                if (gid == 0) continue;
+                Tiled.Ts ts = Tiled.find(tss, gid);
+                if (ts == null || ts.name().startsWith("Tile_") || ts.img() == null) continue;
+                int local = (int) (gid - ts.first());
+                // (Not what stands up: the ground under it is what is under it. Nor what the map leaves out.)
+                if (Hs.decor(ts, local) || Hs.standing(ts, local) || Hs.inStamp(ts.name(), local % ts.cols(), local / ts.cols())
+                        || hidden.contains(ts.name() + ":" + local)) continue;
+                int sx = (local % ts.cols()) * ts.tw(), sy = (local / ts.cols()) * ts.th();
+                if (Hs.glow(ts.img(), sx, sy, ts.tw(), ts.th())) continue;
+                Anim anim = anims.getOrDefault(ts.name(), Map.of()).get(local);
+                int tx = i % w, ty = i / w, cw = ts.tw() / T, ch = ts.th() / T;
+                for (int cy = 0; cy < ch; cy++) {
+                    for (int cx = 0; cx < cw; cx++) {
+                        int mx = tx + cx, my = ty - ch + 1 + cy;
+                        if (mx >= 0 && my >= 0 && mx < w && my < h) stacks.get(my * w + mx).add(new Op(ts, local, cx * T, cy * T, anim));
+                    }
+                }
+            }
+        }
+        return stacks;
     }
 
     /** The stack drawn at time t (ms), as Hs draws tiles. */
