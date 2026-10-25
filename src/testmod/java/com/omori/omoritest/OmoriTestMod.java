@@ -3128,6 +3128,58 @@ public final class OmoriTestMod {
             return true;
         });
         serverCheck(40, "none round a player in creative", player -> com.omori.omorimod.rift.GlitchRifts.rifts(player.server).isEmpty());
+        // The pinwheels restored too: their rifts the likeliest (the highest), with their glitches (FOREST BUNNIES, moles)
+        // and a WATERMELON of their stage; KITE KID's kite and a picnic's food not torn in with them.
+        commands(1, "gamemode survival", "rift clear", "vastforest unlock train", "vastforest unlock windmills", "kill @e[type=!player,distance=..80]",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(1, "the pinwheels' rifts: the likeliest now (6 in 10)", player -> {
+            var open = com.omori.omorimod.rift.GlitchRifts.unlocked(player.server);
+            var random = net.minecraft.util.RandomSource.create(7);
+            int pinwheels = 0;
+            for (int i = 0; i < 10000; i++) {
+                if (com.omori.omorimod.rift.GlitchRifts.pick(open, random).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.WINDMILLS) pinwheels++;
+            }
+            LOGGER.info("[OMORITEST] rifts from {}: the pinwheels' {} of 10000", open.stream().map(s -> s.segment().id()).toList(), pinwheels);
+            return open.size() == 3 && open.get(2).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.WINDMILLS
+                    && pinwheels > 5700 && pinwheels < 6300;
+        });
+        serverCheck(10, "a rift of the pinwheels in front of OMORI", player -> {
+            com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime() + 100000);
+            var made = com.omori.omorimod.rift.GlitchRifts.openNear(player, com.omori.omorimod.headspace.ForestSegments.Segment.WINDMILLS, true);
+            if (made == null) return false;
+            riftId[0] = made.id;
+            LOGGER.info("[OMORITEST] the pinwheels' rift #{}: map {} tiles {},{} {}x{}", made.id, made.map, made.x0, made.y0, made.w, made.h);
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(),
+                    (float) Math.toDegrees(Math.atan2(-(made.centreX() - player.getX()), made.centreZ() - player.getZ())), 25);
+            return made.map == 99 || made.map == 100;
+        });
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.MARK_TICKS + 5, "...torn in: a WATERMELON of its stage in it, no kite nor picnic", player -> {
+            var r = rift.apply(player);
+            if (r == null || r.phase != com.omori.omorimod.rift.GlitchRift.Phase.OPEN) return false;
+            net.minecraft.world.level.block.Block stageMelon = com.omori.omorimod.melon.WatermelonBlocks.WATERMELONS.get(com.omori.omorimod.melon.WatermelonLoot.Stage
+                    .forLevel(com.omori.omorimod.glitch.GlitchSpawner.mostLevelAt(r.map)).ordinal()).get();
+            int melons = 0, odd = 0;
+            for (int x = r.originX; x < r.originX + 2 * r.w; x++) {
+                for (int z = r.originZ; z < r.originZ + 2 * r.h; z++) {
+                    for (int y = r.floorY; y <= r.floorY + 12; y++) {
+                        BlockState state = player.serverLevel().getBlockState(new BlockPos(x, y, z));
+                        if (state.is(stageMelon)) melons++;
+                        if (state.is(com.omori.omorimod.headspace.HeadspaceBlocks.KITE.get()) || state.is(com.omori.omorimod.headspace.HeadspaceBlocks.PICNIC.get())) odd++;
+                    }
+                }
+            }
+            LOGGER.info("[OMORITEST] ...its melons of {}: {}, kite or picnic blocks: {}", stageMelon, melons, odd);
+            return melons == 1 && odd == 0;
+        });
+        step(25, () -> screenshot("omoritest_glitch_rifts_pinwheels.png"));
+        serverCheck(com.omori.omorimod.rift.GlitchRifts.SPAWN_EVERY + 20, "...its glitches come out of it: the pinwheels' (FOREST BUNNIES, moles)", player -> {
+            var r = rift.apply(player);
+            var glitches = r == null ? List.<com.omori.omorimod.glitch.GlitchMob>of() : com.omori.omorimod.rift.GlitchRifts.glitches(player.serverLevel(), r);
+            LOGGER.info("[OMORITEST] its glitches: {}", glitches.stream().map(g -> g.kind() + " at " + g.blockPosition()).toList());
+            return !glitches.isEmpty() && glitches.stream().allMatch(g -> g.kind() == com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY
+                    || g.kind() == com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE);
+        });
+        step(5, () -> screenshot("omoritest_glitch_rifts_pinwheels_glitch.png"));
         commands(1, "gamemode survival", "rift clear", "vastforest unlock all", "effect clear @s");
         serverCheck(1, "(rift.melonChance as it was)", player -> {
             com.omori.omorimod.glitch.GlitchConfig.RIFT_MELON_CHANCE.set(0.25);
@@ -3622,6 +3674,12 @@ public final class OmoriTestMod {
         commands(1, forestTp(99, (dryPin.left() + 42) / 32F, (dryPin.top() + dryPin.h()) / 32F + 1.3F,
                 HsWorld.placement(99).y() + 1 + 2 * meadow.level(31, 45) + 1.6F, 180, 25));
         step(60, () -> screenshot("omoritest_pinwheel_on_grass.png"));
+        // (PINWHEEL FOREST's paths where a tree stood on their corner (tiles 50,14 and 48,45): the path going on under it,
+        // as OMORI draws it; seen from above.)
+        commands(1, forestTp(99, 50.5F, 16.5F, HsWorld.placement(99).y() + 1 + 2 * meadow.level(50, 14) + 7, 180, 55));
+        step(40, () -> screenshot("omoritest_path_99_50_14.png"));
+        commands(1, forestTp(99, 48.5F, 47.5F, HsWorld.placement(99).y() + 1 + 2 * meadow.level(48, 45) + 7, 180, 55));
+        step(40, () -> screenshot("omoritest_path_99_48_45.png"));
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
 

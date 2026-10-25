@@ -56,7 +56,7 @@ import java.util.UUID;
 
 /**
  * GLITCH RIFTS: once a part of the Vast Forest is restored (ForestSegments), distorted pieces of it tear into the
- * Overworld near the players there (the crops', the train station's), its glitches coming out of them. Near each player in
+ * Overworld near the players there (the crops', the train station's, the pinwheels'), its glitches coming out of them. Near each player in
  * survival, every few minutes (GlitchConfig), wherever they go: never a set number of them to run out (and so a few
  * at once, now and then). The higher a restored segment, the likelier its rifts: the highest's most of the time, the
  * rest shared by those below (rift.lowerShare); each segment beyond the first makes them all come a tenth sooner. Each MARKED a
@@ -74,7 +74,7 @@ public final class GlitchRifts {
 
     /** The segments whose rifts come, from the lowest (its glitches' OMORI levels) to the highest. */
     public static final List<Source> SOURCES = List.of(new Source(ForestSegments.Segment.CROPS, 95),
-            new Source(ForestSegments.Segment.TRAIN, 103, 105));
+            new Source(ForestSegments.Segment.TRAIN, 103, 105), new Source(ForestSegments.Segment.WINDMILLS, 99, 100));
     /** How long it is outlined before it tears in, how long it takes to go (ticks). */
     public static final int MARK_TICKS = 40, CLOSE_TICKS = 30;
     /** No two closer than this (blocks, middle to middle): never one over another. */
@@ -492,9 +492,11 @@ public final class GlitchRifts {
                             from.set(at.blockX(tx) + dx, at.y() + y, at.blockZ(ty) + dz);
                             BlockState state = forest.getBlockState(from);
                             // (A signpost's shape is worked out where it stands in the forest: here, a plain wall. The
-                            // forest's WATERMELONS stay there: once only, melon/ForestMelons; the rift has its own.)
+                            // forest's WATERMELONS stay there: once only, melon/ForestMelons; the rift has its own. KITE
+                            // KID's kite and a picnic's food too: drawn only where they are in the forest.)
                             put(level, rift, new BlockPos(x, rift.floorY + y, z), state.is(sign.getBlock()) ? wall
-                                    : state.getBlock() instanceof WatermelonBlock ? air : state);
+                                    : state.getBlock() instanceof WatermelonBlock || state.is(HeadspaceBlocks.KITE.get())
+                                    || state.is(HeadspaceBlocks.PICNIC.get()) ? air : state);
                         }
                         for (int y = rift.floorY + own + 1; y <= rift.floorY + own + CLEAR; y++) {
                             put(level, rift, new BlockPos(x, y, z), air);
