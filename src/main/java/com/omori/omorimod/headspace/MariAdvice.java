@@ -10,8 +10,9 @@ import java.util.List;
 
 /**
  * "Mari?"'s ADVICE: one, for where the story is, to put OMORI on its way: what the Vast Forest's story waits for
- * (ForestStory); then what the RECYCLING MACHINE asks for (once someone has looked at its list: each thing it still
- * wants, how many it has, how many OMORI carries); then what comes after.
+ * (ForestStory); once the train station is back, MARI's lemonade stand until her shop is open; then what the RECYCLING
+ * MACHINE asks for (once someone has looked at its list: each thing it still wants, how many it has, how many OMORI
+ * carries); then what comes after.
  */
 public final class MariAdvice {
 
@@ -27,6 +28,16 @@ public final class MariAdvice {
         if (stage.ordinal() < ForestStory.Stage.VISITED.ordinal()) {
             // (MET: look round; WARNED: back to the playground's middle; then the machine, the mirror, the way out.)
             lines.add(line(stage.name().toLowerCase(java.util.Locale.ROOT)));
+            return lines;
+        }
+        // The train station back: MARI's lemonade stand first (before what the machine asks for next), until her shop.
+        boolean station = ForestSegments.open(player.server, 105);
+        if (station && MariShop.stage(player.server) != MariShop.Stage.OPEN) {
+            lines.add(line(switch (MariShop.stage(player.server)) {
+                case NONE -> "lemonade";
+                case STAND, TAKEN -> "lemonade_stand";
+                default -> "mailbox";
+            }));
             return lines;
         }
         RecycleMachine.Wanted wanted = RecycleMachine.wanted(player);
@@ -49,17 +60,8 @@ public final class MariAdvice {
             }
             return lines;
         }
-        // The machine wants nothing more: what comes after (MARI's lemonade stand, her shop).
-        if (ForestSegments.open(player.server, 105)) {
-            lines.add(line(switch (MariShop.stage(player.server)) {
-                case NONE -> "lemonade";
-                case STAND, TAKEN -> "lemonade_stand";
-                case BACK -> "mailbox";
-                case OPEN -> "shop";
-            }));
-            return lines;
-        }
-        lines.add(line("done"));
+        // The machine wants nothing more: what comes after (MARI's shop).
+        lines.add(line(station ? "shop" : "done"));
         return lines;
     }
 

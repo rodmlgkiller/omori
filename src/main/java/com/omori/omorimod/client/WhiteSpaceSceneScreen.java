@@ -179,7 +179,7 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     private final Scene scene;
     private final boolean canOpen;
-    private final long start = Util.getMillis();
+    private final long start = Freeze.now();
     private final Deque<Step> steps = new ArrayDeque<>();
     @Nullable
     private Step step;
@@ -192,6 +192,11 @@ public class WhiteSpaceSceneScreen extends Screen {
     /** The SKETCHBOOK's page shown, or -1. */
     private int page = -1;
     private boolean keyPressed;
+    /** A line holding everything still (held), and whether a key or button has let it go. */
+    private boolean holding, released;
+    /** Over the screen while a line holds everything: red, a fifth of it; how long before a key lets it go (ms). */
+    private static final int HELD_TINT = 0x33FF0000;
+    private static final long HELD_MIN_MS = 250;
 
     public WhiteSpaceSceneScreen(Scene scene, boolean canOpen) {
         super(Component.literal(scene.name()));
@@ -574,13 +579,18 @@ public class WhiteSpaceSceneScreen extends Screen {
         }
         then(call(() -> ForestStoryClient.focus(at, turn)), wait(turn + appearTicks * 3 + (abruptly ? 30 : 0)));
         for (int i = 0; i < lines; i++) {
-            then(message(storyLine(beat + "." + i)));
+            // (The way out's: everything held still while she says it.)
+            then(abruptly ? held(storyLine(beat + "." + i)) : message(storyLine(beat + "." + i)));
         }
         then(call(ForestStoryClient::unfocus));
     }
 
     @Override
     public void removed() {
+        if (holding) {
+            holding = false;
+            Freeze.stop();
+        }
         if (beat != null) {
             ForestStoryClient.unfocus();
             ForestStoryClient.endCinematic();
@@ -647,7 +657,7 @@ public class WhiteSpaceSceneScreen extends Screen {
     }
 
     private float frame() {
-        return (Util.getMillis() - start) * 60 / 1000F * speed;
+        return (Freeze.now() - start) * 60 / 1000F * speed;
     }
 
     // ---------------------------------------------------------------- the scenes
@@ -852,6 +862,33 @@ public class WhiteSpaceSceneScreen extends Screen {
         return message(text, List.of(), -1, null);
     }
 
+    /**
+     * A line that holds everything still: there at once, the game paused (isPauseScreen: in single player, the world
+     * stops), every sound paused, the screen a fifth red (HELD_TINT), until any key or button is pressed; then it is gone
+     * and everything goes on where it was, the music too (Freeze).
+     */
+    private Step held(Component text) {
+        boolean[] started = {false};
+        return f -> {
+            if (!started[0]) {
+                started[0] = true;
+                Message m = new Message(text, List.of(), -1, null);
+                m.phase(Phase.WAITING);
+                message = m;
+                released = false;
+                holding = true;
+                Freeze.start();
+            }
+            if (!released) {
+                return false;
+            }
+            holding = false;
+            Freeze.stop();
+            message = null;
+            return true;
+        };
+    }
+
     /** A line someone says (their name over the box). */
     private Step message(@Nullable Component speaker, Component text) {
         return message(speaker, text, List.of(), -1, null);
@@ -923,8 +960,19 @@ public class WhiteSpaceSceneScreen extends Screen {
         }
     }
 
+    /** Any key or button lets a held line go (not one already down as it came: a moment first). */
+    private boolean release() {
+        if (holding && Freeze.heldFor() >= HELD_MIN_MS) {
+            released = true;
+        }
+        return holding;
+    }
+
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (release()) {
+            return true;
+        }
         switch (keyCode) {
             case GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> confirm();
             case GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_BACKSPACE -> cancel();
@@ -941,6 +989,9 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (release()) {
+            return true;
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             cancel();
         } else if (page >= 0) {
@@ -953,6 +1004,9 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /** Z: a line typed out at once, or over (with the choice the hand is on). */
     public void confirm() {
+        if (release()) {
+            return;
+        }
         keyPressed = true;
         Message m = message;
         if (m == null || page >= 0) {
@@ -978,6 +1032,9 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /** X: the cancel choice, or the SKETCHBOOK closed (its "menu" key). */
     public void cancel() {
+        if (release()) {
+            return;
+        }
         keyPressed = true;
         if (page >= 0) {
             page = -1;
@@ -1018,9 +1075,10 @@ public class WhiteSpaceSceneScreen extends Screen {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), pitch, 0.9F));
     }
 
+    /** Paused while a line holds everything still. */
     @Override
     public boolean isPauseScreen() {
-        return false;
+        return holding;
     }
 
     @Override
@@ -1032,6 +1090,11 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     public Scene scene() {
         return scene;
+    }
+
+    /** Whether a line holds everything still now (held). */
+    public boolean holding() {
+        return holding;
     }
 
     /** The line being shown, or null. */
@@ -1109,6 +1172,12 @@ public class WhiteSpaceSceneScreen extends Screen {
             if (message.phase == Phase.WAITING && !message.choices.isEmpty()) {
                 OmoriMessageBox.drawChoices(graphics, shownChoices(message), message.selected, message.text);
             }
+            graphics.pose().popPose();
+        }
+        if (holding) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 500);
+            graphics.fill(0, 0, width, height, HELD_TINT);
             graphics.pose().popPose();
         }
     }

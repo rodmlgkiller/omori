@@ -2652,6 +2652,38 @@ public final class OmoriTestMod {
             return true;
         });
 
+        section("windmills_request");
+        // The machine's fourth request (5 water buckets, 20 ladders, 30 paper, 10 wool of any colour, 50 planks of any
+        // wood): the WINDMILLS come back (their cinematic), the KEY W set down just in front of its chute.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest story visited", "vastforest unlock crops",
+                "vastforest unlock train", "vastforest lock windmills", "mari reset", "recycle request 4", "effect give @s minecraft:resistance 900 4 true",
+                "kill @e[type=item,distance=..60]", "give @s minecraft:water_bucket 5", "give @s minecraft:ladder 20", "give @s minecraft:paper 30",
+                "give @s minecraft:white_wool 4", "give @s minecraft:red_wool 6", "give @s minecraft:oak_planks 30", "give @s minecraft:birch_planks 20");
+        serverCheck(1, "(asking for the pinwheels' things; OMORI in front of its chute)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.server.getLevel(Headspace.LEVEL), at.x, at.y, at.z, -90, 10);
+            return com.omori.omorimod.recycle.RecycleMachine.request(player.server) == 3 && !com.omori.omorimod.headspace.ForestSegments.open(player.server, 99);
+        });
+        commands(5, "execute in omori:vast_forest run kill @e[type=omori:key]");
+        serverUntil(500, "it takes the pinwheels' things (5 water buckets, 20 ladders, 30 paper, 10 wool, 50 planks)", player -> {
+            int[] given = new int[5];
+            for (int i = 0; i < 5; i++) given[i] = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, i);
+            return java.util.Arrays.equals(given, new int[]{5, 20, 30, 10, 50});
+        });
+        serverUntil(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 80, "recycled: the WINDMILLS come back, the camera on them", player ->
+                com.omori.omorimod.headspace.ForestSegments.open(player.server, 99) && com.omori.omorimod.headspace.ForestSegments.open(player.server, 100)
+                        && "restore:windmills".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        serverCheck(1, "...the KEY W set down just in front of its chute", player -> {
+            Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
+            return player.level().getEntitiesOfClass(com.omori.omorimod.hangman.KeyEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(1.5),
+                    k -> k.letter() == 'W').size() == 1;
+        });
+        step(30, () -> screenshot("omoritest_windmills_restore.png"));
+        until(400, "(the cinematic over)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
+        serverCheck(1, "...and the machine wants nothing more", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server)
+                == com.omori.omorimod.recycle.RecycleMachine.REQUESTS.size());
+        commands(1, "execute in omori:vast_forest run kill @e[type=omori:key]", "clear @s", "effect clear @s");
+
         section("mari_shop");
         // MARI's shop as it comes to be: by the WATERMELON at the train station with her, "OMORI, check this out!" from
         // nowhere (OMORI looking about); her glitch at the lemonade stand: there she is behind its counter. OMORI can't
@@ -2665,7 +2697,7 @@ public final class OmoriTestMod {
                 // (From the start before going there, by its command: whatever the world was at.)
                 "mari shop none");
         serverCheck(1, "MARI's shop from the start (/mari shop none)", player -> {
-            com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, 3);
+            com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, com.omori.omorimod.recycle.RecycleMachine.REQUESTS.size());
             com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
             return com.omori.omorimod.headspace.MariShop.stage(player.server) == com.omori.omorimod.headspace.MariShop.Stage.NONE;
         });
@@ -3865,12 +3897,20 @@ public final class OmoriTestMod {
         step(8, () -> screenshot("omoritest_story_portal_1.png"));
         step(12, () -> screenshot("omoritest_story_portal_2.png"));
         step(18, () -> screenshot("omoritest_story_portal_3.png"));
-        step(40, () -> check("\"...\"", sceneLineIs("headspace.omori.story.portal.0")));
-        step(10, () -> screenshot("omoritest_story_portal_line.png"));
-        step(1, () -> {
-            scene().confirm();
-            scene().confirm();
+        // Her "...", faceless: everything held still (the game paused, every sound with it, the screen a fifth red) until
+        // any key or button; then gone, everything going on where it was.
+        long[] heldAt = new long[1];
+        step(40, () -> {
+            heldAt[0] = mc.level.getGameTime();
+            check("\"...\": everything held still (the game paused, its sounds too)", sceneLineIs("headspace.omori.story.portal.0")
+                    && scene().holding() && com.omori.omorimod.client.Freeze.on() && mc.isPaused());
         });
+        step(10, () -> screenshot("omoritest_story_portal_line.png"));
+        step(10, () -> check("...the world held: its time doesn't go on", mc.level.getGameTime() == heldAt[0] && scene() != null && scene().holding()));
+        // (Any key: Q.)
+        step(1, () -> scene().keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_Q, 0, 0));
+        step(3, () -> check("any key: everything goes on, her line gone", !com.omori.omorimod.client.Freeze.on() && !mc.isPaused()
+                && (scene() == null || scene().line() == null)));
         serverCheck(20, "it is there", player -> com.omori.omorimod.headspace.ForestStory.stage(player.server) == com.omori.omorimod.headspace.ForestStory.Stage.PORTAL);
         step(1, () -> {
             mc.options.hideGui = true;

@@ -109,7 +109,8 @@ public final class RecycleMachine {
      * What it asks for, in turn: first the LOST DATA the mirror gives, for OMORI's BREAD (headspace/ForestStory); then
      * the forest's things (5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt) for the KEY F, and the
      * CROPS come back (ForestStory.restore); then what the train station is made of (100 sticks, 5 water buckets, 15
-     * fences, 40 planks, 10 saplings): the KEY T, and it comes back.
+     * fences, 40 planks, 10 saplings): the KEY T, and it comes back; then what the pinwheels are (5 water buckets, 20
+     * ladders, 30 paper, 10 wool, 50 planks): the KEY W, and the WINDMILLS come back.
      */
     public static final List<Request> REQUESTS = List.of(
             new Request(List.of(Need.of(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())),
@@ -125,7 +126,14 @@ public final class RecycleMachine {
                     Need.of(net.minecraft.tags.ItemTags.FENCES, "fences", 15, false),
                     Need.of(net.minecraft.tags.ItemTags.PLANKS, "planks", 40, false),
                     Need.of(net.minecraft.tags.ItemTags.SAPLINGS, "saplings", 10, false)),
-                    () -> new ItemStack(ModItems.KEYS.get('T').get()), 'T'));
+                    () -> new ItemStack(ModItems.KEYS.get('T').get()), 'T'),
+            // The pinwheels' (the WINDMILLS segment), and the KEY W set down.
+            new Request(List.of(Need.of(() -> net.minecraft.world.item.Items.WATER_BUCKET, 5),
+                    Need.of(() -> net.minecraft.world.item.Items.LADDER, 20),
+                    Need.of(() -> net.minecraft.world.item.Items.PAPER, 30),
+                    Need.of(net.minecraft.tags.ItemTags.WOOL, "wool", 10, false),
+                    Need.of(net.minecraft.tags.ItemTags.PLANKS, "planks", 50, false)),
+                    () -> new ItemStack(ModItems.KEYS.get('W').get()), 'W'));
 
     /**
      * When the next thing may set off into it (ticks, a fraction kept): each one in a row a tenth sooner than the last
@@ -492,9 +500,10 @@ public final class RecycleMachine {
             }
             switch (data.request) {
                 case 0 -> com.omori.omorimod.headspace.ForestStory.recycled(level, out);
-                // (The KEY F: then the CROPS come back; the train station's things: it comes back.)
+                // (The KEY F: then the CROPS come back; the train station's things: it comes back; the pinwheels' too.)
                 case 1 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.CROPS, out);
                 case 2 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.TRAIN, out);
+                case 3 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.WINDMILLS, out);
                 default -> {
                 }
             }

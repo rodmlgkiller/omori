@@ -83,7 +83,7 @@ public final class ForestStoryClient {
         switch (payload.beat()) {
             case "" -> {
             }
-            case "fx:mirror" -> mirrorGlitch = Util.getMillis();
+            case "fx:mirror" -> mirrorGlitch = Freeze.now();
             case "fx:loading" -> loading();
             default -> {
                 if (payload.beat().startsWith("fx:restore:")) {
@@ -117,7 +117,7 @@ public final class ForestStoryClient {
 
     private static void restore(com.omori.omorimod.headspace.ForestSegments.Segment segment) {
         restoring = segment;
-        restoreStart = Util.getMillis();
+        restoreStart = Freeze.now();
         // Its old edges with the forest that was there: still glitching while it comes, fewer and fewer.
         java.util.Set<com.omori.omorimod.headspace.ForestSegments.Segment> before =
                 java.util.EnumSet.noneOf(com.omori.omorimod.headspace.ForestSegments.Segment.class);
@@ -131,7 +131,7 @@ public final class ForestStoryClient {
     /** How far the segment coming back has come (0 to 1). */
     private static float restoreProgress() {
         float ms = ForestStory.RESTORE_TICKS * 50F / WhiteSpaceSceneScreen.speed;
-        return Mth.clamp((Util.getMillis() - restoreStart) / ms, 0, 1);
+        return Mth.clamp((Freeze.now() - restoreStart) / ms, 0, 1);
     }
 
     /** How settled a map is: 1 (there for good), less while its segment comes back, glitching. */
@@ -195,7 +195,7 @@ public final class ForestStoryClient {
         camFrom = from;
         camTo = to;
         camLook = look;
-        camStart = Util.getMillis();
+        camStart = Freeze.now();
         camMs = Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
         placeCamera();
         CameraFix.cameraOn(cinematic);
@@ -216,7 +216,7 @@ public final class ForestStoryClient {
     }
 
     private static void placeCamera() {
-        float t = Mth.clamp((Util.getMillis() - camStart) / (float) camMs, 0, 1), ease = t * t * (3 - 2 * t);
+        float t = Mth.clamp((Freeze.now() - camStart) / (float) camMs, 0, 1), ease = t * t * (3 - 2 * t);
         Vec3 at = camFrom.lerp(camTo, ease), to = camLook.subtract(at);
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
         cinematic.moveTo(at.x, at.y, at.z, yaw, pitch);
@@ -235,7 +235,7 @@ public final class ForestStoryClient {
         focus = at;
         yaw0 = player.getYRot();
         pitch0 = player.getXRot();
-        focusStart = Util.getMillis();
+        focusStart = Freeze.now();
         focusMs = Math.max(1, (long) (frames * 1000 / 60F / WhiteSpaceSceneScreen.speed));
     }
 
@@ -260,7 +260,7 @@ public final class ForestStoryClient {
         aboutSwing = swing;
         yaw0 = player.getYRot();
         pitch0 = player.getXRot();
-        aboutStart = Util.getMillis();
+        aboutStart = Freeze.now();
     }
 
     /** For tests: whether OMORI is looking about. */
@@ -282,7 +282,7 @@ public final class ForestStoryClient {
         LocalPlayer about0 = Minecraft.getInstance().player;
         if (about && about0 != null) {
             // Turned away (half a second), then its head swinging one way and the other, looking for her.
-            float t = (Util.getMillis() - aboutStart) / WhiteSpaceSceneScreen.speed, turn = Mth.clamp(t / 500, 0, 1), ease = turn * turn * (3 - 2 * turn);
+            float t = (Freeze.now() - aboutStart) / WhiteSpaceSceneScreen.speed, turn = Mth.clamp(t / 500, 0, 1), ease = turn * turn * (3 - 2 * turn);
             float y = yaw0 + Mth.wrapDegrees(aboutYaw - yaw0) * ease + aboutSwing * ease * Mth.sin(t / 1700F * Mth.TWO_PI);
             float p = Mth.lerp(ease, pitch0, 5);
             about0.setYRot(y);
@@ -299,7 +299,7 @@ public final class ForestStoryClient {
         }
         Vec3 to = focus.subtract(player.getEyePosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
-        float t = Mth.clamp((Util.getMillis() - focusStart) / (float) focusMs, 0, 1), ease = t * t * (3 - 2 * t);
+        float t = Mth.clamp((Freeze.now() - focusStart) / (float) focusMs, 0, 1), ease = t * t * (3 - 2 * t);
         float y = yaw0 + Mth.wrapDegrees(yaw - yaw0) * ease, p = Mth.lerp(ease, pitch0, pitch);
         player.setYRot(y);
         player.yRotO = y;
@@ -313,7 +313,7 @@ public final class ForestStoryClient {
 
     /** Whether the playground's mirror is glitching now (giving the LOST DATA). */
     public static boolean mirrorGlitching() {
-        return Util.getMillis() - mirrorGlitch < MIRROR_GLITCH_MS;
+        return Freeze.now() - mirrorGlitch < MIRROR_GLITCH_MS;
     }
 
     /** The mirror's drawing while it glitches: another of its drawings (column, row), pushed aside (blocks); else null. */
@@ -322,7 +322,7 @@ public final class ForestStoryClient {
         if (!mirrorGlitching()) {
             return null;
         }
-        Random r = new Random(Util.getMillis() / 45);
+        Random r = new Random(Freeze.now() / 45);
         if (r.nextInt(4) == 0) {
             return null;
         }
@@ -351,7 +351,7 @@ public final class ForestStoryClient {
             return;
         }
         float toCamera = (float) Math.atan2(camera.x - glass.x, camera.z - glass.z);
-        long now = Util.getMillis();
+        long now = Freeze.now();
         Random r = new Random(now / 80);
         float jitter = r.nextInt(6) == 0 ? (r.nextFloat() - 0.5F) * 0.12F : 0;
         PoseStack pose = event.getPoseStack();
@@ -435,13 +435,13 @@ public final class ForestStoryClient {
 
     /** Errors all over the player's screen for {@code ms}, fading at the end. */
     public static void screenErrors(long ms) {
-        errorsStart = Util.getMillis();
+        errorsStart = Freeze.now();
         errorsUntil = errorsStart + Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
     }
 
     /** How hard the screen errors now (0: not at all). */
     public static float screenErrors() {
-        long now = Util.getMillis();
+        long now = Freeze.now();
         if (now >= errorsUntil) {
             return 0;
         }
@@ -496,7 +496,7 @@ public final class ForestStoryClient {
         if (strength <= 0 || Minecraft.getInstance().screen != null) {
             return;
         }
-        drawErrors(event.getGuiGraphics(), new Random(Util.getMillis() / 50), strength);
+        drawErrors(event.getGuiGraphics(), new Random(Freeze.now() / 50), strength);
     }
 
     @SubscribeEvent
@@ -506,7 +506,7 @@ public final class ForestStoryClient {
             GuiGraphics g = event.getGuiGraphics();
             g.pose().pushPose();
             g.pose().translate(0, 0, 400);
-            drawErrors(g, new Random(Util.getMillis() / 50), strength);
+            drawErrors(g, new Random(Freeze.now() / 50), strength);
             g.pose().popPose();
         }
         if (!(event.getScreen() instanceof ReceivingLevelScreen) || !loadingGlitched()) {

@@ -2,7 +2,6 @@ package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.ShakePayload;
-import net.minecraft.Util;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -34,7 +33,7 @@ public final class CameraShake {
 
     /** Shakes for {@code durationMs}, a swing every {@code periodMs}, {@code degrees} each way. */
     public static void shake(long durationMs, long periodMs, float degreesEachWay, boolean fadeOut) {
-        start = Util.getMillis();
+        start = Freeze.now();
         duration = durationMs;
         period = periodMs;
         degrees = degreesEachWay;
@@ -43,12 +42,12 @@ public final class CameraShake {
 
     /** For tests: whether the camera is shaking right now. */
     public static boolean shaking() {
-        return Util.getMillis() - start < duration;
+        return Freeze.now() - start < duration;
     }
 
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        long elapsed = Util.getMillis() - start;
+        long elapsed = Freeze.now() - start;
         if (elapsed < 0 || elapsed >= duration) {
             return;
         }
