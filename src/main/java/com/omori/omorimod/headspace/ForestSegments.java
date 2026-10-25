@@ -35,8 +35,8 @@ import java.util.stream.IntStream;
  * The Vast Forest a piece at a time: at first only the stump and the playground in front of it (and NEIGHBOR'S ROOM's
  * way out) are there; each other part (its maps) comes when its segment is unlocked, the world's. Until then it isn't
  * there at all (Headspace: not laid out, walled where it would be walked into, its ways shut; anyone in it back at the
- * stump), and where it would begin, glitches show (client/ForestGlitchTraces). /vastforest unlock|lock (segment|all),
- * /vastforest segments.
+ * stump), and where it would begin, glitches show (client/ForestGlitchTraces). Each time one comes anew, what in it is
+ * there once only comes back with it (beaten, smashed: anew). /vastforest unlock|lock (segment|all), /vastforest segments.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class ForestSegments {
@@ -119,6 +119,9 @@ public final class ForestSegments {
     public static void set(MinecraftServer server, Segment segment, boolean open) {
         Data d = data(server);
         if (open ? d.open.add(segment) : d.open.remove(segment)) {
+            if (open) {
+                anew(server, segment);
+            }
             d.setDirty();
             changed(server);
         }
@@ -131,9 +134,22 @@ public final class ForestSegments {
         d.open.clear();
         if (open) d.open.addAll(Arrays.asList(Segment.values()));
         if (!was.equals(d.open)) {
+            for (Segment s : d.open) {
+                if (!was.contains(s)) anew(server, s);
+            }
             d.setDirty();
             changed(server);
         }
+    }
+
+    /**
+     * A segment there anew (unlocked: for the first time, or again after it was locked): what in it is there only until
+     * it is had back with it, as it was (the crops' LOST SPROUT MOLES, beaten; its WATERMELONS, smashed). Before it is
+     * laid out.
+     */
+    private static void anew(MinecraftServer server, Segment segment) {
+        com.omori.omorimod.glitch.TutorialMoles.back(server, segment.maps);
+        com.omori.omorimod.melon.ForestMelons.back(server, segment.maps);
     }
 
     private static void changed(MinecraftServer server) {

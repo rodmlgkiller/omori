@@ -48,8 +48,8 @@ import java.util.Map;
  * KITE KID's kite (headspace/Kite) as seen. Held up by an OMORI falling from high up: its left arm raised (the model's,
  * HumanoidModelMixin), the kite over its hand by its string, flapping and swaying, opening as the arm goes up and folding
  * away as it comes down; in first person, half the arm up at the view's left, only the kite's string going up from its
- * hand out of sight. Lying in PINWHEEL FOREST, trembling (afraid of something), for an OMORI that hasn't taken it: each
- * one sees its own.
+ * hand out of sight. Lying flat in PINWHEEL FOREST, trembling (afraid of something), for an OMORI that hasn't taken it:
+ * each one sees its own.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class KiteClient {
@@ -285,14 +285,15 @@ public final class KiteClient {
         float age = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        // Afraid of something: trembling where it lies. Fallen on its back: its string on the ground at its block's south
-        // side, itself propped up toward the north (seen from a way off by whoever comes from the south), bigger here.
-        pose.translate(spot.getX() + 0.5 - camera.x + Mth.sin(age * 2.7F) * 0.012F, spot.getY() + 0.02 - camera.y,
-                spot.getZ() + 0.9 - camera.z + Mth.cos(age * 3.3F) * 0.012F);
+        // Afraid of something: trembling where it lies. Fallen flat on the ground: the kite over its block, its string
+        // trailing off to the south, bigger here (to be seen from a way off).
+        pose.translate(spot.getX() + 0.5 - camera.x + Mth.sin(age * 2.7F) * 0.012F, spot.getY() + 0.04 - camera.y,
+                spot.getZ() + 0.5 - camera.z + Mth.cos(age * 3.3F) * 0.012F);
         pose.mulPose(Axis.YP.rotationDegrees(15));
-        pose.mulPose(Axis.XP.rotationDegrees(-50));
+        pose.mulPose(Axis.XP.rotationDegrees(-90));
         pose.scale(LYING, LYING, LYING);
-        pose.translate(-WIDE / 2, 0, 0);
+        // (The kite's middle, half its rows over STRING down from the top, over the block's.)
+        pose.translate(-WIDE / 2, -TALL * (1 - STRING / ROWS / 2), 0);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         int light = LevelRenderer.getLightColor(mc.level, spot);
         drawKite(pose, buffers, light, 0, 1, true);

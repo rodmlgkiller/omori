@@ -412,6 +412,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "lemonade_back" -> screen.storyLines("lemonade_back", 1);
             case "lemonade_after" -> screen.lemonadeAfter();
             case "mailbox_taken" -> screen.mailboxTaken();
+            case "kite_look" -> screen.kiteLook();
             case "kite" -> screen.kiteTaken(false);
             case "kite_mari" -> screen.kiteTaken(true);
             default -> {
@@ -482,6 +483,12 @@ public class WhiteSpaceSceneScreen extends Screen {
     private void lemonadeAfter() {
         then(wait(10), message(storyLine("lemonade_after.0")), message(storyLine("lemonade_after.1")),
                 fade(1, 3), send(WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK), wait(8), fade(0, 6));
+    }
+
+    /** Near KITE KID's kite with "Mari?" (headspace/Kite): she points it out, OMORI turns to it. */
+    private void kiteLook() {
+        net.minecraft.world.phys.Vec3 kite = net.minecraft.world.phys.Vec3.atBottomCenterOf(com.omori.omorimod.headspace.Kite.spot());
+        then(wait(5), call(() -> ForestStoryClient.focus(kite, 25)), message(storyLine("kite_look.0")), call(ForestStoryClient::unfocus));
     }
 
     /** KITE KID's kite taken (headspace/Kite): afraid of something; in OMORI's IMPORTANT things; "Mari?"'s word if she is there. */

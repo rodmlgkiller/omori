@@ -23,7 +23,8 @@ import java.util.function.Supplier;
 
 /**
  * WATERMELONS set down in the Vast Forest, each on its tile (laid out with its map: Headspace), until someone smashes it:
- * then gone for good (the world's).
+ * then gone (the world's) until its part of the forest comes anew (unlocked again after it was locked: ForestSegments,
+ * back).
  */
 public final class ForestMelons {
 
@@ -65,6 +66,16 @@ public final class ForestMelons {
         Data data = data(level.getServer());
         for (Spot spot : SPOTS) {
             if (pos(spot).equals(pos) && data.smashed.add(spot.id())) {
+                data.setDirty();
+            }
+        }
+    }
+
+    /** Their maps there anew (ForestSegments): those of them smashed back (set down as they are laid out). */
+    public static void back(MinecraftServer server, int[] maps) {
+        Data data = data(server);
+        for (Spot spot : SPOTS) {
+            if (java.util.Arrays.stream(maps).anyMatch(m -> m == spot.map()) && data.smashed.remove(spot.id())) {
                 data.setDirty();
             }
         }

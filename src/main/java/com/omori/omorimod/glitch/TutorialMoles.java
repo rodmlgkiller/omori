@@ -40,7 +40,8 @@ import java.util.UUID;
  * The crops' three LOST SPROUT MOLES of OMORI's (map 95, where OMORI's first fights teach the emotions): an ANGRY one by
  * the way in, a HAPPY one twirling over the flowers, a SAD one further down. There with the crops (their segment back,
  * ForestSegments; once a player comes near), where OMORI's were; each one stays until it is beaten (never gone by
- * itself, never two of one) and gives three times what a mole gives (CLAMS, EXP). Beaten, not again.
+ * itself, never two of one) and gives three times what a mole gives (CLAMS, EXP). Beaten, not again until the crops
+ * come anew (unlocked again after they were locked: back).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class TutorialMoles {
@@ -136,6 +137,15 @@ public final class TutorialMoles {
         d.beaten.add(mole.id());
         d.alive.remove(mole.id());
         d.setDirty();
+    }
+
+    /** The crops there anew (ForestSegments, one of these maps theirs): the beaten ones back too. */
+    public static void back(MinecraftServer server, int[] maps) {
+        Data d = data(server);
+        if (java.util.Arrays.stream(maps).anyMatch(m -> m == MAP) && !d.beaten.isEmpty()) {
+            d.beaten.clear();
+            d.setDirty();
+        }
     }
 
     /** All three there again, none beaten (tests): the ones there now gone. */

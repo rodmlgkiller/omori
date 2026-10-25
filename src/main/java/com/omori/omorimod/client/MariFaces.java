@@ -62,6 +62,7 @@ public final class MariFaces {
         // Her picnic.
         // KITE KID's kite taken with her there (headspace/Kite).
         line("story.kite.mari", "gentle");
+        line("story.kite_look.0", "surprised");
         line("mari.picnic.ok", "laugh");
         line("mari.picnic.danger", "stern");
         line("mari.picnic.no_room", "worried");

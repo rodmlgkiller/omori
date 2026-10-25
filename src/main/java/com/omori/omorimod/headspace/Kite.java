@@ -39,10 +39,11 @@ import java.util.UUID;
 /**
  * KITE KID's kite, lying on the ground in PINWHEEL FOREST (map 99, before the stairs up to the long ladder), afraid of
  * something: each OMORI finds its own there (seen, pointed at and taken by each one for itself: client/KiteClient).
- * Taken, it goes in its POCKET's IMPORTANT things ("Kite looks very afraid of something", "Kite was put in IMPORTANT
- * items"; "Mari?", if she is with OMORI: what it is good for). From then on, falling from high up (more than FALL blocks
- * all the way down), OMORI holds it up in its left hand: it opens with a flutter and OMORI floats down (slow falling)
- * until it lands, when it folds it away again. Not in SOMETHING IN THE DARK's fight.
+ * Come near it with "Mari?", she points it out ("Look, OMORI, there's something there!"). Taken, it goes in its POCKET's
+ * IMPORTANT things ("Kite looks very afraid of something", "Kite was put in IMPORTANT items"; "Mari?", if she is with
+ * OMORI: what it is good for). From then on, falling from high up (more than FALL blocks all the way down), OMORI holds
+ * it up in its left hand: it opens with a flutter and OMORI floats down (slow falling) until it lands, when it folds it
+ * away again. Not in SOMETHING IN THE DARK's fight.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class Kite {
@@ -58,10 +59,14 @@ public final class Kite {
     private static final int SLOW = 40;
     /** How near SOMETHING IN THE DARK (wherever it is) keeps it folded: as far as its dark reaches (InTheDarkOverlay). */
     private static final double DARK_NEAR = 40;
-    /** Lying there, propped up on its back (as drawn: KiteClient): pointed at (and taken) by an OMORI that hasn't taken it. */
-    private static final VoxelShape LYING = Block.box(0, 0, 0, 16, 14, 16);
+    /** Lying flat there (as drawn: KiteClient): pointed at (and taken) by an OMORI that hasn't taken it. */
+    private static final VoxelShape LYING = Block.box(0, 0, 0, 16, 2, 16);
+    /** How near it OMORI comes (blocks, across) for "Mari?", with it, to point it out; how far off it goes before she would again. */
+    private static final double NOTICED = 7, GONE = 14;
     /** The OMORIs holding it up now. */
     private static final Set<UUID> OUT = new HashSet<>();
+    /** The OMORIs "Mari?" has pointed it out to (until they go off). */
+    private static final Set<UUID> POINTED = new HashSet<>();
 
     private Kite() {
     }
@@ -108,10 +113,33 @@ public final class Kite {
         return OUT.contains(player.getUUID());
     }
 
+    // ---------------------------------------------------------------- seen
+
+    /**
+     * Come near it with "Mari?" (an OMORI that hasn't taken it): "Look, OMORI, there's something there!" (client beat
+     * "kite_look", turning OMORI to it); again only once OMORI has gone off and comes back.
+     */
+    private static void notice(ServerPlayer player) {
+        BlockPos spot = spot();
+        double across = Math.hypot(player.getX() - (spot.getX() + 0.5), player.getZ() - (spot.getZ() + 0.5));
+        if (player.level().dimension() != Headspace.levelOf(MAP) || across > GONE) {
+            POINTED.remove(player.getUUID());
+            return;
+        }
+        if (across < NOTICED && Math.abs(player.getY() - spot.getY()) < 4 && !player.isSpectator() && there(player)
+                && !POINTED.contains(player.getUUID()) && !ForestStory.busy(player) && MariShop.with(player) != null) {
+            POINTED.add(player.getUUID());
+            ForestStory.beat(player, "kite_look");
+        }
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
+        }
+        if (player.tickCount % 5 == 0) {
+            notice(player);
         }
         if (out(player)) {
             if (canHold(player) && !player.onGround()) {
@@ -184,5 +212,6 @@ public final class Kite {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         OUT.remove(event.getEntity().getUUID());
+        POINTED.remove(event.getEntity().getUUID());
     }
 }

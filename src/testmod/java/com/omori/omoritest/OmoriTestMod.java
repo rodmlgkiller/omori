@@ -2645,6 +2645,16 @@ public final class OmoriTestMod {
             return owned.size() == 1 && com.omori.omorimod.melon.WatermelonLoot.charms(com.omori.omorimod.melon.WatermelonLoot.Stage.ONE).contains(owned.get(0))
                     && player.serverLevel().getBlockState(at).isAir();
         });
+        // The train station anew (locked, then unlocked again: laid out anew): its CHARM WATERMELON back.
+        commands(1, "vastforest lock train");
+        commands(5, "vastforest unlock train");
+        serverCheck(5, "the train station there anew: its CHARM WATERMELON back", player -> {
+            BlockPos at = com.omori.omorimod.melon.ForestMelons.pos(com.omori.omorimod.melon.ForestMelons.SPOTS.get(0));
+            Headspace.relayOut();
+            Headspace.ensure(player.serverLevel(), 105);
+            LOGGER.info("[OMORITEST] the train station anew: by the stand {}", player.serverLevel().getBlockState(at));
+            return player.serverLevel().getBlockState(at).is(com.omori.omorimod.melon.WatermelonBlocks.CHARM_WATERMELONS.get(0).get());
+        });
         commands(1, "vastforest unlock all", "recycle reset", "clear @s", "effect clear @s", "kill @e[type=item,distance=..60]",
                 "charm @s take all", "execute in omori:vast_forest run kill @e[type=omori:key]");
         serverCheck(1, "(the melons back for the next tests)", player -> {
@@ -3238,6 +3248,13 @@ public final class OmoriTestMod {
             serverCheck(40, "...beaten: not again", player -> tutorialMole.apply(player, mole.id()) == null
                     && com.omori.omorimod.glitch.TutorialMoles.beaten(player.server, mole));
         }
+        // The crops anew (locked, then unlocked again: laid out anew): the three of them back.
+        commands(1, "vastforest lock crops");
+        commands(5, "vastforest unlock crops");
+        serverCheck(1, "the crops there anew: none of them beaten any more", player -> com.omori.omorimod.glitch.TutorialMoles.MOLES.stream()
+                .noneMatch(mole -> com.omori.omorimod.glitch.TutorialMoles.beaten(player.server, mole)));
+        commands(1, forestTp(com.omori.omorimod.glitch.TutorialMoles.MAP, 15.5F, 25.5F, 3, 120, 20));
+        serverUntil(80, "...the ANGRY one there again", player -> tutorialMole.apply(player, "angry") != null);
         commands(1, "effect clear @s");
 
         section("kite");
@@ -3253,7 +3270,13 @@ public final class OmoriTestMod {
             com.omori.omorimod.headspace.MariStory.summonFor(player);
             return com.omori.omorimod.headspace.Kite.there(player) && !com.omori.omorimod.headspace.Kite.has(player);
         });
-        until(60, "the kite lying there, afraid (seen by this OMORI, that hasn't taken it)",
+        // Near it with "Mari?": she points it out, OMORI turned to it.
+        serverUntil(60, "near it with \"Mari?\": she points it out", player -> "kite_look".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        until(80, "...\"Look, OMORI, there's something there!\"", () -> sceneLineIs("headspace.omori.story.kite_look.0"));
+        step(15, () -> screenshot("omoritest_kite_look.png"));
+        advance("headspace.omori.story.kite_look.0");
+        until(60, "(over)", () -> scene() == null);
+        until(60, "the kite lying there flat, afraid (seen by this OMORI, that hasn't taken it)",
                 () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.KiteClient.drawnLying < 200);
         step(5, () -> screenshot("omoritest_kite_lying.png"));
         // (Seen from a way off, as OMORI comes to it.)
@@ -3264,7 +3287,23 @@ public final class OmoriTestMod {
         });
         step(1, () -> mc.gui.getChat().clearMessages(false));
         step(10, () -> screenshot("omoritest_kite_far.png"));
-        serverCheck(1, "(OMORI back by it)", player -> {
+        serverCheck(5, "...not pointed out again while OMORI stays about", player -> com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null);
+        // Gone off (more than 14 blocks) and back with her: pointed out again.
+        serverCheck(1, "(OMORI off, 20 blocks from it)", player -> {
+            BlockPos spot = com.omori.omorimod.headspace.Kite.spot();
+            player.teleportTo(player.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 20.5, 180, 35);
+            return true;
+        });
+        serverCheck(15, "(OMORI back by it)", player -> {
+            BlockPos spot = com.omori.omorimod.headspace.Kite.spot();
+            player.teleportTo(player.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 3.8, 180, 35);
+            return true;
+        });
+        serverUntil(100, "...gone off and back: pointed out again", player -> "kite_look".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        until(80, "(her line)", () -> sceneLineIs("headspace.omori.story.kite_look.0"));
+        advance("headspace.omori.story.kite_look.0");
+        until(60, "(over)", () -> scene() == null);
+        serverCheck(1, "(OMORI by it again, looking at it)", player -> {
             BlockPos spot = com.omori.omorimod.headspace.Kite.spot();
             player.teleportTo(player.serverLevel(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 3.8, 180, 35);
             return true;
