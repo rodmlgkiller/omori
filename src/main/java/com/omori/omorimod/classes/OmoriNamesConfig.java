@@ -3,14 +3,14 @@ package com.omori.omorimod.classes;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * serverconfig/omori-names-server.toml (per world, sent to the players): what OMORI players are called, over their heads
- * and in the player list (OmoriNames; client/OmoriNameTags).
+ * serverconfig/omori-names-server.toml (per world, sent to the players): what OMORI players are called, over their heads,
+ * in the player list, the chat and messages (OmoriNames; client/OmoriNameTags).
  */
 public final class OmoriNamesConfig {
 
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.ConfigValue<String> NAME;
-    private static final ModConfigSpec.BooleanValue NAME_TAG, TAB_LIST, TAB_LIST_FACE;
+    private static final ModConfigSpec.BooleanValue NAME_TAG, TAB_LIST, TAB_LIST_FACE, CHAT;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -22,6 +22,8 @@ public final class OmoriNamesConfig {
                 .define("tabList", true);
         TAB_LIST_FACE = builder.comment("Whether the player list shows an OMORI player's face as it looks (OMORI's skin, or its avatar), not its own skin's.")
                 .define("tabListFace", true);
+        CHAT = builder.comment("Whether the chat and every message naming an OMORI player (deaths, joining, its skills...) show its own name struck through in gray, that name after it, as the player list does.")
+                .define("chat", true);
         builder.pop();
         SPEC = builder.build();
     }
@@ -49,6 +51,10 @@ public final class OmoriNamesConfig {
         return get(TAB_LIST_FACE);
     }
 
+    public static boolean chat() {
+        return get(CHAT);
+    }
+
     /** For tests. */
     public static void setForTests(boolean nameTag, boolean tabList) {
         setForTests(nameTag, tabList, tabList);
@@ -58,5 +64,7 @@ public final class OmoriNamesConfig {
         NAME_TAG.set(nameTag);
         TAB_LIST.set(tabList);
         TAB_LIST_FACE.set(tabListFace);
+        // (The chat's as the player list's.)
+        CHAT.set(tabList);
     }
 }

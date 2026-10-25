@@ -3441,6 +3441,23 @@ public final class OmoriTestMod {
         commands(1, "class @s none");
         serverCheck(1, "not an OMORI: nothing lying there for it to take", player -> !com.omori.omorimod.headspace.Kite.there(player));
         commands(1, "class @s omori", "effect clear @s");
+        // The KITE as an item (the creative tab, /give): its picture the kite's own; used, into its IMPORTANT items (once).
+        commands(1, "gamemode survival", "pocket @s take kite", "clear @s omori:kite", "give @s omori:kite");
+        step(5, () -> {
+            var inventory = mc.player.getInventory();
+            for (int i = 0; i < 9; i++) {
+                if (inventory.getItem(i).is(com.omori.omorimod.item.ModItems.KITE.get())) inventory.selected = i;
+            }
+        });
+        step(5, () -> screenshot("omoritest_kite_item.png"));
+        step(1, () -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+        serverCheck(10, "the KITE item used: in its IMPORTANT items, the item gone", player -> com.omori.omorimod.headspace.Kite.has(player)
+                && player.getInventory().countItem(com.omori.omorimod.item.ModItems.KITE.get()) == 0);
+        commands(1, "give @s omori:kite");
+        step(5, () -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+        serverCheck(10, "...had already: not used again, the item kept", player -> com.omori.omorimod.headspace.Kite.has(player)
+                && player.getInventory().countItem(com.omori.omorimod.item.ModItems.KITE.get()) == 1);
+        commands(1, "clear @s omori:kite");
 
         section("level_wand");
         // The LEVEL WAND (creative): the tile looked at raised a level (its blocks laid out again, the map drawn again),
@@ -3680,6 +3697,9 @@ public final class OmoriTestMod {
         step(40, () -> screenshot("omoritest_path_99_50_14.png"));
         commands(1, forestTp(99, 48.5F, 47.5F, HsWorld.placement(99).y() + 1 + 2 * meadow.level(48, 45) + 7, 180, 55));
         step(40, () -> screenshot("omoritest_path_99_48_45.png"));
+        // (The playground's way north, between its cliffs: grass, not OMORI's stairs drawn on the ground.)
+        commands(1, forestTp(Headspace.PLAYGROUND, 22F, 12.5F, HsWorld.placement(Headspace.PLAYGROUND).y() + 7, 180, 45));
+        step(40, () -> screenshot("omoritest_playground_north.png"));
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
 
@@ -5950,11 +5970,23 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.keyPlayerList.setDown(true));
         step(5, () -> screenshot("omoritest_names_tab.png"));
         step(1, () -> mc.options.keyPlayerList.setDown(false));
+        // In the chat and every message naming it (its display name): the same.
+        serverCheck(1, "in the chat and messages (its display name): its name struck through in gray, \"Omori\" after it", player -> {
+            Component name = player.getDisplayName();
+            String own = player.getGameProfile().getName();
+            boolean struck = name.visit((style, text) -> style.isStrikethrough() && text.equals(own) ? java.util.Optional.of(true) : java.util.Optional.empty(),
+                    net.minecraft.network.chat.Style.EMPTY).isPresent();
+            LOGGER.info("[OMORITEST] display name {} (struck {})", name.getString(), struck);
+            return name.getString().contains(own + " Omori") && struck;
+        });
+        step(1, () -> mc.player.connection.sendChat("hello!"));
+        step(10, () -> screenshot("omoritest_names_chat.png"));
         serverCheck(1, "(config: neither)", player -> {
             com.omori.omorimod.classes.OmoriNamesConfig.setForTests(false, false);
             com.omori.omorimod.classes.OmoriNames.refreshAll(player.server);
             return true;
         });
+        serverCheck(1, "...its own name in the chat and messages", player -> player.getDisplayName().getString().equals(player.getGameProfile().getName()));
         step(20, () -> {
             var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
             check("...its own name in the list, over its head", (info == null || info.getTabListDisplayName() == null

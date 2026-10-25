@@ -13,9 +13,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
- * OMORI players in the player list (OmoriNamesConfig.tabList): their own name struck through in gray, the name OMORI
- * players go by after it. Told again when a player's class changes (ClassUtil.sync) or the config does. (Their name
- * tags: client/OmoriNameTags.)
+ * OMORI players in the player list (OmoriNamesConfig.tabList), and in the chat and every message naming them: deaths,
+ * joining, their skills... (OmoriNamesConfig.chat: their display name): their own name struck through in gray, the name
+ * OMORI players go by after it. Told again when a player's class changes (ClassUtil.sync) or the config does. (Their
+ * name tags: client/OmoriNameTags.)
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class OmoriNames {
@@ -23,21 +24,35 @@ public final class OmoriNames {
     private OmoriNames() {
     }
 
+    /** Its own name struck through in gray, the name OMORI players go by after it. */
+    public static Component struck(Player player) {
+        return Component.empty()
+                .append(Component.literal(player.getGameProfile().getName()).withStyle(ChatFormatting.GRAY, ChatFormatting.STRIKETHROUGH))
+                .append(" ")
+                .append(Component.literal(OmoriNamesConfig.name()));
+    }
+
     @SubscribeEvent
     public static void onTabListName(PlayerEvent.TabListNameFormat event) {
         Player player = event.getEntity();
         if (OmoriNamesConfig.tabList() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
-            event.setDisplayName(Component.empty()
-                    .append(Component.literal(player.getGameProfile().getName()).withStyle(ChatFormatting.GRAY, ChatFormatting.STRIKETHROUGH))
-                    .append(" ")
-                    .append(Component.literal(OmoriNamesConfig.name())));
+            event.setDisplayName(struck(player));
         }
     }
 
-    /** Every player's name in the list worked out again. */
+    @SubscribeEvent
+    public static void onName(PlayerEvent.NameFormat event) {
+        Player player = event.getEntity();
+        if (OmoriNamesConfig.chat() && ClassUtil.hasClass(player, OmoriClassRules.OMORI)) {
+            event.setDisplayname(struck(player));
+        }
+    }
+
+    /** Every player's name in the list, the chat and messages worked out again. */
     public static void refreshAll(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.refreshTabListName();
+            player.refreshDisplayName();
         }
     }
 

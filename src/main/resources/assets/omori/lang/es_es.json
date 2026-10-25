@@ -330,6 +330,8 @@
   "pocket.omori.dandelion.description": "Tiene un efecto calmante.",
   "pocket.omori.dandelion.effect": "Quita la EMOTION a un amigo o enemigo.",
   "item.omori.kite": "KITE",
+  "item.omori.kite.hint": "Usar: guardarla en los objetos IMPORTANT de tu POCKET (OMORI).",
+  "message.omori.kite.already": "KITE ya está en tus objetos IMPORTANT.",
   "item.omori.level_wand": "VARITA DE DESNIVELES",
   "tooltip.omori.level_wand.0": "Clic derecho: la casilla del Vast Forest que miras (mantén y mueve para pintar)",
   "tooltip.omori.level_wand.1": "Mayús + rueda: modo · Alt + rueda: tamaño del pincel",

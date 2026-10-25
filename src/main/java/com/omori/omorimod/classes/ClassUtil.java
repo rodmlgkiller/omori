@@ -42,8 +42,9 @@ public final class ClassUtil {
     /** Sends the player's class to themselves and to everyone tracking them. */
     public static void sync(ServerPlayer player) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, SyncClassPayload.of(player));
-        // (An OMORI's name in the player list: OmoriNames.)
+        // (An OMORI's name in the player list, in the chat and messages: OmoriNames.)
         player.refreshTabListName();
+        player.refreshDisplayName();
         OmoriRoster.broadcast(player.server);
     }
 }
