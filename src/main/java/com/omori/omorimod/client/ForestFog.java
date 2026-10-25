@@ -23,8 +23,9 @@ import java.util.Set;
 /**
  * OMORI's fog (TDS Map Fog's "fog1": img/overlays/fog.png, white, at 200 of 255, drifting a pixel a frame) where OMORI
  * makes it: over the EAST FOREST BRIDGE (map 101: made going onto it from either coast, taken away going back to them)
- * and the pier past it (326: still there). Its mist drifting over the screen, under the HUD; and the world white further
- * off (what OMORI's screen wouldn't show). Coming and going in a second as one goes into it or out.
+ * and the pier past it (326: still there). Its mist drifting over the screen, under the HUD; the world white further off
+ * (what OMORI's screen wouldn't show), the sky behind it too (NeighborsRoomEffects). Coming and going in a second as one
+ * goes into it or out.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class ForestFog {
@@ -42,6 +43,8 @@ public final class ForestFog {
     private static final float NEAR = 2, FAR = 30;
     /** OMORI's fog's white, a touch of the forest's lilac. */
     private static final float RED = 0.95F, GREEN = 0.94F, BLUE = 0.98F;
+    /** Its colour (red, green, blue): the world's further off, the sky's behind it (NeighborsRoomEffects). */
+    static final float[] COLOR = {RED, GREEN, BLUE};
     /** How much of it there is (0..1), and when that was worked out (ms). */
     private static float amount;
     private static long last;

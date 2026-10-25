@@ -60,6 +60,22 @@ public class NeighborsRoomEffects extends DimensionSpecialEffects {
         face(buffer, m, -s, s, -s, s, s, -s, s, s, s, -s, s, s);
         face(buffer, m, -s, -s, s, s, -s, s, s, -s, -s, -s, -s, -s);
         BufferUploader.drawWithShader(buffer.buildOrThrow());
+        // In OMORI's fog (ForestFog): the sky behind it too, further off than anything.
+        float fog = ForestFog.amount();
+        if (fog > 0) {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            BufferBuilder cover = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            float[] c = ForestFog.COLOR;
+            int argb = (Math.round(fog * 255) << 24) | (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255);
+            float[][] corners = {{-s, -s, -s}, {s, -s, -s}, {s, s, -s}, {-s, s, -s}, {s, -s, -s}, {s, -s, s}, {s, s, s}, {s, s, -s},
+                    {s, -s, s}, {-s, -s, s}, {-s, s, s}, {s, s, s}, {-s, -s, s}, {-s, -s, -s}, {-s, s, -s}, {-s, s, s},
+                    {-s, s, -s}, {s, s, -s}, {s, s, s}, {-s, s, s}, {-s, -s, s}, {s, -s, s}, {s, -s, -s}, {-s, -s, -s}};
+            for (float[] p : corners) cover.addVertex(m, p[0], p[1], p[2]).setColor(argb);
+            BufferUploader.drawWithShader(cover.buildOrThrow());
+            RenderSystem.disableBlend();
+        }
         RenderSystem.depthMask(true);
         return true;
     }
