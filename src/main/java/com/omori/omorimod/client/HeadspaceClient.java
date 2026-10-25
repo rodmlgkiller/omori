@@ -65,6 +65,12 @@ public final class HeadspaceClient {
     @Nullable
     private static Vec3 lastPos;
     private static long fadeStart;
+    /**
+     * Fading to black, a way to another map taken (ScreenFadePayload): since when (-1: not), over how long; the player
+     * still meanwhile. Taken there, it fades back in (fadeStart); not taken after all, it fades back in after a while.
+     */
+    private static long fadeOutStart = -1, fadeOutMs;
+    private static final long FADE_OUT_GIVE_UP_MS = 3000;
     /** How afraid the player is now (eased), and of what. */
     private static float fear;
     @Nullable
@@ -96,6 +102,10 @@ public final class HeadspaceClient {
         FearBlackout.init0();
         FearHands.init0();
         com.omori.omorimod.network.SyncFearsPayload.clientHandler = payload -> overcome = payload.overcome();
+        com.omori.omorimod.network.ScreenFadePayload.clientHandler = payload -> {
+            fadeOutStart = System.currentTimeMillis();
+            fadeOutMs = payload.ticks() * 50L;
+        };
         // The same space as NEIGHBOR'S ROOM around it.
         event.register(Headspace.LEVEL.location(), new NeighborsRoomEffects());
     }
@@ -154,8 +164,12 @@ public final class HeadspaceClient {
         // Come in, or teleported (another map not walked into): the screen fades in.
         if (lastPos == null || lastPos.distanceToSqr(player.position()) > 64) {
             fadeStart = System.currentTimeMillis();
+            fadeOutStart = -1;
             fear = 0;
             fearKind = null;
+        } else if (fadeOutStart >= 0 && System.currentTimeMillis() - fadeOutStart > fadeOutMs + FADE_OUT_GIVE_UP_MS) {
+            fadeOutStart = -1;
+            fadeStart = System.currentTimeMillis();
         }
         lastPos = player.position();
         lastMap = id;
@@ -186,8 +200,7 @@ public final class HeadspaceClient {
     }
 
     private static void renderOnScreen(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        Minecraft mc = Minecraft.getInstance();
-        if (!inForest() || mc.options.hideGui && fear <= 0) {
+        if (!inForest()) {
             return;
         }
         int width = graphics.guiWidth(), height = graphics.guiHeight();
@@ -206,9 +219,29 @@ public final class HeadspaceClient {
             graphics.setColor(1, 1, 1, 1);
         }
         long since = System.currentTimeMillis() - fadeStart;
-        if (since < FADE_MS) {
+        if (fadeOutStart >= 0) {
+            float out = Math.min(1, (System.currentTimeMillis() - fadeOutStart) / (float) Math.max(1, fadeOutMs));
+            graphics.fill(0, 0, width, height, Math.round(255 * out) << 24);
+        } else if (since < FADE_MS) {
             int alpha = Math.round(255 * (1 - since / (float) FADE_MS));
             graphics.fill(0, 0, width, height, alpha << 24);
+        }
+    }
+
+    /** Whether the screen is fading to black, a way taken (for tests). */
+    public static boolean fadingOut() {
+        return fadeOutStart >= 0;
+    }
+
+    /** Fading to black, a way taken: the player stands still (as OMORI does). */
+    @SubscribeEvent
+    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        if (fadeOutStart >= 0 && inForest()) {
+            event.getInput().forwardImpulse = 0;
+            event.getInput().leftImpulse = 0;
+            event.getInput().up = event.getInput().down = event.getInput().left = event.getInput().right = false;
+            event.getInput().jumping = false;
+            event.getInput().shiftKeyDown = false;
         }
     }
 
@@ -220,6 +253,7 @@ public final class HeadspaceClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         HeadspaceAnchorRenderer.forget();
+        fadeOutStart = -1;
         lastMap = -1;
         fear = 0;
         fearKind = null;

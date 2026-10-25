@@ -69,6 +69,15 @@ public final class Headspace {
     private static final Set<String> BUILT = new HashSet<>();
     /** Players who came in on a way out: it won't take them until they have stepped off it. */
     private static final Set<UUID> ON_ARRIVAL = new HashSet<>();
+    /**
+     * A way taken: the screen fades to black first (OMORI's map changes: 60 frames, ScreenFadePayload), the player still;
+     * then it takes them (from map {@code from}, at game time {@code at}).
+     */
+    private record Taking(int from, HsMap.Transfer way, long at) {
+    }
+
+    private static final Map<UUID, Taking> TAKING = new HashMap<>();
+    public static final int WAY_FADE_TICKS = 20;
     private static final Map<UUID, Long> SAID_AFRAID = new HashMap<>();
 
     private Headspace() {
@@ -824,6 +833,17 @@ public final class Headspace {
             MariStory.tick(player, id, x, y);
             ForestStory.tick(player, id, x, y);
         }
+        Taking taking = TAKING.get(player.getUUID());
+        if (taking != null) {
+            // (The screen going black: taken there once it is; not if it went elsewhere meanwhile.)
+            if (taking.from != id) {
+                TAKING.remove(player.getUUID());
+            } else if (player.level().getGameTime() >= taking.at) {
+                TAKING.remove(player.getUUID());
+                take(player, taking.way);
+            }
+            return;
+        }
         int facing = facing(player.getYRot());
         HsMap.Transfer way = null;
         // Only walking on the ground (not flying over, not spectating).
@@ -848,14 +868,25 @@ public final class Headspace {
         if (way == null) {
             ON_ARRIVAL.remove(player.getUUID());
         } else if (!ON_ARRIVAL.contains(player.getUUID())) {
-            if (way.map() == NEIGHBORS_ROOM) {
-                NeighborsRoom.arriveFromForest(player);
-            } else {
-                go(player, way.map(), way.tx(), way.ty(), way.dir());
-            }
+            TAKING.put(player.getUUID(), new Taking(id, way, player.level().getGameTime() + WAY_FADE_TICKS));
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.ScreenFadePayload(WAY_FADE_TICKS));
             return;
         }
         afraid(player, id, x, y);
+    }
+
+    /** Through a way taken, the screen black: to the map it leads to (or NEIGHBOR'S ROOM, the stump's hole). */
+    private static void take(ServerPlayer player, HsMap.Transfer way) {
+        if (way.map() == NEIGHBORS_ROOM) {
+            NeighborsRoom.arriveFromForest(player);
+        } else {
+            go(player, way.map(), way.tx(), way.ty(), way.dir());
+        }
+    }
+
+    /** Whether a player is on its way through a way to another map (the screen fading to black). */
+    public static boolean taking(ServerPlayer player) {
+        return TAKING.containsKey(player.getUUID());
     }
 
     /** At a fear's fullest, OMORI's line about it (the push back is the client's, see HeadspaceClient). */
@@ -1194,6 +1225,7 @@ public final class Headspace {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         ON_ARRIVAL.remove(event.getEntity().getUUID());
+        TAKING.remove(event.getEntity().getUUID());
         SAID_AFRAID.remove(event.getEntity().getUUID());
     }
 
@@ -1202,6 +1234,7 @@ public final class Headspace {
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         BUILT.clear();
         ON_ARRIVAL.clear();
+        TAKING.clear();
         SAID_AFRAID.clear();
     }
 }

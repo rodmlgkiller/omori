@@ -2238,11 +2238,24 @@ public final class OmoriTestMod {
                 // (Seen from the middle of the bridge as drawn: east-west ones, their planks' side under them, 4 px further south.)
                 commands(1, "gamemode spectator", forestTp(bridge, bx + 0.5F + 4 * dx, by + 0.5F + 4 * dy + (across ? 0.125F : 0), 2.6F + 2 * level, yaw, 5));
                 step(40, () -> screenshot("omoritest_bd_" + name + ".png"));
+                if (bridge == 102) {
+                    // (From the side, over the water: deep, nothing empty behind it.)
+                    commands(1, forestTp(bridge, bx + 0.5F + 3 * dx + (across ? 0 : 4), by + 0.5F + 3 * dy + (across ? 4 : 0), 4 + 2 * level, yaw + (west ? 45 : -45), 25));
+                    step(20, () -> screenshot("omoritest_bd_" + name + "_side.png"));
+                }
                 commands(1, "gamemode survival", forestTp(bridge, bx + 0.5F + 3 * dx, by + 0.5F + 3 * dy, 1.05F + 2 * level, yaw, 0));
                 step(5, () -> mc.options.keyUp.setDown(true));
-                step(40, () -> mc.options.keyUp.setDown(false));
                 boolean opens = Headspace.known(t.map());
-                serverCheck(5, name + (opens ? ": walked into, at the bridge it leads to" : ": shut (nowhere to go), still on the bridge"), player -> {
+                if (opens) {
+                    // As OMORI's map changes: the screen fades to black first (a second), OMORI standing still, then
+                    // it is there and it fades back in.
+                    until(40, name + ": walked into, the screen fading to black", com.omori.omorimod.client.HeadspaceClient::fadingOut);
+                    serverCheck(8, "...still on the bridge meanwhile, standing still", player ->
+                            Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == bridge && Headspace.taking(player));
+                    step(1, () -> screenshot("omoritest_bd_" + name + "_fading.png"));
+                }
+                step(opens ? 25 : 40, () -> mc.options.keyUp.setDown(false));
+                serverCheck(5, name + (opens ? ": ...then at the bridge it leads to" : ": shut (nowhere to go), still on the bridge"), player -> {
                     int now = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
                     LOGGER.info("[OMORITEST] {}: now on map {} at tile {}, {}", name, now, Headspace.tileX(now, player.getX()), Headspace.tileY(now, player.getZ()));
                     return now == (opens ? t.map() : bridge);

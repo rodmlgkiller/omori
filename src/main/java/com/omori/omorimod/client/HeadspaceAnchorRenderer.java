@@ -286,7 +286,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     (float) Math.atan2(camera.x - mari.x, camera.z - mari.z));
         }
         // Doors of smoke where a bridge goes off its map to another place (OMORI's "Bridge" ways that teleport):
-        // what isn't there isn't seen. One, a little in, its smoke stirring (8 drawings, 120 ms each).
+        // what isn't there isn't seen. One, a little in, its smoke stirring (8 drawings, 120 ms each), and as deep as
+        // SMOKE_DEPTH out past it (more of it, a layer every SMOKE_LAYER, each a little further on in its stirring):
+        // nothing empty seen behind it, from any side.
         for (HsMap.Transfer t : map.transfers) {
             if (!"Bridge".equalsIgnoreCase(t.name()) || HsWorld.seam(id, t.map())) continue;
             boolean west = t.x1() == 0, east = t.x0() == map.width - 1, north = t.y1() == 0;
@@ -311,14 +313,19 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(SMOKE_DOOR));
             Matrix4f m = pose.last().pose();
             int frame = (int) (net.minecraft.Util.getMillis() / 120 % 8);
-            float v0 = frame / 8F, v1 = (frame + 1) / 8F, in = 0.8F, w = span / 2;
-            if (acrossZ) {
-                // (Its planks' side drawn under them too: the middle of what is seen, that much further south.)
-                float x = x0 + 2 * t.x0() + (west ? in : 2 - in), zc = z0 + (walkedFrom + walkedTo + 1) + BRIDGE_SIDE_PX / 32F;
-                quadZY(consumer, pose, m, zc - w, base, zc + w, base + high, x, 0, v0, 1, v1);
-            } else {
-                float z = z0 + 2 * t.y0() + (north ? in : 2 - in), xc = x0 + (walkedFrom + walkedTo + 1);
-                quadXY(consumer, pose, m, xc - w, base, xc + w, base + high, z, 0, v0, 1, v1);
+            float in = 0.8F, w = span / 2;
+            for (int k = 0; k * SMOKE_LAYER <= SMOKE_DEPTH; k++) {
+                float out = k * SMOKE_LAYER;
+                int f = (frame + k) % 8;
+                float v0 = f / 8F, v1 = (f + 1) / 8F;
+                if (acrossZ) {
+                    // (Its planks' side drawn under them too: the middle of what is seen, that much further south.)
+                    float x = x0 + 2 * t.x0() + (west ? in - out : 2 - in + out), zc = z0 + (walkedFrom + walkedTo + 1) + BRIDGE_SIDE_PX / 32F;
+                    quadZY(consumer, pose, m, zc - w, base, zc + w, base + high, x, 0, v0, 1, v1);
+                } else {
+                    float z = z0 + 2 * t.y0() + (north ? in - out : 2 - in + out), xc = x0 + (walkedFrom + walkedTo + 1);
+                    quadXY(consumer, pose, m, xc - w, base, xc + w, base + high, z, 0, v0, 1, v1);
+                }
             }
         }
         if (id == WEB_MAP && inChunk(cx, cy, WEB_X, WEB_Y)) {
@@ -479,6 +486,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static final int BRIDGE_SIDE_PX = 8;
     /** A door of smoke (64 x 96, an arch) where a bridge goes off its map to another place. */
     private static final ResourceLocation SMOKE_DOOR = OmoriSprites.rl("textures/headspace/smoke_door.png");
+    /** How far a door of smoke goes on out past its face (blocks), a layer of it every... */
+    private static final float SMOKE_DEPTH = 3, SMOKE_LAYER = 0.25F;
     private static final ResourceLocation SPARKLE = OmoriSprites.rl("textures/headspace/sparkle.png");
 
     /** An upright picture facing east (and west) at x, from (z0, y0) to (z1, y1). */
