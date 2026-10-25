@@ -99,8 +99,15 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private record Part(RenderType type, VertexBuffer buffer) {
     }
 
-    /** A thing standing at (x, y, z) from the anchor (y from the world's 0), drawn with its own picture's buffer. */
-    private record Standing(VertexBuffer mesh, float x, float y, float z, boolean fixed) {
+    /**
+     * A thing standing at (x, y, z) from the anchor (y from the world's 0), drawn with its own picture's buffer (one a
+     * drawing, in turn, if it moves: a pinwheel turning).
+     */
+    private record Standing(VertexBuffer[] meshes, HsMap.Thing thing, float x, float y, float z, boolean fixed) {
+        /** Its drawing now. */
+        VertexBuffer mesh() {
+            return meshes[thing.frameAt(net.minecraft.Util.getMillis())];
+        }
     }
 
     /** A part of a map: its ground, and its things (they turn to the camera). */
@@ -212,9 +219,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 if (dx * dx + dz * dz > THING_DISTANCE * THING_DISTANCE) {
                     continue;
                 }
-                if (bound != thing.mesh) {
-                    thing.mesh.bind();
-                    bound = thing.mesh;
+                VertexBuffer mesh = thing.mesh();
+                if (bound != mesh) {
+                    mesh.bind();
+                    bound = mesh;
                 }
                 Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y, thing.z);
                 if (!thing.fixed) {
@@ -237,12 +245,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     if (ForestGlitchTraces.roll(seed + slot * 11 + 4) < glitch * 0.35F) {
                         boolean red = ForestGlitchTraces.roll(seed + slot * 13 + 5) < 0.5F;
                         RenderSystem.setShaderColor(red ? 1 : 0.3F, red ? 0.3F : 1, red ? 0.4F : 1, 1);
-                        thing.mesh.drawWithShader(new Matrix4f(matrix).translate((red ? -0.22F : 0.22F) * (0.5F + glitch), 0, -0.05F),
+                        mesh.drawWithShader(new Matrix4f(matrix).translate((red ? -0.22F : 0.22F) * (0.5F + glitch), 0, -0.05F),
                                 RenderSystem.getProjectionMatrix(), shader);
                         RenderSystem.setShaderColor(1, 1, 1, 1);
                     }
                 }
-                thing.mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
+                mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
             }
             VertexBuffer.unbind();
             chunk.things.clearRenderState();
@@ -427,9 +435,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     if (dx * dx + dz * dz > THING_DISTANCE * THING_DISTANCE) {
                         continue;
                     }
-                    if (bound != thing.mesh) {
-                        thing.mesh.bind();
-                        bound = thing.mesh;
+                    VertexBuffer mesh = thing.mesh();
+                    if (bound != mesh) {
+                        mesh.bind();
+                        bound = mesh;
                     }
                     Matrix4f matrix = new Matrix4f(modelView).translate(thing.x, thing.y, thing.z);
                     if (!thing.fixed) {
@@ -448,12 +457,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         if (ForestGlitchTraces.roll(thingSeed + slot * 11 + 4) < glitch * 0.35F) {
                             boolean red = ForestGlitchTraces.roll(thingSeed + slot * 13 + 5) < 0.5F;
                             RenderSystem.setShaderColor(red ? 1 : 0.3F, red ? 0.3F : 1, red ? 0.4F : 1, 1);
-                            thing.mesh.drawWithShader(new Matrix4f(matrix).translate((red ? -0.22F : 0.22F) * (0.5F + glitch), 0, -0.05F),
+                            mesh.drawWithShader(new Matrix4f(matrix).translate((red ? -0.22F : 0.22F) * (0.5F + glitch), 0, -0.05F),
                                     RenderSystem.getProjectionMatrix(), shader);
                             RenderSystem.setShaderColor(1, 1, 1, 1);
                         }
                     }
-                    thing.mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
+                    mesh.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), shader);
                 }
                 VertexBuffer.unbind();
                 chunk.things.clearRenderState();
@@ -923,48 +932,56 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             if (inChunk(cx, cy, tileX, tileY)
                     && tiles.own(tileX, tileY) && !tiles.buried(index)) {
                 int pmask = thing.picket() ? picketMask(map, thing) : 0;
-                VertexBuffer mesh = MESHES.computeIfAbsent(map.id + ":" + thing.u() + "," + thing.v() + (thing.picket() ? ":" + pmask : ""), key -> {
-                    Quads quads = new Quads();
-                    if (thing.picket()) {
-                        addPicket(quads, map, thing, pmask);
-                    } else if (thing.church()) {
-                        Church.build(quads, map, thing, THING_PIXELS.computeIfAbsent(map.id,
-                                id -> readPixels(texture(id, "_things"), map.atlasWidth, map.atlasHeight)));
-                    } else if (thing.ladder()) {
-                        addLadder(quads, map, thing);
-                    } else if (thing.sign()) {
-                        addSign(quads, mask, map, thing);
-                    } else if (thing.stand()) {
-                        addStand(quads, mask, map, thing);
-                    } else if (thing.stage()) {
-                        addStage(quads, mask, map, thing);
-                    } else if (thing.fence()) {
-                        addFence(quads, mask, map, thing);
-                    } else if (thing.stop()) {
-                        addStop(quads, mask, map, thing);
-                    } else if (thing.slide()) {
-                        addSlide(quads, mask, map, thing);
-                    } else if (thing.swing()) {
-                        addSwing(quads, mask, map, thing);
-                    } else if (thing.bars()) {
-                        addBars(quads, mask, map, thing);
-                    } else if (thing.bench()) {
-                        addBench(quads, mask, map, thing);
-                    } else if (thing.table()) {
-                        addTable(quads, mask, map, thing);
-                    } else {
-                        addThing(quads, mask, map, thing, -thing.w() / PX / 2, 0, 0);
+                // (Each of its drawings, if it moves.)
+                VertexBuffer[] meshes = new VertexBuffer[thing.frameCount()];
+                for (int k = 0; k < meshes.length; k++) {
+                    HsMap.Thing drawing = thing.frame(k);
+                    meshes[k] = MESHES.computeIfAbsent(map.id + ":" + drawing.u() + "," + drawing.v() + (drawing.picket() ? ":" + pmask : ""), key -> {
+                        Quads quads = new Quads();
+                        if (drawing.picket()) {
+                            addPicket(quads, map, drawing, pmask);
+                        } else if (drawing.church()) {
+                            Church.build(quads, map, drawing, THING_PIXELS.computeIfAbsent(map.id,
+                                    id -> readPixels(texture(id, "_things"), map.atlasWidth, map.atlasHeight)));
+                        } else if (drawing.ladder()) {
+                            addLadder(quads, map, drawing);
+                        } else if (drawing.sign()) {
+                            addSign(quads, mask, map, drawing);
+                        } else if (drawing.stand()) {
+                            addStand(quads, mask, map, drawing);
+                        } else if (drawing.stage()) {
+                            addStage(quads, mask, map, drawing);
+                        } else if (drawing.fence()) {
+                            addFence(quads, mask, map, drawing);
+                        } else if (drawing.stop()) {
+                            addStop(quads, mask, map, drawing);
+                        } else if (drawing.slide()) {
+                            addSlide(quads, mask, map, drawing);
+                        } else if (drawing.swing()) {
+                            addSwing(quads, mask, map, drawing);
+                        } else if (drawing.bars()) {
+                            addBars(quads, mask, map, drawing);
+                        } else if (drawing.bench()) {
+                            addBench(quads, mask, map, drawing);
+                        } else if (drawing.table()) {
+                            addTable(quads, mask, map, drawing);
+                        } else {
+                            addThing(quads, mask, map, drawing, -drawing.w() / PX / 2, 0, 0);
+                        }
+                        return quads.upload();
+                    });
+                    if (meshes[k] == null) {
+                        meshes[k] = meshes[0];
                     }
-                    return quads.upload();
-                });
-                if (mesh != null) {
-                    standing.add(new Standing(mesh, bx + (thing.left() + thing.w() / 2F) / PX,
+                }
+                if (meshes[0] != null) {
+                    standing.add(new Standing(meshes, thing, bx + (thing.left() + thing.w() / 2F) / PX,
                             1 + 2 * map.level(tileX, tileY) + (thing.sky() ? SKY_HEIGHT : 0), bz + thing.planeZ() / PX, thing.fixed() && !thing.sky()));
                 }
             }
         }
         // Fewer binds: the same pictures together.
-        standing.sort(java.util.Comparator.comparingInt(s -> System.identityHashCode(s.mesh)));
+        standing.sort(java.util.Comparator.comparingInt(s -> System.identityHashCode(s.meshes[0])));
         List<Part> parts = new ArrayList<>();
         VertexBuffer wt = water.upload();
         if (wt != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceWater.texture()), wt));

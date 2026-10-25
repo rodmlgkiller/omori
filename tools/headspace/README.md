@@ -56,6 +56,20 @@ by its pier), or copies another of its tiles (`x,y=sx,sy`); run `Moving.java` on
 
     java -cp "gson-2.10.jar;cls" Repaint <workDir> <omori/src/main/resources/assets/omori> 90 1,13 2,13 ... 19,16=18,16
 
+## Pinwheels (`Pinwheels.java`)
+
+Hs draws each pinwheel whole (its head, DW_VastForest's pole under it down to the ground, at the very column OMORI
+draws it): its grass foot only where it stands on grass (in the water, on a path, the pole goes on down to the ground),
+what's left of its foot on the ground taken off, and its head's other drawings (DW_VastForestPINWHEEL's animation:
+three, a fifth of a second each) after everything else in the things atlas; a thing that moves has, after its 9 numbers,
+how long each drawing shows (ms) and where the others are (u, v, ...), and the mod shows them in turn. Maps 99, 100, 102
+and 103 can't be made again whole (their grounds and heights are the user's): `Pinwheels.java` makes them aside and
+carries over only their pinwheels (each drawn again where it is in the atlas, its other drawings where the atlas is
+free) and takes what's left of their feet off their grounds; nothing else of them changes:
+
+    javac -cp gson-2.10.jar -d cls Tiled.java Hs.java Pinwheels.java
+    java -cp "gson-2.10.jar;cls" Pinwheels <workDir> <omori/src/main/resources/assets/omori> 99 100 102 103
+
 ## Heights changed in game (the LEVEL WAND)
 
 `omori:level_wand` (creative, or op): on the Vast Forest, right click raises (or lowers, sets, makes a cliff's face of,

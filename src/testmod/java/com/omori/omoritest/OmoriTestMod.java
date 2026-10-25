@@ -3519,6 +3519,73 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
 
+        section("pinwheels");
+        // The pinwheels turning as in OMORI (DW_VastForestPINWHEEL's three drawings, a fifth of a second each, all of
+        // them together); their grass foot only where they stand on grass: in the water, their pole going on down into it.
+        com.omori.omorimod.headspace.HsMap lake = Headspace.map(103);
+        com.omori.omorimod.headspace.HsMap.Thing wetPin = pinwheelNear(lake, 43, 20);
+        float wetX = (wetPin.left() + 42) / 32F, wetY = (wetPin.top() + wetPin.h()) / 32F, lakeY = HsWorld.placement(103).y() + 1 + 2 * lake.level(43, 20);
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", forestTp(103, wetX, wetY + 4.5F, lakeY + 5, 180, 5));
+        step(1, () -> mc.options.hideGui = true);
+        step(60, () -> {
+            int turning = 0, all = 0, wet = 0, wetFooted = 0, footed = 0;
+            for (int id : new int[]{99, 100, 102, 103}) {
+                com.omori.omorimod.headspace.HsMap m = Headspace.map(id);
+                com.mojang.blaze3d.platform.NativeImage atlas;
+                try (java.io.InputStream in = mc.getResourceManager().open(ResourceLocation.fromNamespaceAndPath("omori", "textures/headspace/" + id + "_things.png"))) {
+                    atlas = com.mojang.blaze3d.platform.NativeImage.read(in);
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                for (com.omori.omorimod.headspace.HsMap.Thing t : m.things) {
+                    if (t.w() != 85) continue;
+                    all++;
+                    if (t.frameCount() == 3 && t.frameMs() == 200) turning++;
+                    // Its grass foot: the forest's teal (36F5D9, 36D2D2) in its drawings' last rows.
+                    boolean foot = false;
+                    for (int k = 0; k < t.frameCount(); k++) {
+                        com.omori.omorimod.headspace.HsMap.Thing d = t.frame(k);
+                        for (int y = d.h() - 4; y < d.h(); y++) for (int x = 0; x < d.w(); x++) {
+                            int c = atlas.getPixelRGBA(d.u() + x, d.v() + y);
+                            foot |= c == 0xFFD9F536 || c == 0xFFD2D236;
+                        }
+                    }
+                    if (foot) footed++;
+                    if (com.omori.omorimod.client.HeadspaceGrounds.water(m, Math.floorDiv(t.left() + 42, 32), Math.floorDiv(t.top() + t.h() - 1, 32))) {
+                        wet++;
+                        if (foot) wetFooted++;
+                    }
+                }
+                atlas.close();
+            }
+            LOGGER.info("[OMORITEST] pinwheels: {} in all, {} turning (3 drawings, 200 ms), {} with a grass foot; {} standing in water, {} of them with one",
+                    all, turning, footed, wet, wetFooted);
+            check("the pinwheels (maps 99, 100, 102, 103) turning: three drawings each, a fifth of a second", all == 33 && turning == all);
+            check("...a grass foot on grass only: none in the water, the pole on down into it", wet >= 4 && wetFooted == 0 && footed > 0 && footed < all);
+        });
+        java.util.Set<Integer> turns = new java.util.HashSet<>();
+        for (int i = 0; i < 12; i++) {
+            step(2, () -> turns.add(wetPin.frameAt(net.minecraft.Util.getMillis())));
+        }
+        step(1, () -> check("...turning as the time goes: its three drawings in a second", turns.containsAll(List.of(0, 1, 2))));
+        // (Each a little over a drawing after the last: each turned on.)
+        for (int i = 0; i < 3; i++) {
+            int shot = i;
+            step(5, () -> {
+                LOGGER.info("[OMORITEST] pinwheel shot {}: drawing {}", shot, wetPin.frameAt(net.minecraft.Util.getMillis()));
+                screenshot("omoritest_pinwheel_turning_" + shot + ".png");
+            });
+        }
+        commands(1, forestTp(103, wetX, wetY + 1.3F, lakeY + 1.6F, 180, 25));
+        step(40, () -> screenshot("omoritest_pinwheel_in_water.png"));
+        com.omori.omorimod.headspace.HsMap meadow = Headspace.map(99);
+        com.omori.omorimod.headspace.HsMap.Thing dryPin = pinwheelNear(meadow, 31, 45);
+        commands(1, forestTp(99, (dryPin.left() + 42) / 32F, (dryPin.top() + dryPin.h()) / 32F + 1.3F,
+                HsWorld.placement(99).y() + 1 + 2 * meadow.level(31, 45) + 1.6F, 180, 25));
+        step(60, () -> screenshot("omoritest_pinwheel_on_grass.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+
         section("knife_mining");
         // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
         // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.
@@ -10731,6 +10798,12 @@ public final class OmoriTestMod {
     }
 
     /** /tp a few blocks south of the first thing of that style found on the maps given (looking at it), or nowhere. */
+    /** The pinwheel (85 px wide) whose foot is nearest a map's tile (its first thing if it has none: never fails). */
+    private static com.omori.omorimod.headspace.HsMap.Thing pinwheelNear(com.omori.omorimod.headspace.HsMap map, int tx, int ty) {
+        return map.things.stream().filter(t -> t.w() == 85).min(java.util.Comparator.comparingDouble(t ->
+                Math.hypot((t.left() + 42) / 32.0 - tx - 0.5, (t.top() + t.h() - 1) / 32.0 - ty - 0.5))).orElse(map.things.get(0));
+    }
+
     private static String forestTpThing(int style, float back, float up, int... maps) {
         for (int map : maps) {
             com.omori.omorimod.headspace.HsMap m = Headspace.map(map);

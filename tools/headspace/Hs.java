@@ -656,10 +656,24 @@ public class Hs {
                 ox += minX - side;
                 oh += Math.max(0, extra);
                 oy += Math.max(0, extra);
+                List<BufferedImage> turns = new ArrayList<>();
+                int turnMs = 0;
                 if (ts.name().contains("PINWHEEL") && fenceTs != null) {
-                    // Its whole pole (DW_VastForest's pole tiles under it, however long), down to its foot.
-                    Placed grown = pinwheelPole(pic, ox, oy - oh, fenceTs, full, claimed, stampTaken, pw, ph);
-                    if (grown != null) {
+                    // Its whole pole (DW_VastForest's pole tiles under it, however long), down to its foot (its grass
+                    // only on grass); its head turning as in OMORI (the tile's animation: each drawing on the same pole).
+                    Pole pole = pinwheelPole(pic, ox, oy - oh, fenceTs, full, claimed, stampTaken, pw, ph);
+                    if (pole != null) {
+                        List<int[]> anim = animation(ts, local);
+                        for (int k = 1; k < anim.size(); k++) {
+                            BufferedImage head = img(ow, oh);
+                            int sx = (anim.get(k)[0] % ts.cols()) * ts.tw(), sy = (anim.get(k)[0] / ts.cols()) * ts.th();
+                            head.getGraphics().drawImage(ts.img(), 0, 0, ow, oh, sx, sy, sx + ts.tw(), sy + ts.th(), null);
+                            BufferedImage turn = pinwheel(head, ox, oy - oh, pole, fenceTs).img();
+                            outlineStrays(turn);
+                            turns.add(turn);
+                            turnMs = anim.get(0)[1];
+                        }
+                        Placed grown = pinwheel(pic, ox, oy - oh, pole, fenceTs);
                         pic = grown.img();
                         ox = grown.left();
                         oh = pic.getHeight();
@@ -667,6 +681,11 @@ public class Hs {
                     }
                 }
                 outlineStrays(pic);
+                if (!turns.isEmpty()) {
+                    // (Never one with what's beside it: its drawings are its own.)
+                    STYLE.put(pic, 0);
+                    FRAMES.put(pic, new Frames(turnMs, turns));
+                }
                 objectSprites.add(new Sprite(pic, ox, oy - oh, oy - 6, oy));
             }
         }
@@ -1122,6 +1141,13 @@ public class Hs {
         List<BufferedImage> pics = new ArrayList<>();
         for (Stamp s : stamps) pics.add(s.img);
         for (Sprite s : sprites) pics.add(s.img);
+        // (Then the other drawings of the things that move, the pinwheels': after everything, nothing else moved.)
+        Map<BufferedImage, Integer> turnAt = new IdentityHashMap<>();
+        for (Sprite s : sprites) {
+            if (!FRAMES.containsKey(s.img)) continue;
+            turnAt.put(s.img, pics.size());
+            pics.addAll(FRAMES.get(s.img).more());
+        }
         List<int[]> uv = new ArrayList<>();
         for (BufferedImage pic : pics) {
             int sw = pic.getWidth(), sh = pic.getHeight();
@@ -1380,7 +1406,8 @@ public class Hs {
             lg.drawString(levels[i] + (kinds[i] == '.' ? "" : "" + kinds[i]), i % w * T + 6, i / w * T + 20);
         }
         ImageIO.write(lv, "png", dbg.resolve("lv" + id + ".png").toFile());
-        // Things: u, v, w, h in the atlas; left and top in the map's pixels; the z (pixels) of the plane it stands on.
+        // Things: u, v, w, h in the atlas; left and top in the map's pixels; the z (pixels) of the plane it stands on;
+        // its trunk, its style; if it moves, how long each drawing shows (ms) and its other drawings' u, v.
         JsonArray things2 = new JsonArray();
         for (int[] in : instances) {
             Stamp s = stamps.get(in[0]);
@@ -1403,6 +1430,15 @@ public class Hs {
             // (Cut by the map's side: upright, as the rest of it would be: NEIGHBORHOOD's houses there.)
             boolean cut = EDGE_UPRIGHT.contains(id) && STYLE.getOrDefault(s.img, 0) != 15 && (s.left <= 0 || s.left + s.img.getWidth() >= w * T);
             t.add(s.left); t.add(s.top); t.add(s.planeZ); t.add(trunk(s.img)); t.add(cut ? 1 : STYLE.getOrDefault(s.img, 0));
+            // A thing that moves: how long each drawing shows (ms), then where its other drawings are.
+            Frames frames = FRAMES.get(s.img);
+            if (frames != null) {
+                t.add(frames.ms());
+                for (int k = 0; k < frames.more().size(); k++) {
+                    int[] q = uv.get(turnAt.get(s.img) + k);
+                    t.add(q[0]); t.add(q[1]);
+                }
+            }
             things2.add(t);
         }
         out.add("things", things2);
@@ -1478,6 +1514,34 @@ public class Hs {
 
     /** Event things' styles (see HsMap.Thing), by their picture. */
     static final Map<BufferedImage, Integer> STYLE = new IdentityHashMap<>();
+
+    /** A thing's other drawings (a pinwheel turning), each shown so long (ms), its own picture first. */
+    record Frames(int ms, List<BufferedImage> more) {}
+
+    static final Map<BufferedImage, Frames> FRAMES = new IdentityHashMap<>();
+
+    /**
+     * A tileset's tile's animation (Tiled's: each frame's tile and how long it shows, ms); the tile alone if it has
+     * none.
+     */
+    static List<int[]> animation(Tiled.Ts ts, int local) throws Exception {
+        List<int[]> out = new ArrayList<>();
+        Path file = Tiled.dir.resolve("ts_" + ts.name());
+        JsonObject tj = Files.exists(file) ? Tiled.json(file) : new JsonObject();
+        JsonObject tile = null;
+        if (tj.has("tiles") && tj.get("tiles").isJsonObject() && tj.getAsJsonObject("tiles").has("" + local)) {
+            tile = tj.getAsJsonObject("tiles").getAsJsonObject("" + local);
+        } else if (tj.has("tiles") && tj.get("tiles").isJsonArray()) {
+            for (JsonElement e : tj.getAsJsonArray("tiles")) if (e.getAsJsonObject().get("id").getAsInt() == local) tile = e.getAsJsonObject();
+        }
+        if (tile != null && tile.has("animation")) {
+            for (JsonElement e : tile.getAsJsonArray("animation")) {
+                out.add(new int[]{e.getAsJsonObject().get("tileid").getAsInt(), e.getAsJsonObject().get("duration").getAsInt()});
+            }
+        }
+        if (out.isEmpty()) out.add(new int[]{local, 0});
+        return out;
+    }
 
     /** Things not stood up (map, tiles x0, y0, x1, y1 of their foot): the tree and the bush right at the
      *  playground's way in from the stump. */
@@ -2095,12 +2159,62 @@ public class Hs {
     record Placed(BufferedImage img, int left, int top) {}
 
     /**
+     * A pinwheel's pole found under its head: its body's left (map pixels), its top and its foot's row; whether it stands
+     * on grass (its grass foot drawn; in water, on a path, the pole alone down to it).
+     */
+    record Pole(int body, int top, int bottom, boolean grass) {}
+
+    /** Each map's pinwheels' poles, as found (for Pinwheels, on grounds painted by hand). */
+    static final Map<Integer, List<Pole>> POLES = new HashMap<>();
+
+    /**
+     * A pinwheel drawn: DW_VastForest's pole (10, 17..20: its body, 5 px of a row of tile 18; its foot, the grass its
+     * last 4 rows draw, where it stands on grass) down from under its head to its foot, the head over it.
+     */
+    static Placed pinwheel(BufferedImage head, int left, int top, Pole pole, Tiled.Ts vf) {
+        int bodyX = 10 * T + 14, bodyY = 18 * T, footX = 10 * T + 11, footY = 20 * T + 27;
+        int x0 = Math.min(left, pole.body() - 3), y0 = top, x1 = Math.max(left + head.getWidth() - 1, pole.body() + 8);
+        int y1 = Math.max(top + head.getHeight() - 1, pole.bottom());
+        BufferedImage out = img(x1 - x0 + 1, y1 - y0 + 1);
+        for (int y = pole.top(); y <= pole.bottom() - (pole.grass() ? 4 : 0); y++) {
+            for (int x = 0; x < 5; x++) out.setRGB(pole.body() + x - x0, y - y0, vf.img().getRGB(bodyX + x, bodyY));
+        }
+        if (pole.grass()) {
+            for (int y = 0; y < 4; y++) for (int x = 0; x < 12; x++) {
+                int c = vf.img().getRGB(footX + x, footY + y);
+                if ((c >>> 24) >= 128) out.setRGB(pole.body() - 3 + x - x0, pole.bottom() - 3 + y - y0, c);
+            }
+        }
+        out.getGraphics().drawImage(head, left - x0, top - y0, null);
+        return new Placed(out, x0, y0);
+    }
+
+    /**
+     * Grass where a pinwheel stands (the picture's where its foot is, a little either side and under it; not its foot's
+     * own pixels): mostly green. (By a cliff, on the shore: what's at its foot, not what's beside.)
+     */
+    static boolean grassAround(BufferedImage full, int body, int bottom, Tiled.Ts vf, int pw, int ph) {
+        int footX = 10 * T + 11, footY = 20 * T + 27, green = 0, other = 0;
+        for (int y = bottom - 3; y <= bottom + 3; y++) for (int x = body - 5; x <= body + 10; x++) {
+            if (x < 0 || y < 0 || x >= pw || y >= ph) continue;
+            int fx = x - body + 3, fy = y - bottom + 3;
+            if (fx >= 0 && fx < 12 && fy < 4 && (vf.img().getRGB(footX + fx, footY + fy) >>> 24) >= 128) continue;
+            int c = full.getRGB(x, y);
+            if ((c >>> 24) < 128) continue;
+            int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            if (g > r + 10 && g > b + 10) green++;
+            else other++;
+        }
+        return green >= other;
+    }
+
+    /**
      * A pinwheel's pole: DW_VastForest's pole tiles (9, 17..19 and 10, 17..20) drawn under its head, found in the
      * map's picture going straight down from under the head's middle (a few pixels wide, with its grass foot), taken
-     * off the picture and added to the head's. Null if there is none.
+     * off the picture (for pinwheel() to draw the head on). Null if there is none.
      */
-    static Placed pinwheelPole(BufferedImage pic, int left, int top, Tiled.Ts vf, BufferedImage full, boolean[] claimed,
-                               boolean[] stampTaken, int pw, int ph) {
+    static Pole pinwheelPole(BufferedImage pic, int left, int top, Tiled.Ts vf, BufferedImage full, boolean[] claimed,
+                             boolean[] stampTaken, int pw, int ph) {
         Set<Integer> pole = new HashSet<>();
         int[][] tiles = {{9, 17}, {9, 18}, {9, 19}, {10, 17}, {10, 18}, {10, 19}, {10, 20}};
         for (int[] t : tiles) for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) {
@@ -2149,18 +2263,36 @@ public class Hs {
             claimed[p[1] * pw + p[0]] = true;
             if (p[0] >= pl - 1 && p[0] <= pr + 1) bottom = Math.max(bottom, p[1]);
         }
-        int pole0 = (pl + pr) / 2 - 2, poleTop = top + pic.getHeight() / 2;
-        // DW_VastForest's pole (10, 17..20): its body (5 px, a row of tile 18) and its foot (its last 4 rows, 12 px).
-        int bodyX = 10 * T + 14, bodyY = 18 * T, footX = 10 * T + 11, footY = 20 * T + 27;
-        int x0 = Math.min(left, pole0 - 3), y0 = top, x1 = Math.max(left + pic.getWidth() - 1, pole0 + 8), y1 = Math.max(top + pic.getHeight() - 1, bottom);
-        BufferedImage out = img(x1 - x0 + 1, y1 - y0 + 1);
-        for (int y = poleTop; y <= bottom - 4; y++) for (int x = 0; x < 5; x++) out.setRGB(pole0 + x - x0, y - y0, vf.img().getRGB(bodyX + x, bodyY));
-        for (int y = 0; y < 4; y++) for (int x = 0; x < 12; x++) {
-            int c = vf.img().getRGB(footX + x, footY + y);
-            if ((c >>> 24) >= 128) out.setRGB(pole0 - 3 + x - x0, bottom - 3 + y - y0, c);
+        // Its body's left: where the tileset's pole (5 px, a row of tile 10, 18) is found on most of its rows (the
+        // first row found may be narrower or wider: covered, or with its foot).
+        int body = (pl + pr) / 2 - 2, most = 0;
+        Map<Integer, Integer> rows = new HashMap<>();
+        for (int y = top + pic.getHeight() / 3; y <= bottom; y++) for (int x = Math.max(0, pl - 3); x + 4 < Math.min(pw, pr + 4); x++) {
+            boolean same = true;
+            for (int k = 0; k < 5 && same; k++) same = full.getRGB(x + k, y) == vf.img().getRGB(10 * T + 14 + k, 18 * T);
+            if (same) rows.merge(x, 1, Integer::sum);
         }
-        out.getGraphics().drawImage(pic, left - x0, top - y0, null);
-        return new Placed(out, x0, y0);
+        for (Map.Entry<Integer, Integer> e : rows.entrySet()) if (e.getValue() > most) { most = e.getValue(); body = e.getKey(); }
+        Pole found = new Pole(body, top + pic.getHeight() / 2, bottom, grassAround(full, body, bottom, vf, pw, ph));
+        // Its foot's blades apart from the rest (with the ground between): off the picture too.
+        for (int[] p : footLeft(found, vf, full)) claimed[p[1] * pw + p[0]] = true;
+        POLES.computeIfAbsent(MAP_ID, k -> new ArrayList<>()).add(found);
+        return found;
+    }
+
+    /**
+     * Where a pinwheel's foot is still drawn (its pixels, DW_VastForest's pole's last 4 rows, 12 px from 3 left of its
+     * body), in a picture: those of its drawing found there.
+     */
+    static List<int[]> footLeft(Pole pole, Tiled.Ts vf, BufferedImage picture) {
+        List<int[]> out = new ArrayList<>();
+        int footX = 10 * T + 11, footY = 20 * T + 27;
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 12; x++) {
+            int c = vf.img().getRGB(footX + x, footY + y), px = pole.body() - 3 + x, py = pole.bottom() - 3 + y;
+            if ((c >>> 24) < 128 || px < 0 || py < 0 || px >= picture.getWidth() || py >= picture.getHeight()) continue;
+            if (picture.getRGB(px, py) == c) out.add(new int[]{px, py});
+        }
+        return out;
     }
 
     /** A dark colour found only once in a picture (a stray pixel in its outline): the outline's own colour. */

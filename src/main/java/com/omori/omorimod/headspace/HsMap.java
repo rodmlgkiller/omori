@@ -36,8 +36,24 @@ public final class HsMap {
 
     /** A thing standing up: its picture (u, v, w, h) in the map's things atlas, left and top in the map's pixels,
      *  the z (pixels) of the plane it stands on, half the width of its trunk (pixels), whether it keeps facing south
-     *  (benches, baskets) rather than turning to the camera. */
-    public record Thing(int u, int v, int w, int h, int left, int top, int planeZ, int trunk, int style) {
+     *  (benches, baskets) rather than turning to the camera; if it moves (a pinwheel turning), how long each of its
+     *  drawings shows (ms) and where its other drawings are in the atlas (u, v, u, v...). */
+    public record Thing(int u, int v, int w, int h, int left, int top, int planeZ, int trunk, int style, int frameMs, int[] frames) {
+        /** How many drawings it has (1 if it doesn't move). */
+        public int frameCount() {
+            return 1 + frames.length / 2;
+        }
+
+        /** Its drawing k (0: its own), as a thing of its own. */
+        public Thing frame(int k) {
+            return k == 0 ? this : new Thing(frames[2 * k - 2], frames[2 * k - 1], w, h, left, top, planeZ, trunk, style, 0, new int[0]);
+        }
+
+        /** Which of its drawings shows at that time (ms): each frameMs in turn, all of them together (as OMORI's tiles). */
+        public int frameAt(long millis) {
+            return frameMs > 0 ? (int) (millis / frameMs % frameCount()) : 0;
+        }
+
         /** Keeps facing south (benches, baskets) rather than turning to the camera (grass and flowers turn). */
         public boolean fixed() {
             return style >= 1 && !decor();
@@ -217,8 +233,13 @@ public final class HsMap {
         }
         for (JsonElement e : json.getAsJsonArray("things")) {
             JsonArray a = e.getAsJsonArray();
+            int[] frames = new int[Math.max(0, a.size() - 10)];
+            for (int k = 0; k < frames.length; k++) {
+                frames[k] = a.get(10 + k).getAsInt();
+            }
             things.add(new Thing(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(), a.get(3).getAsInt(),
-                    a.get(4).getAsInt(), a.get(5).getAsInt(), a.get(6).getAsInt(), a.size() > 7 ? a.get(7).getAsInt() : 8, a.size() > 8 ? a.get(8).getAsInt() : 0));
+                    a.get(4).getAsInt(), a.get(5).getAsInt(), a.get(6).getAsInt(), a.size() > 7 ? a.get(7).getAsInt() : 8, a.size() > 8 ? a.get(8).getAsInt() : 0,
+                    a.size() > 9 ? a.get(9).getAsInt() : 0, frames));
         }
         for (JsonElement e : json.getAsJsonArray("transfers")) {
             JsonObject t = e.getAsJsonObject();
