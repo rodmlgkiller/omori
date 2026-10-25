@@ -22,7 +22,11 @@ The pier past the EAST FOREST BRIDGE (map 326, VAST FOREST PIER: OMORI's foggy m
 bridge and its music from `D326.json`) is generated the same way; where its trees and lamps stand in the sea the
 generator fills the ground with flat colour (water under what is solid), so those tiles were drawn again as OMORI's
 floor with `Repaint.java` (the tiles whose ground differed from OMORI's floor: 57 of them). Its sea is DW_VastForest's
-water, moving in the mod by itself.
+water, moving in the mod by itself. Then `Piers.java` draws all its walkways as seen from above (OMORI draws the
+east-west ones from the side: their planks' thickness and posts under them) and leaves only the sea under what stands
+in it and on the open sea:
+
+    java -cp gson-2.10.jar Piers.java <omori/src/main/resources/assets/omori> 326
 
 Places inside a sequence's (`Bs.INSIDES`: the CHURCH OF SOMETHING, map 456, inside SNOWY HILL's church) are made the
 same way (Hs: in `BLACK_SPACE`, its back wall a `STAND` backdrop) and written by `Bs.java` to

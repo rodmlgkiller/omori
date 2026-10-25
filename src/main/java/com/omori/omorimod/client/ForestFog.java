@@ -1,5 +1,6 @@
 package com.omori.omorimod.client;
 
+import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.Headspace;
@@ -74,6 +75,8 @@ public final class ForestFog {
         }
         event.setNearPlaneDistance(Mth.lerp(a, event.getNearPlaneDistance(), NEAR));
         event.setFarPlaneDistance(Mth.lerp(a, event.getFarPlaneDistance(), FAR));
+        // (How far, every way alike: the forest's pictures' fog is by their distance from the camera, HeadspaceShaders.)
+        event.setFogShape(FogShape.SPHERE);
         event.setCanceled(true);
     }
 

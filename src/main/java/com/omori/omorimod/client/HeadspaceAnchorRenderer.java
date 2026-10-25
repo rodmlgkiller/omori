@@ -603,7 +603,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             return;
         }
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        RenderType type = RenderType.entityCutoutNoCull(MIRROR);
+        RenderType type = HeadspaceShaders.cutout(MIRROR);
         type.setupRenderState();
         mesh.bind();
         Matrix4f matrix = new Matrix4f(modelView).translate(x, 1, z)
@@ -982,20 +982,21 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         // Fewer binds: the same pictures together.
         standing.sort(java.util.Comparator.comparingInt(s -> System.identityHashCode(s.meshes[0])));
+        // (Their fog by how far from the camera: HeadspaceShaders.)
         List<Part> parts = new ArrayList<>();
         VertexBuffer wt = water.upload();
-        if (wt != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceWater.texture()), wt));
+        if (wt != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceWater.texture()), wt));
         VertexBuffer mv = moving.upload();
-        if (mv != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceWater.movingTexture(map.id)), mv));
+        if (mv != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceWater.movingTexture(map.id)), mv));
         VertexBuffer g = ground.upload();
-        if (g != null) parts.add(new Part(RenderType.entityCutoutNoCull(HeadspaceGrounds.of(map)), g));
+        if (g != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceGrounds.of(map)), g));
         VertexBuffer e = earth.upload();
-        if (e != null) parts.add(new Part(RenderType.entityCutoutNoCull(EARTH), e));
+        if (e != null) parts.add(new Part(HeadspaceShaders.cutout(EARTH), e));
         VertexBuffer c = cliff.upload();
-        if (c != null) parts.add(new Part(RenderType.entityCutoutNoCull(CLIFF), c));
+        if (c != null) parts.add(new Part(HeadspaceShaders.cutout(CLIFF), c));
         VertexBuffer d = dark.upload();
-        if (d != null) parts.add(new Part(RenderType.entityCutoutNoCull(DARKNESS), d));
-        return new Chunk(parts, RenderType.entityCutoutNoCull(texture(map.id, "_things")), standing);
+        if (d != null) parts.add(new Part(HeadspaceShaders.cutout(DARKNESS), d));
+        return new Chunk(parts, HeadspaceShaders.cutout(texture(map.id, "_things")), standing);
     }
 
     /**

@@ -3693,6 +3693,8 @@ public final class OmoriTestMod {
         serverCheck(1, "the pier: a piece of its own, past the bridge only through its fog", player ->
                 pierAt.piece() != bridgeAt.piece() && !HsWorld.seam(101, 326) && com.omori.omorimod.headspace.Headspace.known(326));
         until(80, "on the EAST FOREST BRIDGE: OMORI's fog", () -> com.omori.omorimod.client.ForestFog.amount() >= 1);
+        step(1, () -> check("...the forest's pictures fogged by how far they are from the camera (their own shader)",
+                com.omori.omorimod.client.HeadspaceShaders.loaded()));
         step(10, () -> screenshot("omoritest_foggy_bridge_door.png"));
         serverCheck(1, "(OMORI into its way north)", player -> {
             player.teleportTo(player.serverLevel(), bridgeAt.blockX(73) + 1, bridgeAt.y() + 1, bridgeAt.blockZ(0) + 1, 180, 10);
@@ -3708,6 +3710,9 @@ public final class OmoriTestMod {
         step(20, () -> screenshot("omoritest_foggy_bridge_pier.png"));
         commands(1, "gamemode spectator", forestTp(326, 17.5F, 38.5F, pierAt.y() + 14, 180, 45));
         step(40, () -> screenshot("omoritest_foggy_bridge_above.png"));
+        // (Low along its west walkway: the fog even over the ground, the walkways all seen from above.)
+        commands(1, forestTp(326, 6.5F, 37.5F, pierAt.y() + 5, 160, 25));
+        step(40, () -> screenshot("omoritest_foggy_bridge_walkway.png"));
         commands(1, "gamemode survival");
         serverCheck(5, "(back at its foot, then onto its way back)", player -> {
             player.teleportTo(player.serverLevel(), pierAt.blockX(17) + 1, pierAt.y() + 1, pierAt.blockZ(38) + 1, 0, 10);
