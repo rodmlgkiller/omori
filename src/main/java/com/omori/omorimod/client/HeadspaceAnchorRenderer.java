@@ -952,8 +952,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         } else if (drawing.church()) {
                             Church.build(quads, map, drawing, THING_PIXELS.computeIfAbsent(map.id,
                                     id -> readPixels(texture(id, "_things"), map.atlasWidth, map.atlasHeight)));
-                        } else if (drawing.ladder()) {
-                            addLadder(quads, map, drawing);
                         } else if (drawing.sign()) {
                             addSign(quads, mask, map, drawing);
                         } else if (drawing.stand()) {
@@ -1251,10 +1249,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /**
-     * The ladder up to OTHERWORLD (map 117; general_use's ladder, 15 px wide: rails of 4 px either side, a rung every
-     * 7 px): its two rails standing up the whole height, rungs across them, in its pink, outlined.
-     */
-    /**
      * A deck's ladder (ELEVATOR's, BASIL's tower): straight up against the north side of its tile (x, z its north-west
      * corner), from its floor (y0) to the deck over it (y1); two rails and rungs between, OMORI's white (u, v of the
      * ground picture), as Minecraft's are spaced (where HsLadderBlock climbs it).
@@ -1265,16 +1259,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         boxUv(q, u, v, right - rail, y0, z, right, y1 + 0.6F, z + d);
         for (float y = y0 + 0.25F; y < y1 + 0.3F; y += 0.5F) {
             boxUv(q, u, v, left + rail, y, z + 0.02F, right - rail, y + 0.08F, z + d - 0.02F);
-        }
-    }
-
-    private static void addLadder(Quads q, HsMap map, HsMap.Thing t) {
-        float w = t.w() / PX, left = -w / 2, high = t.h() / PX, rail = 4 / PX, d = 0.1F;
-        int u = 1, v = t.h() / 2;
-        box(q, map, t, u, v, left, 0, -d, left + rail, high, d);
-        box(q, map, t, u, v, left + w - rail, 0, -d, left + w, high, d);
-        for (float y = 3 / PX; y < high - 2 / PX; y += 7 / PX) {
-            box(q, map, t, u, v, left + rail, y, -d / 2, left + w - rail, y + 3 / PX, d / 2);
         }
     }
 

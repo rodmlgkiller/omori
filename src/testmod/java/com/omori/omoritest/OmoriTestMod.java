@@ -1985,11 +1985,13 @@ public final class OmoriTestMod {
         commands(1, forestTp(152, 54.5F, 5.5F, 1, 90, 0));
         serverCheck(20, "west of the stump: map 152", player -> Headspace.mapAt(player.getX(), player.getZ()) == 152);
         step(20, () -> screenshot("omoritest_forest_152.png"));
-        commands(1, forestTp(152, 11.5F, 11.75F, 1, 180, 0));
+        // (Afraid of them, whatever the world it was copied from says.)
+        commands(1, "fear @s spiders afraid", forestTp(152, 11.5F, 11.75F, 1, 180, 0));
         step(40, () -> check("the spiders: afraid", HeadspaceClient.fear() > 0.5F));
         step(1, () -> screenshot("omoritest_forest_fear_spiders.png"));
-        commands(1, forestTp(152, 11.5F, 9.25F, 1, 180, 0));
-        serverCheck(30, "...but not pushed back (the way to the LOST FOREST)", player -> Headspace.tileY(152, player.getZ()) < 9.75F);
+        // (Afraid, the web pushes back: web_ladder. Overcome, the way on is open.)
+        commands(1, "fear @s spiders overcome", forestTp(152, 11.5F, 9.25F, 1, 180, 0));
+        serverCheck(30, "...overcome: not pushed back (the way to the LOST FOREST)", player -> Headspace.tileY(152, player.getZ()) < 9.75F);
         commands(1, forestTp(152, 12.5F, 1.5F, 1, 180, 0));
         step(30, () -> screenshot("omoritest_forest_153.png"));
         // NORTH COAST (map 90): drowning; at its fullest, pushed back with OMORI's line.
@@ -7978,7 +7980,8 @@ public final class OmoriTestMod {
             player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13), at.blockZ(13) + 0.6, 180, 0);
             return true;
         });
-        step(15, () -> { });
+        // (The screen fading to black first: Headspace.WAY_FADE_TICKS.)
+        step(35, () -> { });
         serverCheck(1, "into the church: inside the CHURCH OF SOMETHING (map 456), still in BLACK SPACE", player -> {
             int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
             LOGGER.info("[OMORITEST] church: on map {} at {}", map, player.position());
@@ -8015,7 +8018,7 @@ public final class OmoriTestMod {
             player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 46), at.blockZ(46) + 1.4, 0, 0);
             return true;
         });
-        step(15, () -> { });
+        step(35, () -> { });
         serverCheck(1, "out of the church's doors: before the church again (SNOWY HILL)", player -> {
             int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
             LOGGER.info("[OMORITEST] out of the church: on map {} at {}", map, player.position());
@@ -8542,6 +8545,12 @@ public final class OmoriTestMod {
             return Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 100 && player.getY() > 18;
         });
         step(1, () -> screenshot("omoritest_vf_island_top.png"));
+        // (Its HEART now: whatever earlier sections left it with.)
+        float[] heartUp = {0};
+        serverCheck(1, "(its HEART up there)", player -> {
+            heartUp[0] = player.getHealth();
+            return true;
+        });
         commands(1, "tp @s 4325 21 99.5 0 30");
         step(5, () -> mc.options.keyUp.setDown(true));
         step(4, () -> mc.options.keyUp.setDown(false));
@@ -8557,7 +8566,7 @@ public final class OmoriTestMod {
                 LOGGER.info("[OMORITEST] down y{} {}", y, sb);
             }
             LOGGER.info("[OMORITEST] last damage {}", player.getLastDamageSource());
-            return player.getY() < 6 && player.getHealth() >= player.getMaxHealth() - 0.5F;
+            return player.getY() < 6 && player.getHealth() >= heartUp[0] - 0.01F;
         });
         commands(1, "fear @s heights afraid", "gamemode spectator", forestTp(99, 77.5F, 16, 6, 180, -40));
         step(80, () -> screenshot("omoritest_vf_island_below.png"));

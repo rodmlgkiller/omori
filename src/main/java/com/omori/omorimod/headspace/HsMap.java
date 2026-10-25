@@ -109,7 +109,10 @@ public final class HsMap {
             return style == 12;
         }
 
-        /** The ladder up to OTHERWORLD (map 117): built with its rails and rungs. */
+        /**
+         * The ladder up to OTHERWORLD (map 117): drawn as the one up to KITE KID's island (map 99's), its picture standing
+         * with its pixels' edges between front and back.
+         */
         public boolean ladder() {
             return style == 13;
         }
