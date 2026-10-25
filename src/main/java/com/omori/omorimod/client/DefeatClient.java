@@ -133,6 +133,7 @@ public final class DefeatClient {
 
     static {
         DefeatPayload.clientHandler = DefeatClient::handle;
+        OmoriDefeat.clientTaken = player -> ACTIVE.containsKey(player.getId());
     }
 
     private DefeatClient() {

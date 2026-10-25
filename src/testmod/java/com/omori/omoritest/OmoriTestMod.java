@@ -3459,6 +3459,12 @@ public final class OmoriTestMod {
                 && player.getInventory().countItem(com.omori.omorimod.item.ModItems.KITE.get()) == 1);
         commands(1, "clear @s omori:kite");
 
+        // (The sections go on in more methods: one would be too long for Java.)
+        sectionsTwo(mc, startingGuiScale);
+        sectionsThree(mc, startingGuiScale);
+    }
+
+    private void sectionsTwo(Minecraft mc, int startingGuiScale) {
         section("level_wand");
         // The LEVEL WAND (creative): the tile looked at raised a level (its blocks laid out again, the map drawn again),
         // kept in the edits' file; lowered back, as it was: nothing kept. A 3 x 3 brush; RESTORE; /leveledits clear.
@@ -3624,6 +3630,36 @@ public final class OmoriTestMod {
         commands(1, forestTp(153, 12, 19, HsWorld.placement(153).y() + 7, 180, 35));
         step(60, () -> screenshot("omoritest_pyrefly_pond_0.png"));
         step(5, () -> screenshot("omoritest_pyrefly_pond_1.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+
+        section("crops_edge");
+        // The CROPS' east edge (map 95, where the WINDMILLS' raised ground meets it): its trees all stand. Only a tree
+        // under another map's ground, where two are laid over each other, is buried (still some by the stump, map 89,
+        // and by the TRAIN STATION, 105, laid over the lake's).
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", "time set noon");
+        step(1, () -> {
+            com.omori.omorimod.headspace.HsMap crops = Headspace.map(95);
+            int edge = 0, edgeBuried = 0;
+            for (int i = 0; i < crops.things.size(); i++) {
+                var t = crops.things.get(i);
+                int tx = Math.floorDiv(t.left() + t.w() / 2, 32), ty = Math.floorDiv(t.planeZ(), 32);
+                if (t.style() != 0 || tx < 48 || ty < 8 || ty > 21) continue;
+                edge++;
+                if (Headspace.buried(95, i)) edgeBuried++;
+            }
+            int[] under = new int[2];
+            for (int k = 0; k < 2; k++) {
+                int id = k == 0 ? 89 : 105;
+                for (int i = 0; i < Headspace.map(id).things.size(); i++) if (Headspace.buried(id, i)) under[k]++;
+            }
+            LOGGER.info("[OMORITEST] the CROPS' east edge: {} trees, {} buried; buried under another map: {} on 89, {} on 105", edge, edgeBuried, under[0], under[1]);
+            check("the CROPS' east edge by the WINDMILLS: its trees all there", edge >= 12 && edgeBuried == 0);
+            check("...the trees under another map's ground still buried (by the stump, the TRAIN STATION)", under[0] > 0 && under[1] > 0);
+        });
+        step(1, () -> mc.options.hideGui = true);
+        commands(100, forestTp(95, 40, 34, HsWorld.placement(95).y() + 25, 180, 50));
+        step(1, () -> screenshot("omoritest_crops_edge.png"));
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
 
@@ -5401,7 +5437,15 @@ public final class OmoriTestMod {
             return doors.get(0).distanceTo(player) >= 4.99 && Math.abs(net.minecraft.util.Mth.wrapDegrees(doorYaw - facing[0])) < 15
                     && Math.abs(net.minecraft.util.Mth.wrapDegrees(facing[1] - facing[0])) > 30;
         });
-        step(6, () -> check("its own view: the defeat's screen", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
+        serverCheck(1, "...the EXP it lost doesn't fly to it while it is taken (no orb follows it)", player -> {
+            var orbs = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, player.getBoundingBox().inflate(8));
+            long following = orbs.stream().filter(orb -> orbFollows(orb) == player).count();
+            LOGGER.info("[OMORITEST] orbs round it {}, following it {}", orbs.size(), following);
+            return !orbs.isEmpty() && following == 0;
+        });
+        step(5, () -> check("its own view: the defeat's screen; its client's orbs not following it either",
+                mc.screen instanceof com.omori.omorimod.client.DefeatScreen && mc.level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class,
+                        mc.player.getBoundingBox().inflate(8)).stream().noneMatch(orb -> orbFollows(orb) == mc.player)));
         step(1, () -> screenshot("omoritest_defeat_0_knees.png"));
         serverCheck(1, "nothing hurts it meanwhile (its JUICE down to 2)", player -> {
             player.invulnerableTime = 0;
@@ -6638,7 +6682,9 @@ public final class OmoriTestMod {
         step(10, () -> screenshot("omoritest_bs5_following.png"));
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+    }
 
+    private void sectionsThree(Minecraft mc, int startingGuiScale) {
         section("bs_sequence_6");
         // CAT DISSECTION (map 451): a closed room; the BUTLER standing, the table with MEWO on it; the BUTLER gives the
         // BLACK KEY; MEWO asked seven times is cut open (for good); the BUTLER then tells the way out: STAB, at any time
@@ -11289,6 +11335,17 @@ public final class OmoriTestMod {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null) {
             mc.screen.keyPressed(key, 0, 0);
+        }
+    }
+
+    /** The player an EXP orb flies to (its private followingPlayer), or null. */
+    private static Player orbFollows(net.minecraft.world.entity.ExperienceOrb orb) {
+        try {
+            var field = net.minecraft.world.entity.ExperienceOrb.class.getDeclaredField("followingPlayer");
+            field.setAccessible(true);
+            return (Player) field.get(orb);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 

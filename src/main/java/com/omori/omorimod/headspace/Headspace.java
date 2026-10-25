@@ -120,7 +120,8 @@ public final class Headspace {
     /**
      * Whether a map's tree (its index-th thing, standing up and turning) is buried: where two maps are laid over each
      * other, both draw their forest; a tree of the lower one under another map's raised ground, next to a tree of that
-     * map on it, isn't drawn nor stands (the trees on the way from the stump to the playground).
+     * map on it, isn't drawn nor stands (the trees on the way from the stump to the playground). Where two maps only
+     * meet, their trees all stand (the CROPS' east edge by the WINDMILLS' raised ground).
      */
     public static boolean buried(int id, int index) {
         return BURIED.computeIfAbsent(id, Headspace::findBuried).contains(index);
@@ -138,6 +139,12 @@ public final class Headspace {
             search:
             for (int n : HsWorld.neighbours(id)) {
                 HsMap other = map(n);
+                // (Only under the other map's ground: where it is laid over this one.)
+                HsWorld.Placement on = HsWorld.placement(n);
+                int ux = Mth.floor((p[0] - on.blockX(0)) / 2), uy = Mth.floor((p[2] - on.blockZ(0)) / 2);
+                if (ux < 0 || uy < 0 || ux >= other.width || uy >= other.height || other.cell(ux, uy) == ' ') {
+                    continue;
+                }
                 for (HsMap.Thing o : other.things) {
                     int otx = Mth.clamp(Math.floorDiv(o.left() + o.w() / 2, 32), 0, other.width - 1);
                     int oty = Mth.clamp(Math.floorDiv(o.planeZ(), 32), 0, other.height - 1);

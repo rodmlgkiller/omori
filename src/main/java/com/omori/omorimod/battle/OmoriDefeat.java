@@ -169,6 +169,14 @@ public final class OmoriDefeat {
         return ACTIVE.containsKey(player.getUUID());
     }
 
+    /** Whether a player is being taken, as its client knows (set by client/DefeatClient). */
+    public static java.util.function.Predicate<net.minecraft.world.entity.player.Player> clientTaken = player -> false;
+
+    /** Whether a player is being taken now, on either side: EXP doesn't fly to it (ExperienceOrbMixin). */
+    public static boolean taken(net.minecraft.world.entity.player.Player player) {
+        return player instanceof ServerPlayer serverPlayer ? active(serverPlayer) : clientTaken.test(player);
+    }
+
     // ---------------------------------------------------------------- the blow
 
     /** Whether it is falling into the void (under the world's bottom). */
