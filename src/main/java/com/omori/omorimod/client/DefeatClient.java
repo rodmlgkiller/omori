@@ -530,17 +530,30 @@ public final class DefeatClient {
     /** On its knees: 0 standing to 1 (STAB: after the blow; RISE: until it gets up). */
     static float stabKneel(Sequence s, float t) {
         if (s.stab()) {
-            return OmoriDefeat.ease((t - OmoriDefeat.STAB_KNEES) / 10);
+            return OmoriDefeat.ease((t - OmoriDefeat.STAB_KNEES) / 12);
         }
-        return s.rise() ? 1 - OmoriDefeat.ease((t - (OmoriDefeat.RISE_UP + 28)) / 12) : 0;
+        return s.rise() ? 1 - OmoriDefeat.smoother((t - OmoriDefeat.RISE_STANDS) / (OmoriDefeat.RISE_STOOD - OmoriDefeat.RISE_STANDS)) : 0;
     }
 
-    /** On its face: 0 (on its knees) to 1 (lying flat). */
-    static float lying(Sequence s, float t) {
+    /**
+     * On its face: 0 (on its knees) to 1 (lying flat). STAB: going over slowly, gathering speed and slowing again as it
+     * comes down (no sudden drop); RISE: pushing itself up off the floor the same way.
+     */
+    public static float lying(Sequence s, float t) {
         if (s.stab()) {
-            return OmoriDefeat.ease((t - OmoriDefeat.STAB_DOWN) / (OmoriDefeat.STAB_LYING - OmoriDefeat.STAB_DOWN));
+            return OmoriDefeat.smoother((t - OmoriDefeat.STAB_DOWN) / (OmoriDefeat.STAB_LYING - OmoriDefeat.STAB_DOWN));
         }
-        return s.rise() ? 1 - OmoriDefeat.ease((t - OmoriDefeat.RISE_UP) / 16) : 0;
+        return s.rise() ? 1 - OmoriDefeat.smoother((t - OmoriDefeat.RISE_UP) / (OmoriDefeat.RISE_FOURS - OmoriDefeat.RISE_UP)) : 0;
+    }
+
+    /** STAB: slumping further over on its knees, its head hanging lower, before it goes over: 0 to 1. */
+    static float stabSlump(float t) {
+        return OmoriDefeat.ease((t - OmoriDefeat.STAB_SLUMPS) / (OmoriDefeat.STAB_DOWN + 6 - OmoriDefeat.STAB_SLUMPS));
+    }
+
+    /** RISE: its back straightening as it gets up, a little after its legs: 0 to 1. */
+    static float riseStraight(float t) {
+        return OmoriDefeat.smoother((t - (OmoriDefeat.RISE_STANDS + 4)) / (OmoriDefeat.RISE_STOOD - OmoriDefeat.RISE_STANDS));
     }
 
     /** Whether {@code entity} is in its STAB with its knife out (both its hands on it: nothing else in its other hand). */
@@ -606,14 +619,17 @@ public final class DefeatClient {
 
     /** RISE: from both knees to one (its left foot ahead), before it is up: 0 to 1. */
     static float riseOneKnee(float t) {
-        return OmoriDefeat.ease((t - (OmoriDefeat.RISE_UP + 16)) / 12);
+        return OmoriDefeat.smoother((t - OmoriDefeat.RISE_KNEE) / (OmoriDefeat.RISE_KNEE_DONE - OmoriDefeat.RISE_KNEE));
     }
+
+    /** STAB: how much further over it slumps before it goes over (radians at its waist; its head this much lower). */
+    private static final float SLUMP_HUNCH = 0.25F, SLUMP_HEAD = 0.15F;
 
     /**
      * OMORI's STAB (OmoriSource's DW_OMORI frames): it draws its knife and holds it low, hesitating, head down; grips it
-     * with both hands at its chest, the blade towards itself; drives it in (bent over it); sinks to its knees, falls
-     * on its face (lying straight, its face just off the floor). RISE: from its face onto its knees (hands pushing),
-     * onto one knee (its left foot ahead, a hand on that knee), then up.
+     * with both hands at its chest, the blade towards itself; drives it in (bent over it); sinks to its knees, slumps
+     * further over them and goes over onto its face, slowly (lying straight, its face just off the floor). RISE: from its
+     * face onto its knees (hands pushing), a breath, onto one knee (its left foot ahead, a hand on that knee), then up.
      */
     private static void stabPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows) {
         float k = stabKneel(s, t), l = lying(s, t), oneKnee = s.rise() ? riseOneKnee(t) : 0;
@@ -629,23 +645,25 @@ public final class DefeatClient {
             ly = -ry;
             back = thrust * THRUST_BACK;
             shouldersIn = thrust * THRUST_SHOULDERS_IN;
-            hunch = Mth.lerp(thrust, draw * 0.06F + breath, 0.45F);
-            head = Mth.lerp(thrust, Mth.lerp(grip, draw * 0.45F, 0.5F), 0.7F);
+            float slump = stabSlump(t);
+            hunch = Mth.lerp(thrust, draw * 0.06F + breath, 0.45F) + SLUMP_HUNCH * slump;
+            head = Mth.lerp(thrust, Mth.lerp(grip, draw * 0.45F, 0.5F), 0.7F) + SLUMP_HEAD * slump;
             // Lying: its arms in under it.
             rx = Mth.lerp(l, rx, -0.3F);
             lx = Mth.lerp(l, lx, -0.3F);
         } else {
             // On its hands and knees pushing itself up (bent far over them, its arms straight down to the floor); onto
-            // one knee, its left hand on that knee, its right arm hanging a little bent; then up. (Lying: its arms in
-            // under it.)
+            // one knee, its left hand on that knee, its right arm hanging a little bent; then up, its back and head
+            // coming up a little after its legs. (Lying: its arms in under it.)
+            float bent = 1 - riseStraight(t);
             rx = Mth.lerp(l, -0.12F * k, -0.3F);
             lx = Mth.lerp(l, Mth.lerp(oneKnee, -0.12F, -0.3F) * k, -0.3F);
             elbows[0] = -0.35F * oneKnee * k;
             elbows[1] = -0.1F * oneKnee * k;
             ry = 0;
             ly = 0.15F * oneKnee * k;
-            hunch = Mth.lerp(oneKnee, FOURS_HUNCH, 0.35F) * k + breath * k;
-            head = Mth.lerp(oneKnee, 0.6F, 0.3F) * k;
+            hunch = Mth.lerp(oneKnee, FOURS_HUNCH, 0.35F) * bent + breath * k;
+            head = Mth.lerp(oneKnee, 0.6F, 0.3F) * bent;
         }
         // Lying on its face: straight, its face turned a little up off the floor.
         hunch *= 1 - l;

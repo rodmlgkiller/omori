@@ -5859,8 +5859,8 @@ public final class OmoriTestMod {
                 {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.1F},
                 {com.omori.omorimod.battle.DefeatKind.FALL, false, 21F, "fall_later", 0.3F, -0.1F},
                 {com.omori.omorimod.battle.DefeatKind.STAB, false, 120F, "stab_knees", 1.5F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 16, "rise_fours", 1.5F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_UP + 28, "rise_one_knee", 1.2F, -0.3F},
+                {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_FOURS + 2, "rise_fours", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.RISE, false, (float) com.omori.omorimod.battle.OmoriDefeat.RISE_KNEE_DONE, "rise_one_knee", 1.2F, -0.3F},
         };
         for (Object[] escape : escapes) {
             var kind = (com.omori.omorimod.battle.DefeatKind) escape[0];
@@ -5895,6 +5895,49 @@ public final class OmoriTestMod {
                             model.body.z == 0 && model.head.z == 0 && model.rightArm.z == 0 && model.leftArm.z == 0
                                     && model.rightArm.zRot < -0.22F && model.rightArm.zRot > -0.36F && model.leftArm.zRot > 0.22F && model.leftArm.zRot < 0.36F);
                 }
+            });
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.DefeatClient.showForTests(mc.player, null, false);
+            com.omori.omorimod.client.DefeatClient.timeForTests = null;
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+
+        section("stab_frames");
+        // STAB's going over onto its face and RISE's getting up, frame by frame from its side (the moments held as the
+        // server would tell them): slowly, no sudden drop nor jump; each a little further on than the last.
+        commands(1, "class @s omori", "gamemode creative", "effect clear @s", "emotion @s neutral", "time set noon",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "item replace entity @s weapon.mainhand with omori:shiny_knife");
+        step(20, () -> mc.options.hideGui = true);
+        float[] stabFrames = {112, 117, 121, 125, 128, 131, 134, 137, 140, 143, 146, 150};
+        float[] riseFrames = {52, 58, 62, 66, 70, 74, 78, 82, 86, 90, 94, 98, 102, 106, 110, 114};
+        for (int pass = 0; pass < 2; pass++) {
+            var kind = pass == 0 ? com.omori.omorimod.battle.DefeatKind.STAB : com.omori.omorimod.battle.DefeatKind.RISE;
+            float[] frames = pass == 0 ? stabFrames : riseFrames;
+            for (float at : frames) {
+                String name = (pass == 0 ? "stab_" : "rise_") + (int) at;
+                step(1, () -> {
+                    com.omori.omorimod.client.DefeatClient.timeForTests = at;
+                    com.omori.omorimod.client.DefeatClient.showForTests(mc.player, kind, false);
+                });
+                step(3, () -> {
+                    Vec3 hips = mc.player.position().add(0, 0.6, 0);
+                    com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(hips.add(Vec3.directionFromRotation(0, mc.player.getYRot() + 90).scale(3.2)), hips));
+                });
+                step(3, () -> screenshot("omoritest_frames_" + name + ".png"));
+            }
+            // How far over it is, tick by tick: never more than 3/10 of the way in 3 ticks (it went 3/4 of it).
+            int k = pass;
+            step(1, () -> {
+                var s = com.omori.omorimod.client.DefeatClient.of(mc.player);
+                float most = 0;
+                for (float at = 0; at < 160; at += 0.25F) {
+                    most = Math.max(most, Math.abs(com.omori.omorimod.client.DefeatClient.lying(s, at + 3) - com.omori.omorimod.client.DefeatClient.lying(s, at)));
+                }
+                LOGGER.info("[OMORITEST] {}: going over at most {} of the way in 3 ticks", k == 0 ? "STAB" : "RISE", most);
+                check((k == 0 ? "STAB: going over onto its face" : "RISE: pushing itself up off the floor") + " slowly (at most 3/10 of the way in 3 ticks)",
+                        most > 0 && most <= 0.3F);
             });
         }
         step(1, () -> {
@@ -8224,15 +8267,15 @@ public final class OmoriTestMod {
         });
         int[] stabShot = {0}, riseShot = {0};
         // The moments that matter (the knife in its hands, its face on the floor, the dark; getting up, its legs bent).
-        int[] stabShots = {95, 101, 118, 165, 245}, riseShots = {50, 64, 80, 92};
-        String[] stabNames = {"grip", "stab", "knees", "lying", "black"}, riseNames = {"lying", "push", "oneknee", "up"};
+        int[] stabShots = {95, 101, 118, 136, 165, 245}, riseShots = {50, 66, 88, 104};
+        String[] stabNames = {"grip", "stab", "knees", "going_over", "lying", "black"}, riseNames = {"lying", "push", "oneknee", "up"};
         // Seen from where: the cinematic itself ("front"), then these cameras, one a tick.
         java.util.Set<String> stabViews = java.util.Set.of("grip", "stab", "knees", "lying"), riseViews = java.util.Set.of("push", "oneknee", "up");
         boolean[] cutChecked = {false}, riseChecked = {false};
         java.util.ArrayDeque<String> views = new java.util.ArrayDeque<>();
         String[] shooting = {null};
         net.minecraft.world.entity.Entity[] cameraWas = {null};
-        for (int i = 0; i < 380; i++) {
+        for (int i = 0; i < 400; i++) {
             step(1, () -> {
                 // Other views, one a tick (each drawn once before its picture), then the cinematic's camera back.
                 if (shooting[0] != null) {

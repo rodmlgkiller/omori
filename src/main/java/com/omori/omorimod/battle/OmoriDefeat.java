@@ -87,13 +87,16 @@ public final class OmoriDefeat {
     /**
      * STAB from its menu (OmoriSource common event 174, "Stab: Animation", 3 of its frames a tick): it draws its knife
      * (STAB_DRAWN), holds it (until STAB_GRIP), grips it with both hands, stabs itself (STAB_HIT, GEN_stab; the music
-     * stops), sinks to its knees (STAB_KNEES), falls on its face (STAB_DOWN to STAB_LYING) and lies there; the dark comes
-     * over it (STAB_DARKENS, all black by STAB_BLACK); at STAB_END it is in WHITE SPACE (no arrival): RISE, black a
-     * moment, the dark lifts (by RISE_LIGHT), it lies there a while, gets up off the floor (RISE_UP on), RISE_END.
+     * stops), sinks to its knees (STAB_KNEES), slumps further over them (from STAB_SLUMPS), goes over onto its face
+     * (STAB_DOWN to STAB_LYING: slowly, no sudden drop) and lies there; the dark comes over it (STAB_DARKENS, all black by
+     * STAB_BLACK); at STAB_END it is in WHITE SPACE (no arrival): RISE, black a moment, the dark lifts (by RISE_LIGHT), it
+     * lies there a while, pushes itself up onto its hands and knees (RISE_UP to RISE_FOURS), gets its breath, onto one
+     * knee (RISE_KNEE to RISE_KNEE_DONE), and up (RISE_STANDS to RISE_STOOD, its back straightening last), RISE_END.
      */
-    public static final int STAB_DRAWN = 30, STAB_GRIP = 84, STAB_HIT = 98, STAB_KNEES = 102, STAB_DOWN = 132, STAB_LYING = 138,
-            STAB_DARKENS = 180, STAB_BLACK = 240, STAB_END = 250;
-    public static final int RISE_LIGHT = 36, RISE_UP = 56, RISE_END = 100;
+    public static final int STAB_DRAWN = 30, STAB_GRIP = 84, STAB_HIT = 98, STAB_KNEES = 102, STAB_SLUMPS = 116, STAB_DOWN = 126,
+            STAB_LYING = 146, STAB_DARKENS = 180, STAB_BLACK = 240, STAB_END = 250;
+    public static final int RISE_LIGHT = 36, RISE_UP = 56, RISE_FOURS = 76, RISE_KNEE = 80, RISE_KNEE_DONE = 94, RISE_STANDS = 92,
+            RISE_STOOD = 110, RISE_END = 116;
     /** STAB is there for an OMORI this long out of combat. */
     public static final int STAB_CALM_TICKS = 40 * 20;
     /** Whoever was after a taken OMORI forgets it, this far around it. */
@@ -778,5 +781,11 @@ public final class OmoriDefeat {
     public static float ease(float t) {
         t = Mth.clamp(t, 0, 1);
         return t * t * (3 - 2 * t);
+    }
+
+    /** Easing in and out more gently than {@link #ease} (no jolt at either end: its speed changes smoothly too). */
+    public static float smoother(float t) {
+        t = Mth.clamp(t, 0, 1);
+        return t * t * t * (t * (t * 6 - 15) + 10);
     }
 }
