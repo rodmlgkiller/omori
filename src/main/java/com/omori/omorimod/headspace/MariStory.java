@@ -541,6 +541,51 @@ public final class MariStory {
         }
     }
 
+    /** How near OMORI she must be, following it, to come along through a way to another map. */
+    private static final double COME_ALONG = 32;
+
+    /**
+     * Her OMORI through a way to another map (a bridge's door of smoke, any of the Vast Forest's ways): following it and
+     * near it, she comes along as OMORI's party does, the same "Mari?" just behind it there, the screen still black (no
+     * glitch: she was never left behind).
+     */
+    public static void comeAlong(ServerPlayer player, ServerLevel fromLevel, Vec3 from) {
+        MariEntity mari = loaded(player.server);
+        if (mari == null || mari.level() != fromLevel || !player.getUUID().equals(mari.owner()) || mari.vanished() || mari.isPassenger()
+                || mari.picnic.stage() != MariPicnic.Stage.NONE || mari.position().distanceToSqr(from) > COME_ALONG * COME_ALONG) {
+            return;
+        }
+        mari.getNavigation().stop();
+        // Where she is kept going (not unloaded with OMORI gone) until the place it went to is there: a few ticks, the
+        // screen still black.
+        fromLevel.getChunkSource().addRegionTicket(COMING_ALONG, mari.chunkPosition(), 2, mari.getId());
+        comeAlongThere(player, mari, COME_ALONG_TRIES);
+    }
+
+    private static final int COME_ALONG_TRIES = 20;
+    private static final net.minecraft.server.level.TicketType<Integer> COMING_ALONG =
+            net.minecraft.server.level.TicketType.create("omori_mari_coming_along", Integer::compareTo, 2 * COME_ALONG_TRIES + 20);
+
+    private static void comeAlongThere(ServerPlayer player, MariEntity mari, int tries) {
+        later(player.server, 2, () -> {
+            if (!mari.isAlive() || mari.level() != player.level() || !player.getUUID().equals(mari.owner()) || player.hasDisconnected()) {
+                return;
+            }
+            Vec3 behind = player.position().subtract(Vec3.directionFromRotation(0, player.getYRot()).scale(1.5));
+            if (!player.serverLevel().isPositionEntityTicking(net.minecraft.core.BlockPos.containing(behind))) {
+                if (tries > 0) comeAlongThere(player, mari, tries - 1);
+                return;
+            }
+            Vec3 at = safeSpot(player.serverLevel(), behind);
+            float yaw = yawTo(at, player.position());
+            mari.getNavigation().stop();
+            mari.moveTo(at.x, at.y, at.z, yaw, 0);
+            mari.setYHeadRot(yaw);
+            mari.setYBodyRot(yaw);
+            mari.resetFallDistance();
+        });
+    }
+
     /** Fallen out of the world (or off a map): gone with her glitch, and there again, where she should be. */
     static void rescue(MariEntity mari) {
         if (!(mari.level() instanceof ServerLevel level)) {

@@ -39,8 +39,8 @@ public final class ForestFog {
     private static final float MIST_ALPHA = 0.6F;
     /** How fast it drifts (screens a second: a pixel a frame of OMORI's 640, at 60 frames a second). */
     private static final float DRIFT = 60F / MIST_W;
-    /** The world white from so near to so far (blocks). */
-    private static final float NEAR = 2, FAR = 30;
+    /** The world white from so near to so far (blocks): half as far seen as it was (the user's). */
+    public static final float NEAR = 1, FAR = 15;
     /** OMORI's fog's white, a touch of the forest's lilac. */
     private static final float RED = 0.95F, GREEN = 0.94F, BLUE = 0.98F;
     /** Its colour (red, green, blue): the world's further off, the sky's behind it (NeighborsRoomEffects). */
@@ -48,6 +48,8 @@ public final class ForestFog {
     /** How much of it there is (0..1), and when that was worked out (ms). */
     private static float amount;
     private static long last;
+    /** How far the world was last seen through it (blocks; for tests). */
+    public static float farSeen;
 
     private ForestFog() {
     }
@@ -78,6 +80,7 @@ public final class ForestFog {
         }
         event.setNearPlaneDistance(Mth.lerp(a, event.getNearPlaneDistance(), NEAR));
         event.setFarPlaneDistance(Mth.lerp(a, event.getFarPlaneDistance(), FAR));
+        farSeen = event.getFarPlaneDistance();
         // (How far, every way alike: the forest's pictures' fog is by their distance from the camera, HeadspaceShaders.)
         event.setFogShape(FogShape.SPHERE);
         event.setCanceled(true);

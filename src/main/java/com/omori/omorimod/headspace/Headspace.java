@@ -875,12 +875,18 @@ public final class Headspace {
         afraid(player, id, x, y);
     }
 
-    /** Through a way taken, the screen black: to the map it leads to (or NEIGHBOR'S ROOM, the stump's hole). */
+    /**
+     * Through a way taken, the screen black: to the map it leads to (or NEIGHBOR'S ROOM, the stump's hole); its "Mari?"
+     * along with it (MariStory.comeAlong).
+     */
     private static void take(ServerPlayer player, HsMap.Transfer way) {
         if (way.map() == NEIGHBORS_ROOM) {
             NeighborsRoom.arriveFromForest(player);
         } else {
+            ServerLevel from = player.serverLevel();
+            net.minecraft.world.phys.Vec3 was = player.position();
             go(player, way.map(), way.tx(), way.ty(), way.dir());
+            MariStory.comeAlong(player, from, was);
         }
     }
 

@@ -2264,6 +2264,46 @@ public final class OmoriTestMod {
                 });
             }
         }
+        // "Mari?" following through a door of smoke (101's west one, to 104): there with OMORI, the same one, just behind
+        // it (never left behind: no glitch).
+        int[] westDoor = {0, 0};
+        for (com.omori.omorimod.headspace.HsMap.Transfer t : Headspace.map(101).transfers) {
+            if (t.map() != 104 || !"Bridge".equalsIgnoreCase(t.name())) continue;
+            westDoor[0] = t.x0();
+            westDoor[1] = t.y0();
+            for (int a = t.y0(); a <= t.y1(); a++) {
+                char c = Headspace.map(101).cell(t.x0(), a);
+                if (c == '.' || c == ',') {
+                    westDoor[1] = a;
+                    break;
+                }
+            }
+        }
+        java.util.UUID[] mariId = {null};
+        commands(1, "gamemode survival", "mari reset", forestTp(101, westDoor[0] + 3.5F, westDoor[1] + 0.5F,
+                1.05F + 2 * Headspace.map(101).level(westDoor[0], westDoor[1]), 90, 0));
+        serverCheck(20, "(\"Mari?\" following OMORI on the bridge, behind it)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.summonFor(player);
+            if (mari == null) return false;
+            mari.teleportTo(player.getX() + 2.5, player.getY(), player.getZ());
+            mariId[0] = mari.getUUID();
+            return true;
+        });
+        step(5, () -> mc.options.keyUp.setDown(true));
+        until(40, "(walked into the door of smoke)", com.omori.omorimod.client.HeadspaceClient::fadingOut);
+        step(25, () -> mc.options.keyUp.setDown(false));
+        serverUntil(60, "\"Mari?\" came along through the door: the same one, just behind OMORI on the bridge it went to (no glitch)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            int now = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            boolean ok = now == 104 && mari != null && mari.getUUID().equals(mariId[0]) && mari.level() == player.level() && mari.distanceTo(player) < 4;
+            if (ok || mari == null || !mari.getUUID().equals(mariId[0])) {
+                LOGGER.info("[OMORITEST] through the door with \"Mari?\": OMORI on {}, she {} at {} ({} blocks)", now, mari == null ? "-" : mari.getUUID(),
+                        mari == null ? "-" : mari.position(), mari == null ? -1 : mari.distanceTo(player));
+            }
+            return ok;
+        });
+        step(5, () -> screenshot("omoritest_bd_mari_came_along.png"));
+        commands(1, "mari reset");
         step(1, () -> mc.options.hideGui = false);
 
         section("recycle");
@@ -2546,7 +2586,7 @@ public final class OmoriTestMod {
         java.util.function.Function<ServerPlayer, List<String>> adviceKeys = player -> com.omori.omorimod.headspace.MariAdvice.of(player).stream()
                 .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
         commands(1, "class @s omori", "gamemode spectator", "effect clear @s", "clear @s", "vastforest story hinted", "vastforest unlock crops",
-                "vastforest lock train", "mari reset", "mari shop none", "execute in omori:vast_forest run kill @e[type=omori:key]",
+                "vastforest lock train", "vastforest lock windmills", "mari reset", "mari shop none", "execute in omori:vast_forest run kill @e[type=omori:key]",
                 "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         serverCheck(20, "ADVICE before the way out: the story's step (the LOST DATA in the mirror)", player -> {
@@ -2554,7 +2594,8 @@ public final class OmoriTestMod {
             return adviceKeys.apply(player).equals(List.of("hinted"));
         });
         commands(1, "vastforest story visited");
-        serverCheck(2, "...then: the machine wants something new (its list not looked at yet)", player -> {
+        // (The command there first: the server may be a few ticks behind.)
+        serverCheck(6, "...then: the machine wants something new (its list not looked at yet)", player -> {
             com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, 2);
             com.omori.omorimod.melon.ForestMelons.resetForTests(player.server);
             LOGGER.info("[OMORITEST] advice (new request): {}", adviceKeys.apply(player));
@@ -3766,6 +3807,10 @@ public final class OmoriTestMod {
         until(80, "on the EAST FOREST BRIDGE: OMORI's fog", () -> com.omori.omorimod.client.ForestFog.amount() >= 1);
         step(1, () -> check("...the forest's pictures fogged by how far they are from the camera (their own shader)",
                 com.omori.omorimod.client.HeadspaceShaders.loaded()));
+        step(2, () -> {
+            LOGGER.info("[OMORITEST] seen through the fog up to {} blocks", com.omori.omorimod.client.ForestFog.farSeen);
+            check("...seen through it half as far as before (15 blocks, was 30)", Math.abs(com.omori.omorimod.client.ForestFog.farSeen - 15) < 0.01F);
+        });
         step(10, () -> screenshot("omoritest_foggy_bridge_door.png"));
         serverCheck(1, "(OMORI into its way north)", player -> {
             player.teleportTo(player.serverLevel(), bridgeAt.blockX(73) + 1, bridgeAt.y() + 1, bridgeAt.blockZ(0) + 1, 180, 10);
