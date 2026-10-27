@@ -99,6 +99,8 @@
   "music.boss_fear_drowning": {"sounds": [{"name": "omori:music/boss_fear_drowning", "stream": true, "pitch": 0.5}]},
   "music.boss_fear_heights": {"sounds": [{"name": "omori:music/boss_fear_heights", "stream": true, "pitch": 0.5, "volume": 0.5}]},
   "music.boss_fear_spiders": {"sounds": [{"name": "omori:music/boss_fear_spiders", "stream": true, "pitch": 0.5, "volume": 0.5}]},
+  "music.boss_omori": {"sounds": [{"name": "omori:music/boss_omori", "stream": true, "volume": 0.9}]},
+  "music.boss_omori_noise": {"sounds": [{"name": "omori:music/boss_omori_noise", "stream": true, "volume": 0.9}]},
   "headspace.ghost_moving": {"sounds": ["omori:headspace/se_bs_ghost_moving"]},
   "headspace.picnic": {"sounds": ["omori:headspace/se_picnic"]},
   "recycle.can": {"sounds": [{"name": "omori:recycle/se_can", "attenuation_distance": 24}]},

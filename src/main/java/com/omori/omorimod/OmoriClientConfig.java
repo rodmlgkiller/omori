@@ -12,6 +12,7 @@ public final class OmoriClientConfig {
     public static final ModConfigSpec.BooleanValue USE_OMORI_FONT;
     public static final ModConfigSpec.BooleanValue OMORI_GUIS;
     public static final ModConfigSpec.IntValue MESSAGE_BOX_SIZE;
+    public static final ModConfigSpec.BooleanValue NOW_PLAYING;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -33,6 +34,12 @@ public final class OmoriClientConfig {
         MESSAGE_BOX_SIZE = builder
                 .comment("Size of OMORI's message box (the pop-up lines), in % of its normal size (as big as the OMORI menu).")
                 .defineInRange("size", 50, 50, 200);
+        builder.pop();
+        builder.push("nowPlaying");
+        NOW_PLAYING = builder
+                .comment("Show OMORI's songs as they start (bottom right): their title, composer and how far into them they are.",
+                        "Also switched on and off from the pause menu.")
+                .define("show", true);
         builder.pop();
         USE_OMORI_FONT = builder
                 .comment("While you have the omori class: draw all text with the OMORI font, in bold and without shadows.")

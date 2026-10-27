@@ -10636,11 +10636,79 @@ public final class OmoriTestMod {
             return places.size() == 3;
         });
         step(95, () -> screenshot("omoritest_chase_command.png"));
-        until(40, "...over: the stand-ins gone", () -> !com.omori.omorimod.client.WhiteSpaceChaseClient.running()
+        until(40, "...over: its fight on, whoever came still there", () -> !com.omori.omorimod.client.WhiteSpaceChaseClient.running()
+                && com.omori.omorimod.client.WhiteSpaceFightMusic.phase() == com.omori.omorimod.whitespace.WhiteSpaceChase.PHASE
+                && madeUp.stream().allMatch(id -> mc.level.getEntity(id) != null));
+        serverCheck(1, "(they are gone)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpaceChase.leaveForTests(player);
+            return true;
+        });
+        until(20, "...gone: its fight over, the stand-ins gone", () -> com.omori.omorimod.client.WhiteSpaceFightMusic.phase() == 0
                 && madeUp.stream().allMatch(id -> mc.level.getEntity(id) == null));
         serverCheck(2, "...and the made-up ones gone from WHITE SPACE", player -> player.serverLevel().players().stream()
                 .noneMatch(p -> p instanceof net.neoforged.neoforge.common.util.FakePlayer));
         commands(1, "whitespace @s leave");
+
+        section("white_space_fight");
+        // After the chase, its fight (WhiteSpaceChase; client/WhiteSpaceFightMusic): OMORI's boss theme ("OMORI") with its
+        // first phase's white noise, for everyone in WHITE SPACE, shown as it starts (client/NowPlaying: its record, its
+        // title, composer and [----] 0.00-4.13); none who came left in it: it fades away (5 s), quiet (10 s), WHITE SPACE's
+        // own comes back up (5 s), shown too. The song info switched off and on again from the pause menu.
+        List<String> heard = new ArrayList<>();
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) -> {
+                    if (event.getSound() != null) heard.add(event.getSound().getLocation().toString());
+                }));
+        // ("Mari?" not following: not in front of its camera.)
+        commands(1, "mari reset", "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral");
+        serverCheck(1, "(to WHITE SPACE, no arrival)", player -> {
+            WhiteSpace.skipNextArrival(player);
+            return true;
+        });
+        commands(1, "whitespace @s");
+        step(20, () -> {
+            if (mc.screen != null) mc.setScreen(null);
+            heard.clear();
+        });
+        commands(1, "whitespace chase 2");
+        until(60, "(chased)", com.omori.omorimod.client.WhiteSpaceChaseClient::running);
+        until(140, "its end: its fight, OMORI's boss theme and its white noise for everyone there; WHITE SPACE's music waits", () ->
+                !com.omori.omorimod.client.WhiteSpaceChaseClient.running() && com.omori.omorimod.client.WhiteSpaceFightMusic.phase() == 1
+                        && "fight".equals(com.omori.omorimod.client.WhiteSpaceFightMusic.stateForTests())
+                        && heard.contains("omori:music.boss_omori") && heard.contains("omori:music.boss_omori_noise")
+                        && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
+        until(20, "...shown as it starts: \"OMORI\" (Pedro Silva, 4.13)", () -> "OMORI".equals(com.omori.omorimod.client.NowPlaying.shownForTests()));
+        step(40, () -> screenshot("omoritest_fight_now_playing.png"));
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
+        step(3, () -> {
+            var button = mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.Button b
+                    && b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals("menu.omori.now_playing")).findFirst();
+            button.ifPresent(b -> ((net.minecraft.client.gui.components.Button) b).onPress());
+            check("the pause menu's switch: the song info off", button.isPresent() && !com.omori.omorimod.OmoriClientConfig.NOW_PLAYING.get());
+        });
+        step(3, () -> screenshot("omoritest_fight_pause_switch.png"));
+        step(1, () -> {
+            mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.Button b
+                    && b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals("menu.omori.now_playing"))
+                    .findFirst().ifPresent(b -> ((net.minecraft.client.gui.components.Button) b).onPress());
+            check("...on again", com.omori.omorimod.OmoriClientConfig.NOW_PLAYING.get());
+            mc.setScreen(null);
+        });
+        serverCheck(5, "(none who came left in it)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpaceChase.leaveForTests(player);
+            return true;
+        });
+        until(20, "...its fight over: its music fading away", () -> com.omori.omorimod.client.WhiteSpaceFightMusic.phase() == 0
+                && "fading".equals(com.omori.omorimod.client.WhiteSpaceFightMusic.stateForTests()));
+        step(110, () -> check("...away after 5 s: quiet, WHITE SPACE's music still waiting", "quiet".equals(com.omori.omorimod.client.WhiteSpaceFightMusic.stateForTests())
+                && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)));
+        step(1, heard::clear);
+        until(220, "...10 s quiet, then WHITE SPACE's music coming back up", () -> "back".equals(com.omori.omorimod.client.WhiteSpaceFightMusic.stateForTests())
+                && heard.contains("omori:music.white_space"));
+        until(20, "...shown too: \"WHITE SPACE\"", () -> "WHITE SPACE".equals(com.omori.omorimod.client.NowPlaying.shownForTests()));
+        step(5, () -> screenshot("omoritest_fight_white_space_back.png"));
+        commands(1, "whitespace @s leave");
+        until(40, "out of WHITE SPACE: nothing more of it", () -> "none".equals(com.omori.omorimod.client.WhiteSpaceFightMusic.stateForTests()));
     }
 
     /** A fake player (not an OMORI) come into WHITE SPACE, in its middle, as through a WHITE DOOR. */

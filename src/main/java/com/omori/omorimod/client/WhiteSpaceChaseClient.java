@@ -65,6 +65,8 @@ public final class WhiteSpaceChaseClient {
     private static final Set<Integer> TURNED = new HashSet<>();
     /** Stand-ins drawn here for whoever came after OMORI that no client has (/whitespace chase's): their entity ids. */
     private static final Set<Integer> STAND_INS = new HashSet<>();
+    @Nullable
+    private static net.minecraft.client.multiplayer.ClientLevel standInsLevel;
 
     static {
         WhiteSpaceChasePayload.clientHandler = WhiteSpaceChaseClient::received;
@@ -152,6 +154,14 @@ public final class WhiteSpaceChaseClient {
         }
         camera = null;
         chase = null;
+        if (!ended) {
+            // (Over at its end: whoever came stays on into its fight.)
+            removeStandIns();
+        }
+    }
+
+    /** Its fight over (WhiteSpaceFightMusic): whoever came that wasn't really there gone too. */
+    static void fightOver() {
         removeStandIns();
     }
 
@@ -173,12 +183,14 @@ public final class WhiteSpaceChaseClient {
             standIn.yBodyRot = standIn.yBodyRotO = s.yaw();
             mc.level.addEntity(standIn);
             STAND_INS.add(s.id());
+            standInsLevel = mc.level;
         }
     }
 
     private static void removeStandIns() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null) {
+        // (Not from another level: theirs is gone, with them.)
+        if (mc.level != null && mc.level == standInsLevel) {
             for (int id : STAND_INS) {
                 mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED);
             }
@@ -242,6 +254,9 @@ public final class WhiteSpaceChaseClient {
     public static void onClientTick(ClientTickEvent.Post event) {
         if (chase != null && !running()) {
             stop(time(0) >= WhiteSpaceChase.END);
+        }
+        if (!STAND_INS.isEmpty() && !WhiteSpaceClient.inWhiteSpace()) {
+            removeStandIns();
         }
     }
 

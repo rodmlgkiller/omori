@@ -4,6 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.WhiteSpaceChasePayload;
+import com.omori.omorimod.network.WhiteSpaceFightPayload;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,7 +36,9 @@ import java.util.UUID;
  * they came out of open behind them (its way back), while OMORI turns round to them, its arms relaxed, its knife in its
  * hand. Once each time an OMORI flees there and is followed. Everyone in WHITE SPACE sees it (whoever comes in
  * meanwhile, from where it has got to), and nobody moves, fights or uses anything meanwhile.
- * client/WhiteSpaceChaseClient plays it, from WhiteSpaceChasePayload.
+ * client/WhiteSpaceChaseClient plays it, from WhiteSpaceChasePayload. Then the fight: OMORI's boss music for everyone in
+ * WHITE SPACE (its phase: its first, for now) until none who came is left in it (beaten or gone), then it fades away,
+ * quiet, and WHITE SPACE's own comes back up (WhiteSpaceFightPayload, client/WhiteSpaceFightMusic).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class WhiteSpaceChase {
@@ -51,6 +54,13 @@ public final class WhiteSpaceChase {
     private static final double DOOR_BEHIND = 4.5, DOOR_ASIDE = 3.3;
     /** Someone come after OMORI before it is in WHITE SPACE: given up on after this long (ticks). */
     private static final int WAIT_FOR_OMORI = 20 * 60;
+    /**
+     * After it, the fight (WhiteSpaceFightPayload; client/WhiteSpaceFightMusic): its boss music until none who came is left
+     * in it; then the music fades away (FIGHT_FADE ticks), quiet (FIGHT_QUIET), WHITE SPACE's comes back up (FIGHT_BACK).
+     */
+    public static final int FIGHT_FADE = 100, FIGHT_QUIET = 200, FIGHT_BACK = 100;
+    /** OMORI's boss fight's phase it is in: only its first for now (it can't be beaten in WHITE SPACE). */
+    public static final int PHASE = 1;
 
     private static final class Chase {
         /** When it was first known of (game time): someone come after OMORI before it is there, it may never be. */
@@ -62,6 +72,9 @@ public final class WhiteSpaceChase {
         /** When it was cut to (game time), or -1: not yet. */
         long start = -1;
         boolean done;
+        /** Its fight going on (from its end), and when it was over (game time), or -1. */
+        boolean fighting;
+        long fightOver = -1;
         /** Where OMORI stands meanwhile and the way it faced (whoever came is behind it). */
         Vec3 at = Vec3.ZERO;
         float yaw;
@@ -132,6 +145,8 @@ public final class WhiteSpaceChase {
     public static final int MOST_TRIED = 5;
     /** Its arrival shown this long (ticks) before they come, if it was not in WHITE SPACE yet; else this long. */
     private static final int TRY_AFTER_ARRIVAL = 100, TRY_AFTER = 20;
+    /** They stay in its fight this long (ticks), then are gone (its music fading away after it). */
+    private static final int TRIED_FIGHT = 30 * 20;
 
     /**
      * /whitespace chase: the OMORI chased into WHITE SPACE as if it had fled there through its door, by {@code count} who
@@ -168,6 +183,18 @@ public final class WhiteSpaceChase {
             }
             made.add(chaser);
             chaserCame(chaser, omori.getUUID());
+        }
+    }
+
+    /** For tests: /whitespace chase's chasers after the OMORI gone now (not 30 seconds into its fight). */
+    public static void leaveForTests(Player omori) {
+        List<FakePlayer> made = MADE_UP.remove(omori.getUUID());
+        Chase c = CHASES.get(omori.getUUID());
+        for (FakePlayer chaser : made == null ? List.<FakePlayer>of() : made) {
+            chaser.serverLevel().players().remove(chaser);
+            if (c != null) {
+                c.chasers.remove(chaser.getUUID());
+            }
         }
     }
 
@@ -317,7 +344,8 @@ public final class WhiteSpaceChase {
         for (Iterator<Map.Entry<UUID, List<FakePlayer>>> it = MADE_UP.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, List<FakePlayer>> entry = it.next();
             Chase c = CHASES.get(entry.getKey());
-            if (c == null || c.done) {
+            // (They stay a while into its fight, then they are gone: the fight over.)
+            if (c == null || c.done && server.overworld().getGameTime() - c.start >= END + TRIED_FIGHT) {
                 for (FakePlayer chaser : entry.getValue()) {
                     chaser.serverLevel().players().remove(chaser);
                     if (c != null) {
@@ -341,7 +369,15 @@ public final class WhiteSpaceChase {
                 continue;
             }
             if (c.done) {
-                if (now > c.until || !there) {
+                if (c.fighting && (!there || nobodyLeft(server, level, c))) {
+                    // None who came left in it (beaten, gone), or OMORI gone: its music fades away for everyone there.
+                    c.fighting = false;
+                    c.fightOver = now;
+                    if (level != null) {
+                        tellFight(level, c);
+                    }
+                }
+                if (!c.fighting && (now > c.until || !there) && now > c.fightOver + FIGHT_FADE + FIGHT_QUIET + FIGHT_BACK) {
                     it.remove();
                 }
                 continue;
@@ -355,9 +391,11 @@ public final class WhiteSpaceChase {
                 continue;
             }
             if (now - c.start >= END) {
-                // Over: OMORI turned round to whoever came, as it was last seen.
+                // Over: OMORI turned round to whoever came, as it was last seen; the fight on (its boss music).
                 c.done = true;
                 put(omori, c.at, c.yaw + 180);
+                c.fighting = true;
+                tellFight(level, c);
                 continue;
             }
             // Nobody moves meanwhile: OMORI where it is, whoever came in their places, anyone else where they were.
@@ -380,11 +418,36 @@ public final class WhiteSpaceChase {
         if (event.getTo() != WhiteSpace.LEVEL || !(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        long now = player.level().getGameTime();
         for (Map.Entry<UUID, Chase> entry : CHASES.entrySet()) {
-            if (entry.getValue().start >= 0 && !entry.getValue().done) {
-                PacketDistributor.sendToPlayer(player, payload(player.serverLevel(), entry.getKey(), entry.getValue()));
+            Chase c = entry.getValue();
+            if (c.start >= 0 && !c.done) {
+                PacketDistributor.sendToPlayer(player, payload(player.serverLevel(), entry.getKey(), c));
+            } else if (c.done && (c.fighting || now <= c.fightOver + FIGHT_FADE + FIGHT_QUIET + FIGHT_BACK)) {
+                // (Its fight, or its music fading after it.)
+                PacketDistributor.sendToPlayer(player, fightPayload(c));
             }
         }
+    }
+
+    /** Whether none who came after OMORI is left in its fight (in WHITE SPACE, alive, playing). */
+    private static boolean nobodyLeft(MinecraftServer server, @Nullable ServerLevel level, Chase c) {
+        for (UUID id : c.chasers) {
+            ServerPlayer chaser = omori(server, id);
+            if (chaser != null && chaser.level() == level && chaser.isAlive() && !chaser.isSpectator()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static WhiteSpaceFightPayload fightPayload(Chase c) {
+        return new WhiteSpaceFightPayload(PHASE, c.start + END, c.fightOver);
+    }
+
+    /** Everyone in WHITE SPACE told of the fight as it is. */
+    private static void tellFight(ServerLevel level, Chase c) {
+        PacketDistributor.sendToPlayersInDimension(level, fightPayload(c));
     }
 
     // ---------------------------------------------------------------- nobody fights meanwhile

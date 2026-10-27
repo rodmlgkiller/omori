@@ -120,6 +120,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_DROWNING_MUSIC = register("music.boss_fear_drowning");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_HEIGHTS_MUSIC = register("music.boss_fear_heights");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_SPIDERS_MUSIC = register("music.boss_fear_spiders");
+    /** OMORI chased into WHITE SPACE, fighting (WhiteSpaceChase): its boss theme (OmoriSource boss_omori, "OMORI") and, in its
+     * first phase, the white noise under it (amb_white_noise), as troop 891 has them. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BOSS_OMORI_MUSIC = register("music.boss_omori");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BOSS_OMORI_NOISE = register("music.boss_omori_noise");
     public static final DeferredHolder<SoundEvent, SoundEvent> MIRROR_GHOST = register("headspace.ghost_moving");
     /** A picnic eaten (OMORI's SE_Picnic). */
     public static final DeferredHolder<SoundEvent, SoundEvent> PICNIC = register("headspace.picnic");
