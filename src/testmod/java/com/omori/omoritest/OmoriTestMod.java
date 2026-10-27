@@ -10304,11 +10304,17 @@ public final class OmoriTestMod {
         serverCheck(1, "(the other player hits OMORI)", player -> {
             player.invulnerableTime = 0;
             player.hurt(player.damageSources().playerAttack(someone[0]), 1);
+            // (His lines ready again from here: none said just before the hit.)
+            com.omori.omorimod.hector.Hector.resetCooldowns(player);
             return com.omori.omorimod.battle.OmoriBattle.inPlayerCombat(player);
         });
-        serverCheck(40, "in a fight with another player: HECTOR says nothing", player ->
-                com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR) == 0
-                        && com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.WATCHING) == 0);
+        serverCheck(40, "in a fight with another player: HECTOR says nothing", player -> {
+            LOGGER.info("[OMORITEST] in the fight: in player combat {} near cooldown {} watching cooldown {}", com.omori.omorimod.battle.OmoriBattle.inPlayerCombat(player),
+                    com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR),
+                    com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.WATCHING));
+            return com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR) == 0
+                    && com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.WATCHING) == 0;
+        });
         serverCheck(1, "(gone)", player -> {
             player.serverLevel().players().remove(someone[0]);
             return true;
@@ -10335,6 +10341,26 @@ public final class OmoriTestMod {
         step(1, () -> mc.setScreen(null));
         commands(1, "hector set near on", "hector set watching on", "hector say near");
         until(20, "/hector say near: his line at once", () -> boxSays("headspace.omori.hector.near"));
+        // Not in WHITE SPACE: someone there, near, looking at OMORI, and he says nothing.
+        serverCheck(1, "(to WHITE SPACE, no arrival; someone there)", player -> {
+            WhiteSpace.skipNextArrival(player);
+            WhiteSpace.send(player);
+            com.omori.omorimod.hector.Hector.resetCooldowns(player);
+            var whiteSpace = player.serverLevel();
+            someone[0] = net.neoforged.neoforge.common.util.FakePlayerFactory.get(whiteSpace,
+                    new com.mojang.authlib.GameProfile(java.util.UUID.fromString("00000000-0000-0000-0000-0000000004ec"), "Someone"));
+            someone[0].moveTo(player.getX(), player.getY(), player.getZ() + 6, 180, 0);
+            if (!whiteSpace.players().contains(someone[0])) whiteSpace.players().add(someone[0]);
+            return WhiteSpace.isIn(player.level()) && com.omori.omorimod.hector.Hector.near(player) != null;
+        });
+        serverCheck(40, "in WHITE SPACE: HECTOR says nothing (someone near and watching all the same)", player ->
+                com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR) == 0
+                        && com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.WATCHING) == 0);
+        serverCheck(1, "(gone; out of WHITE SPACE)", player -> {
+            player.serverLevel().players().remove(someone[0]);
+            WhiteSpace.leave(player);
+            return true;
+        });
         commands(1, "pocket @s take hector", "hector cooldown reset");
 
         section("omori_sits");
@@ -10553,8 +10579,8 @@ public final class OmoriTestMod {
         step(8, () -> screenshot("omoritest_chase_turning.png"));
         step(20, () -> screenshot("omoritest_chase_turning_2.png"));
         step(25, () -> {
-            check("...OMORI turned round, its knife out, ready (its limbs bending)", com.omori.omorimod.client.WhiteSpaceChaseClient.knifeOut(mc.player)
-                    && com.omori.omorimod.client.DefeatClient.bends(mc.player) != null);
+            check("...OMORI turned round, its arms relaxed (nothing bending), its knife in its hand",
+                    com.omori.omorimod.client.WhiteSpaceChaseClient.knifeOut(mc.player) && com.omori.omorimod.client.DefeatClient.bends(mc.player) == null);
             screenshot("omoritest_chase_ready.png");
         });
         until(40, "over: the camera back in OMORI's own eyes", () -> !com.omori.omorimod.client.WhiteSpaceChaseClient.running()

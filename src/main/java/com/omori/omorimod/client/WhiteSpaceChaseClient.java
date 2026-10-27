@@ -12,7 +12,6 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -46,10 +45,9 @@ import java.util.Set;
  * gone, SE_horror and mini_sme_move at pitch 150, BLACK SPACE's photo a moment over black, noisy and glitching, then
  * black. Then OMORI's face, close, looking straight ahead, a second; the camera draws back and up beside it and whoever
  * came after it is there in the distance (its own head had hidden them), the door they came out of open behind them,
- * while OMORI turns round to them (its face past the camera), its head first, its knife out, ready to fight (its knees
- * and elbows bending as BentLimbs draws them); held, over. Whoever came looks at OMORI all along. Nothing of the HUD, no
- * names or health bars, nobody moving or using anything meanwhile; whoever comes in meanwhile sees it from where it has
- * got to.
+ * while OMORI turns round to them (its face past the camera), its head first, its arms relaxed, its knife in its hand;
+ * held, over. Whoever came looks at OMORI all along. Nothing of the HUD, no names or health bars, nobody moving or using
+ * anything meanwhile; whoever comes in meanwhile sees it from where it has got to.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class WhiteSpaceChaseClient {
@@ -200,14 +198,9 @@ public final class WhiteSpaceChaseClient {
         return ease((t - TURN_FROM) / TURN_TICKS);
     }
 
-    /** How far its knife is out, ready (0 to 1) at {@code t}. */
+    /** How far its knife is out (0 to 1) at {@code t}: in its hand once it is going. */
     private static float ready(float t) {
         return ease((t - READY_FROM) / READY_TICKS);
-    }
-
-    /** Its legs ready ({@code k}): right thigh, right knee, left thigh, left knee (as DefeatClient.legs): its left foot forward. */
-    private static float[] legs(float k) {
-        return new float[]{0.3F * k, 0.45F * k, -0.4F * k, 0.55F * k};
     }
 
     private static Vec3 ahead(float yaw) {
@@ -257,7 +250,7 @@ public final class WhiteSpaceChaseClient {
 
     // ---------------------------------------------------------------- OMORI and whoever came
 
-    /** DefeatClient.pose: OMORI turning round, its knife out (what bends: BentLimbs); whoever came, looking at it. */
+    /** DefeatClient.pose: OMORI turning round, its arms relaxed; whoever came, looking at it (nothing bends: null). */
     @Nullable
     static float[] pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
         if (chase == null || ageInTicks == 0) {
@@ -271,37 +264,19 @@ public final class WhiteSpaceChaseClient {
             model.hat.copyFrom(model.head);
             return null;
         }
-        float turn = turn(t), k = ready(t);
+        float turn = turn(t);
         // Its head straight ahead (its face to the camera), then first round.
         model.head.yRot = -0.7F * Mth.sin(Mth.PI * turn);
-        model.head.xRot = 0.06F * k;
-        if (k <= 0) {
-            model.hat.copyFrom(model.head);
-            return null;
-        }
-        float[] legs = legs(k);
-        model.rightLeg.xRot = legs[0];
-        model.leftLeg.xRot = legs[2];
-        model.rightLeg.yRot = model.leftLeg.yRot = 0;
-        model.rightLeg.zRot = 0.05F * k;
-        model.leftLeg.zRot = -0.05F * k;
-        DefeatClient.bend(model, 0.15F * k);
-        // Its knife up before it, at them; its other hand up too, a guard.
-        model.rightArm.xRot = Mth.lerp(k, model.rightArm.xRot, -1.3F);
-        model.rightArm.yRot = Mth.lerp(k, model.rightArm.yRot, -0.15F);
-        model.rightArm.zRot = Mth.lerp(k, model.rightArm.zRot, 0.05F);
-        model.leftArm.xRot = Mth.lerp(k, model.leftArm.xRot, -0.95F);
-        model.leftArm.yRot = Mth.lerp(k, model.leftArm.yRot, 0.45F);
-        model.leftArm.zRot = Mth.lerp(k, model.leftArm.zRot, -0.05F);
+        model.head.xRot = 0.06F * ready(t);
+        // Its arms let hang, relaxed (its knife loose in its hand), swinging a little behind as it turns.
+        float swing = 0.12F * Mth.sin(Mth.PI * turn);
+        model.rightArm.zRot += swing;
+        model.leftArm.zRot += swing;
         model.hat.copyFrom(model.head);
-        model.rightLeg.visible = model.leftLeg.visible = model.rightArm.visible = model.leftArm.visible = false;
-        if (model instanceof PlayerModel<?> player) {
-            player.rightPants.visible = player.leftPants.visible = player.rightSleeve.visible = player.leftSleeve.visible = false;
-        }
-        return new float[]{legs[1], legs[3], -0.4F * k, -0.75F * k, 1};
+        return null;
     }
 
-    /** Drawn facing the way it is in it: OMORI turning round to whoever came, whoever came at OMORI; OMORI ready, lower. */
+    /** Drawn facing the way it is in it: OMORI turning round to whoever came, whoever came at OMORI. */
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
         LivingEntity entity = event.getEntity();
@@ -316,9 +291,6 @@ public final class WhiteSpaceChaseClient {
         pose.pushPose();
         // (The renderer turns it by its own body's yaw after this.)
         pose.mulPose(Axis.YP.rotationDegrees(body - yaw));
-        if (omori) {
-            pose.translate(0, -DefeatClient.drop(legs(ready(t))), 0);
-        }
         TURNED.add(entity.getId());
     }
 

@@ -32,10 +32,10 @@ import java.util.UUID;
  * battle/WhiteDoorEntity). The moment OMORI is there and someone after it has come, it is cut to (OMORI's arrival cut
  * short, as BASIL's photo falling cuts OMORI to WHITE SPACE in OMORI): OMORI's face, looking ahead, a second; then the
  * camera draws back from it, and whoever came is there, 20 blocks behind it (its own head had hidden them), the door
- * they came out of open behind them (its way back), while OMORI turns round with its knife, ready to fight. Once each
- * time an OMORI flees there and is followed. Everyone in WHITE SPACE sees it (whoever comes in meanwhile, from where it
- * has got to), and nobody moves, fights or uses anything meanwhile. client/WhiteSpaceChaseClient plays it, from
- * WhiteSpaceChasePayload.
+ * they came out of open behind them (its way back), while OMORI turns round to them, its arms relaxed, its knife in its
+ * hand. Once each time an OMORI flees there and is followed. Everyone in WHITE SPACE sees it (whoever comes in
+ * meanwhile, from where it has got to), and nobody moves, fights or uses anything meanwhile.
+ * client/WhiteSpaceChaseClient plays it, from WhiteSpaceChasePayload.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class WhiteSpaceChase {

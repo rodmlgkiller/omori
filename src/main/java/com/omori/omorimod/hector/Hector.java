@@ -26,8 +26,8 @@ import java.util.UUID;
  * HECTOR, KEL's pet rock, in OMORI's IMPORTANT things ("Mari?" gave it on the FOGGY BRIDGE's pier): he tells OMORI, in
  * his small voice (OMORI's smaller text), when another player is within {@link #NEAR} blocks ("someone is near") and when
  * one is looking at OMORI ("someone is watching"), each at most once every {@link #COOLDOWN_TICKS}; not while OMORI is in
- * a combat another player started or keeps going (OmoriBattle.inPlayerCombat). The player chooses what he tells
- * (HectorSettings: OMORI menu, POCKET, IMPORTANT, HECTOR).
+ * a combat another player started or keeps going (OmoriBattle.inPlayerCombat), nor in WHITE SPACE. The player chooses
+ * what he tells (HectorSettings: OMORI menu, POCKET, IMPORTANT, HECTOR).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class Hector {
@@ -113,7 +113,8 @@ public final class Hector {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % EVERY != 0 || player.isSpectator()
-                || !JuiceUtil.isOmori(player) || !has(player) || OmoriBattle.inPlayerCombat(player)) {
+                || !JuiceUtil.isOmori(player) || !has(player) || OmoriBattle.inPlayerCombat(player)
+                || com.omori.omorimod.whitespace.WhiteSpace.isIn(player.level())) {
             return;
         }
         HectorSettings settings = settings(player);
