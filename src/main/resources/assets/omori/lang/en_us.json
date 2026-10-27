@@ -644,6 +644,8 @@
   "command.omori.whitespace.reset": "The WHITE SPACE story of %s player(s) starts over.",
   "command.omori.whitespace.enter": "Sent %s player(s) to WHITE SPACE.",
   "command.omori.whitespace.leave": "%s player(s) left WHITE SPACE.",
+  "command.omori.whitespace.chase": "%s OMORI chased into WHITE SPACE (%s after each).",
+  "command.omori.whitespace.chase.not_omori": "Only an OMORI can be chased into WHITE SPACE.",
   "command.omori.redspace.enter": "Sent %s player(s) to RED SPACE.",
   "command.omori.redspace.leave": "%s player(s) left RED SPACE.",
   "command.omori.blackspace.enter": "Sent %s player(s) to BLACK SPACE.",

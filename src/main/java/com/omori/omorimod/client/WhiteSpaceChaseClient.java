@@ -68,6 +68,8 @@ public final class WhiteSpaceChaseClient {
     private static Marker camera;
     /** Who was drawn turned (and lowered) this frame: put back after. */
     private static final Set<Integer> TURNED = new HashSet<>();
+    /** Stand-ins drawn here for whoever came after OMORI that no client has (/whitespace chase's): their entity ids. */
+    private static final Set<Integer> STAND_INS = new HashSet<>();
 
     static {
         WhiteSpaceChasePayload.clientHandler = WhiteSpaceChaseClient::received;
@@ -89,7 +91,11 @@ public final class WhiteSpaceChaseClient {
             return;
         }
         boolean fresh = chase == null || chase.start() != payload.start() || chase.omori() != payload.omori();
+        if (fresh) {
+            removeStandIns();
+        }
         chase = payload;
+        standIns(payload);
         if (!fresh || mc.level == null) {
             return;
         }
@@ -151,6 +157,38 @@ public final class WhiteSpaceChaseClient {
         }
         camera = null;
         chase = null;
+        removeStandIns();
+    }
+
+    /** Whoever came that isn't really there (/whitespace chase's): a stand-in where they stand, under their id. */
+    private static void standIns(WhiteSpaceChasePayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        for (WhiteSpaceChasePayload.StandIn s : payload.standIns()) {
+            if (mc.level.getEntity(s.id()) != null) {
+                continue;
+            }
+            net.minecraft.client.player.RemotePlayer standIn = new net.minecraft.client.player.RemotePlayer(mc.level,
+                    new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(("stand-in:" + s.name()).getBytes(java.nio.charset.StandardCharsets.UTF_8)), s.name()));
+            standIn.setId(s.id());
+            standIn.moveTo(s.at().x, s.at().y, s.at().z, s.yaw(), 0);
+            standIn.setYHeadRot(s.yaw());
+            standIn.yBodyRot = standIn.yBodyRotO = s.yaw();
+            mc.level.addEntity(standIn);
+            STAND_INS.add(s.id());
+        }
+    }
+
+    private static void removeStandIns() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) {
+            for (int id : STAND_INS) {
+                mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED);
+            }
+        }
+        STAND_INS.clear();
     }
 
     private static float ease(float t) {
@@ -367,6 +405,11 @@ public final class WhiteSpaceChaseClient {
             event.setCanceled(true);
             event.setSwingHand(false);
         }
+    }
+
+    /** For tests: who came after OMORI (entity ids), as told. */
+    public static java.util.List<Integer> chasersForTests() {
+        return chase == null ? java.util.List.of() : chase.chasers();
     }
 
     /** For tests: the camera now (null: none of its own). */

@@ -119,6 +119,58 @@ public final class WhiteSpaceChase {
         }
     }
 
+    // ---------------------------------------------------------------- /whitespace chase
+
+    /** /whitespace chase: how many come after the OMORI, and when (game time). */
+    private record Trial(int count, long comeAt) {
+    }
+
+    private static final Map<UUID, Trial> TRIALS = new HashMap<>();
+    /** /whitespace chase's chasers (fake players, drawn by stand-ins on the clients), by the OMORI they came after. */
+    private static final Map<UUID, List<FakePlayer>> MADE_UP = new HashMap<>();
+    /** The most /whitespace chase makes come. */
+    public static final int MOST_TRIED = 5;
+    /** Its arrival shown this long (ticks) before they come, if it was not in WHITE SPACE yet; else this long. */
+    private static final int TRY_AFTER_ARRIVAL = 100, TRY_AFTER = 20;
+
+    /**
+     * /whitespace chase: the OMORI chased into WHITE SPACE as if it had fled there through its door, by {@code count} who
+     * aren't really there (made up, drawn as stand-ins): to WHITE SPACE first if it isn't there (its arrival, cut short
+     * when they come), they come through a moment later. False: it isn't an OMORI.
+     */
+    public static boolean tryOut(ServerPlayer omori, int count) {
+        if (!JuiceUtil.isOmori(omori)) {
+            return false;
+        }
+        boolean there = WhiteSpace.isIn(omori.level());
+        if (!there) {
+            WhiteSpace.send(omori);
+        }
+        // (The door they came out of: its way back to where it was before WHITE SPACE.)
+        OmoriDefeat.wayBackForChase(omori);
+        TRIALS.put(omori.getUUID(), new Trial(Math.max(1, Math.min(MOST_TRIED, count)),
+                omori.level().getGameTime() + (there ? TRY_AFTER : TRY_AFTER_ARRIVAL)));
+        return true;
+    }
+
+    /** Time for /whitespace chase's chasers to come: through OMORI's (pretend) door, one after the other. */
+    private static void tryNow(ServerPlayer omori, Trial trial) {
+        ServerLevel level = omori.serverLevel();
+        fled(omori, level.getGameTime() + 20 * 60);
+        List<FakePlayer> made = MADE_UP.computeIfAbsent(omori.getUUID(), id -> new ArrayList<>());
+        for (int i = 0; i < trial.count; i++) {
+            String name = "Chaser" + (i + 1);
+            FakePlayer chaser = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                    UUID.nameUUIDFromBytes((OmoriMod.MOD_ID + ":chaser:" + i).getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
+            chaser.moveTo(WhiteSpace.SPAWN.x, WhiteSpace.SPAWN.y, WhiteSpace.SPAWN.z, 0, 0);
+            if (!level.players().contains(chaser)) {
+                level.players().add(chaser);
+            }
+            made.add(chaser);
+            chaserCame(chaser, omori.getUUID());
+        }
+    }
+
     /** Whether a chase is being played in {@code level} now (nobody moves or fights). */
     public static boolean playing(net.minecraft.world.level.Level level) {
         if (!WhiteSpace.isIn(level)) {
@@ -212,7 +264,7 @@ public final class WhiteSpaceChase {
     private static void put(ServerPlayer player, Vec3 at, float yaw) {
         player.setDeltaMovement(Vec3.ZERO);
         if (player instanceof FakePlayer) {
-            // (Tests' fake players: no client to tell.)
+            // (Made up, /whitespace chase's or tests': no client to tell.)
             player.moveTo(at.x, at.y, at.z, yaw, 0);
         } else {
             player.connection.teleport(at.x, at.y, at.z, yaw, 0);
@@ -229,19 +281,52 @@ public final class WhiteSpaceChase {
     private static WhiteSpaceChasePayload payload(ServerLevel level, UUID omoriId, Chase c) {
         ServerPlayer omori = omori(level.getServer(), omoriId);
         List<Integer> chasers = new ArrayList<>();
+        List<WhiteSpaceChasePayload.StandIn> standIns = new ArrayList<>();
         for (UUID id : c.chasers) {
             ServerPlayer chaser = omori(level.getServer(), id);
             if (chaser != null && chaser.level() == level) {
                 chasers.add(chaser.getId());
+                if (chaser instanceof FakePlayer) {
+                    // (No client has it: drawn there as a stand-in.)
+                    standIns.add(new WhiteSpaceChasePayload.StandIn(chaser.getId(), chaser.getGameProfile().getName(), chaser.position(),
+                            chaser.getYRot()));
+                }
             }
         }
-        return new WhiteSpaceChasePayload(omori == null ? -1 : omori.getId(), c.start, c.at, c.yaw, chasers);
+        return new WhiteSpaceChasePayload(omori == null ? -1 : omori.getId(), c.start, c.at, c.yaw, chasers, standIns);
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         ServerLevel level = server.getLevel(WhiteSpace.LEVEL);
+        // /whitespace chase: they come when it is time (OMORI still in WHITE SPACE); gone again once it is over.
+        for (Iterator<Map.Entry<UUID, Trial>> it = TRIALS.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Trial> entry = it.next();
+            ServerPlayer omori = server.getPlayerList().getPlayer(entry.getKey());
+            if (omori == null || !WhiteSpace.isIn(omori.level())) {
+                // (Not there after all: still on its way, or gone.)
+                if (omori == null || omori.level().getGameTime() > entry.getValue().comeAt + 200) it.remove();
+                continue;
+            }
+            if (omori.level().getGameTime() >= entry.getValue().comeAt) {
+                it.remove();
+                tryNow(omori, entry.getValue());
+            }
+        }
+        for (Iterator<Map.Entry<UUID, List<FakePlayer>>> it = MADE_UP.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, List<FakePlayer>> entry = it.next();
+            Chase c = CHASES.get(entry.getKey());
+            if (c == null || c.done) {
+                for (FakePlayer chaser : entry.getValue()) {
+                    chaser.serverLevel().players().remove(chaser);
+                    if (c != null) {
+                        c.chasers.remove(chaser.getUUID());
+                    }
+                }
+                it.remove();
+            }
+        }
         for (Iterator<Map.Entry<UUID, Chase>> it = CHASES.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Chase> entry = it.next();
             Chase c = entry.getValue();

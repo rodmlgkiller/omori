@@ -10523,8 +10523,9 @@ public final class OmoriTestMod {
         until(20, "...its arrival cut short, no music, the cinematic's camera", () -> com.omori.omorimod.client.WhiteSpaceChaseClient.running()
                 && !(mc.screen instanceof WhiteSpaceIntroScreen) && mc.getCameraEntity() != mc.player
                 && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
-        step(0, () -> standIn(chasers[0], "Chaser"));
-        step(1, () -> screenshot("omoritest_chase_cut_flash.png"));
+        step(1, () -> check("...whoever came (not really there here) drawn as a stand-in", mc.level.getEntity(chasers[0].getId())
+                instanceof net.minecraft.client.player.RemotePlayer));
+        step(0, () -> screenshot("omoritest_chase_cut_flash.png"));
         step(7, () -> screenshot("omoritest_chase_cut_black.png"));
         step(12, () -> {
             var camera = com.omori.omorimod.client.WhiteSpaceChaseClient.cameraForTests();
@@ -10541,7 +10542,7 @@ public final class OmoriTestMod {
             com.omori.omorimod.whitespace.WhiteSpaceChase.chaserCame(chasers[1], player.getUUID());
             return chasers[1].position().distanceTo(com.omori.omorimod.whitespace.WhiteSpaceChase.placeForTests(player, 1)) < 0.1;
         });
-        step(1, () -> standIn(chasers[1], "Another"));
+        step(1, () -> check("...drawn too", mc.level.getEntity(chasers[1].getId()) instanceof net.minecraft.client.player.RemotePlayer));
         step(1, () -> mc.options.keyUp.setDown(true));
         serverCheck(1, "nobody fights meanwhile", player -> {
             float before = chasers[0].getHealth();
@@ -10591,6 +10592,29 @@ public final class OmoriTestMod {
             }
         });
         commands(1, "whitespace @s leave");
+        // /whitespace chase, to try it alone: from outside WHITE SPACE (its arrival first, cut short a moment later), 3 made
+        // up after it, drawn as stand-ins, gone again once it is over.
+        commands(1, "whitespace chase 3");
+        until(40, "/whitespace chase: to WHITE SPACE, its arrival", () -> mc.screen instanceof WhiteSpaceIntroScreen && WhiteSpaceClient.inWhiteSpace());
+        java.util.List<Integer> madeUp = new java.util.ArrayList<>();
+        until(160, "...cut short a moment later: 3 after it, each drawn where they stand", () -> {
+            var ids = com.omori.omorimod.client.WhiteSpaceChaseClient.chasersForTests();
+            if (!com.omori.omorimod.client.WhiteSpaceChaseClient.running() || ids.size() < 3 || mc.screen instanceof WhiteSpaceIntroScreen) return false;
+            java.util.Set<String> places = new java.util.HashSet<>();
+            for (int id : ids) {
+                if (!(mc.level.getEntity(id) instanceof net.minecraft.client.player.RemotePlayer standIn)) return false;
+                places.add(standIn.blockPosition().toShortString());
+            }
+            madeUp.clear();
+            madeUp.addAll(ids);
+            return places.size() == 3;
+        });
+        step(95, () -> screenshot("omoritest_chase_command.png"));
+        until(40, "...over: the stand-ins gone", () -> !com.omori.omorimod.client.WhiteSpaceChaseClient.running()
+                && madeUp.stream().allMatch(id -> mc.level.getEntity(id) == null));
+        serverCheck(2, "...and the made-up ones gone from WHITE SPACE", player -> player.serverLevel().players().stream()
+                .noneMatch(p -> p instanceof net.neoforged.neoforge.common.util.FakePlayer));
+        commands(1, "whitespace @s leave");
     }
 
     /** A fake player (not an OMORI) come into WHITE SPACE, in its middle, as through a WHITE DOOR. */
@@ -10601,18 +10625,6 @@ public final class OmoriTestMod {
         fake.setHealth(fake.getMaxHealth());
         if (!level.players().contains(fake)) level.players().add(fake);
         return fake;
-    }
-
-    /** A fake player drawn on the client (it has none of its own): a stand-in where it is, with its id. */
-    private static void standIn(net.minecraft.server.level.ServerPlayer player, String name) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        var remote = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(player.getUUID(), name));
-        remote.setId(player.getId());
-        remote.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
-        remote.setYHeadRot(player.getYRot());
-        remote.yBodyRot = remote.yBodyRotO = player.getYRot();
-        mc.level.addEntity(remote);
     }
 
     /** The camera (client side) at {@code at}, looking at {@code target}; null: back in the player's own eyes. */

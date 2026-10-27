@@ -717,6 +717,27 @@ public final class OmoriDefeat {
     }
 
     /**
+     * /whitespace chase (WhiteSpaceChase#tryOut): a way back out of WHITE SPACE for whoever comes after {@code omori}, as if
+     * it had fled there through its door, to where it was before WHITE SPACE (or the world's spawn); unless it has one.
+     */
+    public static void wayBackForChase(ServerPlayer omori) {
+        UUID id = WAY_BACK_DOORS.get(omori.getUUID());
+        if (WAYS_BACK.containsKey(omori.getUUID()) || id != null && omori.serverLevel().getEntity(id) instanceof WhiteDoorEntity door && door.isAlive()) {
+            return;
+        }
+        com.omori.omorimod.whitespace.ReturnPoint back = omori.getData(com.omori.omorimod.ModAttachments.WHITE_SPACE_RETURN);
+        WayBack way;
+        if (back.known()) {
+            way = new WayBack(back.dimension(), new Vec3(back.x(), back.y(), back.z()), back.yRot(), omori.level().getGameTime());
+        } else {
+            ServerLevel overworld = omori.server.overworld();
+            BlockPos spawn = overworld.getSharedSpawnPos();
+            way = new WayBack(overworld.dimension(), Vec3.atBottomCenterOf(spawn), overworld.getSharedSpawnAngle(), omori.level().getGameTime());
+        }
+        WAYS_BACK.put(omori.getUUID(), way);
+    }
+
+    /**
      * WHITE SPACE's way back for {@code omori} at {@code spot}, facing {@code yaw}, and open (WhiteSpaceChase: the door
      * whoever went after it came out of): there now if it wasn't open yet, else moved there.
      */
