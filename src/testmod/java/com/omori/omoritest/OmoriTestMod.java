@@ -10018,6 +10018,8 @@ public final class OmoriTestMod {
         });
         commands(1, "fill 1009 -60 1009 1015 -55 1015 air", "tp @s 1000.5 -60 1000.5 0 0", "gamemode creative");
 
+        sectionsFour(mc, startingGuiScale);
+
         section("end");
         step(1, () -> setGuiScale(startingGuiScale));
         step(5, () -> {
@@ -10040,6 +10042,203 @@ public final class OmoriTestMod {
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(OmoriTestMod::skipExperimentalWarning);
         NeoForge.EVENT_BUS.addListener(OmoriTestMod::quietAway);
+    }
+
+    private void sectionsFour(Minecraft mc, int startingGuiScale) {
+        section("beach_pier");
+        // NORTH COAST (map 90): the shore round its pier moving on both sides; its rocks at the sides standing whole.
+        float beachY = HsWorld.placement(90).y();
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", "time set noon", forestTp(90, 9.5F, 16.5F, beachY + 8, 180, 50));
+        step(1, () -> mc.options.hideGui = true);
+        step(60, () -> screenshot("omoritest_beach_pier_bulge_0.png"));
+        step(4, () -> screenshot("omoritest_beach_pier_bulge_1.png"));
+        step(4, () -> screenshot("omoritest_beach_pier_bulge_2.png"));
+        commands(1, forestTp(90, 6, 15, beachY + 4, 135, 15));
+        step(40, () -> screenshot("omoritest_beach_rocks_west.png"));
+        commands(1, forestTp(90, 13, 15, beachY + 4, -135, 15));
+        step(40, () -> screenshot("omoritest_beach_rocks_east.png"));
+        commands(1, forestTp(90, 3.5F, 14, beachY + 2.6F, 160, 10));
+        step(40, () -> screenshot("omoritest_beach_rocks_west_near.png"));
+        commands(1, forestTp(90, 16.5F, 14, beachY + 2.6F, -160, 10));
+        step(40, () -> screenshot("omoritest_beach_rocks_east_near.png"));
+        commands(1, forestTp(90, 9.5F, 2, beachY + 5, 0, 25));
+        step(40, () -> screenshot("omoritest_beach_from_sea.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+
+        section("foggy_pier");
+        // The FOGGY BRIDGE's pier (map 326) with "Mari?" (headspace/FoggyPier): its walkway north to its end not there at
+        // first; through the door of smoke with her, the door and its walkway there while in OMORI's sight, then gone;
+        // walking about with her, her lines in turn (OMORI still while she speaks; HECTOR out of her pocket, his "..."
+        // slowly with his face, into the IMPORTANT things); with the last both walkways there again; at the pier's end the
+        // figure on the platform turns, looks at OMORI and fades away, KEY R behind OMORI.
+        HsWorld.Placement pierAt = HsWorld.placement(326), eastAt = HsWorld.placement(101);
+        commands(1, "class @s omori", "gamemode survival", "vastforest unlock all", "mari reset", "mari pier none", "pocket @s take hector",
+                "keys @s take R", "effect give @s minecraft:resistance 900 4 true", "effect give @s minecraft:saturation 900 1 true", "time set noon",
+                forestTp(326, 17.5F, 19.5F, pierAt.y() + 1, 180, 10));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        until(60, "the pier at first: its walkway north to its end not there (its part drawn without it)", () ->
+                (com.omori.omorimod.client.FoggyPierClient.variant(326, 16, 16) & 1) != 0 && !com.omori.omorimod.client.FoggyPierClient.wayGoneForTests());
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(30, () -> mc.options.keyUp.setDown(false));
+        serverCheck(2, "...walked into: a wall where it isn't", player -> {
+            LOGGER.info("[OMORITEST] walking north from the maze's top walkway: at row {}", Headspace.tileY(326, player.getZ()));
+            return Headspace.tileY(326, player.getZ()) > 18.9F;
+        });
+        // (From over the maze's top walkway: where the walkway north would be, the sea; within the fog.)
+        commands(1, "gamemode spectator", forestTp(326, 17.5F, 22.5F, pierAt.y() + 6, 180, 30));
+        step(1, () -> mc.options.hideGui = true);
+        step(40, () -> screenshot("omoritest_pier_before_above.png"));
+        step(1, () -> mc.options.hideGui = false);
+        // Onto the pier through the EAST FOREST BRIDGE's door of smoke, "Mari?" following.
+        commands(1, "gamemode survival", forestTp(101, 73.5F, 2.5F, eastAt.y() + 1, 180, 10));
+        java.util.UUID[] pierMari = {null};
+        serverCheck(20, "(\"Mari?\" following OMORI on the EAST FOREST BRIDGE)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.summonFor(player);
+            if (mari == null) return false;
+            mari.teleportTo(player.getX(), player.getY(), player.getZ() + 2);
+            pierMari[0] = mari.getUUID();
+            return true;
+        });
+        serverCheck(5, "(OMORI into the bridge's way north)", player -> {
+            player.teleportTo(player.serverLevel(), eastAt.blockX(73) + 1, eastAt.y() + 1, eastAt.blockZ(0) + 1, 180, 10);
+            return true;
+        });
+        serverUntil(80, "through the door with \"Mari?\": on the pier, she just behind OMORI; its door to go once out of sight", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            boolean ok = Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 326 && mari != null && mari.getUUID().equals(pierMari[0])
+                    && mari.distanceTo(player) < 4 && com.omori.omorimod.headspace.FoggyPier.stage(player) == com.omori.omorimod.headspace.FoggyPier.Stage.ARRIVED;
+            if (ok) LOGGER.info("[OMORITEST] on the pier at {}, {} with \"Mari?\"", Headspace.tileX(326, player.getX()), Headspace.tileY(326, player.getZ()));
+            return ok;
+        });
+        // Its door in sight (from the maze's south walkway, looking its way): still there.
+        serverCheck(30, "(on the maze's south walkway, looking at the door; \"Mari?\" by OMORI)", player -> {
+            player.teleportTo(player.serverLevel(), pierAt.blockX(21) + 1, pierAt.y() + 1, pierAt.blockZ(35) + 1, 45, 15);
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null) mari.teleportTo(pierAt.blockX(22) + 1, pierAt.y() + 1, pierAt.blockZ(35) + 1);
+            return true;
+        });
+        step(30, () -> check("the door in sight: the way back still there", com.omori.omorimod.client.FoggyPierClient.waySeenForTests()
+                && com.omori.omorimod.client.FoggyPierClient.stage() == com.omori.omorimod.headspace.FoggyPier.Stage.ARRIVED
+                && !com.omori.omorimod.client.FoggyPierClient.wayGoneForTests()));
+        step(1, () -> mc.options.hideGui = true);
+        step(1, () -> screenshot("omoritest_pier_door_in_sight.png"));
+        step(1, () -> mc.options.hideGui = false);
+        // Turned away from it: out of sight, gone.
+        serverCheck(1, "(OMORI turned away from it)", player -> {
+            player.teleportTo(player.serverLevel(), player.getX(), player.getY(), player.getZ(), -135, 10);
+            return true;
+        });
+        serverUntil(60, "out of OMORI's sight: the way back gone (lost on the pier)", player ->
+                com.omori.omorimod.headspace.FoggyPier.stage(player) == com.omori.omorimod.headspace.FoggyPier.Stage.LOST);
+        serverCheck(1, "...its walkway a wall for OMORI and \"Mari?\"", player -> {
+            BlockPos p = new BlockPos(pierAt.blockX(17), pierAt.y() + 1, pierAt.blockZ(37));
+            var state = player.level().getBlockState(p);
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            boolean wall = !state.getCollisionShape(player.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(player)).isEmpty();
+            boolean mariWall = mari != null && !state.getCollisionShape(player.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(mari)).isEmpty();
+            LOGGER.info("[OMORITEST] the way back's block {}: a wall for OMORI {}, for \"Mari?\" {}", state, wall, mariWall);
+            return wall && mariWall;
+        });
+        until(20, "...its part drawn without it, its door of smoke gone", () -> (com.omori.omorimod.client.FoggyPierClient.variant(326, 16, 32) & 2) != 0
+                && com.omori.omorimod.client.FoggyPierClient.wayGoneForTests());
+        commands(1, "gamemode spectator", forestTp(326, 17.5F, 32.5F, pierAt.y() + 6, 0, 30));
+        step(1, () -> mc.options.hideGui = true);
+        step(40, () -> screenshot("omoritest_pier_lost_above.png"));
+        commands(1, forestTp(326, 17.5F, 31.5F, pierAt.y() + 3, 0, 15));
+        step(40, () -> screenshot("omoritest_pier_lost_where_door_was.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival", forestTp(326, 17.5F, 35.5F, pierAt.y() + 1, -90, 5));
+        serverCheck(2, "(\"Mari?\" behind OMORI)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null) mari.teleportTo(pierAt.blockX(16) + 1, pierAt.y() + 1, pierAt.blockZ(35) + 1);
+            return true;
+        });
+        // Walking back and forth along the maze's south walkway: each of her lines in turn.
+        String[][] pierLines = {{"pier.0"}, {"pier.1"}, {"pier.2"}, {"pier.3.0", "pier.3.1"}, {"pier.4.0", "pier.4.hector", "pier.4.1", "pier.4.got"}, {"pier.5"}};
+        for (int n = 0; n < pierLines.length; n++) {
+            String beat = "pier." + n;
+            String[] lines = pierLines[n];
+            step(1, () -> mc.options.keyUp.setDown(true));
+            until(1500, "walking on with \"Mari?\": her line " + n, () -> {
+                var p = mc.player;
+                float tx = Headspace.tileX(326, p.getX());
+                if (tx > 26) p.setYRot(90);
+                if (tx < 7) p.setYRot(-90);
+                return scene() != null && scene().stateForTests().startsWith(beat + " ");
+            });
+            step(1, () -> mc.options.keyUp.setDown(false));
+            for (String line : lines) {
+                String key = "headspace.omori.story." + line;
+                until(200, "...\"" + line + "\"", () -> sceneLineIs(key));
+                if (line.equals("pier.4.hector")) {
+                    step(12, () -> {
+                        int typed = scene() == null ? -1 : scene().typedForTests();
+                        Component speaker = scene() == null ? null : scene().speaker();
+                        LOGGER.info("[OMORITEST] HECTOR's line: speaker {}, {} letter(s) typed after 12 ticks, face {}", speaker == null ? null : speaker.getString(),
+                                typed, com.omori.omorimod.client.MariFaces.other(scene().line()));
+                        check("HECTOR says it, with his face, slowly (a dot or two typed after 12 ticks, not all three)", speaker != null
+                                && speaker.getString().equals("HECTOR") && com.omori.omorimod.client.MariFaces.other(scene().line()) != null && typed >= 1 && typed < 3);
+                    });
+                    step(1, () -> screenshot("omoritest_pier_hector.png"));
+                }
+                if (line.equals("pier.4.got")) {
+                    serverCheck(1, "HECTOR in OMORI's IMPORTANT things", player -> com.omori.omorimod.pocket.PocketUtil.get(player)
+                            .count(com.omori.omorimod.pocket.PocketItem.HECTOR) == 1);
+                    step(10, () -> screenshot("omoritest_pier_hector_got.png"));
+                }
+                if (line.equals("pier.5")) {
+                    step(20, () -> screenshot("omoritest_pier_see_something.png"));
+                    serverCheck(1, "with her last line, both walkways there again", player ->
+                            com.omori.omorimod.headspace.FoggyPier.stage(player) == com.omori.omorimod.headspace.FoggyPier.Stage.FOUND);
+                }
+                if (line.equals("pier.0") || line.equals("pier.3.1")) {
+                    step(10, () -> screenshot("omoritest_" + line.replace('.', '_') + ".png"));
+                }
+                advance(key);
+            }
+        }
+        until(60, "...drawn there again (its door too)", () -> com.omori.omorimod.client.FoggyPierClient.variant(326, 16, 16) == 0
+                && com.omori.omorimod.client.FoggyPierClient.variant(326, 16, 32) == 0 && !com.omori.omorimod.client.FoggyPierClient.wayGoneForTests());
+        // To the pier's end: the figure on the platform.
+        commands(1, forestTp(326, 17.5F, 19.5F, pierAt.y() + 1, 180, 0));
+        serverCheck(2, "(\"Mari?\" behind OMORI)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null) mari.teleportTo(pierAt.blockX(19) + 1, pierAt.y() + 1, pierAt.blockZ(19) + 1);
+            return true;
+        });
+        step(20, () -> mc.options.hideGui = true);
+        step(1, () -> screenshot("omoritest_pier_reach.png"));
+        step(1, () -> mc.options.hideGui = false);
+        step(1, () -> mc.options.keyUp.setDown(true));
+        until(100, "walked to the pier's end (its walkway there now): the figure on the platform", () ->
+                scene() != null && scene().stateForTests().startsWith("pier_figure "));
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(4, () -> screenshot("omoritest_pier_figure_0.png"));
+        until(30, "...it turns (left)", () -> com.omori.omorimod.client.FoggyPierClient.figureDirForTests() == 4);
+        step(3, () -> screenshot("omoritest_pier_figure_1.png"));
+        until(30, "...it looks at OMORI", () -> com.omori.omorimod.client.FoggyPierClient.figureDirForTests() == 2);
+        step(5, () -> screenshot("omoritest_pier_figure_2.png"));
+        until(40, "...it fades away", () -> com.omori.omorimod.client.FoggyPierClient.figureAlpha() < 0.7F);
+        step(1, () -> screenshot("omoritest_pier_figure_3.png"));
+        serverUntil(80, "...gone: KEY R just behind OMORI", player -> {
+            var keys = player.level().getEntitiesOfClass(com.omori.omorimod.hangman.KeyEntity.class, player.getBoundingBox().inflate(3),
+                    k -> k.letter() == 'R');
+            return com.omori.omorimod.headspace.FoggyPier.stage(player) == com.omori.omorimod.headspace.FoggyPier.Stage.DONE && !keys.isEmpty();
+        });
+        step(5, () -> {
+            mc.player.setYRot(0);
+            mc.player.setXRot(35);
+            mc.options.hideGui = true;
+        });
+        step(10, () -> screenshot("omoritest_pier_key_behind.png"));
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(1, "the way back a walkway again (no wall)", player -> {
+            BlockPos p = new BlockPos(pierAt.blockX(17), pierAt.y() + 1, pierAt.blockZ(37));
+            return player.level().getBlockState(p).getCollisionShape(player.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(player)).isEmpty();
+        });
+        commands(1, "mari reset", "mari pier none", "pocket @s take hector", "keys @s take R", "kill @e[type=omori:key,distance=..20]", "effect clear @s");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
     }
 
     /** Whether the test client is silent now (its window minimised or in the background). */

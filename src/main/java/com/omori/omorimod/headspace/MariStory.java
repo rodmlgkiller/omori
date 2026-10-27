@@ -547,19 +547,20 @@ public final class MariStory {
     /**
      * Her OMORI through a way to another map (a bridge's door of smoke, any of the Vast Forest's ways): following it and
      * near it, she comes along as OMORI's party does, the same "Mari?" just behind it there, the screen still black (no
-     * glitch: she was never left behind).
+     * glitch: she was never left behind). Whether she does.
      */
-    public static void comeAlong(ServerPlayer player, ServerLevel fromLevel, Vec3 from) {
+    public static boolean comeAlong(ServerPlayer player, ServerLevel fromLevel, Vec3 from) {
         MariEntity mari = loaded(player.server);
         if (mari == null || mari.level() != fromLevel || !player.getUUID().equals(mari.owner()) || mari.vanished() || mari.isPassenger()
                 || mari.picnic.stage() != MariPicnic.Stage.NONE || mari.position().distanceToSqr(from) > COME_ALONG * COME_ALONG) {
-            return;
+            return false;
         }
         mari.getNavigation().stop();
         // Where she is kept going (not unloaded with OMORI gone) until the place it went to is there: a few ticks, the
         // screen still black.
         fromLevel.getChunkSource().addRegionTicket(COMING_ALONG, mari.chunkPosition(), 2, mari.getId());
         comeAlongThere(player, mari, COME_ALONG_TRIES);
+        return true;
     }
 
     private static final int COME_ALONG_TRIES = 20;

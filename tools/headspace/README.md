@@ -66,6 +66,19 @@ by its pier), or copies another of its tiles (`x,y=sx,sy`); run `Moving.java` on
 
     java -cp "gson-2.10.jar;cls" Repaint <workDir> <omori/src/main/resources/assets/omori> 90 1,13 2,13 ... 19,16=18,16
 
+`Moving.MIRRORED` draws some tiles as another tile of the map mirrored left to right (its layers flipped, the sea under
+them as it is), moving as it does: NORTH COAST's shore round its pier has its left side as its right (what was under
+OMORI's wave piece there never moved). Repaint those tiles too (`Repaint ... 90 7,12 7,13`), then run `Moving.java`.
+
+## Rock piles (`Piles.java`)
+
+NORTH COAST's rocky sides are one pile of rocks (55 x 47 pixels) drawn over and over; some came out of Hs in the tiles'
+pieces (and the ones at the map's sides only their half on the map), each standing on its own, showing where it was cut.
+`Piles.java` stands each of those piles whole instead, where OMORI draws it (past the map's side for the halves), as the
+pile drawing already in the things atlas, the pieces left out (run after Hs on map 90):
+
+    java -cp gson-2.10.jar Piles.java <omori/src/main/resources/assets/omori> 90
+
 ## Pinwheels (`Pinwheels.java`)
 
 Hs draws each pinwheel whole (its head, DW_VastForest's pole under it down to the ground, at the very column OMORI

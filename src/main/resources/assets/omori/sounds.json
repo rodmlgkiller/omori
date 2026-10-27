@@ -128,6 +128,7 @@
   "mari.cook": {"sounds": ["omori:mari/ba_cook_1"]},
   "mari.munch": {"sounds": ["omori:mari/gen_munch"]},
   "mari.heart_heal": {"sounds": ["omori:mari/ba_heart_heal"]},
+  "mari.pocket": {"subtitle": "subtitles.omori.mari.pocket", "sounds": ["omori:item/kite"]},
   "defeat.heartbeat": {"sounds": ["omori:defeat/heartbeat"]},
   "defeat.heartbeat_loop": {"sounds": [{"name": "omori:defeat/heartbeat_loop", "stream": true}]},
   "defeat.ekg_beep": {"sounds": ["omori:defeat/ekg_beep"]},

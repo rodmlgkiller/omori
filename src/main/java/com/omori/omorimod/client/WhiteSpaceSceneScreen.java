@@ -143,6 +143,8 @@ public class WhiteSpaceSceneScreen extends Screen {
         Phase phase = Phase.OPENING;
         float phaseStart = frame();
         int selected, sounded;
+        /** Frames a letter takes to be typed (OMORI's 1; more: said slowly, each letter heard). */
+        float pace = 1;
         /** A choice that can't be chosen (-1: none): it glitches into {@code instead} (since glitchStart, -1: not yet). */
         int forbidden = -1, instead;
         float glitchStart = -1;
@@ -162,7 +164,7 @@ public class WhiteSpaceSceneScreen extends Screen {
         int typed() {
             return switch (phase) {
                 case OPENING -> -1;
-                case TYPING -> (int) (frame() - phaseStart);
+                case TYPING -> (int) ((frame() - phaseStart) / pace);
                 default -> Integer.MAX_VALUE;
             };
         }
@@ -415,10 +417,13 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "kite_look" -> screen.kiteLook();
             case "kite" -> screen.kiteTaken(false);
             case "kite_mari" -> screen.kiteTaken(true);
+            case "pier_figure" -> screen.pierFigure();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
                     if (segment != null) screen.segmentComesBack(segment);
+                } else if (beat.startsWith("pier.")) {
+                    screen.pier(Integer.parseInt(beat.substring("pier.".length())));
                 }
             }
         }
@@ -504,8 +509,45 @@ public class WhiteSpaceSceneScreen extends Screen {
         then(fadeOut(), send(WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE), wait(20), message(storyLine("mailbox_taken.0")), wait(10), fadeIn());
     }
 
+    /** HECTOR's "..." said slowly: each dot a third of a second. */
+    private static final float HECTOR_PACE = 20;
+
+    /**
+     * Lost on the FOGGY BRIDGE's pier with "Mari?" (headspace/FoggyPier), her line n as OMORI walks: OMORI...; worried
+     * about their friends?; ...; scary, but they'll all be together again; KEL wouldn't leave HECTOR for long: out of her
+     * pocket, HECTOR's own "..." (slowly, with his face), "Here, OMORI.": in its IMPORTANT things; last, she can see
+     * something (OMORI turned to the pier's end and the platform past it, its walkways coming back).
+     */
+    private void pier(int n) {
+        then(wait(10));
+        switch (n) {
+            case 3 -> then(message(storyLine("pier.3.0")), message(storyLine("pier.3.1")));
+            case 4 -> then(message(storyLine("pier.4.0", com.omori.omorimod.item.HectorItem.hector())), sound(ModSounds.MARI_POCKET, 1), wait(40),
+                    slowly(Component.literal("HECTOR"), storyLine("pier.4.hector"), HECTOR_PACE), message(storyLine("pier.4.1")),
+                    sound(ModSounds.ITEM_GET, 1), message(storyLine("pier.4.got", com.omori.omorimod.item.HectorItem.hector())));
+            case 5 -> then(call(() -> ForestStoryClient.focus(FoggyPierClient.reachEnd(), 30)), wait(25), message(storyLine("pier.5")),
+                    call(ForestStoryClient::unfocus));
+            default -> then(message(storyLine("pier." + n)));
+        }
+    }
+
+    /**
+     * At the pier's end: the dark figure on the platform past it (map 326's event 5), OMORI's eyes on it: 20 frames, it
+     * turns left; 40, it turns to OMORI; 50, it fades away (50 frames).
+     */
+    private void pierFigure() {
+        net.minecraft.world.phys.Vec3 at = FoggyPierClient.figure().add(0, 1.2, 0);
+        then(call(() -> ForestStoryClient.focus(at, 25)), wait(20), call(() -> FoggyPierClient.figureTurn(4)), wait(40),
+                call(() -> FoggyPierClient.figureTurn(2)), wait(50), call(FoggyPierClient::figureFade), wait(FoggyPierClient.FIGURE_FADE_FRAMES + 10),
+                call(ForestStoryClient::unfocus));
+    }
+
     private static Component storyLine(String key) {
         return Component.translatable(STORY + key);
+    }
+
+    private static Component storyLine(String key, Object... args) {
+        return Component.translatable(STORY + key, args);
     }
 
     private void storyLines(String beat, int count) {
@@ -901,6 +943,17 @@ public class WhiteSpaceSceneScreen extends Screen {
         return message(speaker, text, List.of(), -1, null);
     }
 
+    /** A line someone says slowly: each letter {@code pace} frames (each heard). */
+    private Step slowly(@Nullable Component speaker, Component text, float pace) {
+        Step step = message(speaker, text);
+        return f -> {
+            if (message != null && message.text == text) {
+                message.pace = pace;
+            }
+            return step.update(f);
+        };
+    }
+
     private Step message(@Nullable Component speaker, Component text, List<Component> choices, int cancel, @Nullable IntConsumer chosen) {
         Step step = message(text, choices, cancel, chosen);
         return f -> {
@@ -925,7 +978,8 @@ public class WhiteSpaceSceneScreen extends Screen {
             }
             if (m.phase == Phase.TYPING) {
                 int typed = Math.min(m.typed(), OmoriMessageBox.length(text));
-                if (typed / OmoriMessageBox.LETTERS_PER_SOUND > m.sounded / OmoriMessageBox.LETTERS_PER_SOUND) {
+                int perSound = m.pace > 1 ? 1 : OmoriMessageBox.LETTERS_PER_SOUND;
+                if (typed / perSound > m.sounded / perSound) {
                     OmoriMessageBox.letterSound();
                 }
                 m.sounded = Math.max(m.sounded, typed);
@@ -1114,6 +1168,11 @@ public class WhiteSpaceSceneScreen extends Screen {
     @Nullable
     public Component speaker() {
         return message == null ? null : message.speaker;
+    }
+
+    /** How many letters of the line being shown are typed (-1: none, or the box still opening). */
+    public int typedForTests() {
+        return message == null ? -1 : Math.min(message.typed(), OmoriMessageBox.length(message.text));
     }
 
     /** The choices, once the line is typed out (else none). */

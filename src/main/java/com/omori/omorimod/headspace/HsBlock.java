@@ -18,12 +18,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The Vast Forest's invisible blocks (the maps' art is drawn by HeadspaceAnchor's renderer): its floor, the forest
  * and things nobody walks through, and the ones used: the mirror (looked at), the signpost (read), a picnic's food
  * (eaten), a bench (sat on), the RECYCLING MACHINE (its list), what says something in BLACK SPACE's sequences (talked
- * to), KITE KID's kite (taken, by each OMORI for itself: Kite).
+ * to), KITE KID's kite (taken, by each OMORI for itself: Kite), the FOGGY BRIDGE's pier's walkways that come and go
+ * (walked on where they are there for each: FoggyPier).
  */
 public class HsBlock extends Block {
 
     public enum Kind {
-        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE, PIER
     }
 
     private final Kind kind;
@@ -53,7 +54,7 @@ public class HsBlock extends Block {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
-            case PLAIN -> Shapes.empty();
+            case PLAIN, PIER -> Shapes.empty();
             case MIRROR, MAILBOX, TALK_WALL, RECYCLE -> Shapes.block();
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, false), POST);
             case PICNIC, TALK -> FOOD;
@@ -70,8 +71,18 @@ public class HsBlock extends Block {
             case PICNIC, TALK, KITE -> Shapes.empty();
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
+            case PIER -> FoggyPier.wall(context, pos);
             default -> Shapes.block();
         };
+    }
+
+    /**
+     * A pier's walkway that comes and goes may be on a path (only where it is there does anyone walk on: it is a dead end;
+     * where it isn't, its wall for whoever walks into it stops them).
+     */
+    @Override
+    protected boolean isPathfindable(BlockState state, net.minecraft.world.level.pathfinder.PathComputationType type) {
+        return kind == Kind.PIER || super.isPathfindable(state, type);
     }
 
     @Override
@@ -81,11 +92,12 @@ public class HsBlock extends Block {
 
     /**
      * A signpost's shape is where its picture is drawn (Headspace.signShape: by its block); KITE KID's kite's, there only
-     * for an OMORI that hasn't taken it (Kite.shape): never cached as one.
+     * for an OMORI that hasn't taken it (Kite.shape); a pier's walkway's, a wall for whoever it isn't there for
+     * (FoggyPier.wall): never cached as one.
      */
     @Override
     public boolean hasDynamicShape() {
-        return kind == Kind.SIGN || kind == Kind.KITE || super.hasDynamicShape();
+        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || super.hasDynamicShape();
     }
 
     @Override

@@ -25,6 +25,7 @@ public final class HeadspaceGrounds {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int TILE = 32;
+    /** Each map's ground as drawn, and its variants (key: map id * 16 + variant). */
     private static final Map<Integer, ResourceLocation> MADE = new HashMap<>();
     /** Each map's tiles' moving water or tiles under their ground (HeadspaceWater: NONE, LOOSE, a kind; y * width + x). */
     private static final Map<Integer, int[]> UNDER = new HashMap<>();
@@ -33,30 +34,46 @@ public final class HeadspaceGrounds {
     }
 
     public static ResourceLocation of(HsMap map) {
-        return MADE.computeIfAbsent(map.id, id -> make(map));
+        return of(map, 0);
     }
 
-    private static int under(HsMap map, int tx, int ty) {
-        of(map);
-        int[] tiles = UNDER.get(map.id);
+    /**
+     * A map's ground as it is drawn for a variant: 0 as it is; else (the FOGGY BRIDGE's pier) without the walkways the
+     * variant's bits name (FoggyPier.Piece's ordinals): their tiles drawn as the map's others there (FoggyPier.Piece.patch).
+     */
+    public static ResourceLocation of(HsMap map, int variant) {
+        return MADE.computeIfAbsent(map.id * 16 + variant, key -> make(map, variant));
+    }
+
+    private static int under(HsMap map, int tx, int ty, int variant) {
+        of(map, variant);
+        int[] tiles = UNDER.get(map.id * 16 + variant);
         return tiles != null && tx >= 0 && ty >= 0 && tx < map.width && ty < map.height ? tiles[ty * map.width + tx] : HeadspaceWater.NONE;
     }
 
     /** Whether a map's tile has the forest's water moving under its ground (HeadspaceWater). */
     public static boolean water(HsMap map, int tx, int ty) {
-        return under(map, tx, ty) == HeadspaceWater.LOOSE;
+        return water(map, tx, ty, 0);
+    }
+
+    public static boolean water(HsMap map, int tx, int ty, int variant) {
+        return under(map, tx, ty, variant) == HeadspaceWater.LOOSE;
     }
 
     /** The kind of the map's moving tiles under a tile's ground (HeadspaceWater), or HeadspaceWater.NONE. */
     public static int moving(HsMap map, int tx, int ty) {
-        return Math.max(HeadspaceWater.NONE, under(map, tx, ty));
+        return moving(map, tx, ty, 0);
+    }
+
+    public static int moving(HsMap map, int tx, int ty, int variant) {
+        return Math.max(HeadspaceWater.NONE, under(map, tx, ty, variant));
     }
 
     private static ResourceLocation file(int id, String kind) {
         return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/headspace/" + id + kind + ".png");
     }
 
-    private static ResourceLocation make(HsMap map) {
+    private static ResourceLocation make(HsMap map, int variant) {
         ResourceLocation file = file(map.id, "");
         boolean decor = map.things.stream().anyMatch(HsMap.Thing::decor);
         // (Water: the Vast Forest's own maps only, not BLACK SPACE's.)
@@ -73,15 +90,16 @@ public final class HeadspaceGrounds {
                     erased = erase(map, ground, atlas);
                 }
             }
+            patch(ground, variant);
             int[] under = forest ? HeadspaceWater.cutOut(map, ground) : null;
             if (under != null) {
-                UNDER.put(map.id, under);
+                UNDER.put(map.id * 16 + variant, under);
             }
-            if (erased == 0 && under == null) {
+            if (erased == 0 && under == null && variant == 0) {
                 ground.close();
                 return file;
             }
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace_ground/" + map.id);
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace_ground/" + map.id + (variant == 0 ? "" : "_" + variant));
             mc.getTextureManager().register(id, new DynamicTexture(ground));
             LOGGER.debug("Vast Forest map {}: {} ground pixels of grass and flowers painted over, moving water or tiles under {} tiles", map.id,
                     erased, under == null ? 0 : Arrays.stream(under).filter(k -> k != HeadspaceWater.NONE).count());
@@ -89,6 +107,23 @@ public final class HeadspaceGrounds {
         } catch (Exception e) {
             LOGGER.warn("Couldn't clean the ground of map {}", map.id, e);
             return file;
+        }
+    }
+
+    /** The ground without the walkways a variant's bits name (FoggyPier.Piece.patch: tiles of its own copied over them). */
+    private static void patch(NativeImage ground, int variant) {
+        for (com.omori.omorimod.headspace.FoggyPier.Piece piece : com.omori.omorimod.headspace.FoggyPier.Piece.values()) {
+            if ((variant & 1 << piece.ordinal()) == 0) {
+                continue;
+            }
+            for (int[] copy : piece.patch()) {
+                // (From the ground as drawn: what is copied is never itself one copied over.)
+                for (int y = 0; y < TILE; y++) {
+                    for (int x = 0; x < TILE; x++) {
+                        ground.setPixelRGBA(copy[2] * TILE + x, copy[3] * TILE + y, ground.getPixelRGBA(copy[0] * TILE + x, copy[1] * TILE + y));
+                    }
+                }
+            }
         }
     }
 

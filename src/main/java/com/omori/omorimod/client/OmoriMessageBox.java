@@ -207,11 +207,14 @@ public final class OmoriMessageBox {
         graphics.pose().translate(-BOX_W / 2F, -BOX_H / 2F, 0);
         OmoriMenuScreen.box(graphics, 0, 0, BOX_W, BOX_H);
         // "Mari?" speaking: her face in its own box above the message box, at its right (as OMORI shows faces), and
-        // her name; a BLACK SPACE line said with a face: that one.
+        // her name; a BLACK SPACE line said with a face, or someone else's (HECTOR's): that one.
         ResourceLocation face = MariFaces.of(text);
         boolean mari = face != null;
         if (face == null) {
             face = MariFaces.blackSpace(text);
+        }
+        if (face == null) {
+            face = MariFaces.other(text);
         }
         if (face != null) {
             int faceY = -FACE_BOX - NAME_GAP;

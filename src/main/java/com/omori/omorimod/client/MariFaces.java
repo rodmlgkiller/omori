@@ -19,6 +19,8 @@ public final class MariFaces {
 
     public static final int SIZE = 106;
     private static final Map<String, ResourceLocation> BY_LINE = new HashMap<>();
+    /** Others' faces (lang key -> a 3-frame strip): HECTOR's. */
+    private static final Map<String, ResourceLocation> OTHERS = new HashMap<>();
 
     static {
         // What she can do, talking, setting up a picnic.
@@ -96,6 +98,12 @@ public final class MariFaces {
         line("story.portal.0", "faceless");
         String[] overworld = {"surprised", "worried", "gentle", "laugh"};
         for (int i = 0; i < overworld.length; i++) line("story.overworld." + i, overworld[i]);
+        // Lost on the FOGGY BRIDGE's pier with OMORI (headspace/FoggyPier); "happy" is MARI's smile with her eyes closed.
+        String[][] pier = {{"0", "worried"}, {"1", "gentle"}, {"2", "worried"}, {"3.0", "worried"}, {"3.1", "gentle"}, {"4.0", "laugh"},
+                {"4.1", "content"}, {"5", "surprised"}};
+        for (String[] s : pier) line("story.pier." + s[0], s[1]);
+        // HECTOR, KEL's pet rock (OMORI's face of him: the little rock on black, tools/Hector.java).
+        OTHERS.put("headspace.omori.story.pier.4.hector", OmoriSprites.rl("textures/headspace/hector_face.png"));
     }
 
     private MariFaces() {
@@ -103,6 +111,12 @@ public final class MariFaces {
 
     private static void line(String key, String face) {
         BY_LINE.put("headspace.omori." + key, OmoriSprites.rl("textures/mari/faces/" + face + ".png"));
+    }
+
+    /** The face someone else (not "Mari?") says this line with, or null. */
+    @Nullable
+    public static ResourceLocation other(Component text) {
+        return text.getContents() instanceof TranslatableContents t ? OTHERS.get(t.getKey()) : null;
     }
 
     /** Her face for this line of hers (a 3-frame strip), or null when it isn't one. */
@@ -123,9 +137,9 @@ public final class MariFaces {
         return text.getContents() instanceof TranslatableContents t ? BLACK_SPACE.get(t.getKey()) : null;
     }
 
-    /** Whether this line is said with a face (hers or one of BLACK SPACE's). */
+    /** Whether this line is said with a face (hers, one of BLACK SPACE's, someone else's). */
     public static boolean any(Component text) {
-        return of(text) != null || blackSpace(text) != null;
+        return of(text) != null || blackSpace(text) != null || other(text) != null;
     }
 
     private static Map<String, ResourceLocation> blackSpaceFaces() {

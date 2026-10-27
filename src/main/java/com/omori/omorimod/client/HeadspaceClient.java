@@ -91,6 +91,7 @@ public final class HeadspaceClient {
         RecycleScreen.init0();
         RecycleClient.init0();
         ForestStoryClient.init0();
+        FoggyPierClient.init0();
         RiftClient.init0();
         WhiteSpaceSceneScreen.init0();
         JamOverlay.init0();

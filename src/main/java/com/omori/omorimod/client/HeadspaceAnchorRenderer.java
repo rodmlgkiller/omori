@@ -182,8 +182,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         HsMap map = Headspace.map(id);
         HsWorld.Placement at = HsWorld.placement(id);
         int cx = (pos.getX() - at.blockX(0)) / 2, cy = (pos.getZ() - at.blockZ(0)) / 2;
-        Chunk chunk = CHUNKS.computeIfAbsent(((long) id << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF),
-                key -> build(map, cx, cy, Tiles.of(map.id)));
+        // (Built as it is for the player now: the FOGGY BRIDGE's pier with or without its walkways that come and go.)
+        int variant = FoggyPierClient.variant(id, cx, cy);
+        Chunk chunk = CHUNKS.computeIfAbsent(((long) id << 44) | ((long) variant << 40) | ((long) (cx & 0xFFFFF) << 20) | (cy & 0xFFFFF),
+                key -> build(map, cx, cy, Tiles.of(map.id), variant));
         // Coming back (ForestStoryClient: its segment restored): there and not, a part at a time, jumping about.
         float settled = ForestStoryClient.settled(id);
         float unsettled = 1 - settled;
@@ -290,7 +292,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         // SMOKE_DEPTH out past it (more of it, a layer every SMOKE_LAYER, each a little further on in its stirring):
         // nothing empty seen behind it, from any side.
         for (HsMap.Transfer t : map.transfers) {
-            if (!"Bridge".equalsIgnoreCase(t.name()) || HsWorld.seam(id, t.map())) continue;
+            // (Not one gone for the player: the FOGGY BRIDGE's pier's way back, FoggyPier.)
+            if (!"Bridge".equalsIgnoreCase(t.name()) || HsWorld.seam(id, t.map()) || FoggyPierClient.hidesWay(id, t)) continue;
             boolean west = t.x1() == 0, east = t.x0() == map.width - 1, north = t.y1() == 0;
             boolean acrossZ = west || east;
             // Over the bridge itself (what of the way can be walked on), as wide as it: not the water by it.
@@ -383,7 +386,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         return tiles.buried(index);
                     }
                 };
-                piece.chunks.add(build(map, cx, cy, inside));
+                piece.chunks.add(build(map, cx, cy, inside, 0));
                 piece.starts.add(new int[]{cx, cy});
             }
         }
@@ -745,8 +748,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         return map.level(tx, ty) == 0 || kind != 'r' && kind != 'f' && kind != 'k' && map.grassX < 0;
     }
 
-    /** Coordinates relative to tile (cx, cy)'s corner, and the world's y (the map's own ground at 1). */
-    private static Chunk build(HsMap map, int cx, int cy, Tiles tiles) {
+    /**
+     * Coordinates relative to tile (cx, cy)'s corner, and the world's y (the map's own ground at 1); its ground's picture
+     * as it is for the variant (HeadspaceGrounds: the FOGGY BRIDGE's pier without some of its walkways).
+     */
+    private static Chunk build(HsMap map, int cx, int cy, Tiles tiles, int variant) {
         float tw = map.width * T, th = map.height * T;
         float bx = -2 * cx, bz = -2 * cy;
         Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads(), water = new Quads(), moving = new Quads();
@@ -810,11 +816,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     ground.flat(x, z, x + 2, z + 2, top, u0, v0, u1, v1);
                     // Its water (or other tiles) moving under it, the same quad (drawn first: the ground over it but where it
                     // is see-through).
-                    int movingKind = HeadspaceGrounds.moving(map, tx, ty);
+                    int movingKind = HeadspaceGrounds.moving(map, tx, ty, variant);
                     if (movingKind >= 0 && ownPictureFlat(map, tx, ty)) {
                         float[] uv = HeadspaceWater.uv(map.id, movingKind);
                         moving.flat(x, z, x + 2, z + 2, top, uv[0], uv[1], uv[2], uv[3]);
-                    } else if (HeadspaceGrounds.water(map, tx, ty) && ownPictureFlat(map, tx, ty)) {
+                    } else if (HeadspaceGrounds.water(map, tx, ty, variant) && ownPictureFlat(map, tx, ty)) {
                         water.flat(x, z, x + 2, z + 2, top, 0, 0, 1, 1);
                     }
                 }
@@ -996,7 +1002,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         VertexBuffer mv = moving.upload();
         if (mv != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceWater.movingTexture(map.id)), mv));
         VertexBuffer g = ground.upload();
-        if (g != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceGrounds.of(map)), g));
+        if (g != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceGrounds.of(map, variant)), g));
         VertexBuffer e = earth.upload();
         if (e != null) parts.add(new Part(HeadspaceShaders.cutout(EARTH), e));
         VertexBuffer c = cliff.upload();
@@ -1860,7 +1866,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         var it = CHUNKS.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
-            if ((e.getKey() >> 40) != id) continue;
+            if ((e.getKey() >> 44) != id) continue;
             for (Part part : e.getValue().ground) {
                 part.buffer.close();
             }

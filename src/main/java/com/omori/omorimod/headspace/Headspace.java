@@ -482,6 +482,10 @@ public final class Headspace {
             // KITE KID's kite, lying there (for the OMORIs that haven't taken it).
             Kite.place(blocks, at, map);
         }
+        if (id == FoggyPier.MAP) {
+            // The pier's walkways that come and go (each player's).
+            FoggyPier.place(blocks, at, map);
+        }
         if (id == WEB_MAP) {
             // The spider web on the way to the LOST FOREST: nobody gets past it (but OMORI, not afraid, cuts it).
             for (BlockPos p : webBlocks(false)) {
@@ -832,6 +836,7 @@ public final class Headspace {
         if (forest) {
             MariStory.tick(player, id, x, y);
             ForestStory.tick(player, id, x, y);
+            FoggyPier.tick(player, id, x, y);
         }
         Taking taking = TAKING.get(player.getUUID());
         if (taking != null) {
@@ -877,7 +882,7 @@ public final class Headspace {
 
     /**
      * Through a way taken, the screen black: to the map it leads to (or NEIGHBOR'S ROOM, the stump's hole); its "Mari?"
-     * along with it (MariStory.comeAlong).
+     * along with it (MariStory.comeAlong): onto the FOGGY BRIDGE's pier with her, what comes of it there (FoggyPier).
      */
     private static void take(ServerPlayer player, HsMap.Transfer way) {
         if (way.map() == NEIGHBORS_ROOM) {
@@ -886,7 +891,9 @@ public final class Headspace {
             ServerLevel from = player.serverLevel();
             net.minecraft.world.phys.Vec3 was = player.position();
             go(player, way.map(), way.tx(), way.ty(), way.dir());
-            MariStory.comeAlong(player, from, was);
+            if (MariStory.comeAlong(player, from, was) && way.map() == FoggyPier.MAP) {
+                FoggyPier.arrived(player);
+            }
         }
     }
 

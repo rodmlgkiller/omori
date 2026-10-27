@@ -6,6 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.headspace.FoggyPier;
 import com.omori.omorimod.headspace.MailboxShop;
 import com.omori.omorimod.headspace.MariEntity;
 import com.omori.omorimod.headspace.MariShop;
@@ -21,7 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * /mari reset|summon|revive|follow|stay|restock|shop [player]: the world's "Mari?" by command (the player: the one running
+ * /mari reset|summon|revive|follow|stay|restock|shop|pier [player]: the world's "Mari?" by command (the player: the one running
  * it, if none is given).
  * <ul>
  * <li>reset: gone for good, as if she had never appeared (her cinematic comes again at the playground);</li>
@@ -31,6 +32,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * <li>restock: the MAILBOX's things back in stock;</li>
  * <li>shop [none|back|open]: where her lemonade stand and shop are in the story (MariShop), or put there: before
  * the stand, the stand over (the MAILBOX still at the playground), her shop; she follows the player.</li>
+ * <li>pier [none|arrived|lost|found|done]: how far the player has come on the FOGGY BRIDGE's pier with her (FoggyPier),
+ * or put there.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -95,7 +98,34 @@ public final class MariCommand {
                         .executes(ctx -> shop(ctx, ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ctx -> shop(ctx, EntityArgument.getPlayer(ctx, "player"))))));
+        root.then(Commands.literal("pier")
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    String now = FoggyPier.stage(player).name().toLowerCase(java.util.Locale.ROOT);
+                    ctx.getSource().sendSuccess(() -> Component.translatable(KEY + "pier", player.getDisplayName(), now), false);
+                    return 1;
+                })
+                .then(Commands.argument("stage", StringArgumentType.word())
+                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(FoggyPier.Stage.values())
+                                .map(s -> s.name().toLowerCase(java.util.Locale.ROOT)), builder))
+                        .executes(ctx -> pier(ctx, ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> pier(ctx, EntityArgument.getPlayer(ctx, "player"))))));
         dispatcher.register(root);
+    }
+
+    /** /mari pier [stage] [player]: how far the player has come on the FOGGY BRIDGE's pier with her, or put there. */
+    private static int pier(CommandContext<CommandSourceStack> context, ServerPlayer player) {
+        String id = StringArgumentType.getString(context, "stage").toLowerCase(java.util.Locale.ROOT);
+        FoggyPier.Stage stage = java.util.Arrays.stream(FoggyPier.Stage.values())
+                .filter(s -> s.name().toLowerCase(java.util.Locale.ROOT).equals(id)).findFirst().orElse(null);
+        if (stage == null) {
+            context.getSource().sendFailure(Component.translatable(KEY + "pier.unknown", id));
+            return 0;
+        }
+        FoggyPier.set(player, stage);
+        context.getSource().sendSuccess(() -> Component.translatable(KEY + "pier.set", player.getDisplayName(), id), true);
+        return 1;
     }
 
     private static int shop(CommandContext<CommandSourceStack> context, ServerPlayer player) {

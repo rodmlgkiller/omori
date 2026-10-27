@@ -36,6 +36,12 @@ public class Moving {
      */
     static final Map<Integer, Set<String>> HIDDEN = Map.of(90, Set.of("DW_NorthLake.json:256", "DW_NorthLake.json:257", "DW_VastForest.json:14",
             "DW_VastForest.json:50", "DW_BeachPiece.json:0"));
+    /**
+     * Tiles drawn as another tile of the map, mirrored left to right (its layers flipped but the sea under them), moving
+     * as it does: NORTH COAST's shore round its pier, its left side as its right (OMORI's left side was the wave piece
+     * HIDDEN takes away; what was under it never moved). Repaint.java draws their ground so.
+     */
+    static final Map<Integer, Map<String, String>> MIRRORED = Map.of(90, Map.of("7,12", "11,12", "7,13", "11,13"));
 
     record Anim(int[] tiles, int[] ms, int total) {
         int at(long t) {
@@ -48,10 +54,10 @@ public class Moving {
         }
     }
 
-    /** A tile's part drawn on a map tile: its picture (local), where in it (dx, dy), its animation (or none). */
-    record Op(Tiled.Ts ts, int local, int dx, int dy, Anim anim) {
+    /** A tile's part drawn on a map tile: its picture (local), where in it (dx, dy), its animation (or none), whether flipped. */
+    record Op(Tiled.Ts ts, int local, int dx, int dy, Anim anim, boolean flipped) {
         String key() {
-            return ts.name() + ":" + local + ":" + dx + ":" + dy;
+            return ts.name() + ":" + local + ":" + dx + ":" + dy + (flipped ? ":flipped" : "");
         }
     }
 
@@ -144,13 +150,13 @@ public class Moving {
                     int n = o.anim == null ? 1 : o.anim.tiles.length;
                     for (int k = 0; k < n; k++) {
                         int local = o.anim == null ? o.local : o.anim.tiles[k];
-                        String ck = o.ts.name() + ":" + local + ":" + o.dx + ":" + o.dy;
+                        String ck = o.ts.name() + ":" + local + ":" + o.dx + ":" + o.dy + (o.flipped ? ":flipped" : "");
                         Integer cell = cellIds.get(ck);
                         if (cell == null) {
                             cell = cells.size();
                             cellIds.put(ck, cell);
                             cells.add(null);
-                            cellSources.add(new Object[]{o.ts, local, o.dx, o.dy});
+                            cellSources.add(new Object[]{o.ts, local, o.dx, o.dy, o.flipped});
                         }
                         JsonArray f = new JsonArray();
                         f.add(cell);
@@ -182,7 +188,11 @@ public class Moving {
             Tiled.Ts ts = (Tiled.Ts) s[0];
             int local = (int) s[1], sx = (local % ts.cols()) * ts.tw() + (int) s[2], sy = (local / ts.cols()) * ts.th() + (int) s[3];
             int ax = c % ROW * T, ay = c / ROW * T;
-            g.drawImage(ts.img(), ax, ay, ax + T, ay + T, sx, sy, sx + T, sy + T, null);
+            if ((boolean) s[4]) {
+                g.drawImage(ts.img(), ax + T, ay, ax, ay + T, sx, sy, sx + T, sy + T, null);
+            } else {
+                g.drawImage(ts.img(), ax, ay, ax + T, ay + T, sx, sy, sx + T, sy + T, null);
+            }
         }
         g.dispose();
         JsonObject out = new JsonObject();
@@ -235,12 +245,33 @@ public class Moving {
                 for (int cy = 0; cy < ch; cy++) {
                     for (int cx = 0; cx < cw; cx++) {
                         int mx = tx + cx, my = ty - ch + 1 + cy;
-                        if (mx >= 0 && my >= 0 && mx < w && my < h) stacks.get(my * w + mx).add(new Op(ts, local, cx * T, cy * T, anim));
+                        if (mx >= 0 && my >= 0 && mx < w && my < h) stacks.get(my * w + mx).add(new Op(ts, local, cx * T, cy * T, anim, false));
                     }
                 }
             }
         }
+        for (Map.Entry<String, String> m : MIRRORED.getOrDefault(Hs.MAP_ID, Map.of()).entrySet()) {
+            String[] to = m.getKey().split(","), from = m.getValue().split(",");
+            List<Op> mirrored = new ArrayList<>(), source = stacks.get(Integer.parseInt(from[1]) * w + Integer.parseInt(from[0]));
+            for (int k = 0; k < source.size(); k++) {
+                Op o = source.get(k);
+                // (The sea under it all, a whole tile, as it is: it goes on from the tiles round it.)
+                mirrored.add(k == 0 && o.anim != null && whole(o) ? o : new Op(o.ts, o.local, o.dx, o.dy, o.anim, !o.flipped));
+            }
+            stacks.set(Integer.parseInt(to[1]) * w + Integer.parseInt(to[0]), mirrored);
+        }
         return stacks;
+    }
+
+    /** Whether an op's part of its tile (its first picture) covers the map tile wholly. */
+    static boolean whole(Op o) {
+        int sx = (o.local % o.ts.cols()) * o.ts.tw() + o.dx, sy = (o.local / o.ts.cols()) * o.ts.th() + o.dy;
+        for (int y = 0; y < T; y++) {
+            for (int x = 0; x < T; x++) {
+                if ((o.ts.img().getRGB(sx + x, sy + y) >>> 24) < 255) return false;
+            }
+        }
+        return true;
     }
 
     /** The stack drawn at time t (ms), as Hs draws tiles. */
@@ -250,7 +281,11 @@ public class Moving {
         for (Op o : st) {
             int local = o.anim != null ? o.anim.at(t) : o.local;
             int sx = (local % o.ts.cols()) * o.ts.tw() + o.dx, sy = (local / o.ts.cols()) * o.ts.th() + o.dy;
-            g.drawImage(o.ts.img(), 0, 0, T, T, sx, sy, sx + T, sy + T, null);
+            if (o.flipped) {
+                g.drawImage(o.ts.img(), T, 0, 0, T, sx, sy, sx + T, sy + T, null);
+            } else {
+                g.drawImage(o.ts.img(), 0, 0, T, T, sx, sy, sx + T, sy + T, null);
+            }
         }
         g.dispose();
         return img.getRGB(0, 0, T, T, null, 0, T);

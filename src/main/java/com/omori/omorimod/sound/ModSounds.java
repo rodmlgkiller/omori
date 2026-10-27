@@ -150,6 +150,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_COOK = register("mari.cook");
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_MUNCH = register("mari.munch");
     public static final DeferredHolder<SoundEvent, SoundEvent> MARI_HEART_HEAL = register("mari.heart_heal");
+    /** Something out of "Mari?"'s pocket (HECTOR, on the FOGGY BRIDGE's pier): OMORI's GEN_clothy, as the KITE's. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> MARI_POCKET = register("mari.pocket");
     public static final DeferredHolder<SoundEvent, SoundEvent> MENU_EQUIP = register("menu.equip");
     /** PLOT ARMOR and defeat (OmoriSource: SE_HEARTBEAT, boss_something_heartbeat (the low HEART overlay), [sfx]battle_ekg_beep,
      * SE_red_hands, se_door_default, SE_Door_Exit, SE_Door_Enter). */

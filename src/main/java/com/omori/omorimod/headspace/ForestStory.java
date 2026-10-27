@@ -183,8 +183,10 @@ public final class ForestStory {
             }
             case "underwhelming" -> showPortal(player);
             default -> {
-                // (MARI's shop's.)
-                MariShop.finished(player, beat);
+                // (The FOGGY BRIDGE's pier's; MARI's shop's.)
+                if (!FoggyPier.finished(player, beat)) {
+                    MariShop.finished(player, beat);
+                }
             }
         }
     }
