@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -42,7 +41,7 @@ import java.util.Set;
 /**
  * WHITE SPACE's chase (whitespace/WhiteSpaceChase, WhiteSpaceChasePayload) as everyone there sees it. Cut to at once, as
  * BASIL's photo falling cuts OMORI to WHITE SPACE in OMORI (map 98's OLD SHOE): OMORI's arrival cut short, the music
- * gone, SE_horror and mini_sme_move at pitch 150, BLACK SPACE's photo a moment over black, noisy and glitching, then
+ * gone, SE_horror and mini_sme_move at pitch 150, its noise and glitches a moment over black (no photo here), then
  * black. Then OMORI's face, close, looking straight ahead, a second; the camera draws back and up beside it and whoever
  * came after it is there in the distance (its own head had hidden them), the door they came out of open behind them,
  * while OMORI turns round to them (its face past the camera), its head first, its arms relaxed, its knife in its hand;
@@ -52,8 +51,6 @@ import java.util.Set;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class WhiteSpaceChaseClient {
 
-    private static final ResourceLocation PHOTO = OmoriSprites.rl("textures/whitespace/chase_photo.png");
-    private static final int PHOTO_W = 361, PHOTO_H = 437;
     /** OMORI's eyes: this high (blocks); the camera this far before them at first. */
     private static final double HEAD = 1.64, CLOSE = 0.85;
     /** OMORI turning round (from, ticks), its knife coming out (from, ticks). */
@@ -318,7 +315,7 @@ public final class WhiteSpaceChaseClient {
         }
     }
 
-    /** The cut: BLACK SPACE's photo a moment over black (noisy, glitching), then black. */
+    /** The cut: its noise and glitches a moment over black, then black. */
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
         if (!running()) {
@@ -336,22 +333,15 @@ public final class WhiteSpaceChaseClient {
         }
     }
 
-    /** OMORI's 640 x 480 screen as big as fits: the photo at (128, 20), as there; its rows slipping now and then; specks all over. */
+    /** The screen's glitches (rows torn sideways: bands of grey and white, here and there) and specks of noise all over. */
     private static void flash(GuiGraphics g, int w, int h) {
-        float scale = Math.min(w / 640F, h / 480F);
-        float x0 = (w - 640 * scale) / 2 + 128 * scale, y0 = (h - 480 * scale) / 2 + 20 * scale;
         // (A new glitch every other frame or so.)
         RandomSource random = RandomSource.create(Util.getMillis() / 33);
         RenderSystem.enableBlend();
-        int slices = 24;
-        for (int i = 0; i < slices; i++) {
-            int v0 = PHOTO_H * i / slices, v1 = PHOTO_H * (i + 1) / slices;
-            float shift = random.nextFloat() < 0.35F ? (random.nextFloat() - 0.5F) * 60 : 0;
-            g.pose().pushPose();
-            g.pose().translate(x0 + shift * scale, y0 + v0 * scale, 0);
-            g.pose().scale(scale, scale, 1);
-            g.blit(PHOTO, 0, 0, 0, v0, PHOTO_W, v1 - v0, PHOTO_W, PHOTO_H);
-            g.pose().popPose();
+        for (int i = 0; i < 16; i++) {
+            int y = random.nextInt(h), high = 1 + random.nextInt(Math.max(2, h / 30)), x = random.nextInt(w), half = (w / 6 + random.nextInt(w / 2)) / 2;
+            int grey = 90 + random.nextInt(166), alpha = 80 + random.nextInt(150);
+            g.fill(x - half, y, x + half, y + high, alpha << 24 | grey << 16 | grey << 8 | grey);
         }
         for (int i = 0; i < 700; i++) {
             int x = random.nextInt(w), y = random.nextInt(h), grey = 60 + random.nextInt(196), alpha = 60 + random.nextInt(130);

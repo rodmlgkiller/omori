@@ -41,7 +41,7 @@ import java.util.UUID;
 public final class WhiteSpaceChase {
 
     /**
-     * Its timeline, in ticks from the cut: BLACK SPACE a moment (FLASH: OMORI's 11 frames), black (BLACK), OMORI's face
+     * Its timeline, in ticks from the cut: its glitch a moment (FLASH: OMORI's 11 frames), black (BLACK), OMORI's face
      * (FACE: a second), the camera drawing back as OMORI turns round (TURNED), held, over (END).
      */
     public static final int FLASH = 4, BLACK = 12, FACE = 32, TURNED = 92, END = 112;
