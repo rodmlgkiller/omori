@@ -1,0 +1,361 @@
+package com.omori.omorimod.whitespace;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.WhiteSpaceChasePayload;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Chased into WHITE SPACE: someone who isn't an OMORI comes through a defeated OMORI's WHITE DOOR after it (OmoriDefeat,
+ * battle/WhiteDoorEntity). The moment OMORI is there and someone after it has come, it is cut to (OMORI's arrival cut
+ * short, as BASIL's photo falling cuts OMORI to WHITE SPACE in OMORI): OMORI's face, looking ahead, a second; then the
+ * camera draws back from it, and whoever came is there, 20 blocks behind it (its own head had hidden them), the door
+ * they came out of open behind them (its way back), while OMORI turns round with its knife, ready to fight. Once each
+ * time an OMORI flees there and is followed. Everyone in WHITE SPACE sees it (whoever comes in meanwhile, from where it
+ * has got to), and nobody moves, fights or uses anything meanwhile. client/WhiteSpaceChaseClient plays it, from
+ * WhiteSpaceChasePayload.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class WhiteSpaceChase {
+
+    /**
+     * Its timeline, in ticks from the cut: BLACK SPACE a moment (FLASH: OMORI's 11 frames), black (BLACK), OMORI's face
+     * (FACE: a second), the camera drawing back as OMORI turns round (TURNED), held, over (END).
+     */
+    public static final int FLASH = 4, BLACK = 12, FACE = 32, TURNED = 92, END = 112;
+    /** Whoever came: this far behind OMORI (blocks), side by side this far apart, 5 to a row, each row this much further back. */
+    private static final double BEHIND = 20, APART = 2.2, ROW = 3;
+    /** The door they came out of: this far behind them, this far aside (the camera's side: none of them in front of it). */
+    private static final double DOOR_BEHIND = 4.5, DOOR_ASIDE = 3.3;
+    /** Someone come after OMORI before it is in WHITE SPACE: given up on after this long (ticks). */
+    private static final int WAIT_FOR_OMORI = 20 * 60;
+
+    private static final class Chase {
+        /** When it was first known of (game time): someone come after OMORI before it is there, it may never be. */
+        final long created;
+        /** Its door closes then: nobody comes after OMORI after that. */
+        long until = Long.MAX_VALUE;
+        /** OMORI in WHITE SPACE (come through its door). */
+        boolean in;
+        /** When it was cut to (game time), or -1: not yet. */
+        long start = -1;
+        boolean done;
+        /** Where OMORI stands meanwhile and the way it faced (whoever came is behind it). */
+        Vec3 at = Vec3.ZERO;
+        float yaw;
+        /** Who came after it, in the order they came (their places). */
+        final List<UUID> chasers = new ArrayList<>();
+        /** Where everyone else in WHITE SPACE is kept meanwhile. */
+        final Map<UUID, Vec3> kept = new HashMap<>();
+
+        Chase(long created) {
+            this.created = created;
+        }
+    }
+
+    /** By the OMORI chased. */
+    private static final Map<UUID, Chase> CHASES = new HashMap<>();
+
+    private WhiteSpaceChase() {
+    }
+
+    /** OMORI come into WHITE SPACE through its door (OmoriDefeat), which stays open until {@code until}. */
+    public static void fled(ServerPlayer omori, long until) {
+        Chase c = CHASES.get(omori.getUUID());
+        if (c == null || c.start >= 0) {
+            // (Chased again: anew.)
+            c = new Chase(omori.level().getGameTime());
+            CHASES.put(omori.getUUID(), c);
+        }
+        c.until = until;
+        c.in = true;
+        if (!c.chasers.isEmpty()) {
+            begin(omori, c);
+        }
+    }
+
+    /** {@code chaser} come into WHITE SPACE through the door of the OMORI {@code omoriId} (battle/WhiteDoorEntity). */
+    public static void chaserCame(ServerPlayer chaser, UUID omoriId) {
+        if (JuiceUtil.isOmori(chaser) || chaser.getUUID().equals(omoriId)) {
+            return;
+        }
+        // (Come before OMORI is there: it begins once it is.)
+        Chase c = CHASES.computeIfAbsent(omoriId, id -> new Chase(chaser.level().getGameTime()));
+        if (c.done) {
+            return;
+        }
+        if (!c.chasers.contains(chaser.getUUID())) {
+            c.chasers.add(chaser.getUUID());
+        }
+        ServerPlayer omori = omori(chaser.server, omoriId);
+        if (c.start >= 0) {
+            // Meanwhile: where it is, with the others; everyone told.
+            place(chaser, c, c.chasers.indexOf(chaser.getUUID()));
+            tell(chaser.serverLevel(), omoriId, c);
+        } else if (c.in && omori != null && WhiteSpace.isIn(omori.level())) {
+            begin(omori, c);
+        }
+    }
+
+    /** Whether a chase is being played in {@code level} now (nobody moves or fights). */
+    public static boolean playing(net.minecraft.world.level.Level level) {
+        if (!WhiteSpace.isIn(level)) {
+            return false;
+        }
+        for (Chase c : CHASES.values()) {
+            if (c.start >= 0 && !c.done) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** For tests: when the OMORI's chase was cut to (game time), -1: not (yet). */
+    public static long startedAt(Player omori) {
+        Chase c = CHASES.get(omori.getUUID());
+        return c == null ? -1 : c.start;
+    }
+
+    /** For tests: where whoever came {@code index}th after the OMORI stands. */
+    public static Vec3 placeForTests(Player omori, int index) {
+        Chase c = CHASES.get(omori.getUUID());
+        return c == null ? Vec3.ZERO : spot(c, index);
+    }
+
+    /** The OMORI (or whoever) by its id: in the game, or a level's own (tests' fake players). */
+    @Nullable
+    private static ServerPlayer omori(MinecraftServer server, UUID id) {
+        ServerPlayer p = server.getPlayerList().getPlayer(id);
+        if (p != null) {
+            return p;
+        }
+        ServerLevel whiteSpace = server.getLevel(WhiteSpace.LEVEL);
+        return whiteSpace != null && whiteSpace.getPlayerByUUID(id) instanceof ServerPlayer sp ? sp : null;
+    }
+
+    /** Cut to: OMORI where it is, whoever came behind it, the door they came out of behind them; everyone told. */
+    private static void begin(ServerPlayer omori, Chase c) {
+        ServerLevel level = omori.serverLevel();
+        c.start = level.getGameTime();
+        c.at = omori.position();
+        c.yaw = omori.getYRot();
+        put(omori, c.at, c.yaw);
+        for (int i = 0; i < c.chasers.size(); i++) {
+            ServerPlayer chaser = omori(level.getServer(), c.chasers.get(i));
+            if (chaser != null && chaser.level() == level) {
+                place(chaser, c, i);
+            }
+        }
+        Vec3 ahead = ahead(c.yaw), back = c.at.subtract(ahead.scale(BEHIND + DOOR_BEHIND)).subtract(new Vec3(-ahead.z, 0, ahead.x).scale(DOOR_ASIDE));
+        OmoriDefeat.wayBackAt(omori, back, yawTo(back, c.at));
+        tell(level, omori.getUUID(), c);
+    }
+
+    /** OMORI's facing (yaw): Minecraft's 0 south, 90 west. */
+    private static Vec3 ahead(float yaw) {
+        double r = Math.toRadians(yaw);
+        return new Vec3(-Math.sin(r), 0, Math.cos(r));
+    }
+
+    /** {@code from}'s yaw to look at {@code to}. */
+    private static float yawTo(Vec3 from, Vec3 to) {
+        return (float) Math.toDegrees(Math.atan2(-(to.x - from.x), to.z - from.z));
+    }
+
+    /**
+     * Where the {@code index}th who came stands: behind OMORI, the first right behind it (its head hides them all, from
+     * before its face), the next ones beside, 5 to a row; further rows a little further back, between the ones before
+     * them (none hiding another).
+     */
+    private static Vec3 spot(Chase c, int index) {
+        Vec3 ahead = ahead(c.yaw), side = new Vec3(-ahead.z, 0, ahead.x);
+        double across, back;
+        if (index < 5) {
+            across = new double[]{0, 1, -1, 2, -2}[index] * APART;
+            back = BEHIND;
+        } else {
+            int row = (index - 5) / 4 + 1;
+            across = new double[]{0.5, -0.5, 1.5, -1.5}[(index - 5) % 4] * APART;
+            back = BEHIND + row * ROW;
+        }
+        return c.at.subtract(ahead.scale(back)).add(side.scale(across));
+    }
+
+    private static void place(ServerPlayer chaser, Chase c, int index) {
+        Vec3 at = spot(c, index);
+        put(chaser, at, yawTo(at, c.at));
+    }
+
+    /** {@code player} there, facing {@code yaw}, not moving. */
+    private static void put(ServerPlayer player, Vec3 at, float yaw) {
+        player.setDeltaMovement(Vec3.ZERO);
+        if (player instanceof FakePlayer) {
+            // (Tests' fake players: no client to tell.)
+            player.moveTo(at.x, at.y, at.z, yaw, 0);
+        } else {
+            player.connection.teleport(at.x, at.y, at.z, yaw, 0);
+        }
+        player.setYHeadRot(yaw);
+        player.setYBodyRot(yaw);
+    }
+
+    /** Everyone in WHITE SPACE told of OMORI's chase as it is. */
+    private static void tell(ServerLevel level, UUID omoriId, Chase c) {
+        PacketDistributor.sendToPlayersInDimension(level, payload(level, omoriId, c));
+    }
+
+    private static WhiteSpaceChasePayload payload(ServerLevel level, UUID omoriId, Chase c) {
+        ServerPlayer omori = omori(level.getServer(), omoriId);
+        List<Integer> chasers = new ArrayList<>();
+        for (UUID id : c.chasers) {
+            ServerPlayer chaser = omori(level.getServer(), id);
+            if (chaser != null && chaser.level() == level) {
+                chasers.add(chaser.getId());
+            }
+        }
+        return new WhiteSpaceChasePayload(omori == null ? -1 : omori.getId(), c.start, c.at, c.yaw, chasers);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        ServerLevel level = server.getLevel(WhiteSpace.LEVEL);
+        for (Iterator<Map.Entry<UUID, Chase>> it = CHASES.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Chase> entry = it.next();
+            Chase c = entry.getValue();
+            ServerPlayer omori = omori(server, entry.getKey());
+            long now = server.overworld().getGameTime();
+            boolean there = omori != null && level != null && omori.level() == level;
+            if (c.start < 0) {
+                // Its door closed with nobody after it, or OMORI gone from WHITE SPACE: no chase.
+                if (now > c.until || c.in && !there || !c.in && now - c.created > WAIT_FOR_OMORI) {
+                    it.remove();
+                }
+                continue;
+            }
+            if (c.done) {
+                if (now > c.until || !there) {
+                    it.remove();
+                }
+                continue;
+            }
+            if (!there) {
+                // OMORI gone before its end: over at once for everyone.
+                if (level != null) {
+                    PacketDistributor.sendToPlayersInDimension(level, WhiteSpaceChasePayload.over(omori == null ? -1 : omori.getId()));
+                }
+                it.remove();
+                continue;
+            }
+            if (now - c.start >= END) {
+                // Over: OMORI turned round to whoever came, as it was last seen.
+                c.done = true;
+                put(omori, c.at, c.yaw + 180);
+                continue;
+            }
+            // Nobody moves meanwhile: OMORI where it is, whoever came in their places, anyone else where they were.
+            for (ServerPlayer p : List.copyOf(level.players())) {
+                if (p.isSpectator()) continue;
+                int index = c.chasers.indexOf(p.getUUID());
+                Vec3 keep = p == omori ? c.at : index >= 0 ? spot(c, index) : c.kept.computeIfAbsent(p.getUUID(), id -> p.position());
+                if (p.position().distanceToSqr(keep) > 0.01) {
+                    put(p, keep, p == omori ? c.yaw : index >= 0 ? yawTo(keep, c.at) : p.getYRot());
+                } else {
+                    p.setDeltaMovement(Vec3.ZERO);
+                }
+            }
+        }
+    }
+
+    /** Come into WHITE SPACE while it is played: shown it from where it has got to. */
+    @SubscribeEvent
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getTo() != WhiteSpace.LEVEL || !(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        for (Map.Entry<UUID, Chase> entry : CHASES.entrySet()) {
+            if (entry.getValue().start >= 0 && !entry.getValue().done) {
+                PacketDistributor.sendToPlayer(player, payload(player.serverLevel(), entry.getKey(), entry.getValue()));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- nobody fights meanwhile
+
+    @SubscribeEvent
+    public static void onAttack(AttackEntityEvent event) {
+        if (playing(event.getEntity().level())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof Player && playing(event.getEntity().level())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onUseItem(PlayerInteractEvent.RightClickItem event) {
+        if (playing(event.getLevel())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (playing(event.getLevel())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onUseEntity(PlayerInteractEvent.EntityInteract event) {
+        if (playing(event.getLevel())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onHitBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (playing(event.getLevel())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        Chase own = CHASES.get(id);
+        if (own != null && own.start >= 0 && !own.done && event.getEntity().level() instanceof ServerLevel level) {
+            PacketDistributor.sendToPlayersInDimension(level, WhiteSpaceChasePayload.over(event.getEntity().getId()));
+        }
+        CHASES.remove(id);
+        for (Chase c : CHASES.values()) {
+            c.kept.remove(id);
+        }
+    }
+}

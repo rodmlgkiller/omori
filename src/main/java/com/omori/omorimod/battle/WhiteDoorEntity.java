@@ -57,6 +57,9 @@ public class WhiteDoorEntity extends Entity {
     /** Who can't go through it: the OMORI WHITE SPACE's way back was made for (it leaves WHITE SPACE its own way). */
     @Nullable
     private java.util.UUID barred;
+    /** The defeated OMORI it came for: whoever follows it through is after it (WhiteSpaceChase). */
+    @Nullable
+    private java.util.UUID cameFor;
     /** SOMETHING in its doorway: this near, the OMORI it bars is shoved away this hard; seen again at most this often. */
     private static final double SOMETHING_RANGE = 3.0, SOMETHING_SHOVE = 1.1;
     private static final int SOMETHING_EVERY = 50;
@@ -94,6 +97,22 @@ public class WhiteDoorEntity extends Entity {
     /** {@code who} can't go through it. */
     public void bar(java.util.UUID who) {
         barred = who;
+    }
+
+    /** It came for this defeated OMORI. */
+    public void cameFor(java.util.UUID omori) {
+        cameFor = omori;
+    }
+
+    /** The defeated OMORI it came for, or null. */
+    @Nullable
+    public java.util.UUID cameFor() {
+        return cameFor;
+    }
+
+    /** Open already (as it was when someone came out of it), closing at {@code closeAt}. */
+    public void openNow(long now, long closeAt) {
+        schedule(now - APPEAR_TICKS - OPEN_TICKS - 1, now - OPEN_TICKS - 1, closeAt);
     }
 
     /** Whether {@code player} can go through it now (open, and not the one it is barred to). */
@@ -243,6 +262,10 @@ public class WhiteDoorEntity extends Entity {
         if (destinationLevel == null) {
             WhiteSpace.send(player);
             OmoriDefeat.cameOutOfExit(player);
+            if (cameFor != null) {
+                // After the OMORI it came for (WHITE SPACE's chase).
+                com.omori.omorimod.whitespace.WhiteSpaceChase.chaserCame(player, cameFor);
+            }
         } else {
             ServerLevel to = player.server.getLevel(destinationLevel);
             if (to == null) {

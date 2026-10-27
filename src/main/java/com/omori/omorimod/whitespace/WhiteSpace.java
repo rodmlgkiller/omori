@@ -82,8 +82,20 @@ public final class WhiteSpace {
 
     /** Who comes back from NEIGHBOR'S ROOM (no arrival then, as in OMORI: just the white fading). */
     private static final Set<UUID> SKIP_ARRIVAL = new HashSet<>();
+    /** Who is being shown their arrival (sent it, not told it is over yet): not sitting down meanwhile (sit/Sitting). */
+    private static final Set<UUID> ARRIVING = new HashSet<>();
 
     private WhiteSpace() {
+    }
+
+    /** Whether {@code player} is being shown its arrival in WHITE SPACE now. */
+    public static boolean arriving(net.minecraft.world.entity.player.Player player) {
+        return ARRIVING.contains(player.getUUID());
+    }
+
+    /** Its arrival over (played or skipped, WhiteSpaceStory). */
+    static void arrived(ServerPlayer player) {
+        ARRIVING.remove(player.getUUID());
     }
 
     /** The player's next arrival in WHITE SPACE has no intro. */
@@ -158,6 +170,7 @@ public final class WhiteSpace {
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getFrom() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
             WhiteSpaceStory.forget(player);
+            ARRIVING.remove(player.getUUID());
         }
         if (event.getTo() == LEVEL && event.getEntity() instanceof ServerPlayer player) {
             ensureRoom(player.serverLevel());
@@ -167,6 +180,7 @@ public final class WhiteSpace {
                 // The long arrival only the first time (map 999's first page), the short one after.
                 WhiteSpaceProgress progress = player.getData(ModAttachments.WHITE_SPACE_PROGRESS);
                 PacketDistributor.sendToPlayer(player, new WhiteSpaceIntroPayload(!progress.introSeen()));
+                ARRIVING.add(player.getUUID());
                 player.setData(ModAttachments.WHITE_SPACE_PROGRESS, progress.withIntroSeen());
             }
             WhiteSpaceStory.resume(player);
@@ -187,6 +201,7 @@ public final class WhiteSpace {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             WhiteSpaceStory.forget(player);
+            ARRIVING.remove(player.getUUID());
         }
     }
 

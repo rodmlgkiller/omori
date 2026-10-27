@@ -43,7 +43,8 @@ public final class SoundMuffle {
         }
         return own = Set.of(ModSounds.DEFEAT_HEARTBEAT.getId(), ModSounds.LOW_HEALTH_HEARTBEAT.getId(), ModSounds.LOW_HEALTH_BEEP.getId(),
                 ModSounds.DEFEAT_RED_HANDS.getId(), ModSounds.DEFEAT_DOOR_OPEN.getId(), ModSounds.DEFEAT_DOOR_CLOSE.getId(),
-                ModSounds.DEFEAT_DOOR_ENTER.getId(), ModSounds.DEFEAT_SELF_STAB.getId(), ModSounds.MESSAGE_TEXT.getId(),
+                ModSounds.DEFEAT_DOOR_ENTER.getId(), ModSounds.DEFEAT_SELF_STAB.getId(), ModSounds.DEFEAT_STAB_SLASH.getId(),
+                ModSounds.DEFEAT_STAB_GROSS.getId(), ModSounds.MESSAGE_TEXT.getId(),
                 ModSounds.WHITE_SPACE_RUMBLE.getId());
     }
 

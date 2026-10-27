@@ -98,6 +98,7 @@ public final class HeadspaceClient {
         PlotArmorClient.init0();
         DefeatClient.init0();
         SitClient.init0();
+        WhiteSpaceChaseClient.init0();
         OverheadLines.init0();
         SomethingAtDoor.init0();
         FearRevealClient.init0();

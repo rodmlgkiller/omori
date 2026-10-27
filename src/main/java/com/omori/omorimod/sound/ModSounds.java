@@ -79,6 +79,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_KNIFE_DROP = register("whitespace.knife_drop");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_LAPTOP = register("whitespace.laptop");
     public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_MESS_PAPER = register("whitespace.mess_paper");
+    /** WHITE SPACE's chase cut in (as BASIL's photo falling cuts OMORI to WHITE SPACE: SE_horror, mini_sme_move, pitch 150). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_CHASE_CUT = register("whitespace.chase_cut");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WHITE_SPACE_CHASE_GLITCH = register("whitespace.chase_glitch");
     /** OMORI's letter sound (YEP_X_ExtMesPack1: SYS_text). */
     public static final DeferredHolder<SoundEvent, SoundEvent> MESSAGE_TEXT = register("message.text");
     /** "white_space" at OMORI's 60% volume and pitch (in sounds.json). */
@@ -164,6 +167,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_DOOR_ENTER = register("defeat.door_enter");
     /** OMORI stabbing itself (OmoriSource GEN_stab). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_SELF_STAB = register("defeat.self_stab");
+    /** Its STAB animation's own sounds round the stab (OmoriSource animation 9: BA_stab, ft_gross). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_STAB_SLASH = register("defeat.stab_slash");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_STAB_GROSS = register("defeat.stab_gross");
     /** SOMETHING in WHITE SPACE's way back, for the OMORI it was not made for (OmoriSource SE_something_ALT). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DEFEAT_SOMETHING = register("defeat.something");
 

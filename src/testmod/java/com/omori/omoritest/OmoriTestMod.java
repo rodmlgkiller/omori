@@ -8273,10 +8273,12 @@ public final class OmoriTestMod {
         // (both hands on the knife, GEN_stab, the music cut), falls on its face, the dark; WHITE SPACE without the
         // arrival, the dark lifts, it gets up, then WHITE SPACE's music. Meanwhile nothing hurts it, nothing goes after
         // it. Its "Mari?" goes back to her picnic at once (her glitch, not a word). In combat: no STAB.
+        java.util.Map<String, Long> playedAt = new java.util.HashMap<>();
         List<String> played = new ArrayList<>();
         step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) -> {
                     if (event.getSound() != null) played.add(event.getSound().getLocation().toString());
+                    if (event.getSound() != null && mc.level != null) playedAt.putIfAbsent(event.getSound().getLocation().toString(), mc.level.getGameTime());
                 }));
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
@@ -8394,6 +8396,11 @@ public final class OmoriTestMod {
         step(5, () -> {
             LOGGER.info("[OMORITEST] sounds {}", played.stream().filter(s -> s.startsWith("omori:defeat")).toList());
             check("...GEN_stab was heard", played.contains("omori:defeat.self_stab"));
+            // OMORI's STAB animation's own sounds round it: BA_stab 2 ticks before, ft_gross 2 after (80 ms in OMORI).
+            Long slash = playedAt.get("omori:defeat.stab_slash"), stab = playedAt.get("omori:defeat.self_stab"), gross = playedAt.get("omori:defeat.stab_gross");
+            LOGGER.info("[OMORITEST] STAB sounds at {} {} {}", slash, stab, gross);
+            check("...BA_stab just before it, ft_gross just after (2 ticks each, 80 ms in OMORI)", slash != null && stab != null && gross != null
+                    && Math.abs(stab - slash - 2) <= 1 && Math.abs(gross - stab - 2) <= 1);
             check("...WHITE SPACE's music now", !WhiteSpaceClient.musicWaits() && mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)
                     && !(mc.screen instanceof WhiteSpaceIntroScreen));
         });
@@ -10486,6 +10493,126 @@ public final class OmoriTestMod {
                     && mari.gatherAt() < 0 && mari.isPassenger();
         });
         commands(1, "mari reset");
+
+        section("white_space_chase");
+        // Chased into WHITE SPACE (whitespace/WhiteSpaceChase; client/WhiteSpaceChaseClient): OMORI defeated, through its
+        // door; someone who isn't an OMORI after it through it (fake players here, each drawn by a stand-in) cuts its
+        // arrival short: BLACK SPACE's photo a moment, black, OMORI's face (whoever came hidden right behind its head),
+        // the camera drawing back as OMORI turns round, its knife out, whoever came 20 blocks behind it (side by side), the
+        // door they came out of open behind them; nobody moving or fighting meanwhile; once (anyone after it later: nothing).
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "mari reset",
+                "execute in minecraft:overworld run fill 990 -60 990 1010 -55 1010 air",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(20, () -> WhiteSpaceIntroScreen.speed = 1);
+        commands(1, "kill @s");
+        serverCheck(20, "defeated: its door came, for it", player -> {
+            var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class, player.getBoundingBox().inflate(12));
+            return com.omori.omorimod.battle.OmoriDefeat.active(player) && !doors.isEmpty() && player.getUUID().equals(doors.get(0).cameFor());
+        });
+        until(200, "...taken through it: its arrival in WHITE SPACE", () -> mc.screen instanceof WhiteSpaceIntroScreen && WhiteSpaceClient.inWhiteSpace());
+        step(60, () -> screenshot("omoritest_chase_arrival.png"));
+        net.neoforged.neoforge.common.util.FakePlayer[] chasers = {null, null, null};
+        serverCheck(1, "someone who isn't an OMORI after it, through its door: cut to at once, they 20 blocks behind it", player -> {
+            chasers[0] = chaserIn(player, "00000000-0000-0000-0000-0000000c4a50", "Chaser");
+            com.omori.omorimod.whitespace.WhiteSpaceChase.chaserCame(chasers[0], player.getUUID());
+            Vec3 spot = com.omori.omorimod.whitespace.WhiteSpaceChase.placeForTests(player, 0);
+            LOGGER.info("[OMORITEST] chase: OMORI at {} chaser at {} ({} from it)", player.position(), chasers[0].position(), spot.distanceTo(player.position()));
+            return com.omori.omorimod.whitespace.WhiteSpaceChase.startedAt(player) >= 0 && chasers[0].position().distanceTo(spot) < 0.1
+                    && Math.abs(spot.distanceTo(player.position()) - 20) < 0.1;
+        });
+        until(20, "...its arrival cut short, no music, the cinematic's camera", () -> com.omori.omorimod.client.WhiteSpaceChaseClient.running()
+                && !(mc.screen instanceof WhiteSpaceIntroScreen) && mc.getCameraEntity() != mc.player
+                && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
+        step(0, () -> standIn(chasers[0], "Chaser"));
+        step(1, () -> screenshot("omoritest_chase_cut_flash.png"));
+        step(7, () -> screenshot("omoritest_chase_cut_black.png"));
+        step(12, () -> {
+            var camera = com.omori.omorimod.client.WhiteSpaceChaseClient.cameraForTests();
+            Vec3 head = mc.player.position().add(0, 1.72, 0), cam = camera == null ? Vec3.ZERO : camera.position();
+            Vec3 toChaser = chasers[0].position().add(0, 1.62, 0).subtract(cam), toHead = head.subtract(cam);
+            double angle = Math.toDegrees(Math.acos(toChaser.normalize().dot(toHead.normalize())));
+            LOGGER.info("[OMORITEST] face: camera {} from OMORI's head, whoever came {} degrees off it", cam.distanceTo(head), angle);
+            check("OMORI's face close, whoever came right behind its head (hidden)", camera != null && cam.distanceTo(head) < 0.9 && angle < 8);
+            screenshot("omoritest_chase_face.png");
+        });
+        step(18, () -> { });
+        serverCheck(0, "someone else after it meanwhile: beside the first", player -> {
+            chasers[1] = chaserIn(player, "00000000-0000-0000-0000-0000000c4a51", "Another");
+            com.omori.omorimod.whitespace.WhiteSpaceChase.chaserCame(chasers[1], player.getUUID());
+            return chasers[1].position().distanceTo(com.omori.omorimod.whitespace.WhiteSpaceChase.placeForTests(player, 1)) < 0.1;
+        });
+        step(1, () -> standIn(chasers[1], "Another"));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        serverCheck(1, "nobody fights meanwhile", player -> {
+            float before = chasers[0].getHealth();
+            player.attack(chasers[0]);
+            return chasers[0].getHealth() == before;
+        });
+        step(5, () -> mc.options.keyUp.setDown(false));
+        step(8, () -> screenshot("omoritest_chase_turning.png"));
+        step(20, () -> screenshot("omoritest_chase_turning_2.png"));
+        step(25, () -> {
+            check("...OMORI turned round, its knife out, ready (its limbs bending)", com.omori.omorimod.client.WhiteSpaceChaseClient.knifeOut(mc.player)
+                    && com.omori.omorimod.client.DefeatClient.bends(mc.player) != null);
+            screenshot("omoritest_chase_ready.png");
+        });
+        until(40, "over: the camera back in OMORI's own eyes", () -> !com.omori.omorimod.client.WhiteSpaceChaseClient.running()
+                && mc.getCameraEntity() == mc.player);
+        serverCheck(2, "...OMORI where it was (it didn't move), turned round to them; the door they came out of open behind them", player -> {
+            Vec3 behind = com.omori.omorimod.whitespace.WhiteSpaceChase.placeForTests(player, 0);
+            Vec3 away = behind.subtract(player.position()).normalize();
+            var doors = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.battle.WhiteDoorEntity.class,
+                    new net.minecraft.world.phys.AABB(behind, behind).inflate(6, 3, 6));
+            float yaw = net.minecraft.util.Mth.wrapDegrees(player.getYRot());
+            LOGGER.info("[OMORITEST] after the chase: OMORI at {} yaw {} doors {}", player.position(), yaw, doors.stream().map(d -> d.position() + (d.isOpen() ? " open" : "")).toList());
+            return player.position().distanceTo(WhiteSpace.SPAWN) < 0.1 && Math.abs(Math.abs(yaw) - 180) < 1 && !doors.isEmpty()
+                    && doors.get(0).isOpen() && !doors.get(0).mayGoThrough(player)
+                    && doors.get(0).position().subtract(behind).dot(away) > 3;
+        });
+        serverCheck(1, "anyone after it now that it is over: nothing", player -> {
+            long started = com.omori.omorimod.whitespace.WhiteSpaceChase.startedAt(player);
+            chasers[2] = chaserIn(player, "00000000-0000-0000-0000-0000000c4a52", "Late");
+            com.omori.omorimod.whitespace.WhiteSpaceChase.chaserCame(chasers[2], player.getUUID());
+            return com.omori.omorimod.whitespace.WhiteSpaceChase.startedAt(player) == started
+                    && !com.omori.omorimod.whitespace.WhiteSpaceChase.playing(player.level());
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        step(10, () -> screenshot("omoritest_chase_after.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        serverCheck(1, "(the fake ones gone)", player -> {
+            for (var chaser : chasers) {
+                if (chaser != null) player.serverLevel().players().remove(chaser);
+            }
+            return true;
+        });
+        step(1, () -> {
+            for (var chaser : chasers) {
+                if (chaser != null && mc.level != null) mc.level.removeEntity(chaser.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            }
+        });
+        commands(1, "whitespace @s leave");
+    }
+
+    /** A fake player (not an OMORI) come into WHITE SPACE, in its middle, as through a WHITE DOOR. */
+    private static net.neoforged.neoforge.common.util.FakePlayer chaserIn(ServerPlayer omori, String uuid, String name) {
+        var level = omori.server.getLevel(WhiteSpace.LEVEL);
+        var fake = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.fromString(uuid), name));
+        fake.moveTo(WhiteSpace.SPAWN.x, WhiteSpace.SPAWN.y, WhiteSpace.SPAWN.z, 0, 0);
+        fake.setHealth(fake.getMaxHealth());
+        if (!level.players().contains(fake)) level.players().add(fake);
+        return fake;
+    }
+
+    /** A fake player drawn on the client (it has none of its own): a stand-in where it is, with its id. */
+    private static void standIn(net.minecraft.server.level.ServerPlayer player, String name) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var remote = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(player.getUUID(), name));
+        remote.setId(player.getId());
+        remote.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
+        remote.setYHeadRot(player.getYRot());
+        remote.yBodyRot = remote.yBodyRotO = player.getYRot();
+        mc.level.addEntity(remote);
     }
 
     /** The camera (client side) at {@code at}, looking at {@code target}; null: back in the player's own eyes. */

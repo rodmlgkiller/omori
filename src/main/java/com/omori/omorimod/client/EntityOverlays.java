@@ -107,9 +107,9 @@ public final class EntityOverlays {
         return (omori || overOmori) && showsHealthBar(entity, me);
     }
 
-    /** Living, visible to us, close enough and able to take damage (not "Mari?" TOAST: a slice of bread). */
+    /** Living, visible to us, close enough and able to take damage (not "Mari?" TOAST: a slice of bread; nothing over anyone in WHITE SPACE's chase). */
     private static boolean showsHealthBar(LivingEntity entity, LocalPlayer me) {
-        return entity.isAlive()
+        return entity.isAlive() && !WhiteSpaceChaseClient.running()
                 && !(entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast())
                 && !entity.isInvisibleTo(me)
                 && !(entity instanceof ArmorStand)

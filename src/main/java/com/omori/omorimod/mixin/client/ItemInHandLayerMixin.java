@@ -34,7 +34,11 @@ public abstract class ItemInHandLayerMixin {
     @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getMainHandItem()Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack omori$mainHand(LivingEntity entity, Operation<ItemStack> original) {
-        // (Sitting on the ground: its hands in its lap, empty.)
+        // (WHITE SPACE's chase: OMORI's knife out, whether it has found it yet or not. Sitting on the ground: its hands
+        // resting, empty.)
+        if (entity instanceof net.minecraft.world.entity.player.Player player && com.omori.omorimod.client.WhiteSpaceChaseClient.knifeOut(player)) {
+            return com.omori.omorimod.item.KnifeRules.knifeOf(player);
+        }
         return SitClient.handsInLap(entity) ? ItemStack.EMPTY : KnifeDisplay.shown(entity, InteractionHand.MAIN_HAND, original.call(entity));
     }
 

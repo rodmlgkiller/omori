@@ -311,6 +311,7 @@ public final class OmoriDefeat {
             door.moveTo(spot.x, spot.y, spot.z, doorYaw, 0);
             door.setYHeadRot(doorYaw);
             door.schedule(now + DOOR_APPEARS, now + DOOR_OPENS, now + DOOR_OPENS + DefeatConfig.doorOpenTicks());
+            door.cameFor(player.getUUID());
             level.addFreshEntity(door);
             doorId = door.getUUID();
         }
@@ -365,6 +366,7 @@ public final class OmoriDefeat {
             door.moveTo(spot.x, spot.y, spot.z, yaw, 0);
             door.setYHeadRot(yaw);
             door.schedule(now, now + FALL_OPENS, now + FALL_OPENS + DefeatConfig.doorOpenTicks());
+            door.cameFor(player.getUUID());
             level.addFreshEntity(door);
             doorId = door.getUUID();
         }
@@ -542,9 +544,22 @@ public final class OmoriDefeat {
             if (s.stand()) {
                 stand(player, s, t);
             }
-            if (s.kind == DefeatKind.STAB && t == STAB_HIT) {
-                player.level().playSound(null, player.getX(), player.getY() + 1, player.getZ(), ModSounds.DEFEAT_SELF_STAB.get(),
-                        SoundSource.PLAYERS, 0.9F, 1);
+            if (s.kind == DefeatKind.STAB) {
+                // The stab itself (common event 174: GEN_stab as the knife goes in), with OMORI's STAB animation's own
+                // sounds round its hit (animation 9: BA_stab a frame before it, ft_gross a frame after, 80 ms each: as
+                // near as ticks go).
+                if (t == STAB_HIT - 2) {
+                    player.level().playSound(null, player.getX(), player.getY() + 1, player.getZ(), ModSounds.DEFEAT_STAB_SLASH.get(),
+                            SoundSource.PLAYERS, 1, 1);
+                }
+                if (t == STAB_HIT) {
+                    player.level().playSound(null, player.getX(), player.getY() + 1, player.getZ(), ModSounds.DEFEAT_SELF_STAB.get(),
+                            SoundSource.PLAYERS, 0.9F, 1);
+                }
+                if (t == STAB_HIT + 2) {
+                    player.level().playSound(null, player.getX(), player.getY() + 1, player.getZ(), ModSounds.DEFEAT_STAB_GROSS.get(),
+                            SoundSource.PLAYERS, 0.5F, 1);
+                }
             }
             forgottenBy(player);
             if (t >= s.end()) {
@@ -619,6 +634,11 @@ public final class OmoriDefeat {
         WAYS_BACK.put(player.getUUID(), new WayBack(s.level, back, backYaw, player.level().getGameTime()));
         if (!JuiceUtil.isOmori(player)) {
             introDone(player);
+        } else if (s.door != null) {
+            // Whoever comes through its door after it, while it is open: WHITE SPACE's chase.
+            long closeAt = player.server.getLevel(s.level) instanceof ServerLevel fellIn && fellIn.getEntity(s.door) instanceof WhiteDoorEntity itsDoor
+                    ? itsDoor.closeAt() : player.level().getGameTime() + DefeatConfig.doorOpenTicks();
+            com.omori.omorimod.whitespace.WhiteSpaceChase.fled(player, closeAt);
         }
     }
 
@@ -670,19 +690,52 @@ public final class OmoriDefeat {
         if (spot == null) {
             spot = middle.add(0, 0, EXIT_RADIUS * 0.7);
         }
+        long now = level.getGameTime();
+        wayBack(player, way, spot, yawTowards(spot, middle), now + 10, now + 28, now + 28 + DefeatConfig.doorOpenTicks());
+    }
+
+    /** Each OMORI's way back out of WHITE SPACE once it is there (its door's id). */
+    private static final Map<UUID, UUID> WAY_BACK_DOORS = new HashMap<>();
+
+    /** The way back's door at {@code spot}, facing {@code yaw}, showing up, opening and closing then. */
+    @Nullable
+    private static WhiteDoorEntity wayBack(ServerPlayer player, WayBack way, Vec3 spot, float yaw, long appearAt, long openAt, long closeAt) {
+        ServerLevel level = player.serverLevel();
         WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);
         if (door == null) {
-            return;
+            return null;
         }
-        float yaw = yawTowards(spot, middle);
-        long now = level.getGameTime();
         door.moveTo(spot.x, spot.y, spot.z, yaw, 0);
         door.setYHeadRot(yaw);
-        door.schedule(now + 10, now + 28, now + 28 + DefeatConfig.doorOpenTicks());
+        door.schedule(appearAt, openAt, closeAt);
         door.leadTo(way.level, way.to, way.yaw);
         // For whoever followed it; OMORI itself leaves WHITE SPACE its own way.
         door.bar(player.getUUID());
         level.addFreshEntity(door);
+        WAY_BACK_DOORS.put(player.getUUID(), door.getUUID());
+        return door;
+    }
+
+    /**
+     * WHITE SPACE's way back for {@code omori} at {@code spot}, facing {@code yaw}, and open (WhiteSpaceChase: the door
+     * whoever went after it came out of): there now if it wasn't open yet, else moved there.
+     */
+    public static void wayBackAt(ServerPlayer omori, Vec3 spot, float yaw) {
+        long now = omori.level().getGameTime();
+        WayBack way = WAYS_BACK.remove(omori.getUUID());
+        if (way != null) {
+            long appearAt = now - WhiteDoorEntity.APPEAR_TICKS - WhiteDoorEntity.OPEN_TICKS - 1;
+            wayBack(omori, way, spot, yaw, appearAt, now - WhiteDoorEntity.OPEN_TICKS - 1, now + DefeatConfig.doorOpenTicks());
+            return;
+        }
+        UUID id = WAY_BACK_DOORS.get(omori.getUUID());
+        if (id != null && omori.serverLevel().getEntity(id) instanceof WhiteDoorEntity door && door.isAlive()) {
+            door.moveTo(spot.x, spot.y, spot.z, yaw, 0);
+            door.setYHeadRot(yaw);
+            if (!door.isOpen()) {
+                door.openNow(now, Math.max(door.closeAt(), now + DefeatConfig.doorOpenTicks()));
+            }
+        }
     }
 
     /** Not on OMORI's room's things (nor right next to them). */
@@ -742,6 +795,7 @@ public final class OmoriDefeat {
             }
         }
         WAYS_BACK.remove(event.getEntity().getUUID());
+        WAY_BACK_DOORS.remove(event.getEntity().getUUID());
         LAST_POSITION.remove(event.getEntity().getUUID());
         LAST_MOTION.remove(event.getEntity().getUUID());
         BODY_YAW.remove(event.getEntity().getUUID());

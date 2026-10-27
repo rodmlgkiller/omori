@@ -106,7 +106,8 @@ public final class WhiteSpaceClient {
                     && ++quietTicks > QUIET_TICKS) {
                 arrivalPending = false;
             }
-            event.setMusic(arrivalPending || WhiteSpaceIntroScreen.beforeArrival() || DefeatClient.taken() ? null : MUSIC);
+            // (Its chase: cut off, as BASIL's photo falling cuts it off in OMORI.)
+            event.setMusic(arrivalPending || WhiteSpaceIntroScreen.beforeArrival() || DefeatClient.taken() || WhiteSpaceChaseClient.running() ? null : MUSIC);
         } else {
             musicLevel = null;
         }

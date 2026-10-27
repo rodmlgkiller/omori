@@ -79,12 +79,14 @@ public final class Sitting {
 
     /**
      * Whether it may sit where it is: an OMORI on its feet on the ground (not riding, swimming, flying, asleep, being
-     * taken, in a fight with a player), in WHITE SPACE or at a picnic.
+     * taken, in a fight with a player, being shown its arrival in WHITE SPACE or its chase there), in WHITE SPACE or at a
+     * picnic.
      */
     public static boolean canSit(ServerPlayer player) {
         if (!JuiceUtil.isOmori(player) || player.isSpectator() || !player.isAlive() || !player.onGround() || player.isPassenger()
                 || player.isInWater() || player.isSleeping() || player.isFallFlying() || player.getAbilities().flying
-                || OmoriDefeat.active(player) || OmoriBattle.inPlayerCombat(player)) {
+                || OmoriDefeat.active(player) || OmoriBattle.inPlayerCombat(player) || WhiteSpace.arriving(player)
+                || com.omori.omorimod.whitespace.WhiteSpaceChase.playing(player.level())) {
             return false;
         }
         return WhiteSpace.isIn(player.level()) || atPicnic(player);

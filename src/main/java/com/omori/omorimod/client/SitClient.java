@@ -26,8 +26,8 @@ import java.util.Set;
 
 /**
  * OMORI sitting on the ground (sit/Sitting, SitPayload), as its sprite does in OMORI: down in a second (squatting, then
- * sat with its legs out in front of it, a little apart, its knees a little up, its forearms on its thighs, its hands in
- * its lap, breathing slowly, its feet now and then moving), up again quickly. Its knees and elbows bending as BentLimbs
+ * sat with its legs out in front of it, a little apart, its knees a little up, its arms straight out before it as "Mari?"
+ * sits at her picnic, breathing slowly, its feet now and then moving), up again quickly. Its knees bending as BentLimbs
  * draws them (DefeatClient.pose), all of it lower; its own camera lower too. Nothing in its hands meanwhile. Its own
  * player is up at once as it moves (the server hears of it as it does).
  */
@@ -119,21 +119,17 @@ public final class SitClient {
         model.leftLeg.zRot = 0;
         // Leaning over its knees, squatting; sat up, a little back, breathing slowly.
         DefeatClient.bend(model, 0.45F * down * (1 - out) - 0.06F * out + 0.015F * breath);
-        // Its arms out before it, squatting; then its forearms on its thighs (bent at the elbow, turned in a little), its
-        // hands in its lap.
-        float x = Mth.lerp(out, -0.9F, -0.25F + 0.03F * breath), y = 0.38F * out, z = Mth.lerp(out, 0.08F, 0.05F), elbow = -1.15F * out;
-        model.rightArm.xRot = Mth.lerp(down, model.rightArm.xRot, x);
-        model.rightArm.yRot = Mth.lerp(down, model.rightArm.yRot, -y);
-        model.rightArm.zRot = Mth.lerp(down, model.rightArm.zRot, z);
-        model.leftArm.xRot = Mth.lerp(down, model.leftArm.xRot, x);
-        model.leftArm.yRot = Mth.lerp(down, model.leftArm.yRot, y);
-        model.leftArm.zRot = Mth.lerp(down, model.leftArm.zRot, -z);
+        // Its arms out before it, squatting; then straight out before it, resting, as "Mari?" sits at her picnic (a
+        // rider's arms: a fifth of a half turn forward, swaying as they would).
+        float x = Mth.lerp(out, -0.9F, -Mth.PI / 5 + 0.02F * breath);
+        model.rightArm.xRot += down * x;
+        model.leftArm.xRot += down * x;
         model.hat.copyFrom(model.head);
-        model.rightLeg.visible = model.leftLeg.visible = model.rightArm.visible = model.leftArm.visible = false;
+        model.rightLeg.visible = model.leftLeg.visible = false;
         if (model instanceof net.minecraft.client.model.PlayerModel<?> player) {
-            player.rightPants.visible = player.leftPants.visible = player.rightSleeve.visible = player.leftSleeve.visible = false;
+            player.rightPants.visible = player.leftPants.visible = false;
         }
-        return new float[]{legs[1], legs[3], elbow, elbow, 1};
+        return new float[]{legs[1], legs[3], 0, 0, 0};
     }
 
     /** Sat: all of it lower (as far as its legs, folded, let it down). */

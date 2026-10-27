@@ -150,6 +150,7 @@ public final class WhiteSpaceStory {
             return;
         }
         if (action == WhiteSpaceActionPayload.Action.INTRO_DONE) {
+            WhiteSpace.arrived(player);
             com.omori.omorimod.battle.OmoriDefeat.introDone(player);
             return;
         }
