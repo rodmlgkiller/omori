@@ -4933,10 +4933,12 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] pig {} at {} effects {} removed {}; milk removed {} at {}", pig[0].getHealth(), pig[0].position(), pig[0].getActiveEffects(), pig[0].isRemoved(), milk[0].isRemoved(), milk[0].position());
             return ok;
         });
+        Vec3[] pigWay = {Vec3.ZERO};
         serverCheck(1, "(OMORI beside the way to the pig, looking at it)", player -> {
             var mari = maris(player).get(0);
             Vec3 mid = mari.position().add(pig[0].position()).scale(0.5);
             Vec3 way = pig[0].position().subtract(mari.position()).multiply(1, 0, 1).normalize();
+            pigWay[0] = way;
             Vec3 at = mid.add(new Vec3(-way.z, 0, way.x).scale(2.5));
             double dx = mid.x - at.x, dz = mid.z - at.z;
             player.connection.teleport(at.x, pig[0].getY(), at.z, (float) Math.toDegrees(Math.atan2(-dx, dz)), 15);
@@ -4951,6 +4953,14 @@ public final class OmoriTestMod {
             serverCheck(1, "(" + kind + " at the pig)", player -> {
                 var mari = maris(player).get(0);
                 var t = new com.omori.omorimod.headspace.MariThrown(player.serverLevel(), mari, kind);
+                // (From a little before the pig on the way it came: "Mari?" is off to her basket now and then, and the
+                // way from wherever she is might pass OMORI.)
+                Vec3 from = pig[0].position().add(0, 0.6, 0).subtract(pigWay[0].scale(1.5));
+                t.setPos(from.x, from.y, from.z);
+                LOGGER.info("[OMORITEST] {} at the pig: \"Mari?\" at {} kneeling {}, pig tiers {} {} {}", kind, mari.position(), mari.gatherAt() >= 0,
+                        com.omori.omorimod.effect.StatDowns.tier(pig[0], com.omori.omorimod.effect.ModEffects.DEFENSE_DOWN),
+                        com.omori.omorimod.effect.StatDowns.tier(pig[0], com.omori.omorimod.effect.ModEffects.ATTACK_DOWN),
+                        com.omori.omorimod.effect.StatDowns.tier(pig[0], com.omori.omorimod.effect.ModEffects.SPEED_DOWN));
                 t.shoot(pig[0].getX() - t.getX(), pig[0].getY(0.5) - t.getY(), pig[0].getZ() - t.getZ(), 0.5F, 0);
                 player.serverLevel().addFreshEntity(t);
                 return true;
@@ -10319,6 +10329,193 @@ public final class OmoriTestMod {
         commands(1, "hector set near on", "hector set watching on", "hector say near");
         until(20, "/hector say near: his line at once", () -> boxSays("headspace.omori.hector.near"));
         commands(1, "pocket @s take hector", "hector cooldown reset");
+
+        section("omori_sits");
+        // OMORI sits down on the ground after ten seconds still in WHITE SPACE or at a picnic (sit/Sitting; client/SitClient):
+        // squatting, then its legs out in front of it, its hands in its lap, its own eyes lower; up at once as it moves.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "mari reset");
+        serverCheck(1, "(to WHITE SPACE: no arrival)", player -> {
+            WhiteSpace.skipNextArrival(player);
+            return true;
+        });
+        commands(1, "whitespace @s");
+        step(20, () -> {
+            if (mc.screen != null) mc.setScreen(null);
+        });
+        serverCheck(1, "in WHITE SPACE, on its feet", player -> WhiteSpace.isIn(player.level()) && !com.omori.omorimod.sit.Sitting.sitting(player));
+        serverCheck(150, "still 7.5 s: not sat yet", player -> {
+            LOGGER.info("[OMORITEST] still for {} ticks", com.omori.omorimod.sit.Sitting.stillFor(player));
+            return !com.omori.omorimod.sit.Sitting.sitting(player);
+        });
+        serverUntil(80, "still 10 s: OMORI sits down", com.omori.omorimod.sit.Sitting::sitting);
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(10, () -> screenshot("omoritest_sit_squat.png"));
+        step(16, () -> {
+            check("...sat on its client too, its knees bending (BentLimbs)", com.omori.omorimod.client.SitClient.amount(mc.player, 1) >= 0.99F
+                    && com.omori.omorimod.client.DefeatClient.bends(mc.player) != null);
+            screenshot("omoritest_sit_whitespace_front.png");
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        step(10, () -> screenshot("omoritest_sit_whitespace_back.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(4, () -> {
+            double eye = mc.gameRenderer.getMainCamera().getPosition().y - mc.player.getY();
+            LOGGER.info("[OMORITEST] sat: its eyes {} over its feet", eye);
+            check("...its own eyes lower (first person)", eye < mc.player.getEyeHeight() - 0.4);
+            screenshot("omoritest_sit_whitespace_first.png");
+        });
+        step(1, () -> {
+            mc.options.hideGui = true;
+            cameraAt(sideOf(mc.player, 2.4, 0.9, 0.3), mc.player.position().add(0, 0.45, 0));
+        });
+        step(5, () -> screenshot("omoritest_sit_whitespace_side.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(2, () -> check("moving: up at once (its client)", !com.omori.omorimod.client.SitClient.sitting(mc.player)));
+        step(4, () -> mc.options.keyUp.setDown(false));
+        serverCheck(2, "...and for everyone (the server)", player -> !com.omori.omorimod.sit.Sitting.sitting(player));
+        step(4, () -> check("...on its feet", com.omori.omorimod.client.SitClient.amount(mc.player, 1) == 0));
+        // By one of the Vast Forest's picnics (the PLAYGROUND's): the same.
+        commands(1, "whitespace @s leave", forestTp(92, 13.5F, 18.5F, 1, 135, 10));
+        serverCheck(30, "by the PLAYGROUND's picnic: where OMORI may sit", player -> com.omori.omorimod.sit.Sitting.atPicnic(player)
+                && com.omori.omorimod.sit.Sitting.canSit(player));
+        serverUntil(220, "still 10 s there: OMORI sits down", com.omori.omorimod.sit.Sitting::sitting);
+        step(22, () -> {
+            mc.options.hideGui = true;
+            cameraAt(sideOf(mc.player, 3, 1.3, 0.5), mc.player.position().add(0, 0.4, 0));
+        });
+        step(5, () -> screenshot("omoritest_sit_picnic.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        step(1, () -> mc.options.keyJump.setDown(true));
+        step(3, () -> mc.options.keyJump.setDown(false));
+        serverCheck(3, "jumping: up again", player -> !com.omori.omorimod.sit.Sitting.sitting(player));
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(30, "...and not in the Overworld (nor WHITE SPACE, nor a picnic)", player -> !com.omori.omorimod.sit.Sitting.canSit(player));
+
+        section("mari_gathers");
+        // "Mari?"'s fight at her picnic (headspace/MariPicnic; client/MariPoses): to her basket, down on one knee by it, her
+        // right arm in it rummaging, out with a thing in her hand, up again; each thing thrown overarm, her arm back first.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "mari reset", forestTp(92, 30, 30, 1, 180, 10));
+        step(30, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "(\"Mari?\" following)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        step(20, () -> { });
+        serverCheck(1, "(her picnic made at once)", player -> com.omori.omorimod.headspace.MariPicnic.makeForTests(player, maris(player).get(0)));
+        serverCheck(5, "(OMORI in it, away from her basket)", player -> {
+            var p = picnics(player).get(0);
+            player.connection.teleport(p.getX() + (p.alongX() ? 2 : 0), p.getY(), p.getZ() + (p.alongX() ? 0 : 2), 0, 0);
+            return true;
+        });
+        serverCheck(2, "at her picnic: where OMORI may sit too", com.omori.omorimod.sit.Sitting::atPicnic);
+        net.neoforged.neoforge.common.util.FakePlayer[] gatherBully = {null};
+        serverCheck(1, "a bully hits OMORI: her fight", player -> {
+            var level = player.serverLevel();
+            var p = picnics(player).get(0);
+            Vec3 out = outsidePicnic(player, p);
+            player.connection.teleport(out.x, out.y, out.z, 0, 0);
+            gatherBully[0] = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+                    new com.mojang.authlib.GameProfile(java.util.UUID.fromString("00000000-0000-0000-0000-00000000b011"), "Bully"));
+            Vec3 away = p.position().subtract(out).multiply(1, 0, 1).normalize().scale(7);
+            gatherBully[0].moveTo(p.getX() + away.x, p.getY(), p.getZ() + away.z, 0, 0);
+            if (!level.players().contains(gatherBully[0])) level.players().add(gatherBully[0]);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().playerAttack(gatherBully[0]), 2);
+            return com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).fighting();
+        });
+        int[] going = {0};
+        serverUntil(140, "...to her basket: down on one knee by it", player -> {
+            var mari = maris(player).get(0);
+            var p = picnics(player).get(0);
+            if (going[0]++ % 10 == 0 || mari.gatherAt() >= 0) {
+                LOGGER.info("[OMORITEST] to her basket: at {} basket {} nav done {} delta {} kneeling {}", mari.position(), p.basket(),
+                        mari.getNavigation().isDone(), mari.getDeltaMovement(), mari.gatherAt() >= 0);
+            }
+            return mari.gatherAt() >= 0;
+        });
+        step(1, () -> {
+            var mari = clientMari();
+            var picnic = mari == null ? null : mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.PicnicEntity.class,
+                    mari.getBoundingBox().inflate(8)).stream().findFirst().orElse(null);
+            if (picnic == null) return;
+            mc.options.hideGui = true;
+            // From her side (the one away from her MAILBOX, if it is there), a little ahead of her, over her.
+            Vec3 ahead = picnic.basket().subtract(mari.position()).multiply(1, 0, 1).normalize(), side = new Vec3(-ahead.z, 0, ahead.x);
+            Vec3 mailbox = mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.MariMailboxEntity.class, mari.getBoundingBox().inflate(8))
+                    .stream().findFirst().map(net.minecraft.world.entity.Entity::position).orElse(null);
+            if (mailbox != null && mailbox.subtract(mari.position()).dot(side) > 0) side = side.scale(-1);
+            cameraAt(mari.position().add(side.scale(3.4)).add(ahead.scale(0.6)).add(0, 1.7, 0), mari.position().add(ahead.scale(0.45)).add(0, 0.5, 0));
+        });
+        step(7, () -> screenshot("omoritest_mari_gather_kneel.png"));
+        step(6, () -> {
+            var mari = clientMari();
+            check("knelt, her arm in the basket: her knees and elbows bending (BentLimbs), lower",
+                    mari != null && com.omori.omorimod.client.DefeatClient.bends(mari) != null
+                            && com.omori.omorimod.client.MariPoses.drop(mari, 1) > 0.2F);
+            screenshot("omoritest_mari_gather_rummage.png");
+        });
+        step(10, () -> {
+            var mari = clientMari();
+            check("...out with a thing in her hand", mari != null && !mari.getMainHandItem().isEmpty());
+            screenshot("omoritest_mari_gather_out.png");
+        });
+        step(5, () -> screenshot("omoritest_mari_gather_up.png"));
+        until(60, "her arm back for a throw, the thing still in her hand", () -> {
+            var mari = clientMari();
+            return mari != null && mari.gatherAt() < 0 && mari.throwAt() >= 0 && mc.level.getGameTime() >= mari.throwAt() - 1
+                    && !mari.getMainHandItem().isEmpty();
+        });
+        step(0, () -> screenshot("omoritest_mari_throw_back.png"));
+        step(2, () -> screenshot("omoritest_mari_throw_over.png"));
+        serverCheck(20, "...thrown", player -> com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).thrown() >= 1);
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "(the bully gone)", player -> {
+            player.serverLevel().players().remove(gatherBully[0]);
+            return true;
+        });
+        serverUntil(260, "the fight over: nothing in her hand, sat by her basket again", player -> {
+            var mari = maris(player).get(0);
+            return !com.omori.omorimod.headspace.MariPicnic.state(mari).fighting() && mari.getMainHandItem().isEmpty()
+                    && mari.gatherAt() < 0 && mari.isPassenger();
+        });
+        commands(1, "mari reset");
+    }
+
+    /** The camera (client side) at {@code at}, looking at {@code target}; null: back in the player's own eyes. */
+    private static void cameraAt(@Nullable Vec3 at, @Nullable Vec3 target) {
+        Minecraft mc = Minecraft.getInstance();
+        if (at == null || target == null || mc.level == null) {
+            mc.setCameraEntity(mc.player);
+            return;
+        }
+        var eye = net.minecraft.world.entity.EntityType.MARKER.create(mc.level);
+        if (eye == null) return;
+        double dx = target.x - at.x, dy = target.y - at.y, dz = target.z - at.z;
+        eye.moveTo(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        mc.setCameraEntity(eye);
+    }
+
+    /** {@code distance} blocks to the right of where {@code entity}'s body faces ({@code ahead} more that way), {@code up} over its feet. */
+    private static Vec3 sideOf(net.minecraft.world.entity.LivingEntity entity, double distance, double up, double ahead) {
+        double yaw = Math.toRadians(entity.yBodyRot);
+        return entity.position().add(-Math.cos(yaw) * distance - Math.sin(yaw) * ahead, up, -Math.sin(yaw) * distance + Math.cos(yaw) * ahead);
+    }
+
+    /** "Mari?" as the client has her (the nearest), or null. */
+    @Nullable
+    private static com.omori.omorimod.headspace.MariEntity clientMari() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return null;
+        return mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, mc.player.getBoundingBox().inflate(48)).stream()
+                .findFirst().orElse(null);
     }
 
     /** Whether the OMORI message box shows that line now. */

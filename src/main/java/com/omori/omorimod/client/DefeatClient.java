@@ -345,8 +345,15 @@ public final class DefeatClient {
                 model.leftArm.x = 5;
                 model.hat.copyFrom(model.head);
             }
-            BENDS.remove(entity.getId());
-            posedBends = null;
+            // Its own pose otherwise: an OMORI sitting on the ground (SitClient), "Mari?" at her basket or throwing
+            // (MariPoses); what bends drawn by BentLimbs too.
+            float[] bends = entity instanceof Player ? SitClient.pose(model, entity, ageInTicks) : MariPoses.pose(model, entity, ageInTicks);
+            if (bends == null) {
+                BENDS.remove(entity.getId());
+            } else {
+                BENDS.put(entity.getId(), bends);
+            }
+            posedBends = bends;
             return;
         }
         float partial = ageInTicks - entity.tickCount;
@@ -700,7 +707,7 @@ public final class DefeatClient {
      * Bent forward {@code angle} radians at its waist: its body, head and arms moved with it (bent round its neck, as
      * the model would, its hips would swing out behind it, off its legs).
      */
-    private static void bend(HumanoidModel<?> model, float angle) {
+    static void bend(HumanoidModel<?> model, float angle) {
         float sin = Mth.sin(angle), cos = Mth.cos(angle);
         model.body.xRot = angle;
         // Its neck where the body's top goes, bent round its hips (12 pixels under it).

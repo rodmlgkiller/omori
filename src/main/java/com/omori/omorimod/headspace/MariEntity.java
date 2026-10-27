@@ -38,10 +38,15 @@ public class MariEntity extends PathfinderMob {
     /** Ticks left of her seen as SOMETHING (a glitch, now and then). */
     private static final EntityDataAccessor<Integer> SOMETHING = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> VANISHED = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Her picnic's fight (MariPicnic): when she knelt by her basket for things, when her next throw goes (game time; -1: not). */
+    private static final EntityDataAccessor<Long> GATHER_AT = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> THROW_AT = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.LONG);
     public static final String NAME = "Mari?";
 
     public MariEntity(EntityType<? extends MariEntity> type, Level level) {
         super(type, level);
+        // (What she has in her hand is only ever what she is about to throw: never dropped.)
+        setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0);
         setPersistenceRequired();
         setCustomName(Component.literal(NAME));
         // Her name always over her, like a player's (the health bar goes above it).
@@ -60,6 +65,32 @@ public class MariEntity extends PathfinderMob {
         builder.define(OWNER, Optional.empty());
         builder.define(SOMETHING, 0);
         builder.define(VANISHED, false);
+        builder.define(GATHER_AT, -1L);
+        builder.define(THROW_AT, -1L);
+    }
+
+    /** When she knelt by her basket for things (game time), or -1. */
+    public long gatherAt() {
+        return entityData.get(GATHER_AT);
+    }
+
+    void setGatherAt(long time) {
+        entityData.set(GATHER_AT, time);
+    }
+
+    /** When her next (or last) throw goes (game time), or -1: her arm goes back before it, over at it. */
+    public long throwAt() {
+        return entityData.get(THROW_AT);
+    }
+
+    void setThrowAt(long time) {
+        entityData.set(THROW_AT, time);
+    }
+
+    /** (Her right hand throws.) */
+    @Override
+    public boolean isLeftHanded() {
+        return false;
     }
 
     @Override
@@ -146,6 +177,11 @@ public class MariEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
+        if (gatherAt() >= 0) {
+            // Kneeling by her basket: all of her facing it, as her head does (no turning round to it slowly).
+            setYBodyRot(getYHeadRot());
+            yBodyRotO = yBodyRot;
+        }
         if (level().isClientSide) {
             return;
         }
@@ -343,6 +379,8 @@ public class MariEntity extends PathfinderMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setToast(tag.getBoolean("Toast"));
+        // (A fight's thing in her hand isn't kept: the fight isn't.)
+        setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
         entityData.set(OWNER, Optional.ofNullable(tag.hasUUID("Owner") ? tag.getUUID("Owner") : null));
         waitingFor = tag.hasUUID("WaitingFor") ? tag.getUUID("WaitingFor") : null;
     }

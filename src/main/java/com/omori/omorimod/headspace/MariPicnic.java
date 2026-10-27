@@ -19,10 +19,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -52,8 +55,9 @@ import java.util.UUID;
  * Made, it is a safe place: nobody in it can be a mob's target (those after them give up), "Mari?" in it can't be hurt
  * and is kept whole, its food heals OMORI (not while a player who isn't OMORI fights it), and nobody breaks or builds
  * anything in it. A player who isn't OMORI fighting an OMORI where "Mari?" sees it (32 blocks) makes her angry: she
- * shouts at the bullies (the chat, 64 blocks), takes things from her basket and throws them, 5 at a time, a second
- * apart (now and then cookies to a hurt OMORI instead), until the fight is over; then a word about it.
+ * shouts at the bullies (the chat, 64 blocks), kneels by her basket for things (rummaging in it, one out in her hand)
+ * and throws them overarm, 5 at a time, a second apart (now and then cookies to a hurt OMORI instead), until the fight is
+ * over; then a word about it.
  * <p>
  * Gone (all of it) when she stops: told to follow, TOAST, gone, gone elsewhere, her OMORI dead or away.
  */
@@ -62,6 +66,12 @@ public final class MariPicnic {
 
     private static final String KEY = "headspace." + OmoriMod.MOD_ID + ".mari.";
     private static final String SEAT_TAG = "omori_mari_seat";
+    /**
+     * Her things from the basket in a fight (ticks from kneeling by it, MariEntity#gatherAt; client/MariPoses): down on
+     * one knee by then, rummaging in it, one out in her hand then, up again by then. Her arm back this long before each
+     * throw (MariEntity#throwAt).
+     */
+    public static final int KNELT = 7, TAKE_OUT = 22, GATHER_TICKS = 34, WIND_UP = 6;
 
     public enum Stage {
         NONE, GOING, BASKET, COMPLETE
@@ -88,6 +98,11 @@ public final class MariPicnic {
         int held;
         long next;
         boolean gathering;
+        /** What she throws next (in her hand), at whom (chosen as her arm goes back), when the next is in her hand. */
+        MariThrown.Kind kind = MariThrown.Kind.CANDY;
+        @Nullable
+        LivingEntity aim;
+        long inHandAt = Long.MAX_VALUE;
         /** Things thrown since she was asked for the picnic. */
         int thrown;
 
@@ -476,6 +491,7 @@ public final class MariPicnic {
         standUp(mari, level);
         if (s.fighting) {
             EmotionUtil.setAndSync(mari, Emotion.NEUTRAL);
+            stopFighting(mari);
         }
         s.stage = Stage.NONE;
         s.picnic = null;
@@ -508,6 +524,15 @@ public final class MariPicnic {
     }
 
     // ---------------------------------------------------------------- a safe place
+
+    /** Whether an entity is at one of her picnics: in it, or by it (2 blocks round). OMORI sits down there (sit/Sitting). */
+    public static boolean near(Entity entity) {
+        STANDING.removeIf(p -> !p.isAlive());
+        for (PicnicEntity p : STANDING) {
+            if (p.level() == entity.level() && p.area().inflate(2, 0, 2).contains(entity.position().add(0, 0.1, 0))) return true;
+        }
+        return false;
+    }
 
     @Nullable
     private static PicnicEntity holding(Entity entity, boolean madeOnly) {
@@ -681,6 +706,7 @@ public final class MariPicnic {
         });
         if (s.bullies.isEmpty()) {
             s.fighting = false;
+            stopFighting(mari);
             EmotionUtil.setAndSync(mari, Emotion.NEUTRAL);
             shout(mari, Component.translatable(KEY + "fight.end." + mari.getRandom().nextInt(4)));
             sit(mari, level);
@@ -688,43 +714,126 @@ public final class MariPicnic {
         }
         Vec3 b = basket(s);
         if (s.gathering) {
-            Vec3 by = b.add(s.alongX ? 0.9 : 0, 0, s.alongX ? 0 : 0.9);
-            // (Not quite there after 3 seconds: from where she is.)
-            if (mari.position().distanceToSqr(by) > 0.6 * 0.6 && now < s.next + 60) {
-                if (now % 10 == 0) mari.getNavigation().moveTo(by.x, by.y, by.z, 1.0);
-                mari.getLookControl().setLookAt(b.x, b.y, b.z, 30, 30);
-                return;
-            }
-            mari.getNavigation().stop();
-            mari.getLookControl().setLookAt(b.x, b.y, b.z, 30, 60);
-            if (now >= s.next) {
-                // Things from the basket.
-                mari.swing(InteractionHand.MAIN_HAND);
-                level.playSound(null, b.x, b.y, b.z, SoundEvents.BUNDLE_REMOVE_ONE, SoundSource.NEUTRAL, 1, 1);
-                s.held = 5;
-                s.gathering = false;
-                s.next = now + 20;
-            }
+            gather(mari, level, s, b, now);
             return;
         }
-        LivingEntity target = target(mari, level, s);
+        // The next thing in her hand a moment after the last one went.
+        if (s.held > 0 && now >= s.inHandAt) {
+            s.inHandAt = Long.MAX_VALUE;
+            hold(mari, s.kind);
+        }
+        // Her arm back before each throw: at whom it goes chosen then (a hurt OMORI's is a cookie).
+        if (now >= s.next - WIND_UP && mari.throwAt() != s.next) {
+            s.aim = target(mari, level, s);
+            if (s.aim != null) {
+                if (JuiceUtil.isOmori(s.aim)) {
+                    s.kind = MariThrown.Kind.COOKIE;
+                }
+                hold(mari, s.kind);
+                mari.setThrowAt(s.next);
+            }
+        }
+        LivingEntity target = s.aim != null && s.aim.isAlive() && s.aim.level() == level ? s.aim : nearestBully(mari, level, s);
         if (target != null) {
             mari.getLookControl().setLookAt(target, 60, 60);
         }
         if (now < s.next) {
             return;
         }
+        boolean woundUp = mari.throwAt() == s.next;
         s.next = now + 20;
-        if (target != null) {
-            s.thrown++;
-            boolean cookie = JuiceUtil.isOmori(target);
-            throwAt(mari, level, target, cookie ? MariThrown.Kind.COOKIE
-                    : MariThrown.Kind.AT_BULLIES[mari.getRandom().nextInt(MariThrown.Kind.AT_BULLIES.length)]);
+        s.aim = null;
+        if (!woundUp || target == null) {
+            // (Nobody to throw it at: kept for the next.)
+            return;
         }
+        s.thrown++;
+        // (Cookies only for an OMORI.)
+        throwAt(mari, level, target, JuiceUtil.isOmori(target) ? MariThrown.Kind.COOKIE : s.kind == MariThrown.Kind.COOKIE ? anyKind(mari) : s.kind);
+        hold(mari, null);
+        s.kind = anyKind(mari);
         if (--s.held <= 0) {
             s.gathering = true;
             s.next = now + 15;
+        } else {
+            s.inHandAt = now + 6;
         }
+    }
+
+    /**
+     * To her basket (the last steps straight there: her path stops short); there, down on one knee by it, facing it,
+     * rummaging in it, five things from it (one in her hand), up again.
+     */
+    private static void gather(MariEntity mari, ServerLevel level, State s, Vec3 b, long now) {
+        Vec3 by = b.add(s.alongX ? 0.9 : 0, 0, s.alongX ? 0 : 0.9);
+        double dx = by.x - mari.getX(), dz = by.z - mari.getZ(), d = dx * dx + dz * dz;
+        if (mari.gatherAt() < 0) {
+            mari.getLookControl().setLookAt(b.x, b.y, b.z, 30, 30);
+            // (Not quite there after 3 seconds: from where she is.)
+            if (d > 0.35 * 0.35 && now < s.next + 60) {
+                if (d > 4 * 4) {
+                    if (now % 10 == 0) mari.getNavigation().moveTo(by.x, by.y, by.z, 1.0);
+                } else {
+                    // (In her picnic, nothing in the way: straight there; a path would end short of it.)
+                    mari.getNavigation().stop();
+                    mari.getMoveControl().setWantedPosition(by.x, by.y, by.z, 1.0);
+                }
+                return;
+            }
+            mari.getNavigation().stop();
+            mari.setDeltaMovement(0, mari.getDeltaMovement().y, 0);
+            if (now < s.next) {
+                return;
+            }
+            // (Facing it from where she kneels.)
+            float yaw = (float) Math.toDegrees(Math.atan2(-(b.x - by.x), b.z - by.z));
+            mari.setYRot(yaw);
+            mari.setYHeadRot(yaw);
+            mari.setYBodyRot(yaw);
+            mari.setGatherAt(now);
+            return;
+        }
+        long t = now - mari.gatherAt();
+        if (t < KNELT && d > 1e-4) {
+            // The last of the way as she kneels (her steps never end quite there).
+            mari.move(MoverType.SELF, new Vec3(dx, 0, dz).scale(1.0 / (KNELT - t)));
+        }
+        mari.getLookControl().setLookAt(b.x, b.y + 0.5, b.z, 30, 60);
+        if (t == KNELT + 3 || t == KNELT + 8 || t == KNELT + 13) {
+            // Rummaging in it.
+            level.playSound(null, b.x, b.y, b.z, SoundEvents.BUNDLE_INSERT, SoundSource.NEUTRAL, 0.6F, 0.8F + 0.3F * mari.getRandom().nextFloat());
+        }
+        if (t == TAKE_OUT) {
+            s.held = 5;
+            s.kind = anyKind(mari);
+            hold(mari, s.kind);
+            level.playSound(null, b.x, b.y, b.z, SoundEvents.BUNDLE_REMOVE_ONE, SoundSource.NEUTRAL, 1, 1);
+        }
+        if (t >= GATHER_TICKS) {
+            s.gathering = false;
+            mari.setGatherAt(-1);
+            s.next = now + 8;
+        }
+    }
+
+    /** What she has in her hand (null: nothing), as everyone sees it: what she throws next. */
+    private static void hold(MariEntity mari, @Nullable MariThrown.Kind kind) {
+        mari.setItemSlot(EquipmentSlot.MAINHAND, kind == null ? ItemStack.EMPTY : new ItemStack(kind.item()));
+    }
+
+    /** Her fight over (or her picnic): nothing in her hand, nothing she was doing at her basket or throwing. */
+    private static void stopFighting(MariEntity mari) {
+        State s = mari.picnic;
+        hold(mari, null);
+        mari.setGatherAt(-1);
+        mari.setThrowAt(-1);
+        s.gathering = false;
+        s.aim = null;
+        s.inHandAt = Long.MAX_VALUE;
+    }
+
+    private static MariThrown.Kind anyKind(MariEntity mari) {
+        return MariThrown.Kind.AT_BULLIES[mari.getRandom().nextInt(MariThrown.Kind.AT_BULLIES.length)];
     }
 
     /** Who she throws at: a hurt OMORI (half its HEART or less) one time in five, else the nearest bully she sees. */
@@ -738,6 +847,12 @@ public final class MariPicnic {
                 }
             }
         }
+        return nearestBully(mari, level, s);
+    }
+
+    /** The nearest bully she sees, or null. */
+    @Nullable
+    private static LivingEntity nearestBully(MariEntity mari, ServerLevel level, State s) {
         LivingEntity nearest = null;
         for (UUID id : s.bullies.keySet()) {
             LivingEntity p = bully(level, id);
@@ -764,7 +879,7 @@ public final class MariPicnic {
         double dy = target.getY(0.5) - thrown.getY();
         double flat = Math.sqrt(dx * dx + dz * dz);
         thrown.shoot(dx, dy + flat * 0.12, dz, 1.3F, 1.5F);
-        mari.swing(InteractionHand.MAIN_HAND);
+        // (Her arm over: client/MariPoses, from her throwAt.)
         level.playSound(null, mari.getX(), mari.getY(), mari.getZ(), SoundEvents.SNOWBALL_THROW, SoundSource.NEUTRAL, 0.8F, 0.9F);
         level.addFreshEntity(thrown);
     }
@@ -772,6 +887,21 @@ public final class MariPicnic {
     /** For tests: her picnic's stage. */
     public static Stage stage(MariEntity mari) {
         return mari.picnic.stage;
+    }
+
+    /** For tests: asked for a picnic, all of it made at once where she would make it, she sitting on it. */
+    public static boolean makeForTests(ServerPlayer player, MariEntity mari) {
+        start(player, mari);
+        State s = mari.picnic;
+        if (s.stage != Stage.GOING || !(mari.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        Vec3 to = standing(s);
+        mari.moveTo(to.x, to.y, to.z, mari.getYRot(), 0);
+        mari.getNavigation().stop();
+        putBasket(mari, level);
+        complete(mari, level);
+        return s.stage == Stage.COMPLETE;
     }
 
     /** For tests: her picnic. */

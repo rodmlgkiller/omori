@@ -16,12 +16,16 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import org.joml.Vector3f;
+
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 /**
  * A player's legs bending at the knee and arms at the elbow, which the player model's can't (each limb is one box,
@@ -34,7 +38,8 @@ import org.joml.Vector3f;
  * (PlayerModelMixin: toForearm).
  * <p>
  * Drawn by a layer of the players' renderers instead of their limbs (hidden meanwhile, DefeatClient) while DefeatClient
- * says how much they bend: OMORI's defeats (on its knees, being taken, falling, stabbing itself, getting up again).
+ * says how much they bend: OMORI's defeats (on its knees, being taken, falling, stabbing itself, getting up again), OMORI
+ * sitting on the ground (SitClient); and of "Mari?"'s, kneeling by her picnic basket (MariPoses).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class BentLimbs {
@@ -52,9 +57,15 @@ public final class BentLimbs {
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
         for (PlayerSkin.Model skin : event.getSkins()) {
             if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
-                renderer.addLayer(new Layer(renderer));
+                renderer.addLayer(new Layer<>(renderer, player -> player.getSkin().model() == PlayerSkin.Model.SLIM,
+                        AbstractClientPlayer::isModelPartShown));
             }
         }
+    }
+
+    /** The layer for something else drawn with a player's model ("Mari?": MariRenderer): {@code slim} arms, all of its outer layer. */
+    public static <T extends LivingEntity> RenderLayer<T, PlayerModel<T>> layer(RenderLayerParent<T, PlayerModel<T>> parent, boolean slim) {
+        return new Layer<>(parent, entity -> slim, (entity, part) -> true);
     }
 
     /**
@@ -71,40 +82,46 @@ public final class BentLimbs {
         }
     }
 
-    private static final class Layer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+    private static final class Layer<T extends LivingEntity> extends RenderLayer<T, PlayerModel<T>> {
 
-        Layer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
+        /** Whether its arms are slim (3 pixels wide), which of its skin's outer layer is drawn. */
+        private final Predicate<T> slim;
+        private final BiPredicate<T, PlayerModelPart> shown;
+
+        Layer(RenderLayerParent<T, PlayerModel<T>> parent, Predicate<T> slim, BiPredicate<T, PlayerModelPart> shown) {
             super(parent);
+            this.slim = slim;
+            this.shown = shown;
         }
 
         @Override
-        public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing, float limbSwingAmount,
+        public void render(PoseStack pose, MultiBufferSource buffers, int light, T player, float limbSwing, float limbSwingAmount,
                            float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
             float[] bends = DefeatClient.bends(player);
             if (bends == null || player.isInvisible()) {
                 return;
             }
-            PlayerModel<AbstractClientPlayer> model = getParentModel();
+            PlayerModel<T> model = getParentModel();
             VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(getTextureLocation(player)));
             int overlay = LivingEntityRenderer.getOverlayCoords(player, 0);
             // (Where the player model's limbs and their outer layer take them from the skin.)
             limb(pose, out, light, overlay, model.rightLeg, 0, 16, -2, 4, 0, KNEE, 0, bends[0]);
             limb(pose, out, light, overlay, model.leftLeg, 16, 48, -2, 4, 0, KNEE, 0, bends[1]);
-            if (player.isModelPartShown(PlayerModelPart.RIGHT_PANTS_LEG)) {
+            if (shown.test(player, PlayerModelPart.RIGHT_PANTS_LEG)) {
                 limb(pose, out, light, overlay, model.rightLeg, 0, 32, -2, 4, 0, KNEE, 0.25F, bends[0]);
             }
-            if (player.isModelPartShown(PlayerModelPart.LEFT_PANTS_LEG)) {
+            if (shown.test(player, PlayerModelPart.LEFT_PANTS_LEG)) {
                 limb(pose, out, light, overlay, model.leftLeg, 0, 48, -2, 4, 0, KNEE, 0.25F, bends[1]);
             }
             if (bends[4] > 0) {
                 // Its arms: 4 pixels wide (3 on a slim skin), the right one from 3 (2) pixels right of its shoulder.
-                int w = player.getSkin().model() == PlayerSkin.Model.SLIM ? 3 : 4;
+                int w = slim.test(player) ? 3 : 4;
                 limb(pose, out, light, overlay, model.rightArm, 40, 16, 1 - w, w, -2, ELBOW, 0, bends[2]);
                 limb(pose, out, light, overlay, model.leftArm, 32, 48, -1, w, -2, ELBOW, 0, bends[3]);
-                if (player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE)) {
+                if (shown.test(player, PlayerModelPart.RIGHT_SLEEVE)) {
                     limb(pose, out, light, overlay, model.rightArm, 40, 32, 1 - w, w, -2, ELBOW, 0.25F, bends[2]);
                 }
-                if (player.isModelPartShown(PlayerModelPart.LEFT_SLEEVE)) {
+                if (shown.test(player, PlayerModelPart.LEFT_SLEEVE)) {
                     limb(pose, out, light, overlay, model.leftArm, 48, 48, -1, w, -2, ELBOW, 0.25F, bends[3]);
                 }
             }

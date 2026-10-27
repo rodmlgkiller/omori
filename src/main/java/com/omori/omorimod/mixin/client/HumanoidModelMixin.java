@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** A defeated OMORI's pose (on its knees, then dragged by its arms): see DefeatClient; KITE KID's kite held up (KiteClient). */
+/** A defeated OMORI's pose (on its knees, then dragged by its arms), OMORI sitting down, "Mari?" at her basket: see DefeatClient; KITE KID's kite held up (KiteClient). */
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidModelMixin<T extends LivingEntity> {
 

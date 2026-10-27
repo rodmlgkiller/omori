@@ -28,8 +28,9 @@ import org.joml.Matrix4f;
 import java.io.InputStream;
 
 /**
- * "Mari?": a slim player's model in her skin. TOAST: OMORI's toast of a party member out of battle ($Toasted) in 3D,
- * floating up and down over its shadow, both turned to the camera.
+ * "Mari?": a slim player's model in her skin, what she is about to throw in her hand, posed in her picnic's fights by
+ * MariPoses. TOAST: OMORI's toast of a party member out of battle ($Toasted) in 3D, floating up and down over its
+ * shadow, both turned to the camera.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity>> {
@@ -44,6 +45,9 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
 
     public MariRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER_SLIM), true), 0.5F);
+        // What she is about to throw in her hand; her knees and elbows bending, kneeling by her basket (MariPoses).
+        addLayer(new net.minecraft.client.renderer.entity.layers.ItemInHandLayer<>(this, context.getItemInHandRenderer()));
+        addLayer(BentLimbs.layer(this, true));
     }
 
     @SubscribeEvent
@@ -76,7 +80,11 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             return;
         }
         if (!entity.isToast()) {
+            // (On one knee by her basket: all of her lower.)
+            pose.pushPose();
+            pose.translate(0, -MariPoses.drop(entity, partialTick), 0);
             super.render(entity, yaw, partialTick, pose, buffers, light);
+            pose.popPose();
             return;
         }
         float time = entity.tickCount + partialTick;
