@@ -10678,22 +10678,29 @@ public final class OmoriTestMod {
                         && heard.contains("omori:music.boss_omori") && heard.contains("omori:music.boss_omori_noise")
                         && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
         until(20, "...shown as it starts: \"OMORI\" (Pedro Silva, 4.13)", () -> "OMORI".equals(com.omori.omorimod.client.NowPlaying.shownForTests()));
-        step(40, () -> screenshot("omoritest_fight_now_playing.png"));
-        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
-        step(3, () -> {
+        step(30, () -> screenshot("omoritest_fight_now_playing.png"));
+        step(1, () -> check("...still there 1.5 s in", "OMORI".equals(com.omori.omorimod.client.NowPlaying.shownForTests())));
+        until(40, "...away by itself 3 s in", () -> com.omori.omorimod.client.NowPlaying.shownForTests() == null);
+        step(10, () -> mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
+        step(1, () -> check("Escape: up again, over the pause menu", "OMORI".equals(com.omori.omorimod.client.NowPlaying.shownForTests())));
+        step(12, () -> screenshot("omoritest_fight_pause_menu.png"));
+        step(1, () -> {
             var button = mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.Button b
                     && b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals("menu.omori.now_playing")).findFirst();
             button.ifPresent(b -> ((net.minecraft.client.gui.components.Button) b).onPress());
-            check("the pause menu's switch: the song info off", button.isPresent() && !com.omori.omorimod.OmoriClientConfig.NOW_PLAYING.get());
+            check("the pause menu's switch: the song info off, away", button.isPresent() && !com.omori.omorimod.OmoriClientConfig.NOW_PLAYING.get()
+                    && com.omori.omorimod.client.NowPlaying.shownForTests() == null);
         });
-        step(3, () -> screenshot("omoritest_fight_pause_switch.png"));
+        step(12, () -> screenshot("omoritest_fight_pause_switch.png"));
         step(1, () -> {
             mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.Button b
                     && b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals("menu.omori.now_playing"))
                     .findFirst().ifPresent(b -> ((net.minecraft.client.gui.components.Button) b).onPress());
-            check("...on again", com.omori.omorimod.OmoriClientConfig.NOW_PLAYING.get());
+            check("...on again: up again", com.omori.omorimod.OmoriClientConfig.NOW_PLAYING.get()
+                    && "OMORI".equals(com.omori.omorimod.client.NowPlaying.shownForTests()));
             mc.setScreen(null);
         });
+        step(1, () -> check("...back in the game: away again", com.omori.omorimod.client.NowPlaying.shownForTests() == null));
         serverCheck(5, "(none who came left in it)", player -> {
             com.omori.omorimod.whitespace.WhiteSpaceChase.leaveForTests(player);
             return true;

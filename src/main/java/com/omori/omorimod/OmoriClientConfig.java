@@ -37,7 +37,7 @@ public final class OmoriClientConfig {
         builder.pop();
         builder.push("nowPlaying");
         NOW_PLAYING = builder
-                .comment("Show OMORI's songs as they start (bottom right): their title, composer and how far into them they are.",
+                .comment("Show OMORI's songs (bottom right) for 3 seconds as they start, and in the pause menu: their title, composer and how far into them they are.",
                         "Also switched on and off from the pause menu.")
                 .define("show", true);
         builder.pop();

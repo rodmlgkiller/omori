@@ -25,6 +25,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 
@@ -39,9 +40,10 @@ import java.util.Map;
  * OMORI's songs as they start (assets/omori/now_playing.json: the official soundtrack's titles and composers): a little
  * box slides up at the bottom right (clear of OMORI's portrait, bottom left, and of the hotbar's bars) with its record
  * spinning (the official vinyls: the white one, or the black and white one), its title, who wrote it, and how far into
- * it it is, [-----] 0.03-4.32. Once it has played through (played over again, looping) or stopped, it slides away; the
- * same song started again straight after isn't shown again. Turned on and off from the pause menu (or the client
- * config's nowPlaying.show).
+ * it it is, [-----] 0.03-4.32; three seconds later it slides away by itself. In the pause menu it is up again, over the
+ * menu above its switch, for the song playing then (paused with the game, its record still). Played over again
+ * (looping, or started again straight after it was over), a song isn't up again by itself; stopped, it is forgotten.
+ * Turned on and off from the pause menu (or the client config's nowPlaying.show).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class NowPlaying {
@@ -54,10 +56,14 @@ public final class NowPlaying {
     private static final ResourceLocation LAYER_ID = OmoriSprites.rl("now_playing");
     /** Sliding up or away: this long (ticks). */
     private static final float SLIDE = 8;
+    /** Up by itself as a song starts: this long (ticks). */
+    private static final int POP = 3 * 20;
     /** Its bar: this many dashes. */
     private static final int DASHES = 20;
     /** The hotbar and what sits beside it (its attack indicator, an off hand on the right): this far right of the middle. */
     private static final int HOTBAR_CLEAR = 120;
+    /** Its switch in the pause menu: this wide and high, this far from the menu's right and bottom. */
+    private static final int SWITCH_W = 120, SWITCH_H = 20, SWITCH_RIGHT = 4, SWITCH_BOTTOM = 6;
     /** The same song started again this soon (ms) after it was over: played over again: not shown again. */
     private static final long AGAIN_MS = 5000;
     /** Its record turns this fast (turns a second: 33 1/3 a minute). */
@@ -67,15 +73,21 @@ public final class NowPlaying {
     private static final float SIZE = 0.6F;
     private static final Map<ResourceLocation, Song> SONGS = load();
 
+    /** The song playing now (still drawn sliding away once over), or null. */
     @Nullable
     private static Song song;
     @Nullable
     private static ResourceLocation songId, lastId;
     @Nullable
     private static SoundInstance playing;
-    /** How far into the song (ticks, not counting the game paused), and how far up its box (0 to SLIDE). */
-    private static float ticks, shown;
-    private static boolean leaving;
+    /** How far into this play of it (ticks, not counting the game paused). */
+    private static float ticks;
+    /** Since it started (ticks, not counting the game paused), how much longer it is up by itself (ticks). */
+    private static int age, popping;
+    /** How far up its box is (0 to 1). */
+    private static float up;
+    /** Over (stopped): only sliding away now, then forgotten. */
+    private static boolean over;
     private static long lastOver;
 
     private NowPlaying() {
@@ -100,10 +112,10 @@ public final class NowPlaying {
         return songs;
     }
 
-    /** For tests: the song shown now (its title), or null. */
+    /** For tests: the song whose box is up (or coming up) now (its title), or null. */
     @Nullable
     public static String shownForTests() {
-        return song == null || leaving ? null : song.title;
+        return wanted() ? song.title : null;
     }
 
     @SubscribeEvent
@@ -113,43 +125,62 @@ public final class NowPlaying {
         if (found == null) {
             return;
         }
-        long now = Util.getMillis();
-        if (sound.getLocation().equals(songId) && !leaving || sound.getLocation().equals(lastId) && now - lastOver < AGAIN_MS) {
-            // Played over again (looping): not shown again; gone, if it still was.
-            lastId = sound.getLocation();
-            lastOver = now;
-            leaving = true;
-            return;
-        }
+        // Played over again (still playing, or again straight after it was over): not up again by itself.
+        boolean again = sound.getLocation().equals(songId) && !over
+                || sound.getLocation().equals(lastId) && Util.getMillis() - lastOver < AGAIN_MS;
         song = found;
         songId = sound.getLocation();
         playing = sound;
         ticks = 0;
-        leaving = false;
+        age = 0;
+        over = false;
+        popping = again ? 0 : POP;
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (song == null || over || mc.isPaused()) {
+            return;
+        }
+        ticks++;
+        age++;
+        if (popping > 0) {
+            popping--;
+        }
+        if (age > 40 && (playing == null || !mc.getSoundManager().isActive(playing))) {
+            // Stopped (or played through, not going on): away, then forgotten.
+            lastId = songId;
+            lastOver = Util.getMillis();
+            over = true;
+        } else if (ticks >= song.seconds * 20) {
+            // Played through, going on (looping): from its start again.
+            ticks -= song.seconds * 20;
+        }
+    }
+
+    /** Its box sliding up or away, frame by frame (the game paused too). */
+    @SubscribeEvent
+    public static void onRenderFrame(RenderFrameEvent.Pre event) {
         if (song == null) {
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (!mc.isPaused()) {
-            ticks++;
-            if (!leaving && (ticks >= song.seconds * 20 || ticks > 40 && playing != null && !mc.getSoundManager().isActive(playing))) {
-                // Played through (it starts over now), or stopped: away.
-                lastId = songId;
-                lastOver = Util.getMillis();
-                leaving = true;
-            }
-        }
-        shown = leaving ? shown - 1 : Math.min(SLIDE, shown + 1);
-        if (leaving && shown <= 0) {
+        float step = event.getPartialTick().getRealtimeDeltaTicks() / SLIDE;
+        up = wanted() ? Math.min(1, up + step) : Math.max(0, up - step);
+        if (over && up <= 0) {
             song = null;
             songId = null;
             playing = null;
-            shown = 0;
         }
+    }
+
+    /** Whether its box should be up: a song playing (and turned on), just started or the pause menu open. */
+    private static boolean wanted() {
+        return song != null && !over && OmoriClientConfig.NOW_PLAYING.get() && (popping > 0 || inPauseMenu());
+    }
+
+    private static boolean inPauseMenu() {
+        return Minecraft.getInstance().screen instanceof PauseScreen pause && pause.showsPauseMenu();
     }
 
     /** The time as OMORI's menus would put it: minutes.seconds. */
@@ -158,18 +189,28 @@ public final class NowPlaying {
         return s / 60 + "." + (s % 60 < 10 ? "0" : "") + s % 60;
     }
 
-    private static void render(GuiGraphics g, DeltaTracker delta) {
+    /** Over the rest of the HUD (but over the pause menu while it is open, not under its blur). */
+    private static void renderHud(GuiGraphics g, DeltaTracker delta) {
+        if (!Minecraft.getInstance().options.hideGui && !inPauseMenu()) {
+            render(g, false);
+        }
+    }
+
+    /** Over the pause menu, coming up out of its switch. */
+    @SubscribeEvent
+    public static void onScreenRender(ScreenEvent.Render.Post event) {
+        if (event.getScreen() instanceof PauseScreen pause && pause.showsPauseMenu()) {
+            render(event.getGuiGraphics(), true);
+        }
+    }
+
+    private static void render(GuiGraphics g, boolean overMenu) {
         Minecraft mc = Minecraft.getInstance();
         Song s = song;
-        if (s == null || mc.options.hideGui || !OmoriClientConfig.NOW_PLAYING.get()) {
+        if (s == null || up <= 0) {
             return;
         }
-        float partial = mc.isPaused() ? 0 : delta.getGameTimeDeltaPartialTick(false);
-        float up = Mth.clamp((shown + (leaving ? -partial : partial)) / SLIDE, 0, 1);
-        up = up * up * (3 - 2 * up);
-        if (up <= 0) {
-            return;
-        }
+        float partial = mc.isPaused() ? 0 : mc.getTimer().getGameTimeDeltaPartialTick(false);
         Font font = mc.font;
         float seconds = Math.min(s.seconds, (ticks + partial) / 20);
         int passed = Math.min(DASHES, (int) (DASHES * seconds / s.seconds));
@@ -179,16 +220,20 @@ public final class NowPlaying {
         // (Laid out full size, drawn SIZE of it.)
         int disc = 22, w = 4 + disc + 5 + textW + 6, h = 32;
         int boxW = Mth.ceil(w * SIZE), boxH = Mth.ceil(h * SIZE);
-        int x = g.guiWidth() - boxW - 4;
-        // Above the hotbar and what is stacked on it (its bars), if it would come over them: coming up out of there.
-        int center = g.guiWidth() / 2;
+        int x = g.guiWidth() - SWITCH_RIGHT - boxW;
         int edge = g.guiHeight();
         int bottom = edge - 4;
-        if (x < center + HOTBAR_CLEAR) {
+        int center = g.guiWidth() / 2;
+        if (overMenu) {
+            edge -= SWITCH_BOTTOM + SWITCH_H;
+            bottom = edge - 2;
+        } else if (x < center + HOTBAR_CLEAR) {
+            // Above the hotbar and what is stacked on it (its bars), if it would come over them: coming up out of there.
             edge -= x < center ? Math.max(mc.gui.leftHeight, mc.gui.rightHeight) : mc.gui.rightHeight;
             bottom = edge - 2;
         }
-        int y = Math.round(Mth.lerp(up, edge + 1, bottom - boxH));
+        float eased = up * up * (3 - 2 * up);
+        int y = Math.round(Mth.lerp(eased, edge + 1, bottom - boxH));
         g.enableScissor(0, 0, g.guiWidth(), edge);
         RenderSystem.enableBlend();
         g.pose().pushPose();
@@ -199,7 +244,7 @@ public final class NowPlaying {
         g.fill(0, h - 1, w, h, 0xFFFFFFFF);
         g.fill(0, 0, 1, h, 0xFFFFFFFF);
         g.fill(w - 1, 0, w, h, 0xFFFFFFFF);
-        // Its record, spinning.
+        // Its record, spinning (still while the game, and so its song, is paused).
         float turn = (ticks + partial) / 20 * TURNS * 360;
         g.pose().pushPose();
         g.pose().translate(4 + disc / 2F, h / 2F, 0);
@@ -219,6 +264,7 @@ public final class NowPlaying {
         g.drawString(font, "]" + time, bx, 11, 0xFFFFFFFF, false);
         g.pose().popPose();
         g.pose().popPose();
+        RenderSystem.disableBlend();
         g.disableScissor();
     }
 
@@ -235,7 +281,7 @@ public final class NowPlaying {
                     OmoriClientConfig.SPEC.save();
                     b.setMessage(label());
                 })
-                .bounds(pause.width - 124, pause.height - 26, 120, 20)
+                .bounds(pause.width - SWITCH_RIGHT - SWITCH_W, pause.height - SWITCH_BOTTOM - SWITCH_H, SWITCH_W, SWITCH_H)
                 .tooltip(Tooltip.create(Component.translatable("menu." + OmoriMod.MOD_ID + ".now_playing.tip")))
                 .build();
         event.addListener(button);
@@ -255,7 +301,7 @@ public final class NowPlaying {
 
         @SubscribeEvent
         public static void registerLayers(RegisterGuiLayersEvent event) {
-            event.registerAboveAll(LAYER_ID, NowPlaying::render);
+            event.registerAboveAll(LAYER_ID, NowPlaying::renderHud);
         }
     }
 }
