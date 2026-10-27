@@ -10239,6 +10239,92 @@ public final class OmoriTestMod {
         });
         commands(1, "mari reset", "mari pier none", "pocket @s take hector", "keys @s take R", "kill @e[type=omori:key,distance=..20]", "effect clear @s");
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+
+        section("train_stairs");
+        // (Where map 103's ground had OMORI's stairs drawn flat, by the way to the TRAIN STATION: grass.)
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", "time set noon",
+                forestTp(103, 17.5F, 19.5F, HsWorld.placement(103).y() + 9, 180, 40));
+        step(1, () -> mc.options.hideGui = true);
+        step(60, () -> screenshot("omoritest_train_stairs_gone.png"));
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+
+        section("hector_whispers");
+        // HECTOR in OMORI's IMPORTANT things (hector/Hector): "someone is near" (another player within 200 blocks) and
+        // "someone is watching" (one looking at OMORI, nothing in between), in his small voice with his face, each once
+        // every 30 s; not with what he tells turned off (OMORI menu: POCKET, IMPORTANT, HECTOR), nor in a fight with a player.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "pocket @s take kite", "pocket @s take hector",
+                "pocket @s give hector", "hector set near on", "hector set watching on", "hector cooldown reset",
+                "execute in minecraft:overworld run fill 995 -60 1003 1006 -56 1007 air", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        net.neoforged.neoforge.common.util.FakePlayer[] someone = {null};
+        serverCheck(30, "nobody else about: HECTOR says nothing", player -> com.omori.omorimod.hector.Hector.near(player) == null
+                && com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR) == 0);
+        serverCheck(1, "(another player 60 blocks off, looking away)", player -> {
+            someone[0] = net.neoforged.neoforge.common.util.FakePlayerFactory.get(player.serverLevel(),
+                    new com.mojang.authlib.GameProfile(java.util.UUID.fromString("00000000-0000-0000-0000-0000000004ec"), "Someone"));
+            someone[0].moveTo(1000.5, -60, 1060.5, 0, 0);
+            if (!player.serverLevel().players().contains(someone[0])) player.serverLevel().players().add(someone[0]);
+            return true;
+        });
+        until(40, "someone within 200 blocks: HECTOR says \"someone is near\"", () -> boxSays("headspace.omori.hector.near"));
+        step(4, () -> screenshot("omoritest_hector_near.png"));
+        serverCheck(1, "...not again for 30 s", player -> com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR) > 500);
+        serverCheck(1, "(they come and look at OMORI, 10 blocks off)", player -> {
+            someone[0].moveTo(1000.5, -60, 1010.5, 180, 0);
+            com.omori.omorimod.hector.Hector.resetCooldowns(player);
+            return true;
+        });
+        until(40, "looked at: HECTOR says \"someone is watching\"", () -> boxSays("headspace.omori.hector.watching"));
+        step(4, () -> screenshot("omoritest_hector_watching.png"));
+        commands(1, "execute in minecraft:overworld run fill 998 -60 1005 1003 -56 1005 stone", "hector cooldown reset");
+        until(60, "...a wall in between: not watching, only near", () -> boxSays("headspace.omori.hector.near"));
+        serverCheck(1, "...(nobody watching)", player -> com.omori.omorimod.hector.Hector.watching(player) == null);
+        commands(1, "execute in minecraft:overworld run fill 998 -60 1005 1003 -56 1005 air", "hector set near off", "hector set watching off", "hector cooldown reset");
+        serverCheck(40, "both turned off: HECTOR says nothing", player ->
+                com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR) == 0
+                        && com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.WATCHING) == 0);
+        commands(1, "hector set near on", "hector set watching on", "hector cooldown reset");
+        serverCheck(1, "(the other player hits OMORI)", player -> {
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().playerAttack(someone[0]), 1);
+            return com.omori.omorimod.battle.OmoriBattle.inPlayerCombat(player);
+        });
+        serverCheck(40, "in a fight with another player: HECTOR says nothing", player ->
+                com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.NEAR) == 0
+                        && com.omori.omorimod.hector.Hector.cooldownLeft(player, com.omori.omorimod.hector.Hector.Line.WATCHING) == 0);
+        serverCheck(1, "(gone)", player -> {
+            player.serverLevel().players().remove(someone[0]);
+            return true;
+        });
+        // His choices in the OMORI menu: POCKET, IMPORTANT, HECTOR.
+        step(60, () -> mc.setScreen(new com.omori.omorimod.client.OmoriMenuScreen()));
+        int[] menuKeys = {GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_Z};
+        for (int key : menuKeys) {
+            step(3, () -> mc.screen.keyPressed(key, 0, 0));
+        }
+        step(5, () -> screenshot("omoritest_hector_menu.png"));
+        step(1, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_Z, 0, 0));
+        step(3, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0));
+        step(3, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_Z, 0, 0));
+        step(5, () -> screenshot("omoritest_hector_menu_off.png"));
+        serverCheck(5, "in the menu: \"someone near\" and \"someone watching\" each turned off (the server keeps it)", player -> {
+            var s = com.omori.omorimod.hector.Hector.settings(player);
+            LOGGER.info("[OMORITEST] HECTOR tells: near {}, watching {}", s.near(), s.watching());
+            return !s.near() && !s.watching();
+        });
+        step(1, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_Z, 0, 0));
+        serverCheck(5, "...on again", player -> !com.omori.omorimod.hector.Hector.settings(player).near()
+                && com.omori.omorimod.hector.Hector.settings(player).watching());
+        step(1, () -> mc.setScreen(null));
+        commands(1, "hector set near on", "hector set watching on", "hector say near");
+        until(20, "/hector say near: his line at once", () -> boxSays("headspace.omori.hector.near"));
+        commands(1, "pocket @s take hector", "hector cooldown reset");
+    }
+
+    /** Whether the OMORI message box shows that line now. */
+    private static boolean boxSays(String key) {
+        Component text = com.omori.omorimod.client.OmoriMessageBox.currentText();
+        return text != null && text.getContents() instanceof TranslatableContents t && t.getKey().equals(key);
     }
 
     /** Whether the test client is silent now (its window minimised or in the background). */

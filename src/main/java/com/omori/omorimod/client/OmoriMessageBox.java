@@ -235,15 +235,27 @@ public final class OmoriMessageBox {
             drawLine(graphics, font, name.getVisualOrderText(), NAME_PADDING, nameY + NAME_PADDING + (NAME_ROW - 9 * TEXT_SCALE) / 2,
                     YELLOW, Integer.MAX_VALUE);
         }
-        int wrap = Math.round((BOX_W - PADDING * 2 - NEW_LINE_X * 2) / TEXT_SCALE);
+        // (OMORI's small text, its "\}": smaller letters, closer rows.)
+        float scale = small(text) ? TEXT_SCALE * SMALL_TEXT : TEXT_SCALE, row = ROW * scale / TEXT_SCALE;
+        int wrap = Math.round((BOX_W - PADDING * 2 - NEW_LINE_X * 2) / scale);
         List<FormattedCharSequence> lines = font.split(styled(text), wrap);
         for (int i = 0; i < Math.min(ROWS, lines.size()) && typed > 0; i++) {
             int chars = charCount(lines.get(i));
-            drawLine(graphics, font, lines.get(i), PADDING + NEW_LINE_X, PADDING + i * ROW + (ROW - 9 * TEXT_SCALE) / 2,
-                    WHITE, typed);
+            drawLine(graphics, font, lines.get(i), PADDING + NEW_LINE_X, PADDING + i * row + (row - 9 * scale) / 2,
+                    WHITE, typed, scale);
             typed -= chars;
         }
         graphics.pose().popPose();
+    }
+
+    /** Lines said in OMORI's small text (its "\}"): HECTOR's whispers (hector/Hector). */
+    private static final java.util.Set<String> SMALL = java.util.Set.of("headspace." + OmoriMod.MOD_ID + ".hector.near",
+            "headspace." + OmoriMod.MOD_ID + ".hector.watching");
+    /** How big OMORI's small text is (of the usual): its message font's 28, smaller by 12. */
+    private static final float SMALL_TEXT = 16 / 28F;
+
+    private static boolean small(Component text) {
+        return text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t && SMALL.contains(t.getKey());
     }
 
     /**
@@ -292,13 +304,18 @@ public final class OmoriMessageBox {
 
     /** One line, only its first {@code chars} letters (the typing). */
     private static void drawLine(GuiGraphics graphics, Font font, FormattedCharSequence line, float x, float y, int color, int chars) {
+        drawLine(graphics, font, line, x, y, color, chars, TEXT_SCALE);
+    }
+
+    /** The same, its letters this big. */
+    private static void drawLine(GuiGraphics graphics, Font font, FormattedCharSequence line, float x, float y, int color, int chars, float scale) {
         FormattedCharSequence shown = sink -> {
             int[] left = {chars};
             return line.accept((index, style, codePoint) -> left[0]-- > 0 && sink.accept(index, style, codePoint));
         };
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);
-        graphics.pose().scale(TEXT_SCALE, TEXT_SCALE, 1);
+        graphics.pose().scale(scale, scale, 1);
         graphics.drawString(font, shown, 0, 0, color | BLACK, false);
         graphics.pose().popPose();
     }

@@ -49,6 +49,8 @@ public final class OmoriBattle {
 
     /** Server tick of each player's last combat hit. Server thread only. */
     private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
+    /** Server tick of each player's last hit dealt to or taken from another player. Server thread only. */
+    private static final Map<UUID, Long> LAST_PLAYER_HIT = new HashMap<>();
     /** Server tick of each player's last ENERGY gain. Server thread only. */
     private static final Map<UUID, Long> LAST_ENERGY = new HashMap<>();
 
@@ -101,12 +103,24 @@ public final class OmoriBattle {
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker) || attacker == target) {
             return;
         }
+        boolean betweenPlayers = target instanceof Player && attacker instanceof Player;
         if (isOmori(target)) {
             combatHit((ServerPlayer) target, true);
+            if (betweenPlayers) LAST_PLAYER_HIT.put(target.getUUID(), (long) ((ServerPlayer) target).server.getTickCount());
         }
         if (isOmori(attacker)) {
             combatHit((ServerPlayer) attacker, false);
+            if (betweenPlayers) LAST_PLAYER_HIT.put(attacker.getUUID(), (long) ((ServerPlayer) attacker).server.getTickCount());
         }
+    }
+
+    /**
+     * Whether the player is in a combat another player started or keeps going: in combat, and hit by or hitting another
+     * player less than {@link #COMBAT_TIMEOUT_TICKS} ago.
+     */
+    public static boolean inPlayerCombat(ServerPlayer player) {
+        Long last = LAST_PLAYER_HIT.get(player.getUUID());
+        return get(player).inCombat() && last != null && player.server.getTickCount() - last <= COMBAT_TIMEOUT_TICKS;
     }
 
     /** A hit in combat; {@code hurt}: the player was the one hit, which may give ENERGY. */
@@ -156,6 +170,7 @@ public final class OmoriBattle {
     private static void endCombat(ServerPlayer player) {
         LAST_HIT.remove(player.getUUID());
         LAST_ENERGY.remove(player.getUUID());
+        LAST_PLAYER_HIT.remove(player.getUUID());
         set(player, BattleState.NONE);
     }
 
@@ -178,6 +193,7 @@ public final class OmoriBattle {
     public static void onServerStopped(ServerStoppedEvent event) {
         LAST_HIT.clear();
         LAST_ENERGY.clear();
+        LAST_PLAYER_HIT.clear();
     }
 
     /** Sets and syncs the state; a new ENERGY re-applies the stats if the worn charm grows with it. */

@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.omori.omorimod.charm.CharmData;
 import com.omori.omorimod.battle.BattleState;
 import com.omori.omorimod.hangman.KeyData;
+import com.omori.omorimod.hector.HectorSettings;
 import com.omori.omorimod.classes.ClassData;
 import com.omori.omorimod.classes.OmoriAvatar;
 import com.omori.omorimod.emotion.Emotion;
@@ -186,6 +187,13 @@ public final class ModAttachments {
     /** omori:battle, players only, not saved: the combat the player is in and its ENERGY (see OmoriBattle). */
     public static final Supplier<AttachmentType<BattleState>> BATTLE = ATTACHMENTS.register("battle",
             () -> AttachmentType.builder(() -> BattleState.NONE).build());
+
+    /** omori:hector, players only: what HECTOR tells the player's OMORI (see hector/Hector), its own choice. Kept on death. */
+    public static final Supplier<AttachmentType<HectorSettings>> HECTOR = ATTACHMENTS.register("hector",
+            () -> AttachmentType.builder(() -> HectorSettings.DEFAULT)
+                    .serialize(HectorSettings.CODEC, settings -> !settings.equals(HectorSettings.DEFAULT))
+                    .copyOnDeath()
+                    .build());
 
     private ModAttachments() {
     }

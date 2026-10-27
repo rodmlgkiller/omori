@@ -21,9 +21,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Re-sends class, emotion, juice, OMORI EXP, charms, skills, the POCKET, the HANGMAN KEYS, CLAMS and the battle
- * state to clients whenever their copy may be missing or stale (logging in, respawning, changing dimension: the
- * client's player is a new one then).
+ * Re-sends class, emotion, juice, OMORI EXP, charms, skills, the POCKET, the HANGMAN KEYS, CLAMS, the battle state and
+ * what HECTOR tells to clients whenever their copy may be missing or stale (logging in, respawning, changing dimension:
+ * the client's player is a new one then).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class SyncEvents {
@@ -96,5 +96,6 @@ public final class SyncEvents {
         com.omori.omorimod.hangman.Hangman.sync(player);
         com.omori.omorimod.clams.ClamsUtil.sync(player);
         com.omori.omorimod.battle.OmoriBattle.sync(player);
+        com.omori.omorimod.network.HectorPayload.sync(player);
     }
 }

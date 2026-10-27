@@ -102,8 +102,11 @@ public final class MariFaces {
         String[][] pier = {{"0", "worried"}, {"1", "gentle"}, {"2", "worried"}, {"3.0", "worried"}, {"3.1", "gentle"}, {"4.0", "laugh"},
                 {"4.1", "content"}, {"5", "surprised"}};
         for (String[] s : pier) line("story.pier." + s[0], s[1]);
-        // HECTOR, KEL's pet rock (OMORI's face of him: the little rock on black, tools/Hector.java).
-        OTHERS.put("headspace.omori.story.pier.4.hector", OmoriSprites.rl("textures/headspace/hector_face.png"));
+        // HECTOR, KEL's pet rock (OMORI's face of him: the little rock on black, tools/Hector.java); his whispers to OMORI
+        // (hector/Hector).
+        for (String key : new String[]{"story.pier.4.hector", "hector.near", "hector.watching"}) {
+            OTHERS.put("headspace.omori." + key, OmoriSprites.rl("textures/headspace/hector_face.png"));
+        }
     }
 
     private MariFaces() {

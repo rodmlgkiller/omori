@@ -15,14 +15,15 @@ import java.util.function.Supplier;
 /**
  * The client's own copy of the player's data carried over to the new player it gets on respawning or changing
  * dimension (the server sends it again then too, event/SyncEvents; until it arrives, and if a respawn comes without
- * it, nothing is lost: the HANGMAN KEYS it has, its CLAMS, JUICE, OMORI EXP, CHARMS, skills, POCKET, battle state).
+ * it, nothing is lost: the HANGMAN KEYS it has, its CLAMS, JUICE, OMORI EXP, CHARMS, skills, POCKET, battle state, what
+ * HECTOR tells).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class PlayerDataCarry {
 
     private static final List<Supplier<? extends AttachmentType<?>>> CARRIED = List.of(ModAttachments.KEYS, ModAttachments.CLAMS,
             ModAttachments.JUICE, ModAttachments.OMORI_EXP, ModAttachments.CHARMS, ModAttachments.SKILLS, ModAttachments.POCKET,
-            ModAttachments.BATTLE);
+            ModAttachments.BATTLE, ModAttachments.HECTOR);
 
     private PlayerDataCarry() {
     }

@@ -12,6 +12,7 @@ import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.hector.HectorSettings;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.ModAttachments;
@@ -91,7 +92,7 @@ public class OmoriMenuScreen extends Screen {
         }
     }
 
-    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS, STAB_TARGET }
+    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS, STAB_TARGET, HECTOR }
 
     private enum Option {
         SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE, AVATAR;
@@ -158,6 +159,8 @@ public class OmoriMenuScreen extends Screen {
     private int pocketCategory;
     private int pocketIndex;
     private int optionIndex;
+    /** HECTOR used in IMPORTANT: which of what he tells the hand is on (0 someone near, 1 someone watching). */
+    private int hectorIndex;
 
     /** Screen placement: GUI units per OMORI pixel, and where OMORI's (0, 0) is. */
     private float scale = 1;
@@ -259,6 +262,15 @@ public class OmoriMenuScreen extends Screen {
                 if (next >= 0 && next < pocketItems().size() && next != pocketIndex) {
                     pocketIndex = next;
                     cursorMoved();
+                }
+            }
+            case HECTOR -> {
+                if (dy != 0) {
+                    hectorIndex = 1 - hectorIndex;
+                    cursorMoved();
+                } else if (dx != 0) {
+                    toggleHector(hectorIndex);
+                    play(ModSounds.MENU_CURSOR);
                 }
             }
             case OPTIONS -> {
@@ -381,8 +393,19 @@ public class OmoriMenuScreen extends Screen {
                 pocketIndex = 0;
                 play(ModSounds.MENU_SELECT);
             }
+            case HECTOR -> {
+                toggleHector(hectorIndex);
+                play(ModSounds.MENU_SELECT);
+            }
             case POCKET_ITEMS -> {
                 List<PocketItem> items = pocketItems();
+                // HECTOR: what he tells OMORI, each on or off.
+                if (pocketIndex < items.size() && items.get(pocketIndex) == PocketItem.HECTOR) {
+                    focus = Focus.HECTOR;
+                    hectorIndex = 0;
+                    play(ModSounds.MENU_SELECT);
+                    return;
+                }
                 // A toy: the menu closes and its target is picked like a skill's (or it goes to every friend at once).
                 Toy toy = pocketIndex < items.size() ? Toy.of(items.get(pocketIndex)) : null;
                 if (toy != null) {
@@ -414,8 +437,18 @@ public class OmoriMenuScreen extends Screen {
             case EQUIP_LIST -> focus = Focus.EQUIP_SLOTS;
             case SKILL_LIST -> focus = Focus.SKILL_SLOTS;
             case POCKET_ITEMS -> focus = Focus.POCKET_CATEGORIES;
+            case HECTOR -> focus = Focus.POCKET_ITEMS;
             default -> focus = Focus.TABS;
         }
+    }
+
+    /** One of what HECTOR tells OMORI (0 someone near, 1 someone watching) turned on or off: kept by the server. */
+    private void toggleHector(int index) {
+        LocalPlayer player = player();
+        HectorSettings now = player.getData(ModAttachments.HECTOR);
+        HectorSettings next = index == 0 ? now.withNear(!now.near()) : now.withWatching(!now.watching());
+        player.setData(ModAttachments.HECTOR, next);
+        PacketDistributor.sendToServer(new com.omori.omorimod.network.HectorPayload(next));
     }
 
     private void cursorMoved() {
@@ -486,6 +519,7 @@ public class OmoriMenuScreen extends Screen {
             case SKILL_SLOTS -> skillSlot;
             case SKILL_LIST -> listIndex;
             case STAB_TARGET -> 0;
+            case HECTOR -> hectorIndex;
         };
     }
 
@@ -501,6 +535,7 @@ public class OmoriMenuScreen extends Screen {
             case SKILL_LIST -> listIndex = index;
             case STAB_TARGET -> {
             }
+            case HECTOR -> hectorIndex = index;
         }
     }
 
@@ -819,8 +854,14 @@ public class OmoriMenuScreen extends Screen {
      * the item the cursor is on. It holds OMORI's own items (put there from the hand), not the Minecraft inventory.
      */
     private void drawPocket(GuiGraphics graphics) {
-        boolean inCategories = focus == Focus.POCKET_CATEGORIES, inItems = focus == Focus.POCKET_ITEMS;
+        boolean hector = focus == Focus.HECTOR;
+        boolean inCategories = focus == Focus.POCKET_CATEGORIES, inItems = focus == Focus.POCKET_ITEMS || hector;
         List<PocketItem> items = pocketItems();
+        if (hector && (pocketIndex >= items.size() || items.get(pocketIndex) != PocketItem.HECTOR)) {
+            // (HECTOR gone from the POCKET meanwhile.)
+            focus = Focus.POCKET_ITEMS;
+            hector = false;
+        }
         if (inItems && items.isEmpty()) {
             // The last one was just eaten.
             focus = Focus.POCKET_CATEGORIES;
@@ -851,9 +892,14 @@ public class OmoriMenuScreen extends Screen {
             drawFitted(graphics, text(item.displayName().copy()), x, y, 130, WHITE, false);
             drawRight(graphics, text(Component.literal("x" + pocket.count(item))), x + 175, y, WHITE);
             if (inItems && i == pocketIndex) {
-                hand(graphics, x - HAND_W - 6, y + 1, true);
+                hand(graphics, x - HAND_W - 6, y + 1, !hector);
             }
-            hits.add(new Hit(x - 40, y - 6, x + 180, y + 22, Focus.POCKET_ITEMS, i));
+            if (!hector) {
+                hits.add(new Hit(x - 40, y - 6, x + 180, y + 22, Focus.POCKET_ITEMS, i));
+            }
+        }
+        if (hector) {
+            drawHector(graphics);
         }
 
         box(graphics, 10, 347, 620, 128);
@@ -861,7 +907,8 @@ public class OmoriMenuScreen extends Screen {
             PocketItem item = items.get(pocketIndex);
             drawText(graphics, text(item.displayName().copy()), 22, 357, WHITE, 1.25F);
             drawFitted(graphics, text(item.description().copy()), 22, 387, 590, WHITE, false);
-            drawFitted(graphics, text(item.effect().copy()), 22, 410, 590, WHITE, false);
+            // (HECTOR's: what he does for OMORI, once he is used.)
+            drawFitted(graphics, text(hector ? Component.translatable(KEY + "hector.hint") : item.effect().copy()), 22, 410, 590, WHITE, false);
             // Snacks wait 5 s between bites, toys 5 s between uses, from the hand or from here.
             float cooldown = player().getCooldowns().getCooldownPercent(item.item(), 0);
             if (cooldown > 0) {
@@ -873,6 +920,23 @@ public class OmoriMenuScreen extends Screen {
 
     private List<PocketItem> pocketItems() {
         return PocketUtil.get(player()).items(PocketItem.Category.values()[pocketCategory]);
+    }
+
+    /** HECTOR used: what he tells OMORI (someone near, someone watching), each ON or OFF, in a window over the items. */
+    private void drawHector(GuiGraphics graphics) {
+        HectorSettings settings = player().getData(ModAttachments.HECTOR);
+        box(graphics, 290, 246, 330, 92);
+        String[] lines = {"near", "watching"};
+        boolean[] on = {settings.near(), settings.watching()};
+        for (int i = 0; i < lines.length; i++) {
+            int y = 262 + i * 34;
+            drawText(graphics, text(Component.translatable(KEY + "hector." + lines[i])), 340, y, WHITE);
+            drawRight(graphics, text(Component.translatable(KEY + (on[i] ? "option.on" : "option.off"))), 604, y, on[i] ? WHITE : GREY);
+            if (i == hectorIndex) {
+                hand(graphics, 340 - HAND_W - 8, y + 1, true);
+            }
+            hits.add(new Hit(290, y - 8, 620, y + 26, Focus.HECTOR, i));
+        }
     }
 
     /** SKILLS: the 4 slots (2 x 2) under the description of the skill the cursor is on, and the learned skills to pick. */
