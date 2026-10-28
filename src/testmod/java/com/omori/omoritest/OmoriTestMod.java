@@ -4581,7 +4581,12 @@ public final class OmoriTestMod {
                     && JuiceUtil.get(mari).current() == JuiceUtil.get(mari).max();
         });
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
-        // The MAILBOX: in 3D, its shop free, until "Mari?" (near) tells OMORI off; free again with her TOAST.
+        // The MAILBOX: in 3D, its shop free, until "Mari?" (near) tells OMORI off; free again with her TOAST. (Still at the
+        // playground: the story before she takes it for her shop, MariShop, as in a world that hasn't got there yet.)
+        serverCheck(1, "(the playground's MAILBOX not taken yet)", player -> {
+            com.omori.omorimod.headspace.MariShop.reset(player.server);
+            return !com.omori.omorimod.headspace.MariShop.mailboxTaken(player.server);
+        });
         commands(1, forestTp(92, 20.5F, 42.5F, 1, 180, 10));
         step(60, () -> screenshot("omoritest_mari_mailbox.png"));
         serverCheck(1, "the MAILBOX used: its shop", player -> {
@@ -4601,9 +4606,9 @@ public final class OmoriTestMod {
         step(10, () -> check("taken for nothing with \"Mari?\" there: told off, prices OMORI's", mc.screen instanceof com.omori.omorimod.client.ShopScreen s
                 && s.entries().get(0).price() == 9 && s.entries().get(0).stock() == 5));
         step(30, () -> screenshot("omoritest_mari_shop_scold.png"));
-        step(1, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).choose(9));
+        step(1, () -> { if (mc.screen instanceof com.omori.omorimod.client.ShopScreen s) s.choose(9); });
         step(5, () -> screenshot("omoritest_mari_shop_bottom.png"));
-        step(1, () -> ((com.omori.omorimod.client.ShopScreen) mc.screen).choose(0));
+        step(1, () -> { if (mc.screen instanceof com.omori.omorimod.client.ShopScreen s) s.choose(0); });
         serverCheck(1, "(\"Mari?\" TOAST)", player -> {
             maris(player).get(0).hurt(player.damageSources().generic(), 1000);
             return maris(player).get(0).isToast();
