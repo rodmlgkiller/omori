@@ -116,7 +116,7 @@ public final class EmotionAuras {
             return false;
         }
         // Your own aura would cover the whole screen in first person.
-        return entity != mc.getCameraEntity() || !mc.options.getCameraType().isFirstPerson();
+        return entity != mc.getCameraEntity() || !CameraFix.firstPerson();
     }
 
     private static boolean ensureTextures() {

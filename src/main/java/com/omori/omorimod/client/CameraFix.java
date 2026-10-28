@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 /**
  * Minecraft eases the camera's eye height towards its entity's (half the way a tick): switched from a cinematic camera
  * (a marker: no eye height) back to the player, the view would rise from its feet, a bounce. Set at once instead.
+ * A cinematic is seen as in first person whatever the player's camera mode (F5): CameraMixin.
  */
 @net.neoforged.fml.common.EventBusSubscriber(modid = com.omori.omorimod.OmoriMod.MOD_ID, value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class CameraFix {
@@ -21,6 +22,20 @@ public final class CameraFix {
         if (mc.player != null && mc.getCameraEntity() != mc.player) {
             event.setCanceled(true);
         }
+    }
+
+    /**
+     * Whether a cinematic has the camera now: on its own (a marker, cameraOn), or OMORI's eyes turned for it (a fear
+     * showing itself, MARI's picture, a scene looking at something). Seen from there whatever the camera mode.
+     */
+    public static boolean cinematic() {
+        return Minecraft.getInstance().getCameraEntity() instanceof net.minecraft.world.entity.Marker
+                || FearRevealClient.playing() || MariCinematic.running() || ForestStoryClient.turning();
+    }
+
+    /** Whether the view is as in first person: the camera mode's, or a cinematic's (whatever the mode). */
+    public static boolean firstPerson() {
+        return Minecraft.getInstance().options.getCameraType().isFirstPerson() || cinematic();
     }
 
     /** The camera on {@code entity}, at its own eye height straight away. */

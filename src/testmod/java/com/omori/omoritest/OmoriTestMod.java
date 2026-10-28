@@ -10670,15 +10670,27 @@ public final class OmoriTestMod {
             if (mc.screen != null) mc.setScreen(null);
             heard.clear();
         });
+        // (Watched in third person, from in front: its cutscene from its own camera all the same.)
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         commands(1, "whitespace chase 2");
         until(60, "(chased)", com.omori.omorimod.client.WhiteSpaceChaseClient::running);
+        until(60, "in third person (in front of OMORI): its cutscene from its own camera, the way it looks", () -> {
+            net.minecraft.world.entity.Entity camera = com.omori.omorimod.client.WhiteSpaceChaseClient.cameraForTests();
+            return camera != null && mc.getCameraEntity() == camera && seenFrom(camera.position(), camera.getLookAngle());
+        });
+        step(30, () -> screenshot("omoritest_fight_chase_third_person.png"));
         until(140, "its end: its fight, OMORI's boss theme and its white noise for everyone there; WHITE SPACE's music waits", () ->
                 !com.omori.omorimod.client.WhiteSpaceChaseClient.running() && com.omori.omorimod.client.WhiteSpaceFightMusic.phase() == 1
                         && "fight".equals(com.omori.omorimod.client.WhiteSpaceFightMusic.stateForTests())
                         && heard.contains("omori:music.boss_omori") && heard.contains("omori:music.boss_omori_noise")
                         && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
         until(20, "...shown as it starts: \"OMORI\" (Pedro Silva, 4.13)", () -> "OMORI".equals(com.omori.omorimod.client.NowPlaying.shownForTests()));
-        step(30, () -> screenshot("omoritest_fight_now_playing.png"));
+        step(1, () -> {
+            check("...over: in front of OMORI again (its own camera mode)", mc.getCameraEntity() == mc.player
+                    && mc.gameRenderer.getMainCamera().isDetached());
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        });
+        step(29, () -> screenshot("omoritest_fight_now_playing.png"));
         step(1, () -> check("...still there 1.5 s in", "OMORI".equals(com.omori.omorimod.client.NowPlaying.shownForTests())));
         until(40, "...away by itself 3 s in", () -> com.omori.omorimod.client.NowPlaying.shownForTests() == null);
         step(10, () -> mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
@@ -10716,6 +10728,46 @@ public final class OmoriTestMod {
         step(5, () -> screenshot("omoritest_fight_white_space_back.png"));
         commands(1, "whitespace @s leave");
         until(40, "out of WHITE SPACE: nothing more of it", () -> "none".equals(com.omori.omorimod.client.WhiteSpaceFightMusic.stateForTests()));
+
+        section("cinematic_camera");
+        // The cinematics whatever the player's camera mode (F5; CameraFix.cinematic, CameraMixin): a cinematic's own camera
+        // (a marker) seen from where it is, the way it looks (not 4 blocks behind it, nor turned round); OMORI's eyes
+        // turned for a scene (ForestStoryClient.focus, as for a fear showing itself or MARI's picture) seen from them; the
+        // player's own mode again once over.
+        commands(1, "mari reset", "class @s omori", "gamemode survival", "effect clear @s",
+                "execute in minecraft:overworld run fill 990 -60 990 1010 -55 1010 air",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        net.minecraft.world.entity.Marker[] film = {null};
+        step(20, () -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            film[0] = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+            film[0].moveTo(mc.player.getX() + 3, mc.player.getY() + 2, mc.player.getZ() - 2, 40, 10);
+            film[0].setOldPosAndRot();
+            com.omori.omorimod.client.CameraFix.cameraOn(film[0]);
+        });
+        until(10, "third person, from behind: a cinematic's camera where it is, the way it looks", () -> seenFrom(film[0].position(), film[0].getLookAngle()));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        until(10, "...from in front: the same, not turned round", () -> seenFrom(film[0].position(), film[0].getLookAngle()));
+        step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+        until(10, "...over: the player's own mode again (in front of it)", () -> mc.gameRenderer.getMainCamera().isDetached());
+        Vec3[] lookAt = {null};
+        step(1, () -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            lookAt[0] = mc.player.getEyePosition().add(-6, 0, 0);
+            com.omori.omorimod.client.ForestStoryClient.focus(lookAt[0], 6);
+        });
+        until(30, "third person: OMORI's eyes turned for a scene, seen from them", () -> seenFrom(mc.player.getEyePosition(), new Vec3(-1, 0, 0)));
+        step(1, com.omori.omorimod.client.ForestStoryClient::unfocus);
+        until(10, "...over: from behind it again", () -> mc.gameRenderer.getMainCamera().isDetached());
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+    }
+
+    /** Whether the camera (as last drawn) is at {@code at}, looking {@code look}'s way, and not out behind or in front. */
+    private static boolean seenFrom(Vec3 at, Vec3 look) {
+        var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        org.joml.Vector3f forwards = camera.getLookVector();
+        return !camera.isDetached() && camera.getPosition().distanceTo(at) < 0.05
+                && new Vec3(forwards.x(), forwards.y(), forwards.z()).dot(look.normalize()) > 0.99;
     }
 
     /** A fake player (not an OMORI) come into WHITE SPACE, in its middle, as through a WHITE DOOR. */

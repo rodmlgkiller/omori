@@ -274,6 +274,11 @@ public final class ForestStoryClient {
         return focus;
     }
 
+    /** Whether OMORI's eyes are turned for a scene now (to something, or looking about). */
+    public static boolean turning() {
+        return focus != null || about;
+    }
+
     @SubscribeEvent
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
         if (cinematic != null) {

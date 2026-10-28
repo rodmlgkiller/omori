@@ -96,7 +96,7 @@ public final class OverheadLines {
                     0.5F, pitch, false);
         }
         line.sounded = Math.max(line.sounded, typed);
-        if (entity == me && mc.options.getCameraType().isFirstPerson()) {
+        if (entity == me && CameraFix.firstPerson()) {
             return;
         }
         PoseStack pose = event.getPoseStack();
