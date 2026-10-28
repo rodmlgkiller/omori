@@ -4456,10 +4456,44 @@ public final class OmoriTestMod {
             com.omori.omorimod.headspace.MariStory.reset(player);
             return true;
         });
+        // OMORI walks its way, whatever it does: come in elsewhere, facing away, its keys held (on, sideways,
+        // sprinting, jumping), it still stops where it always does (tile 17, 14), looking at her picture.
+        HsWorld.Placement mariPlayground = HsWorld.placement(92);
+        double[] stopAt = {mariPlayground.blockX(0) + 2 * 17.5, mariPlayground.blockZ(0) + 2 * 14.5};
+        step(1, () -> com.omori.omorimod.client.MariCinematic.speed = 3);
+        commands(1, "gamemode survival", forestTp(92, 24.5F, 11.5F, 1, 160, 0));
+        until(40, "(come in elsewhere: the cinematic)", com.omori.omorimod.client.MariCinematic::running);
+        step(1, () -> {
+            mc.options.keyUp.setDown(true);
+            mc.options.keyLeft.setDown(true);
+            mc.options.keySprint.setDown(true);
+            mc.options.keyJump.setDown(true);
+        });
+        until(60, "...its keys doing nothing, it walks its way to where it always stops", () -> stoppedForMari(stopAt));
+        step(1, () -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keyLeft.setDown(false);
+            mc.options.keySprint.setDown(false);
+            mc.options.keyJump.setDown(false);
+        });
+        until(200, "(over)", () -> !com.omori.omorimod.client.MariCinematic.running());
+        serverCheck(1, "(MARI can appear again)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+        step(1, () -> com.omori.omorimod.client.MariCinematic.speed = 1);
         commands(1, "gamemode survival", forestTp(92, 21.5F, 9, 1, 0, 0));
-        step(30, () -> screenshot("omoritest_mari_0_walk.png"));
+        step(30, () -> {
+            screenshot("omoritest_mari_0_walk.png");
+            double[] stop = com.omori.omorimod.client.MariCinematic.stopForTests();
+            check("in by the way from the stump: walking its way (half way there)", stop != null
+                    && Math.hypot(stop[0] - stopAt[0], stop[1] - stopAt[1]) < 0.01
+                    && Math.hypot(mc.player.getX() - stopAt[0], mc.player.getZ() - stopAt[1]) > 4
+                    && mc.player.getDeltaMovement().horizontalDistance() > 0.05);
+        });
         step(30, () -> screenshot("omoritest_mari_1_turn.png"));
-        step(40, () -> screenshot("omoritest_mari_2_picture.png"));
+        until(40, "...stopped where it always does, looking at her picture", () -> stoppedForMari(stopAt));
+        step(30, () -> screenshot("omoritest_mari_2_picture.png"));
         step(25, () -> screenshot("omoritest_mari_3_joined.png"));
         step(20, () -> screenshot("omoritest_mari_4_glitch.png"));
         step(60, () -> screenshot("omoritest_mari_5_glitch.png"));
@@ -10760,6 +10794,15 @@ public final class OmoriTestMod {
         step(1, com.omori.omorimod.client.ForestStoryClient::unfocus);
         until(10, "...over: from behind it again", () -> mc.gameRenderer.getMainCamera().isDetached());
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+    }
+
+    /** Whether OMORI stands still at {@code stop} (world x, z) in MARI's cinematic, its eyes on her picnic. */
+    private static boolean stoppedForMari(double[] stop) {
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+        float toPicnic = (float) Math.toDegrees(Math.atan2(-(picnic.x - mc.player.getX()), picnic.z - mc.player.getZ()));
+        return com.omori.omorimod.client.MariCinematic.running() && Math.hypot(mc.player.getX() - stop[0], mc.player.getZ() - stop[1]) < 0.15
+                && mc.player.getDeltaMovement().horizontalDistance() < 0.01 && Math.abs(Mth.wrapDegrees(mc.player.getYRot() - toPicnic)) < 6;
     }
 
     /** Whether the camera (as last drawn) is at {@code at}, looking {@code look}'s way, and not out behind or in front. */

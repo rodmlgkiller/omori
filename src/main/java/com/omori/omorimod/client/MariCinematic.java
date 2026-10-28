@@ -26,15 +26,18 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Random;
 
 /**
- * MARI at the playground (see headspace/MariStory): OMORI walks on by itself while its eyes turn to the picnic, where
+ * MARI at the playground (see headspace/MariStory): OMORI walks its way by itself (the same whatever it did, round what
+ * is in the way, to where it always stops: MariStory.wayToStop) while its eyes turn to the picnic, where
  * MARI's picture stands; "Mari joined the game" in its chat only; the picture breaks up for 5 s into the others' (the
  * other glitched drawings, her body with the party's faces, their sprites, SOMETHING) with OMORI's glitch sounds, the
  * music stopped, the camera shaking and the colours draining; then it is gone, and "Mari?" stands there.
@@ -49,14 +52,20 @@ public final class MariCinematic {
     private static final ResourceLocation DESATURATE = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "shaders/post/mari_desaturate.json");
     /** The picture: 180 x 360, this tall (blocks). */
     private static final float HEIGHT = 2.7F, WIDTH = HEIGHT / 2;
-    /** Its steps (ticks). */
-    private static final int WALK = 70, FADE_IN = 45, JOINED = 100, BREAK = 120, GONE = BREAK + 100, END = GONE + 35;
-
-    /** Whether OMORI walks on by itself now (MovementInputUpdateEvent). */
-    private static boolean walking;
+    /** Her picture fading in (ticks) once OMORI stops; not before MIN_WALK (its eyes turning to it meanwhile). */
+    private static final int FADE_IN = 45, MIN_WALK = 50;
+    /** OMORI walking its way: blocks a tick (as fast as it walks); its eyes on it this far ahead (blocks). */
+    private static final double PACE = 0.2158, LOOK_AHEAD = 3;
 
     /** Ticks since it started, or -1. */
     private static int tick = -1;
+    /** Its screen now. */
+    @Nullable
+    private static Watching watching;
+    /** This time's steps (ticks from its start): her picture coming (OMORI stopped), "Mari joined", breaking up, gone, over. */
+    private static int appear, joined, breaks, gone, end;
+    /** OMORI's way (world x, z pairs: where it was first, where it stops last), how far along each point is (blocks). */
+    private static double[] way = new double[2], along = new double[1];
     @Nullable
     private static Vec3 at;
     private static float yaw0, pitch0;
@@ -69,7 +78,7 @@ public final class MariCinematic {
     private static int chainW, chainH;
 
     static {
-        MariCinematicPayload.clientHandler = payload -> start(new Vec3(payload.x(), payload.y(), payload.z()));
+        MariCinematicPayload.clientHandler = payload -> start(new Vec3(payload.x(), payload.y(), payload.z()), payload.way());
     }
 
     private MariCinematic() {
@@ -78,32 +87,86 @@ public final class MariCinematic {
     /** For tests (and its speed). */
     public static float speed = 1;
 
-    static void start(Vec3 where) {
+    static void start(Vec3 where, List<Double> wayXZ) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;
         }
         at = where;
+        int points = Math.max(1, wayXZ.size() / 2);
+        way = new double[2 * points];
+        along = new double[points];
+        for (int i = 0; i < points; i++) {
+            // (From where it really is: a moment on from where the server saw it.)
+            way[2 * i] = i == 0 || wayXZ.size() < 2 ? mc.player.getX() : wayXZ.get(2 * i);
+            way[2 * i + 1] = i == 0 || wayXZ.size() < 2 ? mc.player.getZ() : wayXZ.get(2 * i + 1);
+            along[i] = i == 0 ? 0 : along[i - 1] + Math.hypot(way[2 * i] - way[2 * i - 2], way[2 * i + 1] - way[2 * i - 1]);
+        }
+        appear = Math.max(MIN_WALK, Mth.ceil(along[points - 1] / PACE));
+        joined = appear + 30;
+        breaks = appear + 50;
+        gone = breaks + 100;
+        end = gone + 35;
         tick = 0;
         frame = -1;
         yaw0 = mc.player.getYRot();
         pitch0 = mc.player.getXRot();
-        mc.setScreen(new Watching());
+        watching = new Watching();
+        mc.setScreen(watching);
     }
 
     /** Whether it plays (the music is off while the picture breaks). */
     public static boolean silent() {
-        return tick >= BREAK && tick < END;
+        return tick >= breaks && tick < end;
     }
 
     public static boolean running() {
         return tick >= 0;
     }
 
+    /** For tests: where OMORI's way ends (world x, z), or null if none plays. */
+    @Nullable
+    public static double[] stopForTests() {
+        return running() ? wayAt(Double.MAX_VALUE) : null;
+    }
+
     /** Her picture's place (blocks, the world's), while it shows; else null. */
     @Nullable
     public static Vec3 picture() {
-        return tick >= WALK && tick < GONE ? at : null;
+        return tick >= appear && tick < gone ? at : null;
+    }
+
+    /** How far along its way OMORI has walked by tick t (blocks). */
+    private static double walked(float t) {
+        return Math.min(along[along.length - 1], Math.max(0, t) * PACE);
+    }
+
+    /** Where OMORI is s blocks along its way (world x, z): at its end past that. */
+    private static double[] wayAt(double s) {
+        int n = along.length;
+        for (int i = 1; i < n; i++) {
+            if (s <= along[i] || i == n - 1) {
+                double k = along[i] > along[i - 1] ? Mth.clamp((s - along[i - 1]) / (along[i] - along[i - 1]), 0, 1) : 1;
+                return new double[]{Mth.lerp(k, way[2 * i - 2], way[2 * i]), Mth.lerp(k, way[2 * i - 1], way[2 * i + 1])};
+            }
+        }
+        return new double[]{way[0], way[1]};
+    }
+
+    /** Which way its way's last stretch goes (degrees), or {@code otherwise} if it has none. */
+    private static float lastHeading(float otherwise) {
+        int n = along.length;
+        double dx = n < 2 ? 0 : way[2 * n - 2] - way[2 * n - 4], dz = n < 2 ? 0 : way[2 * n - 1] - way[2 * n - 3];
+        return dx * dx + dz * dz > 1e-4 ? yaw(dx, dz) : otherwise;
+    }
+
+    private static float yaw(double dx, double dz) {
+        return (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    private static float ease(float t) {
+        t = Mth.clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     /**
@@ -111,7 +174,7 @@ public final class MariCinematic {
      * camera from it).
      */
     static void drawPicture(MultiBufferSource buffers, PoseStack pose, float x, float y, float z, float toCamera) {
-        float alpha = Mth.clamp((tick - WALK) / (float) FADE_IN, 0, 1);
+        float alpha = Mth.clamp((tick - appear) / (float) FADE_IN, 0, 1);
         ResourceLocation texture = frame < 0 ? PICTURE : GLITCH;
         float u0 = frame < 0 ? 0 : frame / (float) GLITCH_FRAMES, u1 = frame < 0 ? 1 : (frame + 1) / (float) GLITCH_FRAMES;
         pose.pushPose();
@@ -141,29 +204,26 @@ public final class MariCinematic {
             stop();
             return;
         }
-        // Walking on, its eyes turning slowly to her picture.
-        Vec3 eye = player.getEyePosition();
-        Vec3 to = at.add(0, HEIGHT * 0.6, 0).subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
-        // (Walking in first, past the way's ledges; turning after.)
-        float t = Mth.clamp((tick - 20) / 80F, 0, 1), ease = t * t * (3 - 2 * t);
-        player.setYRot(yaw0 + Mth.wrapDegrees(yaw - yaw0) * ease);
-        player.setXRot(Mth.lerp(ease, pitch0, pitch));
-        player.setYHeadRot(player.getYRot());
-        walking = tick < WALK && Math.hypot(to.x, to.z) > 7;
-        if (tick == JOINED) {
+        if (tick == appear) {
+            // (Stopped at its way's end, even if something was in the way.)
+            double[] stop = wayAt(Double.MAX_VALUE);
+            if (Math.hypot(stop[0] - player.getX(), stop[1] - player.getZ()) > 0.5) {
+                player.setPos(stop[0], player.getY(), stop[1]);
+            }
+        }
+        if (tick == joined) {
             // Only in its own chat.
             mc.gui.getChat().addMessage(Component.translatable("multiplayer.player.joined", "Mari").withStyle(ChatFormatting.YELLOW));
         }
-        if (tick == BREAK) {
+        if (tick == breaks) {
             mc.getMusicManager().stopPlaying();
             sound(ModSounds.MARI_DISTORT.get(), 1);
             sound(ModSounds.MARI_STATIC.get(), 1);
-            CameraShake.shake((long) ((GONE - BREAK) * 50 / speed), 70, 2.5F, false);
+            CameraShake.shake((long) ((gone - breaks) * 50 / speed), 70, 2.5F, false);
         }
-        if (tick >= BREAK && tick < GONE) {
+        if (tick >= breaks && tick < gone) {
             // Breaking up: another picture every tick or two, pushed and stretched; her own now and then.
-            float k = (tick - BREAK) / (float) (GONE - BREAK);
+            float k = (tick - breaks) / (float) (gone - breaks);
             if (RANDOM.nextInt(2) == 0) {
                 frame = RANDOM.nextFloat() < 0.35F - 0.25F * k ? -1 : RANDOM.nextInt(GLITCH_FRAMES);
                 jitter = (RANDOM.nextFloat() - 0.5F) * 0.5F * (0.3F + k);
@@ -172,18 +232,18 @@ public final class MariCinematic {
             if (RANDOM.nextInt(4) == 0) {
                 sound(ModSounds.MARI_GLITCH.get(), 0.6F + RANDOM.nextFloat() * 0.9F);
             }
-            if (tick == BREAK + 50) {
+            if (tick == breaks + 50) {
                 sound(ModSounds.MARI_STATIC.get(), 0.8F);
             }
         }
-        if (tick == GONE) {
+        if (tick == gone) {
             sound(ModSounds.MARI_TV_OFF.get(), 1);
             PacketDistributor.sendToServer(new WhiteSpaceActionPayload(WhiteSpaceActionPayload.Action.MARI_APPEARS));
             frame = -1;
             jitter = 0;
             stretch = 1;
         }
-        if (tick >= END) {
+        if (tick >= end) {
             stop();
         }
     }
@@ -194,14 +254,13 @@ public final class MariCinematic {
 
     /** How much colour is left: draining while the picture breaks, back after. */
     private static float saturation() {
-        if (tick < BREAK) return 1;
-        if (tick < GONE) return 1 - (tick - BREAK) / (float) (GONE - BREAK);
-        return Mth.clamp((tick - GONE - 10) / 25F, 0, 1);
+        if (tick < breaks) return 1;
+        if (tick < gone) return 1 - (tick - breaks) / (float) (gone - breaks);
+        return Mth.clamp((tick - gone - 10) / 25F, 0, 1);
     }
 
     static void stop() {
         Minecraft mc = Minecraft.getInstance();
-        walking = false;
         tick = -1;
         at = null;
         if (mc.screen instanceof Watching) {
@@ -209,17 +268,51 @@ public final class MariCinematic {
         }
     }
 
-    /** While it plays, OMORI's steps are the cinematic's: on, or still (the player's keys do nothing). */
+    /**
+     * While it plays, OMORI's steps are the cinematic's (the player's keys do nothing): along its way as fast as it
+     * walks, then still at its end. Its motion each tick just what takes it to its way's next step, so it walks there
+     * (stepping, its view bobbing) and nowhere else.
+     */
     @SubscribeEvent
     public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
         if (!running()) {
             return;
         }
         net.minecraft.client.player.Input input = event.getInput();
-        input.forwardImpulse = walking ? 1 : 0;
+        input.forwardImpulse = 0;
         input.leftImpulse = 0;
-        input.up = walking;
-        input.down = input.left = input.right = input.jumping = input.shiftKeyDown = false;
+        input.up = input.down = input.left = input.right = input.jumping = input.shiftKeyDown = false;
+        net.minecraft.world.entity.player.Player player = event.getEntity();
+        double[] to = wayAt(walked(tick));
+        player.setSprinting(false);
+        player.setDeltaMovement(to[0] - player.getX(), player.getDeltaMovement().y, to[1] - player.getZ());
+    }
+
+    /** Its eyes, frame by frame: on where it walks (a little ahead along its way), turning slowly to her picture as it stops. */
+    @SubscribeEvent
+    public static void onRenderFrame(RenderFrameEvent.Pre event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!running() || at == null || player == null) {
+            return;
+        }
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+        // (As drawn: OMORI between where it was a tick ago and where it is now.)
+        float t = Math.max(0, tick - 1 + partial);
+        Vec3 to = at.add(0, HEIGHT * 0.6, 0).subtract(player.getEyePosition(partial));
+        float pictureYaw = yaw(to.x, to.z), picturePitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
+        double s = walked(t);
+        double[] here = wayAt(s), ahead = wayAt(s + LOOK_AHEAD);
+        float heading = Math.hypot(ahead[0] - here[0], ahead[1] - here[1]) > 0.1 ? yaw(ahead[0] - here[0], ahead[1] - here[1])
+                : lastHeading(pictureYaw);
+        float k = ease((t - 20) / (appear + 10F)), settle = ease(t / 15);
+        float wantYaw = heading + Mth.wrapDegrees(pictureYaw - heading) * k, wantPitch = Mth.lerp(k, 0, picturePitch);
+        float yaw = yaw0 + Mth.wrapDegrees(wantYaw - yaw0) * settle, pitch = Mth.lerp(settle, pitch0, wantPitch);
+        player.setYRot(yaw);
+        player.yRotO = yaw;
+        player.setXRot(pitch);
+        player.xRotO = pitch;
+        player.setYHeadRot(yaw);
+        player.yHeadRotO = yaw;
     }
 
     /** The colours drained (OMORI's screen going grey), over the world, under the HUD. */
@@ -294,8 +387,8 @@ public final class MariCinematic {
 
         @Override
         public void removed() {
-            // (Closed some other way: it still ends, she still appears.)
-            if (tick >= 0 && tick < GONE) {
+            // (Closed some other way: it still ends, she still appears. Not an older one's, replaced by this one.)
+            if (watching == this && tick >= 0 && tick < gone) {
                 PacketDistributor.sendToServer(new WhiteSpaceActionPayload(WhiteSpaceActionPayload.Action.MARI_APPEARS));
                 tick = -1;
                 at = null;

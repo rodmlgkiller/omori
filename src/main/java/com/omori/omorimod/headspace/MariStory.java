@@ -20,6 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -44,8 +45,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * MARI at the playground's picnic. The first OMORI coming in by the way from the stump walks on by itself, its eyes
- * turned to the picnic, where MARI's picture is; "Mari joined the game"; the picture breaks up into the others' for 5 s
+ * MARI at the playground's picnic. The first OMORI coming in by the way from the stump walks on by itself, the same way
+ * whatever it did (round what is in the way, to where it always stops: {@link #wayToStop}), its eyes turned to the
+ * picnic, where MARI's picture is; "Mari joined the game"; the picture breaks up into the others' for 5 s
  * (errors, no music, the camera shaking, the colours going): then "Mari?" stands there (client/MariCinematic, then
  * {@link #act} MARI_APPEARS). Talked to, she can follow an OMORI (one of the party) or wait for it; TOAST, a picnic
  * brings her back.
@@ -62,6 +64,10 @@ public final class MariStory {
     private static final int PICNIC_X = 14, PICNIC_Y = 16;
     /** The way in from the stump (tiles), where it starts. */
     private static final int WAY_X0 = 17, WAY_X1 = 26, WAY_Y0 = 8, WAY_Y1 = 13;
+    /** Where OMORI stops to watch her picture (tile): in plain sight of the picnic, about 7 blocks from it. */
+    private static final int STOP_X = 17, STOP_Y = 14;
+    /** Half of OMORI's width, in tiles: how far from what is in the way its way keeps. */
+    private static final double HALF_WIDTH = 0.2;
     /** Waiting for the cinematic's end (game time it started), or she appears anyway after 40 s. */
     private static final Map<UUID, Long> WATCHING = new HashMap<>();
     /** Who talks to which "Mari?". */
@@ -95,7 +101,114 @@ public final class MariStory {
         }
         WATCHING.put(player.getUUID(), player.level().getGameTime());
         Vec3 p = picnic();
-        PacketDistributor.sendToPlayer(player, new MariCinematicPayload(p.x, p.y, p.z));
+        PacketDistributor.sendToPlayer(player, new MariCinematicPayload(p.x, p.y, p.z, wayToStop(x, y)));
+    }
+
+    /**
+     * OMORI's way from (x, y) (tiles) to where it stops (STOP_X, STOP_Y): the fewest tiles it can walk (one level, not
+     * solid, its edges not crossed, no corner cut), straightened wherever it can walk straight on; world x, z pairs,
+     * (x, y) first and the stop's middle last.
+     */
+    public static List<Double> wayToStop(float x, float y) {
+        HsMap map = Headspace.map(Headspace.PLAYGROUND);
+        HsWorld.Placement at = HsWorld.placement(Headspace.PLAYGROUND);
+        List<double[]> points = new ArrayList<>();
+        points.add(new double[]{x, y});
+        for (int[] tile : tilesTo(map, (int) Math.floor(x), (int) Math.floor(y), STOP_X, STOP_Y)) {
+            points.add(new double[]{tile[0] + 0.5, tile[1] + 0.5});
+        }
+        // (No way found: straight there.)
+        if (points.size() == 1) {
+            points.add(new double[]{STOP_X + 0.5, STOP_Y + 0.5});
+        }
+        List<Double> way = new ArrayList<>();
+        int from = 0;
+        while (true) {
+            way.add(at.blockX(0) + 2 * points.get(from)[0]);
+            way.add(at.blockZ(0) + 2 * points.get(from)[1]);
+            if (from == points.size() - 1) {
+                return way;
+            }
+            int to = points.size() - 1;
+            while (to > from + 1 && !walkable(map, points.get(from), points.get(to))) {
+                to--;
+            }
+            from = to;
+        }
+    }
+
+    /** The tiles after (x0, y0) on the shortest way to (x1, y1) (8 ways, no corner cut), the last (x1, y1); none if none. */
+    private static List<int[]> tilesTo(HsMap map, int x0, int y0, int x1, int y1) {
+        int w = map.width, h = map.height;
+        if (x0 < 0 || y0 < 0 || x0 >= w || y0 >= h || x1 < 0 || y1 < 0 || x1 >= w || y1 >= h) {
+            return List.of();
+        }
+        int level = map.level(x1, y1);
+        int[] cameFrom = new int[w * h];
+        java.util.Arrays.fill(cameFrom, -1);
+        java.util.ArrayDeque<Integer> open = new java.util.ArrayDeque<>();
+        cameFrom[y0 * w + x0] = y0 * w + x0;
+        open.add(y0 * w + x0);
+        while (!open.isEmpty() && cameFrom[y1 * w + x1] < 0) {
+            int c = open.poll(), cx = c % w, cy = c / w;
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    int nx = cx + dx, ny = cy + dy;
+                    if ((dx != 0 || dy != 0) && cross(map, level, cx, cy, nx, ny)
+                            && (dx == 0 || dy == 0 || cross(map, level, cx, cy, nx, cy) && cross(map, level, cx, cy, cx, ny))
+                            && cameFrom[ny * w + nx] < 0) {
+                        cameFrom[ny * w + nx] = c;
+                        open.add(ny * w + nx);
+                    }
+                }
+            }
+        }
+        List<int[]> tiles = new ArrayList<>();
+        if (cameFrom[y1 * w + x1] < 0) {
+            return tiles;
+        }
+        for (int c = y1 * w + x1; c != y0 * w + x0; c = cameFrom[c]) {
+            tiles.add(0, new int[]{c % w, c / w});
+        }
+        return tiles;
+    }
+
+    /** Whether OMORI can walk from tile (x, y) on to its neighbour (nx, ny): on the map, that level, not solid, no edge between. */
+    private static boolean cross(HsMap map, int level, int x, int y, int nx, int ny) {
+        if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height || map.solid(nx, ny) || map.level(nx, ny) != level) {
+            return false;
+        }
+        for (int[] edge : map.edges) {
+            // (Sides: 1 up, 2 right, 4 down, 8 left.)
+            if (edge[0] == x && edge[1] == y && (edge[2] & side(nx - x, ny - y)) != 0
+                    || edge[0] == nx && edge[1] == ny && (edge[2] & side(x - nx, y - ny)) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The sides of a tile going (dx, dy) out of it crosses. */
+    private static int side(int dx, int dy) {
+        return (dy < 0 ? 1 : 0) | (dx > 0 ? 2 : 0) | (dy > 0 ? 4 : 0) | (dx < 0 ? 8 : 0);
+    }
+
+    /** Whether OMORI can walk straight from a to b (tiles): everything under it on the way walkable, on a's level. */
+    private static boolean walkable(HsMap map, double[] a, double[] b) {
+        int level = map.level((int) Math.floor(a[0]), (int) Math.floor(a[1]));
+        double length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        int steps = Math.max(1, (int) Math.ceil(length / 0.1));
+        for (int i = 0; i <= steps; i++) {
+            double px = Mth.lerp(i / (double) steps, a[0], b[0]), py = Mth.lerp(i / (double) steps, a[1], b[1]);
+            for (int corner = 0; corner < 4; corner++) {
+                int tx = (int) Math.floor(px + ((corner & 1) == 0 ? -HALF_WIDTH : HALF_WIDTH));
+                int ty = (int) Math.floor(py + ((corner & 2) == 0 ? -HALF_WIDTH : HALF_WIDTH));
+                if (map.solid(tx, ty) || map.level(tx, ty) != level) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** A new "Mari?" at (at), the world's one from now on. */
