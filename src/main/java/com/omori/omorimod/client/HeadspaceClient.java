@@ -44,7 +44,8 @@ public final class HeadspaceClient {
     private static final Music DROWNING = new Music(ModSounds.FEAR_DROWNING_MUSIC, 0, 0, true);
     private static final Music HEIGHTS = new Music(ModSounds.FEAR_HEIGHTS_MUSIC, 0, 0, true);
     private static final Music SPIDERS = new Music(ModSounds.FEAR_SPIDERS_MUSIC, 0, 0, true);
-    private static final ResourceLocation LAYER_ID = OmoriSprites.rl("headspace_fear");
+    /** Its fears' layer (shown over a scene too: OmoriKeys). */
+    public static final ResourceLocation FEAR_LAYER = OmoriSprites.rl("headspace_fear");
     /** OMORI's dark_overlay at its fullest (235) and the picture from 150% to 65% of its 1024 px. */
     private static final float OVERLAY_MAX = 235 / 255F, SCALE_FROM = 1.5F, SCALE_TO = 0.65F;
     private static final int PICTURE_PX = 1024, TEXTURE_PX = 512;
@@ -76,8 +77,29 @@ public final class HeadspaceClient {
     private static float fear;
     @Nullable
     private static HsFear.Kind fearKind;
+    /**
+     * The fear bursting away (OMORI's Ladder Scene: its picture to 300% and gone over 20 frames, the dark over 30): since
+     * when (ms; -1: not), how afraid it was, of what.
+     */
+    private static long subsideStart = -1;
+    private static float subsideFrom;
+    @Nullable
+    private static HsFear.Kind subsideKind;
+    private static final long SUBSIDE_PICTURE_MS = 333, SUBSIDE_DARK_MS = 500;
 
     private HeadspaceClient() {
+    }
+
+    /** The fear there now bursts away (and is overcome: SyncFearsPayload, a moment after). */
+    public static void subside() {
+        if (fearKind == null) {
+            return;
+        }
+        subsideStart = System.currentTimeMillis();
+        subsideFrom = fear;
+        subsideKind = fearKind;
+        fear = 0;
+        fearKind = null;
     }
 
     /** On the maps (the Vast Forest's, or BLACK SPACE's sequences'): their music, their fading in, their fears. */
@@ -122,7 +144,7 @@ public final class HeadspaceClient {
 
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
-        event.registerBelow(VanillaGuiLayers.CHAT, LAYER_ID, HeadspaceClient::renderOnScreen);
+        event.registerBelow(VanillaGuiLayers.CHAT, FEAR_LAYER, HeadspaceClient::renderOnScreen);
     }
 
     @SubscribeEvent
@@ -163,6 +185,7 @@ public final class HeadspaceClient {
             lastPos = null;
             fear = 0;
             fearKind = null;
+            subsideStart = -1;
             return;
         }
         int id = Headspace.mapAt(player.getX(), player.getY(), player.getZ());
@@ -186,6 +209,15 @@ public final class HeadspaceClient {
         // Overcome (/fear): nothing frightens there any more.
         if (in != null && (overcome & (1 << in.kind().ordinal())) != 0) {
             in = null;
+        }
+        // Bursting away: nothing more of it (overcome a moment after, the server told).
+        if (subsideStart >= 0) {
+            long since = System.currentTimeMillis() - subsideStart;
+            if (since > SUBSIDE_DARK_MS && (in == null || since > 5000)) {
+                subsideStart = -1;
+            } else {
+                return;
+            }
         }
         float target = in == null ? 0 : in.at(x, y);
         if (in != null) {
@@ -213,18 +245,13 @@ public final class HeadspaceClient {
         }
         int width = graphics.guiWidth(), height = graphics.guiHeight();
         if (fear > 0 && fearKind != null) {
-            graphics.fill(0, 0, width, height, Math.round(OVERLAY_MAX * fear * 255) << 24);
-            float unit = Math.max(width / 640F, height / 480F);
-            int size = Math.round(PICTURE_PX * Mth.lerp(fear, SCALE_FROM, SCALE_TO) * unit);
-            int centerX = width / 2, centerY = Math.round((fearKind == HsFear.Kind.DROWNING ? 150 : 180) * unit);
-            RenderSystem.enableBlend();
-            graphics.setColor(1, 1, 1, fear);
-            graphics.blit(OmoriSprites.rl(switch (fearKind) {
-                case DROWNING -> "textures/effect/fear_hair.png";
-                case HEIGHTS -> "textures/effect/fear_hands.png";
-                case SPIDERS -> "textures/effect/fear_spiders.png";
-            }), centerX - size / 2, centerY - size / 2, size, size, 0, 0, TEXTURE_PX, TEXTURE_PX, TEXTURE_PX, TEXTURE_PX);
-            graphics.setColor(1, 1, 1, 1);
+            drawFear(graphics, fearKind, OVERLAY_MAX * fear, Mth.lerp(fear, SCALE_FROM, SCALE_TO), fear);
+        } else if (subsideStart >= 0 && subsideKind != null) {
+            // Bursting away: its picture to 300%, gone; the dark gone a little after.
+            long since = System.currentTimeMillis() - subsideStart;
+            float picture = Mth.clamp(since / (float) SUBSIDE_PICTURE_MS, 0, 1), dark = Mth.clamp(since / (float) SUBSIDE_DARK_MS, 0, 1);
+            drawFear(graphics, subsideKind, OVERLAY_MAX * subsideFrom * (1 - dark),
+                    Mth.lerp(picture, Mth.lerp(subsideFrom, SCALE_FROM, SCALE_TO), 3), subsideFrom * (1 - picture));
         }
         long since = System.currentTimeMillis() - fadeStart;
         if (fadeOutStart >= 0) {
@@ -234,6 +261,23 @@ public final class HeadspaceClient {
             int alpha = Math.round(255 * (1 - since / (float) FADE_MS));
             graphics.fill(0, 0, width, height, alpha << 24);
         }
+    }
+
+    /** A fear over the screen: its dark ({@code dark} 0..1), its picture {@code scale} of its size, {@code alpha} of it showing. */
+    private static void drawFear(GuiGraphics graphics, HsFear.Kind kind, float dark, float scale, float alpha) {
+        int width = graphics.guiWidth(), height = graphics.guiHeight();
+        graphics.fill(0, 0, width, height, Math.round(dark * 255) << 24);
+        float unit = Math.max(width / 640F, height / 480F);
+        int size = Math.round(PICTURE_PX * scale * unit);
+        int centerX = width / 2, centerY = Math.round((kind == HsFear.Kind.DROWNING ? 150 : 180) * unit);
+        RenderSystem.enableBlend();
+        graphics.setColor(1, 1, 1, alpha);
+        graphics.blit(OmoriSprites.rl(switch (kind) {
+            case DROWNING -> "textures/effect/fear_hair.png";
+            case HEIGHTS -> "textures/effect/fear_hands.png";
+            case SPIDERS -> "textures/effect/fear_spiders.png";
+        }), centerX - size / 2, centerY - size / 2, size, size, 0, 0, TEXTURE_PX, TEXTURE_PX, TEXTURE_PX, TEXTURE_PX);
+        graphics.setColor(1, 1, 1, 1);
     }
 
     /** Whether the screen is fading to black, a way taken (for tests). */

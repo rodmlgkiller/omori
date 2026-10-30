@@ -127,6 +127,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MIRROR_GHOST = register("headspace.ghost_moving");
     /** A picnic eaten (OMORI's SE_Picnic). */
     public static final DeferredHolder<SoundEvent, SoundEvent> PICNIC = register("headspace.picnic");
+    /** A fear bursting away, overcome (OMORI's BA_calmdown: its Ladder Scene). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> HEADSPACE_CALM_DOWN = register("headspace.calm_down");
     /** The RECYCLING MACHINE recycling (OMORI's ★ RECYCLE: SE_can, GEN_beep, SE_recyling, se_elevator_ding, BA_rumble_2). */
     public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_CAN = register("recycle.can");
     public static final DeferredHolder<SoundEvent, SoundEvent> RECYCLE_BEEP = register("recycle.beep");

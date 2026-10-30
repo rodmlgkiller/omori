@@ -10827,6 +10827,118 @@ public final class OmoriTestMod {
         step(1, com.omori.omorimod.client.ForestStoryClient::unfocus);
         until(10, "...over: from behind it again", () -> mc.gameRenderer.getMainCamera().isDetached());
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        sectionsFive(mc);
+    }
+
+    private void sectionsFive(Minecraft mc) {
+        section("ladder_story");
+        // The way up to OTHERWORLD (headspace/LadderStory): afraid of heights in the Vast Forest (not elsewhere), its fear a
+        // wall; with "Mari?" there: her words, the fear bursting away, overcome. The ladder, twice as tall as drawn, climbed;
+        // near its top, held there: the sky, OBSERVE learned, the sky glitching, "OMORI, watch out!", TV GIRL's house coming
+        // down: black; ten seconds; at the playground's picnic by her at a tenth of its HEART, her cookies until it is well,
+        // what she says, the camera on the house by the way out; still sat; up: "Wait, OMORI...".
+        HsWorld.Placement ladderMap = HsWorld.placement(com.omori.omorimod.headspace.LadderStory.MAP);
+        com.omori.omorimod.headspace.HsMap.Thing ladder = Headspace.tallLadder(com.omori.omorimod.headspace.LadderStory.MAP);
+        int ladderBottom = Headspace.tallLadderBottom(com.omori.omorimod.headspace.LadderStory.MAP, ladder);
+        int ladderTop = com.omori.omorimod.headspace.LadderStory.ladderTop();
+        int ladderX = ladderMap.blockX(0) + Math.floorDiv(ladder.left() + ladder.w() / 2, 16), ladderZ = ladderMap.blockZ(0) + Math.floorDiv(ladder.planeZ(), 16);
+        double[] heldAt = {0};
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
+                "fear @s heights afraid", "fear @s heights afraid world", "effect give @s minecraft:resistance 900 4 true");
+        serverCheck(1, "(its story to come; OBSERVE not known)", player -> {
+            com.omori.omorimod.headspace.LadderStory.reset(player.server);
+            com.omori.omorimod.skill.SkillUtil.revoke(player, com.omori.omorimod.skill.Skill.OBSERVE);
+            return !com.omori.omorimod.headspace.LadderStory.fellForTests(player);
+        });
+        commands(1, forestTp(117, 32.5F, 31.9F, ladderBottom, 180, 0));
+        step(20, () -> mc.options.keyUp.setDown(true));
+        step(40, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "afraid of heights, alone: no further than its fear's wall (no scene)", player -> {
+            float ty = Headspace.tileY(117, player.getZ());
+            LOGGER.info("[OMORITEST] at the fear's wall: tile y {}", ty);
+            return ty >= 31.49F && ty < 31.8F && com.omori.omorimod.headspace.ForestStory.playing(player) == null;
+        });
+        step(1, () -> screenshot("omoritest_ladder_afraid.png"));
+        serverCheck(1, "(\"Mari?\" following it, by it)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        until(60, "with \"Mari?\" there: her words", () -> sceneLineIs("headspace.omori.story.heights.0"));
+        step(40, () -> screenshot("omoritest_ladder_heights_mari.png"));
+        advance("headspace.omori.story.heights.0");
+        serverUntil(200, "...the fear bursts away: overcome in the Vast Forest (not elsewhere)", player ->
+                Headspace.overcome(player, com.omori.omorimod.headspace.HsFear.Kind.HEIGHTS)
+                        && !Headspace.overcomeElsewhere(player, com.omori.omorimod.headspace.HsFear.Kind.HEIGHTS));
+        step(4, () -> screenshot("omoritest_ladder_heights_burst.png"));
+        until(300, "\"You are no longer afraid of heights.\"", () -> sceneLineIs("headspace.omori.story.heights.1"));
+        advance("headspace.omori.story.heights.1");
+        until(60, "(over)", () -> scene() == null);
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(25, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "...no wall any more: on towards the ladder", player -> Headspace.tileY(117, player.getZ()) < 31.2F);
+        serverCheck(1, "the ladder climbable up to its top, twice as tall as drawn (" + (ladderTop - ladderBottom) + " blocks)", player -> {
+            var level = player.serverLevel();
+            return ladderTop - ladderBottom == ladder.h() * Headspace.TALL_LADDER / 16
+                    && level.getBlockState(new BlockPos(ladderX, ladderTop - 1, ladderZ)).is(com.omori.omorimod.headspace.HeadspaceBlocks.LADDER.get())
+                    && level.getBlockState(new BlockPos(ladderX, ladderBottom, ladderZ)).is(com.omori.omorimod.headspace.HeadspaceBlocks.LADDER.get());
+        });
+        step(5, () -> cameraAt(new Vec3(ladderX + 0.5, ladderBottom + 40, ladderZ + 95), new Vec3(ladderX + 0.5, ladderBottom + 58, ladderZ)));
+        step(40, () -> screenshot("omoritest_ladder_tall.png"));
+        step(1, () -> cameraAt(null, null));
+        // Near its top: held there, the sky.
+        commands(1, String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %d %.2f 180 0", ladderMap.blockX(0) + (ladder.left() + ladder.w() / 2.0) / 16,
+                ladderTop - com.omori.omorimod.headspace.LadderStory.SKY_BELOW + 2, ladderZ + 0.38));
+        until(60, "near its top: its scene (held on the ladder, its eyes going up to the sky)", () -> scene() != null
+                && com.omori.omorimod.client.LadderClient.lookingUp());
+        step(1, () -> heldAt[0] = mc.player.getY());
+        step(100, () -> check("...held there (not falling), looking up", Math.abs(mc.player.getY() - heldAt[0]) < 0.05
+                && mc.player.getXRot() < -50));
+        step(1, () -> screenshot("omoritest_ladder_sky.png"));
+        until(100, "\"OMORI remembers the nostalgic feeling of looking at this sky.\"", () -> sceneLineIs("headspace.omori.story.sky.0"));
+        advance("headspace.omori.story.sky.0");
+        until(60, "\"OMORI learned OBSERVE!\"", () -> sceneLineIs("headspace.omori.story.sky.observe"));
+        serverCheck(10, "...OBSERVE learned", player -> com.omori.omorimod.skill.SkillUtil.learned(player).contains(com.omori.omorimod.skill.Skill.OBSERVE));
+        step(1, () -> screenshot("omoritest_ladder_observe.png"));
+        advance("headspace.omori.story.sky.observe");
+        until(300, "the sky glitching harder and harder", () -> com.omori.omorimod.client.LadderClient.glitching() > 0.6F);
+        step(1, () -> screenshot("omoritest_ladder_glitch.png"));
+        until(300, "\"OMORI, watch out!\" as TV GIRL's house comes down on it", () -> sceneLineIs("headspace.omori.story.sky.watch_out")
+                && com.omori.omorimod.client.LadderClient.fallen() > 0.55F);
+        step(1, () -> screenshot("omoritest_ladder_tv_falling.png"));
+        serverUntil(200, "black: at the playground's picnic, sat by \"Mari?\", a tenth of its HEART; the house by the way out", player -> {
+            Vec3 seat = com.omori.omorimod.headspace.LadderStory.omoriSeat(), tv = com.omori.omorimod.headspace.LadderStory.tvSpot();
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            return com.omori.omorimod.headspace.LadderStory.fellForTests(player) && player.position().distanceTo(seat) < 0.5
+                    && player.getHealth() <= player.getMaxHealth() * 0.11F && com.omori.omorimod.sit.Sitting.sitting(player)
+                    && mari != null && mari.distanceTo(player) < 3 && mari.isPassenger()
+                    && !player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, new AABB(tv, tv).inflate(2)).isEmpty();
+        });
+        step(300, () -> screenshot("omoritest_ladder_black.png"));
+        until(1200, "...the light back: her cookies until it is well, then \"OMORI, are you okay?\"", () -> sceneLineIs("headspace.omori.story.sky.wake.0")
+                && mc.player.getHealth() >= mc.player.getMaxHealth() - 0.01F);
+        step(30, () -> screenshot("omoritest_ladder_wake.png"));
+        advance("headspace.omori.story.sky.wake.0");
+        advance("headspace.omori.story.sky.wake.1");
+        advance("headspace.omori.story.sky.wake.2");
+        step(5, () -> screenshot("omoritest_ladder_wake_3.png"));
+        advance("headspace.omori.story.sky.wake.3");
+        until(40, "the camera on TV GIRL's house, by the way out", com.omori.omorimod.client.ForestStoryClient::cinematicForTests);
+        step(90, () -> screenshot("omoritest_ladder_tv.png"));
+        until(300, "over: OMORI still sat", () -> scene() == null);
+        serverCheck(5, "...(still sat by \"Mari?\", sat too; its scene over)", player -> com.omori.omorimod.sit.Sitting.sitting(player)
+                && com.omori.omorimod.headspace.ForestStory.playing(player) == null && com.omori.omorimod.headspace.MariStory.find(player.server).isPassenger());
+        step(10, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(10, () -> screenshot("omoritest_ladder_sat.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(1, () -> mc.options.keyLeft.setDown(true));
+        step(6, () -> mc.options.keyLeft.setDown(false));
+        until(60, "up: \"Wait, OMORI, there's no rush. Take it easy!\"", () -> sceneLineIs("headspace.omori.story.rush.0"));
+        step(5, () -> screenshot("omoritest_ladder_rush.png"));
+        advance("headspace.omori.story.rush.0");
+        until(60, "(over)", () -> scene() == null);
+        serverCheck(5, "...\"Mari?\" up from the picnic, following it again", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            return mari != null && !mari.isPassenger() && player.getUUID().equals(mari.owner());
+        });
+        commands(1, "effect clear @s");
     }
 
     /** Whether OMORI stands still at {@code stop} (world x, z) in MARI's cinematic, its eyes on her picnic. */

@@ -418,6 +418,9 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "kite" -> screen.kiteTaken(false);
             case "kite_mari" -> screen.kiteTaken(true);
             case "pier_figure" -> screen.pierFigure();
+            case "heights" -> screen.heights();
+            case "sky" -> screen.sky();
+            case "rush" -> screen.storyLines("rush", 1);
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -507,6 +510,78 @@ public class WhiteSpaceSceneScreen extends Screen {
     /** Past the playground's MAILBOX with her: the screen black, what she does (OMORI only hears it). */
     private void mailboxTaken() {
         then(fadeOut(), send(WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE), wait(20), message(storyLine("mailbox_taken.0")), wait(10), fadeIn());
+    }
+
+    // ---------------------------------------------------------------- the way up to OTHERWORLD (headspace/LadderStory)
+
+    /** Frames (OMORI's, 60 a second): its eyes going up, the sky glitching before the house, its fall, black, the light back. */
+    private static final int SKY_LOOK = 120, SKY_GLITCH = 300, SKY_FALL = 150, SKY_BLACK = 600, SKY_LIGHT = 240;
+    /** The camera gliding to TV GIRL's house by the way out, and on it a while. */
+    private static final int TV_GLIDE = 240, TV_HOLD = 120;
+    /** A skill learned's name, as OMORI writes it (\c[1]). */
+    private static final int SKILL_COLOUR = 0x5CC8FF;
+
+    /**
+     * Afraid of heights at the ladder up to OTHERWORLD, "Mari?" by OMORI: what she says; the fear holding on, then
+     * bursting away (OMORI's own Ladder Scene: its picture gone big, BA_calmdown, the screen white): overcome, "You are no
+     * longer afraid of heights."
+     */
+    private void heights() {
+        then(wait(20), message(storyLine("heights.0")), wait(90),
+                call(HeadspaceClient::subside), sound(ModSounds.HEADSPACE_CALM_DOWN, 1), send(WhiteSpaceActionPayload.Action.LADDER_HEIGHTS_OVERCOME),
+                tint(1, 1), tint(0, 140), wait(120), message(storyLine("heights.1")));
+    }
+
+    /**
+     * Near the ladder's top: OMORI holding on, its eyes up to the sky; it remembers; OBSERVE learned; the sky glitching
+     * harder and harder; "Mari?" from below: "OMORI, watch out!" as TV GIRL's house glitches into being over it and
+     * comes down on it: black. Ten seconds; the light coming back at the playground's picnic, "Mari?" by it: her cookies
+     * until it is well, what happened; the camera on the house by the way out. OMORI still sat.
+     */
+    private void sky() {
+        then(call(LadderClient::hold), call(() -> LadderClient.lookUp(SKY_LOOK)), wait(SKY_LOOK + 30),
+                message(storyLine("sky.0")),
+                sound(ModSounds.ITEM_GET, 1), send(WhiteSpaceActionPayload.Action.LADDER_OBSERVE),
+                message(storyLine("sky.observe", Component.literal("OBSERVE").withColor(SKILL_COLOUR))),
+                wait(30), call(LadderClient::glitch), wait(SKY_GLITCH),
+                call(() -> LadderClient.fall(SKY_FALL)), watchOut(),
+                send(WhiteSpaceActionPayload.Action.LADDER_FALLEN), call(LadderClient::stop), wait(SKY_BLACK),
+                send(WhiteSpaceActionPayload.Action.LADDER_COOKIES), fade(0, SKY_LIGHT),
+                f -> wellAgain() || f > 1500,
+                message(storyLine("sky.wake.0")), message(storyLine("sky.wake.1")), message(storyLine("sky.wake.2")),
+                message(storyLine("sky.wake.3")),
+                call(WhiteSpaceSceneScreen::showTv), wait(TV_GLIDE + TV_HOLD), call(ForestStoryClient::endCinematic), wait(10));
+    }
+
+    /** "OMORI, watch out!" from below while the house comes down on it; black as it lands, the line gone with it. */
+    private Step watchOut() {
+        Step line = message(storyLine("sky.watch_out"));
+        return f -> {
+            if (!LadderClient.landing()) {
+                line.update(f);
+                return false;
+            }
+            message = null;
+            black.to(1, 1);
+            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(ModSounds.MARI_TV_OFF.get(), 0.8F, 1));
+            return true;
+        };
+    }
+
+    /** Whether OMORI is well again (its HEART full). */
+    private static boolean wellAgain() {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.getHealth() >= player.getMaxHealth() - 0.01F;
+    }
+
+    /** The camera from OMORI's eyes to TV GIRL's house, by the playground's way out (its portal beside it). */
+    private static void showTv() {
+        net.minecraft.world.phys.Vec3 tv = com.omori.omorimod.headspace.LadderStory.tvSpot()
+                .add(0, com.omori.omorimod.headspace.TvHouseEntity.TALL * 0.55, 0);
+        net.minecraft.world.phys.Vec3 look = tv.lerp(com.omori.omorimod.headspace.ForestStory.portal(), 0.25);
+        net.minecraft.world.phys.Vec3 seat = com.omori.omorimod.headspace.LadderStory.omoriSeat().add(0, 1.2, 0);
+        net.minecraft.world.phys.Vec3 toTv = look.subtract(seat).multiply(1, 0, 1).normalize();
+        ForestStoryClient.cinematic(seat, look.subtract(toTv.scale(17)).add(0, 3, 0), look, TV_GLIDE * 1000L / 60);
     }
 
     /** HECTOR's "..." said slowly: each dot a third of a second. */

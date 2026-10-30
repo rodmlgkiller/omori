@@ -183,12 +183,18 @@ public final class ForestStory {
             }
             case "underwhelming" -> showPortal(player);
             default -> {
-                // (The FOGGY BRIDGE's pier's; MARI's shop's.)
-                if (!FoggyPier.finished(player, beat)) {
+                // (The way up to OTHERWORLD's; the FOGGY BRIDGE's pier's; MARI's shop's.)
+                if (!LadderStory.finished(player, beat) && !FoggyPier.finished(player, beat)) {
                     MariShop.finished(player, beat);
                 }
             }
         }
+    }
+
+    /** The beat played for the player now, or null. */
+    @Nullable
+    public static String playing(ServerPlayer player) {
+        return PLAYING.get(player.getUUID());
     }
 
     /** "Mari?" following that player, near it (to say something). */

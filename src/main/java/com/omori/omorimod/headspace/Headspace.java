@@ -836,6 +836,7 @@ public final class Headspace {
         }
         if (forest) {
             MariStory.tick(player, id, x, y);
+            LadderStory.tick(player, id, x, y);
             ForestStory.tick(player, id, x, y);
             FoggyPier.tick(player, id, x, y);
         }

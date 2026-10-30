@@ -1,0 +1,379 @@
+package com.omori.omorimod.headspace;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.hangman.ModEntities;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.sit.Sitting;
+import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.skill.SkillUtil;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The way up to OTHERWORLD (map 117) in OMORI's story.
+ * <ul>
+ * <li>Afraid of heights in the Vast Forest (Headspace.overcome: not elsewhere), an OMORI against its fear's wall with
+ * "Mari?" (following it, near): she comes to its side: "Don't be scared, OMORI. Nothing can hurt you, as long as you're
+ * with me."; the fear holds, then bursts away (OMORI's own Ladder Scene: map 117, event 3, page 5): "You are no longer
+ * afraid of heights." (client beat "heights"; LADDER_HEIGHTS_OVERCOME). Its ladder is climbed then (Headspace:
+ * TALL_LADDER times as tall as drawn).</li>
+ * <li>Near its top (SKY_BELOW blocks under it), once: holding on, OMORI looks up at the sky: "OMORI remembers the
+ * nostalgic feeling of looking at this sky."; "OMORI learned OBSERVE!" (LADDER_OBSERVE: the skill given); the sky
+ * glitching, the screen shaking harder and harder; "OMORI, watch out!" from "Mari?" below; TV GIRL's house glitching into
+ * being over it and coming down on it: black (LADDER_FALLEN: taken to the playground's picnic, sat by "Mari?" at a tenth
+ * of its HEART; the house there now, by the way out: TvHouseEntity). Ten seconds black, the light coming back: she throws
+ * it cookies until it is well (LADDER_COOKIES), and says what happened; the camera on the house; OMORI still sat (beat
+ * "sky"). Once it gets up: "Wait, OMORI, there's no rush. Take it easy!" (beat "rush"), and she gets up too.</li>
+ * </ul>
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class LadderStory {
+
+    /** The way up to OTHERWORLD's map. */
+    public static final int MAP = 117;
+    /** Its sky scene: from this far under the ladder's top (blocks). */
+    public static final int SKY_BELOW = 8;
+    /** "Mari?" this near (blocks) is with OMORI at its fear. */
+    private static final double MARI_NEAR = 12;
+    /** Her cookies: one every this many ticks until OMORI is well. */
+    private static final int COOKIE_EVERY = 40;
+    /** The house's place: by the playground's way out (tiles: its middle), facing north. */
+    public static final float TV_X = 24.5F, TV_Y = 36F;
+    /** At the picnic after its fall: OMORI sits this far east of "Mari?" (blocks), facing her. */
+    public static final double SEAT_EAST = 2;
+    private static final String SEAT_TAG = OmoriMod.MOD_ID + ".ladder_seat";
+
+    /** Who is being given cookies (sat at the picnic after its fall): when the next comes (game time). */
+    private static final Map<UUID, Long> COOKIES = new HashMap<>();
+    /** Who woke at the picnic, still sitting: "Mari?" has something to say when it gets up. */
+    private static final Set<UUID> SAT = new HashSet<>();
+    /** Whether "Mari?" sits on her seat at the picnic by OMORI now (this server run: a seat left from before isn't). */
+    private static boolean mariSeated;
+    /** The OMORI she sits by (gone: she gets up), or null. */
+    @Nullable
+    private static UUID seatedBy;
+
+    private LadderStory() {
+    }
+
+    /** Whether that is "Mari?"'s seat by OMORI at the picnic after its fall, and she is to stay on it (MariEntity). */
+    public static boolean seatedWithOmori(@Nullable Entity vehicle) {
+        return mariSeated && vehicle != null && vehicle.getTags().contains(SEAT_TAG);
+    }
+
+    /** Where the ladder's top is (blocks), or -1 (no ladder). */
+    public static int ladderTop() {
+        HsMap.Thing ladder = Headspace.tallLadder(MAP);
+        return ladder == null ? -1 : Headspace.tallLadderBottom(MAP, ladder) + ladder.h() * Headspace.TALL_LADDER / 16;
+    }
+
+    /** Where "Mari?" sits at the picnic after OMORI's fall (her place at it: MariStory.picnic), and OMORI by her. */
+    public static Vec3 omoriSeat() {
+        return MariStory.picnic().add(SEAT_EAST, 0, 0);
+    }
+
+    /** Where the house stands (its feet's middle). */
+    public static Vec3 tvSpot() {
+        HsWorld.Placement at = HsWorld.placement(Headspace.PLAYGROUND);
+        HsMap map = Headspace.map(Headspace.PLAYGROUND);
+        return new Vec3(at.blockX(0) + 2 * TV_X, at.y() + 1 + 2 * map.level((int) TV_X, (int) TV_Y), at.blockZ(0) + 2 * TV_Y);
+    }
+
+    /** Each tick of a player in the Vast Forest (Headspace). */
+    static void tick(ServerPlayer player, int id, float x, float y) {
+        UUID uuid = player.getUUID();
+        long now = player.level().getGameTime();
+        boolean playing = ForestStory.playing(player) != null;
+        // Its cookies, one after the other until it is well.
+        Long next = COOKIES.get(uuid);
+        if (next != null && now >= next) {
+            if (player.getHealth() >= player.getMaxHealth() - 0.01F) {
+                COOKIES.remove(uuid);
+            } else {
+                MariEntity mari = MariStory.find(player.server);
+                if (mari != null && !mari.isToast() && mari.level() == player.level() && mari.distanceTo(player) < 8) {
+                    MariPicnic.cookieFor(mari, player);
+                } else {
+                    player.heal(player.getMaxHealth() * 0.25F);
+                }
+                COOKIES.put(uuid, now + COOKIE_EVERY);
+            }
+        }
+        // Woke at the picnic: up again, "Mari?" says something.
+        if (SAT.contains(uuid) && !playing) {
+            if (player.distanceToSqr(omoriSeat()) > 20 * 20) {
+                SAT.remove(uuid);
+                standMari(player.server);
+            } else if (!Sitting.sitting(player)) {
+                SAT.remove(uuid);
+                ForestStory.beat(player, "rush");
+            }
+        }
+        if (now % 200 == 0 && id == Headspace.PLAYGROUND && data(player.server).tv) {
+            placeTv(player.serverLevel());
+        }
+        if (id != MAP || playing || player.isSpectator() || !JuiceUtil.isOmori(player)) {
+            return;
+        }
+        if (!Headspace.overcome(player, HsFear.Kind.HEIGHTS)) {
+            HsFear fear = HsFear.in(id, x, y);
+            MariEntity mari = mariWith(player);
+            if (fear != null && fear.kind() == HsFear.Kind.HEIGHTS && fear.at(x, y) >= 0.98F && mari != null) {
+                // She comes to its side (its left, a little behind), turned to it.
+                float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+                Vec3 left = new Vec3(Math.cos(yaw), 0, Math.sin(yaw)), ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+                Vec3 at = MariStory.safeSpot(player.serverLevel(), player.position().add(left.scale(1.3)).subtract(ahead.scale(0.4)));
+                mari.getNavigation().stop();
+                mari.moveTo(at.x, at.y, at.z, yawTo(at, player.position()), 0);
+                mari.setYHeadRot(mari.getYRot());
+                ForestStory.beat(player, "heights");
+            }
+            return;
+        }
+        int top = ladderTop();
+        if (top > 0 && !data(player.server).fell.contains(uuid) && player.onClimbable() && player.getY() >= top - SKY_BELOW) {
+            player.fallDistance = 0;
+            ForestStory.beat(player, "sky");
+        }
+    }
+
+    /** What its scenes do (each only while its scene plays). */
+    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+        String beat = ForestStory.playing(player);
+        switch (action) {
+            case LADDER_HEIGHTS_OVERCOME -> {
+                if ("heights".equals(beat)) {
+                    Headspace.setOvercome(player, HsFear.Kind.HEIGHTS, true);
+                }
+            }
+            case LADDER_OBSERVE -> {
+                if ("sky".equals(beat)) {
+                    SkillUtil.grant(player, Skill.OBSERVE);
+                }
+            }
+            case LADDER_FALLEN -> {
+                if ("sky".equals(beat)) {
+                    fallen(player);
+                }
+            }
+            case LADDER_COOKIES -> {
+                if ("sky".equals(beat)) {
+                    COOKIES.put(player.getUUID(), player.level().getGameTime());
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** The client says a beat is over: whether it was one of these. */
+    static boolean finished(ServerPlayer player, String beat) {
+        switch (beat) {
+            case "heights" -> {
+                return true;
+            }
+            case "sky" -> {
+                // Its scene over, OMORI still sat: up when it moves (and "Mari?" says something).
+                COOKIES.remove(player.getUUID());
+                Sitting.letGo(player);
+                if (data(player.server).fell.contains(player.getUUID())) {
+                    SAT.add(player.getUUID());
+                }
+                return true;
+            }
+            case "rush" -> {
+                standMari(player.server);
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    /**
+     * The house came down on it: taken to the playground's picnic, sat by "Mari?" (sat there too, turned to it) at a tenth
+     * of its HEART; the house there now, by the way out.
+     */
+    private static void fallen(ServerPlayer player) {
+        Data data = data(player.server);
+        data.fell.add(player.getUUID());
+        data.tv = true;
+        data.setDirty();
+        ServerLevel level = player.server.getLevel(Headspace.LEVEL);
+        if (level == null) {
+            return;
+        }
+        Vec3 seat = omoriSeat(), mariAt = MariStory.picnic();
+        level.getChunk(BlockPos.containing(seat));
+        player.teleportTo(level, seat.x, seat.y, seat.z, yawTo(seat, mariAt), 10);
+        player.fallDistance = 0;
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setHealth(Math.max(1, player.getMaxHealth() * 0.1F));
+        Sitting.holdSitting(player);
+        MariEntity mari = MariStory.find(player.server);
+        if (mari != null) {
+            sitMari(level, mari, mariAt, yawTo(mariAt, seat));
+            seatedBy = player.getUUID();
+        }
+        placeTv(level);
+    }
+
+    /** "Mari?" sat at the picnic (on a seat of her own there, as at her picnics), turned to OMORI. */
+    private static void sitMari(ServerLevel level, MariEntity mari, Vec3 at, float yaw) {
+        standMari(level.getServer());
+        if (mari.level() != level) {
+            Entity moved = mari.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(level, at, Vec3.ZERO, yaw, 0,
+                    net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+            if (!(moved instanceof MariEntity there)) {
+                return;
+            }
+            mari = there;
+        }
+        mari.getNavigation().stop();
+        Display.ItemDisplay seat = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, level);
+        // (A sitting body's hips are 0.6 over its seat's point: on the ground.)
+        seat.moveTo(at.x, at.y - 0.55, at.z, yaw, 0);
+        seat.addTag(SEAT_TAG);
+        level.addFreshEntity(seat);
+        mari.moveTo(at.x, at.y, at.z, yaw, 0);
+        mari.setYBodyRot(yaw);
+        mari.setYHeadRot(yaw);
+        mari.startRiding(seat, true);
+        mariSeated = true;
+    }
+
+    /** "Mari?" up from her seat at the picnic (if she was on it), following OMORI again. */
+    private static void standMari(MinecraftServer server) {
+        mariSeated = false;
+        seatedBy = null;
+        MariEntity mari = MariStory.find(server);
+        if (mari != null && mari.getVehicle() instanceof Display.ItemDisplay seat && seat.getTags().contains(SEAT_TAG)) {
+            mari.stopRiding();
+            Vec3 at = MariStory.picnic();
+            mari.moveTo(mari.getX(), at.y, mari.getZ(), mari.getYRot(), mari.getXRot());
+        }
+        ServerLevel level = server.getLevel(Headspace.LEVEL);
+        if (level != null) {
+            Vec3 at = MariStory.picnic();
+            for (Display.ItemDisplay seat : level.getEntitiesOfClass(Display.ItemDisplay.class, new AABB(at, at).inflate(4),
+                    e -> e.getTags().contains(SEAT_TAG))) {
+                seat.discard();
+            }
+        }
+    }
+
+    /** The house by the playground's way out (once it has come down), if it isn't there. */
+    public static void placeTv(ServerLevel level) {
+        Vec3 at = tvSpot();
+        level.getChunk(BlockPos.containing(at));
+        if (!level.getEntitiesOfClass(TvHouseEntity.class, new AABB(at, at).inflate(16)).isEmpty()) {
+            return;
+        }
+        TvHouseEntity tv = ModEntities.TV_HOUSE.get().create(level);
+        if (tv != null) {
+            tv.moveTo(at.x, at.y, at.z, 180, 0);
+            level.addFreshEntity(tv);
+        }
+    }
+
+    /** "Mari?" following that player, near it. */
+    @Nullable
+    private static MariEntity mariWith(ServerPlayer player) {
+        MariEntity mari = MariStory.find(player.server);
+        return mari != null && !mari.isToast() && player.getUUID().equals(mari.owner()) && mari.level() == player.level()
+                && mari.distanceTo(player) < MARI_NEAR ? mari : null;
+    }
+
+    private static float yawTo(Vec3 from, Vec3 to) {
+        return (float) Math.toDegrees(Math.atan2(-(to.x - from.x), to.z - from.z));
+    }
+
+    /** For tests: whether that player's house has come down (its sky scene played). */
+    public static boolean fellForTests(ServerPlayer player) {
+        return data(player.server).fell.contains(player.getUUID());
+    }
+
+    /** For tests (and /vastforest story): all of it to come again; the house gone. */
+    public static void reset(MinecraftServer server) {
+        Data data = data(server);
+        data.fell.clear();
+        data.tv = false;
+        data.setDirty();
+        COOKIES.clear();
+        SAT.clear();
+        standMari(server);
+        ServerLevel level = server.getLevel(Headspace.LEVEL);
+        if (level != null) {
+            Vec3 at = tvSpot();
+            level.getChunk(BlockPos.containing(at));
+            level.getEntitiesOfClass(TvHouseEntity.class, new AABB(at, at).inflate(32)).forEach(Entity::discard);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        COOKIES.remove(id);
+        if ((SAT.remove(id) || id.equals(seatedBy)) && event.getEntity() instanceof ServerPlayer player) {
+            standMari(player.server);
+        }
+    }
+
+    private static Data data(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_ladder_story");
+    }
+
+    static final class Data extends SavedData {
+        /** Who has had its sky scene (the house came down on it). */
+        final Set<UUID> fell = new HashSet<>();
+        /** Whether the house stands by the playground's way out. */
+        boolean tv;
+
+        static Data load(CompoundTag tag, HolderLookup.Provider registries) {
+            Data d = new Data();
+            for (Tag t : tag.getList("Fell", Tag.TAG_STRING)) {
+                try {
+                    d.fell.add(UUID.fromString(t.getAsString()));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            d.tv = tag.getBoolean("Tv");
+            return d;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            ListTag fell = new ListTag();
+            this.fell.forEach(id -> fell.add(StringTag.valueOf(id.toString())));
+            tag.put("Fell", fell);
+            tag.putBoolean("Tv", tv);
+            return tag;
+        }
+    }
+}

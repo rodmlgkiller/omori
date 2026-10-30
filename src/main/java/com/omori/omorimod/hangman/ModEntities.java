@@ -41,6 +41,14 @@ public final class ModEntities {
                     .build("picnic"));
 
     /** The MAILBOX at "Mari?"'s picnics, once it is her shop (MariShop). */
+    /** TV GIRL's house, the giant television (headspace/LadderStory). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.TvHouseEntity>> TV_HOUSE = ENTITY_TYPES.register("tv_house",
+            () -> EntityType.Builder.<com.omori.omorimod.headspace.TvHouseEntity>of(com.omori.omorimod.headspace.TvHouseEntity::new, MobCategory.MISC)
+                    .sized(4, 10)
+                    .clientTrackingRange(16)
+                    .noSummon()
+                    .build("tv_house"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.MariMailboxEntity>> MARI_MAILBOX = ENTITY_TYPES.register("mari_mailbox",
             () -> EntityType.Builder.<com.omori.omorimod.headspace.MariMailboxEntity>of(com.omori.omorimod.headspace.MariMailboxEntity::new, MobCategory.MISC)
                     .sized(0.9F, 2.0F)

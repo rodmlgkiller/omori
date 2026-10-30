@@ -821,6 +821,26 @@ public final class MariPicnic {
         mari.setItemSlot(EquipmentSlot.MAINHAND, kind == null ? ItemStack.EMPTY : new ItemStack(kind.item()));
     }
 
+    /**
+     * A cookie for a hurt OMORI, as at her picnics (headspace/LadderStory: after its fall): in her hand, her arm back
+     * (WIND_UP ticks), then thrown at it (MariThrown: a quarter of its HEART back).
+     */
+    public static void cookieFor(MariEntity mari, LivingEntity target) {
+        if (!(mari.level() instanceof ServerLevel level)) {
+            return;
+        }
+        long at = level.getGameTime() + WIND_UP;
+        hold(mari, MariThrown.Kind.COOKIE);
+        mari.setThrowAt(at);
+        mari.getLookControl().setLookAt(target, 60, 60);
+        com.omori.omorimod.skill.SkillEffects.later(WIND_UP, () -> {
+            if (mari.isAlive() && target.isAlive() && target.level() == level) {
+                throwAt(mari, level, target, MariThrown.Kind.COOKIE);
+            }
+            hold(mari, null);
+        });
+    }
+
     /** Her fight over (or her picnic): nothing in her hand, nothing she was doing at her basket or throwing. */
     private static void stopFighting(MariEntity mari) {
         State s = mari.picnic;

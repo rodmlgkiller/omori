@@ -56,7 +56,15 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** The lemonade stand: in the dark a moment, she is back with OMORI. */
         MARI_LEMONADE_BACK,
         /** Past the playground's MAILBOX with her: the screen black, it is gone (in her basket). */
-        MARI_MAILBOX_TAKE
+        MARI_MAILBOX_TAKE,
+        /** The way up to OTHERWORLD (headspace/LadderStory): the fear of heights burst away, overcome. */
+        LADDER_HEIGHTS_OVERCOME,
+        /** Near the ladder's top, looking at the sky: OBSERVE learned. */
+        LADDER_OBSERVE,
+        /** TV GIRL's house came down on OMORI: the screen black, it is at the playground's picnic with "Mari?". */
+        LADDER_FALLEN,
+        /** Waking at the picnic: "Mari?" throws it cookies until it is well. */
+        LADDER_COOKIES
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

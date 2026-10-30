@@ -26,11 +26,12 @@ public final class CameraFix {
 
     /**
      * Whether a cinematic has the camera now: on its own (a marker, cameraOn), or OMORI's eyes turned for it (a fear
-     * showing itself, MARI's picture, a scene looking at something). Seen from there whatever the camera mode.
+     * showing itself, MARI's picture, a scene looking at something, the sky from the long ladder). Seen from there
+     * whatever the camera mode.
      */
     public static boolean cinematic() {
         return Minecraft.getInstance().getCameraEntity() instanceof net.minecraft.world.entity.Marker
-                || FearRevealClient.playing() || MariCinematic.running() || ForestStoryClient.turning();
+                || FearRevealClient.playing() || MariCinematic.running() || ForestStoryClient.turning() || LadderClient.lookingUp();
     }
 
     /** Whether the view is as in first person: the camera mode's, or a cinematic's (whatever the mode). */

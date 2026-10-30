@@ -43,12 +43,28 @@ public final class Sitting {
     private static final Map<UUID, Vec3> LAST = new HashMap<>();
     private static final Map<UUID, Integer> STILL = new HashMap<>();
     private static final Set<UUID> SITTING = new HashSet<>();
+    /** Kept sitting whatever it does (a scene's: headspace/LadderStory's, at the picnic after its fall), until let go. */
+    private static final Set<UUID> HELD = new HashSet<>();
 
     private Sitting() {
     }
 
     public static boolean sitting(Player player) {
         return SITTING.contains(player.getUUID());
+    }
+
+    /** Sat down at once and kept so (moved, or where it couldn't sit) until {@link #letGo}. */
+    public static void holdSitting(ServerPlayer player) {
+        HELD.add(player.getUUID());
+        LAST.put(player.getUUID(), player.position());
+        STILL.put(player.getUUID(), STILL_TICKS);
+        set(player, true);
+    }
+
+    /** Let go: sitting on as long as it stays still where it may sit (as ever), up as soon as it moves. */
+    public static void letGo(ServerPlayer player) {
+        HELD.remove(player.getUUID());
+        LAST.put(player.getUUID(), player.position());
     }
 
     /** For tests: how long (ticks) the player has been still where it can sit. */
@@ -63,6 +79,11 @@ public final class Sitting {
         }
         UUID id = player.getUUID();
         Vec3 at = player.position(), last = LAST.put(id, at);
+        if (HELD.contains(id)) {
+            STILL.put(id, STILL_TICKS);
+            set(player, true);
+            return;
+        }
         boolean moved = last == null || last.distanceToSqr(at) > 1e-6 || player.swinging || player.isUsingItem() || player.hurtTime > 0
                 || player.isShiftKeyDown();
         if (moved || !canSit(player)) {
@@ -132,5 +153,6 @@ public final class Sitting {
         LAST.remove(id);
         STILL.remove(id);
         SITTING.remove(id);
+        HELD.remove(id);
     }
 }

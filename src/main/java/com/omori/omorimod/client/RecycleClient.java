@@ -130,6 +130,7 @@ public final class RecycleClient {
     @SubscribeEvent
     public static void reloads(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener) resources -> RecycleMachineRenderer.forget());
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> TvHouseRenderer.forget());
     }
 
     @SubscribeEvent

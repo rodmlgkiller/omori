@@ -458,7 +458,7 @@ public final class ForestStoryClient {
      * Torn bands (dark, red, cyan, white) shifted aside, the glitch's own drawings, black blocks and coloured pixels:
      * {@code strength} 0 to 1 (how many).
      */
-    private static void drawErrors(GuiGraphics g, Random r, float strength) {
+    static void drawErrors(GuiGraphics g, Random r, float strength) {
         int w = g.guiWidth(), h = g.guiHeight();
         int bands = Math.round((3 + r.nextInt(6)) * strength * (1 + strength));
         for (int i = 0; i < bands; i++) {

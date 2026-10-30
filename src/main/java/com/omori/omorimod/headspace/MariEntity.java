@@ -195,8 +195,8 @@ public class MariEntity extends PathfinderMob {
         }
         MariPicnic.tick(this);
         MariFade.tick(this);
-        // (Sitting with no picnic: a seat left from one, after a reload: up, and the seat gone.)
-        if (isPassenger() && picnic.stage() == MariPicnic.Stage.NONE) {
+        // (Sitting with no picnic: a seat left from one, after a reload: up, and the seat gone. Not by OMORI after its fall.)
+        if (isPassenger() && picnic.stage() == MariPicnic.Stage.NONE && !LadderStory.seatedWithOmori(getVehicle())) {
             net.minecraft.world.entity.Entity seat = getVehicle();
             stopRiding();
             if (seat != null && MariPicnic.isSeat(seat)) {
