@@ -1,0 +1,7 @@
+{
+  "_how": "TV GIRL on her house's screen. 'room': her room (its frames one under the other, each 'ticks' ticks; 'size': one frame's pixels; tools/TvGirlRoom draws it). 'actions': what she does over it, one after the other, over and over, from when she comes on: each its sprite ('texture': its frames one under the other, each 'ticks' ticks; 'size': one frame's pixels, drawn at the room's scale), where its top left is in the room ('at'), where it moves to over the action ('to', optional), for how long ('for', ticks; 20 a second), mirrored ('flip', optional).",
+  "room": {"texture": "omori:textures/entity/tv_house/tv_girl_room.png", "frames": 8, "ticks": 3, "size": [192, 128]},
+  "actions": [
+    {"name": "idle", "texture": "omori:textures/entity/tv_house/tv_girl/idle.png", "frames": 1, "ticks": 4, "size": [64, 64], "at": [64, 60], "for": 200}
+  ]
+}

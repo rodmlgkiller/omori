@@ -20,9 +20,8 @@ import java.util.function.Consumer;
  * The screen's pictures are apart: its colour bars (the drawing's seven colours over its static, as OMORI's GIF of it:
  * the static flickering, a brighter band rolling down, now and then a line torn aside), SCREEN_FRAMES of them in
  * tv_house/screen_bars.png; its static while its picture changes (tv_house/screen_static.png, STATIC_FRAMES: as a channel
- * changing); TV GIRL looking out (tv_house/screen_tv_girl.png: not written here, drawn by hand: any size, stretched over
- * the screen, 3:2; its frames one under the other, as many as model.json's "frames" says); the glass over each
- * (tv_house/screen_glass.png: scanlines, its rounded corners, a glare).
+ * changing); the glass over each (tv_house/screen_glass.png: scanlines, its rounded corners, a glare). (TV GIRL on it is
+ * not written here: her room, tools/TvGirlRoom, and what she does over it, tv_house/tv_girl.json, by hand.)
  * <p>
  * Writes textures/entity/tv_house.png (the casing), textures/entity/tv_house/*.png (the screen's) and tv_house/model.json:
  * its boxes (each face's pixels in the texture; the rods turned about z), its screen (where, and its pictures: frames, ticks
@@ -108,8 +107,7 @@ public class TvHouse {
                 + "    \"glass\": \"omori:textures/entity/tv_house/screen_glass.png\",\n"
                 + "    \"pictures\": {\n"
                 + "      \"bars\": {\"texture\": \"omori:textures/entity/tv_house/screen_bars.png\", \"frames\": " + SCREEN_FRAMES + ", \"ticks\": " + SCREEN_TICKS + "},\n"
-                + "      \"static\": {\"texture\": \"omori:textures/entity/tv_house/screen_static.png\", \"frames\": " + STATIC_FRAMES + ", \"ticks\": 1},\n"
-                + "      \"tv_girl\": {\"texture\": \"omori:textures/entity/tv_house/screen_tv_girl.png\", \"frames\": 1, \"ticks\": 4}\n"
+                + "      \"static\": {\"texture\": \"omori:textures/entity/tv_house/screen_static.png\", \"frames\": " + STATIC_FRAMES + ", \"ticks\": 1}\n"
                 + "    }},\n"
                 + "  \"boxes\": [\n    " + String.join(",\n    ", boxes) + "\n  ]\n}\n";
         Files.writeString(Path.of(a[2]), json);

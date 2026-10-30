@@ -43,25 +43,43 @@ import java.util.Map;
 /**
  * TV GIRL's house in 3D (headspace/TvHouseEntity): its boxes (tv_house/model.json, tools/TvHouse), a sixteenth of a
  * block each pixel, its front towards where it faces, its faces shaded by which way they look; its screen sunk in its
- * frame, showing a picture (its frames in turn) under its glass: its colour bars, or TV GIRL looking out (and heard, over
- * and over: AMB_tvgirl), static a moment as it changes. Shaken a little when touched. Also drawn glitching (LadderClient:
- * as it comes down on OMORI): shaken, flickering, its colours split.
+ * frame, showing a picture (its frames in turn) under its glass: its colour bars, or TV GIRL in her room (its screens
+ * moving; she over it doing one thing after another, tv_house/tv_girl.json; heard, over and over: AMB_tvgirl), static a
+ * moment as it changes. Shaken a little when touched. Also drawn glitching (LadderClient: as it comes down on OMORI):
+ * shaken, flickering, its colours split.
  */
 public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
 
     private static final ResourceLocation MODEL = OmoriSprites.rl("tv_house/model.json");
+    /** TV GIRL on its screen: her room, what she does over it (hand-written, not tools/TvHouse's). */
+    private static final ResourceLocation GIRL = OmoriSprites.rl("tv_house/tv_girl.json");
     /** How light each face is (south, north, west, east, up, down): as Minecraft shades blocks. */
     private static final float[] SHADE = {1, 0.75F, 0.8F, 0.8F, 1, 0.5F};
-    /** The glass this far (pixels) out over the picture. */
-    private static final float GLASS_OUT = 0.1F;
+    /** The glass this far (pixels) out over the picture; TV GIRL's sprite, between. */
+    private static final float GLASS_OUT = 0.1F, ACTION_OUT = 0.05F;
+    /** What TV GIRL did last drawn (for tests), or null. */
+    @Nullable
+    private static String acting;
     /** What its screen shows, by TvHouseEntity's SCREEN. */
     public static final String BARS = "bars", STATIC = "static", TV_GIRL = "tv_girl";
 
     private record Box(float x0, float y0, float z0, float x1, float y1, float z1, float[][] faces, float angle, float ox, float oy) {
     }
 
-    /** A picture its screen shows: its frames one under the other, each this many ticks. */
-    private record Picture(ResourceLocation texture, int frames, int ticks) {
+    /**
+     * A picture its screen shows: its frames one under the other, each this many ticks; how big one is (its own pixels:
+     * where TV GIRL's actions are drawn over it), and those (none but over her room).
+     */
+    private record Picture(ResourceLocation texture, int frames, int ticks, float width, float height, List<Action> actions) {
+    }
+
+    /**
+     * Something TV GIRL does over her room (tv_house/tv_girl.json): her sprite's frames (one under the other, each this many
+     * ticks, each w x h of the room's pixels), its top left from (x, y) to (toX, toY) over its length (ticks), mirrored or
+     * not.
+     */
+    private record Action(String name, ResourceLocation texture, int frames, int ticks, float w, float h, float x, float y,
+                          float toX, float toY, int length, boolean flip) {
     }
 
     private static List<Box> boxes;
@@ -101,7 +119,7 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         float switching = age - entity.switchedAt;
         String picture = switching >= 0 && switching < TvHouseEntity.SWITCH_TICKS ? STATIC
                 : entity.screen() == TvHouseEntity.TV_GIRL ? TV_GIRL : BARS;
-        draw(pose, buffers, 1, 0, 0, picture, age);
+        draw(pose, buffers, 1, 0, 0, picture, age, switching - TvHouseEntity.SWITCH_TICKS);
         pose.popPose();
         if (entity.screen() == TvHouseEntity.TV_GIRL) {
             GirlHeard heard = HEARD.get(entity.getId());
@@ -115,10 +133,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
 
     /**
      * Its boxes at the pose's origin (its feet's middle), its front towards +z, its screen showing {@code picture} (BARS,
-     * STATIC, TV_GIRL; its frame by {@code ticks}); {@code alpha} how much of it shows, {@code glitch} (0..1) how much it
-     * glitches, {@code seed} which way.
+     * STATIC, TV_GIRL; its frame by {@code ticks}; what TV GIRL does by {@code shownFor}, the ticks since she came on);
+     * {@code alpha} how much of it shows, {@code glitch} (0..1) how much it glitches, {@code seed} which way.
      */
-    public static void draw(PoseStack pose, MultiBufferSource buffers, float alpha, float glitch, long seed, String picture, float ticks) {
+    public static void draw(PoseStack pose, MultiBufferSource buffers, float alpha, float glitch, long seed, String picture, float ticks,
+                            float shownFor) {
         List<Box> list = boxes();
         if (list.isEmpty()) {
             return;
@@ -136,12 +155,12 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
             pose.pushPose();
             pose.translate((random.nextFloat() - 0.5F) * glitch * 0.4F, (random.nextFloat() - 0.5F) * glitch * 0.25F, 0);
             drawBoxes(pose, buffers, list, alpha, 1, 1, 1);
-            drawScreen(pose, buffers, random.nextFloat() < glitch * 0.5F ? STATIC : picture, ticks, alpha);
+            drawScreen(pose, buffers, random.nextFloat() < glitch * 0.5F ? STATIC : picture, ticks, shownFor, alpha);
             pose.popPose();
             return;
         }
         drawBoxes(pose, buffers, list, alpha, 1, 1, 1);
-        drawScreen(pose, buffers, picture, ticks, alpha);
+        drawScreen(pose, buffers, picture, ticks, shownFor, alpha);
     }
 
     private static void drawBoxes(PoseStack pose, MultiBufferSource buffers, List<Box> list, float alpha, float r, float g, float b) {
@@ -164,36 +183,98 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     }
 
     /**
-     * Its screen: the picture's frame for now (static: one at random each tick), the glass over it. (Each drawn when asked
-     * for: the picture before the glass, which is in front.)
+     * Its screen: the picture's frame for now (static: one at random each tick), what TV GIRL is doing over her room, the
+     * glass over it all. (Each drawn when asked for: the picture first, the glass last, in front.)
      */
-    private static void drawScreen(PoseStack pose, MultiBufferSource buffers, String name, float ticks, float alpha) {
+    private static void drawScreen(PoseStack pose, MultiBufferSource buffers, String name, float ticks, float shownFor, float alpha) {
         Picture picture = PICTURES.get(name);
         if (picture == null) {
-            return;
+            // (Nothing for it: its bars.)
+            picture = PICTURES.get(BARS);
+            if (picture == null) {
+                return;
+            }
         }
         int tick = Mth.floor(ticks);
         int frame = STATIC.equals(name) ? Math.floorMod(tick * 7 + (tick >> 1) * 3, picture.frames) : Math.floorMod(tick / picture.ticks, picture.frames);
         pose.pushPose();
         pose.scale(TvHouseEntity.SCALE, TvHouseEntity.SCALE, TvHouseEntity.SCALE);
-        quad(buffers.getBuffer(RenderType.entityTranslucent(picture.texture)), pose, screenZ, 0, frame / (float) picture.frames, 1,
-                (frame + 1) / (float) picture.frames, alpha);
+        quad(buffers.getBuffer(RenderType.entityTranslucent(picture.texture)), pose, screenX0, screenY0, screenX1, screenY1, screenZ,
+                0, frame / (float) picture.frames, 1, (frame + 1) / (float) picture.frames, alpha);
+        if (!picture.actions.isEmpty()) {
+            drawActing(pose, buffers, picture, Math.max(0, shownFor), alpha);
+        }
         if (glass != null) {
-            quad(buffers.getBuffer(RenderType.entityTranslucent(glass)), pose, screenZ + GLASS_OUT, 0, 0, 1, 1, alpha);
+            quad(buffers.getBuffer(RenderType.entityTranslucent(glass)), pose, screenX0, screenY0, screenX1, screenY1, screenZ + GLASS_OUT, 0, 0, 1, 1, alpha);
         }
         pose.popPose();
     }
 
-    /** The screen's rectangle at z, facing +z, showing that part of a texture (fractions). */
-    private static void quad(VertexConsumer out, PoseStack pose, float z, float u0, float v0, float u1, float v1, float alpha) {
+    /**
+     * TV GIRL over her room: her actions one after the other, over and over, from when she came on ({@code shownFor}
+     * ticks ago); the one now, its frame, where it has got to; as much of it as is on the screen.
+     */
+    private static void drawActing(PoseStack pose, MultiBufferSource buffers, Picture room, float shownFor, float alpha) {
+        int total = 0;
+        for (Action a : room.actions) {
+            total += a.length;
+        }
+        float t = shownFor % total;
+        Action now = room.actions.get(room.actions.size() - 1);
+        for (Action a : room.actions) {
+            if (t < a.length) {
+                now = a;
+                break;
+            }
+            t -= a.length;
+        }
+        acting = now.name;
+        float k = Mth.clamp(t / now.length, 0, 1);
+        float x = Mth.lerp(k, now.x, now.toX), y = Mth.lerp(k, now.y, now.toY);
+        int frame = Math.floorMod(Mth.floor(t) / now.ticks, now.frames);
+        // (Her room's pixels to the screen's.)
+        float sx = (screenX1 - screenX0) / room.width, sy = (screenY1 - screenY0) / room.height;
+        float x0 = screenX0 + x * sx, x1 = x0 + now.w * sx, y1 = screenY1 - y * sy, y0 = y1 - now.h * sy;
+        float u0 = now.flip ? 1 : 0, u1 = now.flip ? 0 : 1, v0 = frame / (float) now.frames, v1 = (frame + 1) / (float) now.frames;
+        // Cut to the screen.
+        if (x0 < screenX0) {
+            u0 += (u1 - u0) * (screenX0 - x0) / (x1 - x0);
+            x0 = screenX0;
+        }
+        if (x1 > screenX1) {
+            u1 -= (u1 - u0) * (x1 - screenX1) / (x1 - x0);
+            x1 = screenX1;
+        }
+        if (y1 > screenY1) {
+            v0 += (v1 - v0) * (y1 - screenY1) / (y1 - y0);
+            y1 = screenY1;
+        }
+        if (y0 < screenY0) {
+            v1 -= (v1 - v0) * (screenY0 - y0) / (y1 - y0);
+            y0 = screenY0;
+        }
+        if (x0 < x1 && y0 < y1) {
+            quad(buffers.getBuffer(RenderType.entityTranslucent(now.texture)), pose, x0, y0, x1, y1, screenZ + ACTION_OUT, u0, v0, u1, v1, alpha);
+        }
+    }
+
+    /** A rectangle on the screen (x0..x1, y0..y1 at z, facing +z), showing that part of a texture (fractions). */
+    private static void quad(VertexConsumer out, PoseStack pose, float x0, float y0, float x1, float y1, float z, float u0, float v0,
+                             float u1, float v1, float alpha) {
         PoseStack.Pose at = pose.last();
         Matrix4f m = at.pose();
         int colour = Math.round(alpha * 255) << 24 | 0xFFFFFF;
-        float[][] corners = {{screenX0, screenY1, u0, v0}, {screenX0, screenY0, u0, v1}, {screenX1, screenY0, u1, v1}, {screenX1, screenY1, u1, v0}};
+        float[][] corners = {{x0, y1, u0, v0}, {x0, y0, u0, v1}, {x1, y0, u1, v1}, {x1, y1, u1, v0}};
         for (float[] c : corners) {
             out.addVertex(m, c[0], c[1], z).setColor(colour).setUv(c[2], c[3]).setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(LightTexture.FULL_BRIGHT).setNormal(at, 0, 1, 0);
         }
+    }
+
+    /** For tests: what TV GIRL was doing when last drawn (an action's name), or null. */
+    @Nullable
+    public static String actingForTests() {
+        return acting;
     }
 
     /** One face (0 south, 1 north, 2 west, 3 east, 4 up, 5 down), its picture upright as seen from outside. */
@@ -280,14 +361,36 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
                 for (Map.Entry<String, JsonElement> p : screen.getAsJsonObject("pictures").entrySet()) {
                     JsonObject o = p.getValue().getAsJsonObject();
                     PICTURES.put(p.getKey(), new Picture(ResourceLocation.parse(o.get("texture").getAsString()),
-                            Math.max(1, o.get("frames").getAsInt()), Math.max(1, o.get("ticks").getAsInt())));
+                            Math.max(1, o.get("frames").getAsInt()), Math.max(1, o.get("ticks").getAsInt()), 1, 1, List.of()));
                 }
             }
         } catch (Exception e) {
             com.mojang.logging.LogUtils.getLogger().warn("TV GIRL's house's model", e);
             texture = OmoriSprites.rl("textures/entity/tv_house.png");
         }
+        try (InputStream in = Minecraft.getInstance().getResourceManager().open(GIRL)) {
+            PICTURES.put(TV_GIRL, girl(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject()));
+        } catch (Exception e) {
+            com.mojang.logging.LogUtils.getLogger().warn("TV GIRL on her house's screen (tv_house/tv_girl.json)", e);
+        }
         return boxes;
+    }
+
+    /** TV GIRL's room and what she does over it, as tv_house/tv_girl.json has them. */
+    private static Picture girl(JsonObject json) {
+        JsonObject room = json.getAsJsonObject("room");
+        JsonArray size = room.getAsJsonArray("size");
+        List<Action> actions = new ArrayList<>();
+        for (JsonElement e : json.getAsJsonArray("actions")) {
+            JsonObject a = e.getAsJsonObject();
+            JsonArray frame = a.getAsJsonArray("size"), at = a.getAsJsonArray("at"), to = a.has("to") ? a.getAsJsonArray("to") : at;
+            actions.add(new Action(a.has("name") ? a.get("name").getAsString() : "?", ResourceLocation.parse(a.get("texture").getAsString()),
+                    Math.max(1, a.get("frames").getAsInt()), Math.max(1, a.get("ticks").getAsInt()), frame.get(0).getAsFloat(), frame.get(1).getAsFloat(),
+                    at.get(0).getAsFloat(), at.get(1).getAsFloat(), to.get(0).getAsFloat(), to.get(1).getAsFloat(),
+                    Math.max(1, a.get("for").getAsInt()), a.has("flip") && a.get("flip").getAsBoolean()));
+        }
+        return new Picture(ResourceLocation.parse(room.get("texture").getAsString()), Math.max(1, room.get("frames").getAsInt()),
+                Math.max(1, room.get("ticks").getAsInt()), size.get(0).getAsFloat(), size.get(1).getAsFloat(), actions);
     }
 
     /**

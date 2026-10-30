@@ -208,7 +208,7 @@ public final class LadderClient {
         pose.mulPose(Axis.ZP.rotationDegrees(Mth.sin(now / 160F) * 12 * t));
         pose.translate(0, -TvHouseEntity.TALL / 2, 0);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        TvHouseRenderer.draw(pose, buffers, appear < 1 ? 0.55F + 0.45F * appear : 1, appear < 1 ? 1 : 0.35F, now / 60, TvHouseRenderer.BARS, now / 50F);
+        TvHouseRenderer.draw(pose, buffers, appear < 1 ? 0.55F + 0.45F * appear : 1, appear < 1 ? 1 : 0.35F, now / 60, TvHouseRenderer.BARS, now / 50F, now / 50F);
         buffers.endBatch();
         pose.popPose();
     }

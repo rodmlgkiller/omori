@@ -5,8 +5,7 @@
     "glass": "omori:textures/entity/tv_house/screen_glass.png",
     "pictures": {
       "bars": {"texture": "omori:textures/entity/tv_house/screen_bars.png", "frames": 8, "ticks": 3},
-      "static": {"texture": "omori:textures/entity/tv_house/screen_static.png", "frames": 4, "ticks": 1},
-      "tv_girl": {"texture": "omori:textures/entity/tv_house/screen_tv_girl.png", "frames": 1, "ticks": 4}
+      "static": {"texture": "omori:textures/entity/tv_house/screen_static.png", "frames": 4, "ticks": 1}
     }},
   "boxes": [
     {"from": [-30, 0, -5], "to": [-26, 2, -1], "faces": {"south": [4, 0, 8, 2], "north": [4, 0, 8, 2], "west": [4, 0, 8, 2], "east": [4, 0, 8, 2], "up": [0, 0, 4, 4], "down": [0, 0, 4, 4]}},

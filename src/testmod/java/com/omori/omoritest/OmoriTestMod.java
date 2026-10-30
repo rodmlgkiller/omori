@@ -11018,7 +11018,7 @@ public final class OmoriTestMod {
                     && tv.tickCount - tv.switchedAt < com.omori.omorimod.headspace.TvHouseEntity.SWITCH_TICKS;
         });
         step(1, () -> screenshot("omoritest_ladder_tv_static.png"));
-        until(90, "TV GIRL on its screen, heard; OMORI's eyes on her: \"...Hm? Oh! Someone's out there!\" (her name over it)", () -> {
+        until(90, "TV GIRL on its screen, standing in her room (idle), heard; OMORI's eyes on her: \"...Hm? Oh! Someone's out there!\" (her name over it)", () -> {
             var tv = clientTv();
             Component speaker = scene() == null ? null : scene().speaker();
             if (tv == null || !sceneLineIs("headspace.omori.story.tv_girl.0") || speaker == null || !speaker.getString().equals("TV GIRL")) {
@@ -11026,7 +11026,8 @@ public final class OmoriTestMod {
             }
             Vec3 toScreen = tv.position().add(0, com.omori.omorimod.headspace.TvHouseEntity.SCREEN_UP, -com.omori.omorimod.headspace.TvHouseEntity.SCREEN_OUT)
                     .subtract(mc.player.getEyePosition()).normalize();
-            return com.omori.omorimod.client.TvHouseRenderer.heardForTests(tv) && mc.player.getLookAngle().dot(toScreen) > 0.98;
+            return com.omori.omorimod.client.TvHouseRenderer.heardForTests(tv) && mc.player.getLookAngle().dot(toScreen) > 0.98
+                    && "idle".equals(com.omori.omorimod.client.TvHouseRenderer.actingForTests());
         });
         step(10, () -> screenshot("omoritest_ladder_tv_girl.png"));
         step(1, () -> cameraAt(tvAt[0].add(3, 3.2, -6.5), tvAt[0].add(0, 1.7, 0)));
