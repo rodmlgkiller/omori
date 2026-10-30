@@ -5,6 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.headspace.HsFear;
+import com.omori.omorimod.headspace.HsWorld;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -30,8 +31,8 @@ import javax.annotation.Nullable;
 /**
  * The Vast Forest on the client: its maps' renderer, its sky (NEIGHBOR'S ROOM's space), each map's music (OMORI's: vf_stump, vf_playground,
  * pyrefly_forest; none on NORTH COAST and past the LOST FOREST), the screen fading in from black on each map, and the
- * fears: dark_overlay and the fear's picture closing in, its music, and at its fullest a push back the way the
- * player came.
+ * fears: dark_overlay and the fear's picture closing in, its music, and at its fullest a wall: no further in while
+ * afraid.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class HeadspaceClient {
@@ -195,11 +196,14 @@ public final class HeadspaceClient {
             fear = 0;
             fearKind = null;
         }
-        // Too afraid to go on: pushed back down the way in (out of the fear).
-        if (in != null && in.pushes() && target >= 1) {
+        // Too afraid to go on: no further than where it is at its fullest, as against a wall (not pushed back).
+        if (in != null && in.stops() && target >= 1) {
+            double wall = HsWorld.placement(id).blockZ(0) + 2 * in.full();
             Vec3 motion = player.getDeltaMovement();
-            player.setDeltaMovement(motion.x * 0.5, motion.y, Math.max(motion.z, 0.45));
-            player.hurtMarked = true;
+            if (player.getZ() < wall) {
+                player.setPos(player.getX(), player.getY(), wall);
+            }
+            player.setDeltaMovement(motion.x, motion.y, Math.max(motion.z, 0));
         }
     }
 

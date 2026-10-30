@@ -6,7 +6,8 @@ import java.util.List;
 /**
  * OMORI's fears around the stump (events 'Fear' / 'Fear Subside'): going in, the screen darkens and the fear's
  * picture closes in (dark_overlay to 235, the picture from 150% to 65% over 450 frames) and its music plays. Here it
- * grows with how far in the player is, and at its fullest pushes the player back out ("You are afraid of ...");
+ * grows with how far in the player is, and at its fullest it stops the player there, a wall it can go no further than
+ * while afraid ("You are afraid of ..."; in the Vast Forest: Headspace.overcome, not elsewhere);
  * the spiders' too, before their web on the way to the Lost Forest.
  *
  * @param x0    the first tile column of the way in
@@ -14,7 +15,7 @@ import java.util.List;
  * @param start the tile row (from the top) where it starts, going up the map
  * @param full  the tile row where it is at its fullest
  */
-public record HsFear(int map, int x0, int x1, float start, float full, boolean pushes, Kind kind) {
+public record HsFear(int map, int x0, int x1, float start, float full, boolean stops, Kind kind) {
 
     public enum Kind {
         /** NORTH COAST (map 90): drowning, fear_hair, XX_GENERAL message_202. */

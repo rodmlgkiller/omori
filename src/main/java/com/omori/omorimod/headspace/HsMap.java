@@ -26,6 +26,8 @@ public final class HsMap {
      */
     public static final int STAND_TOP_ROWS = 17;
     public static final double STAND_DEPTH = STAND_TOP_ROWS / 16.0;
+    /** The ladder up to OTHERWORLD's picture (map 117): its rungs the same every this many px, from its top down to its feet. */
+    public static final int LADDER_RUNGS = 32;
 
     /** A way to another map (an event of OMORI's: tiles x0..x1, y0..y1), to tile (tx, ty) facing dir (2, 4, 6, 8). */
     public record Transfer(int x0, int y0, int x1, int y1, int map, int tx, int ty, int dir, int face, String name) {

@@ -237,6 +237,7 @@ public final class Headspace {
         }
         ensureMap(level, id);
         placeLadders(level, id);
+        placeTallLadder(level, id);
     }
 
     private static void ensureMap(ServerLevel level, int id) {
@@ -905,7 +906,7 @@ public final class Headspace {
     /** At a fear's fullest, OMORI's line about it (the push back is the client's, see HeadspaceClient). */
     private static void afraid(ServerPlayer player, int id, float x, float y) {
         HsFear fear = HsFear.in(id, x, y);
-        if (fear == null || !fear.pushes() || fear.at(x, y) < 1 || overcome(player, fear.kind())) {
+        if (fear == null || !fear.stops() || fear.at(x, y) < 1 || overcome(player, fear.kind())) {
             return;
         }
         long now = player.level().getGameTime();
@@ -1194,7 +1195,53 @@ public final class Headspace {
         }
     }
 
-    /** Whether the player has overcome that fear (ModAttachments.FEARS_OVERCOME). */
+    /** How many times its picture's height the ladder up to OTHERWORLD (map 117) is: drawn so, and climbed so. */
+    public static final int TALL_LADDER = 2;
+
+    /**
+     * The ladder up to OTHERWORLD (map 117's: a thing, HsMap.Thing.ladder): climbable where it is drawn, from the ground at
+     * its foot up to its top (TALL_LADDER times its picture's height), from its south side.
+     */
+    private static void placeTallLadder(ServerLevel level, int id) {
+        HsMap map = map(id);
+        HsWorld.Placement at = HsWorld.placement(id);
+        for (HsMap.Thing t : map.things) {
+            if (!t.ladder()) {
+                continue;
+            }
+            int bottom = tallLadderBottom(id, t), top = bottom + t.h() * TALL_LADDER / 16;
+            int z = at.blockZ(0) + Math.floorDiv(t.planeZ(), 16);
+            for (int x = at.blockX(0) + Math.floorDiv(t.left(), 16); x <= at.blockX(0) + Math.floorDiv(t.left() + t.w() - 1, 16); x++) {
+                for (int y = bottom; y < top; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!level.getBlockState(pos).is(HeadspaceBlocks.LADDER.get())) {
+                        level.setBlock(pos, HeadspaceBlocks.LADDER.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Where a map's tall ladder stands (its foot: the first block over the ground, blocks). */
+    public static int tallLadderBottom(int id, HsMap.Thing t) {
+        return HsWorld.placement(id).y() + 1 + 2 * map(id).level(Math.floorDiv(t.left() + t.w() / 2, 32), Math.floorDiv(t.planeZ(), 32));
+    }
+
+    /** The map's tall ladder (HsMap.Thing.ladder), or null. */
+    @Nullable
+    public static HsMap.Thing tallLadder(int id) {
+        for (HsMap.Thing t : map(id).things) {
+            if (t.ladder()) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether the player has overcome that fear in the Vast Forest (HEADSPACE: ModAttachments.FEARS_OVERCOME); not the
+     * same as elsewhere ({@link #overcomeElsewhere}).
+     */
     public static boolean overcome(net.minecraft.world.entity.player.Player player, HsFear.Kind kind) {
         return (player.getData(com.omori.omorimod.ModAttachments.FEARS_OVERCOME) & (1 << kind.ordinal())) != 0;
     }
@@ -1204,6 +1251,20 @@ public final class Headspace {
         mask = overcome ? mask | (1 << kind.ordinal()) : mask & ~(1 << kind.ordinal());
         player.setData(com.omori.omorimod.ModAttachments.FEARS_OVERCOME, mask);
         syncFears(player);
+    }
+
+    /**
+     * Whether the player has overcome that fear everywhere else (the overworld; its arena: fear/FearArena,
+     * ModAttachments.WORLD_FEARS_OVERCOME); overcome in the Vast Forest, it may still not be there, and the other way.
+     */
+    public static boolean overcomeElsewhere(net.minecraft.world.entity.player.Player player, HsFear.Kind kind) {
+        return (player.getData(com.omori.omorimod.ModAttachments.WORLD_FEARS_OVERCOME) & (1 << kind.ordinal())) != 0;
+    }
+
+    public static void setOvercomeElsewhere(ServerPlayer player, HsFear.Kind kind, boolean overcome) {
+        int mask = player.getData(com.omori.omorimod.ModAttachments.WORLD_FEARS_OVERCOME);
+        player.setData(com.omori.omorimod.ModAttachments.WORLD_FEARS_OVERCOME,
+                overcome ? mask | (1 << kind.ordinal()) : mask & ~(1 << kind.ordinal()));
     }
 
     private static void syncFears(ServerPlayer player) {

@@ -978,6 +978,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addBench(quads, mask, map, drawing);
                         } else if (drawing.table()) {
                             addTable(quads, mask, map, drawing);
+                        } else if (drawing.ladder()) {
+                            addTallLadder(quads, mask, map, drawing);
                         } else {
                             addThing(quads, mask, map, drawing, -drawing.w() / PX / 2, 0, 0);
                         }
@@ -1780,6 +1782,24 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0);
     }
 
+    /**
+     * The ladder up to OTHERWORLD (map 117), twice as tall as its picture (Headspace.TALL_LADDER): its picture, and over
+     * it its rungs going on as they are drawn (its picture's top, every HsMap.LADDER_RUNGS px the same, without its feet).
+     */
+    private static void addTallLadder(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
+        float left = -t.w() / PX / 2;
+        addThing(quads, mask, map, t, left, 0, 0);
+        int rungs = HsMap.LADDER_RUNGS, more = t.h() * (com.omori.omorimod.headspace.Headspace.TALL_LADDER - 1);
+        // (The picture's last rows are its feet: only whole repeats of the rows over them.)
+        int body = (t.h() - rungs) / rungs * rungs;
+        for (float y = t.h(); more > 0; ) {
+            int h = Math.min(body, more);
+            addPicture(quads, mask, new Pic(t.u(), t.v() + body - h, t.w(), h, map.atlasWidth, map.atlasHeight), left, 0, y / PX);
+            y += h;
+            more -= h;
+        }
+    }
+
     private static void addPicture(Quads quads, boolean[] mask, Pic t, float left, float z, float y0) {
         float aw = t.aw(), ah = t.ah();
         float height = t.h() / PX, front = z + THING_DEPTH / 2, back = z - THING_DEPTH / 2;
@@ -1888,11 +1908,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         THING_PIXELS.clear();
     }
 
-    /** The anchor is under the floor; its part of the map is above (the ladder to OTHERWORLD goes 60 blocks up). */
+    /** The anchor is under the floor; its part of the map is above (the ladder to OTHERWORLD goes 120 blocks up). */
     @Override
     public AABB getRenderBoundingBox(HsAnchorBlockEntity entity) {
         BlockPos pos = entity.getBlockPos();
-        return new AABB(pos.getX() - 6, -30, pos.getZ() - 6, pos.getX() + 2 * SIZE + 6, 80, pos.getZ() + 2 * SIZE + 6);
+        return new AABB(pos.getX() - 6, -30, pos.getZ() - 6, pos.getX() + 2 * SIZE + 6, 140, pos.getZ() + 2 * SIZE + 6);
     }
 
     @Override

@@ -110,7 +110,8 @@ public final class RecycleMachine {
      * the forest's things (5 saplings, 10 seeds, 6 different flowers, 10 logs, 30 dirt) for the KEY F, and the
      * CROPS come back (ForestStory.restore); then what the train station is made of (100 sticks, 5 water buckets, 15
      * fences, 40 planks, 10 saplings): the KEY T, and it comes back; then what the pinwheels are (5 water buckets, 20
-     * ladders, 30 paper, 10 wool, 50 planks): the KEY W, and the WINDMILLS come back.
+     * ladders, 30 paper, 10 wool, 50 planks): the KEY W, and the WINDMILLS come back; then the long ladder's 143
+     * ladders: the KEY E, and the way up to OTHERWORLD (the LADDER segment) comes back.
      */
     public static final List<Request> REQUESTS = List.of(
             new Request(List.of(Need.of(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())),
@@ -133,7 +134,10 @@ public final class RecycleMachine {
                     Need.of(() -> net.minecraft.world.item.Items.PAPER, 30),
                     Need.of(net.minecraft.tags.ItemTags.WOOL, "wool", 10, false),
                     Need.of(net.minecraft.tags.ItemTags.PLANKS, "planks", 50, false)),
-                    () -> new ItemStack(ModItems.KEYS.get('W').get()), 'W'));
+                    () -> new ItemStack(ModItems.KEYS.get('W').get()), 'W'),
+            // The long ladder's (the LADDER segment), and the KEY E set down.
+            new Request(List.of(Need.of(() -> net.minecraft.world.item.Items.LADDER, 143)),
+                    () -> new ItemStack(ModItems.KEYS.get('E').get()), 'E'));
 
     /**
      * When the next thing may set off into it (ticks, a fraction kept): each one in a row a tenth sooner than the last
@@ -504,6 +508,7 @@ public final class RecycleMachine {
                 case 1 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.CROPS, out);
                 case 2 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.TRAIN, out);
                 case 3 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.WINDMILLS, out);
+                case 4 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.LADDER, out);
                 default -> {
                 }
             }

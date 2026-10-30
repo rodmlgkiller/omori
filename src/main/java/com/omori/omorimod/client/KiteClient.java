@@ -65,6 +65,8 @@ public final class KiteClient {
     private static final double HAND_FOV = 70;
     /** How much bigger it is drawn held up (seen from outside). */
     private static final float HELD_SIZE = 1.6F;
+    /** Held up (seen from outside): its string turned this much nearer straight up (degrees), the kite over OMORI's head. */
+    private static final float HELD_TILT = 16;
     /** How much bigger it is drawn lying there (to be seen from a way off). */
     private static final float LYING = 1.25F;
     /** How long it takes to come out, and to be put away (ticks). */
@@ -142,7 +144,7 @@ public final class KiteClient {
         float e = ease(out), sway = Mth.sin(ageInTicks * 0.15F) * 0.06F;
         model.leftArm.xRot = Mth.lerp(e, model.leftArm.xRot, -Mth.PI + 0.12F + sway);
         model.leftArm.yRot = Mth.lerp(e, model.leftArm.yRot, 0);
-        model.leftArm.zRot = Mth.lerp(e, model.leftArm.zRot, 0.18F);
+        model.leftArm.zRot = Mth.lerp(e, model.leftArm.zRot, 0.08F);
     }
 
     private static void drawKite(PoseStack pose, MultiBufferSource buffers, int light, float ageInTicks, float out, boolean mirrored) {
@@ -208,10 +210,12 @@ public final class KiteClient {
             }
             pose.pushPose();
             getParentModel().leftArm.translateAndRotate(pose);
-            // Its hand: the arm's end (12 pixels down it, from 2 over its shoulder), its middle; the kite big over it.
+            // Its hand: the arm's end (12 pixels down it, from 2 over its shoulder), its middle; the kite big over it,
+            // over OMORI's head: its string up from the hand inwards, steeper than drawn (HELD_TILT).
             pose.translate(1 / 16F, 10 / 16F, 0);
+            pose.mulPose(Axis.ZP.rotationDegrees(-HELD_TILT));
             pose.scale(HELD_SIZE, HELD_SIZE, HELD_SIZE);
-            drawKite(pose, buffers, light, ageInTicks, out, true);
+            drawKite(pose, buffers, light, ageInTicks, out, false);
             pose.popPose();
             drawnHeld = net.minecraft.Util.getMillis();
         }

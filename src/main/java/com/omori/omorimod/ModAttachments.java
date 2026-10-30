@@ -170,6 +170,16 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /**
+     * omori:world_fears_overcome, players only: the same fears everywhere else (the overworld; their arenas, where SUNNY
+     * faces them: fear/FearArena), overcome there or not whatever the Vast Forest's are (bits of HsFear.Kind).
+     */
+    public static final Supplier<AttachmentType<Integer>> WORLD_FEARS_OVERCOME = ATTACHMENTS.register("world_fears_overcome",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(Codec.INT, mask -> mask != 0)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:keyhole_seen, players only: SOMETHING was seen through the keyhole of NEIGHBOR'S ROOM's door (once). */
     public static final Supplier<AttachmentType<Boolean>> KEYHOLE_SEEN = ATTACHMENTS.register("keyhole_seen",
             () -> AttachmentType.builder(() -> false)

@@ -516,7 +516,8 @@ public final class FearArena {
                 m -> m.getTags().contains(SPIDER_TAG)).forEach(Entity::discard);
         fight.endAt = level.getGameTime() + RETURN_DELAY;
         for (ServerPlayer player : players) {
-            Headspace.setOvercome(player, fight.arena.fear, true);
+            // (SUNNY's: overcome out here, not in the Vast Forest.)
+            Headspace.setOvercomeElsewhere(player, fight.arena.fear, true);
             player.removeEffect(ModEffects.DROWNING);
             player.removeEffect(MobEffects.DARKNESS);
             OmoriMessages.show(player, Component.translatable(KEY + "overcome." + fight.arena.id()));

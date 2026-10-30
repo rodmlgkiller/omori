@@ -1994,9 +1994,9 @@ public final class OmoriTestMod {
         serverCheck(30, "...overcome: not pushed back (the way to the LOST FOREST)", player -> Headspace.tileY(152, player.getZ()) < 9.75F);
         commands(1, forestTp(152, 12.5F, 1.5F, 1, 180, 0));
         step(30, () -> screenshot("omoritest_forest_153.png"));
-        // NORTH COAST (map 90): drowning; at its fullest, pushed back with OMORI's line.
+        // NORTH COAST (map 90): drowning; at its fullest, no further (as against a wall) with OMORI's line.
         commands(1, forestTp(90, 10.5F, 9, 1, 180, 0));
-        serverCheck(40, "NORTH COAST: pushed back from the water", player -> Headspace.tileY(90, player.getZ()) > 9.25F);
+        serverCheck(40, "NORTH COAST: stopped before the water (no further than the fear at its fullest)", player -> Headspace.tileY(90, player.getZ()) > 9.25F);
         step(1, () -> check("\"You are afraid of drowning.\"", lineIs("headspace.omori.afraid.drowning")));
         step(1, () -> screenshot("omoritest_forest_fear_drowning.png"));
         // FOREST PLAYGROUND (map 92) and its mirror.
@@ -2122,10 +2122,10 @@ public final class OmoriTestMod {
         commands(1, "gamemode survival", "fear @s spiders afraid", forestTp(152, 11.5F, 14.5F, 1, 180, 0));
         step(10, () -> mc.options.keyUp.setDown(true));
         step(100, () -> mc.options.keyUp.setDown(false));
-        serverCheck(1, "afraid of spiders: pushed back, not through the web", player -> {
+        serverCheck(1, "afraid of spiders: stopped as by a wall, not through the web", player -> {
             float ty = Headspace.tileY(152, player.getZ());
             LOGGER.info("[OMORITEST] afraid walk ended at tile y {}", ty);
-            return ty > 11;
+            return ty >= 10.99F;
         });
         commands(1, "class @s none", forestTp(152, 11.5F, 12.6F, 1, 180, 0));
         commands(1, "fear @s spiders overcome");
@@ -2746,9 +2746,36 @@ public final class OmoriTestMod {
         });
         step(30, () -> screenshot("omoritest_windmills_restore.png"));
         until(400, "(the cinematic over)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
+        serverCheck(1, "...and the machine asks for what comes next (the long ladder's ladders)", player ->
+                com.omori.omorimod.recycle.RecycleMachine.request(player.server) == 4);
+        commands(1, "execute in omori:vast_forest run kill @e[type=omori:key]", "clear @s", "effect clear @s");
+
+        section("ladder_request");
+        // The machine's fifth request (143 ladders): the way up to OTHERWORLD (the LADDER segment, map 117) comes back (its
+        // cinematic), the KEY E set down just in front of its chute; then it wants nothing more.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest story visited", "vastforest unlock crops",
+                "vastforest unlock train", "vastforest unlock windmills", "vastforest lock ladder", "mari reset", "recycle request 5",
+                "effect give @s minecraft:resistance 900 4 true", "kill @e[type=item,distance=..60]", "give @s minecraft:ladder 143");
+        serverCheck(1, "(asking for the long ladder's ladders; OMORI in front of its chute)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.server.getLevel(Headspace.LEVEL), at.x, at.y, at.z, -90, 10);
+            return com.omori.omorimod.recycle.RecycleMachine.request(player.server) == 4 && !com.omori.omorimod.headspace.ForestSegments.open(player.server, 117);
+        });
+        commands(5, "execute in omori:vast_forest run kill @e[type=omori:key]");
+        serverUntil(700, "it takes the 143 ladders", player -> com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, 0) == 143);
+        serverUntil(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 80, "recycled: the way up to OTHERWORLD comes back, the camera on it", player ->
+                com.omori.omorimod.headspace.ForestSegments.open(player.server, 117)
+                        && "restore:ladder".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        serverCheck(1, "...the KEY E set down just in front of its chute", player -> {
+            Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
+            return player.level().getEntitiesOfClass(com.omori.omorimod.hangman.KeyEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(1.5),
+                    k -> k.letter() == 'E').size() == 1;
+        });
+        step(30, () -> screenshot("omoritest_ladder_restore.png"));
+        until(400, "(the cinematic over)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
         serverCheck(1, "...and the machine wants nothing more", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server)
                 == com.omori.omorimod.recycle.RecycleMachine.REQUESTS.size());
-        commands(1, "execute in omori:vast_forest run kill @e[type=omori:key]", "clear @s", "effect clear @s");
+        commands(1, "execute in omori:vast_forest run kill @e[type=omori:key]", "clear @s", "effect clear @s", "vastforest unlock all");
 
         section("mari_shop");
         // MARI's shop as it comes to be: by the WATERMELON at the train station with her, "OMORI, check this out!" from
@@ -9741,6 +9768,7 @@ public final class OmoriTestMod {
             com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 50);
             for (com.omori.omorimod.headspace.HsFear.Kind kind : com.omori.omorimod.headspace.HsFear.Kind.values()) {
                 com.omori.omorimod.headspace.Headspace.setOvercome(player, kind, false);
+                com.omori.omorimod.headspace.Headspace.setOvercomeElsewhere(player, kind, false);
             }
             return true;
         });
@@ -10003,8 +10031,8 @@ public final class OmoriTestMod {
                 fear.hurt(player.damageSources().playerAttack(player), 1_000_000);
                 return true;
             });
-            serverCheck(5, id + ": beaten, the fear is overcome", player ->
-                    com.omori.omorimod.headspace.Headspace.overcome(player, arena.fear));
+            serverCheck(5, id + ": beaten, the fear is overcome out here (not in the Vast Forest)", player ->
+                    com.omori.omorimod.headspace.Headspace.overcomeElsewhere(player, arena.fear) && !com.omori.omorimod.headspace.Headspace.overcome(player, arena.fear));
             checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 5, id + ": back where OMORI was, the fight over",
                     () -> !com.omori.omorimod.fear.FearArena.fighting(arena));
             step(1, () -> mc.options.hideGui = false);
