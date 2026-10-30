@@ -1,26 +1,57 @@
 package com.omori.omorimod.headspace;
 
+import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
 /**
- * TV GIRL's house: the giant television of OTHERWORLD (client/TvHouseRenderer, tv_house/model.json from OMORI's drawing),
- * come down on OMORI near the top of the ladder up to OTHERWORLD (LadderStory), and somehow there after, by the
- * playground's way out. It stands there: not moved, hurt nor pushed; walked into as into a wall (its box as wide as the
- * television across, as deep, as tall, its antenna over it).
+ * TV GIRL's house: the giant television of OTHERWORLD (client/TvHouseRenderer, tv_house/model.json from OMORI's drawing:
+ * about as big as the RECYCLING MACHINE), come down on OMORI near the top of the ladder up to OTHERWORLD (LadderStory),
+ * and somehow there after, by the playground's way out. It stands there: not moved, hurt nor pushed; walked into as into
+ * a wall (its box as wide as the television across, as deep, as tall, its antenna over it).
+ * <p>
+ * Its screen shows its colour bars, or TV GIRL looking out (SCREEN: when it changes, static a moment). Touched
+ * (LadderStory.touchTv), it shakes a little (SHAKES: how many times it has).
  */
 public class TvHouseEntity extends Entity {
 
-    /** Its drawing's pixels: an eighth of a block each. */
-    public static final float SCALE = 1 / 8F;
-    /** Its size (blocks): across its front, deep, as tall as its body and the box on top; its antenna up to ANTENNA. */
-    public static final float WIDE = 62 * SCALE, DEEP = 32 * SCALE, TALL = 80 * SCALE, ANTENNA = 110 * SCALE;
+    /** Its model's pixels: a sixteenth of a block each. */
+    public static final float SCALE = 1 / 16F;
+    /**
+     * Its size (blocks): across its front, deep (its tube's bulge at the back, its knobs at the front), as tall as its
+     * body and the box on top; its antenna up to ANTENNA.
+     */
+    public static final float WIDE = 64 * SCALE, DEEP = 40 * SCALE, TALL = 56 * SCALE, ANTENNA = 84 * SCALE;
+    /** Its screen's middle (blocks over its feet, out in front of its middle). */
+    public static final float SCREEN_UP = 30 * SCALE, SCREEN_OUT = 17 * SCALE;
+    /** What its screen shows. */
+    public static final int BARS = 0, TV_GIRL = 1;
+    /** How long (ticks) it shakes when touched; how long its screen's static lasts when it changes. */
+    public static final int SHAKE_TICKS = 14, SWITCH_TICKS = 10;
+    /** TV GIRL off again this long (ticks) after she came on, at the latest (her lines never over: nobody watching). */
+    private static final int GIRL_AT_MOST = 20 * 120;
+
+    private static final EntityDataAccessor<Integer> SCREEN = SynchedEntityData.defineId(TvHouseEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> SHAKES = SynchedEntityData.defineId(TvHouseEntity.class, EntityDataSerializers.INT);
+
+    /** (Its client's) when its screen last changed, when it was last shaken: its tickCount then. */
+    public int switchedAt = -1000, shakenAt = -1000;
+    /** (Its server's) when TV GIRL goes off at the latest: its tickCount then. */
+    private int girlUntil;
 
     public TvHouseEntity(EntityType<? extends TvHouseEntity> type, Level level) {
         super(type, level);
@@ -31,8 +62,69 @@ public class TvHouseEntity extends Entity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(SCREEN, BARS);
+        builder.define(SHAKES, 0);
     }
 
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (SCREEN.equals(key)) {
+            switchedAt = tickCount;
+        } else if (SHAKES.equals(key)) {
+            shakenAt = tickCount;
+        }
+    }
+
+    /** What its screen shows (BARS, TV_GIRL). */
+    public int screen() {
+        return entityData.get(SCREEN);
+    }
+
+    /** Its screen changed (static a moment, its blip): TV GIRL on (for a while at most), or its bars again (TV off's sound). */
+    public void setScreen(int screen) {
+        if (screen == screen()) {
+            return;
+        }
+        entityData.set(SCREEN, screen);
+        if (screen == TV_GIRL) {
+            girlUntil = tickCount + GIRL_AT_MOST;
+            sound(ModSounds.HEADSPACE_TV_BLIP.get(), 1);
+        } else {
+            sound(ModSounds.MARI_TV_OFF.get(), 0.9F);
+        }
+    }
+
+    /** It shakes a little, crackling (OMORI's SE_static). */
+    public void shake() {
+        entityData.set(SHAKES, entityData.get(SHAKES) + 1);
+        sound(ModSounds.MARI_STATIC.get(), 0.7F);
+    }
+
+    private void sound(SoundEvent sound, float volume) {
+        level().playSound(null, getX(), getY() + SCREEN_UP, getZ(), sound, SoundSource.NEUTRAL, volume, 1);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide && screen() == TV_GIRL && tickCount > girlUntil) {
+            setScreen(BARS);
+        }
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer server) {
+            LadderStory.touchTv(server, this);
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    /** (Its screen as it was not kept: its bars again when it is loaded.) */
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
     }
@@ -46,9 +138,10 @@ public class TvHouseEntity extends Entity {
         return true;
     }
 
+    /** (Pointed at, it is touched: LadderStory.touchTv.) */
     @Override
     public boolean isPickable() {
-        return false;
+        return true;
     }
 
     @Override
@@ -59,6 +152,11 @@ public class TvHouseEntity extends Entity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         return false;
+    }
+
+    @Override
+    public boolean skipAttackInteraction(Entity attacker) {
+        return true;
     }
 
     /** Its box: across x facing north or south, across z facing east or west. */

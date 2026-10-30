@@ -104,6 +104,8 @@
   "headspace.ghost_moving": {"sounds": ["omori:headspace/se_bs_ghost_moving"]},
   "headspace.picnic": {"sounds": ["omori:headspace/se_picnic"]},
   "headspace.calm_down": {"sounds": ["omori:headspace/ba_calmdown"]},
+  "headspace.tv_blip": {"sounds": ["omori:headspace/se_tv_blip"]},
+  "headspace.tv_girl": {"sounds": [{"name": "omori:headspace/amb_tvgirl", "stream": true}]},
   "recycle.can": {"sounds": [{"name": "omori:recycle/se_can", "attenuation_distance": 24}]},
   "recycle.beep": {"sounds": [{"name": "omori:recycle/gen_beep", "attenuation_distance": 24}]},
   "recycle.tune": {"sounds": [{"name": "omori:recycle/se_recycling", "attenuation_distance": 32}]},

@@ -38,7 +38,7 @@ public final class LadderClient {
     /** How long the sky takes to glitch its hardest (ms). */
     private static final float GLITCH_MS = 5000;
     /** Where the house first shows (blocks from OMORI's eyes, where it looks), where it is when it lands. */
-    private static final double FALL_FROM = 34, FALL_TO = 3.5;
+    private static final double FALL_FROM = 20, FALL_TO = 2.2;
     /** Of its fall, the part it glitches into being in (0..1). */
     private static final float APPEARING = 0.35F;
 
@@ -208,7 +208,7 @@ public final class LadderClient {
         pose.mulPose(Axis.ZP.rotationDegrees(Mth.sin(now / 160F) * 12 * t));
         pose.translate(0, -TvHouseEntity.TALL / 2, 0);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        TvHouseRenderer.draw(pose, buffers, appear < 1 ? 0.55F + 0.45F * appear : 1, appear < 1 ? 1 : 0.35F, now / 60);
+        TvHouseRenderer.draw(pose, buffers, appear < 1 ? 0.55F + 0.45F * appear : 1, appear < 1 ? 1 : 0.35F, now / 60, TvHouseRenderer.BARS, now / 50F);
         buffers.endBatch();
         pose.popPose();
     }

@@ -30,6 +30,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -49,6 +50,8 @@ import java.util.UUID;
  * of its HEART; the house there now, by the way out: TvHouseEntity). Ten seconds black, the light coming back: she throws
  * it cookies until it is well (LADDER_COOKIES), and says what happened; the camera on the house; OMORI still sat (beat
  * "sky"). Once it gets up: "Wait, OMORI, there's no rush. Take it easy!" (beat "rush"), and she gets up too.</li>
+ * <li>The house touched (touchTv): it shakes a little, crackling; its picture changes, static a moment: TV GIRL looking
+ * out at OMORI, asking where she is (beat "tv_girl"); its colour bars again once she has said it.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -62,10 +65,13 @@ public final class LadderStory {
     private static final double MARI_NEAR = 12;
     /** Her cookies: one every this many ticks until OMORI is well. */
     private static final int COOKIE_EVERY = 40;
-    /** The house's place: by the playground's way out (tiles: its middle), facing north. */
-    public static final float TV_X = 24.5F, TV_Y = 36F;
-    /** At the picnic after its fall: OMORI sits this far east of "Mari?" (blocks), facing her. */
-    public static final double SEAT_EAST = 2;
+    /**
+     * The house's place: by the playground's way out, over the banana there, its grass block (the portal) on its left as
+     * seen from the playground (tiles: its middle), facing north (the playground).
+     */
+    public static final float TV_X = 16.47F, TV_Y = 36.5F;
+    /** At the picnic after its fall: OMORI sits this far west of "Mari?" (blocks: both on its blanket), facing her. */
+    public static final double SEAT_WEST = 2;
     private static final String SEAT_TAG = OmoriMod.MOD_ID + ".ladder_seat";
 
     /** Who is being given cookies (sat at the picnic after its fall): when the next comes (game time). */
@@ -92,9 +98,46 @@ public final class LadderStory {
         return ladder == null ? -1 : Headspace.tallLadderBottom(MAP, ladder) + ladder.h() * Headspace.TALL_LADDER / 16;
     }
 
-    /** Where "Mari?" sits at the picnic after OMORI's fall (her place at it: MariStory.picnic), and OMORI by her. */
+    /**
+     * Where OMORI sits at the picnic after its fall: on its blanket with "Mari?" (her place at it: MariStory.picnic, near
+     * its east side; OMORI west of her, facing her).
+     */
     public static Vec3 omoriSeat() {
-        return MariStory.picnic().add(SEAT_EAST, 0, 0);
+        return MariStory.picnic().subtract(SEAT_WEST, 0, 0);
+    }
+
+    /**
+     * Where "Mari?" waits while OMORI is up the ladder (at its foot, in front of it a little aside), or null if it isn't
+     * up it: she doesn't catch up with it up there (MariEntity).
+     */
+    @Nullable
+    public static Vec3 waitingSpot(net.minecraft.world.entity.player.Player owner) {
+        HsMap.Thing ladder = Headspace.tallLadder(MAP);
+        if (ladder == null || !Headspace.isIn(owner.level()) || Headspace.mapAt(owner.getX(), owner.getY(), owner.getZ()) != MAP) {
+            return null;
+        }
+        HsWorld.Placement at = HsWorld.placement(MAP);
+        double x = at.blockX(0) + (ladder.left() + ladder.w() / 2.0) / 16, z = at.blockZ(0) + ladder.planeZ() / 16.0;
+        int bottom = Headspace.tallLadderBottom(MAP, ladder);
+        if (Math.abs(owner.getX() - x) > 3 || Math.abs(owner.getZ() - z) > 3 || owner.getY() < bottom + 2.5) {
+            return null;
+        }
+        return new Vec3(x + 1.5, bottom, z + 3);
+    }
+
+    /** Whether that is in the long ladder's column (its blocks, any height). */
+    public static boolean onTallLadder(Entity entity) {
+        if (!Headspace.isIn(entity.level())) {
+            return false;
+        }
+        HsMap.Thing ladder = Headspace.tallLadder(MAP);
+        if (ladder == null) {
+            return false;
+        }
+        HsWorld.Placement at = HsWorld.placement(MAP);
+        BlockPos p = entity.blockPosition();
+        return p.getZ() == at.blockZ(0) + Math.floorDiv(ladder.planeZ(), 16) && p.getX() >= at.blockX(0) + Math.floorDiv(ladder.left(), 16)
+                && p.getX() <= at.blockX(0) + Math.floorDiv(ladder.left() + ladder.w() - 1, 16);
     }
 
     /** Where the house stands (its feet's middle). */
@@ -210,6 +253,13 @@ public final class LadderStory {
                 standMari(player.server);
                 return true;
             }
+            case "tv_girl" -> {
+                // She has said it: its bars again.
+                for (TvHouseEntity tv : player.level().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))) {
+                    tv.setScreen(TvHouseEntity.BARS);
+                }
+                return true;
+            }
             default -> {
                 return false;
             }
@@ -288,11 +338,30 @@ public final class LadderStory {
         }
     }
 
-    /** The house by the playground's way out (once it has come down), if it isn't there. */
+    /**
+     * OMORI touches the house: it shakes a little, crackling; its screen on its bars and OMORI in no scene, its picture
+     * changes too: TV GIRL looking out at it, asking where she is (beat "tv_girl"); its bars again once she has said it.
+     */
+    public static void touchTv(ServerPlayer player, TvHouseEntity tv) {
+        tv.shake();
+        if (tv.screen() != TvHouseEntity.BARS || ForestStory.playing(player) != null || player.isSpectator()) {
+            return;
+        }
+        tv.setScreen(TvHouseEntity.TV_GIRL);
+        ForestStory.beat(player, "tv_girl");
+    }
+
+    /** The house by the playground's way out (once it has come down), if it isn't there (one from elsewhere moved there). */
     public static void placeTv(ServerLevel level) {
         Vec3 at = tvSpot();
         level.getChunk(BlockPos.containing(at));
-        if (!level.getEntitiesOfClass(TvHouseEntity.class, new AABB(at, at).inflate(16)).isEmpty()) {
+        List<TvHouseEntity> there = level.getEntitiesOfClass(TvHouseEntity.class, new AABB(at, at).inflate(32));
+        if (!there.isEmpty()) {
+            TvHouseEntity tv = there.get(0);
+            if (tv.distanceToSqr(at) > 0.01) {
+                tv.moveTo(at.x, at.y, at.z, 180, 0);
+            }
+            there.stream().skip(1).forEach(Entity::discard);
             return;
         }
         TvHouseEntity tv = ModEntities.TV_HOUSE.get().create(level);

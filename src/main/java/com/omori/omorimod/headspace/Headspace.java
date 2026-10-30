@@ -719,11 +719,23 @@ public final class Headspace {
 
     /**
      * A way out to somewhere not here (further than the fears let anyone go, or not there yet: ForestSegments):
-     * closed.
+     * closed. Not at a tall ladder's foot: OMORI's way up it there (map 117's "To Otherworld") is the ladder, climbed
+     * (LadderStory), its foot walked onto.
      */
     private static boolean blockedWay(ServerLevel level, HsMap map, int tx, int ty) {
         for (HsMap.Transfer t : map.transfers) {
-            if (t.contains(tx, ty) && t.map() != NEIGHBORS_ROOM && (!known(t.map()) || !ForestSegments.open(level.getServer(), t.map()))) {
+            if (t.contains(tx, ty) && t.map() != NEIGHBORS_ROOM && (!known(t.map()) || !ForestSegments.open(level.getServer(), t.map()))
+                    && !tallLadderFoot(map, tx, ty)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether that tile is a tall ladder's foot (HsMap.Thing.ladder: the tile under its middle). */
+    private static boolean tallLadderFoot(HsMap map, int tx, int ty) {
+        for (HsMap.Thing t : map.things) {
+            if (t.ladder() && Math.floorDiv(t.left() + t.w() / 2, 32) == tx && Math.floorDiv(t.planeZ(), 32) == ty) {
                 return true;
             }
         }

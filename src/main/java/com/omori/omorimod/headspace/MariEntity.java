@@ -343,6 +343,12 @@ public class MariEntity extends PathfinderMob {
         return false;
     }
 
+    /** (Not up the long ladder to OTHERWORLD after OMORI: she waits at its foot, LadderStory.waitingSpot.) */
+    @Override
+    public boolean onClimbable() {
+        return super.onClimbable() && !LadderStory.onTallLadder(this);
+    }
+
     @Override
     public boolean isPushable() {
         return !isToast() && !vanished();
@@ -416,6 +422,14 @@ public class MariEntity extends PathfinderMob {
                 return;
             }
             getLookControl().setLookAt(owner, 30, 30);
+            // OMORI up the long ladder (LadderStory): she waits at its foot (no catching up with it up there).
+            net.minecraft.world.phys.Vec3 wait = LadderStory.waitingSpot(owner);
+            if (wait != null) {
+                if (distanceToSqr(wait) > 1.5 * 1.5 && tickCount % 10 == 0) {
+                    getNavigation().moveTo(wait.x, wait.y, wait.z, 1);
+                }
+                return;
+            }
             if (distanceToSqr(owner) > 16 * 16) {
                 catchUp(owner);
             } else if (tickCount % 5 == 0) {

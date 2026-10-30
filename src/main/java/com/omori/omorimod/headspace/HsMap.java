@@ -263,9 +263,31 @@ public final class HsMap {
             HsMap map = new HsMap(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
             // (With its heights as changed in game, not yet in its file: LevelEdits.)
             LevelEdits.applyTo(map);
+            map.open(OPEN_SIDES);
             return map;
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
+        }
+    }
+
+    /**
+     * Tiles' sides OMORI's maps can't be crossed by that are crossed here (map, x, y, sides: 1 up, 2 right, 4 down, 8
+     * left): the ladder up to OTHERWORLD's foot (map 117, tile 32, 29) walled on both sides in OMORI (its event's own
+     * way in, straight from below), come up to from anywhere in front of it here.
+     */
+    private static final int[][] OPEN_SIDES = {{117, 31, 29, 2}, {117, 33, 29, 8}};
+
+    /** Those of its tiles' sides opened (OPEN_SIDES: its own). */
+    private void open(int[][] sides) {
+        for (int[] s : sides) {
+            if (s[0] != id) continue;
+            edges.removeIf(e -> {
+                if (e[0] == s[1] && e[1] == s[2]) {
+                    e[2] &= ~s[3];
+                    return e[2] == 0;
+                }
+                return false;
+            });
         }
     }
 

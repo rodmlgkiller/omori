@@ -421,6 +421,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "heights" -> screen.heights();
             case "sky" -> screen.sky();
             case "rush" -> screen.storyLines("rush", 1);
+            case "tv_girl" -> screen.tvGirl();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -581,7 +582,47 @@ public class WhiteSpaceSceneScreen extends Screen {
         net.minecraft.world.phys.Vec3 look = tv.lerp(com.omori.omorimod.headspace.ForestStory.portal(), 0.25);
         net.minecraft.world.phys.Vec3 seat = com.omori.omorimod.headspace.LadderStory.omoriSeat().add(0, 1.2, 0);
         net.minecraft.world.phys.Vec3 toTv = look.subtract(seat).multiply(1, 0, 1).normalize();
-        ForestStoryClient.cinematic(seat, look.subtract(toTv.scale(17)).add(0, 3, 0), look, TV_GLIDE * 1000L / 60);
+        ForestStoryClient.cinematic(seat, look.subtract(toTv.scale(9)).add(0, 2, 0), look, TV_GLIDE * 1000L / 60);
+    }
+
+    /** TV GIRL's lines when her house is touched; how long her picture takes to come (its static, then her). */
+    private static final int TV_GIRL_LINES = 4, TV_GIRL_COMES = 45;
+
+    /**
+     * TV GIRL's house touched (LadderStory.touchTv): shaking, static, then TV GIRL on its screen; OMORI's eyes on it; she
+     * looks out at OMORI, asking where she is (her name over each line).
+     */
+    private void tvGirl() {
+        net.minecraft.world.phys.Vec3 at = tvScreen();
+        if (at != null) {
+            then(call(() -> ForestStoryClient.focus(at, 30)));
+        }
+        then(wait(TV_GIRL_COMES));
+        for (int i = 0; i < TV_GIRL_LINES; i++) {
+            then(message(Component.literal("TV GIRL"), storyLine("tv_girl." + i)));
+        }
+        then(call(ForestStoryClient::unfocus));
+    }
+
+    /** The middle of the screen of the house nearest OMORI, or null (none near). */
+    @Nullable
+    private static net.minecraft.world.phys.Vec3 tvScreen() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return null;
+        }
+        com.omori.omorimod.headspace.TvHouseEntity nearest = null;
+        for (var tv : player.level().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, player.getBoundingBox().inflate(24))) {
+            if (nearest == null || tv.distanceToSqr(player) < nearest.distanceToSqr(player)) {
+                nearest = tv;
+            }
+        }
+        if (nearest == null) {
+            return null;
+        }
+        net.minecraft.world.phys.Vec3 front = net.minecraft.world.phys.Vec3.directionFromRotation(0, nearest.getYRot());
+        return nearest.position().add(0, com.omori.omorimod.headspace.TvHouseEntity.SCREEN_UP, 0)
+                .add(front.scale(com.omori.omorimod.headspace.TvHouseEntity.SCREEN_OUT));
     }
 
     /** HECTOR's "..." said slowly: each dot a third of a second. */
