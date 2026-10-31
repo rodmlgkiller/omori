@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -26,9 +27,11 @@ import java.util.Random;
 /**
  * The way up to OTHERWORLD's sky scene (headspace/LadderStory) on the client: OMORI held on its ladder (not falling, its
  * keys doing nothing), its eyes turning up to the sky; the sky glitching harder and harder (the screen's errors, the
- * camera shaking more and more, glitch noises); TV GIRL's house glitching into being high up where it looks and coming
- * down on it (TvHouseRenderer: its screen towards OMORI, turning over as it falls), the screen cut to black just before
- * it lands (WhiteSpaceSceneScreen's sky scene).
+ * camera shaking more and more, glitch noises), a glitched portal opening high up where it looks as it does
+ * (textures/effect/glitch_portal.png, tools/GlitchPortal: growing, flickering, shaken, its colours split); TV GIRL's
+ * house glitching into being out of it and coming down on it (TvHouseRenderer: its screen towards OMORI, turning over as
+ * it falls), the portal closing behind it; the screen cut to black just before it lands (WhiteSpaceSceneScreen's sky
+ * scene).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class LadderClient {
@@ -41,6 +44,15 @@ public final class LadderClient {
     private static final double FALL_FROM = 20, FALL_TO = 2.2;
     /** Of its fall, the part it glitches into being in (0..1). */
     private static final float APPEARING = 0.35F;
+    /**
+     * The portal it comes out of: its picture's frames (one under the other, each FRAME_MS); where (blocks from OMORI's
+     * eyes, up a little past straight up: over the ladder's top as it looks up, not behind it); how big it opens (blocks
+     * across); the house first showing this far before it (blocks); of the house's fall, how long it takes to close after
+     * the house is out of it (0..1).
+     */
+    private static final ResourceLocation PORTAL = OmoriSprites.rl("textures/effect/glitch_portal.png");
+    private static final int PORTAL_FRAMES = 8, FRAME_MS = 90;
+    private static final float PORTAL_PITCH = -96, PORTAL_FAR = 30, PORTAL_SIZE = 12, PORTAL_BEHIND = 1.5F, PORTAL_CLOSING = 0.3F;
 
     /** Held on the ladder there, or null. */
     @Nullable
@@ -53,6 +65,8 @@ public final class LadderClient {
     /** The house coming down: since when (Freeze ms; -1: not), over how long; from where to where. */
     private static long fallStart = -1, fallMs = 1;
     private static Vec3 fallFrom = Vec3.ZERO, fallTo = Vec3.ZERO;
+    /** The portal it comes out of (opened as the sky glitches): where. */
+    private static Vec3 portalAt = Vec3.ZERO;
     private static final Random RANDOM = new Random();
 
     private LadderClient() {
@@ -77,12 +91,29 @@ public final class LadderClient {
         return lookStart >= 0;
     }
 
-    /** The sky glitching from now on, harder and harder. */
+    /** The sky glitching from now on, harder and harder; a glitched portal opening up where OMORI looks (the house to come out of it). */
     public static void glitch() {
         glitchStart = Freeze.now();
         nextNoise = nextShake = glitchStart;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            portalAt = player.getEyePosition().add(Vec3.directionFromRotation(PORTAL_PITCH, player.getYRot()).scale(PORTAL_FAR));
+        }
         sound(ModSounds.MARI_DISTORT.get(), 0.7F);
         sound(ModSounds.MARI_STATIC.get(), 0.8F);
+    }
+
+    /**
+     * How open the portal is now (0..1; -1: none): opening as the sky glitches harder, open as the house glitches out of
+     * it, closing after.
+     */
+    public static float portal() {
+        if (glitchStart < 0) {
+            return -1;
+        }
+        float open = glitching(), t = fallen();
+        open = open * open * (3 - 2 * open);
+        return t <= APPEARING ? open : open * Mth.clamp(1 - (t - APPEARING) / PORTAL_CLOSING, 0, 1);
     }
 
     /** How hard the sky glitches now (0..1). */
@@ -96,9 +127,10 @@ public final class LadderClient {
         if (player == null) {
             return;
         }
-        // (High in sight, over what is said; down onto OMORI's eyes.)
+        // (Out of the portal, just before it, if there is one; else high in sight, over what is said. Down onto OMORI's eyes.)
         Vec3 eye = player.getEyePosition();
-        fallFrom = eye.add(Vec3.directionFromRotation(LOOK_PITCH - 15, player.getYRot()).scale(FALL_FROM));
+        fallFrom = glitchStart >= 0 ? portalAt.add(eye.subtract(portalAt).normalize().scale(PORTAL_BEHIND))
+                : eye.add(Vec3.directionFromRotation(LOOK_PITCH - 15, player.getYRot()).scale(FALL_FROM));
         fallTo = eye.add(Vec3.directionFromRotation(LOOK_PITCH - 5, player.getYRot()).scale(FALL_TO));
         fallStart = Freeze.now();
         fallMs = Math.max(1, (long) (frames * 1000 / 60F / WhiteSpaceSceneScreen.speed));
@@ -183,15 +215,27 @@ public final class LadderClient {
         }
     }
 
-    /** The house coming down: glitching into being, then falling faster and faster, turning over, its screen to OMORI. */
+    /**
+     * The portal (behind) and the house coming down out of it: glitching into being, then falling faster and faster,
+     * turning over, its screen to OMORI.
+     */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        float t = fallen();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || t < 0 || mc.level == null) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || mc.level == null) {
             return;
         }
         long now = Freeze.now();
+        float open = portal();
+        if (open > 0.01F) {
+            MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+            drawPortal(event.getPoseStack(), buffers, event.getCamera(), open, now);
+            buffers.endBatch();
+        }
+        float t = fallen();
+        if (t < 0) {
+            return;
+        }
         float appear = Mth.clamp(t / APPEARING, 0, 1);
         // (Glitching into being: there and not, more and more there.)
         if (appear < 1 && RANDOM.nextFloat() > 0.25F + 0.75F * appear) {
@@ -211,6 +255,43 @@ public final class LadderClient {
         TvHouseRenderer.draw(pose, buffers, appear < 1 ? 0.55F + 0.45F * appear : 1, appear < 1 ? 1 : 0.35F, now / 60, TvHouseRenderer.BARS, now / 50F);
         buffers.endBatch();
         pose.popPose();
+    }
+
+    /**
+     * The portal, {@code open} (0..1) of its size, turned to the camera: shaken about a little, flickering bigger and
+     * smaller, its colours apart (red one way, blue the other) round it, its frames in turn.
+     */
+    private static void drawPortal(PoseStack pose, MultiBufferSource buffers, net.minecraft.client.Camera camera, float open, long now) {
+        Vec3 cam = camera.getPosition(), at = portalAt.add((RANDOM.nextFloat() - 0.5F) * 0.4F, (RANDOM.nextFloat() - 0.5F) * 0.4F,
+                (RANDOM.nextFloat() - 0.5F) * 0.4F);
+        float half = PORTAL_SIZE / 2 * open * (1 + 0.06F * Mth.sin(now / 37F) + (RANDOM.nextFloat() - 0.5F) * 0.1F);
+        int frame = (int) (now / FRAME_MS % PORTAL_FRAMES);
+        var out = buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucent(PORTAL));
+        pose.pushPose();
+        pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+        pose.mulPose(camera.rotation());
+        float split = half * 0.07F;
+        portalQuad(out, pose, -split, half, frame, 0x59FF4060);
+        portalQuad(out, pose, split, half, frame, 0x594060FF);
+        portalQuad(out, pose, 0, half, frame, 0xFFFFFFFF);
+        pose.popPose();
+    }
+
+    /** One square of the portal's picture (that frame), {@code half} across each way from (dx, 0), tinted {@code argb}. */
+    private static void portalQuad(com.mojang.blaze3d.vertex.VertexConsumer out, PoseStack pose, float dx, float half, int frame, int argb) {
+        PoseStack.Pose at = pose.last();
+        float v0 = frame / (float) PORTAL_FRAMES, v1 = (frame + 1) / (float) PORTAL_FRAMES;
+        float[][] corners = {{-half, half, 0, v0}, {-half, -half, 0, v1}, {half, -half, 1, v1}, {half, half, 1, v0}};
+        for (float[] c : corners) {
+            out.addVertex(at.pose(), dx + c[0], c[1], 0).setColor(argb).setUv(c[2], c[3])
+                    .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                    .setLight(net.minecraft.client.renderer.LightTexture.FULL_BRIGHT).setNormal(at, 0, 1, 0);
+        }
+    }
+
+    /** For tests: how open the portal is (0..1; -1: none). */
+    public static float portalForTests() {
+        return portal();
     }
 
     @SubscribeEvent

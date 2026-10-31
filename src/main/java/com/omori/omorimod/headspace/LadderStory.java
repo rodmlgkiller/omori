@@ -72,11 +72,12 @@ public final class LadderStory {
      */
     public static final float TV_X = 16.97F, TV_Y = 36.5F;
     /**
-     * Touching the house, OMORI hops back to at least this far (blocks) in front of its screen; how far a hop goes for
-     * each block a tick it starts with (up HOP_UP: its first tick still on the ground, slowed as on it; some 7 in the air;
-     * a little slide after: as measured).
+     * Touching the house nearer than TV_HOP_NEAREST (blocks in front of its screen), OMORI hops back to before its screen's
+     * middle, TV_STEP_BACK in front of it (as far as one sees it all from), unless that is further than TV_HOP_FURTHEST
+     * away; how far a hop goes for each block a tick it starts with (up HOP_UP: its first tick still on the ground, slowed
+     * as on it; some 7 in the air; a little slide after: as measured).
      */
-    private static final double TV_STEP_BACK = 3.6, HOP_REACH = 4.7, HOP_UP = 0.3;
+    private static final double TV_HOP_NEAREST = 2.7, TV_STEP_BACK = 3, TV_HOP_FURTHEST = 3.5, HOP_REACH = 4.7, HOP_UP = 0.3;
     /** At the picnic after its fall: OMORI sits this far west of "Mari?" (blocks: both on its blanket), facing her. */
     public static final double SEAT_WEST = 2;
     private static final String SEAT_TAG = OmoriMod.MOD_ID + ".ladder_seat";
@@ -351,9 +352,9 @@ public final class LadderStory {
 
     /**
      * OMORI touches the house: it shakes a little, crackling; its screen on its bars and OMORI in no scene, its picture
-     * changes too, OMORI hopping back from it (to TV_STEP_BACK in front of it): TV GIRL looking out at it, asking where
-     * she is (beat "tv_girl"); with "Mari?" following it, near, she comes to its side, turned to the screen, and they talk
-     * on (beat "tv_girl_mari"); its bars again once it is over.
+     * changes too, OMORI hopping back from it (to before its screen's middle, TV_STEP_BACK out): TV GIRL looking out at
+     * it, asking where she is (beat "tv_girl"); with "Mari?" following it, near, she comes to its side, turned to the
+     * screen, and they talk on (beat "tv_girl_mari"); its bars again once it is over.
      */
     public static void touchTv(ServerPlayer player, TvHouseEntity tv) {
         tv.shake();
@@ -385,17 +386,18 @@ public final class LadderStory {
     }
 
     /**
-     * OMORI touching the house from there, startled: how it hops back from it (its motion as it starts: none when it is
-     * TV_STEP_BACK in front of its screen already; landing about HOP_REACH times as far as it goes a tick).
+     * OMORI touching the house from there, startled: how it hops back from it, to before its screen's middle (its motion as
+     * it starts: none when it is far enough already, not in front of it, or too far from there; landing about HOP_REACH
+     * times as far as it goes a tick).
      */
     public static Vec3 hopBack(TvHouseEntity tv, Vec3 from) {
         Vec3 front = Vec3.directionFromRotation(0, tv.getYRot());
         double ahead = from.subtract(tv.position()).dot(front) - TvHouseEntity.SCREEN_OUT;
-        if (ahead >= TV_STEP_BACK) {
+        Vec3 to = tv.position().add(front.scale(TvHouseEntity.SCREEN_OUT + TV_STEP_BACK)).subtract(from).multiply(1, 0, 1);
+        if (ahead >= TV_HOP_NEAREST || ahead < -0.5 || to.length() > TV_HOP_FURTHEST) {
             return Vec3.ZERO;
         }
-        double back = (TV_STEP_BACK - ahead) / HOP_REACH;
-        return new Vec3(front.x * back, HOP_UP, front.z * back);
+        return new Vec3(to.x / HOP_REACH, HOP_UP, to.z / HOP_REACH);
     }
 
     /** Whether someone near that house is in its scene now (TV GIRL is talking to them: she stays on). */

@@ -47,8 +47,8 @@ public final class OmoriMessageBox {
     /** Window skin text color 4: the name box, and words OMORI highlights. */
     public static final int YELLOW = 0xFFD966;
     private static final int WHITE = 0xFFFFFFFF, BLACK = 0xFF000000;
-    /** GUI units kept free under the box for the hotbar and OMORI's bars. */
-    private static final int BOTTOM_MARGIN = 56;
+    /** GUI units kept free under the box for the hotbar and OMORI's bars; under it down low (see toBox). */
+    private static final int BOTTOM_MARGIN = 56, LOW_MARGIN = 4;
 
     // Timing, at OMORI's 60 frames a second.
     static final float OPEN_FRAMES = 255 / 25F;
@@ -181,6 +181,11 @@ public final class OmoriMessageBox {
      * the player chose (OMORI menu, OPTIONS), at the bottom of the screen, above the hotbar.
      */
     static void toBox(GuiGraphics graphics) {
+        toBox(graphics, false);
+    }
+
+    /** Same, {@code low}: down at the screen's bottom (a scene whose picture it would cover where it usually is). */
+    static void toBox(GuiGraphics graphics, boolean low) {
         Minecraft mc = Minecraft.getInstance();
         int width = graphics.guiWidth(), height = graphics.guiHeight();
         double guiScale = mc.getWindow().getGuiScale();
@@ -190,7 +195,7 @@ public final class OmoriMessageBox {
         float scale = (float) (pixels / guiScale) * OmoriClientConfig.MESSAGE_BOX_SIZE.get() / 100F;
         // Never wider than the screen, nor taller than what is left above the hotbar.
         scale = Math.min(scale, Math.min(width * 0.96F / BOX_W, (height - BOTTOM_MARGIN) * 0.6F / BOX_H));
-        graphics.pose().translate((width - BOX_W * scale) / 2, height - BOTTOM_MARGIN - BOX_H * scale, 0);
+        graphics.pose().translate((width - BOX_W * scale) / 2, height - (low ? LOW_MARGIN : BOTTOM_MARGIN) - BOX_H * scale, 0);
         graphics.pose().scale(scale, scale, 1);
     }
 

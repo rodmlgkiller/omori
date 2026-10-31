@@ -395,6 +395,8 @@ public class WhiteSpaceSceneScreen extends Screen {
     /** The beat played (ForestStoryClient), told to the server when it is over or closed: null once it has been. */
     @Nullable
     private String beat;
+    /** Its message box down at the screen's bottom (TV GIRL's: else it would cover her on her screen). */
+    private boolean boxLow;
 
     /** A beat of the Vast Forest's story: "Mari?"'s lines, its cinematic. */
     public static WhiteSpaceSceneScreen story(String beat) {
@@ -590,58 +592,38 @@ public class WhiteSpaceSceneScreen extends Screen {
     private static final int TV_GIRL_LINES = 4, TV_GIRL_COMES = 45;
     /** With "Mari?" there, what they say after (who says each: hers, or TV GIRL's). */
     private static final boolean[] TV_GIRL_MARI_SAYS = {true, false, true, false, false, true, false, false};
+    /** The camera out of OMORI's head round the house to its cord at the end (frames, 60 a second), and on it. */
+    private static final int TV_CABLE_GLIDE = 150, TV_CABLE_HOLD = 120;
     /**
-     * The camera out of OMORI's head to the screen (frames, 60 a second); round the house to its cord at the end, and on
-     * it. (Its own camera: from OMORI's eyes her room would be under the message box.)
+     * The way round (the house's pixels: across its front, up, out of its front): over its left (seen from the front), to
+     * behind it, its eyes going from its screen to the cord.
      */
-    private static final int TV_FRAMING = 50, TV_CABLE_GLIDE = 150, TV_CABLE_HOLD = 120;
-    /** OMORI's hop back from the house: waited for until it lands, this long (frames) at most. */
-    private static final int TV_HOP_AT_MOST = 90;
-    /**
-     * Where that camera is (the house's pixels: across its front, up, out of its front): a little aside (away from OMORI),
-     * over OMORI's head, back from the screen; how high on the picture the screen's middle is (of its height, from the top),
-     * above the message box. Round the house: over its left (seen from the front), to behind it, its eyes on the cord.
-     */
-    private static final double TV_SHOT_ASIDE = 14, TV_SHOT_UP = 59, TV_SHOT_OUT = 84, TV_SHOT_SCREEN_AT = 0.24;
-    private static final net.minecraft.world.phys.Vec3 TV_CABLE_VIA = new net.minecraft.world.phys.Vec3(-64, 84, 6),
+    private static final net.minecraft.world.phys.Vec3 TV_SCREEN = new net.minecraft.world.phys.Vec3(0, 30, 17),
+            TV_CABLE_VIA = new net.minecraft.world.phys.Vec3(-76, 100, 10),
             TV_CABLE_SHOT = new net.minecraft.world.phys.Vec3(-12, 52, -86), TV_CABLE_LOOK = new net.minecraft.world.phys.Vec3(-26, 2, -32);
 
     /**
-     * TV GIRL's house touched (LadderStory.touchTv): shaking, static, then TV GIRL on its screen; OMORI's eyes on it, the
-     * camera out to where her room shows over the message box; she looks out at OMORI, asking where she is (her name over
-     * each line). With "Mari?" there ({@code mari}), their talk after (TV GIRL can't see them: glitches, screens,
-     * computers; a giant television fallen on the VAST FOREST; too much coffee; how does she get out; "I'm Mari, and he's
-     * my little bro-" "OMORI?": a "players" tab on a screen, stuck on "waiting for server"; what does it all mean?); the
-     * camera round the house to its cord, unplugged behind it: over. (TV GIRL moving as each line is said:
-     * TvHouseRenderer, tv_house/tv_girl.json.)
+     * TV GIRL's house touched (LadderStory.touchTv): shaking, static, then TV GIRL on its screen; OMORI, startled, hops
+     * back from it to before its screen's middle (LadderStory.hopBack: as far as one sees it all from), its eyes on the
+     * screen; she looks out at OMORI, asking where she is (her name over each line). With "Mari?" there ({@code mari}),
+     * their talk after (TV GIRL can't see them: glitches, screens, computers; a giant television fallen on the VAST FOREST;
+     * too much coffee; how does she get out; "I'm Mari, and he's my little bro-" "OMORI?": a "players" tab on a screen,
+     * stuck on "waiting for server"; what does it all mean?); the camera out of OMORI's head round the house to its cord,
+     * unplugged behind it: over. (TV GIRL moving as each line is said: TvHouseRenderer, tv_house/tv_girl.json.)
      */
     private void tvGirl(boolean mari) {
+        // (Its message box down low: where it usually is, it would cover her.)
+        boxLow = true;
         com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
-        net.minecraft.world.phys.Vec3[] shot = tv == null ? null : tvShot(tv);
         if (tv != null) {
-            // Startled, OMORI hops back from it (to see it all: the camera is to be over its head, behind it); landed
-            // (seen from its own eyes: the camera on it while it moves, or the server wouldn't know where it went), the
-            // camera out of its head to the screen.
-            int[] hopped = {-1};
             then(call(() -> {
                 var player = Minecraft.getInstance().player;
-                ForestStoryClient.focus(TvHouseRenderer.world(tv, new net.minecraft.world.phys.Vec3(0, 30, 17)), 30);
+                ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30);
                 if (player != null) {
                     net.minecraft.world.phys.Vec3 hop = com.omori.omorimod.headspace.LadderStory.hopBack(tv, player.position());
                     if (hop.lengthSqr() > 0) {
                         player.setDeltaMovement(hop);
-                        hopped[0] = player.tickCount;
                     }
-                }
-            }), f -> {
-                var player = Minecraft.getInstance().player;
-                // (Its own pace, as the hop's: not the scene's.)
-                return player == null || hopped[0] < 0 || player.tickCount - hopped[0] > 2 && player.onGround() || f > TV_HOP_AT_MOST * speed;
-            }, call(() -> {
-                var player = Minecraft.getInstance().player;
-                if (player != null) {
-                    net.minecraft.world.phys.Vec3 eyes = player.getEyePosition();
-                    ForestStoryClient.cinematic(eyes, null, shot[0], eyes.add(player.getLookAngle().scale(4)), shot[1], TV_FRAMING * 1000L / 60);
                 }
             }));
         }
@@ -654,27 +636,16 @@ public class WhiteSpaceSceneScreen extends Screen {
                 then(message(TV_GIRL_MARI_SAYS[i] ? null : Component.literal("TV GIRL"), storyLine("tv_girl.with_mari." + i)));
             }
             if (tv != null) {
-                then(call(() -> ForestStoryClient.cinematic(shot[0], TvHouseRenderer.world(tv, TV_CABLE_VIA), TvHouseRenderer.world(tv, TV_CABLE_SHOT),
-                        shot[1], TvHouseRenderer.world(tv, TV_CABLE_LOOK), TV_CABLE_GLIDE * 1000L / 60)), wait(TV_CABLE_GLIDE + TV_CABLE_HOLD));
+                then(call(() -> {
+                    var player = Minecraft.getInstance().player;
+                    if (player != null) {
+                        ForestStoryClient.cinematic(player.getEyePosition(), TvHouseRenderer.world(tv, TV_CABLE_VIA), TvHouseRenderer.world(tv, TV_CABLE_SHOT),
+                                TvHouseRenderer.world(tv, TV_SCREEN), TvHouseRenderer.world(tv, TV_CABLE_LOOK), TV_CABLE_GLIDE * 1000L / 60);
+                    }
+                }), wait(TV_CABLE_GLIDE + TV_CABLE_HOLD));
             }
         }
         then(call(ForestStoryClient::endCinematic), call(ForestStoryClient::unfocus));
-    }
-
-    /**
-     * The camera on TV GIRL's screen (and what it looks at): a little aside from the house's middle (away from OMORI),
-     * over OMORI's head, back from the screen, looking down past it so the screen is high on the picture (TV_SHOT_SCREEN_AT
-     * of the way down: above the message box, whatever the field of view).
-     */
-    private static net.minecraft.world.phys.Vec3[] tvShot(com.omori.omorimod.headspace.TvHouseEntity tv) {
-        var player = Minecraft.getInstance().player;
-        net.minecraft.world.phys.Vec3 across = TvHouseRenderer.world(tv, new net.minecraft.world.phys.Vec3(16, 0, 0)).subtract(tv.position());
-        double aside = player != null && player.position().subtract(tv.position()).dot(across) > 0 ? -TV_SHOT_ASIDE : TV_SHOT_ASIDE;
-        net.minecraft.world.phys.Vec3 at = TvHouseRenderer.world(tv, new net.minecraft.world.phys.Vec3(aside, TV_SHOT_UP, TV_SHOT_OUT));
-        net.minecraft.world.phys.Vec3 screen = TvHouseRenderer.world(tv, new net.minecraft.world.phys.Vec3(0, 30, 17));
-        double far = Math.hypot(screen.x - at.x, screen.z - at.z), fov = Math.toRadians(Minecraft.getInstance().options.fov().get());
-        double down = Math.atan2(at.y - screen.y, far) + Math.atan((0.5 - TV_SHOT_SCREEN_AT) * 2 * Math.tan(fov / 2));
-        return new net.minecraft.world.phys.Vec3[]{at, new net.minecraft.world.phys.Vec3(screen.x, at.y - far * Math.tan(down), screen.z)};
     }
 
     /** The house nearest OMORI, or null (none near). */
@@ -1417,7 +1388,7 @@ public class WhiteSpaceSceneScreen extends Screen {
         }
         if (message != null) {
             graphics.pose().pushPose();
-            OmoriMessageBox.toBox(graphics);
+            OmoriMessageBox.toBox(graphics, boxLow);
             OmoriMessageBox.draw(graphics, message.speaker, message.text, message.typed(), message.openness());
             if (message.phase == Phase.WAITING && !message.choices.isEmpty()) {
                 OmoriMessageBox.drawChoices(graphics, shownChoices(message), message.selected, message.text);

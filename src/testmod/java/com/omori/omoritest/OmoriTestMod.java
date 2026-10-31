@@ -10851,6 +10851,18 @@ public final class OmoriTestMod {
             com.omori.omorimod.skill.SkillUtil.revoke(player, com.omori.omorimod.skill.Skill.OBSERVE);
             return !com.omori.omorimod.headspace.LadderStory.fellForTests(player);
         });
+        // (Alone: "Mari?" not following it, at her picnic, whatever the world had her doing.)
+        serverCheck(1, "(\"Mari?\" not with it)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                mari.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+            }
+            return mari == null || mari.owner() == null;
+        });
         commands(1, forestTp(117, 32.5F, 31.9F, ladderBottom, 180, 0));
         step(20, () -> mc.options.keyUp.setDown(true));
         step(40, () -> mc.options.keyUp.setDown(false));
@@ -10902,9 +10914,10 @@ public final class OmoriTestMod {
             var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
             LOGGER.info("[OMORITEST] walked to the ladder from in front: tile y {}, {} blocks up; \"Mari?\" at {}", Headspace.tileY(117, player.getZ()),
                     player.getY() - ladderBottom, mari == null ? null : mari.position());
-            // (Not up it: not in its column, not over a jump from its foot; wherever following OMORI about put her.)
-            return player.getY() > ladderBottom + 2 && player.onClimbable() && mari != null && mari.getY() < ladderBottom + 1.5
-                    && !com.omori.omorimod.headspace.LadderStory.onTallLadder(mari);
+            // (Not up it: on the ground at its foot, or not in its column and no higher than a jump; wherever following
+            // OMORI about put her.)
+            return player.getY() > ladderBottom + 2 && player.onClimbable() && mari != null && (mari.getY() < ladderBottom + 0.5
+                    || mari.getY() < ladderBottom + 1.5 && !com.omori.omorimod.headspace.LadderStory.onTallLadder(mari));
         });
         step(1, () -> {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -10942,10 +10955,16 @@ public final class OmoriTestMod {
         serverCheck(10, "...OBSERVE learned", player -> com.omori.omorimod.skill.SkillUtil.learned(player).contains(com.omori.omorimod.skill.Skill.OBSERVE));
         step(1, () -> screenshot("omoritest_ladder_observe.png"));
         advance("headspace.omori.story.sky.observe");
-        until(300, "the sky glitching harder and harder", () -> com.omori.omorimod.client.LadderClient.glitching() > 0.6F);
+        until(300, "the sky glitching harder and harder, a glitched portal opening up there", () -> com.omori.omorimod.client.LadderClient.glitching() > 0.6F
+                && com.omori.omorimod.client.LadderClient.portalForTests() > 0.5F);
         step(1, () -> screenshot("omoritest_ladder_glitch.png"));
-        until(300, "\"OMORI, watch out!\" as TV GIRL's house comes down on it", () -> sceneLineIs("headspace.omori.story.sky.watch_out")
-                && com.omori.omorimod.client.LadderClient.fallen() > 0.55F);
+        until(300, "the house glitching out of the portal", () -> {
+            float t = com.omori.omorimod.client.LadderClient.fallen();
+            return t > 0.1F && t < 0.35F && com.omori.omorimod.client.LadderClient.portalForTests() > 0.9F;
+        });
+        step(1, () -> screenshot("omoritest_ladder_portal.png"));
+        until(300, "\"OMORI, watch out!\" as TV GIRL's house comes down on it (the portal closing behind it)", () -> sceneLineIs("headspace.omori.story.sky.watch_out")
+                && com.omori.omorimod.client.LadderClient.fallen() > 0.55F && com.omori.omorimod.client.LadderClient.portalForTests() < 0.5F);
         step(1, () -> screenshot("omoritest_ladder_tv_falling.png"));
         serverUntil(200, "black: at the playground's picnic, sat by \"Mari?\" (both on its blanket), a tenth of its HEART; the house by the way out", player -> {
             Vec3 seat = com.omori.omorimod.headspace.LadderStory.omoriSeat(), tv = com.omori.omorimod.headspace.LadderStory.tvSpot();
@@ -11048,12 +11067,12 @@ public final class OmoriTestMod {
         });
         step(1, () -> screenshot("omoritest_ladder_tv_static.png"));
         int[] hopTicks = {0};
-        until(40, "...OMORI hopping back from it, startled (landing some 3.6 blocks before its screen)", () -> {
-            double ahead = tvAt[0].z - com.omori.omorimod.headspace.TvHouseEntity.SCREEN_OUT - mc.player.getZ();
+        until(40, "...OMORI hopping back from it, startled (landing some 3 blocks before its screen's middle)", () -> {
+            double ahead = tvAt[0].z - com.omori.omorimod.headspace.TvHouseEntity.SCREEN_OUT - mc.player.getZ(), aside = mc.player.getX() - tvAt[0].x;
             if (++hopTicks[0] % 5 == 0) {
-                LOGGER.info("[OMORITEST] OMORI {} blocks before the screen (on the ground: {})", ahead, mc.player.onGround());
+                LOGGER.info("[OMORITEST] OMORI {} blocks before the screen, {} aside (on the ground: {})", ahead, aside, mc.player.onGround());
             }
-            return hopTicks[0] > 3 && mc.player.onGround() && ahead > 3.2 && ahead < 4.4;
+            return hopTicks[0] > 3 && mc.player.onGround() && ahead > 2.6 && ahead < 3.4 && Math.abs(aside) < 0.4;
         });
         serverCheck(1, "...\"Mari?\" there: their talk to come (beat tv_girl_mari), she at OMORI's side, turned to the screen", player -> {
             var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
@@ -11064,7 +11083,7 @@ public final class OmoriTestMod {
             return "tv_girl_mari".equals(com.omori.omorimod.headspace.ForestStory.playing(player)) && mari != null && mari.distanceTo(player) < 2.5
                     && Math.abs(Mth.wrapDegrees(mari.getYRot() - toScreen)) < 20;
         });
-        until(90, "TV GIRL on its screen, in her room, heard; OMORI's eyes on her, the camera out over its head, her room high on the picture (above the message box): \"...Hm? Oh! Someone's out there!\" (her name over it)", () -> {
+        until(90, "TV GIRL on its screen, in her room, heard; OMORI's eyes on her (its own, from in front of it): \"...Hm? Oh! Someone's out there!\" (her name over it)", () -> {
             var tv = clientTv();
             Component speaker = scene() == null ? null : scene().speaker();
             if (tv == null || !sceneLineIs("headspace.omori.story.tv_girl.0") || speaker == null || !speaker.getString().equals("TV GIRL")) {
@@ -11073,8 +11092,7 @@ public final class OmoriTestMod {
             Vec3 screen = tv.position().add(0, com.omori.omorimod.headspace.TvHouseEntity.SCREEN_UP, -com.omori.omorimod.headspace.TvHouseEntity.SCREEN_OUT);
             Vec3 toScreen = screen.subtract(mc.player.getEyePosition()).normalize();
             return com.omori.omorimod.client.TvHouseRenderer.heardForTests(tv) && mc.player.getLookAngle().dot(toScreen) > 0.98
-                    && com.omori.omorimod.client.TvHouseRenderer.actingForTests() != null && com.omori.omorimod.client.ForestStoryClient.cinematicForTests()
-                    && highOnPicture(screen) && mc.gameRenderer.getMainCamera().getPosition().y > mc.player.getEyeY() + 1;
+                    && com.omori.omorimod.client.TvHouseRenderer.actingForTests() != null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests();
         });
         until(40, "...\"!\" over her as she notices, turned round to it (from her screens), hopping", () -> girlDoes("tv_girl.0", "exclamation")
                 && "down".equals(com.omori.omorimod.client.TvHouseRenderer.facingForTests()));
@@ -11179,21 +11197,6 @@ public final class OmoriTestMod {
     private static boolean tvGirlSays() {
         Component speaker = scene() == null ? null : scene().speaker();
         return speaker != null && speaker.getString().equals("TV GIRL");
-    }
-
-    /**
-     * Whether the camera (as last drawn) has that point high on the picture as TV GIRL's shot does: as far over its middle
-     * as the shot puts her screen's (WhiteSpaceSceneScreen: 0.24 of the way down, whatever the field of view).
-     */
-    private static boolean highOnPicture(Vec3 at) {
-        Minecraft mc = Minecraft.getInstance();
-        var camera = mc.gameRenderer.getMainCamera();
-        Vec3 to = at.subtract(camera.getPosition());
-        org.joml.Vector3f look = camera.getLookVector(), up = camera.getUpVector();
-        double above = Math.toDegrees(Math.atan2(to.x * up.x() + to.y * up.y() + to.z * up.z(), to.x * look.x() + to.y * look.y() + to.z * look.z()));
-        double expected = Math.toDegrees(Math.atan((0.5 - 0.24) * 2 * Math.tan(Math.toRadians(mc.options.fov().get()) / 2)));
-        LOGGER.info("[OMORITEST] the screen's middle {} degrees over the picture's (the shot's {})", above, expected);
-        return Math.abs(above - expected) < 3;
     }
 
     /** Whether (world x, z) is on the playground's picnic blanket (map 92: tiles x 11.03..14.97, y 15.09..17.94). */

@@ -3,17 +3,19 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 
 /**
- * TV GIRL walking, as OMORI and its friends walk (RPG Maker's character sheet, as OMORI's img/characters): a row for each
- * way she faces (down, left, right, up), three frames across (a step, standing, the other step), played 0 1 2 1. Made
- * from the user's sprite of her standing (textures/entity/tv_house/tv_girl/idle.png: 64 x 64, its art 32 x 32 drawn
- * twice as big):
+ * TV GIRL walking, as OMORI and its friends walk (RPG Maker's character sheet, as OMORI's img/characters: AUBREY's in
+ * DW_AUBREY.png the model for the steps): a row for each way she faces (down, left, right, up), three frames across (a
+ * step, standing, the other step), played 0 1 2 1. Made from the user's sprite of her standing
+ * (textures/entity/tv_house/tv_girl/idle.png: 64 x 64, its art 32 x 32 drawn twice as big):
  * <ul>
- * <li>down: standing as drawn; stepping, her body a pixel lower, a foot up, her arms swinging (one hand up, the other
- * down);</li>
+ * <li>down: standing as drawn; stepping, her body a pixel lower (her dress whole), a foot up, her arms (the thin dark
+ * ones from her television's corners down to her hands, apart from her dress) swinging: one hand up and out, the other
+ * down;</li>
  * <li>up: her back: her bow as from the front, the back of her television (its casing, vents across it), the back of her
  * dress; stepping as down;</li>
- * <li>left: side on (drawn here in her colours): her television's side (its screen's edge in front, vents), her bow seen
- * from the side, her dress, the arm nearer swinging, her legs apart or together;</li>
+ * <li>left: side on, her television as OMORI draws her side on (DW_OT_tvgirl_sit.png: dark, its screen's light edge in
+ * front, its back lighter), her bow from the side; her dress, the arm nearer (as thick as hers, its hand) hanging, swung
+ * back, swung forward; her legs together or apart;</li>
  * <li>right: left, mirrored.</li>
  * </ul>
  * Writes the sheet (192 x 256): its frame for down standing is her sprite as it is.
@@ -22,9 +24,17 @@ import java.io.File;
 public class TvGirlWalk {
 
     static final int ART = 32;
-    /** Her colours (as drawn: the sprite's own, a little noisy, settled on these). */
+    /** Her colours (as drawn: the sprite's own, a little noisy, settled on these); her side's (OMORI's). */
     static final int OUTLINE = 0xFF6C0EFF, PINK = 0xFFFF75D6, YELLOW = 0xFFFFEF99, BLUE = 0xFFA6C0FD, WHITE = 0xFFFFFFFF,
-            LIGHT_PINK = 0xFFFFD7FF, GREY = 0xFFEFE7F8;
+            LIGHT_PINK = 0xFFFFD7FF, GREY = 0xFFEFE7F8, SIDE_BACK = 0xFF5E81D5, SIDE_SHADE = 0xFF6732F2;
+    /**
+     * Her arms seen from the front (x, y of her art): the left one (as seen) from her television's corner down to her hand;
+     * the right one, its mirror. Swung up (its hand up a pixel, out a pixel) or down (its hand down a pixel).
+     */
+    static final int[][] ARM = {{7, 19}, {8, 19}, {6, 20}, {7, 20}, {6, 21}, {7, 21}, {4, 22}, {5, 22}, {6, 22}, {4, 23}, {5, 23}};
+    static final int[][] ARM_UP = {{7, 19}, {8, 19}, {6, 20}, {7, 20}, {6, 21}, {7, 21}, {3, 21}, {4, 21}, {5, 21}, {3, 22}, {4, 22}};
+    static final int[][] ARM_DOWN = {{7, 19}, {8, 19}, {6, 20}, {7, 20}, {6, 21}, {7, 21}, {5, 22}, {6, 22}, {4, 23}, {5, 23}, {6, 23},
+            {4, 24}, {5, 24}};
 
     public static void main(String[] a) throws Exception {
         BufferedImage idle = ImageIO.read(new File(a[0]));
@@ -57,10 +67,23 @@ public class TvGirlWalk {
     }
 
     /**
-     * A step (front or back): her body and head a pixel lower; one foot up (the left one seen: {@code leftUp}); her arms
-     * swinging (the hand on the side of the foot up, up a pixel; the other down).
+     * A step (front or back): one foot up (the left one seen: {@code leftUp}); her arms swinging (the left one up and the
+     * right one down then, else the other way); all over her legs a pixel lower (her dress whole, its hem on her shorts).
      */
     static int[][] step(int[][] art, boolean leftUp) {
+        // Her arms as they swing (her colour for them: her art's own at its shoulder).
+        int[][] upper = copy(art);
+        int arm = art[ARM[0][1]][ARM[0][0]];
+        for (int[] p : ARM) {
+            upper[p[1]][p[0]] = 0;
+            upper[p[1]][ART - 1 - p[0]] = 0;
+        }
+        for (int[] p : leftUp ? ARM_UP : ARM_DOWN) {
+            upper[p[1]][p[0]] = arm;
+        }
+        for (int[] p : leftUp ? ARM_DOWN : ARM_UP) {
+            upper[p[1]][ART - 1 - p[0]] = arm;
+        }
         int[][] out = new int[ART][ART];
         // Her shorts and legs where they stand (the foot up, a pixel up).
         for (int y = 25; y < ART; y++) {
@@ -70,16 +93,11 @@ public class TvGirlWalk {
                 }
             }
         }
-        // Her head and dress a pixel lower over them (its hem on her shorts), her arms apart: swinging.
+        // Her head, arms and dress a pixel lower over them.
         for (int y = 0; y < 25; y++) {
             for (int x = 0; x < ART; x++) {
-                if (art[y][x] == 0) {
-                    continue;
-                }
-                boolean arm = y >= 19 && (x <= 8 || x >= 23);
-                int to = y + 1 + (arm ? (x <= 8 == leftUp ? -1 : 1) : 0);
-                if (to < ART) {
-                    out[to][x] = art[y][x];
+                if (upper[y][x] != 0) {
+                    out[y + 1][x] = upper[y][x];
                 }
             }
         }
@@ -103,7 +121,8 @@ public class TvGirlWalk {
         for (int x = 13; x <= 18; x++) {
             out[15][x] = OUTLINE;
         }
-        // Her dress from behind: its collar, white down to its light pink hem, a little bow at her waist.
+        // Her dress from behind (between her arms, untouched): its collar, white down to its light pink hem, a little
+        // bow at her waist.
         String[] dress = {
                 "O..OWWWWWWWWO..O",
                 "..OWWWWWWWWWWO..",
@@ -116,85 +135,88 @@ public class TvGirlWalk {
     }
 
     /**
-     * Her side, facing left: her television side on (its screen's edge in front, outlined, its casing, vents), her bow seen
-     * from the side; her dress; the arm nearer hanging or swinging; her legs together or apart. A step, standing, the other
-     * step.
+     * Her side, facing left: her television as OMORI draws it side on (its screen's light edge in front, its side dark,
+     * its back lighter, two light lines low on it), her bow from the side over its front; her dress (its collar's pink in
+     * front); the arm nearer, as thick as hers, down from under her television to her hand: swung back, hanging, swung
+     * forward; her legs apart, together, apart. Stepping, all over her legs a pixel lower (as OMORI's).
      */
     static int[][][] side() {
-        // (Her middle where it is from the front, so she doesn't jump turning.)
+        // (Her middle where it is from the front, so she doesn't turn aside; S/V her television's back, lighter.)
         String[] head = {
                 "................................",
-                "...........OO....OO.............",
-                "..........OPPO..OPPO............",
-                "..........OYPPOOPPYO............",
-                "..........OPPOPPOPPO............",
-                "...........OOOPPOOO.............",
-                ".........OOOOOOOOOOOOO..........",
-                ".........OWOBBBBBBBBBO..........",
-                ".........OWOBBBBBBBBBBO.........",
-                ".........OWOBBOOOOOBBBO.........",
-                ".........OKOBBBBBBBBBBO.........",
-                ".........OWOBBOOOOOBBBO.........",
-                ".........OWOBBBBBBBBBBO.........",
-                ".........OKOBBOOOOOBBBO.........",
-                ".........OWOBBBBBBBBBBO.........",
-                ".........OWOBBBBBBBBBBO.........",
-                ".........OWOBBBBBBBBBO..........",
-                ".........OOOBBBBBBBBBO..........",
-                "..........OOOOOOOOOOO..........."};
-        // Below her head (from row 19): a step (her arm swung back, legs apart; all a pixel lower, as OMORI's, down to
-        // its hem on her shorts), standing (her arm hanging, legs together), the other step (her arm swung forward).
-        String[][] below = {
-                {"................................",
-                        "............OWWWO...............",
-                        "...........OKWWWWO..............",
-                        "...........OPPWWOWO.............",
-                        "..........OWPWWWWOO.............",
-                        "..........OWWWWWWWOO............",
-                        ".........OKKKKKKKKO.............",
-                        "...........OOOOOOO..............",
-                        "..........OOO..OOO..............",
-                        ".........OWWO..OWWO.............",
-                        ".........OOOO..OOOO.............",
-                        "........OPOOO...OOPO............",
-                        ".........OOO.....OO............."},
-                {"............OWWWO...............",
-                        "...........OKWWWWO..............",
-                        "...........OPPWOWWO.............",
-                        "..........OWPWWOWWO.............",
-                        "..........OWWWWOWWWO............",
-                        ".........OKKKKOOKKKO............",
-                        "..........OOOOOOOOO.............",
-                        "...........OOOOOOO..............",
-                        "............OOOOO...............",
-                        "............OWWO................",
-                        "............OOOO................",
-                        "...........OPOOO................",
-                        "............OOO................."},
-                {"................................",
-                        "............OWWWO...............",
-                        "...........OKWWWWO..............",
-                        "...........OPOWWWWO.............",
-                        "..........OWOWWWWWO.............",
-                        ".........OOWWWWWWWWO............",
-                        ".........OKKKKKKKKO.............",
-                        "...........OOOOOOO..............",
-                        "..........OOO..OOO..............",
-                        ".........OWWO..OWWO.............",
-                        ".........OOOO..OOOO.............",
-                        "........OPOOO..OOOPO............",
-                        ".........OOO...OOO.............."}};
+                "...............OO...............",
+                "..............OPPO..............",
+                "............OOYPYO..............",
+                ".........OO.OPPPPO..............",
+                ".........OPOPYPYPO..............",
+                ".........OOOOOOOOOO.............",
+                ".........OBBOOOOOOOOO...........",
+                ".........OBBOOOOOOOSVO..........",
+                ".........OBBOOOOOOOSVSO.........",
+                ".........OBBOOOOOOOSVVO.........",
+                ".........OBBOOOOOOOSVSO.........",
+                ".........OBBOOOOOOOSVVO.........",
+                ".........OBBOOOOOOOSVSO.........",
+                ".........OBBOOOOOOOSVVO.........",
+                ".........OBBOBBBBBOSVSO.........",
+                ".........OBBOOOOOOOSVOO.........",
+                ".........OBBOBBBBBOOOO..........",
+                ".........OOOOOOOOOO............."};
+        // Below her head: her dress, its collar's pink in front (the same for every frame).
+        String[] dress = {
+                "............OPWWWO..............",
+                "...........OPPWWWWO.............",
+                "...........OWPWWWWO.............",
+                "..........OWWWWWWWWO............",
+                "..........OWWWWWWWWO............",
+                "..........OKKKKKKKKO............",
+                "...........OOOOOOOO............."};
+        // The arm nearer (x, y from her shoulder under her television), two pixels thick, its hand: swung back (behind her
+        // dress), hanging, swung forward (before it).
+        int[][][] arms = {
+                {{15, 19}, {16, 19}, {16, 20}, {17, 20}, {17, 21}, {18, 21}, {18, 22}, {19, 22}, {19, 23}, {20, 23}, {19, 24}, {20, 24}},
+                {{15, 19}, {16, 19}, {15, 20}, {16, 20}, {15, 21}, {16, 21}, {15, 22}, {16, 22}, {14, 23}, {15, 23}, {16, 23}, {15, 24}},
+                {{15, 19}, {16, 19}, {14, 20}, {15, 20}, {13, 21}, {14, 21}, {12, 22}, {13, 22}, {10, 23}, {11, 23}, {12, 23}, {10, 24},
+                        {11, 24}}};
+        // Her shorts and legs: apart (the front one forward), together, apart (the back one's heel up).
+        String[][] legs = {
+                {"............OOOOOO..............",
+                        "...........OOO..OOO.............",
+                        "..........OWWO..OWWO............",
+                        "..........OOOO..OOOO............",
+                        ".........OPOOO...OOPO...........",
+                        "..........OOO.....OO............"},
+                {"............OOOOOO..............",
+                        ".............OOOO...............",
+                        ".............OWWO...............",
+                        ".............OOOO...............",
+                        "............OPOOO...............",
+                        ".............OOO................"},
+                {"............OOOOOO..............",
+                        "...........OOO..OOO.............",
+                        "..........OWWO..OWWO............",
+                        "..........OOOO..OOOO............",
+                        ".........OPOOO..OOOPO...........",
+                        "..........OOO...OOO............."}};
         int[][][] frames = new int[3][][];
         for (int f = 0; f < 3; f++) {
             int[][] art = new int[ART][ART];
-            stamp(art, head, 0, f == 1 ? 0 : 1, false);
-            stamp(art, below[f], 0, 19, false);
+            int dip = f == 1 ? 0 : 1;
+            stamp(art, legs[f], 0, 26, false);
+            stamp(art, head, 0, dip, false);
+            stamp(art, dress, 0, 19 + dip, false);
+            for (int[] p : arms[f]) {
+                art[p[1] + dip][p[0]] = OUTLINE;
+            }
             frames[f] = art;
         }
         return frames;
     }
 
-    /** Letters onto the art from (x0, y0): O P Y B W K G her colours, '.' clear (left as it is, unless {@code clear}). */
+    /**
+     * Letters onto the art from (x0, y0): O P Y B W K G her colours, S V her television's back side on, '.' clear (left as
+     * it is, unless {@code clear}).
+     */
     static void stamp(int[][] art, String[] rows, int x0, int y0, boolean clear) {
         for (int r = 0; r < rows.length; r++) {
             for (int c = 0; c < rows[r].length(); c++) {
@@ -210,6 +232,8 @@ public class TvGirlWalk {
                     case 'W' -> WHITE;
                     case 'K' -> LIGHT_PINK;
                     case 'G' -> GREY;
+                    case 'S' -> SIDE_BACK;
+                    case 'V' -> SIDE_SHADE;
                     default -> 0;
                 };
                 if (colour != 0 || clear) {
