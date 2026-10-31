@@ -56,6 +56,10 @@ public final class MariFaces {
         String[][] ladder = {{"story.heights.0", "gentle"}, {"story.sky.watch_out", "surprised"}, {"story.sky.wake.0", "worried"},
                 {"story.sky.wake.1", "worried"}, {"story.sky.wake.2", "gentle"}, {"story.sky.wake.3", "talk"}, {"story.rush.0", "worried"}};
         for (String[] l : ladder) line(l[0], l[1]);
+        // Talking to TV GIRL on her house's screen with OMORI.
+        line("story.tv_girl.with_mari.0", "surprised");
+        line("story.tv_girl.with_mari.2", "talk");
+        line("story.tv_girl.with_mari.5", "laugh");
         // Her lemonade stand and her shop (headspace/MariShop).
         String[][] shop = {{"story.lemonade.0", "laugh"}, {"story.lemonade.1", "content"}, {"story.lemonade.2", "laugh"}, {"story.lemonade_back.0", "smug"},
                 {"story.lemonade_after.0", "gentle"}, {"story.lemonade_after.1", "laugh"}, {"mari.shop.lemonade.open", "content"},

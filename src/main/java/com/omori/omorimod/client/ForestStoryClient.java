@@ -179,26 +179,49 @@ public final class ForestStoryClient {
 
     // ---------------------------------------------------------------- a cinematic's own camera
 
-    /** A camera of its own (a marker), gliding from one place to another over its time, looking at one point. */
+    /**
+     * A camera of its own (a marker), gliding from one place to another over its time (curving towards a third on the way,
+     * if any), looking at one point (or from one to another).
+     */
     @Nullable
     private static net.minecraft.world.entity.Marker cinematic;
-    private static Vec3 camFrom = Vec3.ZERO, camTo = Vec3.ZERO, camLook = Vec3.ZERO;
+    private static Vec3 camFrom = Vec3.ZERO, camTo = Vec3.ZERO, camLook = Vec3.ZERO, camLookTo = Vec3.ZERO;
+    @Nullable
+    private static Vec3 camVia;
     private static long camStart, camMs;
 
     /** The camera out of OMORI's head: from {@code from} to {@code to} over {@code ms}, looking at {@code look}. */
     public static void cinematic(Vec3 from, Vec3 to, Vec3 look, long ms) {
+        cinematic(from, null, to, look, look, ms);
+    }
+
+    /**
+     * The camera out of OMORI's head (or on from where it is): from {@code from} to {@code to} over {@code ms}, curving
+     * towards {@code via} on the way (null: straight), its eyes going from {@code lookFrom} to {@code lookTo}.
+     */
+    public static void cinematic(Vec3 from, @Nullable Vec3 via, Vec3 to, Vec3 lookFrom, Vec3 lookTo, long ms) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
         }
-        cinematic = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        if (cinematic == null) {
+            cinematic = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, mc.level);
+        }
         camFrom = from;
+        camVia = via;
         camTo = to;
-        camLook = look;
+        camLook = lookFrom;
+        camLookTo = lookTo;
         camStart = Freeze.now();
         camMs = Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
         placeCamera();
         CameraFix.cameraOn(cinematic);
+    }
+
+    /** Where the cinematic's camera is now, or null (none). */
+    @Nullable
+    public static Vec3 cameraNow() {
+        return cinematic == null ? null : cinematic.position();
     }
 
     /** Back in OMORI's head. */
@@ -217,7 +240,9 @@ public final class ForestStoryClient {
 
     private static void placeCamera() {
         float t = Mth.clamp((Freeze.now() - camStart) / (float) camMs, 0, 1), ease = t * t * (3 - 2 * t);
-        Vec3 at = camFrom.lerp(camTo, ease), to = camLook.subtract(at);
+        // (Curving: a quadratic Bezier through from and to, pulled towards via.)
+        Vec3 at = camVia == null ? camFrom.lerp(camTo, ease) : camFrom.lerp(camVia, ease).lerp(camVia.lerp(camTo, ease), ease);
+        Vec3 to = camLook.lerp(camLookTo, ease).subtract(at);
         float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
         cinematic.moveTo(at.x, at.y, at.z, yaw, pitch);
         cinematic.setOldPosAndRot();

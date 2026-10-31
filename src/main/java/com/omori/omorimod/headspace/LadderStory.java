@@ -51,7 +51,8 @@ import java.util.UUID;
  * it cookies until it is well (LADDER_COOKIES), and says what happened; the camera on the house; OMORI still sat (beat
  * "sky"). Once it gets up: "Wait, OMORI, there's no rush. Take it easy!" (beat "rush"), and she gets up too.</li>
  * <li>The house touched (touchTv): it shakes a little, crackling; its picture changes, static a moment: TV GIRL looking
- * out at OMORI, asking where she is (beat "tv_girl"); its colour bars again once she has said it.</li>
+ * out at OMORI, asking where she is (beat "tv_girl"; with "Mari?" there, she and TV GIRL talk on, and the camera ends on
+ * the house's cord, unplugged behind it: beat "tv_girl_mari"); its colour bars again once it is over.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -67,9 +68,15 @@ public final class LadderStory {
     private static final int COOKIE_EVERY = 40;
     /**
      * The house's place: by the playground's way out, over the banana there, its grass block (the portal) on its left as
-     * seen from the playground (tiles: its middle), facing north (the playground).
+     * seen from the playground, a little way off (tiles: its middle), facing north (the playground).
      */
-    public static final float TV_X = 16.47F, TV_Y = 36.5F;
+    public static final float TV_X = 16.97F, TV_Y = 36.5F;
+    /**
+     * Touching the house, OMORI hops back to at least this far (blocks) in front of its screen; how far a hop goes for
+     * each block a tick it starts with (up HOP_UP: its first tick still on the ground, slowed as on it; some 7 in the air;
+     * a little slide after: as measured).
+     */
+    private static final double TV_STEP_BACK = 3.6, HOP_REACH = 4.7, HOP_UP = 0.3;
     /** At the picnic after its fall: OMORI sits this far west of "Mari?" (blocks: both on its blanket), facing her. */
     public static final double SEAT_WEST = 2;
     private static final String SEAT_TAG = OmoriMod.MOD_ID + ".ladder_seat";
@@ -253,8 +260,12 @@ public final class LadderStory {
                 standMari(player.server);
                 return true;
             }
-            case "tv_girl" -> {
-                // She has said it: its bars again.
+            case "tv_girl", "tv_girl_mari" -> {
+                // She has said it: its bars again ("Mari?"'s eyes off it).
+                MariEntity mari = MariStory.find(player.server);
+                if (mari != null) {
+                    mari.watch(null, 0);
+                }
                 for (TvHouseEntity tv : player.level().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))) {
                     tv.setScreen(TvHouseEntity.BARS);
                 }
@@ -340,7 +351,9 @@ public final class LadderStory {
 
     /**
      * OMORI touches the house: it shakes a little, crackling; its screen on its bars and OMORI in no scene, its picture
-     * changes too: TV GIRL looking out at it, asking where she is (beat "tv_girl"); its bars again once she has said it.
+     * changes too, OMORI hopping back from it (to TV_STEP_BACK in front of it): TV GIRL looking out at it, asking where
+     * she is (beat "tv_girl"); with "Mari?" following it, near, she comes to its side, turned to the screen, and they talk
+     * on (beat "tv_girl_mari"); its bars again once it is over.
      */
     public static void touchTv(ServerPlayer player, TvHouseEntity tv) {
         tv.shake();
@@ -348,7 +361,52 @@ public final class LadderStory {
             return;
         }
         tv.setScreen(TvHouseEntity.TV_GIRL);
-        ForestStory.beat(player, "tv_girl");
+        // (Startled, OMORI hops back from it, to see it all: its client's scene, hopBack. Where it lands.)
+        Vec3 stand = player.position().add(hopBack(tv, player.position()).multiply(HOP_REACH, 0, HOP_REACH));
+        MariEntity mari = mariWith(player);
+        if (mari == null) {
+            ForestStory.beat(player, "tv_girl");
+            return;
+        }
+        // At its side away from the house's middle (the camera on the screen is aside the other way), a little behind it.
+        Vec3 screen = tv.position().add(0, TvHouseEntity.SCREEN_UP, 0);
+        Vec3 toScreen = screen.subtract(stand).multiply(1, 0, 1).normalize();
+        Vec3 side = new Vec3(-toScreen.z, 0, toScreen.x);
+        Vec3 across = new Vec3(Math.cos(Math.toRadians(tv.getYRot())), 0, Math.sin(Math.toRadians(tv.getYRot())));
+        if (stand.subtract(tv.position()).dot(across) * side.dot(across) < 0) {
+            side = side.scale(-1);
+        }
+        Vec3 at = MariStory.safeSpot(player.serverLevel(), stand.add(side.scale(1.3)).subtract(toScreen.scale(0.4)));
+        mari.getNavigation().stop();
+        mari.moveTo(at.x, at.y, at.z, yawTo(at, screen), 0);
+        mari.setYHeadRot(mari.getYRot());
+        mari.watch(screen, TvHouseEntity.GIRL_AT_MOST);
+        ForestStory.beat(player, "tv_girl_mari");
+    }
+
+    /**
+     * OMORI touching the house from there, startled: how it hops back from it (its motion as it starts: none when it is
+     * TV_STEP_BACK in front of its screen already; landing about HOP_REACH times as far as it goes a tick).
+     */
+    public static Vec3 hopBack(TvHouseEntity tv, Vec3 from) {
+        Vec3 front = Vec3.directionFromRotation(0, tv.getYRot());
+        double ahead = from.subtract(tv.position()).dot(front) - TvHouseEntity.SCREEN_OUT;
+        if (ahead >= TV_STEP_BACK) {
+            return Vec3.ZERO;
+        }
+        double back = (TV_STEP_BACK - ahead) / HOP_REACH;
+        return new Vec3(front.x * back, HOP_UP, front.z * back);
+    }
+
+    /** Whether someone near that house is in its scene now (TV GIRL is talking to them: she stays on). */
+    static boolean tvGirlWatched(TvHouseEntity tv) {
+        for (ServerPlayer player : tv.level().getEntitiesOfClass(ServerPlayer.class, tv.getBoundingBox().inflate(32))) {
+            String beat = ForestStory.playing(player);
+            if ("tv_girl".equals(beat) || "tv_girl_mari".equals(beat)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The house by the playground's way out (once it has come down), if it isn't there (one from elsewhere moved there). */

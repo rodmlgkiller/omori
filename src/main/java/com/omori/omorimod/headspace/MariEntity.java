@@ -174,6 +174,17 @@ public class MariEntity extends PathfinderMob {
         return owner() != null ? owner() : waitingFor;
     }
 
+    /** What she looks at instead of OMORI while near it (a scene's: TV GIRL's screen), until when (her tickCount); or null. */
+    @Nullable
+    private net.minecraft.world.phys.Vec3 watching;
+    private int watchingUntil;
+
+    /** Her eyes on that for at most {@code ticks} (instead of on OMORI), or back on OMORI (null). */
+    public void watch(@Nullable net.minecraft.world.phys.Vec3 at, int ticks) {
+        watching = at;
+        watchingUntil = tickCount + ticks;
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -393,6 +404,10 @@ public class MariEntity extends PathfinderMob {
 
     /** Following OMORI: walks after them, and catches up (next to them) when left far behind. */
     private final class FollowOwner extends Goal {
+        /** Ticks she has been on her way to her spot at the long ladder's foot, at most (then there). */
+        private static final int WAIT_STUCK = 60;
+        private int waitStuck;
+
         FollowOwner() {
             setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
         }
@@ -400,8 +415,9 @@ public class MariEntity extends PathfinderMob {
         @Override
         public boolean canUse() {
             Player owner = ownerPlayer();
-            // (TOAST too: floating after OMORI, as OMORI's party does out of battle.)
-            return owner != null && !owner.isSpectator() && distanceToSqr(owner) > 9;
+            // (TOAST too: floating after OMORI, as OMORI's party does out of battle. Watching a scene's thing by it, she
+            // stays put unless it goes far.)
+            return owner != null && !owner.isSpectator() && distanceToSqr(owner) > (watching != null && tickCount < watchingUntil ? 8 * 8 : 9);
         }
 
         @Override
@@ -422,14 +438,25 @@ public class MariEntity extends PathfinderMob {
                 return;
             }
             getLookControl().setLookAt(owner, 30, 30);
-            // OMORI up the long ladder (LadderStory): she waits at its foot (no catching up with it up there).
+            // OMORI up the long ladder (LadderStory): she waits at its foot (no catching up with it up there); somewhere
+            // she can't walk there from (behind the ladder), there anyway after a while.
             net.minecraft.world.phys.Vec3 wait = LadderStory.waitingSpot(owner);
             if (wait != null) {
-                if (distanceToSqr(wait) > 1.5 * 1.5 && tickCount % 10 == 0) {
+                if (distanceToSqr(wait) <= 1.5 * 1.5) {
+                    waitStuck = 0;
+                    return;
+                }
+                if (tickCount % 10 == 0) {
                     getNavigation().moveTo(wait.x, wait.y, wait.z, 1);
+                }
+                if (++waitStuck > WAIT_STUCK && getNavigation().isDone()) {
+                    moveTo(wait.x, wait.y, wait.z, getYRot(), getXRot());
+                    getNavigation().stop();
+                    waitStuck = 0;
                 }
                 return;
             }
+            waitStuck = 0;
             if (distanceToSqr(owner) > 16 * 16) {
                 catchUp(owner);
             } else if (tickCount % 5 == 0) {
@@ -481,6 +508,12 @@ public class MariEntity extends PathfinderMob {
 
         @Override
         public void tick() {
+            // (Something of a scene's to look at instead, for a while.)
+            if (watching != null && tickCount < watchingUntil) {
+                getLookControl().setLookAt(watching.x, watching.y, watching.z, 10, 30);
+                return;
+            }
+            watching = null;
             if (looked != null) {
                 getLookControl().setLookAt(looked.getX(), looked.getEyeY(), looked.getZ(), 10, 30);
             }

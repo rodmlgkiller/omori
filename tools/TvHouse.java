@@ -33,7 +33,8 @@ public class TvHouse {
     static final int OUTLINE = 0xFF2A1C4E, CASING = 0xFF822ADC, CASING_DARK = 0xFF6820B8, CASING_LIGHT = 0xFF9A48EE,
             TOP = 0xFF8A63FF, TOP_EDGE = 0xFFA68CFF, BEZEL = 0xFF33235F, BEZEL_LIGHT = 0xFF4E3990, BEZEL_DARK = 0xFF1F1540,
             SHADOW = 0xFF140D26, GRILLE = 0xFF1A1236, LED = 0xFFFF4F6E, LED_LIGHT = 0xFFFFB0C0, KNOB = 0xFF5A4699,
-            KNOB_LIGHT = 0xFF8A78D0, FOOT = 0xFF22183F;
+            KNOB_LIGHT = 0xFF8A78D0, FOOT = 0xFF22183F, CABLE = 0xFF231838, CABLE_LIGHT = 0xFF453670, PRONG = 0xFFDCD8F0,
+            PRONG_DARK = 0xFF9C96B8;
     /** The drawing's colour bars (left to right) and its static's specks. */
     static final int[] BARS = {0xFFECECEC, 0xFF76E3FF, 0xFF00F5F4, 0xFF00FF2D, 0xFFFF45ED, 0xFFFF4545, 0xFF444AFF};
     static final int[] SPECKS = {0xFFF1FF37, 0xFFAD33CB, 0xFF00FF2D, 0xFFFF45ED, 0xFFECECEC, 0xFF76E3FF};
@@ -98,6 +99,10 @@ public class TvHouse {
         box(-3, 56, 0, -1, 86, 2, rod, rod, rod, rod, rodEnd, rodEnd, "\"rotate\": {\"angle\": 27, \"origin\": [-2, 56, 1]}");
         box(1, 56, 0, 3, 86, 2, rod, rod, rod, rod, rodEnd, rodEnd, "\"rotate\": {\"angle\": -42, \"origin\": [2, 56, 1]}");
 
+        // Its power cord: out of its back, low, under the tube's bulge; dropping to the ground behind it, winding back, its
+        // plug lying loose behind it (towards its left, seen from the front): unplugged.
+        float[] plug = cable(CABLE_WAY);
+
         ImageIO.write(atlas, "png", new File(a[0]));
         ImageIO.write(bars(), "png", new File(screens, "screen_bars.png"));
         ImageIO.write(glass(), "png", new File(screens, "screen_glass.png"));
@@ -109,9 +114,63 @@ public class TvHouse {
                 + "      \"bars\": {\"texture\": \"omori:textures/entity/tv_house/screen_bars.png\", \"frames\": " + SCREEN_FRAMES + ", \"ticks\": " + SCREEN_TICKS + "},\n"
                 + "      \"static\": {\"texture\": \"omori:textures/entity/tv_house/screen_static.png\", \"frames\": " + STATIC_FRAMES + ", \"ticks\": 1}\n"
                 + "    }},\n"
+                + String.format(Locale.ROOT, "  \"cable\": {\"plug\": [%.2f, %.2f, %.2f]},\n", plug[0], plug[1], plug[2])
                 + "  \"boxes\": [\n    " + String.join(",\n    ", boxes) + "\n  ]\n}\n";
         Files.writeString(Path.of(a[2]), json);
         System.out.println("boxes " + boxes.size() + ", atlas used to row " + (packY + rowH));
+    }
+
+    /**
+     * The power cord's way (px, its middle): out of the back under the bulge, dropping (the first two pieces tipped down),
+     * along the ground (the rest turned), its plug after the last.
+     */
+    static final float[][] CABLE_WAY = {{-20, 5, -7}, {-20, 4, -10}, {-20, 1, -14}, {-19, 1, -21}, {-17, 1, -27}, {-17, 1, -33},
+            {-20, 1, -38}, {-26, 1, -41}, {-32, 1, -42}};
+
+    /**
+     * A cord through these points: a 2 px thick piece from each to the next (each a box along -z from its start, turned to
+     * the next: tipped about x where it drops, turned about y on the ground; a pixel over each end, so its joints close);
+     * at its end a sleeve and a plug lying on the ground, two prongs out of it. Returns the plug's middle (px).
+     */
+    static float[] cable(float[][] way) {
+        int[] top = place(flat(2, 2, CABLE_LIGHT, CABLE_LIGHT), 2, 2), side = place(flat(2, 2, CABLE, CABLE), 2, 2);
+        int[] under = place(flat(2, 2, SHADOW, SHADOW), 2, 2);
+        float yaw = 0;
+        for (int i = 0; i + 1 < way.length; i++) {
+            float[] a = way[i], b = way[i + 1];
+            float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            String turn;
+            if (dx == 0) {
+                turn = rotate("x", (float) Math.toDegrees(Math.atan2(dy, -dz)), a);
+            } else if (dy == 0) {
+                yaw = (float) Math.toDegrees(Math.atan2(-dx, -dz));
+                turn = rotate("y", yaw, a);
+            } else {
+                throw new IllegalArgumentException("A cord's piece either drops or lies on the ground: " + i);
+            }
+            boxF(a[0] - 1, a[1] - 1, a[2] - length - 1, a[0] + 1, a[1] + 1, a[2] + 1, side, side, side, side, top, under, turn);
+        }
+        // Its sleeve and its plug (outlined, lighter on top), turned as its last piece, lying on the ground; its prongs.
+        float[] end = way[way.length - 1];
+        String turn = rotate("y", yaw, end);
+        int[] sleeve = place(flat(3, 3, CABLE, CABLE), 3, 3);
+        boxF(end[0] - 1.5F, 0, end[2] - 3, end[0] + 1.5F, 3, end[2], sleeve, sleeve, sleeve, sleeve, sleeve, sleeve, turn);
+        int[] plugTop = place(flat(6, 7, BEZEL_LIGHT, OUTLINE), 6, 7), plugSide = place(flat(7, 4, BEZEL, OUTLINE), 7, 4);
+        int[] plugEnd = place(flat(6, 4, BEZEL, OUTLINE), 6, 4), plugUnder = place(flat(6, 7, BEZEL_DARK, OUTLINE), 6, 7);
+        boxF(end[0] - 3, 0, end[2] - 10, end[0] + 3, 4, end[2] - 3, plugEnd, plugEnd, plugSide, plugSide, plugTop, plugUnder, turn);
+        int[] prong = place(flat(1, 3, PRONG, PRONG), 1, 3), prongEnd = place(flat(1, 1, PRONG_DARK, PRONG_DARK), 1, 1);
+        for (float x : new float[]{-2, 1}) {
+            boxF(end[0] + x, 1.5F, end[2] - 13, end[0] + x + 1, 2.5F, end[2] - 10, prongEnd, prongEnd, prong, prong, prong, prong, turn);
+        }
+        // (Its middle: 6.5 px on from the cord's end, along it.)
+        double r = Math.toRadians(yaw);
+        return new float[]{(float) (end[0] - 6.5 * Math.sin(r)), 2, (float) (end[2] - 6.5 * Math.cos(r))};
+    }
+
+    /** A box's turn about one axis ("x", "y", "z") through a point (px). */
+    static String rotate(String axis, float angle, float[] origin) {
+        return String.format(Locale.ROOT, "\"rotate\": {\"axis\": \"%s\", \"angle\": %.2f, \"origin\": [%.2f, %.2f, %.2f]}", axis, angle,
+                origin[0], origin[1], origin[2]);
     }
 
     /** A face sideways: its picture's first {@code h} rows (the frame's lips are as tall as their bars). */
@@ -359,6 +418,19 @@ public class TvHouse {
             if (all[i] != null) faces.add("\"" + names[i] + "\": " + uv(all[i]));
         }
         boxes.add(String.format(Locale.ROOT, "{\"from\": [%d, %d, %d], \"to\": [%d, %d, %d], \"faces\": {%s}%s}",
+                x0, y0, z0, x1, y1, z1, String.join(", ", faces), extra == null ? "" : ", " + extra));
+    }
+
+    /** A box as {@link #box}, its corners anywhere (not only on whole pixels). */
+    static void boxF(float x0, float y0, float z0, float x1, float y1, float z1, int[] front, int[] back, int[] left, int[] right, int[] up,
+                     int[] down, String extra) {
+        List<String> faces = new ArrayList<>();
+        String[] names = {"south", "north", "west", "east", "up", "down"};
+        int[][] all = {front, back, left, right, up, down};
+        for (int i = 0; i < 6; i++) {
+            if (all[i] != null) faces.add("\"" + names[i] + "\": " + uv(all[i]));
+        }
+        boxes.add(String.format(Locale.ROOT, "{\"from\": [%.2f, %.2f, %.2f], \"to\": [%.2f, %.2f, %.2f], \"faces\": {%s}%s}",
                 x0, y0, z0, x1, y1, z1, String.join(", ", faces), extra == null ? "" : ", " + extra));
     }
 

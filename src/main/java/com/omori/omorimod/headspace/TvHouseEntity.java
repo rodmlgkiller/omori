@@ -25,7 +25,8 @@ import net.minecraft.world.phys.AABB;
  * a wall (its box as wide as the television across, as deep, as tall, its antenna over it).
  * <p>
  * Its screen shows its colour bars, or TV GIRL looking out (SCREEN: when it changes, static a moment). Touched
- * (LadderStory.touchTv), it shakes a little (SHAKES: how many times it has).
+ * (LadderStory.touchTv), it shakes a little (SHAKES: how many times it has). Its power cord lies unplugged behind it
+ * (only drawn: TvHouseRenderer.plugAt).
  */
 public class TvHouseEntity extends Entity {
 
@@ -42,8 +43,11 @@ public class TvHouseEntity extends Entity {
     public static final int BARS = 0, TV_GIRL = 1;
     /** How long (ticks) it shakes when touched; how long its screen's static lasts when it changes. */
     public static final int SHAKE_TICKS = 14, SWITCH_TICKS = 10;
-    /** TV GIRL off again this long (ticks) after she came on, at the latest (her lines never over: nobody watching). */
-    private static final int GIRL_AT_MOST = 20 * 120;
+    /**
+     * TV GIRL off again this long (ticks) after she came on, at the latest (her lines never over: nobody watching); while
+     * someone is still in her scene, checked again this often.
+     */
+    static final int GIRL_AT_MOST = 20 * 120, GIRL_AGAIN = 20 * 10;
 
     private static final EntityDataAccessor<Integer> SCREEN = SynchedEntityData.defineId(TvHouseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> SHAKES = SynchedEntityData.defineId(TvHouseEntity.class, EntityDataSerializers.INT);
@@ -109,7 +113,11 @@ public class TvHouseEntity extends Entity {
     public void tick() {
         super.tick();
         if (!level().isClientSide && screen() == TV_GIRL && tickCount > girlUntil) {
-            setScreen(BARS);
+            if (LadderStory.tvGirlWatched(this)) {
+                girlUntil = tickCount + GIRL_AGAIN;
+            } else {
+                setScreen(BARS);
+            }
         }
     }
 
