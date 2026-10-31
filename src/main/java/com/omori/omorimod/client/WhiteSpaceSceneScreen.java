@@ -425,6 +425,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "rush" -> screen.storyLines("rush", 1);
             case "tv_girl" -> screen.tvGirl(false);
             case "tv_girl_mari" -> screen.tvGirl(true);
+            case "tv_cord" -> screen.tvCord();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -648,6 +649,67 @@ public class WhiteSpaceSceneScreen extends Screen {
         then(call(ForestStoryClient::endCinematic), call(ForestStoryClient::unfocus));
     }
 
+    /**
+     * TV GIRL's house's cord's scene (frames, 60 a second): the screen going black and back; OMORI's walk with the plug (at
+     * most); its arm reaching out; everything glitching till it holds; after.
+     */
+    private static final int TV_CORD_FADE = 20, TV_CORD_WALK_MOST = 420, TV_CORD_REACH = 20, TV_CORD_SURGE = 300, TV_CORD_AFTER = 80;
+    /** How long the camera's eyes take to go from where OMORI takes the plug to where it plugs it in (ms: the walk's). */
+    private static final long TV_CORD_PAN_MS = 1800;
+    /**
+     * The camera on it (the house's pixels): before the house, off to its left a little, up (its screen on the right, the
+     * grass block on the left, OMORI coming along between them from behind its left side); its eyes from where OMORI takes
+     * the plug (behind the house's left side) to between the house and the block, where it plugs it in.
+     */
+    private static final net.minecraft.world.phys.Vec3 TV_CORD_CAMERA = new net.minecraft.world.phys.Vec3(-58, 42, 104),
+            TV_CORD_LOOK_FROM = new net.minecraft.world.phys.Vec3(-40, 14, -40), TV_CORD_LOOK = new net.minecraft.world.phys.Vec3(-46, 14, 6);
+
+    /**
+     * The red hand's plug touched (LadderStory.touchPlug): "Connect to" the world being played (its name as the file it is,
+     * glitched as can be: TvCordClient.worldName)? YES, or NO, which can't be (it glitches into YES, as when "Mari?" asks
+     * OMORI to join her). Black; OMORI behind the house, its plug in hand (TV_CORD_TAKE); the camera before the house's
+     * left side as OMORI walks with it to the grass block by it, the cord after it; its arm out: plugged in (TV_CORD_PLUG).
+     * Everything glitching, the house and the block hardest, dying down till they hold (TvCordClient.surge); calm.
+     */
+    private void tvCord() {
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        Component where = storyLine("tv_cord.ask", TvCordClient.worldName());
+        Step ask = message(where, List.of(line("yes"), line("no")), -1, null);
+        then(f -> {
+            boolean done = ask.update(f);
+            Message m = message;
+            if (m != null && m.text == where) {
+                m.forbidden = 1;
+                m.instead = 0;
+                glitching(m);
+            }
+            return done;
+        });
+        if (tv == null) {
+            return;
+        }
+        then(fade(1, TV_CORD_FADE), send(WhiteSpaceActionPayload.Action.TV_CORD_TAKE), wait(TV_CORD_FADE),
+                call(() -> {
+                    net.minecraft.world.phys.Vec3 camera = TvHouseRenderer.world(tv, TV_CORD_CAMERA);
+                    ForestStoryClient.cinematic(camera, null, camera, TvHouseRenderer.world(tv, TV_CORD_LOOK_FROM), TvHouseRenderer.world(tv, TV_CORD_LOOK),
+                            TV_CORD_PAN_MS);
+                    TvCordClient.walk(com.omori.omorimod.headspace.LadderStory.cordStand(tv), com.omori.omorimod.headspace.LadderStory.cordBlock());
+                }),
+                fade(0, TV_CORD_FADE),
+                // (Its own pace, as the walk's: not the scene's.)
+                f -> TvCordClient.arrived() || f > TV_CORD_WALK_MOST * speed,
+                call(() -> {
+                    var player = Minecraft.getInstance().player;
+                    if (player != null) {
+                        // (Its left hand, the plug's: TvHouseRenderer.)
+                        player.swing(net.minecraft.world.InteractionHand.OFF_HAND);
+                    }
+                    TvCordClient.reach((long) (TV_CORD_REACH * 1000 / 60F / speed));
+                }), wait(TV_CORD_REACH), send(WhiteSpaceActionPayload.Action.TV_CORD_PLUG),
+                call(() -> TvCordClient.surge((long) (TV_CORD_SURGE * 1000 / 60F / speed))), wait(TV_CORD_SURGE),
+                sound(ModSounds.HEADSPACE_CALM_DOWN, 1), wait(TV_CORD_AFTER), call(ForestStoryClient::endCinematic));
+    }
+
     /** The house nearest OMORI, or null (none near). */
     @Nullable
     private static com.omori.omorimod.headspace.TvHouseEntity nearestTv() {
@@ -798,6 +860,7 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (beat != null) {
             ForestStoryClient.unfocus();
             ForestStoryClient.endCinematic();
+            TvCordClient.stop();
             PacketDistributor.sendToServer(new com.omori.omorimod.network.StoryActionPayload(beat));
             beat = null;
         }

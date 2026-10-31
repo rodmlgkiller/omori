@@ -11157,6 +11157,68 @@ public final class OmoriTestMod {
         serverUntil(20, "...its colour bars again", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
                 player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
         until(40, "...TV GIRL no longer heard", () -> clientTv() != null && !com.omori.omorimod.client.TvHouseRenderer.heardForTests(clientTv()));
+        // Its cord: the red hand over its plug now; touched, "Connect to" the world (its name glitched)? NO glitching into
+        // YES; OMORI walking its plug to the grass block, plugging it in; everything glitching till it holds.
+        until(60, "its cord to be plugged in now: the red hand over its plug", () -> clientPlug() != null && clientPlug().hinted());
+        serverCheck(1, "...(kept)", player -> com.omori.omorimod.headspace.LadderStory.cordForTests(player.server)[1]);
+        step(1, () -> cameraAt(clientPlug().position().add(4.5, 3, -5), clientPlug().position().add(0, 1.2, 0)));
+        step(10, () -> screenshot("omoritest_ladder_tv_cord_hand.png"));
+        step(1, () -> cameraAt(null, null));
+        step(1, () -> {
+            Vec3 at = clientPlug().position().add(1.8, 0, 0);
+            command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 90 37", at.x, at.y, at.z));
+        });
+        step(20, () -> check("by its plug, pointing at it", mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                && hit.getEntity() instanceof com.omori.omorimod.headspace.TvPlugEntity));
+        // (Its scene at its own pace.)
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        until(80, "touched: \"Connect to\" the world (its name as the file it is, glitched)? YES / NO", () -> sceneLineIs("headspace.omori.story.tv_cord.ask")
+                && scene().choices().size() == 2);
+        step(5, () -> screenshot("omoritest_ladder_tv_cord_ask.png"));
+        step(1, () -> scene().choose(1));
+        step(25, () -> screenshot("omoritest_ladder_tv_cord_no.png"));
+        until(240, "...NO can't be: it glitches into YES; black, OMORI by the plug, it in hand", () -> {
+            var tv = clientTv();
+            return tv != null && tv.cord() == com.omori.omorimod.headspace.TvHouseEntity.CORD_CARRIED && tv.carrier() == mc.player.getId();
+        });
+        serverCheck(1, "...\"Mari?\" stood by to watch, past the grass block, her eyes on it", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            Vec3 block = com.omori.omorimod.headspace.LadderStory.cordBlock();
+            LOGGER.info("[OMORITEST] \"Mari?\" at {} watching the cord (the grass block at {}, the house at {})", mari == null ? null : mari.position(), block, tvAt[0]);
+            return mari != null && mari.distanceToSqr(block.x, mari.getY(), block.z) < 3 * 3 && mari.getX() > block.x;
+        });
+        until(120, "...the camera on it, OMORI walking with the plug to the grass block", () -> com.omori.omorimod.client.ForestStoryClient.cinematicForTests()
+                && mc.player.getDeltaMovement().horizontalDistance() > 0.05);
+        step(8, () -> screenshot("omoritest_ladder_tv_cord_take.png"));
+        until(80, "...along the house's side, the cord after it out of its back", () -> mc.player.getZ() < tvAt[0].z + 1);
+        step(1, () -> screenshot("omoritest_ladder_tv_cord_carry.png"));
+        until(120, "...there: its arm out, the plug from its hand to the grass block", () -> com.omori.omorimod.client.TvCordClient.reached() > 0.6F);
+        step(1, () -> screenshot("omoritest_ladder_tv_cord_reach.png"));
+        until(300, "...plugged into the grass block: everything glitching, the house and the block hardest", () -> {
+            var tv = clientTv();
+            return tv != null && tv.cord() == com.omori.omorimod.headspace.TvHouseEntity.CORD_PLUGGED && com.omori.omorimod.client.TvHouseRenderer.surge() > 0.5F;
+        });
+        step(3, () -> screenshot("omoritest_ladder_tv_cord_glitch.png"));
+        until(400, "...dying down till they hold; over (the camera back in OMORI's eyes)", () -> scene() == null
+                && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests() && com.omori.omorimod.client.TvHouseRenderer.surge() == 0);
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(5, "...plugged in (kept), no plug lying to touch, OMORI before the grass block", player -> {
+            boolean[] cord = com.omori.omorimod.headspace.LadderStory.cordForTests(player.server);
+            var tvs = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, player.getBoundingBox().inflate(16));
+            var plugs = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvPlugEntity.class, player.getBoundingBox().inflate(16));
+            Vec3 stand = tvs.isEmpty() ? null : com.omori.omorimod.headspace.LadderStory.cordStand(tvs.get(0));
+            LOGGER.info("[OMORITEST] cord plugged {} hint {}, plugs {}, OMORI at {} (its spot {})", cord[0], cord[1], plugs.size(), player.position(), stand);
+            return cord[0] && !cord[1] && plugs.isEmpty() && !tvs.isEmpty() && tvs.get(0).cord() == com.omori.omorimod.headspace.TvHouseEntity.CORD_PLUGGED
+                    && stand != null && player.position().distanceTo(stand) < 0.8;
+        });
+        step(1, () -> cameraAt(tvAt[0].add(3.6, 2.6, -6.5), tvAt[0].add(2.9, 0.9, -0.4)));
+        until(40, "...the grass block held now (no glitches), as the house", () -> com.omori.omorimod.client.ForestPortalRenderer.heldForTests());
+        step(15, () -> screenshot("omoritest_ladder_tv_plugged.png"));
+        // (From behind: the cord out of its back, round its corner, up into the grass block.)
+        step(1, () -> cameraAt(tvAt[0].add(4.5, 2.4, 4.5), tvAt[0].add(2.8, 0.8, -0.3)));
+        step(15, () -> screenshot("omoritest_ladder_tv_plugged_back.png"));
+        step(1, () -> cameraAt(null, null));
         // Without "Mari?" (not following OMORI): TV GIRL's own lines only.
         serverCheck(1, "\"Mari?\" no longer following OMORI", player -> {
             var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
@@ -11203,6 +11265,15 @@ public final class OmoriTestMod {
     private static boolean onBlanket(Vec3 at) {
         float tx = Headspace.tileX(Headspace.PLAYGROUND, at.x), ty = Headspace.tileY(Headspace.PLAYGROUND, at.z);
         return tx > 11.03F && tx < 14.97F && ty > 15.09F && ty < 17.94F;
+    }
+
+    /** Where TV GIRL's house's plug lies, as the client has it (the nearest), or null. */
+    @Nullable
+    private static com.omori.omorimod.headspace.TvPlugEntity clientPlug() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return null;
+        return mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.TvPlugEntity.class, mc.player.getBoundingBox().inflate(32)).stream()
+                .min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(mc.player))).orElse(null);
     }
 
     /** TV GIRL's house as the client has it (the nearest), or null. */

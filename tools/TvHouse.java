@@ -148,23 +148,29 @@ public class TvHouse {
             } else {
                 throw new IllegalArgumentException("A cord's piece either drops or lies on the ground: " + i);
             }
-            boxF(a[0] - 1, a[1] - 1, a[2] - length - 1, a[0] + 1, a[1] + 1, a[2] + 1, side, side, side, side, top, under, turn);
+            boxF(a[0] - 1, a[1] - 1, a[2] - length - 1, a[0] + 1, a[1] + 1, a[2] + 1, side, side, side, side, top, under, turn + part("cable"));
         }
         // Its sleeve and its plug (outlined, lighter on top), turned as its last piece, lying on the ground; its prongs.
+        // (Each tagged with its part: the house drawn with its cord elsewhere leaves them out, draws them where it is.)
         float[] end = way[way.length - 1];
         String turn = rotate("y", yaw, end);
         int[] sleeve = place(flat(3, 3, CABLE, CABLE), 3, 3);
-        boxF(end[0] - 1.5F, 0, end[2] - 3, end[0] + 1.5F, 3, end[2], sleeve, sleeve, sleeve, sleeve, sleeve, sleeve, turn);
+        boxF(end[0] - 1.5F, 0, end[2] - 3, end[0] + 1.5F, 3, end[2], sleeve, sleeve, sleeve, sleeve, sleeve, sleeve, turn + part("sleeve"));
         int[] plugTop = place(flat(6, 7, BEZEL_LIGHT, OUTLINE), 6, 7), plugSide = place(flat(7, 4, BEZEL, OUTLINE), 7, 4);
         int[] plugEnd = place(flat(6, 4, BEZEL, OUTLINE), 6, 4), plugUnder = place(flat(6, 7, BEZEL_DARK, OUTLINE), 6, 7);
-        boxF(end[0] - 3, 0, end[2] - 10, end[0] + 3, 4, end[2] - 3, plugEnd, plugEnd, plugSide, plugSide, plugTop, plugUnder, turn);
+        boxF(end[0] - 3, 0, end[2] - 10, end[0] + 3, 4, end[2] - 3, plugEnd, plugEnd, plugSide, plugSide, plugTop, plugUnder, turn + part("plug"));
         int[] prong = place(flat(1, 3, PRONG, PRONG), 1, 3), prongEnd = place(flat(1, 1, PRONG_DARK, PRONG_DARK), 1, 1);
         for (float x : new float[]{-2, 1}) {
-            boxF(end[0] + x, 1.5F, end[2] - 13, end[0] + x + 1, 2.5F, end[2] - 10, prongEnd, prongEnd, prong, prong, prong, prong, turn);
+            boxF(end[0] + x, 1.5F, end[2] - 13, end[0] + x + 1, 2.5F, end[2] - 10, prongEnd, prongEnd, prong, prong, prong, prong, turn + part("prong"));
         }
         // (Its middle: 6.5 px on from the cord's end, along it.)
         double r = Math.toRadians(yaw);
         return new float[]{(float) (end[0] - 6.5 * Math.sin(r)), 2, (float) (end[2] - 6.5 * Math.cos(r))};
+    }
+
+    /** A box's part of the cord (cable, sleeve, plug, prong). */
+    static String part(String name) {
+        return ", \"part\": \"" + name + "\"";
     }
 
     /** A box's turn about one axis ("x", "y", "z") through a point (px). */

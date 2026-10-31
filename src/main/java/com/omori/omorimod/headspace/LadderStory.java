@@ -237,6 +237,16 @@ public final class LadderStory {
                     COOKIES.put(player.getUUID(), player.level().getGameTime());
                 }
             }
+            case TV_CORD_TAKE -> {
+                if ("tv_cord".equals(beat)) {
+                    takeCord(player);
+                }
+            }
+            case TV_CORD_PLUG -> {
+                if ("tv_cord".equals(beat)) {
+                    plugCord(player);
+                }
+            }
             default -> {
             }
         }
@@ -261,12 +271,34 @@ public final class LadderStory {
                 standMari(player.server);
                 return true;
             }
-            case "tv_girl", "tv_girl_mari" -> {
-                // She has said it: its bars again ("Mari?"'s eyes off it).
+            case "tv_cord" -> {
+                // ("Mari?"'s eyes off it. Over before it was plugged in: the cord back where it lay.)
                 MariEntity mari = MariStory.find(player.server);
                 if (mari != null) {
                     mari.watch(null, 0);
                 }
+                for (TvHouseEntity tv : player.level().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))) {
+                    if (tv.cord() == TvHouseEntity.CORD_CARRIED) {
+                        tv.setCord(TvHouseEntity.CORD_LYING, -1);
+                    }
+                    syncCord(player.serverLevel(), tv);
+                }
+                return true;
+            }
+            case "tv_girl", "tv_girl_mari" -> {
+                // She has said it: its bars again ("Mari?"'s eyes off it). With "Mari?": its cord to be plugged in (the red
+                // hand over it).
+                MariEntity mari = MariStory.find(player.server);
+                if (mari != null) {
+                    mari.watch(null, 0);
+                }
+                Data data = data(player.server);
+                if (beat.equals("tv_girl_mari") && !data.cordPlugged && !data.cordHint) {
+                    data.cordHint = true;
+                    data.setDirty();
+                }
+                player.serverLevel().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))
+                        .forEach(tv -> syncCord(player.serverLevel(), tv));
                 for (TvHouseEntity tv : player.level().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))) {
                     tv.setScreen(TvHouseEntity.BARS);
                 }
@@ -422,13 +454,153 @@ public final class LadderStory {
                 tv.moveTo(at.x, at.y, at.z, 180, 0);
             }
             there.stream().skip(1).forEach(Entity::discard);
+            syncCord(level, tv);
             return;
         }
         TvHouseEntity tv = ModEntities.TV_HOUSE.get().create(level);
         if (tv != null) {
             tv.moveTo(at.x, at.y, at.z, 180, 0);
             level.addFreshEntity(tv);
+            syncCord(level, tv);
         }
+    }
+
+    // ---------------------------------------------------------------- the house's power cord
+
+    /**
+     * Where its plug lies unplugged (its pixels, its middle on the ground: tools/TvHouse's CABLE_WAY's end, its plug on);
+     * where OMORI takes it from, before its left side's back (pixels); how far before the grass block (blocks) OMORI stands
+     * to plug it in, how far out of the block's middle (blocks) the plug goes in.
+     */
+    private static final Vec3 PLUG_PX = new Vec3(-38.4, 0, -43.1), CORD_TAKE_PX = new Vec3(-40, 0, -54);
+    private static final double CORD_STAND = 1.3;
+    /** (Well in: the block turns, its sides coming and going as it does.) */
+    public static final double CORD_BLOCK_FACE = 0.3;
+    /**
+     * Where "Mari?" (following OMORI) watches it from (the house's pixels: past the grass block from it; out of the way of
+     * OMORI's walk and the camera's eyes; near enough where OMORI plugs it in that she stays there after, not walking
+     * under the block to it), how long at most (ticks: its scene's over before).
+     */
+    private static final Vec3 CORD_MARI_PX = new Vec3(-90, 0, 8);
+    private static final int CORD_MARI_WATCH = 600;
+
+    /** The grass block (the way out) the house's cord is plugged into: its middle. */
+    public static Vec3 cordBlock() {
+        return ForestStory.portal();
+    }
+
+    /** Where OMORI stands to take the plug (on the ground behind the house, by its left side). */
+    public static Vec3 cordTake(TvHouseEntity tv) {
+        return tv.modelToWorld(CORD_TAKE_PX);
+    }
+
+    /** Where OMORI stands to plug it into the grass block (before it, the house's way, on the ground). */
+    public static Vec3 cordStand(TvHouseEntity tv) {
+        Vec3 block = cordBlock(), toHouse = tv.position().subtract(block).multiply(1, 0, 1).normalize();
+        return new Vec3(block.x + toHouse.x * CORD_STAND, tv.getY(), block.z + toHouse.z * CORD_STAND);
+    }
+
+    /**
+     * The house's cord as its story has it: plugged into the grass block by it; else lying unplugged behind it, a place to
+     * touch where its plug lies (TvPlugEntity: one, there), the red hand over it once TV GIRL and "Mari?" have talked.
+     */
+    static void syncCord(ServerLevel level, TvHouseEntity tv) {
+        Data data = data(level.getServer());
+        Vec3 at = tv.modelToWorld(PLUG_PX);
+        List<TvPlugEntity> plugs = level.getEntitiesOfClass(TvPlugEntity.class, new AABB(at, at).inflate(8));
+        if (data.cordPlugged) {
+            if (tv.cord() != TvHouseEntity.CORD_PLUGGED) {
+                tv.setCord(TvHouseEntity.CORD_PLUGGED, -1);
+            }
+            plugs.forEach(Entity::discard);
+            return;
+        }
+        if (tv.cord() == TvHouseEntity.CORD_PLUGGED || tv.cord() == TvHouseEntity.CORD_CARRIED && !carrying(level, tv)) {
+            tv.setCord(TvHouseEntity.CORD_LYING, -1);
+        }
+        TvPlugEntity plug = plugs.isEmpty() ? ModEntities.TV_PLUG.get().create(level) : plugs.get(0);
+        if (plug == null) {
+            return;
+        }
+        if (plugs.isEmpty()) {
+            plug.moveTo(at.x, at.y, at.z, 0, 0);
+            level.addFreshEntity(plug);
+        } else if (plug.distanceToSqr(at) > 0.01) {
+            plug.moveTo(at.x, at.y, at.z, 0, 0);
+        }
+        plugs.stream().skip(1).forEach(Entity::discard);
+        plug.setHinted(data.cordHint && tv.cord() == TvHouseEntity.CORD_LYING);
+    }
+
+    /** Whether someone carrying that house's plug is still in its cord's scene. */
+    private static boolean carrying(ServerLevel level, TvHouseEntity tv) {
+        return level.getEntity(tv.carrier()) instanceof ServerPlayer player && "tv_cord".equals(ForestStory.playing(player));
+    }
+
+    /**
+     * OMORI touches the plug: once the red hand is over it (TV GIRL and "Mari?" have talked), what to connect it to is asked
+     * (beat "tv_cord": the world's name, glitched; YES, or NO glitching into YES), then OMORI plugs it into the grass block
+     * by the house (TV_CORD_TAKE, TV_CORD_PLUG), everything glitching till it holds.
+     */
+    public static void touchPlug(ServerPlayer player, TvPlugEntity plug) {
+        Data data = data(player.server);
+        if (!plug.hinted() || data.cordPlugged || ForestStory.playing(player) != null || player.isSpectator()) {
+            return;
+        }
+        ForestStory.beat(player, "tv_cord");
+    }
+
+    /**
+     * Its cord's scene: OMORI behind the house by its plug, the plug in its hand (the cord carried), turned to the grass
+     * block; "Mari?" (with it) stood by to watch, past the block (if there's room there), her eyes on it.
+     */
+    private static void takeCord(ServerPlayer player) {
+        for (TvHouseEntity tv : player.serverLevel().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))) {
+            if (tv.cord() != TvHouseEntity.CORD_LYING) {
+                continue;
+            }
+            MariEntity mari = mariWith(player);
+            Vec3 at = cordTake(tv), to = cordStand(tv);
+            player.teleportTo(player.serverLevel(), at.x, tv.getY(), at.z, yawTo(at, to), 0);
+            player.setDeltaMovement(Vec3.ZERO);
+            tv.setCord(TvHouseEntity.CORD_CARRIED, player.getId());
+            syncCord(player.serverLevel(), tv);
+            if (mari != null) {
+                Vec3 spot = tv.modelToWorld(CORD_MARI_PX);
+                AABB there = mari.getBoundingBox().move(spot.x - mari.getX(), tv.getY() - mari.getY(), spot.z - mari.getZ());
+                if (player.serverLevel().noCollision(mari, there)
+                        && player.serverLevel().getBlockState(BlockPos.containing(spot.x, tv.getY() - 0.5, spot.z)).isSolid()) {
+                    mari.getNavigation().stop();
+                    mari.moveTo(spot.x, tv.getY(), spot.z, yawTo(spot, cordBlock()), 0);
+                    mari.setYHeadRot(mari.getYRot());
+                }
+                mari.watch(cordBlock(), CORD_MARI_WATCH);
+            }
+            return;
+        }
+    }
+
+    /** Its cord's scene: plugged into the grass block (kept), OMORI before the block (where it walked to), facing it. */
+    private static void plugCord(ServerPlayer player) {
+        Data data = data(player.server);
+        for (TvHouseEntity tv : player.serverLevel().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))) {
+            if (tv.cord() != TvHouseEntity.CORD_CARRIED || tv.carrier() != player.getId()) {
+                continue;
+            }
+            data.cordPlugged = true;
+            data.cordHint = false;
+            data.setDirty();
+            Vec3 at = cordStand(tv);
+            player.teleportTo(player.serverLevel(), at.x, tv.getY(), at.z, yawTo(at, cordBlock()), 0);
+            syncCord(player.serverLevel(), tv);
+            return;
+        }
+    }
+
+    /** For tests: whether the house's cord is plugged in (kept), and whether its red hand is to be over its plug. */
+    public static boolean[] cordForTests(MinecraftServer server) {
+        Data data = data(server);
+        return new boolean[]{data.cordPlugged, data.cordHint};
     }
 
     /** "Mari?" following that player, near it. */
@@ -453,6 +625,8 @@ public final class LadderStory {
         Data data = data(server);
         data.fell.clear();
         data.tv = false;
+        data.cordHint = false;
+        data.cordPlugged = false;
         data.setDirty();
         COOKIES.clear();
         SAT.clear();
@@ -462,6 +636,7 @@ public final class LadderStory {
             Vec3 at = tvSpot();
             level.getChunk(BlockPos.containing(at));
             level.getEntitiesOfClass(TvHouseEntity.class, new AABB(at, at).inflate(32)).forEach(Entity::discard);
+            level.getEntitiesOfClass(TvPlugEntity.class, new AABB(at, at).inflate(32)).forEach(Entity::discard);
         }
     }
 
@@ -483,6 +658,8 @@ public final class LadderStory {
         final Set<UUID> fell = new HashSet<>();
         /** Whether the house stands by the playground's way out. */
         boolean tv;
+        /** Whether its cord can be touched (the red hand over it: TV GIRL and "Mari?" have talked); whether it is plugged in. */
+        boolean cordHint, cordPlugged;
 
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
             Data d = new Data();
@@ -493,6 +670,8 @@ public final class LadderStory {
                 }
             }
             d.tv = tag.getBoolean("Tv");
+            d.cordHint = tag.getBoolean("CordHint");
+            d.cordPlugged = tag.getBoolean("CordPlugged");
             return d;
         }
 
@@ -502,6 +681,8 @@ public final class LadderStory {
             this.fell.forEach(id -> fell.add(StringTag.valueOf(id.toString())));
             tag.put("Fell", fell);
             tag.putBoolean("Tv", tv);
+            tag.putBoolean("CordHint", cordHint);
+            tag.putBoolean("CordPlugged", cordPlugged);
             return tag;
         }
     }

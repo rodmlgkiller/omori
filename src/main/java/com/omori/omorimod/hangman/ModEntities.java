@@ -49,6 +49,14 @@ public final class ModEntities {
                     .noSummon()
                     .build("tv_house"));
 
+    /** Where TV GIRL's house's power cord's plug lies, unplugged (headspace/LadderStory). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.TvPlugEntity>> TV_PLUG = ENTITY_TYPES.register("tv_plug",
+            () -> EntityType.Builder.<com.omori.omorimod.headspace.TvPlugEntity>of(com.omori.omorimod.headspace.TvPlugEntity::new, MobCategory.MISC)
+                    .sized(0.8F, 0.5F)
+                    .clientTrackingRange(16)
+                    .noSummon()
+                    .build("tv_plug"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.MariMailboxEntity>> MARI_MAILBOX = ENTITY_TYPES.register("mari_mailbox",
             () -> EntityType.Builder.<com.omori.omorimod.headspace.MariMailboxEntity>of(com.omori.omorimod.headspace.MariMailboxEntity::new, MobCategory.MISC)
                     .sized(0.9F, 2.0F)

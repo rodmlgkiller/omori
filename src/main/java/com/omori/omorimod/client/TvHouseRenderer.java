@@ -74,10 +74,24 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     /** What its screen shows, by TvHouseEntity's SCREEN. */
     public static final String BARS = "bars", STATIC = "static", TV_GIRL = "tv_girl";
 
-    /** A box (pixels), its faces' pixels in the texture; turned {@code angle} degrees about {@code axis} through (ox, oy, oz). */
+    /**
+     * A box (pixels), its faces' pixels in the texture; turned {@code angle} degrees about {@code axis} through (ox, oy,
+     * oz); which part of its power cord it is ("" none: cable, sleeve, plug, prong).
+     */
     private record Box(float x0, float y0, float z0, float x1, float y1, float z1, float[][] faces, char axis, float angle, float ox,
-                       float oy, float oz) {
+                       float oy, float oz, String part) {
     }
+
+    /**
+     * Its power cord off the ground (carried, plugged in): out of its back where it is drawn lying (tools/TvHouse's
+     * CABLE_WAY's start, pixels), down to the ground there; how thick (px); its plug: its sleeve, its body (across, high),
+     * its prongs (how long, how far apart), each along the way it goes (px). Going off past its side (towards its front),
+     * round its back's corner there (CORD_CORNER: on the ground, out of its body's back corner; not through it).
+     */
+    private static final Vector3f CORD_OUT = new Vector3f(-20, 5, -7), CORD_DOWN = new Vector3f(-20, 1, -14),
+            CORD_CORNER = new Vector3f(-35, 1, -10);
+    private static final float CORD_HALF = 1, SLEEVE = 3, PLUG_LONG = 7, PLUG_HALF_W = 3, PLUG_HALF_H = 2, PRONG = 3, PRONG_APART = 1.5F,
+            CORD_HANG = 4;
 
     /** A picture its screen shows: its frames one under the other, each this many ticks. */
     private record Picture(ResourceLocation texture, int frames, int ticks) {
@@ -174,6 +188,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     /** Its plug's middle (pixels: its power cord's end), or null. */
     @Nullable
     private static Vec3 plug;
+    /** Its cord's faces in its texture (pixels: u0, v0, u1, v1): its cable's side, its plug's side and top, a prong's; or null. */
+    @Nullable
+    private static float[] cordUv, plugUv, plugTopUv, prongUv;
+    /** Glitching hard a while (its cord just plugged in): since when (Freeze ms), how long. */
+    private static long surgeStart = Long.MIN_VALUE / 2, surgeMs = 1;
     private static final Map<String, Picture> PICTURES = new HashMap<>();
     @Nullable
     private static Show show;
@@ -208,6 +227,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         float age = entity.tickCount + partialTick;
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
+        // Its cord off the ground (carried, plugged in): to where it goes.
+        int cord = entity.cord();
+        if (cord != TvHouseEntity.CORD_LYING) {
+            drawCord(pose, buffers, entity, partialTick);
+        }
         // Touched: rocking on its feet a little, less and less.
         float shaken = age - entity.shakenAt;
         if (shaken >= 0 && shaken < TvHouseEntity.SHAKE_TICKS) {
@@ -218,7 +242,10 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         float switching = age - entity.switchedAt;
         boolean girl = entity.screen() == TvHouseEntity.TV_GIRL;
         String picture = switching >= 0 && switching < TvHouseEntity.SWITCH_TICKS ? STATIC : girl ? TV_GIRL : BARS;
-        draw(pose, buffers, 1, 0, 0, picture, age, girl ? acting(entity, age) : null, age);
+        // (Its cord plugged in: glitching hard a while, till it holds.)
+        float surge = surge();
+        draw(pose, buffers, 1, surge, surge > 0 ? (long) (age * 7) : 0, picture, age, girl ? acting(entity, age) : null, age,
+                cord == TvHouseEntity.CORD_LYING);
         pose.popPose();
         if (girl) {
             GirlHeard heard = HEARD.get(entity.getId());
@@ -238,12 +265,15 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
      * glitches, {@code seed} which way.
      */
     public static void draw(PoseStack pose, MultiBufferSource buffers, float alpha, float glitch, long seed, String picture, float ticks) {
-        draw(pose, buffers, alpha, glitch, seed, picture, ticks, null, ticks);
+        draw(pose, buffers, alpha, glitch, seed, picture, ticks, null, ticks, true);
     }
 
-    /** Same, TV GIRL doing what {@code doing} has her do at {@code age} (null: her own moves, from when it started). */
+    /**
+     * Same, TV GIRL doing what {@code doing} has her do at {@code age} (null: her own moves, from when it started); its cord
+     * lying as drawn or not ({@code cord}: else drawn apart, where it goes: drawCord).
+     */
     private static void draw(PoseStack pose, MultiBufferSource buffers, float alpha, float glitch, long seed, String picture, float ticks,
-                             @Nullable Acting doing, float age) {
+                             @Nullable Acting doing, float age, boolean cord) {
         List<Box> list = boxes();
         if (list.isEmpty()) {
             return;
@@ -254,26 +284,29 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
             float split = 0.12F + glitch * 0.3F;
             pose.pushPose();
             pose.translate(split, 0, 0);
-            drawBoxes(pose, buffers, list, alpha * 0.45F * glitch, 1, 0.25F, 0.3F);
+            drawBoxes(pose, buffers, list, alpha * 0.45F * glitch, 1, 0.25F, 0.3F, cord);
             pose.translate(-2 * split, 0, 0);
-            drawBoxes(pose, buffers, list, alpha * 0.45F * glitch, 0.25F, 0.6F, 1);
+            drawBoxes(pose, buffers, list, alpha * 0.45F * glitch, 0.25F, 0.6F, 1, cord);
             pose.popPose();
             pose.pushPose();
             pose.translate((random.nextFloat() - 0.5F) * glitch * 0.4F, (random.nextFloat() - 0.5F) * glitch * 0.25F, 0);
-            drawBoxes(pose, buffers, list, alpha, 1, 1, 1);
+            drawBoxes(pose, buffers, list, alpha, 1, 1, 1, cord);
             drawScreen(pose, buffers, random.nextFloat() < glitch * 0.5F ? STATIC : picture, ticks, doing, age, alpha);
             pose.popPose();
             return;
         }
-        drawBoxes(pose, buffers, list, alpha, 1, 1, 1);
+        drawBoxes(pose, buffers, list, alpha, 1, 1, 1, cord);
         drawScreen(pose, buffers, picture, ticks, doing, age, alpha);
     }
 
-    private static void drawBoxes(PoseStack pose, MultiBufferSource buffers, List<Box> list, float alpha, float r, float g, float b) {
+    private static void drawBoxes(PoseStack pose, MultiBufferSource buffers, List<Box> list, float alpha, float r, float g, float b, boolean cord) {
         VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(texture));
         pose.pushPose();
         pose.scale(TvHouseEntity.SCALE, TvHouseEntity.SCALE, TvHouseEntity.SCALE);
         for (Box box : list) {
+            if (!cord && !box.part.isEmpty()) {
+                continue;
+            }
             pose.pushPose();
             if (box.angle != 0) {
                 pose.translate(box.ox, box.oy, box.oz);
@@ -608,9 +641,128 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
 
     /** Where a point of the house's model (its pixels: x across its front, y up, z out of its front) is in the world. */
     public static Vec3 world(TvHouseEntity house, Vec3 px) {
-        // (Turned as render() turns it.)
-        double a = Math.toRadians(-house.getYRot()), x = px.x * TvHouseEntity.SCALE, z = px.z * TvHouseEntity.SCALE;
-        return house.position().add(x * Math.cos(a) + z * Math.sin(a), px.y * TvHouseEntity.SCALE, -x * Math.sin(a) + z * Math.cos(a));
+        return house.modelToWorld(px);
+    }
+
+    // ---------------------------------------------------------------- its cord off the ground
+
+    /** All of the houses glitching hard for {@code ms} (their cord just plugged in): at once, dying down till they hold. */
+    public static void surge(long ms) {
+        surgeStart = Freeze.now();
+        surgeMs = Math.max(1, ms);
+    }
+
+    /** How hard the houses glitch from that now (0..1). */
+    public static float surge() {
+        float t = (Freeze.now() - surgeStart) / (float) surgeMs;
+        if (t < 0 || t >= 1) {
+            return 0;
+        }
+        return t < 0.08F ? t / 0.08F : (float) Math.pow(1 - (t - 0.08F) / 0.92F, 1.4);
+    }
+
+    /**
+     * Its cord where it goes now (the pose at its feet, turned as it is; its pixels): carried, to its carrier's hand (its
+     * prongs on ahead of it); plugged in, into the grass block by it (the side towards the house, its prongs in). Out of
+     * its back as drawn lying, down to the ground, along it to under its plug, up to it; its sleeve, its plug, its prongs.
+     */
+    private static void drawCord(PoseStack pose, MultiBufferSource buffers, TvHouseEntity house, float partialTick) {
+        if (cordUv == null || plugUv == null || plugTopUv == null || prongUv == null) {
+            return;
+        }
+        Vec3 block = com.omori.omorimod.headspace.LadderStory.cordBlock();
+        Vec3 toHouse = house.position().subtract(block).multiply(1, 0, 1).normalize();
+        // (Into the grass block: its side towards the house, going up and down with it as it floats.)
+        Vec3 in = block.add(toHouse.scale(com.omori.omorimod.headspace.LadderStory.CORD_BLOCK_FACE))
+                .add(0, ForestPortalRenderer.bob(house.level().getGameTime() + partialTick), 0);
+        Vec3 to, ahead;
+        // (How far back from under its sleeve the cord comes down to the ground, px: in a hand, behind it; plugged in, right under.)
+        float hang;
+        if (house.cord() == TvHouseEntity.CORD_CARRIED) {
+            if (!(house.level().getEntity(house.carrier()) instanceof net.minecraft.world.entity.LivingEntity carrier)) {
+                return;
+            }
+            float yaw = Mth.lerp(partialTick, carrier.yBodyRotO, carrier.yBodyRot) * Mth.DEG_TO_RAD;
+            ahead = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
+            Vec3 left = new Vec3(Mth.cos(yaw), 0, Mth.sin(yaw));
+            // (Its hand: its left one (its right has what it holds), down by its side a little ahead.)
+            to = carrier.getPosition(partialTick).add(left.scale(0.38)).add(ahead.scale(0.32)).add(0, 0.72, 0);
+            // (Its arm going out to the grass block: the plug from its hand into it.)
+            float reached = carrier == Minecraft.getInstance().player ? TvCordClient.reached() : 0;
+            if (reached > 0) {
+                to = to.lerp(in, reached);
+                ahead = ahead.lerp(toHouse.scale(-1), reached).normalize();
+            }
+            hang = CORD_HANG * (1 - reached);
+        } else {
+            ahead = toHouse.scale(-1);
+            to = in;
+            hang = 0;
+        }
+        // (Into its model: pixels, turned back.)
+        Vec3 m = house.worldToModel(to), a = house.worldToModel(house.position().add(ahead)).subtract(house.worldToModel(house.position()));
+        Vector3f tip = new Vector3f((float) m.x, (float) m.y, (float) m.z), along = new Vector3f((float) a.x, (float) a.y, (float) a.z).normalize();
+        Vector3f front = new Vector3f(along).mul(-PLUG_LONG).add(tip), back = new Vector3f(along).mul(-SLEEVE).add(front);
+        Vector3f ground = new Vector3f(back.x, CORD_HALF, back.z).sub(new Vector3f(along.x, 0, along.z).mul(hang));
+        Vector3f middle = new Vector3f(CORD_DOWN).lerp(ground, 0.5F);
+        middle.y = CORD_HALF;
+        if (ground.x < CORD_CORNER.x + 3 && ground.z > CORD_CORNER.z) {
+            middle.set(CORD_CORNER);
+        }
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(texture));
+        pose.pushPose();
+        pose.scale(TvHouseEntity.SCALE, TvHouseEntity.SCALE, TvHouseEntity.SCALE);
+        Vector3f[] way = {CORD_OUT, CORD_DOWN, middle, ground, back};
+        for (int i = 0; i + 1 < way.length; i++) {
+            orientedBox(out, pose, way[i], way[i + 1], CORD_HALF, CORD_HALF, cordUv, cordUv);
+        }
+        orientedBox(out, pose, back, front, 1.5F, 1.5F, cordUv, cordUv);
+        orientedBox(out, pose, front, tip, PLUG_HALF_W, PLUG_HALF_H, plugUv, plugTopUv);
+        Vector3f side = new Vector3f(along).cross(0, 1, 0);
+        if (side.lengthSquared() < 1e-4F) {
+            side.set(1, 0, 0);
+        }
+        side.normalize().mul(PRONG_APART);
+        for (int s = -1; s <= 1; s += 2) {
+            Vector3f from = new Vector3f(side).mul(s).add(tip);
+            orientedBox(out, pose, from, new Vector3f(along).mul(PRONG).add(from), 0.5F, 0.5F, prongUv, prongUv);
+        }
+        pose.popPose();
+    }
+
+    /**
+     * A box from {@code a} to {@code b} (its pixels), {@code halfW} each way across and {@code halfH} up and down, its sides
+     * and ends that part of its texture, its top {@code topUv}; shaded as its faces look (top lightest, bottom darkest).
+     */
+    private static void orientedBox(VertexConsumer out, PoseStack pose, Vector3f a, Vector3f b, float halfW, float halfH, float[] sideUv, float[] topUv) {
+        Vector3f d = new Vector3f(b).sub(a);
+        if (d.lengthSquared() < 1e-6F) {
+            return;
+        }
+        d.normalize();
+        Vector3f up0 = Math.abs(d.y) > 0.95F ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
+        Vector3f s = new Vector3f(d).cross(up0).normalize().mul(halfW), u = new Vector3f(s).normalize().cross(d).normalize().mul(halfH);
+        Vector3f[] at = new Vector3f[8];
+        for (int i = 0; i < 8; i++) {
+            Vector3f c = new Vector3f(i < 4 ? a : b);
+            c.add(new Vector3f(s).mul((i & 1) == 0 ? -1 : 1)).add(new Vector3f(u).mul((i & 2) == 0 ? -1 : 1));
+            at[i] = c;
+        }
+        // (Corners: bit 1 across, bit 2 up, bit 4 at b.) Top, bottom, its sides, its ends.
+        int[][] faces = {{2, 6, 7, 3}, {0, 1, 5, 4}, {0, 4, 6, 2}, {1, 3, 7, 5}, {0, 2, 3, 1}, {4, 5, 7, 6}};
+        float[] shades = {1, 0.5F, 0.8F, 0.8F, 0.7F, 0.7F};
+        PoseStack.Pose at0 = pose.last();
+        for (int f = 0; f < faces.length; f++) {
+            float[] uv = f == 0 ? topUv : sideUv;
+            float u0 = uv[0] / texW, v0 = uv[1] / texH, u1 = uv[2] / texW, v1 = uv[3] / texH;
+            float[][] uvs = {{u0, v0}, {u0, v1}, {u1, v1}, {u1, v0}};
+            int shade = Math.round(shades[f] * 255), colour = 0xFF000000 | shade << 16 | shade << 8 | shade;
+            for (int i = 0; i < 4; i++) {
+                Vector3f p = at[faces[f][i]];
+                out.addVertex(at0.pose(), p.x, p.y, p.z).setColor(colour).setUv(uvs[i][0], uvs[i][1]).setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(LightTexture.FULL_BRIGHT).setNormal(at0, 0, 1, 0);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- its boxes
@@ -663,6 +815,7 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         glass = null;
         plug = null;
         show = null;
+        cordUv = plugUv = plugTopUv = prongUv = null;
         try (InputStream in = Minecraft.getInstance().getResourceManager().open(MODEL)) {
             JsonObject json = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
             texture = ResourceLocation.parse(json.get("texture").getAsString());
@@ -691,8 +844,18 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
                     oy = origin.get(1).getAsFloat();
                     oz = origin.size() > 2 ? origin.get(2).getAsFloat() : 0;
                 }
+                String part = o.has("part") ? o.get("part").getAsString() : "";
                 boxes.add(new Box(from.get(0).getAsFloat(), from.get(1).getAsFloat(), from.get(2).getAsFloat(),
-                        to.get(0).getAsFloat(), to.get(1).getAsFloat(), to.get(2).getAsFloat(), uv, axis, angle, ox, oy, oz));
+                        to.get(0).getAsFloat(), to.get(1).getAsFloat(), to.get(2).getAsFloat(), uv, axis, angle, ox, oy, oz, part));
+                // (Its cord's faces, for drawing it off the ground: its cable's side, its plug's side and top, a prong's.)
+                if (part.equals("cable") && cordUv == null) {
+                    cordUv = uv[2];
+                } else if (part.equals("plug") && plugUv == null) {
+                    plugUv = uv[2];
+                    plugTopUv = uv[4];
+                } else if (part.equals("prong") && prongUv == null) {
+                    prongUv = uv[2];
+                }
             }
             if (json.has("screen")) {
                 JsonObject screen = json.getAsJsonObject("screen");

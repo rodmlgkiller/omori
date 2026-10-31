@@ -64,7 +64,11 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** TV GIRL's house came down on OMORI: the screen black, it is at the playground's picnic with "Mari?". */
         LADDER_FALLEN,
         /** Waking at the picnic: "Mari?" throws it cookies until it is well. */
-        LADDER_COOKIES
+        LADDER_COOKIES,
+        /** TV GIRL's house's cord's scene: the screen black, OMORI behind the house with its plug in its hand. */
+        TV_CORD_TAKE,
+        /** ...the plug in the grass block by the house: plugged in (kept). */
+        TV_CORD_PLUG
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

@@ -121,15 +121,16 @@ public class TvGirlWalk {
         for (int x = 13; x <= 18; x++) {
             out[15][x] = OUTLINE;
         }
-        // Her dress from behind (between her arms, untouched): its collar, white down to its light pink hem, a little
-        // bow at her waist.
+        // Her dress from behind, made as from the front (between her arms, untouched): her sleeves at its sides (their
+        // grey puffs, their pink trim) apart from it as they are there; the back of its collar; its back plain, a little
+        // bow at her waist; its light pink hem.
         String[] dress = {
                 "O..OWWWWWWWWO..O",
-                "..OWWWWWWWWWWO..",
-                ".OGWWWWWWWWWWGO.",
-                ".OWWWWWPPWWWWWO.",
-                "OWWWWWPPPPWWWWWO",
-                "OKKKKKKKKKKKKKKO"};
+                "..OWKWWWWWWKWO..",
+                ".OGGOWWWWWWOGGO.",
+                ".OPOWWWPPWWWOPO.",
+                "OWWOWWPPPPWWOWWO",
+                "OWWOKKKKKKKKOWWO"};
         stamp(out, dress, 8, 19, true);
         return out;
     }
