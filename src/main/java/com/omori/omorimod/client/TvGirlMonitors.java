@@ -45,17 +45,18 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 /**
- * TV GIRL's face's screen while her monitors are on (her scene after her house's cord was plugged in:
- * WhiteSpaceSceneScreen.tvGirlMonitors, her face close to her own screen, TvHouseRenderer): static when it changes (its
- * sound), then what one of her cameras sees (TvFeed: one after the other, static a moment between them), drawn as an old
- * television does (its lines torn aside now and then, its colours apart, specks, its scan lines, a brighter band rolling
- * down it, darker at its edges); a game's chat over it once she types into it ("/gamemode creative @s", each key heard,
- * then the error anyone gets without the permissions for it). Her own face again after.
+ * What TV GIRL's monitors show on her house's screen while they are on (her scene after its cord was plugged in:
+ * WhiteSpaceSceneScreen.tvGirlMonitors, she come up to her screen first; TvHouseRenderer: all over it, her room and her
+ * behind): static when it changes (its sound), then what one of her cameras sees (TvFeed: one after the other, static a
+ * moment between them), drawn as an old television does (its lines torn aside now and then, its colours apart, specks, its
+ * scan lines, a brighter band rolling down it, darker at its edges); a game's chat over it once she types into it
+ * ("/gamemode creative @s", each key heard, then the error anyone gets without the permissions for it). Her room and her
+ * again after.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
-public final class TvGirlFace {
+public final class TvGirlMonitors {
 
-    /** What it shows: her own face (its stripes), static, a camera's picture. */
+    /** What it shows: nothing (her room and her), static, a camera's picture. */
     public enum Mode {OFF, STATIC, FEED}
 
     /** A camera's picture for so long (ms; 0: until told otherwise). */
@@ -70,13 +71,13 @@ public final class TvGirlFace {
     private static final ResourceLocation STATIC = OmoriSprites.rl("textures/entity/tv_house/screen_static.png");
     private static final int STATIC_FRAMES = 4;
     /** Its old television's look (made here): scan lines, darker edges, white. */
-    private static final ResourceLocation SCAN = OmoriSprites.rl("dynamic/tv_face_scan"), EDGES = OmoriSprites.rl("dynamic/tv_face_edges"),
-            WHITE = OmoriSprites.rl("dynamic/tv_face_white");
+    private static final ResourceLocation SCAN = OmoriSprites.rl("dynamic/tv_monitors_scan"), EDGES = OmoriSprites.rl("dynamic/tv_monitors_edges"),
+            WHITE = OmoriSprites.rl("dynamic/tv_monitors_white");
     private static boolean made;
     private static final Random RANDOM = new Random();
 
     private static Mode mode = Mode.OFF;
-    /** After the static: a camera's picture (FEED) or her face (OFF); since when (Freeze ms). */
+    /** After the static: a camera's picture (FEED) or nothing (OFF); since when (Freeze ms). */
     private static Mode next = Mode.OFF;
     private static long since;
     private static final List<Take> takes = new ArrayList<>();
@@ -91,7 +92,7 @@ public final class TvGirlFace {
     private static int keysHeard;
     private static boolean entered;
 
-    private TvGirlFace() {
+    private TvGirlMonitors() {
     }
 
     private static long now() {
@@ -119,14 +120,14 @@ public final class TvGirlFace {
         switchTo(Mode.FEED, true);
     }
 
-    /** Static (its sound), then her own face. */
+    /** Static (its sound), then her room and her again. */
     public static void off(Vec3 screen) {
         from = screen;
         typing = -1;
         switchTo(Mode.OFF, true);
     }
 
-    /** Her own face at once, nothing on (the scene over). */
+    /** Nothing on at once (the scene over). */
     public static void reset() {
         mode = Mode.OFF;
         takes.clear();
@@ -153,7 +154,7 @@ public final class TvGirlFace {
         return mode;
     }
 
-    /** Whether anything is on it but her own face. */
+    /** Whether anything is on (her room and her not shown). */
     public static boolean on() {
         return mode != Mode.OFF;
     }
@@ -381,7 +382,7 @@ public final class TvGirlFace {
                 && level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
     }
 
-    // ---------------------------------------------------------------- drawn on her face
+    // ---------------------------------------------------------------- drawn on her house's screen
 
     /** Its old television's look, made once: scan lines (every other row darker), its edges darker, white. */
     private static void make() {
@@ -410,7 +411,7 @@ public final class TvGirlFace {
     }
 
     /**
-     * Drawn over her face's screen (x0..x1 across, y0..y1 up: the house's pixels, at {@code z}), {@code tick} the house's
+     * Drawn over her house's screen (x0..x1 across, y0..y1 up: the house's pixels, at {@code z}), {@code tick} the house's
      * ticks: static, or the camera's picture as an old television shows it, the chat over it.
      */
     static void draw(PoseStack pose, MultiBufferSource buffers, float x0, float y0, float x1, float y1, float z, float alpha, float tick) {
@@ -437,11 +438,11 @@ public final class TvGirlFace {
             // (Its texture upside down, as pictures drawn into are.)
             TvHouseRenderer.quad(picture, pose, x0, sy0, x1, sy0 + h, z, -shift / (x1 - x0), v1, 1 - shift / (x1 - x0), v0, 1, 0xE6F2DC);
         }
-        // Its colours apart: red one way, blue the other.
+        // Its colours apart: red one way, blue the other (the picture moved on the screen, not past its edges).
         VertexConsumer glow = buffers.getBuffer(RenderType.eyes(TvFeed.TEXTURE));
-        float apart = (x1 - x0) * (0.006F + (torn ? 0.012F : 0));
-        TvHouseRenderer.quad(glow, pose, x0 + apart, y0, x1 + apart, y1, z + 0.006F, 0, 1, 1, 0, 1, 0x3A0A0A);
-        TvHouseRenderer.quad(glow, pose, x0 - apart, y0, x1 - apart, y1, z + 0.006F, 0, 1, 1, 0, 1, 0x0A0A3A);
+        float apart = 0.006F + (torn ? 0.012F : 0);
+        TvHouseRenderer.quad(glow, pose, x0, y0, x1, y1, z + 0.006F, -apart, 1, 1 - apart, 0, 1, 0x3A0A0A);
+        TvHouseRenderer.quad(glow, pose, x0, y0, x1, y1, z + 0.006F, apart, 1, 1 + apart, 0, 1, 0x0A0A3A);
         // Specks, its scan lines, a band of light rolling down it, its edges darker.
         int frame = Math.floorMod(t * 7 + (t >> 1) * 3, STATIC_FRAMES);
         TvHouseRenderer.quad(buffers.getBuffer(RenderType.entityTranslucent(STATIC)), pose, x0, y0, x1, y1, z + 0.012F, 0, frame / (float) STATIC_FRAMES,
@@ -454,7 +455,8 @@ public final class TvGirlFace {
         // Whose camera it is (another player's), as a television names what it shows.
         TvFeed.Shot shot = current();
         String label = shot == null ? null : shot.label();
-        float k = (x1 - x0 - 2) / 190;
+        // (The game's font about as big on it as a game's chat on a screen.)
+        float k = (x1 - x0 - 2) / 280;
         if (label != null && typing < 0) {
             text(pose, buffers, List.of(Component.literal(label).getVisualOrderText()), x0 + 1, y1 - 1, z + 0.036F, k, x1 - x0 - 2, true);
         }

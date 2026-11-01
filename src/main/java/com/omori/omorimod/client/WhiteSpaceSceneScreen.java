@@ -731,9 +731,9 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /**
      * TV GIRL's house touched once its cord is plugged into the grass block (LadderStory.touchTv): she doesn't know what
-     * happened, all her monitors came on; let her try to... she comes up to her screen till only her head shows (her
-     * face's screen big on it): static, its sound, then OMORI from behind on it, as in third person, an old television's
-     * picture (TvGirlFace, TvFeed): it's working, is that OMORI? Static again: other players' cameras (from their eyes,
+     * happened, all her monitors came on; let her try to... she comes up to her screen till only her head shows: static all
+     * over it, its sound, then OMORI from behind on it, as in third person, an old television's picture (TvGirlMonitors,
+     * TvFeed): it's working, is that OMORI? Static again: other players' cameras (from their eyes,
      * behind them, before them) if there are others about, else OMORI's from all round; then anywhere in the VAST FOREST.
      * She can see everything, better than old re-runs; she can read all the data, as in video games; she wonders if she
      * can... her keys: "/gamemode creative @s" typed into the game's chat on her screen, sent: the error anyone gets without
@@ -764,18 +764,18 @@ public class WhiteSpaceSceneScreen extends Screen {
             then(cue("tv_girl.monitors.close"), wait(MONITORS_CLOSE), call(() -> {
                 var player = Minecraft.getInstance().player;
                 if (player != null) {
-                    TvGirlFace.tuneIn(screen, List.of(new TvGirlFace.Take(TvGirlFace.behind(player), 0)), null);
+                    TvGirlMonitors.tuneIn(screen, List.of(new TvGirlMonitors.Take(TvGirlMonitors.behind(player), 0)), null);
                 }
             }), wait(MONITORS_TUNE));
         }
         then(girlSays(1));
         if (tv != null) {
-            then(call(() -> TvGirlFace.tuneIn(screen, monitorTakes(), WhiteSpaceSceneScreen::forestTake)), wait(MONITORS_ROUND));
+            then(call(() -> TvGirlMonitors.tuneIn(screen, monitorTakes(), WhiteSpaceSceneScreen::forestTake)), wait(MONITORS_ROUND));
         }
         then(girlSays(2), girlSays(3));
         if (tv != null) {
-            then(wait(10), call(TvGirlFace::type), f -> TvGirlFace.sent() || f > MONITORS_TYPE_MOST * speed, wait(MONITORS_ERROR),
-                    cue(null), call(() -> TvGirlFace.off(screen)));
+            then(wait(10), call(TvGirlMonitors::type), f -> TvGirlMonitors.sent() || f > MONITORS_TYPE_MOST * speed, wait(MONITORS_ERROR),
+                    cue(null), call(() -> TvGirlMonitors.off(screen)));
         }
         then(girlSays(4), girlSays(5), girlSays(6));
         if (tv != null) {
@@ -820,10 +820,10 @@ public class WhiteSpaceSceneScreen extends Screen {
      * Her cameras going round: other players' about (each from their eyes, behind them, before them), else OMORI's from
      * all round (before it, beside it, high over it, its own eyes, far off).
      */
-    private static List<TvGirlFace.Take> monitorTakes() {
+    private static List<TvGirlMonitors.Take> monitorTakes() {
         Minecraft mc = Minecraft.getInstance();
         var me = mc.player;
-        List<TvGirlFace.Take> takes = new java.util.ArrayList<>();
+        List<TvGirlMonitors.Take> takes = new java.util.ArrayList<>();
         if (me == null || mc.level == null) {
             return takes;
         }
@@ -831,25 +831,25 @@ public class WhiteSpaceSceneScreen extends Screen {
                 .filter(p -> p != me && !p.isSpectator()).limit(4).toList();
         if (!others.isEmpty()) {
             for (var other : others) {
-                takes.add(new TvGirlFace.Take(TvGirlFace.eyes(other), 2000));
-                takes.add(new TvGirlFace.Take(TvGirlFace.behind(other), 2000));
-                takes.add(new TvGirlFace.Take(TvGirlFace.before(other), 2000));
+                takes.add(new TvGirlMonitors.Take(TvGirlMonitors.eyes(other), 2000));
+                takes.add(new TvGirlMonitors.Take(TvGirlMonitors.behind(other), 2000));
+                takes.add(new TvGirlMonitors.Take(TvGirlMonitors.before(other), 2000));
             }
         } else {
-            takes.add(new TvGirlFace.Take(TvGirlFace.before(me), 2200));
-            takes.add(new TvGirlFace.Take(TvGirlFace.aside(me), 2000));
-            takes.add(new TvGirlFace.Take(TvGirlFace.over(me), 2000));
-            takes.add(new TvGirlFace.Take(TvGirlFace.eyes(me), 1600));
-            takes.add(new TvGirlFace.Take(TvGirlFace.far(me), 2200));
+            takes.add(new TvGirlMonitors.Take(TvGirlMonitors.before(me), 2200));
+            takes.add(new TvGirlMonitors.Take(TvGirlMonitors.aside(me), 2000));
+            takes.add(new TvGirlMonitors.Take(TvGirlMonitors.over(me), 2000));
+            takes.add(new TvGirlMonitors.Take(TvGirlMonitors.eyes(me), 1600));
+            takes.add(new TvGirlMonitors.Take(TvGirlMonitors.far(me), 2200));
         }
         return takes;
     }
 
     /** Somewhere in the VAST FOREST (nowhere found: far off behind OMORI). */
-    private static TvGirlFace.Take forestTake() {
-        TvFeed.Shot shot = TvGirlFace.forest(RANDOM);
+    private static TvGirlMonitors.Take forestTake() {
+        TvFeed.Shot shot = TvGirlMonitors.forest(RANDOM);
         var me = Minecraft.getInstance().player;
-        return new TvGirlFace.Take(shot != null || me == null ? shot : TvGirlFace.far(me), 2400);
+        return new TvGirlMonitors.Take(shot != null || me == null ? shot : TvGirlMonitors.far(me), 2400);
     }
 
     /** It has TV GIRL do her moves for that (a key of tv_house/tv_girl.json's lines, after story's; null: none). */
@@ -1014,7 +1014,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             ForestStoryClient.unfocus();
             ForestStoryClient.endCinematic();
             TvCordClient.stop();
-            TvGirlFace.reset();
+            TvGirlMonitors.reset();
             TvGirlEdit.stop();
             girlCue = null;
             PacketDistributor.sendToServer(new com.omori.omorimod.network.StoryActionPayload(beat));

@@ -1227,6 +1227,34 @@ public final class OmoriTestMod {
                 player.getBoundingBox().inflate(10), husk -> husk.getTags().contains("toyed")).stream()
                 .allMatch(husk -> Math.abs(100 - husk.getHealth() - 150 * 75 / 400F) < 0.05F));
         toysReady();
+        // DYNAMITE picked, then given up with Esc (the game's own key, as a player presses it): no pause menu, and the music
+        // not left paused (a record playing meanwhile, still playing after).
+        net.minecraft.client.resources.sounds.SoundInstance[] disc = {null};
+        java.util.concurrent.atomic.AtomicReference<Boolean> discPlaying = new java.util.concurrent.atomic.AtomicReference<>();
+        step(1, () -> {
+            disc[0] = net.minecraft.client.resources.sounds.SimpleSoundInstance.forMusic(net.minecraft.sounds.SoundEvents.MUSIC_DISC_CAT.value());
+            mc.getSoundManager().play(disc[0]);
+        });
+        // (Paused, it is heard as not playing; on again, as playing.)
+        step(5, () -> mc.getSoundManager().pause());
+        step(2, () -> playing(disc[0], discPlaying));
+        step(3, () -> {
+            check("(a sound paused is heard as such)", Boolean.FALSE.equals(discPlaying.get()));
+            mc.getSoundManager().resume();
+        });
+        step(10, () -> SkillTargeting.useToy(Toy.DYNAMITE, true));
+        step(3, () -> {
+            long window = mc.getWindow().getWindow();
+            mc.keyboardHandler.keyPress(window, GLFW.GLFW_KEY_ESCAPE, 0, GLFW.GLFW_PRESS, 0);
+            mc.keyboardHandler.keyPress(window, GLFW.GLFW_KEY_ESCAPE, 0, GLFW.GLFW_RELEASE, 0);
+        });
+        step(5, () -> playing(disc[0], discPlaying));
+        step(5, () -> {
+            LOGGER.info("[OMORITEST] after Esc: targeting {}, screen {}, the record playing {}", SkillTargeting.active(), mc.screen, discPlaying.get());
+            check("DYNAMITE given up with Esc: no pause menu, the music not left paused", !SkillTargeting.active() && mc.screen == null
+                    && Boolean.TRUE.equals(discPlaying.get()));
+            mc.getSoundManager().stop(disc[0]);
+        });
         // PRESENT on a foe: ANGRY.
         step(2, () -> SkillTargeting.useToy(Toy.PRESENT, true));
         step(3, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
@@ -11253,7 +11281,7 @@ public final class OmoriTestMod {
 
     /**
      * TV GIRL's house, its cord plugged in, touched again with "Mari?" (beat tv_girl_monitors): her monitors on, she comes up
-     * to her screen till only her head shows; static on her face's screen, then OMORI from behind on it (the level drawn
+     * to her screen till only her head shows; static all over its screen, then OMORI from behind on it (the level drawn
      * from there: client/TvFeed); her cameras going round (OMORI from all round, alone here; then the VAST FOREST); her
      * command typed into the game's chat on it and refused; her REMOTE EXECUTOR typed into the RECYCLING MACHINE's class
      * over it, the camera there (those very lines); the machine asking for it after. Touched again: she reminds OMORI.
@@ -11280,21 +11308,16 @@ public final class OmoriTestMod {
                 () -> girlDoes("tv_girl.monitors.0", null) && tvGirlSays());
         step(30, () -> screenshot("omoritest_ladder_tv_monitors_on.png"));
         advance("headspace.omori.story.tv_girl.monitors.0");
-        until(160, "...she comes up to her screen till only her head shows: her face's screen big on it", () -> {
-            float[] face = com.omori.omorimod.client.TvHouseRenderer.faceForTests();
-            return com.omori.omorimod.client.TvHouseRenderer.scaleForTests() > 4.7F && face != null && face[2] - face[0] > 20 && face[3] - face[1] > 14;
-        });
-        step(1, () -> {
-            float[] face = com.omori.omorimod.client.TvHouseRenderer.faceForTests();
-            LOGGER.info("[OMORITEST] her face's screen at {}", face == null ? null : java.util.Arrays.toString(face));
-            screenshot("omoritest_ladder_tv_monitors_close.png");
-        });
-        until(80, "...static on it (its sound)", () -> com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.STATIC);
+        // (Her head filling the screen: grown 4.8 times, her sprite's top left so far down her neck is at its bottom.)
+        until(160, "...she comes up to her screen till only her head shows", () -> com.omori.omorimod.client.TvHouseRenderer.scaleForTests() > 4.7F
+                && com.omori.omorimod.client.TvHouseRenderer.girlForTests()[1] > 180);
+        step(1, () -> screenshot("omoritest_ladder_tv_monitors_close.png"));
+        until(80, "...static all over its screen (its sound)", () -> com.omori.omorimod.client.TvGirlMonitors.mode() == com.omori.omorimod.client.TvGirlMonitors.Mode.STATIC);
         step(1, () -> screenshot("omoritest_ladder_tv_monitors_static.png"));
         long[] drawn = {0};
         until(80, "...then OMORI from behind on it", () -> {
             drawn[0] = com.omori.omorimod.client.TvFeed.drawnForTests();
-            return com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.FEED
+            return com.omori.omorimod.client.TvGirlMonitors.mode() == com.omori.omorimod.client.TvGirlMonitors.Mode.FEED
                     && com.omori.omorimod.client.TvFeed.shot() != null;
         });
         until(60, "...the level drawn from there, over and over (an old television's picture)", () -> com.omori.omorimod.client.TvFeed.works()
@@ -11305,24 +11328,24 @@ public final class OmoriTestMod {
         String[] round = {"before", "aside", "over", "eyes"};
         for (int i = 0; i < round.length; i++) {
             int take = i;
-            until(220, "...static again, her cameras going round: OMORI " + round[i] + " (" + take + ")", () -> com.omori.omorimod.client.TvGirlFace.takeForTests() == take
-                    && com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.FEED);
+            until(220, "...static again, her cameras going round: OMORI " + round[i] + " (" + take + ")", () -> com.omori.omorimod.client.TvGirlMonitors.takeForTests() == take
+                    && com.omori.omorimod.client.TvGirlMonitors.mode() == com.omori.omorimod.client.TvGirlMonitors.Mode.FEED);
             step(12, () -> screenshot("omoritest_ladder_tv_monitors_" + round[take] + ".png"));
         }
-        until(400, "...then the VAST FOREST", () -> com.omori.omorimod.client.TvGirlFace.takeForTests() >= 5
-                && com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.FEED);
+        until(400, "...then the VAST FOREST", () -> com.omori.omorimod.client.TvGirlMonitors.takeForTests() >= 5
+                && com.omori.omorimod.client.TvGirlMonitors.mode() == com.omori.omorimod.client.TvGirlMonitors.Mode.FEED);
         step(14, () -> screenshot("omoritest_ladder_tv_monitors_forest.png"));
         until(120, "\"Yes, I can see everything from here!...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.2") && tvGirlSays());
         advance("headspace.omori.story.tv_girl.monitors.2");
         until(120, "\"And not only that, I can read all the data...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.3"));
         advance("headspace.omori.story.tv_girl.monitors.3");
-        until(80, "...her keys: the command typed into the game's chat on her screen", () -> com.omori.omorimod.client.TvGirlFace.typedForTests().length() > 8);
+        until(80, "...her keys: the command typed into the game's chat on her screen", () -> com.omori.omorimod.client.TvGirlMonitors.typedForTests().length() > 8);
         step(1, () -> screenshot("omoritest_ladder_tv_monitors_typing.png"));
-        until(200, "...sent: the error anyone gets without the permissions for it", () -> com.omori.omorimod.client.TvGirlFace.sent()
-                && com.omori.omorimod.client.TvGirlFace.COMMAND.equals(com.omori.omorimod.client.TvGirlFace.typedForTests()));
+        until(200, "...sent: the error anyone gets without the permissions for it", () -> com.omori.omorimod.client.TvGirlMonitors.sent()
+                && com.omori.omorimod.client.TvGirlMonitors.COMMAND.equals(com.omori.omorimod.client.TvGirlMonitors.typedForTests()));
         step(15, () -> screenshot("omoritest_ladder_tv_monitors_error.png"));
         until(240, "\"Aw, dang it, I need perms...\": her face her own again, stepping back from her screen",
-                () -> girlDoes("tv_girl.monitors.4", null) && com.omori.omorimod.client.TvGirlFace.mode() != com.omori.omorimod.client.TvGirlFace.Mode.FEED);
+                () -> girlDoes("tv_girl.monitors.4", null) && com.omori.omorimod.client.TvGirlMonitors.mode() != com.omori.omorimod.client.TvGirlMonitors.Mode.FEED);
         step(40, () -> screenshot("omoritest_ladder_tv_monitors_perms.png"));
         advance("headspace.omori.story.tv_girl.monitors.4");
         until(120, "\"I know how to restore things...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.5"));
@@ -11362,7 +11385,7 @@ public final class OmoriTestMod {
         step(10, () -> screenshot("omoritest_ladder_tv_monitors_there.png"));
         advance("headspace.omori.story.tv_girl.monitors.7");
         until(200, "...over: the camera back in OMORI's eyes, her monitors off", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests()
-                && com.omori.omorimod.client.TvFeed.shot() == null && !com.omori.omorimod.client.TvGirlFace.on());
+                && com.omori.omorimod.client.TvFeed.shot() == null && !com.omori.omorimod.client.TvGirlMonitors.on());
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
         serverCheck(5, "...the RECYCLING MACHINE to ask for her REMOTE EXECUTOR now (kept): 1 LOST DATA, 30 redstone, 5 diamonds, 10 gold ingots, 30 iron ingots",
                 player -> {
@@ -12886,6 +12909,29 @@ public final class OmoriTestMod {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null) {
             mc.screen.keyPressed(key, 0, 0);
+        }
+    }
+
+    /**
+     * Asks that sound's channel whether it is playing (not paused, not over): the answer in {@code heard} a moment later
+     * (from the sound engine's own thread; false: no channel for it).
+     */
+    private static void playing(net.minecraft.client.resources.sounds.SoundInstance sound, java.util.concurrent.atomic.AtomicReference<Boolean> heard) {
+        heard.set(null);
+        try {
+            var engine = net.minecraft.client.sounds.SoundManager.class.getDeclaredField("soundEngine");
+            engine.setAccessible(true);
+            var channels = net.minecraft.client.sounds.SoundEngine.class.getDeclaredField("instanceToChannel");
+            channels.setAccessible(true);
+            Object handle = ((java.util.Map<?, ?>) channels.get(engine.get(Minecraft.getInstance().getSoundManager()))).get(sound);
+            if (handle instanceof net.minecraft.client.sounds.ChannelAccess.ChannelHandle channel) {
+                channel.execute(c -> heard.set(c.playing()));
+            } else {
+                heard.set(false);
+            }
+        } catch (ReflectiveOperationException e) {
+            LOGGER.warn("[OMORITEST] the sound engine's channels", e);
+            heard.set(false);
         }
     }
 

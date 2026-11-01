@@ -54,7 +54,7 @@ import java.util.UUID;
  * out at OMORI, asking where she is (beat "tv_girl"; with "Mari?" there, she and TV GIRL talk on, and the camera ends on
  * the house's cord, unplugged behind it: beat "tv_girl_mari"); its colour bars again once it is over.</li>
  * <li>Its cord plugged into the grass block by it (beat "tv_cord"), touched again: TV GIRL's monitors on, her cameras
- * on her face's screen, her command refused, her REMOTE EXECUTOR typed into the RECYCLING MACHINE (beat
+ * on its screen, her command refused, her REMOTE EXECUTOR typed into the RECYCLING MACHINE (beat
  * "tv_girl_monitors": then RecycleMachine.typeIn); after, she reminds OMORI of it (beat "tv_girl_remind").</li>
  * </ul>
  */

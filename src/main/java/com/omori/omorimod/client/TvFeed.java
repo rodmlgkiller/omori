@@ -40,7 +40,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * What one of TV GIRL's monitors sees (TvGirlFace: her face's screen while her monitors are on): the level drawn a
+ * What one of TV GIRL's monitors sees (TvGirlMonitors: on her house's screen while her monitors are on): the level drawn a
  * second time, small, from a camera of its own (a {@link Shot}: behind a player, in front of it, from its eyes, high over
  * it, somewhere in the VAST FOREST), into a picture of its own drawn on her screen (TEXTURE).
  * <p>
@@ -55,8 +55,8 @@ public final class TvFeed {
 
     /** Its picture, as a texture (the last one drawn). */
     public static final ResourceLocation TEXTURE = OmoriSprites.rl("dynamic/tv_feed");
-    /** How big its picture is (pixels: her face's screen's proportions); how far it sees (blocks); every how many frames. */
-    public static final int WIDTH = 320, HEIGHT = 224;
+    /** How big its picture is (pixels: her house's screen's proportions, 3:2); how far it sees (blocks); every how many frames. */
+    public static final int WIDTH = 336, HEIGHT = 224;
     private static final double FAR = 112;
     private static final int EVERY = 2;
 
