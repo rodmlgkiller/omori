@@ -1433,6 +1433,9 @@ public final class OmoriTestMod {
         // whichever is pointed at; in creative too, where the one it has is still seen there (and pointed at first).
         commands(1, "gamemode survival", "keys @s reset", "tp @s 1000.5 -60 1000.5 0 35");
         serverCheck(2, "(KEYS F and T set down on the same spot in front)", player -> {
+            // (No monster about to hit OMORI aside or stand in the way: the world's glitches roam here.)
+            player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(40),
+                    mob -> mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER).forEach(net.minecraft.world.entity.Entity::discard);
             for (char letter : new char[]{'F', 'T'}) {
                 KeyEntity key = com.omori.omorimod.hangman.ModEntities.KEY.get().create(player.level());
                 key.setLetter(letter);
@@ -1449,6 +1452,11 @@ public final class OmoriTestMod {
         serverCheck(5, "...then the other, in the same place", player -> Hangman.get(player).has('F') && Hangman.get(player).has('T'));
         step(1, () -> mc.setScreen(null));
         commands(1, "keys @s reset", "keys @s give f", "gamemode creative", "tp @s 1000.5 -60 1000.5 0 35");
+        serverCheck(1, "(no monster about)", player -> {
+            player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(40),
+                    mob -> mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER).forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
         step(10, () -> check("creative: the KEY F it has pointed at (seen, in front of the T)", mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
                 && hit.getEntity() instanceof KeyEntity key && key.letter() == 'F'));
         step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
@@ -11312,6 +11320,18 @@ public final class OmoriTestMod {
                     com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server));
             return portal && com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server) == com.omori.omorimod.recycle.RecycleMachine.TV_GIRLS_REQUEST;
         });
+        // (Alone: "Mari?" not following it, at her picnic, whatever the world or the sections before had her doing.)
+        serverCheck(1, "(\"Mari?\" not with it)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                mari.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+            }
+            return mari == null || mari.owner() == null;
+        });
         // The machine: all it asks for, given.
         commands(1, "give @s omori:lost_data 1", "give @s minecraft:redstone 30", "give @s minecraft:diamond 5", "give @s minecraft:gold_ingot 10",
                 "give @s minecraft:iron_ingot 30", "item replace entity @s hotbar.8 with minecraft:apple 3");
@@ -11333,25 +11353,53 @@ public final class OmoriTestMod {
                     e -> e.getItem().is(com.omori.omorimod.item.ModItems.TV_GIRLS_REMOTE_EXECUTOR.get()));
             return set.size() == 1 && items.isEmpty();
         });
-        serverCheck(30, "(OMORI looking at it, a little way off)", player -> {
+        // Where the machine sets its KEYS down too: a KEY OMORI has already (E) lying in the same place, still seen by a
+        // creative OMORI (half see-through). Whichever of them it points at, used, it is TV GIRL'S REMOTE EXECUTOR it takes.
+        commands(1, "keys @s give E", "keys @s take T", "gamemode creative");
+        serverCheck(30, "(the KEY E, had already, lying there too; OMORI looking at them, a little way off)", player -> {
+            net.minecraft.server.level.ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
             Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
+            forest.getEntitiesOfClass(KeyEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(3)).forEach(net.minecraft.world.entity.Entity::discard);
+            KeyEntity key = com.omori.omorimod.hangman.ModEntities.KEY.get().create(forest);
+            key.setLetter('E');
+            key.moveTo(spot.x, spot.y, spot.z, 0, 0);
+            forest.addFreshEntity(key);
             net.minecraft.core.Direction out = com.omori.omorimod.recycle.RecycleMachine.FACING;
             Vec3 from = spot.add(out.getStepX() * 2.0, 0, out.getStepZ() * 2.0);
             double dx = spot.x - from.x, dz = spot.z - from.z, dy = spot.y + 0.4 - (from.y + player.getEyeHeight());
-            player.teleportTo(player.server.getLevel(Headspace.LEVEL), from.x, from.y, from.z, (float) Math.toDegrees(Math.atan2(-dx, dz)),
-                    (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
-            return true;
+            player.teleportTo(forest, from.x, from.y, from.z, (float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            return com.omori.omorimod.hangman.Hangman.get(player).has('E') && !com.omori.omorimod.hangman.Hangman.get(player).has('T');
         });
         step(10, () -> screenshot("omoritest_executor_set_down.png"));
-        until(20, "...pointed at (only OMORI sees it)", () -> mc.crosshairPickEntity instanceof com.omori.omorimod.tvgirl.ImportantItemEntity);
-        step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
-        until(20, "used: OMORI's KEY pickup scene, with it", com.omori.omorimod.client.ImportantPickupScreen::onForTests);
-        step(60, () -> screenshot("omoritest_executor_pickup.png"));
-        until(400, "...over: \"Got TV GIRL'S REMOTE EXECUTOR!\", in the POCKET's IMPORTANT things", () -> !com.omori.omorimod.client.ImportantPickupScreen.onForTests()
+        until(20, "...pointed at (the KEY E it has, still seen in creative, or it: the same place)", () ->
+                mc.crosshairPickEntity instanceof com.omori.omorimod.tvgirl.ImportantItemEntity || mc.crosshairPickEntity instanceof KeyEntity);
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] pointed at {}", mc.crosshairPickEntity);
+            KeyMapping.click(mc.options.keyUse.getKey());
+        });
+        serverCheck(3, "used: TV GIRL'S REMOTE EXECUTOR taken (whichever of them was pointed at), in its POCKET (IMPORTANT), once",
+                player -> PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR) == 1);
+        until(20, "...at once, no KEY scene: \"Got TV GIRL'S REMOTE EXECUTOR!\", in the POCKET's IMPORTANT things", () -> mc.screen == null
                 && OmoriMessageBox.currentText() != null && OmoriMessageBox.currentText().getString().contains("REMOTE EXECUTOR"));
         step(20, () -> screenshot("omoritest_executor_got.png"));
-        serverCheck(1, "...in its POCKET (IMPORTANT), once; no longer seen there by it", player -> PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR) == 1);
-        step(2, () -> check("...not seen any more", mc.level.getEntitiesOfClass(com.omori.omorimod.tvgirl.ImportantItemEntity.class, mc.player.getBoundingBox().inflate(16))
+        // The other way round: it (taken already, still seen) used, it is a KEY lying there that OMORI hasn't (T) taken.
+        serverCheck(1, "the other way round: it used (taken already), the KEY T lying there taken instead (its scene)", player -> {
+            net.minecraft.server.level.ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
+            Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
+            KeyEntity key = com.omori.omorimod.hangman.ModEntities.KEY.get().create(forest);
+            key.setLetter('T');
+            key.moveTo(spot.x, spot.y, spot.z, 0, 0);
+            forest.addFreshEntity(key);
+            var it = forest.getEntitiesOfClass(com.omori.omorimod.tvgirl.ImportantItemEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(1));
+            if (it.isEmpty()) {
+                return false;
+            }
+            it.get(0).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return com.omori.omorimod.hangman.Hangman.get(player).has('T') && PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR) == 1;
+        });
+        until(600, "(its KEY scene over)", () -> mc.screen == null);
+        commands(1, "gamemode survival");
+        step(2, () -> check("...not seen any more (survival)", mc.level.getEntitiesOfClass(com.omori.omorimod.tvgirl.ImportantItemEntity.class, mc.player.getBoundingBox().inflate(16))
                 .stream().noneMatch(com.omori.omorimod.tvgirl.ImportantItemEntity.clientSees)));
         // The OMORI menu: POCKET, IMPORTANT, it: equipped.
         step(30, () -> mc.setScreen(new com.omori.omorimod.client.OmoriMenuScreen()));
@@ -11434,7 +11482,17 @@ public final class OmoriTestMod {
         serverCheck(5, "...talked through: it can be used now", player -> com.omori.omorimod.tvgirl.RemoteExecutor.data(player).talked());
         // Building in the Overworld: her menu of hacks, WORLD ENTRANCE MANIPULATOR, a flag where OMORI looks.
         commands(1, "time set day", "execute in minecraft:overworld run tp @s 3000.5 -60 3000.5 180 38");
-        step(30, () -> mc.player.getInventory().selected = com.omori.omorimod.tvgirl.RemoteExecutor.SLOT);
+        // (Nobody in the way of what OMORI points at: any "Mari?" there, whatever sections before had her doing, sent off.)
+        serverCheck(20, "(\"Mari?\" not in the way)", player -> {
+            for (var mari : player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(48))) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                mari.moveTo(player.getX() + 40, player.getY(), player.getZ() + 40, 0, 0);
+            }
+            return true;
+        });
+        step(10, () -> mc.player.getInventory().selected = com.omori.omorimod.tvgirl.RemoteExecutor.SLOT);
         step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         until(20, "used now: her menu of hacks", () -> mc.screen instanceof com.omori.omorimod.client.RemoteExecutorScreen);
         step(10, () -> screenshot("omoritest_executor_hacks.png"));

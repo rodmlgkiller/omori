@@ -4,7 +4,6 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.network.EntranceOfferPayload;
-import com.omori.omorimod.network.ImportantPickupPayload;
 import com.omori.omorimod.tvgirl.ImportantItemEntity;
 import com.omori.omorimod.tvgirl.RemoteExecutor;
 import com.omori.omorimod.tvgirl.TvGirlBlocks;
@@ -17,8 +16,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /**
  * TV GIRL'S REMOTE EXECUTOR's client side: its menu of hacks (RemoteExecutorScreen), IMPORTANT things lying about as
- * KEYS do (ImportantItemRenderer, ImportantPickupScreen: only omori players that haven't got them see them), world
- * entrances' flags (EntranceFlagRenderer), the way out's choice of where to come out (EntranceChoiceScreen).
+ * KEYS do (ImportantItemRenderer: only omori players that haven't got them see them), world entrances' flags
+ * (EntranceFlagRenderer), the way out's choice of where to come out (EntranceChoiceScreen).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class TvGirlClient {
@@ -30,7 +29,6 @@ public final class TvGirlClient {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         RemoteExecutor.openScreen = RemoteExecutorScreen::open;
         ImportantItemEntity.clientSees = TvGirlClient::sees;
-        ImportantPickupPayload.clientHandler = ImportantPickupScreen::play;
         EntranceOfferPayload.clientHandler = EntranceChoiceScreen::offer;
         event.registerEntityRenderer(ModEntities.IMPORTANT_ITEM.get(), ImportantItemRenderer::new);
         event.registerBlockEntityRenderer(TvGirlBlocks.ENTRANCE_FLAG_ENTITY.get(), context -> new EntranceFlagRenderer());

@@ -1,10 +1,14 @@
 package com.omori.omorimod.tvgirl;
 
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.hangman.KeyEntity;
 import com.omori.omorimod.juice.JuiceUtil;
-import com.omori.omorimod.network.ImportantPickupPayload;
+import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -16,16 +20,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.function.Predicate;
 
 /**
  * One of the POCKET's IMPORTANT things lying about as a HANGMAN KEY does (the RECYCLING MACHINE sets TV GIRL'S REMOTE
- * EXECUTOR down so): only omori players that haven't got it see it; it doesn't move, can't be hurt (a creative player's
- * hit, or /kill, removes it). Used, it is the player's: into its POCKET, with OMORI's KEY pickup scene
- * (ImportantPickupPayload); it stays there for the others.
+ * EXECUTOR down so, where it sets its KEYS down): only omori players that haven't got it see it; it doesn't move, can't
+ * be hurt (a creative player's hit, or /kill, removes it). Used, it is the player's at once: into its POCKET ("got it",
+ * no KEY scene); it stays there for the others. Whichever of the things lying in the same place is used, the one the
+ * player can take is taken (KeyEntity.takeableThere).
  */
 public class ImportantItemEntity extends Entity {
 
@@ -107,16 +111,28 @@ public class ImportantItemEntity extends Entity {
         return item != null && JuiceUtil.isOmori(player) && PocketUtil.get(player).count(item) <= 0;
     }
 
+    /** Used: it (or a KEY lying in the same place, if it is taken already: KeyEntity.takeableThere) taken. */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (!forPlayer(player)) {
+        Entity thing = KeyEntity.takeableThere(this, player);
+        if (thing == null) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            PocketItem item = item();
-            PocketUtil.add(serverPlayer, item, 1);
-            PacketDistributor.sendToPlayer(serverPlayer, new ImportantPickupPayload(item.id()));
+            KeyEntity.take(thing, serverPlayer);
         }
         return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
+    /** It is the player's now: into its POCKET, at once ("got it", its jingle; no KEY scene). */
+    public void takeBy(ServerPlayer player) {
+        PocketItem item = item();
+        if (item == null) {
+            return;
+        }
+        PocketUtil.add(player, item, 1);
+        ModSounds.playAt(player, ModSounds.ITEM_GET);
+        OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.got", item.displayName())
+                .append("\n").append(Component.translatable("message." + OmoriMod.MOD_ID + ".important.got")));
     }
 }

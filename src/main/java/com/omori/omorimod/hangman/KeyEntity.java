@@ -105,29 +105,48 @@ public class KeyEntity extends Entity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        KeyEntity key = JuiceUtil.isOmori(player) ? forPlayer(player) : null;
-        if (key == null) {
+        Entity thing = takeableThere(this, player);
+        if (thing == null) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            pickUp(serverPlayer, key.letter());
+            take(thing, serverPlayer);
         }
         return InteractionResult.sidedSuccess(level().isClientSide());
     }
 
+    /** Whether that player could pick this KEY up (an OMORI that hasn't got it). */
+    public boolean takeableBy(Player player) {
+        return JuiceUtil.isOmori(player) && !Hangman.get(player).has(letter());
+    }
+
     /**
-     * The KEY a player using this one picks up: this one; or, if it has it already, one lying in the same place that it
-     * hasn't (KEYS set down on the same spot, the recycling machine's: each one picked up in turn, whichever is pointed at,
-     * a creative player's that still sees the ones it has).
+     * What a player using one of the things lying about as KEYS do (KEYS, and the POCKET's IMPORTANT things:
+     * tvgirl/ImportantItemEntity) takes: that one if it can; else the nearest one lying in the same place that it can (the
+     * RECYCLING MACHINE sets them all down on the same spot: each one taken in turn, whichever of them is pointed at, those
+     * a creative player has taken already and still sees too); or null.
      */
     @Nullable
-    private KeyEntity forPlayer(Player player) {
-        KeyData keys = Hangman.get(player);
-        if (!keys.has(letter())) {
-            return this;
+    public static Entity takeableThere(Entity used, Player player) {
+        if (takeable(used, player)) {
+            return used;
         }
-        return level().getEntitiesOfClass(KeyEntity.class, getBoundingBox().inflate(SAME_PLACE), key -> key.isAlive() && !keys.has(key.letter()))
-                .stream().min(Comparator.comparingDouble(key -> key.distanceToSqr(this))).orElse(null);
+        return used.level().getEntities(used, used.getBoundingBox().inflate(SAME_PLACE), e -> e.isAlive() && takeable(e, player)).stream()
+                .min(Comparator.comparingDouble(e -> e.distanceToSqr(used))).orElse(null);
+    }
+
+    private static boolean takeable(Entity thing, Player player) {
+        return thing instanceof KeyEntity key ? key.takeableBy(player)
+                : thing instanceof com.omori.omorimod.tvgirl.ImportantItemEntity important && important.forPlayer(player);
+    }
+
+    /** That thing taken by the player, as using it does. */
+    public static void take(Entity thing, ServerPlayer player) {
+        if (thing instanceof KeyEntity key) {
+            pickUp(player, key.letter());
+        } else if (thing instanceof com.omori.omorimod.tvgirl.ImportantItemEntity important) {
+            important.takeBy(player);
+        }
     }
 
     /** The KEY becomes the player's, with OMORI's pickup scene and "N KEYS left...". */
