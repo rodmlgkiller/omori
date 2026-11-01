@@ -14,9 +14,9 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
  * /recycle reset: the playground's RECYCLING MACHINE as new (asking for its first things, nothing given). /recycle
- * request [1-3]: asking for that one of its requests (nothing given for it yet; what it gave before stays given), or,
- * alone, which it asks for now. /recycle remove: its coming undone (not there, as new; passing the mark again, it
- * glitches into being again).
+ * request [1-6]: asking for that one of its requests (nothing given for it yet; what it gave before stays given; the 6th,
+ * TV GIRL's, typed in for it), or, alone, which it asks for now. /recycle remove: its coming undone (not there, as new;
+ * passing the mark again, it glitches into being again).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class RecycleCommand {
@@ -41,16 +41,22 @@ public final class RecycleCommand {
                     context.getSource().sendSuccess(() -> Component.translatable("command." + OmoriMod.MOD_ID + ".recycle.reset"), true);
                     return 1;
                 }))
-                // One of its requests in particular (1 to 3), nothing given for it yet; alone, which it asks for now.
+                // One of its requests in particular (1 to 6; TV GIRL's typed in then), nothing given for it yet; alone, which
+                // it asks for now.
                 .then(Commands.literal("request")
                         .executes(context -> {
-                            int now = RecycleMachine.request(context.getSource().getServer());
-                            context.getSource().sendSuccess(() -> now < RecycleMachine.REQUESTS.size() ? Component.translatable(KEY + "request.now", said(now))
+                            var server = context.getSource().getServer();
+                            int now = RecycleMachine.request(server);
+                            boolean asking = now < RecycleMachine.REQUESTS.size() && (now != RecycleMachine.TV_GIRLS_REQUEST || RecycleMachine.typedIn(server));
+                            context.getSource().sendSuccess(() -> asking ? Component.translatable(KEY + "request.now", said(now))
                                     : Component.translatable(KEY + "request.none"), false);
                             return now + 1;
                         })
                         .then(Commands.argument("request", IntegerArgumentType.integer(1, RecycleMachine.REQUESTS.size())).executes(context -> {
                             int request = IntegerArgumentType.getInteger(context, "request");
+                            if (request - 1 == RecycleMachine.TV_GIRLS_REQUEST) {
+                                RecycleMachine.typeIn(context.getSource().getServer());
+                            }
                             RecycleMachine.ask(context.getSource().getServer(), request - 1);
                             context.getSource().sendSuccess(() -> Component.translatable(KEY + "request", said(request - 1)), true);
                             return request;

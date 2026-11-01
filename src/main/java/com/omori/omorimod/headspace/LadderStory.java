@@ -53,6 +53,9 @@ import java.util.UUID;
  * <li>The house touched (touchTv): it shakes a little, crackling; its picture changes, static a moment: TV GIRL looking
  * out at OMORI, asking where she is (beat "tv_girl"; with "Mari?" there, she and TV GIRL talk on, and the camera ends on
  * the house's cord, unplugged behind it: beat "tv_girl_mari"); its colour bars again once it is over.</li>
+ * <li>Its cord plugged into the grass block by it (beat "tv_cord"), touched again: TV GIRL's monitors on, her cameras
+ * on her face's screen, her command refused, her REMOTE EXECUTOR typed into the RECYCLING MACHINE (beat
+ * "tv_girl_monitors": then RecycleMachine.typeIn); after, she reminds OMORI of it (beat "tv_girl_remind").</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -285,9 +288,9 @@ public final class LadderStory {
                 }
                 return true;
             }
-            case "tv_girl", "tv_girl_mari" -> {
+            case "tv_girl", "tv_girl_mari", "tv_girl_monitors", "tv_girl_remind" -> {
                 // She has said it: its bars again ("Mari?"'s eyes off it). With "Mari?": its cord to be plugged in (the red
-                // hand over it).
+                // hand over it). Her monitors' scene over: the RECYCLING MACHINE asks for what she typed into it.
                 MariEntity mari = MariStory.find(player.server);
                 if (mari != null) {
                     mari.watch(null, 0);
@@ -296,6 +299,11 @@ public final class LadderStory {
                 if (beat.equals("tv_girl_mari") && !data.cordPlugged && !data.cordHint) {
                     data.cordHint = true;
                     data.setDirty();
+                }
+                if (beat.equals("tv_girl_monitors") && !data.monitors) {
+                    data.monitors = true;
+                    data.setDirty();
+                    com.omori.omorimod.recycle.RecycleMachine.typeIn(player.server);
                 }
                 player.serverLevel().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))
                         .forEach(tv -> syncCord(player.serverLevel(), tv));
@@ -397,8 +405,11 @@ public final class LadderStory {
         // (Startled, OMORI hops back from it, to see it all: its client's scene, hopBack. Where it lands.)
         Vec3 stand = player.position().add(hopBack(tv, player.position()).multiply(HOP_REACH, 0, HOP_REACH));
         MariEntity mari = mariWith(player);
+        // Its cord plugged in: her monitors on (once; after, she reminds OMORI of the machine).
+        Data data = data(player.server);
+        String beat = !data.cordPlugged ? mari == null ? "tv_girl" : "tv_girl_mari" : !data.monitors ? "tv_girl_monitors" : "tv_girl_remind";
         if (mari == null) {
-            ForestStory.beat(player, "tv_girl");
+            ForestStory.beat(player, beat);
             return;
         }
         // At its side away from the house's middle (the camera on the screen is aside the other way), a little behind it.
@@ -414,7 +425,7 @@ public final class LadderStory {
         mari.moveTo(at.x, at.y, at.z, yawTo(at, screen), 0);
         mari.setYHeadRot(mari.getYRot());
         mari.watch(screen, TvHouseEntity.GIRL_AT_MOST);
-        ForestStory.beat(player, "tv_girl_mari");
+        ForestStory.beat(player, beat);
     }
 
     /**
@@ -436,7 +447,7 @@ public final class LadderStory {
     static boolean tvGirlWatched(TvHouseEntity tv) {
         for (ServerPlayer player : tv.level().getEntitiesOfClass(ServerPlayer.class, tv.getBoundingBox().inflate(32))) {
             String beat = ForestStory.playing(player);
-            if ("tv_girl".equals(beat) || "tv_girl_mari".equals(beat)) {
+            if (beat != null && beat.startsWith("tv_girl")) {
                 return true;
             }
         }
@@ -603,6 +614,17 @@ public final class LadderStory {
         return new boolean[]{data.cordPlugged, data.cordHint};
     }
 
+    /** For tests: whether TV GIRL's monitors' scene has been (set: so, or to come again). */
+    public static boolean monitorsForTests(MinecraftServer server) {
+        return data(server).monitors;
+    }
+
+    public static void monitorsForTests(MinecraftServer server, boolean been) {
+        Data data = data(server);
+        data.monitors = been;
+        data.setDirty();
+    }
+
     /** "Mari?" following that player, near it. */
     @Nullable
     private static MariEntity mariWith(ServerPlayer player) {
@@ -627,7 +649,9 @@ public final class LadderStory {
         data.tv = false;
         data.cordHint = false;
         data.cordPlugged = false;
+        data.monitors = false;
         data.setDirty();
+        com.omori.omorimod.recycle.RecycleMachine.untype(server);
         COOKIES.clear();
         SAT.clear();
         standMari(server);
@@ -660,6 +684,8 @@ public final class LadderStory {
         boolean tv;
         /** Whether its cord can be touched (the red hand over it: TV GIRL and "Mari?" have talked); whether it is plugged in. */
         boolean cordHint, cordPlugged;
+        /** Whether TV GIRL's monitors' scene has been (her REMOTE EXECUTOR typed into the RECYCLING MACHINE). */
+        boolean monitors;
 
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
             Data d = new Data();
@@ -672,6 +698,7 @@ public final class LadderStory {
             d.tv = tag.getBoolean("Tv");
             d.cordHint = tag.getBoolean("CordHint");
             d.cordPlugged = tag.getBoolean("CordPlugged");
+            d.monitors = tag.getBoolean("Monitors");
             return d;
         }
 
@@ -683,6 +710,7 @@ public final class LadderStory {
             tag.putBoolean("Tv", tv);
             tag.putBoolean("CordHint", cordHint);
             tag.putBoolean("CordPlugged", cordPlugged);
+            tag.putBoolean("Monitors", monitors);
             return tag;
         }
     }

@@ -11157,6 +11157,33 @@ public final class OmoriTestMod {
         serverUntil(20, "...its colour bars again", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
                 player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
         until(40, "...TV GIRL no longer heard", () -> clientTv() != null && !com.omori.omorimod.client.TvHouseRenderer.heardForTests(clientTv()));
+        // Without "Mari?" (not following OMORI): TV GIRL's own lines only.
+        serverCheck(1, "\"Mari?\" no longer following OMORI", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null) {
+                mari.setOwner(null);
+            }
+            return mari != null;
+        });
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8",
+                tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "touched again: TV GIRL's lines only (beat tv_girl)", player -> "tv_girl".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+        until(90, "...\"...Hm? Oh! Someone's out there!\"", () -> sceneLineIs("headspace.omori.story.tv_girl.0"));
+        advance("headspace.omori.story.tv_girl.0");
+        advance("headspace.omori.story.tv_girl.1");
+        advance("headspace.omori.story.tv_girl.2");
+        advance("headspace.omori.story.tv_girl.3");
+        until(60, "...over after hers (the camera back in OMORI's eyes)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
+        serverUntil(20, "...its colour bars again", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
+                player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
+        serverCheck(1, "(\"Mari?\" following OMORI again)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null) {
+                mari.setOwner(player.getUUID());
+            }
+            return mari != null;
+        });
         // Its cord: the red hand over its plug now; touched, "Connect to" the world (its name glitched)? NO glitching into
         // YES; OMORI walking its plug to the grass block, plugging it in; everything glitching till it holds.
         until(60, "its cord to be plugged in now: the red hand over its plug", () -> clientPlug() != null && clientPlug().hinted());
@@ -11213,40 +11240,148 @@ public final class OmoriTestMod {
                     && stand != null && player.position().distanceTo(stand) < 0.8;
         });
         step(1, () -> cameraAt(tvAt[0].add(3.6, 2.6, -6.5), tvAt[0].add(2.9, 0.9, -0.4)));
-        until(40, "...the grass block held now (no glitches), as the house", () -> com.omori.omorimod.client.ForestPortalRenderer.heldForTests());
+        until(40, "...the house as it was, the grass block's own glitches going on (now and then, as before it)",
+                () -> com.omori.omorimod.client.ForestPortalRenderer.ownGlitchesForTests() && com.omori.omorimod.client.ForestPortalRenderer.surge() == 0);
         step(15, () -> screenshot("omoritest_ladder_tv_plugged.png"));
         // (From behind: the cord out of its back, round its corner, up into the grass block.)
         step(1, () -> cameraAt(tvAt[0].add(4.5, 2.4, 4.5), tvAt[0].add(2.8, 0.8, -0.3)));
         step(15, () -> screenshot("omoritest_ladder_tv_plugged_back.png"));
         step(1, () -> cameraAt(null, null));
-        // Without "Mari?" (not following OMORI): TV GIRL's own lines only.
-        serverCheck(1, "\"Mari?\" no longer following OMORI", player -> {
-            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
-            if (mari != null) {
-                mari.setOwner(null);
-            }
-            return mari != null;
-        });
-        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8",
-                tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
-        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
-        serverUntil(20, "touched again: TV GIRL's lines only (beat tv_girl)", player -> "tv_girl".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
-        until(90, "...\"...Hm? Oh! Someone's out there!\"", () -> sceneLineIs("headspace.omori.story.tv_girl.0"));
-        advance("headspace.omori.story.tv_girl.0");
-        advance("headspace.omori.story.tv_girl.1");
-        advance("headspace.omori.story.tv_girl.2");
-        advance("headspace.omori.story.tv_girl.3");
-        until(60, "...over after hers (the camera back in OMORI's eyes)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
-        serverUntil(20, "...its colour bars again", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
-                player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
-        serverCheck(1, "(\"Mari?\" following OMORI again)", player -> {
+        tvGirlMonitors(tvAt);
+        commands(1, "effect clear @s");
+    }
+
+    /**
+     * TV GIRL's house, its cord plugged in, touched again with "Mari?" (beat tv_girl_monitors): her monitors on, she comes up
+     * to her screen till only her head shows; static on her face's screen, then OMORI from behind on it (the level drawn
+     * from there: client/TvFeed); her cameras going round (OMORI from all round, alone here; then the VAST FOREST); her
+     * command typed into the game's chat on it and refused; her REMOTE EXECUTOR typed into the RECYCLING MACHINE's class
+     * over it, the camera there (those very lines); the machine asking for it after. Touched again: she reminds OMORI.
+     */
+    private void tvGirlMonitors(Vec3[] tvAt) {
+        Minecraft mc = Minecraft.getInstance();
+        serverCheck(1, "(her monitors' scene to come, her request not typed in yet; \"Mari?\" following OMORI)", player -> {
+            com.omori.omorimod.headspace.LadderStory.monitorsForTests(player.server, false);
+            com.omori.omorimod.recycle.RecycleMachine.untype(player.server);
             var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
             if (mari != null) {
                 mari.setOwner(player.getUUID());
             }
             return mari != null;
         });
-        commands(1, "effect clear @s");
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8",
+                tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
+        // (Its cameras' pictures at their own pace.)
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "its cord plugged in, touched: her monitors' scene (beat tv_girl_monitors)",
+                player -> "tv_girl_monitors".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+        until(140, "TV GIRL: she doesn't know what happened, all the monitors turned on (looking about at them)",
+                () -> girlDoes("tv_girl.monitors.0", null) && tvGirlSays());
+        step(30, () -> screenshot("omoritest_ladder_tv_monitors_on.png"));
+        advance("headspace.omori.story.tv_girl.monitors.0");
+        until(160, "...she comes up to her screen till only her head shows: her face's screen big on it", () -> {
+            float[] face = com.omori.omorimod.client.TvHouseRenderer.faceForTests();
+            return com.omori.omorimod.client.TvHouseRenderer.scaleForTests() > 4.7F && face != null && face[2] - face[0] > 20 && face[3] - face[1] > 14;
+        });
+        step(1, () -> {
+            float[] face = com.omori.omorimod.client.TvHouseRenderer.faceForTests();
+            LOGGER.info("[OMORITEST] her face's screen at {}", face == null ? null : java.util.Arrays.toString(face));
+            screenshot("omoritest_ladder_tv_monitors_close.png");
+        });
+        until(80, "...static on it (its sound)", () -> com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.STATIC);
+        step(1, () -> screenshot("omoritest_ladder_tv_monitors_static.png"));
+        long[] drawn = {0};
+        until(80, "...then OMORI from behind on it", () -> {
+            drawn[0] = com.omori.omorimod.client.TvFeed.drawnForTests();
+            return com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.FEED
+                    && com.omori.omorimod.client.TvFeed.shot() != null;
+        });
+        until(60, "...the level drawn from there, over and over (an old television's picture)", () -> com.omori.omorimod.client.TvFeed.works()
+                && com.omori.omorimod.client.TvFeed.drawnForTests() > drawn[0] + 8);
+        step(1, () -> screenshot("omoritest_ladder_tv_monitors_feed.png"));
+        until(120, "\"It's working! Is that you?\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.1") && tvGirlSays());
+        advance("headspace.omori.story.tv_girl.monitors.1");
+        String[] round = {"before", "aside", "over", "eyes"};
+        for (int i = 0; i < round.length; i++) {
+            int take = i;
+            until(220, "...static again, her cameras going round: OMORI " + round[i] + " (" + take + ")", () -> com.omori.omorimod.client.TvGirlFace.takeForTests() == take
+                    && com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.FEED);
+            step(12, () -> screenshot("omoritest_ladder_tv_monitors_" + round[take] + ".png"));
+        }
+        until(400, "...then the VAST FOREST", () -> com.omori.omorimod.client.TvGirlFace.takeForTests() >= 5
+                && com.omori.omorimod.client.TvGirlFace.mode() == com.omori.omorimod.client.TvGirlFace.Mode.FEED);
+        step(14, () -> screenshot("omoritest_ladder_tv_monitors_forest.png"));
+        until(120, "\"Yes, I can see everything from here!...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.2") && tvGirlSays());
+        advance("headspace.omori.story.tv_girl.monitors.2");
+        until(120, "\"And not only that, I can read all the data...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.3"));
+        advance("headspace.omori.story.tv_girl.monitors.3");
+        until(80, "...her keys: the command typed into the game's chat on her screen", () -> com.omori.omorimod.client.TvGirlFace.typedForTests().length() > 8);
+        step(1, () -> screenshot("omoritest_ladder_tv_monitors_typing.png"));
+        until(200, "...sent: the error anyone gets without the permissions for it", () -> com.omori.omorimod.client.TvGirlFace.sent()
+                && com.omori.omorimod.client.TvGirlFace.COMMAND.equals(com.omori.omorimod.client.TvGirlFace.typedForTests()));
+        step(15, () -> screenshot("omoritest_ladder_tv_monitors_error.png"));
+        until(240, "\"Aw, dang it, I need perms...\": her face her own again, stepping back from her screen",
+                () -> girlDoes("tv_girl.monitors.4", null) && com.omori.omorimod.client.TvGirlFace.mode() != com.omori.omorimod.client.TvGirlFace.Mode.FEED);
+        step(40, () -> screenshot("omoritest_ladder_tv_monitors_perms.png"));
+        advance("headspace.omori.story.tv_girl.monitors.4");
+        until(120, "\"I know how to restore things...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.5"));
+        advance("headspace.omori.story.tv_girl.monitors.5");
+        until(120, "\"Perfect...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.6"));
+        advance("headspace.omori.story.tv_girl.monitors.6");
+        until(240, "...the camera glides to the RECYCLING MACHINE; over it, a window on its class, her request being typed in", () -> {
+            Vec3 shot = com.omori.omorimod.recycle.RecycleMachine.world(com.omori.omorimod.recycle.RecycleMachine.MIDDLE_PX, 44, 104);
+            return com.omori.omorimod.client.TvGirlEdit.shown() && com.omori.omorimod.client.ForestStoryClient.cinematicForTests()
+                    && mc.gameRenderer.getMainCamera().getPosition().distanceTo(shot) < 0.5
+                    && com.omori.omorimod.client.TvGirlEdit.textForTests().contains("REDSTONE");
+        });
+        step(1, () -> screenshot("omoritest_ladder_tv_monitors_edit_typing.png"));
+        until(600, "...all typed: those very lines of recycle/RecycleMachine.java", com.omori.omorimod.client.TvGirlEdit::done);
+        step(20, () -> {
+            screenshot("omoritest_ladder_tv_monitors_edit.png");
+            check("...its text her edit's", com.omori.omorimod.client.TvGirlEdit.textForTests().equals(String.join("\n", com.omori.omorimod.client.TvGirlEdit.AFTER)));
+            java.nio.file.Path source = null;
+            for (java.nio.file.Path dir = java.nio.file.Path.of(System.getProperty("user.dir")).toAbsolutePath(); dir != null && source == null; dir = dir.getParent()) {
+                java.nio.file.Path at = dir.resolve("src/main/java/com/omori/omorimod/recycle/RecycleMachine.java");
+                if (java.nio.file.Files.exists(at)) {
+                    source = at;
+                }
+            }
+            try {
+                List<String> lines = source == null ? List.of() : java.nio.file.Files.readAllLines(source);
+                int first = com.omori.omorimod.client.TvGirlEdit.FIRST_LINE - 1, n = com.omori.omorimod.client.TvGirlEdit.AFTER.size();
+                List<String> there = lines.size() >= first + n ? lines.subList(first, first + n) : List.of();
+                LOGGER.info("[OMORITEST] RecycleMachine.java lines {}-{}: {}", first + 1, first + n, there);
+                check("...the class's very lines, on their own line numbers", there.equals(com.omori.omorimod.client.TvGirlEdit.AFTER));
+            } catch (java.io.IOException e) {
+                check("...the class read (" + e + ")", false);
+            }
+        });
+        until(200, "\"There you go! Find the needed materials and drop them on the machine...\"",
+                () -> sceneLineIs("headspace.omori.story.tv_girl.monitors.7") && tvGirlSays());
+        step(10, () -> screenshot("omoritest_ladder_tv_monitors_there.png"));
+        advance("headspace.omori.story.tv_girl.monitors.7");
+        until(200, "...over: the camera back in OMORI's eyes, her monitors off", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests()
+                && com.omori.omorimod.client.TvFeed.shot() == null && !com.omori.omorimod.client.TvGirlFace.on());
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(5, "...the RECYCLING MACHINE to ask for her REMOTE EXECUTOR now (kept): 1 LOST DATA, 30 redstone, 5 diamonds, 10 gold ingots, 30 iron ingots",
+                player -> {
+                    var request = com.omori.omorimod.recycle.RecycleMachine.REQUESTS.get(com.omori.omorimod.recycle.RecycleMachine.TV_GIRLS_REQUEST);
+                    LOGGER.info("[OMORITEST] monitors' scene been {}, request typed in {}: {}", com.omori.omorimod.headspace.LadderStory.monitorsForTests(player.server),
+                            com.omori.omorimod.recycle.RecycleMachine.typedIn(player.server), com.omori.omorimod.recycle.RecycleMachine.describe(request).getString());
+                    return com.omori.omorimod.headspace.LadderStory.monitorsForTests(player.server) && com.omori.omorimod.recycle.RecycleMachine.typedIn(player.server)
+                            && request.needs().size() == 5 && request.reward().get().is(com.omori.omorimod.item.ModItems.TV_GIRLS_REMOTE_EXECUTOR.get());
+                });
+        serverUntil(20, "...its colour bars again", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
+                player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8",
+                tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "touched again: she reminds OMORI of the machine (beat tv_girl_remind)",
+                player -> "tv_girl_remind".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+        until(90, "...\"Did you find the materials yet?...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.remind.0") && tvGirlSays());
+        advance("headspace.omori.story.tv_girl.remind.0");
+        until(60, "...over", () -> scene() == null);
     }
 
     /** Whether TV GIRL is going through that line's moves (tv_girl.json's key) with that bubble over her (null: any, or none). */

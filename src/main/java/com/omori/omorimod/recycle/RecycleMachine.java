@@ -111,7 +111,9 @@ public final class RecycleMachine {
      * CROPS come back (ForestStory.restore); then what the train station is made of (100 sticks, 5 water buckets, 15
      * fences, 40 planks, 10 saplings): the KEY T, and it comes back; then what the pinwheels are (5 water buckets, 20
      * ladders, 30 paper, 10 wool, 50 planks): the KEY W, and the WINDMILLS come back; then the long ladder's 143
-     * ladders: the KEY E, and the way up to OTHERWORLD (the LADDER segment) comes back.
+     * ladders: the KEY E, and the way up to OTHERWORLD (the LADDER segment) comes back; then, once TV GIRL has typed it in
+     * (her monitors' scene, headspace/LadderStory: client/TvGirlEdit types these very lines over it), 1 LOST DATA, 30
+     * redstone, 5 diamonds, 10 gold ingots and 30 iron ingots for her REMOTE EXECUTOR.
      */
     public static final List<Request> REQUESTS = List.of(
             new Request(List.of(Need.of(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())),
@@ -137,7 +139,16 @@ public final class RecycleMachine {
                     () -> new ItemStack(ModItems.KEYS.get('W').get()), 'W'),
             // The long ladder's (the LADDER segment), and the KEY E set down.
             new Request(List.of(Need.of(() -> net.minecraft.world.item.Items.LADDER, 143)),
-                    () -> new ItemStack(ModItems.KEYS.get('E').get()), 'E'));
+                    () -> new ItemStack(ModItems.KEYS.get('E').get()), 'E'),
+            // TV GIRL's REMOTE EXECUTOR (typed in by her: asked for once she has).
+            new Request(List.of(Need.of(ModItems.LOST_DATA, 1),
+                    Need.of(() -> net.minecraft.world.item.Items.REDSTONE, 30),
+                    Need.of(() -> net.minecraft.world.item.Items.DIAMOND, 5),
+                    Need.of(() -> net.minecraft.world.item.Items.GOLD_INGOT, 10),
+                    Need.of(() -> net.minecraft.world.item.Items.IRON_INGOT, 30)),
+                    () -> new ItemStack(ModItems.TV_GIRLS_REMOTE_EXECUTOR.get())));
+    /** TV GIRL's (her REMOTE EXECUTOR's): not asked for until she has typed it in (typeIn). */
+    public static final int TV_GIRLS_REQUEST = 5;
 
     /**
      * When the next thing may set off into it (ticks, a fraction kept): each one in a row a tenth sooner than the last
@@ -240,9 +251,42 @@ public final class RecycleMachine {
         return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_recycle");
     }
 
-    /** What it asks for now (null: nothing more). */
+    /** What it asks for now (null: nothing more; TV GIRL's not before she has typed it in). */
     private static Request current(Data data) {
+        if (data.request == TV_GIRLS_REQUEST && !data.typedIn) {
+            return null;
+        }
         return data.request < REQUESTS.size() ? REQUESTS.get(data.request) : null;
+    }
+
+    /**
+     * TV GIRL has typed her REMOTE EXECUTOR's request into it (her monitors' scene, headspace/LadderStory): asked for once
+     * it gets to it (kept). Those with its list open see it at once.
+     */
+    public static void typeIn(MinecraftServer server) {
+        Data data = data(server);
+        if (data.typedIn) {
+            return;
+        }
+        data.typedIn = true;
+        data.seen = false;
+        data.setDirty();
+        ServerLevel level = server.getLevel(Headspace.LEVEL);
+        if (level != null) {
+            refresh(level, data);
+        }
+    }
+
+    /** Whether TV GIRL has typed her request in. */
+    public static boolean typedIn(MinecraftServer server) {
+        return data(server).typedIn;
+    }
+
+    /** Her request not typed in again (/vastforest story, tests). */
+    public static void untype(MinecraftServer server) {
+        Data data = data(server);
+        data.typedIn = false;
+        data.setDirty();
     }
 
     /** Which of its needs that is (still wanted), or -1. */
@@ -610,6 +654,8 @@ public final class RecycleMachine {
         long recycling = -1;
         /** Whether anyone has looked at its list since it asked for this ("Mari?"'s ADVICE: then she knows what it wants). */
         boolean seen;
+        /** Whether TV GIRL has typed her request into it (TV_GIRLS_REQUEST: asked for once she has). */
+        boolean typedIn;
 
         int given(int need) {
             return need < given.length ? given[need] : 0;
@@ -635,6 +681,7 @@ public final class RecycleMachine {
             d.given = tag.getIntArray("Given");
             d.recycling = tag.contains("Recycling") ? tag.getLong("Recycling") : -1;
             d.seen = tag.getBoolean("Seen");
+            d.typedIn = tag.getBoolean("TypedIn");
             net.minecraft.nbt.ListTag kinds = tag.getList("Kinds", net.minecraft.nbt.Tag.TAG_STRING);
             for (int i = 0; i < kinds.size(); i++) d.kinds.add(kinds.getString(i));
             return d;
@@ -646,6 +693,7 @@ public final class RecycleMachine {
             tag.putIntArray("Given", given);
             tag.putLong("Recycling", recycling);
             tag.putBoolean("Seen", seen);
+            tag.putBoolean("TypedIn", typedIn);
             net.minecraft.nbt.ListTag kinds = new net.minecraft.nbt.ListTag();
             for (String k : this.kinds) kinds.add(net.minecraft.nbt.StringTag.valueOf(k));
             tag.put("Kinds", kinds);

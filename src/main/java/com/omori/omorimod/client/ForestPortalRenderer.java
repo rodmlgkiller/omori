@@ -98,14 +98,14 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
     /** Glitching hard a while (TV GIRL's house's cord just plugged into it): since when (Freeze ms), how long. */
     private static long surgeStart = Long.MIN_VALUE / 2, surgeMs = 1;
 
-    /** It glitching hard for {@code ms}: at once, dying down till it holds. */
+    /** It glitching hard for {@code ms}: at once, dying down to its own glitches (as before). */
     public static void surge(long ms) {
         surgeStart = Freeze.now();
         surgeMs = Math.max(1, ms);
     }
 
     /** How hard it glitches from that now (0..1). */
-    static float surge() {
+    public static float surge() {
         float t = (Freeze.now() - surgeStart) / (float) surgeMs;
         return t < 0 || t >= 1 ? 0 : t < 0.08F ? t / 0.08F : (float) Math.pow(1 - (t - 0.08F) / 0.92F, 1.4);
     }
@@ -115,24 +115,11 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
         return Mth.sin(now * 0.05F) * 0.15F;
     }
 
-    /** Whether TV GIRL's house's cord is plugged into it (a house near it says so), as of which game tick; whether it was held when last drawn. */
-    private static boolean plugged, heldWhenDrawn;
-    private static long pluggedTick = Long.MIN_VALUE;
+    /** For tests: whether its glitches were its own, no more, when last drawn (no cord just plugged into it, not coming). */
+    private static boolean ownWhenDrawn;
 
-    /** For tests: whether it was held (its cord plugged in: no glitches) when last drawn. */
-    public static boolean heldForTests() {
-        return heldWhenDrawn;
-    }
-
-    private static boolean plugged(ForestPortalBlockEntity portal) {
-        net.minecraft.world.level.Level level = portal.getLevel();
-        if (level != null && level.getGameTime() != pluggedTick) {
-            pluggedTick = level.getGameTime();
-            Vec3 at = ForestStory.portal();
-            plugged = !level.getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, new AABB(at, at).inflate(16),
-                    tv -> tv.cord() == com.omori.omorimod.headspace.TvHouseEntity.CORD_PLUGGED).isEmpty();
-        }
-        return plugged;
+    public static boolean ownGlitchesForTests() {
+        return ownWhenDrawn;
     }
 
     private static void draw(ForestPortalBlockEntity portal, float partialTick, PoseStack pose, MultiBufferSource buffers) {
@@ -143,13 +130,13 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
         BlockPos pos = portal.getBlockPos();
         Vec3 middle = ForestStory.portal();
         Random r = new Random((long) (now / 1.2F) * 0x9E3779B97F4A7C15L);
-        // (A cord just plugged into it: as wild as when it came, dying down; then held, as long as it is plugged in.)
+        // (A cord just plugged into it: as wild as when it came, dying down to its own glitches, now and then, as before.)
         float surge = surge();
-        boolean coming = coming(portal, now) || surge > 0.35F, held = surge <= 0 && !coming(portal, now) && plugged(portal);
-        heldWhenDrawn = held;
-        // How hard it glitches now: coming, all the time; after, now and then (held: never).
-        float hard = coming(portal, now) ? 1 : Math.max(surge, held ? 0 : r.nextInt(5) == 0 ? 0.45F : r.nextInt(3) == 0 ? 0.15F : 0);
-        if (!held && r.nextFloat() < (coming ? 0.3F : 0.03F)) {
+        boolean coming = coming(portal, now) || surge > 0.35F;
+        ownWhenDrawn = surge <= 0 && !coming;
+        // How hard it glitches now: coming, all the time; after, now and then.
+        float hard = coming(portal, now) ? 1 : Math.max(surge, r.nextInt(5) == 0 ? 0.45F : r.nextInt(3) == 0 ? 0.15F : 0);
+        if (r.nextFloat() < (coming ? 0.3F : 0.03F)) {
             // (Gone a moment.)
             return;
         }
@@ -171,7 +158,7 @@ public class ForestPortalRenderer implements BlockEntityRenderer<ForestPortalBlo
         VertexConsumer c = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
         faces(c, pose, pose.last().pose(), at, -1, hard, r);
         // Red and cyan ghosts of it beside it.
-        int ghosts = held ? 0 : coming ? 1 + r.nextInt(2) : r.nextFloat() < 0.15F + hard ? 1 : 0;
+        int ghosts = coming ? 1 + r.nextInt(2) : r.nextFloat() < 0.15F + hard ? 1 : 0;
         for (int g = 0; g < ghosts; g++) {
             pose.pushPose();
             float apart = 0.12F + 0.25F * r.nextFloat() * (0.5F + hard);

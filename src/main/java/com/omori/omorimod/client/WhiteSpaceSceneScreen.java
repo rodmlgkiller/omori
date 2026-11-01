@@ -397,6 +397,9 @@ public class WhiteSpaceSceneScreen extends Screen {
     private String beat;
     /** Its message box down at the screen's bottom (TV GIRL's: else it would cover her on her screen). */
     private boolean boxLow;
+    /** What it has TV GIRL do on her screen besides its lines' moves (a key of her moves, tv_house/tv_girl.json), or null. */
+    @Nullable
+    private String girlCue;
 
     /** A beat of the Vast Forest's story: "Mari?"'s lines, its cinematic. */
     public static WhiteSpaceSceneScreen story(String beat) {
@@ -426,6 +429,8 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "tv_girl" -> screen.tvGirl(false);
             case "tv_girl_mari" -> screen.tvGirl(true);
             case "tv_cord" -> screen.tvCord();
+            case "tv_girl_monitors" -> screen.tvGirlMonitors();
+            case "tv_girl_remind" -> screen.tvGirlRemind();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -710,6 +715,154 @@ public class WhiteSpaceSceneScreen extends Screen {
                 sound(ModSounds.HEADSPACE_CALM_DOWN, 1), wait(TV_CORD_AFTER), call(ForestStoryClient::endCinematic));
     }
 
+    /**
+     * Her monitors' scene (frames, 60 a second): her coming up to her screen; static, then her camera's picture; her
+     * cameras going round (at most: they go on); her typing (at most), its error read; the camera gliding to the RECYCLING
+     * MACHINE; her request typed over it (at most), read.
+     */
+    private static final int MONITORS_CLOSE = 130, MONITORS_TUNE = 50, MONITORS_ROUND = 90, MONITORS_TYPE_MOST = 420, MONITORS_ERROR = 110,
+            MONITORS_GLIDE = 150, MONITORS_EDIT_MOST = 900, MONITORS_EDIT_HOLD = 70;
+    /**
+     * The camera on the RECYCLING MACHINE (its pixels: across, up, out of its front): before it, a little up; its eyes on
+     * its top, under her window over it.
+     */
+    private static final net.minecraft.world.phys.Vec3 MACHINE_SHOT = new net.minecraft.world.phys.Vec3(com.omori.omorimod.recycle.RecycleMachine.MIDDLE_PX, 44, 104),
+            MACHINE_LOOK = new net.minecraft.world.phys.Vec3(com.omori.omorimod.recycle.RecycleMachine.MIDDLE_PX, 58, -6);
+
+    /**
+     * TV GIRL's house touched once its cord is plugged into the grass block (LadderStory.touchTv): she doesn't know what
+     * happened, all her monitors came on; let her try to... she comes up to her screen till only her head shows (her
+     * face's screen big on it): static, its sound, then OMORI from behind on it, as in third person, an old television's
+     * picture (TvGirlFace, TvFeed): it's working, is that OMORI? Static again: other players' cameras (from their eyes,
+     * behind them, before them) if there are others about, else OMORI's from all round; then anywhere in the VAST FOREST.
+     * She can see everything, better than old re-runs; she can read all the data, as in video games; she wonders if she
+     * can... her keys: "/gamemode creative @s" typed into the game's chat on her screen, sent: the error anyone gets without
+     * the permissions. She needs perms; OMORI's work is useless unless things are edited from the root; she knows how to
+     * restore things, but OMORI will have to do some; for now, it does its thing, she helps meanwhile. Perfect... the camera
+     * glides to the RECYCLING MACHINE: over it, she types her REMOTE EXECUTOR's request into its class (TvGirlEdit); there
+     * it goes: find the materials, drop them on the machine (most aren't needed, but it will be extra fancy). Over: the
+     * machine asks for it (LadderStory.finished: RecycleMachine.typeIn).
+     */
+    private void tvGirlMonitors() {
+        boxLow = true;
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        net.minecraft.world.phys.Vec3 screen = tv == null ? null : TvHouseRenderer.world(tv, TV_SCREEN);
+        if (tv != null) {
+            then(call(() -> {
+                var player = Minecraft.getInstance().player;
+                ForestStoryClient.focus(screen, 30);
+                if (player != null) {
+                    net.minecraft.world.phys.Vec3 hop = com.omori.omorimod.headspace.LadderStory.hopBack(tv, player.position());
+                    if (hop.lengthSqr() > 0) {
+                        player.setDeltaMovement(hop);
+                    }
+                }
+            }));
+        }
+        then(wait(TV_GIRL_COMES), girlSays(0));
+        if (tv != null) {
+            then(cue("tv_girl.monitors.close"), wait(MONITORS_CLOSE), call(() -> {
+                var player = Minecraft.getInstance().player;
+                if (player != null) {
+                    TvGirlFace.tuneIn(screen, List.of(new TvGirlFace.Take(TvGirlFace.behind(player), 0)), null);
+                }
+            }), wait(MONITORS_TUNE));
+        }
+        then(girlSays(1));
+        if (tv != null) {
+            then(call(() -> TvGirlFace.tuneIn(screen, monitorTakes(), WhiteSpaceSceneScreen::forestTake)), wait(MONITORS_ROUND));
+        }
+        then(girlSays(2), girlSays(3));
+        if (tv != null) {
+            then(wait(10), call(TvGirlFace::type), f -> TvGirlFace.sent() || f > MONITORS_TYPE_MOST * speed, wait(MONITORS_ERROR),
+                    cue(null), call(() -> TvGirlFace.off(screen)));
+        }
+        then(girlSays(4), girlSays(5), girlSays(6));
+        if (tv != null) {
+            then(call(() -> {
+                var player = Minecraft.getInstance().player;
+                if (player != null) {
+                    net.minecraft.world.phys.Vec3 shot = machine(MACHINE_SHOT), eyes = player.getEyePosition();
+                    ForestStoryClient.cinematic(eyes, eyes.lerp(shot, 0.5).add(0, 5, 0), shot, screen, machine(MACHINE_LOOK),
+                            MONITORS_GLIDE * 1000L / 60);
+                }
+            }), wait(MONITORS_GLIDE), call(TvGirlEdit::start), f -> TvGirlEdit.done() || f > MONITORS_EDIT_MOST * speed, wait(MONITORS_EDIT_HOLD));
+        }
+        then(girlSays(7), call(TvGirlEdit::fade));
+        if (tv != null) {
+            // (Its window gone first.)
+            then(wait(60));
+        }
+        then(call(ForestStoryClient::endCinematic), call(ForestStoryClient::unfocus));
+    }
+
+    /** After her monitors' scene, touched again: TV GIRL looks out and reminds OMORI of the machine. */
+    private void tvGirlRemind() {
+        boxLow = true;
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        if (tv != null) {
+            then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
+        }
+        then(wait(TV_GIRL_COMES), message(Component.literal("TV GIRL"), storyLine("tv_girl.remind.0")), call(ForestStoryClient::unfocus));
+    }
+
+    /** TV GIRL's line {@code n} in her monitors' scene (her name over it). */
+    private Step girlSays(int n) {
+        return message(Component.literal("TV GIRL"), storyLine("tv_girl.monitors." + n));
+    }
+
+    /** A point of the RECYCLING MACHINE's model in the world. */
+    private static net.minecraft.world.phys.Vec3 machine(net.minecraft.world.phys.Vec3 px) {
+        return com.omori.omorimod.recycle.RecycleMachine.world(px.x, px.y, px.z);
+    }
+
+    /**
+     * Her cameras going round: other players' about (each from their eyes, behind them, before them), else OMORI's from
+     * all round (before it, beside it, high over it, its own eyes, far off).
+     */
+    private static List<TvGirlFace.Take> monitorTakes() {
+        Minecraft mc = Minecraft.getInstance();
+        var me = mc.player;
+        List<TvGirlFace.Take> takes = new java.util.ArrayList<>();
+        if (me == null || mc.level == null) {
+            return takes;
+        }
+        List<? extends net.minecraft.world.entity.player.Player> others = mc.level.players().stream()
+                .filter(p -> p != me && !p.isSpectator()).limit(4).toList();
+        if (!others.isEmpty()) {
+            for (var other : others) {
+                takes.add(new TvGirlFace.Take(TvGirlFace.eyes(other), 2000));
+                takes.add(new TvGirlFace.Take(TvGirlFace.behind(other), 2000));
+                takes.add(new TvGirlFace.Take(TvGirlFace.before(other), 2000));
+            }
+        } else {
+            takes.add(new TvGirlFace.Take(TvGirlFace.before(me), 2200));
+            takes.add(new TvGirlFace.Take(TvGirlFace.aside(me), 2000));
+            takes.add(new TvGirlFace.Take(TvGirlFace.over(me), 2000));
+            takes.add(new TvGirlFace.Take(TvGirlFace.eyes(me), 1600));
+            takes.add(new TvGirlFace.Take(TvGirlFace.far(me), 2200));
+        }
+        return takes;
+    }
+
+    /** Somewhere in the VAST FOREST (nowhere found: far off behind OMORI). */
+    private static TvGirlFace.Take forestTake() {
+        TvFeed.Shot shot = TvGirlFace.forest(RANDOM);
+        var me = Minecraft.getInstance().player;
+        return new TvGirlFace.Take(shot != null || me == null ? shot : TvGirlFace.far(me), 2400);
+    }
+
+    /** It has TV GIRL do her moves for that (a key of tv_house/tv_girl.json's lines, after story's; null: none). */
+    private Step cue(@Nullable String key) {
+        return call(() -> girlCue = key == null ? null : STORY + key);
+    }
+
+    /** What it has TV GIRL do besides its lines' moves (a key of her moves), or null. */
+    @Nullable
+    public String girlCue() {
+        return girlCue;
+    }
+
     /** The house nearest OMORI, or null (none near). */
     @Nullable
     private static com.omori.omorimod.headspace.TvHouseEntity nearestTv() {
@@ -861,6 +1014,9 @@ public class WhiteSpaceSceneScreen extends Screen {
             ForestStoryClient.unfocus();
             ForestStoryClient.endCinematic();
             TvCordClient.stop();
+            TvGirlFace.reset();
+            TvGirlEdit.stop();
+            girlCue = null;
             PacketDistributor.sendToServer(new com.omori.omorimod.network.StoryActionPayload(beat));
             beat = null;
         }

@@ -76,6 +76,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static int viewerMap = -1;
     private static long viewerFrame = -1;
 
+    /** The map the camera is on worked out again (the level drawn from another camera this frame: TvFeed). */
+    static void forgetViewer() {
+        viewerFrame = -1;
+    }
+
     /**
      * Whether map id isn't drawn: not there yet (ForestSegments), or for whoever is on the other side (on the beach, the
      * PYREFLY FOREST; and back).

@@ -60,8 +60,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     private static final ResourceLocation GIRL = OmoriSprites.rl("tv_house/tv_girl.json");
     /** How light each face is (south, north, west, east, up, down): as Minecraft shades blocks. */
     private static final float[] SHADE = {1, 0.75F, 0.8F, 0.8F, 1, 0.5F};
-    /** The glass this far (pixels) out over the picture; TV GIRL's sprite and the bubble over her, between. */
-    private static final float GLASS_OUT = 0.1F, ACTION_OUT = 0.05F, BUBBLE_OUT = 0.075F;
+    /**
+     * The glass this far (pixels) out over the picture; TV GIRL's sprite and the bubble over her, between; what her monitors
+     * show over her face's screen (TvGirlFace: its layers up to 0.04 further out), between her and her bubble.
+     */
+    private static final float GLASS_OUT = 0.1F, ACTION_OUT = 0.05F, BUBBLE_OUT = 0.075F, FACE_OUT = 0.054F;
     /** Her lines' keys start so (tv_girl.json names them without it). */
     private static final String STORY = "headspace." + OmoriMod.MOD_ID + ".story.";
     /**
@@ -110,10 +113,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
      * One of her sprites, each frame w x h of the room's pixels (where her head's top is in it): its frames one under the
      * other, each this many ticks; or, facing ways (its {@code directions}: down, left, right, up), a row for each way, its
      * frames across: walking, {@code steps} of them in turn (as RPG Maker's 0 1 2 1) each {@code ticks} ticks; standing,
-     * its {@code still} one.
+     * its {@code still} one. Where her face's own screen is in a frame (x0, y0, x1, y1 of its pixels: what her monitors
+     * show is drawn over it, TvGirlFace), or null.
      */
     private record Sprite(ResourceLocation texture, int frames, int ticks, float w, float h, float headX, float headY, List<String> directions,
-                          int[] steps, int still) {
+                          int[] steps, int still, @Nullable float[] screen) {
 
         /** Its row for that way, or -1 (it faces no ways). */
         int row(String face) {
@@ -208,7 +212,10 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     private static String acting, facing, bubbling;
     private static boolean striding;
     private static String cueing = "";
-    private static float girlX = Float.NaN, girlY = Float.NaN;
+    private static float girlX = Float.NaN, girlY = Float.NaN, girlScale = 1;
+    /** Where her face's own screen was when last drawn (the house's pixels: x0, y0, x1, y1), or null: not showing. */
+    @Nullable
+    private static float[] faceShown;
 
     public TvHouseRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -348,8 +355,13 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
                 0, frame / (float) picture.frames, 1, (frame + 1) / (float) picture.frames, alpha);
         if (girl != null && !girl.sprites.isEmpty()) {
             boolean known = doing != null && doing.from != null;
-            drawGirl(pose, buffers, girl, known ? now(girl, doing, age) : now(girl, girl.own, true, girl.start, Math.max(0, ticks)),
+            float[] face = drawGirl(pose, buffers, girl, known ? now(girl, doing, age) : now(girl, girl.own, true, girl.start, Math.max(0, ticks)),
                     known ? doing.cue : "", age, alpha);
+            // What her monitors show, over her face's screen (her face to us, standing).
+            faceShown = face;
+            if (face != null) {
+                TvGirlFace.draw(pose, buffers, face[0], face[1], face[2], face[3], screenZ + FACE_OUT, alpha, age);
+            }
         }
         if (glass != null) {
             quad(buffers.getBuffer(RenderType.entityTranslucent(glass)), pose, screenX0, screenY0, screenX1, screenY1, screenZ + GLASS_OUT, 0, 0, 1, 1, alpha);
@@ -385,7 +397,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         return a;
     }
 
-    /** The line being said in a scene now if she has moves for it; between a scene's lines, the last one; no scene, none (""). */
+    /**
+     * The line being said in a scene now if she has moves for it; else what the scene has her do (its own cue: her moves for
+     * it, between its lines too, until it has her do something else); between a scene's lines, the last one; no scene, none
+     * ("").
+     */
     private static String cue(Show s, String last) {
         if (!(Minecraft.getInstance().screen instanceof WhiteSpaceSceneScreen scene)) {
             return "";
@@ -394,7 +410,8 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         if (line != null && line.getContents() instanceof TranslatableContents t && s.lines.containsKey(t.getKey())) {
             return t.getKey();
         }
-        return last;
+        String own = scene.girlCue();
+        return own != null && s.lines.containsKey(own) ? own : last;
     }
 
     /** Her, now: going through her cue's moves since then, from where she was. */
@@ -498,9 +515,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     /**
      * TV GIRL over her room as she is now: walking, her walking sprite's row for the way she goes, its steps in turn;
      * standing, her sprite (its row for the way she faces, standing; one that faces no ways when she faces down, its frames
-     * by {@code age}; else her walking one's, standing); the bubble over her head: as much as is on the screen.
+     * by {@code age}; else her walking one's, standing); the bubble over her head: as much as is on the screen. Where her
+     * face's own screen is then (the house's pixels: x0, y0, x1, y1, as much as is on the screen), if it shows: else null.
      */
-    private static void drawGirl(PoseStack pose, MultiBufferSource buffers, Show s, Now now, String cue, float age, float alpha) {
+    @Nullable
+    private static float[] drawGirl(PoseStack pose, MultiBufferSource buffers, Show s, Now now, String cue, float age, float alpha) {
         Sprite own = s.sprites.get(now.pose.sprite);
         if (own == null) {
             own = s.sprites.values().iterator().next();
@@ -533,6 +552,7 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         cueing = cue;
         girlX = now.pose.x;
         girlY = now.pose.y;
+        girlScale = now.pose.scale;
         // (Its frames: across its rows if it faces ways, else one under the other.)
         int columns = sprite.directions.isEmpty() ? 1 : sprite.frames, rows = sprite.directions.isEmpty() ? sprite.frames : sprite.directions.size();
         // (Grown or squashed about her feet's middle.)
@@ -545,6 +565,19 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         }
         rect(pose, buffers, s, sprite.texture, feetX - w / 2, feetY - h, feetX + w / 2, feetY, ACTION_OUT, u0, row / (float) rows, u1,
                 (row + 1) / (float) rows, alpha);
+        float[] screenAt = null;
+        if (sprite.screen != null && "down".equals(face) && !now.walking) {
+            // (Her sprite's pixels to her room's, grown about her feet's middle; mirrored if she is; then the house's.)
+            float flip = now.pose.flip ? -1 : 1;
+            float ax = feetX + (sprite.screen[0] - sprite.w / 2) * now.scaleX * flip, bx = feetX + (sprite.screen[2] - sprite.w / 2) * now.scaleX * flip;
+            float ay = feetY - (sprite.h - sprite.screen[1]) * now.scaleY, by = feetY - (sprite.h - sprite.screen[3]) * now.scaleY;
+            float sx = (screenX1 - screenX0) / s.width, sy = (screenY1 - screenY0) / s.height;
+            float x0 = Math.max(screenX0, screenX0 + Math.min(ax, bx) * sx), x1 = Math.min(screenX1, screenX0 + Math.max(ax, bx) * sx);
+            float y0 = Math.max(screenY0, screenY1 - by * sy), y1 = Math.min(screenY1, screenY1 - ay * sy);
+            if (x0 < x1 && y0 < y1) {
+                screenAt = new float[]{x0, y0, x1, y1};
+            }
+        }
         Bubbles bubbles = s.bubbles;
         int kind = bubbles == null || now.bubble == null ? -1 : bubbles.names.indexOf(now.bubble);
         if (kind >= 0) {
@@ -555,6 +588,7 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
             rect(pose, buffers, s, bubbles.texture, headX - bubbles.w / 2, headY - bubbles.h, headX + bubbles.w / 2, headY, BUBBLE_OUT,
                     now.bubbleFrame / (float) BUBBLE_FRAMES, kind / (float) kinds, (now.bubbleFrame + 1) / (float) BUBBLE_FRAMES, (kind + 1) / (float) kinds, alpha);
         }
+        return screenAt;
     }
 
     /**
@@ -589,9 +623,15 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     /** A rectangle on the screen (x0..x1, y0..y1 at z, facing +z), showing that part of a texture (fractions). */
     private static void quad(VertexConsumer out, PoseStack pose, float x0, float y0, float x1, float y1, float z, float u0, float v0,
                              float u1, float v1, float alpha) {
+        quad(out, pose, x0, y0, x1, y1, z, u0, v0, u1, v1, alpha, 0xFFFFFF);
+    }
+
+    /** The same, its picture tinted {@code rgb}. */
+    static void quad(VertexConsumer out, PoseStack pose, float x0, float y0, float x1, float y1, float z, float u0, float v0,
+                     float u1, float v1, float alpha, int rgb) {
         PoseStack.Pose at = pose.last();
         Matrix4f m = at.pose();
-        int colour = Math.round(alpha * 255) << 24 | 0xFFFFFF;
+        int colour = Math.round(Mth.clamp(alpha, 0, 1) * 255) << 24 | rgb & 0xFFFFFF;
         float[][] corners = {{x0, y1, u0, v0}, {x0, y0, u0, v1}, {x1, y0, u1, v1}, {x1, y1, u1, v0}};
         for (float[] c : corners) {
             out.addVertex(m, c[0], c[1], z).setColor(colour).setUv(c[2], c[3]).setOverlay(OverlayTexture.NO_OVERLAY)
@@ -630,6 +670,17 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     /** For tests: where TV GIRL was when last drawn (her sprite's top left in her room, not hopping): x, y. */
     public static float[] girlForTests() {
         return new float[]{girlX, girlY};
+    }
+
+    /** For tests: where her face's own screen was when last drawn (the house's pixels: x0, y0, x1, y1), or null. */
+    @Nullable
+    public static float[] faceForTests() {
+        return faceShown;
+    }
+
+    /** For tests: how big TV GIRL was when last drawn (1: as drawn). */
+    public static float scaleForTests() {
+        return girlScale;
     }
 
     /** Where that house's plug lies (its power cord's end, its middle), or null (no cord). */
@@ -914,9 +965,14 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
                     steps[i] = Mth.clamp(s.get(i).getAsInt(), 0, frames - 1);
                 }
             }
+            float[] screen = null;
+            if (o.has("screen")) {
+                JsonArray a = o.getAsJsonArray("screen");
+                screen = new float[]{a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat(), a.get(3).getAsFloat()};
+            }
             sprites.put(e.getKey(), new Sprite(ResourceLocation.parse(o.get("texture").getAsString()), frames, Math.max(1, o.get("ticks").getAsInt()),
                     w, h, head == null ? w / 2 : head.get(0).getAsFloat(), head == null ? 0 : head.get(1).getAsFloat(), directions, steps,
-                    o.has("still") ? Mth.clamp(o.get("still").getAsInt(), 0, frames - 1) : 0));
+                    o.has("still") ? Mth.clamp(o.get("still").getAsInt(), 0, frames - 1) : 0, screen));
         }
         Bubbles bubbles = null;
         if (json.has("bubbles")) {

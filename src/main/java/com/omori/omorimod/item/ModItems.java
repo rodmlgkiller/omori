@@ -36,6 +36,14 @@ public final class ModItems {
     public static final DeferredItem<HectorItem> HECTOR = ITEMS.register("hector", HectorItem::new);
     /** The LEVEL WAND (creative): the Vast Forest's heights changed in game (LevelWandItem). */
     public static final DeferredItem<LevelWandItem> LEVEL_WAND = ITEMS.register("level_wand", LevelWandItem::new);
+    /**
+     * TV GIRL'S REMOTE EXECUTOR: what the RECYCLING MACHINE gives for the request she typed into it (her monitors' scene:
+     * recycle/RecycleMachine.TV_GIRLS_REQUEST). A television remote of hers (tools/RemoteExecutor), extra fancy: glinting,
+     * its name as an epic thing's. (What it does: to come.)
+     */
+    public static final DeferredItem<Item> TV_GIRLS_REMOTE_EXECUTOR = ITEMS.register("tv_girls_remote_executor",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC)
+                    .component(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)));
 
     // TOYS (see Toy).
     public static final DeferredItem<ToyItem> JACKS = toy("jacks", () -> Toy.JACKS);

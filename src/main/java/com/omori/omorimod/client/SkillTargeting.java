@@ -226,7 +226,11 @@ public final class SkillTargeting {
         stop();
     }
 
-    /** Esc while targeting: a skill goes back to the wheel instead of the pause menu; a toy is just put away. */
+    /**
+     * Esc while targeting: a skill goes back to the wheel instead of the pause menu; a toy is just put away. (In single
+     * player the game pauses every sound right after asking for its pause menu, the music too, and only plays them again
+     * when a menu closes: no pause menu, so they are played again at once, next frame.)
+     */
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
         if (active() && event.getNewScreen() instanceof PauseScreen) {
@@ -238,6 +242,12 @@ public final class SkillTargeting {
             } else {
                 event.setCanceled(true);
             }
+            Minecraft mc = Minecraft.getInstance();
+            mc.tell(() -> {
+                if (!Freeze.on()) {
+                    mc.getSoundManager().resume();
+                }
+            });
         }
     }
 
