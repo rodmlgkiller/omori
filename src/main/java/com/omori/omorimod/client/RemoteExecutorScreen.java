@@ -149,9 +149,19 @@ public class RemoteExecutorScreen extends Screen {
         }
         Component hint = mono(Component.translatable(KEY + "hint"));
         graphics.drawString(font, hint, width / 2 - font.width(hint) / 2, height - 14, GREY, false);
-        // Its hack's tip, pointed at.
+        // Its hack's tip, a flag's buttons' (rename, take away), pointed at.
         if (renaming < 0 && in(mouseX, mouseY, panelX, hackY(), panelX + PANEL_W, hackY() + ROW_H)) {
             graphics.renderTooltip(font, font.split(mono(Component.translatable(KEY + "manipulator.tip")), 220), mouseX, mouseY);
+        }
+        if (renaming < 0 && expanded) {
+            for (int i = 0; i < data().flags().size(); i++) {
+                for (int which = 0; which < 2; which++) {
+                    int bx = button(which), y = flagY(i);
+                    if (in(mouseX, mouseY, bx, y + 2, bx + 12, y + 14)) {
+                        graphics.renderTooltip(font, mono(Component.translatable(KEY + (which == 0 ? "rename" : "delete"))), mouseX, mouseY);
+                    }
+                }
+            }
         }
     }
 

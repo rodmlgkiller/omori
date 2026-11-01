@@ -11608,11 +11608,17 @@ public final class OmoriTestMod {
         serverCheck(1, "not OMORI any more: its bed from before its spawn point again", player -> bedAt[0].equals(player.getRespawnPosition())
                 && !player.getData(com.omori.omorimod.ModAttachments.BED_SPAWN).known());
         commands(1, "class @s omori", "time set day");
-        // The flag taken away (her menu).
-        step(1, () -> PacketDistributor.sendToServer(new com.omori.omorimod.network.ExecutorActionPayload(
-                com.omori.omorimod.network.ExecutorActionPayload.Action.DELETE_FLAG, 0, "", BlockPos.ZERO)));
-        serverCheck(5, "the flag taken away: gone from where it stood, none left", player -> com.omori.omorimod.tvgirl.RemoteExecutor.data(player).flags().isEmpty()
-                && player.serverLevel().getBlockState(flagAt[0]).isAir());
+        // The flag taken away in her menu: its ✕ clicked.
+        step(1, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+        step(5, () -> screenshot("omoritest_executor_delete.png"));
+        step(1, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.flagButtonForTests(0, 1);
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        serverCheck(5, "its ✕ clicked in her menu: the flag taken away, gone from where it stood, none left", player ->
+                com.omori.omorimod.tvgirl.RemoteExecutor.data(player).flags().isEmpty() && player.serverLevel().getBlockState(flagAt[0]).isAir());
+        step(5, () -> screenshot("omoritest_executor_deleted.png"));
+        step(1, () -> mc.setScreen(null));
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
     }
 
