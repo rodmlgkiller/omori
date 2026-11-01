@@ -24,6 +24,15 @@ public final class ModEntities {
                     .noSummon()
                     .build("key"));
 
+    /** One of the POCKET's IMPORTANT things lying about as a KEY does (TV GIRL'S REMOTE EXECUTOR): a KEY's size. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.tvgirl.ImportantItemEntity>> IMPORTANT_ITEM =
+            ENTITY_TYPES.register("important_item", () -> EntityType.Builder.<com.omori.omorimod.tvgirl.ImportantItemEntity>of(
+                            com.omori.omorimod.tvgirl.ImportantItemEntity::new, MobCategory.MISC)
+                    .sized(0.8F, 0.8F)
+                    .clientTrackingRange(10)
+                    .noSummon()
+                    .build("important_item"));
+
     /** "Mari?" (the Vast Forest's playground): a player's size. */
     public static final DeferredHolder<EntityType<?>, EntityType<MariEntity>> MARI = ENTITY_TYPES.register("mari",
             () -> EntityType.Builder.<MariEntity>of(MariEntity::new, MobCategory.MISC)

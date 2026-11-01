@@ -90,9 +90,11 @@ public enum PocketItem {
     RAIN_CLOUD("rain_cloud", Category.TOYS, ModItems.RAIN_CLOUD),
     AIR_HORN("air_horn", Category.TOYS, ModItems.AIR_HORN),
     DANDELION("dandelion", Category.TOYS, ModItems.DANDELION),
-    // IMPORTANT: KITE KID's kite (headspace/Kite); KEL's pet rock, from "Mari?" on the FOGGY BRIDGE's pier (headspace/FoggyPier).
+    // IMPORTANT: KITE KID's kite (headspace/Kite); KEL's pet rock, from "Mari?" on the FOGGY BRIDGE's pier (headspace/FoggyPier);
+    // TV GIRL's REMOTE EXECUTOR, from the RECYCLING MACHINE (tvgirl/RemoteExecutor: equipped in the last hotbar slot).
     KITE("kite", Category.IMPORTANT, ModItems.KITE),
-    HECTOR("hector", Category.IMPORTANT, ModItems.HECTOR);
+    HECTOR("hector", Category.IMPORTANT, ModItems.HECTOR),
+    REMOTE_EXECUTOR("tv_girls_remote_executor", Category.IMPORTANT, ModItems.TV_GIRLS_REMOTE_EXECUTOR);
 
     public enum Category { SNACKS, TOYS, IMPORTANT }
 

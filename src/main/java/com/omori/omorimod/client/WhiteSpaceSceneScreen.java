@@ -431,6 +431,8 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "tv_cord" -> screen.tvCord();
             case "tv_girl_monitors" -> screen.tvGirlMonitors();
             case "tv_girl_remind" -> screen.tvGirlRemind();
+            case "tv_girl_executor" -> screen.tvGirlExecutor(false);
+            case "tv_girl_executor_again" -> screen.tvGirlExecutor(true);
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -804,6 +806,30 @@ public class WhiteSpaceSceneScreen extends Screen {
             then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
         }
         then(wait(TV_GIRL_COMES), message(Component.literal("TV GIRL"), storyLine("tv_girl.remind.0")), call(ForestStoryClient::unfocus));
+    }
+
+    /** TV GIRL's lines in her REMOTE EXECUTOR's talk (for now: the user writes them later). */
+    private static final int EXECUTOR_LINES = 3;
+
+    /**
+     * OMORI has her REMOTE EXECUTOR, touched again: TV GIRL talks it through (the first time: only then can it be used,
+     * LadderStory.finished); after that, a word of hers ({@code again}).
+     */
+    private void tvGirlExecutor(boolean again) {
+        boxLow = true;
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        if (tv != null) {
+            then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
+        }
+        then(wait(TV_GIRL_COMES));
+        if (again) {
+            then(message(Component.literal("TV GIRL"), storyLine("tv_girl.executor_again.0")));
+        } else {
+            for (int i = 0; i < EXECUTOR_LINES; i++) {
+                then(message(Component.literal("TV GIRL"), storyLine("tv_girl.executor." + i)));
+            }
+        }
+        then(call(ForestStoryClient::unfocus));
     }
 
     /** TV GIRL's line {@code n} in her monitors' scene (her name over it). */

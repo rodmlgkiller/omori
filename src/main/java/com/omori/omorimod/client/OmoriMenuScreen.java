@@ -20,6 +20,8 @@ import com.omori.omorimod.classes.OmoriAvatar;
 import com.omori.omorimod.network.EquipCharmPayload;
 import com.omori.omorimod.network.AvatarPayload;
 import com.omori.omorimod.network.EquipSkillPayload;
+import com.omori.omorimod.network.ExecutorActionPayload;
+import com.omori.omorimod.tvgirl.RemoteExecutor;
 import com.omori.omorimod.network.UsePocketItemPayload;
 import com.omori.omorimod.pocket.PocketData;
 import com.omori.omorimod.pocket.PocketItem;
@@ -92,7 +94,7 @@ public class OmoriMenuScreen extends Screen {
         }
     }
 
-    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS, STAB_TARGET, HECTOR }
+    private enum Focus { TABS, EQUIP_SLOTS, EQUIP_LIST, POCKET_CATEGORIES, POCKET_ITEMS, SKILL_SLOTS, SKILL_LIST, OPTIONS, STAB_TARGET, HECTOR, EXECUTOR }
 
     private enum Option {
         SHOW_PORTRAIT, OMORI_FONT, BAR_SIZE, PORTRAIT_SIZE, MESSAGE_SIZE, AVATAR;
@@ -397,6 +399,12 @@ public class OmoriMenuScreen extends Screen {
                 toggleHector(hectorIndex);
                 play(ModSounds.MENU_SELECT);
             }
+            case EXECUTOR -> {
+                // Off the hotbar (still here).
+                PacketDistributor.sendToServer(ExecutorActionPayload.of(ExecutorActionPayload.Action.UNEQUIP));
+                play(ModSounds.MENU_EQUIP);
+                focus = Focus.POCKET_ITEMS;
+            }
             case POCKET_ITEMS -> {
                 List<PocketItem> items = pocketItems();
                 // HECTOR: what he tells OMORI, each on or off.
@@ -404,6 +412,17 @@ public class OmoriMenuScreen extends Screen {
                     focus = Focus.HECTOR;
                     hectorIndex = 0;
                     play(ModSounds.MENU_SELECT);
+                    return;
+                }
+                // TV GIRL's REMOTE EXECUTOR: equipped in the last hotbar slot; equipped, UNEQUIP to take it off.
+                if (pocketIndex < items.size() && items.get(pocketIndex) == PocketItem.REMOTE_EXECUTOR) {
+                    if (RemoteExecutor.data(player()).equipped()) {
+                        focus = Focus.EXECUTOR;
+                        play(ModSounds.MENU_SELECT);
+                    } else {
+                        PacketDistributor.sendToServer(ExecutorActionPayload.of(ExecutorActionPayload.Action.EQUIP));
+                        play(ModSounds.MENU_EQUIP);
+                    }
                     return;
                 }
                 // A toy: the menu closes and its target is picked like a skill's (or it goes to every friend at once).
@@ -437,7 +456,7 @@ public class OmoriMenuScreen extends Screen {
             case EQUIP_LIST -> focus = Focus.EQUIP_SLOTS;
             case SKILL_LIST -> focus = Focus.SKILL_SLOTS;
             case POCKET_ITEMS -> focus = Focus.POCKET_CATEGORIES;
-            case HECTOR -> focus = Focus.POCKET_ITEMS;
+            case HECTOR, EXECUTOR -> focus = Focus.POCKET_ITEMS;
             default -> focus = Focus.TABS;
         }
     }
@@ -520,6 +539,7 @@ public class OmoriMenuScreen extends Screen {
             case SKILL_LIST -> listIndex;
             case STAB_TARGET -> 0;
             case HECTOR -> hectorIndex;
+            case EXECUTOR -> 0;
         };
     }
 
@@ -536,6 +556,8 @@ public class OmoriMenuScreen extends Screen {
             case STAB_TARGET -> {
             }
             case HECTOR -> hectorIndex = index;
+            case EXECUTOR -> {
+            }
         }
     }
 
@@ -854,13 +876,19 @@ public class OmoriMenuScreen extends Screen {
      * the item the cursor is on. It holds OMORI's own items (put there from the hand), not the Minecraft inventory.
      */
     private void drawPocket(GuiGraphics graphics) {
-        boolean hector = focus == Focus.HECTOR;
-        boolean inCategories = focus == Focus.POCKET_CATEGORIES, inItems = focus == Focus.POCKET_ITEMS || hector;
+        boolean hector = focus == Focus.HECTOR, executor = focus == Focus.EXECUTOR;
+        boolean inCategories = focus == Focus.POCKET_CATEGORIES, inItems = focus == Focus.POCKET_ITEMS || hector || executor;
         List<PocketItem> items = pocketItems();
         if (hector && (pocketIndex >= items.size() || items.get(pocketIndex) != PocketItem.HECTOR)) {
             // (HECTOR gone from the POCKET meanwhile.)
             focus = Focus.POCKET_ITEMS;
             hector = false;
+        }
+        if (executor && (pocketIndex >= items.size() || items.get(pocketIndex) != PocketItem.REMOTE_EXECUTOR
+                || !RemoteExecutor.data(player()).equipped())) {
+            // (Unequipped meanwhile.)
+            focus = Focus.POCKET_ITEMS;
+            executor = false;
         }
         if (inItems && items.isEmpty()) {
             // The last one was just eaten.
@@ -889,17 +917,24 @@ public class OmoriMenuScreen extends Screen {
         for (int i = 0; i < items.size(); i++) {
             int x = 214 + (i % 2) * 208, y = 86 + (i / 2) * 30;
             PocketItem item = items.get(i);
-            drawFitted(graphics, text(item.displayName().copy()), x, y, 130, WHITE, false);
-            drawRight(graphics, text(Component.literal("x" + pocket.count(item))), x + 175, y, WHITE);
-            if (inItems && i == pocketIndex) {
-                hand(graphics, x - HAND_W - 6, y + 1, !hector);
+            // (IMPORTANT things are one each: no count, their names the whole column.)
+            boolean important = item.category() == PocketItem.Category.IMPORTANT;
+            drawFitted(graphics, text(item.displayName().copy()), x, y, important ? 185 : 130, WHITE, false);
+            if (!important) {
+                drawRight(graphics, text(Component.literal("x" + pocket.count(item))), x + 175, y, WHITE);
             }
-            if (!hector) {
+            if (inItems && i == pocketIndex) {
+                hand(graphics, x - HAND_W - 6, y + 1, !hector && !executor);
+            }
+            if (!hector && !executor) {
                 hits.add(new Hit(x - 40, y - 6, x + 180, y + 22, Focus.POCKET_ITEMS, i));
             }
         }
         if (hector) {
             drawHector(graphics);
+        }
+        if (executor) {
+            drawExecutor(graphics);
         }
 
         box(graphics, 10, 347, 620, 128);
@@ -909,6 +944,11 @@ public class OmoriMenuScreen extends Screen {
             drawFitted(graphics, text(item.description().copy()), 22, 387, 590, WHITE, false);
             // (HECTOR's: what he does for OMORI, once he is used.)
             drawFitted(graphics, text(hector ? Component.translatable(KEY + "hector.hint") : item.effect().copy()), 22, 410, 590, WHITE, false);
+            // (TV GIRL's REMOTE EXECUTOR's: whether it is equipped, in the last hotbar slot.)
+            if (item == PocketItem.REMOTE_EXECUTOR) {
+                drawFitted(graphics, text(Component.translatable(KEY + (RemoteExecutor.data(player()).equipped() ? "executor.equipped" : "executor.equip"))),
+                        22, 433, 590, GREY, false);
+            }
             // Snacks wait 5 s between bites, toys 5 s between uses, from the hand or from here.
             float cooldown = player().getCooldowns().getCooldownPercent(item.item(), 0);
             if (cooldown > 0) {
@@ -920,6 +960,15 @@ public class OmoriMenuScreen extends Screen {
 
     private List<PocketItem> pocketItems() {
         return PocketUtil.get(player()).items(PocketItem.Category.values()[pocketCategory]);
+    }
+
+    /** TV GIRL's REMOTE EXECUTOR used while equipped: UNEQUIP, in a window over the items. */
+    private void drawExecutor(GuiGraphics graphics) {
+        box(graphics, 290, 280, 330, 58);
+        int y = 296;
+        drawText(graphics, text(Component.translatable(KEY + "executor.unequip")), 340, y, WHITE);
+        hand(graphics, 340 - HAND_W - 8, y + 1, true);
+        hits.add(new Hit(290, y - 8, 620, y + 26, Focus.EXECUTOR, 0));
     }
 
     /** HECTOR used: what he tells OMORI (someone near, someone watching), each ON or OFF, in a window over the items. */

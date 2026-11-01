@@ -70,6 +70,11 @@ public final class ForestStory {
     private static final List<Later> LATER = new ArrayList<>();
     /** Players on their way out (the loading screen up), not to be sent twice. */
     private static final Set<UUID> LEAVING = new HashSet<>();
+    /** Those of them choosing where to come out (their world entrances, as offered; "Mari?" with them). */
+    private record Choosing(List<com.omori.omorimod.tvgirl.EntranceFlag> flags, boolean withMari) {
+    }
+
+    private static final Map<UUID, Choosing> CHOOSING = new java.util.HashMap<>();
     /** Whether each player was nearer the playground's middle than the mark, the last tick (null: not seen yet). */
     private static final Map<UUID, Boolean> INSIDE = new java.util.HashMap<>();
 
@@ -103,6 +108,7 @@ public final class ForestStory {
         PLAYING.clear();
         LATER.clear();
         LEAVING.clear();
+        CHOOSING.clear();
         Headspace.relayOut();
         sync(server);
     }
@@ -388,32 +394,67 @@ public final class ForestStory {
         beat(player, "portal");
     }
 
-    /** Into the way out: a glitched loading screen, then the Overworld's spawn; "Mari?" there after, the first time. */
+    /**
+     * Into the way out: a glitched loading screen, then the Overworld's spawn; "Mari?" there after, the first time. With
+     * world entrances set down (TV GIRL'S REMOTE EXECUTOR: tvgirl/EntranceFlags), the loading screen is held still while
+     * the player chooses where to come out instead (EntranceOfferPayload, EntranceChoicePayload: {@link #entranceChosen}).
+     */
     private static void leave(ServerPlayer player) {
         LEAVING.add(player.getUUID());
         MinecraftServer server = player.server;
         PacketDistributor.sendToPlayer(player, payload(server, "fx:loading"));
         boolean withMari = mariWith(player) != null;
-        later(server, 40, () -> {
-            LEAVING.remove(player.getUUID());
-            if (!player.isAlive() || player.hasDisconnected()) {
-                return;
-            }
-            ServerLevel overworld = server.overworld();
+        List<com.omori.omorimod.tvgirl.EntranceFlag> flags = com.omori.omorimod.tvgirl.RemoteExecutor.data(player).flags();
+        if (!flags.isEmpty()) {
+            CHOOSING.put(player.getUUID(), new Choosing(flags, withMari));
+            later(server, 30, () -> {
+                if (!player.hasDisconnected() && CHOOSING.containsKey(player.getUUID())) {
+                    PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.EntranceOfferPayload(flags));
+                }
+            });
+            return;
+        }
+        later(server, 40, () -> arrive(player, null, withMari));
+    }
+
+    /** Where the player chose to come out of the way out: one of its flags as offered ({@code index}), or the world's spawn (-1). */
+    public static void entranceChosen(ServerPlayer player, int index) {
+        Choosing choosing = CHOOSING.remove(player.getUUID());
+        if (choosing == null) {
+            return;
+        }
+        com.omori.omorimod.tvgirl.EntranceFlag flag = index >= 0 && index < choosing.flags().size() ? choosing.flags().get(index) : null;
+        later(player.server, 20, () -> arrive(player, flag, choosing.withMari()));
+    }
+
+    /** Out of the way out: at that flag, or (none, or its place gone) the Overworld's spawn. */
+    private static void arrive(ServerPlayer player, @javax.annotation.Nullable com.omori.omorimod.tvgirl.EntranceFlag flag, boolean withMari) {
+        LEAVING.remove(player.getUUID());
+        if (!player.isAlive() || player.hasDisconnected()) {
+            return;
+        }
+        MinecraftServer server = player.server;
+        ServerLevel overworld = server.overworld();
+        if (flag == null || !com.omori.omorimod.tvgirl.EntranceFlags.teleport(player, flag)) {
             BlockPos spawn = overworld.getSharedSpawnPos();
             overworld.getChunk(spawn.getX() >> 4, spawn.getZ() >> 4);
             int y = overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ());
             player.teleportTo(overworld, spawn.getX() + 0.5, y, spawn.getZ() + 0.5, player.getYRot(), 0);
-            if (withMari && stage(server) == Stage.PORTAL) {
-                // (She catches up a moment later, MariStory: then she speaks.)
-                later(server, 70, () -> {
-                    if (player.isAlive() && !player.hasDisconnected() && player.level() == overworld && stage(server) == Stage.PORTAL) {
-                        advance(server, Stage.VISITED);
-                        beat(player, "overworld");
-                    }
-                });
-            }
-        });
+        }
+        if (withMari && stage(server) == Stage.PORTAL) {
+            // (She catches up a moment later, MariStory: then she speaks.)
+            later(server, 70, () -> {
+                if (player.isAlive() && !player.hasDisconnected() && player.level() == overworld && stage(server) == Stage.PORTAL) {
+                    advance(server, Stage.VISITED);
+                    beat(player, "overworld");
+                }
+            });
+        }
+    }
+
+    /** For tests: whether the player is choosing where to come out of the way out. */
+    public static boolean choosingForTests(ServerPlayer player) {
+        return CHOOSING.containsKey(player.getUUID());
     }
 
     private static void later(MinecraftServer server, int ticks, Runnable what) {
@@ -438,6 +479,7 @@ public final class ForestStory {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         PLAYING.remove(event.getEntity().getUUID());
         LEAVING.remove(event.getEntity().getUUID());
+        CHOOSING.remove(event.getEntity().getUUID());
         INSIDE.remove(event.getEntity().getUUID());
     }
 

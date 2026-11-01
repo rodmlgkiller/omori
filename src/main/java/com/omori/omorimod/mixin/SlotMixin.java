@@ -1,6 +1,7 @@
 package com.omori.omorimod.mixin;
 
 import com.omori.omorimod.item.KnifeRules;
+import com.omori.omorimod.tvgirl.RemoteExecutor;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -15,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * In every menu, an omori player's first hotbar slot can't be taken from or put into (click, shift-click, number
- * keys, drag, double click, Q...), and the knife can't go into any other slot.
+ * keys, drag, double click, Q...), and the knife can't go into any other slot. The same for its last hotbar slot while
+ * TV GIRL'S REMOTE EXECUTOR is equipped there, and for the equipped one (tvgirl/RemoteExecutor).
  */
 @Mixin(Slot.class)
 public abstract class SlotMixin {
@@ -32,14 +34,14 @@ public abstract class SlotMixin {
 
     @Inject(method = "mayPickup", at = @At("HEAD"), cancellable = true)
     private void omori$lockKnife(Player player, CallbackInfoReturnable<Boolean> cir) {
-        if (isOmoriKnifeSlot() || KnifeRules.isKnife(getItem())) {
+        if (isOmoriKnifeSlot() || KnifeRules.isKnife(getItem()) || isExecutorSlot() || RemoteExecutor.isEquippedOne(getItem())) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "mayPlace", at = @At("HEAD"), cancellable = true)
     private void omori$lockKnifeSlot(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
-        if (isOmoriKnifeSlot() || KnifeRules.isKnife(stack)) {
+        if (isOmoriKnifeSlot() || KnifeRules.isKnife(stack) || isExecutorSlot() || RemoteExecutor.isEquippedOne(stack)) {
             cir.setReturnValue(false);
         }
     }
@@ -47,5 +49,9 @@ public abstract class SlotMixin {
     private boolean isOmoriKnifeSlot() {
         return container instanceof Inventory inventory && getContainerSlot() == KnifeRules.KNIFE_SLOT
                 && KnifeRules.isOmori(inventory.player);
+    }
+
+    private boolean isExecutorSlot() {
+        return container instanceof Inventory inventory && RemoteExecutor.lockedSlot(inventory, getContainerSlot());
     }
 }

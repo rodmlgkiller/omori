@@ -38,12 +38,11 @@ public final class ModItems {
     public static final DeferredItem<LevelWandItem> LEVEL_WAND = ITEMS.register("level_wand", LevelWandItem::new);
     /**
      * TV GIRL'S REMOTE EXECUTOR: what the RECYCLING MACHINE gives for the request she typed into it (her monitors' scene:
-     * recycle/RecycleMachine.TV_GIRLS_REQUEST). A television remote of hers (tools/RemoteExecutor), extra fancy: glinting,
-     * its name as an epic thing's. (What it does: to come.)
+     * recycle/RecycleMachine.TV_GIRLS_REQUEST), set down as a KEY is. A television remote of hers (tools/RemoteExecutor),
+     * extra fancy: glinting, its name as an epic thing's. What it does: RemoteExecutorItem, tvgirl/RemoteExecutor.
      */
-    public static final DeferredItem<Item> TV_GIRLS_REMOTE_EXECUTOR = ITEMS.register("tv_girls_remote_executor",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC)
-                    .component(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)));
+    public static final DeferredItem<RemoteExecutorItem> TV_GIRLS_REMOTE_EXECUTOR = ITEMS.register("tv_girls_remote_executor",
+            RemoteExecutorItem::new);
 
     // TOYS (see Toy).
     public static final DeferredItem<ToyItem> JACKS = toy("jacks", () -> Toy.JACKS);

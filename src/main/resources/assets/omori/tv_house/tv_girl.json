@@ -125,6 +125,25 @@
       {"for": 8},
       {"face": "down", "for": 20, "bubble": "exclamation", "hops": 1, "hop": 8},
       {"for": 30, "bubble": "sparkle", "hold": 10}
+    ],
+    "tv_girl.executor.0": [
+      {"for": 6},
+      {"face": "down", "for": 24, "bubble": "exclamation", "hops": 2, "hop": 8},
+      {"for": 30, "bubble": "heart", "hold": 10}
+    ],
+    "tv_girl.executor.1": [
+      {"to": [40, 60], "for": 20},
+      {"face": "up", "for": 24, "bubble": "idea", "hold": 8},
+      {"to": [64, 60], "for": 20},
+      {"face": "down", "for": 4}
+    ],
+    "tv_girl.executor.2": [
+      {"face": "down", "for": 6},
+      {"for": 34, "bubble": "sparkle", "hold": 12, "hops": 1, "hop": 6}
+    ],
+    "tv_girl.executor_again.0": [
+      {"for": 8},
+      {"face": "down", "for": 20, "bubble": "music", "hold": 10, "hops": 1, "hop": 6}
     ]
   }
 }

@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  * <ul>
  *     <li>Hunger doesn't exist: it never heals, never starves and never stops sprinting (the HUD hides it).</li>
  *     <li>Immune to AFRAID / STRESSED OUT (see {@link EmotionUtil#canFeel}).</li>
+ *     <li>It never sleeps, and no bed is its spawn point (the one from before kept aside: {@link OmoriBeds}).</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -56,6 +57,12 @@ public final class OmoriClassRules {
             // Hunger comes back full rather than stuck at the pinned value.
             player.getFoodData().setFoodLevel(20);
             player.getFoodData().setSaturation(5);
+            // Its bed from before is its spawn point again.
+            OmoriBeds.leftOmori(player);
+        }
+        if (isOmori && !wasOmori) {
+            // No bed for OMORI: the one it had kept aside.
+            OmoriBeds.becameOmori(player);
         }
         // Becoming omori starts with full HEART / JUICE; leaving it removes the stat modifiers.
         OmoriStatsApplier.apply(player, isOmori && !wasOmori);

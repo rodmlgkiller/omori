@@ -205,6 +205,26 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /**
+     * omori:tv_girl_executor, players only: their TV GIRL'S REMOTE EXECUTOR (tvgirl/RemoteExecutor: equipped, talked
+     * through by TV GIRL, the world entrances set down with it). Kept on death.
+     */
+    public static final Supplier<AttachmentType<com.omori.omorimod.tvgirl.ExecutorData>> TV_GIRL = ATTACHMENTS.register("tv_girl_executor",
+            () -> AttachmentType.builder(() -> com.omori.omorimod.tvgirl.ExecutorData.EMPTY)
+                    .serialize(com.omori.omorimod.tvgirl.ExecutorData.CODEC, data -> !data.equals(com.omori.omorimod.tvgirl.ExecutorData.EMPTY))
+                    .copyOnDeath()
+                    .build());
+
+    /**
+     * omori:bed_spawn, players only: the bed they slept in before becoming OMORI (their spawn point then: the bed's block,
+     * the angle; OMORI has none in beds), given back when they stop being OMORI (classes/OmoriBeds). Kept on death.
+     */
+    public static final Supplier<AttachmentType<ReturnPoint>> BED_SPAWN = ATTACHMENTS.register("bed_spawn",
+            () -> AttachmentType.builder(() -> ReturnPoint.NONE)
+                    .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
     private ModAttachments() {
     }
 }

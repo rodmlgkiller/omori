@@ -532,6 +532,17 @@ public final class RecycleMachine {
                         level.addFreshEntity(key);
                     }
                     level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, spot.x, spot.y + 0.4, spot.z, 8, 0.2, 0.2, 0.2, 0.02);
+                } else if (com.omori.omorimod.pocket.PocketItem.byItem(reward.getItem()) instanceof com.omori.omorimod.pocket.PocketItem important
+                        && important.category() == com.omori.omorimod.pocket.PocketItem.Category.IMPORTANT) {
+                    // One of the POCKET's IMPORTANT things (TV GIRL's REMOTE EXECUTOR): set down there too, as KEYS are.
+                    Vec3 spot = keySpot();
+                    com.omori.omorimod.tvgirl.ImportantItemEntity thing = com.omori.omorimod.hangman.ModEntities.IMPORTANT_ITEM.get().create(level);
+                    if (thing != null) {
+                        thing.setItem(important);
+                        thing.moveTo(spot.x, spot.y, spot.z, 0, 0);
+                        level.addFreshEntity(thing);
+                    }
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, spot.x, spot.y + 0.4, spot.z, 8, 0.2, 0.2, 0.2, 0.02);
                 } else {
                     ItemEntity given = new ItemEntity(level, out.x, out.y, out.z, reward.copy());
                     given.setDeltaMovement(FACING.getStepX() * 0.18, 0.22, FACING.getStepZ() * 0.18);

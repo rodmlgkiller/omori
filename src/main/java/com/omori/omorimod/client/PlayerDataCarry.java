@@ -23,7 +23,7 @@ public final class PlayerDataCarry {
 
     private static final List<Supplier<? extends AttachmentType<?>>> CARRIED = List.of(ModAttachments.KEYS, ModAttachments.CLAMS,
             ModAttachments.JUICE, ModAttachments.OMORI_EXP, ModAttachments.CHARMS, ModAttachments.SKILLS, ModAttachments.POCKET,
-            ModAttachments.BATTLE, ModAttachments.HECTOR);
+            ModAttachments.BATTLE, ModAttachments.HECTOR, ModAttachments.TV_GIRL);
 
     private PlayerDataCarry() {
     }

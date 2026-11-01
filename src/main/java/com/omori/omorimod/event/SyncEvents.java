@@ -97,5 +97,6 @@ public final class SyncEvents {
         com.omori.omorimod.clams.ClamsUtil.sync(player);
         com.omori.omorimod.battle.OmoriBattle.sync(player);
         com.omori.omorimod.network.HectorPayload.sync(player);
+        com.omori.omorimod.tvgirl.RemoteExecutor.sync(player);
     }
 }

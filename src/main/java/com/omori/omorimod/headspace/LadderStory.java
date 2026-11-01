@@ -55,7 +55,9 @@ import java.util.UUID;
  * the house's cord, unplugged behind it: beat "tv_girl_mari"); its colour bars again once it is over.</li>
  * <li>Its cord plugged into the grass block by it (beat "tv_cord"), touched again: TV GIRL's monitors on, her cameras
  * on its screen, her command refused, her REMOTE EXECUTOR typed into the RECYCLING MACHINE (beat
- * "tv_girl_monitors": then RecycleMachine.typeIn); after, she reminds OMORI of it (beat "tv_girl_remind").</li>
+ * "tv_girl_monitors": then RecycleMachine.typeIn); after, she reminds OMORI of it (beat "tv_girl_remind"). Once OMORI has
+ * it (tvgirl/RemoteExecutor), she talks it through (beat "tv_girl_executor", once: only then can it be used); after that
+ * a word of hers (beat "tv_girl_executor_again").</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -288,7 +290,7 @@ public final class LadderStory {
                 }
                 return true;
             }
-            case "tv_girl", "tv_girl_mari", "tv_girl_monitors", "tv_girl_remind" -> {
+            case "tv_girl", "tv_girl_mari", "tv_girl_monitors", "tv_girl_remind", "tv_girl_executor", "tv_girl_executor_again" -> {
                 // She has said it: its bars again ("Mari?"'s eyes off it). With "Mari?": its cord to be plugged in (the red
                 // hand over it). Her monitors' scene over: the RECYCLING MACHINE asks for what she typed into it.
                 MariEntity mari = MariStory.find(player.server);
@@ -304,6 +306,10 @@ public final class LadderStory {
                     data.monitors = true;
                     data.setDirty();
                     com.omori.omorimod.recycle.RecycleMachine.typeIn(player.server);
+                }
+                if (beat.equals("tv_girl_executor")) {
+                    // She has talked OMORI through her REMOTE EXECUTOR: it can be used now.
+                    com.omori.omorimod.tvgirl.RemoteExecutor.set(player, com.omori.omorimod.tvgirl.RemoteExecutor.data(player).withTalked(true));
                 }
                 player.serverLevel().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))
                         .forEach(tv -> syncCord(player.serverLevel(), tv));
@@ -405,9 +411,12 @@ public final class LadderStory {
         // (Startled, OMORI hops back from it, to see it all: its client's scene, hopBack. Where it lands.)
         Vec3 stand = player.position().add(hopBack(tv, player.position()).multiply(HOP_REACH, 0, HOP_REACH));
         MariEntity mari = mariWith(player);
-        // Its cord plugged in: her monitors on (once; after, she reminds OMORI of the machine).
+        // Its cord plugged in: her monitors on (once; after, she reminds OMORI of the machine). Once OMORI has her REMOTE
+        // EXECUTOR, she talks it through (once: only then can it be used); after that, a word of hers.
         Data data = data(player.server);
-        String beat = !data.cordPlugged ? mari == null ? "tv_girl" : "tv_girl_mari" : !data.monitors ? "tv_girl_monitors" : "tv_girl_remind";
+        String beat = !data.cordPlugged ? mari == null ? "tv_girl" : "tv_girl_mari" : !data.monitors ? "tv_girl_monitors"
+                : !com.omori.omorimod.tvgirl.RemoteExecutor.has(player) ? "tv_girl_remind"
+                : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).talked() ? "tv_girl_executor" : "tv_girl_executor_again";
         if (mari == null) {
             ForestStory.beat(player, beat);
             return;
@@ -635,6 +644,21 @@ public final class LadderStory {
 
     private static float yawTo(Vec3 from, Vec3 to) {
         return (float) Math.toDegrees(Math.atan2(-(to.x - from.x), to.z - from.z));
+    }
+
+    /** For tests: the house by the way out (come down for that player), its cord plugged in, her monitors' scene been. */
+    public static void readyForExecutorForTests(ServerPlayer player) {
+        Data data = data(player.server);
+        data.fell.add(player.getUUID());
+        data.tv = true;
+        data.cordHint = true;
+        data.cordPlugged = true;
+        data.monitors = true;
+        data.setDirty();
+        ServerLevel level = player.server.getLevel(Headspace.LEVEL);
+        if (level != null) {
+            placeTv(level);
+        }
     }
 
     /** For tests: whether that player's house has come down (its sky scene played). */

@@ -453,6 +453,11 @@ public final class ForestStoryClient {
                 || Util.getMillis() - opened > 8000, ReceivingLevelScreen.Reason.OTHER));
     }
 
+    /** Back into the way out's loading screen (where to come out chosen: EntranceChoiceScreen), until the world is there. */
+    public static void loadingAgain() {
+        loading();
+    }
+
     /** Whether the loading screen is glitched now. */
     public static boolean loadingGlitched() {
         return Util.getMillis() < loadingUntil;
