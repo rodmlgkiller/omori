@@ -17,7 +17,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 /**
  * TV GIRL'S REMOTE EXECUTOR's client side: its menu of hacks (RemoteExecutorScreen), IMPORTANT things lying about as
  * KEYS do (ImportantItemRenderer: only omori players that haven't got them see them), world entrances' flags
- * (EntranceFlagRenderer), the way out's choice of where to come out (EntranceChoiceScreen).
+ * (EntranceFlagRenderer), the way out's choice of where to come out (EntranceChoiceScreen), STRUCTURE CRACKER's console
+ * and its crack (CrackerConsoleScreen, StructureCrackClient).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class TvGirlClient {
@@ -30,6 +31,8 @@ public final class TvGirlClient {
         RemoteExecutor.openScreen = RemoteExecutorScreen::open;
         ImportantItemEntity.clientSees = TvGirlClient::sees;
         EntranceOfferPayload.clientHandler = EntranceChoiceScreen::offer;
+        com.omori.omorimod.network.StructureListPayload.clientHandler = CrackerConsoleScreen::list;
+        com.omori.omorimod.network.CrackPayload.clientHandler = StructureCrackClient::handle;
         event.registerEntityRenderer(ModEntities.IMPORTANT_ITEM.get(), ImportantItemRenderer::new);
         event.registerBlockEntityRenderer(TvGirlBlocks.ENTRANCE_FLAG_ENTITY.get(), context -> new EntranceFlagRenderer());
     }

@@ -48,7 +48,8 @@ public record UseToyPayload(String toyId, boolean fromPocket, List<Integer> targ
 
     private static void handle(UseToyPayload payload, IPayloadContext context) {
         Toy toy = Toy.byId(payload.toyId());
-        if (toy == null || !(context.player() instanceof ServerPlayer user)) {
+        // (Not while glitching, cracking a structure: defenceless.)
+        if (toy == null || !(context.player() instanceof ServerPlayer user) || com.omori.omorimod.tvgirl.StructureCracker.cracking(user)) {
             return;
         }
         List<LivingEntity> targets = new ArrayList<>();

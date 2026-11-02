@@ -11286,6 +11286,7 @@ public final class OmoriTestMod {
         tvGirlMonitors(tvAt);
         commands(1, "effect clear @s");
         tvExecutor(mc);
+        tvHacks(mc);
     }
 
     /**
@@ -11619,6 +11620,325 @@ public final class OmoriTestMod {
                 com.omori.omorimod.tvgirl.RemoteExecutor.data(player).flags().isEmpty() && player.serverLevel().getBlockState(flagAt[0]).isAir());
         step(5, () -> screenshot("omoritest_executor_deleted.png"));
         step(1, () -> mc.setScreen(null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+    }
+
+    /**
+     * TV GIRL'S REMOTE EXECUTOR's SCAN hacks (tvgirl/BlockScanner, StructureCracker), OMORI at level 20 (95 JUICE) in the
+     * Overworld: BLOCK SCANNER from her menu (its little menu: "diamond ore" searched, Enter), the diamond ore within reach
+     * outlined through the ground (not the one too far), a JUICE at once and one every 5 s; clicked again, off; out of
+     * JUICE, off by itself. STRUCTURE CRACKER: refused in the Vast Forest; her console (/locate structure: its
+     * suggestions, Tab; no such structure: the game's error, nothing paid); run: 50 JUICE, OMORI glitching, defenceless
+     * (W held: nowhere; no menu opens); cracked (the roll made to work): kept in its list, renamed there; a Nether fortress
+     * from the Overworld (none near: NO SIGNAL): failed, the glitch takes 25 HEART exactly, nothing kept; 11 cracked: 10
+     * kept, the oldest dropped; one taken off with its ✕; its chance, 5% less for each 100 blocks.
+     */
+    private void tvHacks(Minecraft mc) {
+        section("tv_hacks");
+        BlockPos[] ores = new BlockPos[4];
+        String[] findable = {null};
+        int[] juice = {0};
+        float[] heart = {0};
+        Vec3[] stood = {null};
+        ResourceLocation diamondOre = ResourceLocation.withDefaultNamespace("diamond_ore");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Resistance: nothing else hurts it meanwhile; the glitch goes through it.)
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "mari reset", "clear @s",
+                "omoriexp @s level 20", "time set day", "weather clear", "effect give @s minecraft:resistance 900 4 true");
+        serverCheck(5, "(in the Overworld on its ground; TV GIRL'S REMOTE EXECUTOR had, talked through, equipped; all its JUICE)", player -> {
+            net.minecraft.server.level.ServerLevel overworld = player.server.overworld();
+            overworld.getChunk(3000 >> 4, 3000 >> 4);
+            int y = overworld.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 3000, 3000);
+            player.teleportTo(overworld, 3000.5, y, 3000.5, 0, 30);
+            if (PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR) == 0) {
+                PocketUtil.add(player, PocketItem.REMOTE_EXECUTOR, 1);
+            }
+            com.omori.omorimod.tvgirl.RemoteExecutor.set(player, com.omori.omorimod.tvgirl.ExecutorData.EMPTY.withTalked(true));
+            com.omori.omorimod.tvgirl.RemoteExecutor.equip(player);
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+            com.omori.omorimod.tvgirl.StructureCracker.rollForTests = null;
+            LOGGER.info("[OMORITEST] ground at y {}, JUICE {}", y, JuiceUtil.get(player));
+            return com.omori.omorimod.tvgirl.RemoteExecutor.data(player).equipped() && JuiceUtil.get(player).current() >= 90;
+        });
+        // ("Mari?" at her picnic, not following OMORI: whatever the world had her doing, she'd come along wherever it goes,
+        // right where it lands, the view inside her.)
+        serverCheck(5, "(\"Mari?\" not with it; no monsters about)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                mari.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+            }
+            player.serverLevel().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy)
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return mari == null || mari.owner() == null;
+        });
+        // BLOCK SCANNER.
+        serverCheck(1, "(diamond ore round OMORI: 3 within 12 blocks, 2 of them in the ground; 1 more 15 blocks off)", player -> {
+            BlockPos feet = player.blockPosition();
+            ores[0] = feet.offset(4, -1, 3);
+            ores[1] = feet.offset(-6, -3, 2);
+            ores[2] = feet.offset(2, 5, -7);
+            ores[3] = feet.offset(15, -2, 0);
+            for (BlockPos ore : ores) {
+                player.serverLevel().setBlock(ore, net.minecraft.world.level.block.Blocks.DIAMOND_ORE.defaultBlockState(), 3);
+            }
+            return true;
+        });
+        step(5, () -> mc.player.getInventory().selected = com.omori.omorimod.tvgirl.RemoteExecutor.SLOT);
+        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        until(20, "used: her menu of hacks, a SCAN panel now (BLOCK SCANNER, STRUCTURE CRACKER)", () -> mc.screen instanceof com.omori.omorimod.client.RemoteExecutorScreen);
+        step(10, () -> screenshot("omoritest_hacks_menu.png"));
+        step(1, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.scannerForTests();
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        until(10, "BLOCK SCANNER clicked: its little menu (which block)", () -> mc.screen instanceof com.omori.omorimod.client.BlockPickScreen);
+        step(2, () -> {
+            for (char c : "diamond ore".toCharArray()) {
+                mc.screen.charTyped(c, 0);
+            }
+        });
+        step(3, () -> check("...\"diamond ore\" searched: DIAMOND ORE first", mc.screen instanceof com.omori.omorimod.client.BlockPickScreen pick
+                && !pick.shownForTests().isEmpty() && pick.shownForTests().get(0) == net.minecraft.world.level.block.Blocks.DIAMOND_ORE));
+        step(5, () -> screenshot("omoritest_hacks_scanner_pick.png"));
+        step(1, () -> {
+            juice[0] = JuiceUtil.get(mc.player).current();
+            mc.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        });
+        serverUntil(20, "Enter: BLOCK SCANNER on, for diamond ore; a JUICE paid at once", player ->
+                com.omori.omorimod.tvgirl.RemoteExecutor.data(player).scan().filter(diamondOre::equals).isPresent()
+                        && JuiceUtil.get(player).current() == juice[0] - 1);
+        step(1, () -> check("...the menus closed", mc.screen == null));
+        until(20, "...the diamond ore within reach outlined (in the ground too), not the one 15 blocks off", () -> {
+            var found = com.omori.omorimod.client.BlockScannerClient.foundForTests();
+            return found.contains(ores[0]) && found.contains(ores[1]) && found.contains(ores[2]) && !found.contains(ores[3]);
+        });
+        step(5, () -> {
+            LOGGER.info("[OMORITEST] scanner found {}", com.omori.omorimod.client.BlockScannerClient.foundForTests());
+            screenshot("omoritest_hacks_scanner_on.png");
+        });
+        serverUntil(130, "...a JUICE more every 5 seconds while it is on", player -> JuiceUtil.get(player).current() == juice[0] - 2);
+        // (From up behind OMORI: the outlines through the ground, the lines from the middle of the view.)
+        step(1, () -> {
+            Vec3 p = mc.player.position();
+            cameraAt(p.add(0.5, 7, 9), p.add(-0.5, -2, -1));
+        });
+        step(10, () -> screenshot("omoritest_hacks_scanner_esp.png"));
+        step(1, () -> cameraAt(null, null));
+        step(1, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+        step(5, () -> screenshot("omoritest_hacks_menu_scanning.png"));
+        step(1, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.scannerForTests();
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        serverUntil(10, "clicked again in her menu: BLOCK SCANNER off", player -> com.omori.omorimod.tvgirl.RemoteExecutor.data(player).scan().isEmpty());
+        step(3, () -> check("...nothing outlined any more", com.omori.omorimod.client.BlockScannerClient.foundForTests().isEmpty()));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "(on again, a single JUICE left)", player -> {
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).withCurrent(1), false);
+            com.omori.omorimod.tvgirl.BlockScanner.start(player, diamondOre);
+            return com.omori.omorimod.tvgirl.RemoteExecutor.data(player).scan().isPresent() && JuiceUtil.get(player).current() == 0;
+        });
+        serverUntil(130, "out of JUICE: BLOCK SCANNER off by itself", player -> com.omori.omorimod.tvgirl.RemoteExecutor.data(player).scan().isEmpty());
+        until(20, "...\"Out of JUICE: BLOCK SCANNER turned off.\"", () -> boxSays("message.omori.scanner.out_of_juice"));
+        step(10, () -> screenshot("omoritest_hacks_scanner_out.png"));
+        // STRUCTURE CRACKER: not in OMORI's places.
+        serverCheck(1, "(all its JUICE again; into the Vast Forest)", player -> {
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+            Vec3 tv = com.omori.omorimod.headspace.LadderStory.tvSpot();
+            player.teleportTo(player.server.getLevel(Headspace.LEVEL), tv.x, tv.y, tv.z - 6, 0, 0);
+            return true;
+        });
+        step(30, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+        step(2, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.crackerForTests();
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        step(3, () -> check("in the Vast Forest: STRUCTURE CRACKER refused (no console)", mc.screen instanceof com.omori.omorimod.client.RemoteExecutorScreen));
+        step(2, () -> screenshot("omoritest_hacks_cracker_place.png"));
+        serverCheck(1, "...nor run there (the server, nothing paid)", player -> {
+            int before = JuiceUtil.get(player).current();
+            com.omori.omorimod.tvgirl.StructureCracker.start(player, "minecraft:village_plains");
+            return !com.omori.omorimod.tvgirl.StructureCracker.cracking(player) && JuiceUtil.get(player).current() == before;
+        });
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "(back in the Overworld, \"Mari?\" left at her picnic; a structure there is near enough to crack)", player -> {
+            // (Near her picnic, she's there now: not following, or she'd come along, right where OMORI lands.)
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                mari.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+            }
+            net.minecraft.server.level.ServerLevel overworld = player.server.overworld();
+            // (Its chunk loaded first: an unloaded one has no height, and nothing to stand on.)
+            overworld.getChunk(3000 >> 4, 3000 >> 4);
+            int y = overworld.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 3000, 3000);
+            player.teleportTo(overworld, 3000.5, y, 3000.5, 0, 10);
+            for (String query : new String[]{"minecraft:village_plains", "#minecraft:village", "minecraft:mineshaft", "minecraft:ruined_portal", "minecraft:stronghold"}) {
+                var holders = com.omori.omorimod.tvgirl.StructureCracker.holders(overworld, query);
+                var found = holders == null ? null : com.omori.omorimod.tvgirl.StructureCracker.locate(player, holders);
+                LOGGER.info("[OMORITEST] {}: {}", query, found);
+                if (found != null) {
+                    findable[0] = query;
+                    return true;
+                }
+            }
+            return false;
+        });
+        // Her console.
+        step(20, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+        step(2, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.crackerForTests();
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        until(10, "STRUCTURE CRACKER clicked: her console, \"/locate structure \"", () -> mc.screen instanceof com.omori.omorimod.client.CrackerConsoleScreen);
+        until(20, "...what there is to look for, from the server", com.omori.omorimod.client.CrackerConsoleScreen::listedForTests);
+        step(2, () -> {
+            for (char c : "village_pl".toCharArray()) {
+                mc.screen.charTyped(c, 0);
+            }
+        });
+        step(2, () -> check("...\"village_pl\" typed: minecraft:village_plains suggested", mc.screen instanceof com.omori.omorimod.client.CrackerConsoleScreen console
+                && console.suggestionsForTests().contains("minecraft:village_plains")));
+        step(3, () -> screenshot("omoritest_hacks_console.png"));
+        step(1, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_TAB, 0, 0));
+        step(2, () -> check("...Tab: minecraft:village_plains put in", mc.screen instanceof com.omori.omorimod.client.CrackerConsoleScreen console
+                && console.typedForTests().equals("minecraft:village_plains")));
+        step(1, () -> {
+            for (int i = 0; i < 40; i++) {
+                mc.screen.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0);
+            }
+            for (char c : "minecraft:not_a_thing".toCharArray()) {
+                mc.screen.charTyped(c, 0);
+            }
+            juice[0] = JuiceUtil.get(mc.player).current();
+            mc.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        });
+        step(3, () -> check("no such structure: the game's own error, still in her console", mc.screen instanceof com.omori.omorimod.client.CrackerConsoleScreen console
+                && console.errorForTests() != null && console.errorForTests().getContents() instanceof TranslatableContents t
+                && t.getKey().equals("commands.locate.structure.invalid")));
+        step(3, () -> screenshot("omoritest_hacks_console_error.png"));
+        step(1, () -> {
+            for (int i = 0; i < 40; i++) {
+                mc.screen.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0);
+            }
+            for (char c : findable[0].toCharArray()) {
+                mc.screen.charTyped(c, 0);
+            }
+        });
+        serverCheck(1, "(the roll to work; no monsters about)", player -> {
+            com.omori.omorimod.tvgirl.StructureCracker.rollForTests = true;
+            player.serverLevel().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy)
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        step(1, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0));
+        serverUntil(20, "Enter: 50 JUICE paid, OMORI glitching (cracking)", player -> com.omori.omorimod.tvgirl.StructureCracker.cracking(player)
+                && JuiceUtil.get(player).current() == juice[0] - 50);
+        until(10, "...her console closed, her crack over the screen", () -> mc.screen == null && com.omori.omorimod.client.StructureCrackClient.progressForTests() >= 0);
+        step(1, () -> {
+            stood[0] = mc.player.position();
+            mc.options.keyUp.setDown(true);
+        });
+        step(30, () -> {
+            mc.options.keyUp.setDown(false);
+            KeyMapping.click(mc.options.keyAttack.getKey());
+            mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+        });
+        step(2, () -> {
+            check("...defenceless: W held 1.5 s, it went nowhere", mc.player.position().distanceTo(stood[0]) < 0.3);
+            check("...no menu opens meanwhile (its inventory)", mc.screen == null);
+        });
+        step(30, () -> screenshot("omoritest_hacks_cracking.png"));
+        serverUntil(220, "10 s later: cracked (the roll made to work), kept in its list: its name, where, which", player -> {
+            var list = com.omori.omorimod.tvgirl.RemoteExecutor.data(player).structures();
+            if (com.omori.omorimod.tvgirl.StructureCracker.cracking(player) || list.size() != 1) {
+                return false;
+            }
+            var kept = list.get(0);
+            LOGGER.info("[OMORITEST] cracked {}", kept);
+            return kept.name().equals(com.omori.omorimod.tvgirl.CrackedStructure.defaultName(kept.id())) && kept.dimension() == Level.OVERWORLD;
+        });
+        until(20, "...\"STRUCTURE CRACKED!...\"", () -> boxSays("message.omori.cracker.cracked"));
+        step(5, () -> screenshot("omoritest_hacks_cracked.png"));
+        step(20, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+        step(5, () -> screenshot("omoritest_hacks_structures.png"));
+        step(1, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.structureButtonForTests(0, 0);
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        step(2, () -> {
+            for (int i = 0; i < 30; i++) {
+                mc.screen.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0);
+            }
+            for (char c : "PUEBLO".toCharArray()) {
+                mc.screen.charTyped(c, 0);
+            }
+        });
+        step(3, () -> screenshot("omoritest_hacks_structure_rename.png"));
+        step(1, () -> mc.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0));
+        serverCheck(5, "renamed in her menu: PUEBLO", player -> {
+            var list = com.omori.omorimod.tvgirl.RemoteExecutor.data(player).structures();
+            return !list.isEmpty() && list.get(0).name().equals("PUEBLO");
+        });
+        step(1, () -> mc.setScreen(null));
+        // Failed: nothing near enough (a Nether fortress, from the Overworld).
+        serverCheck(1, "(all its JUICE and HEART again; the roll its own)", player -> {
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+            player.serverLevel().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy)
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            player.setHealth(player.getMaxHealth());
+            heart[0] = player.getHealth();
+            com.omori.omorimod.tvgirl.StructureCracker.rollForTests = null;
+            com.omori.omorimod.tvgirl.StructureCracker.start(player, "minecraft:fortress");
+            return com.omori.omorimod.tvgirl.StructureCracker.cracking(player);
+        });
+        until(20, "a Nether fortress from the Overworld: none near, NO SIGNAL (0%)", () -> com.omori.omorimod.client.StructureCrackClient.progressForTests() >= 0
+                && com.omori.omorimod.client.StructureCrackClient.chanceForTests() == 0);
+        step(60, () -> screenshot("omoritest_hacks_no_signal.png"));
+        serverUntil(220, "...failed: the glitch takes 25 HEART, exactly; nothing more kept", player -> !com.omori.omorimod.tvgirl.StructureCracker.cracking(player)
+                && Math.abs(player.getHealth() - (heart[0] - 25)) < 0.01 && com.omori.omorimod.tvgirl.RemoteExecutor.data(player).structures().size() == 1);
+        step(4, () -> screenshot("omoritest_hacks_failed.png"));
+        until(20, "...\"No signal of that anywhere near... The glitch hit OMORI for 25 HEART.\"", () -> boxSays("message.omori.cracker.no_signal"));
+        step(10, () -> screenshot("omoritest_hacks_failed_message.png"));
+        // Never more than 10.
+        serverCheck(1, "11 cracked: 10 kept, the oldest dropped", player -> {
+            var data = com.omori.omorimod.tvgirl.RemoteExecutor.data(player).withStructures(List.of());
+            for (int i = 0; i < 11; i++) {
+                data = data.plus(new com.omori.omorimod.tvgirl.CrackedStructure("S" + i, ResourceLocation.withDefaultNamespace("village_plains"),
+                        Level.OVERWORLD, new BlockPos(i * 100, 0, 0)));
+            }
+            com.omori.omorimod.tvgirl.RemoteExecutor.set(player, data);
+            var list = data.structures();
+            return list.size() == 10 && list.get(0).name().equals("S1") && list.get(9).name().equals("S10");
+        });
+        step(5, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+        step(5, () -> screenshot("omoritest_hacks_structures_full.png"));
+        step(1, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.structureButtonForTests(0, 1);
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        serverCheck(5, "its ✕: the first taken off the list (9 left, S2 first)", player -> {
+            var list = com.omori.omorimod.tvgirl.RemoteExecutor.data(player).structures();
+            return list.size() == 9 && list.get(0).name().equals("S2");
+        });
+        step(1, () -> {
+            int[] at = com.omori.omorimod.client.RemoteExecutorScreen.structureButtonForTests(0, 1);
+            mc.screen.mouseScrolled(at[0] - 80, at[1], 0, -1);
+            mc.screen.mouseScrolled(at[0] - 80, at[1], 0, -1);
+        });
+        step(3, () -> screenshot("omoritest_hacks_structures_scrolled.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "its chance: 100% right there, 75% 500 blocks off, 50% at 1000, none from 2000 on", player ->
+                com.omori.omorimod.tvgirl.StructureCracker.chance(0) == 1 && Math.abs(com.omori.omorimod.tvgirl.StructureCracker.chance(500) - 0.75) < 1e-9
+                        && Math.abs(com.omori.omorimod.tvgirl.StructureCracker.chance(1000) - 0.5) < 1e-9
+                        && com.omori.omorimod.tvgirl.StructureCracker.chance(2000) == 0 && com.omori.omorimod.tvgirl.StructureCracker.chance(3000) == 0);
         step(1, () -> WhiteSpaceSceneScreen.speed = 10);
     }
 

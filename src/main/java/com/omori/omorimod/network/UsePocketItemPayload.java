@@ -37,8 +37,9 @@ public record UsePocketItemPayload(String itemId) implements CustomPacketPayload
 
     private static void handle(UsePocketItemPayload payload, IPayloadContext context) {
         PocketItem item = PocketItem.byId(payload.itemId());
+        // (Not while glitching, cracking a structure: defenceless.)
         if (item != null && context.player() instanceof ServerPlayer player && JuiceUtil.isOmori(player)
-                && !PocketUtil.eatFromPocket(player, item)) {
+                && !com.omori.omorimod.tvgirl.StructureCracker.cracking(player) && !PocketUtil.eatFromPocket(player, item)) {
             PocketUtil.sync(player);
         }
     }

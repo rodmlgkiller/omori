@@ -45,7 +45,8 @@ public record UseSkillPayload(String skillId, List<Integer> targetIds) implement
 
     private static void handle(UseSkillPayload payload, IPayloadContext context) {
         Skill skill = Skill.byId(payload.skillId());
-        if (skill == null || !(context.player() instanceof ServerPlayer caster)) {
+        // (Not while glitching, cracking a structure: defenceless.)
+        if (skill == null || !(context.player() instanceof ServerPlayer caster) || com.omori.omorimod.tvgirl.StructureCracker.cracking(caster)) {
             return;
         }
         List<LivingEntity> targets = new ArrayList<>();

@@ -68,6 +68,11 @@ public final class RemoteExecutor {
         return PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR) > 0;
     }
 
+    /** Whether its hacks work for the player: OMORI, with it, TV GIRL having talked it through. */
+    public static boolean usable(Player player) {
+        return JuiceUtil.isOmori(player) && has(player) && data(player).talked();
+    }
+
     public static boolean isExecutor(ItemStack stack) {
         return stack.is(ModItems.TV_GIRLS_REMOTE_EXECUTOR.get());
     }

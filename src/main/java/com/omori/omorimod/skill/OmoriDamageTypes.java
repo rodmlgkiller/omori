@@ -32,6 +32,8 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> SKILL_FIXED = key("skill_fixed");
     /** Fixed damage that never misses either (the TOYS JACKS, RUBBER BAND, BIG RUBBER BAND). */
     public static final ResourceKey<DamageType> SKILL_FIXED_CERTAIN = key("skill_fixed_certain");
+    /** A glitch's (TV GIRL's STRUCTURE CRACKER failing): exactly what it says, nothing in the way of it ({@link #EXACT}). */
+    public static final ResourceKey<DamageType> GLITCH = key("glitch");
     public static final TagKey<DamageType> IS_SKILL = tag("skill");
     /** Skill hits that are always critical ({@link #SKILL_CRITICAL}, {@link #SKILL_PIERCING}: STAB). */
     public static final TagKey<DamageType> ALWAYS_CRITICAL = tag("always_critical");
@@ -39,6 +41,11 @@ public final class OmoriDamageTypes {
     public static final TagKey<DamageType> CERTAIN_HIT = tag("certain_hit");
     /** Skill hits of a fixed amount: never critical, no variance. */
     public static final TagKey<DamageType> FIXED_DAMAGE = tag("fixed_damage");
+    /**
+     * Damage of an exact amount: no armor, resistance or hurt cooldown in its way (vanilla's tags), and none of OMORI's
+     * combat rules change it (variance, emotions, SNO CONE, the JUICE share when SAD): OmoriCombat.
+     */
+    public static final TagKey<DamageType> EXACT = tag("exact");
 
     private OmoriDamageTypes() {
     }
@@ -54,5 +61,10 @@ public final class OmoriDamageTypes {
     /** A skill hit by {@code caster} (credited to it, like a melee hit). */
     public static DamageSource source(Entity caster, ResourceKey<DamageType> type) {
         return new DamageSource(caster.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type), caster);
+    }
+
+    /** A glitch's damage (nobody's). */
+    public static DamageSource glitch(net.minecraft.world.level.Level level) {
+        return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(GLITCH));
     }
 }

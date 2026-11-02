@@ -7,6 +7,7 @@
     "omori:skill_armor_applied",
     "omori:skill_certain",
     "omori:skill_fixed",
-    "omori:skill_fixed_certain"
+    "omori:skill_fixed_certain",
+    "omori:glitch"
   ]
 }

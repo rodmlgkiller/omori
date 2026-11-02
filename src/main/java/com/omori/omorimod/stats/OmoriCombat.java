@@ -67,6 +67,10 @@ public final class OmoriCombat {
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
         CRITICAL_HITS.remove(target);
+        if (event.getSource().is(OmoriDamageTypes.EXACT)) {
+            // (Exactly what it says: a glitch's.)
+            return;
+        }
         Entity source = event.getSource().getEntity();
         ServerPlayer attacker = omoriPlayer(source);
         boolean omoriInvolved = attacker != null || omoriPlayer(target) != null;
@@ -191,7 +195,7 @@ public final class OmoriCombat {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamagePre(LivingDamageEvent.Pre event) {
         LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide() || event.getNewDamage() <= 0) {
+        if (entity.level().isClientSide() || event.getNewDamage() <= 0 || event.getSource().is(OmoriDamageTypes.EXACT)) {
             return;
         }
         // SAD / ANGRY (emotions.multiplyDamageTaken): less or more of what armor would take from, for anyone feeling it.

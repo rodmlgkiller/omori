@@ -38,7 +38,12 @@ public record EntranceFlag(String name, ResourceKey<Level> dimension, BlockPos p
 
     /** A name as a player may give it: no formatting codes, no line breaks, trimmed, at most NAME_MAX letters. */
     public static String clean(String name) {
+        return clean(name, NAME_MAX);
+    }
+
+    /** ...at most {@code max} letters. */
+    public static String clean(String name, int max) {
         String clean = name.replaceAll("[\\u00A7\\r\\n\\t]", "").strip();
-        return clean.length() > NAME_MAX ? clean.substring(0, NAME_MAX).strip() : clean;
+        return clean.length() > max ? clean.substring(0, max).strip() : clean;
     }
 }
