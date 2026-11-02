@@ -38,12 +38,17 @@ public final class OverheadLines {
 
     private static final class Line {
         final Component text;
+        /** Its letters as shown (not the § codes in it: colours, scrambled letters). */
+        final int letters;
         final long shownAt;
         int sounded;
 
         Line(Component text, long shownAt) {
             this.text = text;
             this.shownAt = shownAt;
+            int[] letters = {0};
+            text.getVisualOrderText().accept((index, style, codePoint) -> ++letters[0] > 0);
+            this.letters = letters[0];
         }
     }
 
@@ -66,7 +71,14 @@ public final class OverheadLines {
     /** For tests: the letters of the line over {@code entityId} typed so far (-1: none). */
     public static int typed(int entityId) {
         Line line = LINES.get(entityId);
-        return line == null ? -1 : Math.min(typed(line), line.text.getString().length());
+        return line == null ? -1 : Math.min(typed(line), line.letters);
+    }
+
+    /** For tests: the line over {@code entityId} (null: none). */
+    @javax.annotation.Nullable
+    public static Component lineForTests(int entityId) {
+        Line line = LINES.get(entityId);
+        return line == null ? null : line.text;
     }
 
     private static int typed(Line line) {
@@ -82,7 +94,7 @@ public final class OverheadLines {
         if (line == null || me == null) {
             return;
         }
-        int length = line.text.getString().length();
+        int length = line.letters;
         int typed = Math.min(typed(line), length);
         long typedAt = line.shownAt + length * 1000L / 60;
         float alpha = 1 - Mth.clamp((Util.getMillis() - typedAt - HOLD_MILLIS) / (float) FADE_MILLIS, 0, 1);

@@ -10,10 +10,11 @@ import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.headspace.ForestSegments;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsWorld;
-import com.omori.omorimod.item.ModItems;
+import com.omori.omorimod.item.KeptItems;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.network.SkillAnimationPayload;
+import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -31,8 +32,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -63,7 +62,7 @@ import java.util.UUID;
  *     fallen off, beaten), it is over: his kites gone, he back at the edge, whole.</li>
  *     <li>Beaten: he glitches out and is gone (KiteKidEntity#tickDeath). Everyone OMORI who fought him and hadn't beaten
  *     him yet gets what OMORI's gave (1000 EXP; his CLAMS, 350 and as any foe; charms as ClamsUtil has them) and a LOST
- *     DATA, left where he went.</li>
+ *     DATA, straight into its inventory (item/KeptItems), all told at once as he goes.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -400,7 +399,8 @@ public final class KiteKidFight {
 
     /**
      * He went down: his kites fall; to everyone OMORI that fought him and hadn't beaten him, what OMORI's KITE KID gave
-     * (now: they keep it even if they go); once he has glitched out, the LOST DATA left where he went, and what each got.
+     * (now: they keep it even if they go); once he has glitched out, a LOST DATA into each one's inventory, and what each
+     * got told.
      */
     static void beaten(KiteKidEntity him) {
         ServerLevel level = (ServerLevel) him.level();
@@ -429,19 +429,15 @@ public final class KiteKidFight {
             got.add(new int[]{theirClams, theirExp});
         }
         fought.clear();
-        Vec3 at = him.position();
         long now = level.getGameTime();
-        int lostData = rewarded.size();
         later.add(new Later(now + KiteKidEntity.GOING_TICKS, () -> {
-            if (lostData > 0) {
-                ItemEntity item = new ItemEntity(level, at.x, at.y + 0.5, at.z, new ItemStack(ModItems.LOST_DATA.get(), lostData), 0, 0.25, 0);
-                item.setPickUpDelay(10);
-                level.addFreshEntity(item);
-                level.sendParticles(new DustParticleOptions(PINK, 1.2F), at.x, at.y + 0.6, at.z, 16, 0.3, 0.3, 0.3, 0);
-            }
+            // Gone: a LOST DATA straight into each one's inventory, and what each got, all at once.
             for (int i = 0; i < rewarded.size(); i++) {
+                ServerPlayer player = rewarded.get(i);
                 int[] g = got.get(i);
-                OmoriMessages.show(rewarded.get(i), Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned_exp", g[0], g[1]));
+                KeptItems.giveLostData(player, 1, false);
+                ModSounds.playAt(player, ModSounds.ITEM_GET);
+                OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".kitekid.rewards", g[0], g[1]));
             }
             kid = null;
             kidsKite = null;

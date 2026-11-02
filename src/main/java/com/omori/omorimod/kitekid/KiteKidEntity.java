@@ -47,7 +47,8 @@ import java.util.UUID;
 
 /**
  * KITE KID, corrupted (KiteKidFight): at the edge of his island he stands looking out over the drop, his back to whoever
- * comes, KID'S KITE out over the void on its string. Come near, he glitches, turns round and runs at them (the camera
+ * comes, KID'S KITE out over the void on its string. Come near, he glitches, turns round (saying something: nonsense,
+ * glitched; and again as he brags) and runs at them (the camera
  * held on him, as a fear showing itself: FearRevealPayload); then his bar (a fear's: client/FearBossBars) and the fight.
  * <p>
  * His skills are OMORI's KITE KID's, each shown before it comes, so it can be seen and got out of the way of:
@@ -101,6 +102,8 @@ public class KiteKidEntity extends OmoriFoe {
     private static final double BASE_SPEED = 0.3;
     /** Hits that stop his BRAG or REPAIR. */
     private static final int INTERRUPTING_HITS = 2;
+    /** What he says, nonsense now, glitched (lang: kitekid.omori.noise.0 ..). */
+    private static final int NOISES = 4;
     private static final Vector3f PINK = new Vector3f(1, 0.43F, 0.78F), CYAN = new Vector3f(0.17F, 0.96F, 1);
     /** For tests: what he does next in the fight (null: as he picks); whether he only does what he is told to. */
     @Nullable
@@ -313,7 +316,7 @@ public class KiteKidEntity extends OmoriFoe {
             setYHeadRot(yaw);
         }
         if (t == REVEAL_LINE) {
-            com.omori.omorimod.message.OverheadText.say(this, "kitekid." + OmoriMod.MOD_ID + ".reveal");
+            babble();
         }
         if (t == REVEAL_RUN) {
             // KID'S KITE's string snaps: it comes too.
@@ -470,6 +473,7 @@ public class KiteKidEntity extends OmoriFoe {
                 bragCooldown = 260;
                 showAnimation(this, 162);
                 playSe("ba_brag", 1.2F, 1, false);
+                babble();
             }
             case CALL -> {
                 callCooldown = worse() ? 300 : 420;
@@ -816,6 +820,11 @@ public class KiteKidEntity extends OmoriFoe {
             level.sendParticles(new DustParticleOptions(random.nextBoolean() ? PINK : CYAN, 1.3F), getX(), getY() + getBbHeight() / 2, getZ(),
                     count, 0.4, 0.7, 0.4, 0);
         }
+    }
+
+    /** Something said, over him: nonsense, glitched (a line of NOISES, any). */
+    void babble() {
+        com.omori.omorimod.message.OverheadText.say(this, "kitekid." + OmoriMod.MOD_ID + ".noise." + random.nextInt(NOISES));
     }
 
     /** OMORI's animation {@code animation} on {@code on} ("something:" + its id: SkillAnimations), for whoever sees them. */

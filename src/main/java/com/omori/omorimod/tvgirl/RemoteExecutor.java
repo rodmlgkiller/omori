@@ -233,7 +233,8 @@ public final class RemoteExecutor {
         }
     }
 
-    private static boolean takesHeld(net.minecraft.world.entity.Entity entity) {
+    /** Whether {@code entity} takes what is held out to it (an item frame, an armor stand, an allay): also item/KeptItems. */
+    public static boolean takesHeld(net.minecraft.world.entity.Entity entity) {
         return entity instanceof net.minecraft.world.entity.decoration.ItemFrame || entity instanceof net.minecraft.world.entity.decoration.ArmorStand
                 || entity instanceof net.minecraft.world.entity.animal.allay.Allay;
     }

@@ -73,6 +73,12 @@ public class LostDataItem extends Item {
         return out;
     }
 
+    /** Q / ctrl+Q never throw an OMORI's (item/KeptItems: only the RECYCLING MACHINE takes it). */
+    @Override
+    public boolean onDroppedByPlayer(ItemStack item, net.minecraft.world.entity.player.Player player) {
+        return !KnifeRules.isOmori(player);
+    }
+
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (!level.isClientSide() || !(entity instanceof LivingEntity living)) {

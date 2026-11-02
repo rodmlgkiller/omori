@@ -26,7 +26,7 @@ public final class DefeatConfig {
         KEEP_LEVEL = builder.comment("Whether the EXP lost never takes a level away (only the EXP gathered towards the next one).")
                 .define("keepLevel", true);
         ITEMS_LOST = builder.comment("Items dropped: how many, or a share of all it carries (not what it wears). Items of other mods and Minecraft's go",
-                        "first, then this mod's; the SHINY KNIFE never.")
+                        "first, then this mod's; the SHINY KNIFE, the REMOTE EXECUTOR equipped and LOST DATA never.")
                 .define("itemsLost", "25%", DefeatConfig::validAmount);
         DOOR_OPEN = builder.comment("Seconds the WHITE DOOR (and WHITE SPACE's way back) stays open after it opens; anyone can go through.")
                 .defineInRange("doorOpenSeconds", 20, 1, 3600);

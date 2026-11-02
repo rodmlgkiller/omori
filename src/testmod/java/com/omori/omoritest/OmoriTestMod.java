@@ -4075,6 +4075,11 @@ public final class OmoriTestMod {
                 // (Nothing of the user's world to fight meanwhile.)
                 "kill @e[type=!minecraft:player,distance=..160]", "effect give @s minecraft:resistance 900 4 true");
         step(40, () -> { });
+        // (No world entrances of TV GIRL's set down: the way out straight to the spawn, not her choice of where: tv_executor.)
+        serverCheck(1, "(no world entrance flags)", player -> {
+            com.omori.omorimod.tvgirl.RemoteExecutor.set(player, com.omori.omorimod.tvgirl.RemoteExecutor.data(player).withFlags(List.of()));
+            return com.omori.omorimod.tvgirl.RemoteExecutor.data(player).flags().isEmpty();
+        });
         serverCheck(1, "from the start: no RECYCLING MACHINE, no way out", player -> {
             boolean machine = player.level().getBlockEntity(com.omori.omorimod.recycle.RecycleMachine.pos()) instanceof com.omori.omorimod.recycle.RecycleMachineBlockEntity;
             boolean portal = player.level().getBlockState(com.omori.omorimod.headspace.ForestStory.portalPos()).is(com.omori.omorimod.headspace.HeadspaceBlocks.PORTAL.get());
@@ -4239,14 +4244,19 @@ public final class OmoriTestMod {
             check("the mirror glitching", com.omori.omorimod.client.ForestStoryClient.mirrorGlitching());
             screenshot("omoritest_story_mirror_glitch.png");
         });
-        serverCheck(20, "a LOST DATA out of the mirror", player -> !player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                player.getBoundingBox().inflate(10), e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).isEmpty());
+        serverCheck(20, "a LOST DATA out of the mirror: straight into OMORI's inventory (none on the ground)", player -> {
+            boolean lying = !player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(10),
+                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).isEmpty();
+            return player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) == 1 && !lying;
+        });
+        until(20, "...\"Got LOST DATA!\"", () -> boxSays("message.omori.pocket.got"));
         step(5, () -> screenshot("omoritest_story_mirror_after.png"));
         serverCheck(1, "(she is with OMORI)", player -> {
             maris(player).get(0).teleportTo(player.getX() + 1, player.getY(), player.getZ() + 1);
             return true;
         });
-        step(20, () -> check("\"OMORI, wait, that's the thing the machine asked for!\"", sceneLineIs("headspace.omori.story.mirror.0")));
+        until(80, "\"OMORI, wait, that's the thing the machine asked for!\" (once \"Got LOST DATA!\" has gone)",
+                () -> sceneLineIs("headspace.omori.story.mirror.0") && com.omori.omorimod.client.OmoriMessageBox.currentText() == null);
         step(10, () -> screenshot("omoritest_story_mirror_line.png"));
         step(1, () -> {
             scene().confirm();
@@ -4255,9 +4265,6 @@ public final class OmoriTestMod {
         // Given to the RECYCLING MACHINE: a BREAD; 2 s later, "underwhelming"; then the way out comes.
         step(15, () -> { });
         serverCheck(1, "(OMORI with the LOST DATA in front of its chute, \"Mari?\" beside)", player -> {
-            player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(20),
-                    e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).forEach(e -> e.getItem().setCount(0));
-            player.getInventory().add(new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.LOST_DATA.get()));
             Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
             player.teleportTo(player.serverLevel(), at.x, at.y, at.z, -90, 10);
             maris(player).get(0).teleportTo(at.x + 1, at.y, at.z + 1.5);
@@ -11387,6 +11394,13 @@ public final class OmoriTestMod {
             return k != null && Math.abs(net.minecraft.util.Mth.wrapDegrees(k.getYRot() - k.yawToForTests(player.position()))) < 20;
         });
         step(3, () -> screenshot("omoritest_kitekid_turned.png"));
+        until(20, "...saying something over him: nonsense, glitched (scrambled letters in it)", () -> {
+            var kids = mc.level.getEntitiesOfClass(com.omori.omorimod.kitekid.KiteKidEntity.class, mc.player.getBoundingBox().inflate(48));
+            Component line = kids.isEmpty() ? null : com.omori.omorimod.client.OverheadLines.lineForTests(kids.get(0).getId());
+            return line != null && line.getContents() instanceof TranslatableContents t && t.getKey().startsWith("kitekid.omori.noise.")
+                    && line.getString().contains("§k") && com.omori.omorimod.client.OverheadLines.typed(kids.get(0).getId()) > 0;
+        });
+        step(4, () -> screenshot("omoritest_kitekid_babble.png"));
         serverUntil(40, "...and runs at it, KID'S KITE's string snapped (it comes too)", player -> {
             var k = kid.apply(player);
             var kt = kite.apply(player);
@@ -11621,16 +11635,17 @@ public final class OmoriTestMod {
         step(19, () -> screenshot("omoritest_kitekid_going_off.png"));
         step(2, () -> screenshot("omoritest_kitekid_going_off_2.png"));
         step(1, () -> cameraAt(null, null));
-        serverUntil(40, "...glitched out and gone (in under 2 seconds); a LOST DATA where he went", player -> {
+        serverUntil(40, "...glitched out and gone (in under 2 seconds): a LOST DATA straight into OMORI's inventory, none on the ground", player -> {
             if (kid.apply(player) != null) {
                 return false;
             }
             boolean lying = !player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                    new net.minecraft.world.phys.AABB(fell[0], fell[0]).inflate(4), e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).isEmpty();
-            boolean taken = player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) > 0;
-            return lying || taken;
+                    new net.minecraft.world.phys.AABB(fell[0], fell[0]).inflate(8), e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).isEmpty();
+            int had = player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get());
+            LOGGER.info("[OMORITEST] gone: LOST DATA in the inventory {}, on the ground {}", had, lying);
+            return had == 1 && !lying;
         });
-        until(80, "...\"Got ... CLAMS and 1000 EXP!\"", () -> boxSays("message.omori.clams.earned_exp"));
+        until(80, "...\"Got ... CLAMS, 1000 EXP and LOST DATA!\"", () -> boxSays("message.omori.kitekid.rewards"));
         step(10, () -> screenshot("omoritest_kitekid_lost_data.png"));
         serverCheck(100, "...never there again for OMORI (it has beaten him)", player -> kid.apply(player) == null);
         serverCheck(1, "(he and his kites pick for themselves again)", player -> {
@@ -11638,7 +11653,158 @@ public final class OmoriTestMod {
             com.omori.omorimod.kitekid.FlyingKite.holdForTests = false;
             return true;
         });
+        keptLostData(mc);
         commands(1, "gamerule sendCommandFeedback true");
+    }
+
+    /**
+     * KITE KID's LOST DATA, in OMORI's inventory, never out of it but by the RECYCLING MACHINE (item/KeptItems): not thrown
+     * (Q, ctrl+Q, from the inventory screen, let go outside it), not into its crafting grid, nor a chest (shift-clicked,
+     * number key, clicked into it; the chest closed with it held: back in the inventory), nor an item frame; moved about the
+     * inventory as anything. A defeat takes none of it (nor the SHINY KNIFE, nor the REMOTE EXECUTOR equipped), all the
+     * dirt; dying (if OMORI ever did) drops none of it either.
+     */
+    private void keptLostData(Minecraft mc) {
+        // (Looked up as the steps run: when they are set out, the items aren't registered yet.)
+        java.util.function.Supplier<net.minecraft.world.item.Item> lostData = () -> com.omori.omorimod.item.ModItems.LOST_DATA.get();
+        java.util.function.Function<ServerPlayer, List<ItemEntity>> lyingAbout = player -> player.serverLevel().getEntitiesOfClass(ItemEntity.class,
+                player.getBoundingBox().inflate(8), e -> e.getItem().is(lostData.get()));
+        java.util.function.Predicate<ServerPlayer> stillOne = player -> {
+            int had = player.getInventory().countItem(lostData.get());
+            List<ItemEntity> lying = lyingAbout.apply(player);
+            LOGGER.info("[OMORITEST] LOST DATA in the inventory {} (slot {}), on the ground {}, carried {}", had,
+                    player.getInventory().findSlotMatchingItem(new ItemStack(lostData.get())),
+                    lying.stream().map(e -> e.position() + " age " + e.getAge()).toList(), player.containerMenu.getCarried());
+            return had == 1 && lying.isEmpty() && player.containerMenu.getCarried().isEmpty();
+        };
+        serverCheck(1, "(none lying about from before: the world's)", player -> {
+            List<ItemEntity> lying = player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(32),
+                    e -> e.getItem().is(lostData.get()));
+            LOGGER.info("[OMORITEST] LOST DATA lying about before: {} (OMORI at {})", lying.stream().map(e -> e.position() + " age " + e.getAge()
+                    + " thrower " + e.getOwner()).toList(), player.position());
+            lying.forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        // (Its slot in the inventory's menu: the hotbar after the rest; in a chest's, after the chest's 27.)
+        java.util.function.ToIntFunction<ServerPlayer> inInventory = player -> {
+            int slot = player.getInventory().findSlotMatchingItem(new ItemStack(lostData.get()));
+            return slot < 9 ? 36 + slot : slot;
+        };
+        java.util.function.ToIntFunction<ServerPlayer> inChest = player -> {
+            int slot = player.getInventory().findSlotMatchingItem(new ItemStack(lostData.get()));
+            return slot < 9 ? 54 + slot : 27 + slot - 9;
+        };
+        serverCheck(1, "(the LOST DATA in hotbar slot 3, held; 8 dirt)", player -> {
+            Inventory inventory = player.getInventory();
+            int from = inventory.findSlotMatchingItem(new ItemStack(lostData.get()));
+            if (from < 0) {
+                return false;
+            }
+            ItemStack lost = inventory.getItem(from);
+            inventory.setItem(from, inventory.getItem(2));
+            inventory.setItem(2, lost);
+            inventory.selected = 2;
+            inventory.add(new ItemStack(Items.DIRT, 8));
+            return inventory.getItem(2).is(lostData.get());
+        });
+        serverCheck(1, "LOST DATA: Q / ctrl+Q don't throw it", player -> {
+            player.getInventory().selected = 2;
+            boolean thrown = player.drop(false) || player.drop(true);
+            return !thrown && player.getInventory().getItem(2).is(lostData.get()) && stillOne.test(player);
+        });
+        step(3, () -> check("...nor on the client (still in its slot there)", selectSlot(2) && !mc.player.drop(false)
+                && mc.player.getInventory().getItem(2).is(lostData.get())));
+        serverCheck(1, "...in the inventory screen: Q, ctrl+Q over it: still there", player -> {
+            player.inventoryMenu.clicked(inInventory.applyAsInt(player), 0, ClickType.THROW, player);
+            player.inventoryMenu.clicked(inInventory.applyAsInt(player), 1, ClickType.THROW, player);
+            return stillOne.test(player);
+        });
+        serverCheck(1, "...taken and let go outside the window: back in the inventory", player -> {
+            player.inventoryMenu.clicked(inInventory.applyAsInt(player), 0, ClickType.PICKUP, player);
+            boolean taken = player.inventoryMenu.getCarried().is(lostData.get());
+            player.inventoryMenu.clicked(net.minecraft.world.inventory.AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, 0, ClickType.PICKUP, player);
+            return taken && stillOne.test(player);
+        });
+        serverCheck(1, "...not into its crafting grid", player -> {
+            int at = inInventory.applyAsInt(player);
+            player.inventoryMenu.clicked(at, 0, ClickType.PICKUP, player);
+            player.inventoryMenu.clicked(1, 0, ClickType.PICKUP, player);
+            boolean refused = player.inventoryMenu.getSlot(1).getItem().isEmpty() && player.inventoryMenu.getCarried().is(lostData.get());
+            player.inventoryMenu.clicked(at, 0, ClickType.PICKUP, player);
+            return refused && stillOne.test(player);
+        });
+        serverCheck(1, "...moved about the inventory as anything (to its last slot and back)", player -> {
+            int at = inInventory.applyAsInt(player);
+            player.inventoryMenu.clicked(at, 0, ClickType.PICKUP, player);
+            player.inventoryMenu.clicked(35, 0, ClickType.PICKUP, player);
+            boolean moved = player.getInventory().getItem(35).is(lostData.get());
+            player.inventoryMenu.clicked(35, 0, ClickType.PICKUP, player);
+            player.inventoryMenu.clicked(36 + 2, 0, ClickType.PICKUP, player);
+            return moved && player.getInventory().getItem(2).is(lostData.get()) && stillOne.test(player);
+        });
+        net.minecraft.world.SimpleContainer[] box = {null};
+        serverCheck(1, "(a chest opened)", player -> {
+            box[0] = new net.minecraft.world.SimpleContainer(27);
+            player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x3,
+                    id, inventory, box[0], 3), Component.literal("chest")));
+            return player.containerMenu instanceof ChestMenu;
+        });
+        serverCheck(5, "...not into it: shift-clicked, number key over its slot, clicked into it; the chest closed with it held: in the inventory again",
+                player -> {
+                    var menu = player.containerMenu;
+                    menu.clicked(inChest.applyAsInt(player), 0, ClickType.QUICK_MOVE, player);
+                    boolean shifted = box[0].isEmpty();
+                    menu.clicked(1, 2, ClickType.SWAP, player);
+                    boolean swapped = box[0].isEmpty() && player.getInventory().getItem(2).is(lostData.get());
+                    menu.clicked(inChest.applyAsInt(player), 0, ClickType.PICKUP, player);
+                    menu.clicked(0, 0, ClickType.PICKUP, player);
+                    boolean clicked = box[0].isEmpty() && menu.getCarried().is(lostData.get());
+                    player.closeContainer();
+                    LOGGER.info("[OMORITEST] chest: shift-clicked in {}, swapped in {}, clicked in {}", !shifted, !swapped, !clicked);
+                    return shifted && swapped && clicked && box[0].isEmpty() && stillOne.test(player);
+                });
+        serverCheck(1, "...nor into an item frame (held out to it)", player -> {
+            var frame = new net.minecraft.world.entity.decoration.ItemFrame(player.level(), player.blockPosition().above(), Direction.UP);
+            int at = player.getInventory().findSlotMatchingItem(new ItemStack(lostData.get()));
+            player.getInventory().selected = at;
+            player.interactOn(frame, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return at >= 0 && at < 9 && frame.getItem().isEmpty() && stillOne.test(player);
+        });
+        int[] executors = {0};
+        serverCheck(1, "(the REMOTE EXECUTOR equipped, in the last hotbar slot)", player -> {
+            executors[0] = com.omori.omorimod.pocket.PocketUtil.get(player).count(com.omori.omorimod.pocket.PocketItem.REMOTE_EXECUTOR);
+            if (executors[0] == 0) {
+                com.omori.omorimod.pocket.PocketUtil.add(player, com.omori.omorimod.pocket.PocketItem.REMOTE_EXECUTOR, 1);
+            }
+            com.omori.omorimod.tvgirl.RemoteExecutor.equip(player);
+            return com.omori.omorimod.tvgirl.RemoteExecutor.isEquippedOne(player.getInventory().getItem(com.omori.omorimod.tvgirl.RemoteExecutor.SLOT));
+        });
+        serverCheck(1, "a defeat (all its things lost): none of the LOST DATA, nor the SHINY KNIFE, nor the REMOTE EXECUTOR; all the dirt", player -> {
+            com.omori.omorimod.battle.DefeatConfig.setForTests(20, "0", "100%", 20);
+            com.omori.omorimod.battle.OmoriDefeat.dropLossesForTests(player);
+            com.omori.omorimod.battle.DefeatConfig.setForTests(20, "10%", "25%", 20);
+            boolean dirt = player.getInventory().countItem(Items.DIRT) == 0 && !player.serverLevel().getEntitiesOfClass(ItemEntity.class,
+                    player.getBoundingBox().inflate(8), e -> e.getItem().is(Items.DIRT)).isEmpty();
+            boolean knife = knifeOk(player);
+            boolean executor = com.omori.omorimod.tvgirl.RemoteExecutor.isEquippedOne(player.getInventory().getItem(com.omori.omorimod.tvgirl.RemoteExecutor.SLOT));
+            LOGGER.info("[OMORITEST] defeat: dirt dropped {}, knife kept {}, REMOTE EXECUTOR kept {}", dirt, knife, executor);
+            return dirt && knife && executor && stillOne.test(player);
+        });
+        serverCheck(1, "dying (if OMORI ever did): its LOST DATA not among what it drops, left in its inventory (for the one that comes back)", player -> {
+            Inventory inventory = player.getInventory();
+            ItemStack lost = inventory.removeItemNoUpdate(inventory.findSlotMatchingItem(new ItemStack(lostData.get())));
+            List<ItemEntity> drops = new ArrayList<>(List.of(new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), lost)));
+            net.neoforged.neoforge.common.CommonHooks.onLivingDrops(player, player.damageSources().generic(), drops, false);
+            return drops.isEmpty() && stillOne.test(player);
+        });
+        serverCheck(1, "(the REMOTE EXECUTOR put away again)", player -> {
+            com.omori.omorimod.tvgirl.RemoteExecutor.unequip(player);
+            if (executors[0] == 0) {
+                com.omori.omorimod.pocket.PocketUtil.add(player, com.omori.omorimod.pocket.PocketItem.REMOTE_EXECUTOR, -1);
+            }
+            return true;
+        });
+        commands(1, "kill @e[type=item,distance=..10]");
     }
 
     /**

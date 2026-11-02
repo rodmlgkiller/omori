@@ -6,7 +6,7 @@ import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.exp.OmoriExp;
 import com.omori.omorimod.exp.OmoriLevels;
 import com.omori.omorimod.hangman.ModEntities;
-import com.omori.omorimod.item.KnifeRules;
+import com.omori.omorimod.item.KeptItems;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
@@ -461,15 +461,16 @@ public final class OmoriDefeat {
     // ---------------------------------------------------------------- what it loses
 
     /**
-     * Some of what it carries (Minecraft's and other mods' things first, then this mod's; never the SHINY KNIFE, nor what
-     * it wears) and of its OMORI EXP, as orbs: where it falls, or {@code at} (falling into the void: where it last stood).
+     * Some of what it carries (Minecraft's and other mods' things first, then this mod's; never what it never lets go of:
+     * its SHINY KNIFE, its equipped REMOTE EXECUTOR, LOST DATA (item/KeptItems); nor what it wears) and of its OMORI EXP,
+     * as orbs: where it falls, or {@code at} (falling into the void: where it last stood).
      */
     static void dropLosses(ServerPlayer player, @Nullable Vec3 at) {
         Inventory inventory = player.getInventory();
         List<Integer> slots = new ArrayList<>();
         for (int i = 0; i < inventory.items.size(); i++) slots.add(i);
         slots.add(Inventory.SLOT_OFFHAND);
-        slots.removeIf(slot -> inventory.getItem(slot).isEmpty() || KnifeRules.isKnife(inventory.getItem(slot)));
+        slots.removeIf(slot -> inventory.getItem(slot).isEmpty() || KeptItems.kept(player, inventory.getItem(slot)));
         int carried = slots.stream().mapToInt(slot -> inventory.getItem(slot).getCount()).sum();
         int toDrop = DefeatConfig.itemsLost().of(carried);
         Collections.shuffle(slots, new java.util.Random(player.getRandom().nextLong()));
@@ -499,6 +500,11 @@ public final class OmoriDefeat {
             OmoriExp.setTotalAndSync(player, total - lost);
             ExperienceOrb.award(player.serverLevel(), (at != null ? at : player.position()).add(0, 0.5, 0), lost);
         }
+    }
+
+    /** For tests: what a defeat takes from {@code player} (dropped where it stands). */
+    public static void dropLossesForTests(ServerPlayer player) {
+        dropLosses(player, null);
     }
 
     private static boolean ours(ItemStack stack) {

@@ -27,19 +27,22 @@ import static com.omori.omorimod.client.kitekid.KiteKidRenderer.vertex;
 
 /**
  * KITE KID's kites: KID'S KITE as OMORI draws it in battle (textures/entity/kite_kid/kids_kite.png: idle, hurt, falling;
- * its string hanging under it), turned to the camera, much of it glitched; the ones he calls smaller, tinted, more torn
- * and flickering. About to
- * dive: shaking, eyes flashing red. Lying on the ground after FLY 2: flat on it. FLY's shadow on the ground under whoever
- * it follows (KITE KID's marks.png), ringed red once it won't move; on his string, the string to his hand.
+ * its string hanging under it), turned to the camera, glitched almost past knowing as he is (KiteKidRenderer), a new way
+ * every tick; the ones he calls smaller, tinted, glitched all the way. About to dive: shaking, eyes flashing red. Lying on
+ * the ground after FLY 2: flat on it. FLY's shadow on the ground under whoever it follows (KITE KID's marks.png), ringed
+ * red once it won't move; on his string, the string to his hand.
  */
 public class FlyingKiteRenderer extends MobRenderer<FlyingKite, EntityModel<FlyingKite>> {
 
     private static final ResourceLocation SHEET = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/kite_kid/kids_kite.png");
     /** Its frames (212 x 174, 4 a row; rows idle, hurt, falling), the middle of its body in one. */
     private static final int W = 212, H = 174, BODY_X = 105, BODY_Y = 47;
-    private static final int BANDS = 10;
+    /** It cut for the glitch: in bands (rows of 7 pixels or so), and in columns. */
+    private static final int BANDS = 24, COLUMNS = 12;
     /** The glitched ones' tints (by their id): pink, cyan, red. */
     private static final float[][] TINTS = {{1, 0.55F, 0.85F}, {0.55F, 0.95F, 1}, {1, 0.45F, 0.45F}};
+    /** The glitch's colours over it: pink, cyan, a violet, a dark purple (KITE KID's). */
+    private static final float[][] GLITCH = {KiteKidRenderer.PINK, KiteKidRenderer.CYAN, {0.6F, 0.45F, 1}, {0.3F, 0.18F, 0.45F}};
 
     public FlyingKiteRenderer(EntityRendererProvider.Context context) {
         super(context, new EntityModel<>() {
@@ -127,10 +130,10 @@ public class FlyingKiteRenderer extends MobRenderer<FlyingKite, EntityModel<Flyi
                 b *= 0.35F;
             }
         }
-        // Much of it glitched (KID'S KITE), the ones he calls more: a new glitch every other tick.
-        int moment = (int) ((entity.level().getGameTime() + entity.getId() * 7L) / 2);
+        // Glitched almost past knowing (KID'S KITE), the ones he calls all the way: a new glitch every tick.
+        int moment = (int) (entity.level().getGameTime() + entity.getId() * 7L);
         RandomSource random = RandomSource.create(moment * 912367L + entity.getId());
-        float glitch = glitched ? 0.9F : 0.65F;
+        float glitch = glitched ? 1 : 0.95F;
         if (random.nextFloat() < glitch * 0.1F) {
             // (Flickering.)
             alpha *= 0.3F;
@@ -153,28 +156,86 @@ public class FlyingKiteRenderer extends MobRenderer<FlyingKite, EntityModel<Flyi
         if (shake > 0) {
             pose.translate((random.nextFloat() - 0.5F) * 2 * shake, (random.nextFloat() - 0.5F) * shake, 0);
         }
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(SHEET));
+        if (random.nextFloat() < glitch * 0.25F) {
+            // Stretched or squashed a moment, about its body's middle.
+            float body = move == FlyingKite.Move.GROUNDED ? 0 : middle;
+            pose.translate(0, body, 0);
+            pose.scale(0.7F + random.nextFloat() * 0.7F, 0.8F + random.nextFloat() * 0.4F, 1);
+            pose.translate(0, -body, 0);
+        }
         Matrix4f m = pose.last().pose();
         int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0);
-        // Its bands torn sideways, missing, from another frame, in TV GIRL's pink or cyan; its colours split.
+        // As KITE KID is (KiteKidRenderer): its columns slid up or down; a block or two of it from elsewhere in its sheet
+        // (columns from, to, bands from, to; from how many columns aside, how many bands up or down, its row, its frame).
+        int[] slid = new int[COLUMNS];
+        for (int c = 0; c < COLUMNS; c++) {
+            slid[c] = random.nextFloat() < glitch * 0.3F ? random.nextInt(7) - 3 : 0;
+        }
+        int[][] blocks = new int[random.nextFloat() < glitch * 0.8F ? 1 + random.nextInt(3) : 0][];
+        for (int i = 0; i < blocks.length; i++) {
+            int c = random.nextInt(COLUMNS), band = random.nextInt(BANDS);
+            blocks[i] = new int[]{c, c + random.nextInt(4), band, band + 1 + random.nextInt(6), random.nextInt(5) - 2, random.nextInt(9) - 4,
+                    random.nextInt(3), random.nextInt(4)};
+        }
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(SHEET));
+        float cell = (right - left) / COLUMNS, cellU = 1 / 4F / COLUMNS, bandV = 1 / 3F / BANDS;
+        // Its bands torn sideways (now and then far), missing, from another row or frame, mirrored, another band's, in a
+        // glitch colour; each cut in columns.
         for (int band = 0; band < BANDS; band++) {
-            boolean missing = random.nextFloat() < glitch * 0.06F;
-            float shift = random.nextFloat() < glitch * 0.55F ? (random.nextInt(13) - 6) * perPixel * 3 : 0;
-            int bandFrame = random.nextFloat() < glitch * 0.2F ? random.nextInt(4) : frame;
-            float[] tint = random.nextFloat() < glitch * 0.15F ? TINTS[random.nextInt(2)] : null;
+            boolean missing = random.nextFloat() < glitch * 0.1F;
+            int bandRow = random.nextFloat() < glitch * 0.25F ? random.nextInt(3) : row;
+            int bandFrame = random.nextFloat() < glitch * 0.35F ? random.nextInt(4) : frame;
+            float shift = random.nextFloat() < glitch * 0.85F ? (random.nextInt(21) - 10) * perPixel * 4 : 0;
+            if (random.nextFloat() < glitch * 0.1F) {
+                shift += (random.nextBoolean() ? 1 : -1) * (40 + random.nextInt(40)) * perPixel;
+            }
+            boolean mirrored = random.nextFloat() < glitch * 0.15F;
+            int from = random.nextFloat() < glitch * 0.2F ? band + random.nextInt(7) - 3 : band;
+            float[] tint = random.nextFloat() < glitch * 0.35F ? GLITCH[random.nextInt(GLITCH.length)] : null;
             if (missing) {
                 continue;
             }
-            float v0 = (row + band / (float) BANDS) / 3F, v1 = (row + (band + 1) / (float) BANDS) / 3F;
             float y0 = top - height * band / BANDS, y1 = top - height * (band + 1) / BANDS;
             int colour = tint == null ? colour(r, g, b, alpha) : colour(r * tint[0], g * tint[1], b * tint[2], alpha);
-            KiteKidRenderer.quad(out, pose, m, left + shift, y0, right + shift, y1, bandFrame / 4F, v0, (bandFrame + 1) / 4F, v1, colour, overlay);
+            for (int c = 0; c < COLUMNS; c++) {
+                int column = mirrored ? COLUMNS - 1 - c : c, sourceBand = from + slid[c], sourceRow = bandRow, sourceFrame = bandFrame;
+                for (int[] block : blocks) {
+                    if (c >= block[0] && c <= block[1] && band >= block[2] && band <= block[3]) {
+                        column = c + block[4];
+                        sourceBand = band + block[5];
+                        sourceRow = block[6];
+                        sourceFrame = block[7];
+                    }
+                }
+                float u0 = sourceFrame / 4F + Mth.clamp(column, 0, COLUMNS - 1) * cellU, u1 = u0 + cellU;
+                float v0 = sourceRow / 3F + Mth.clamp(sourceBand, 0, BANDS - 1) * bandV;
+                float x0 = left + c * cell + shift;
+                KiteKidRenderer.quad(out, pose, m, x0, y0, x0 + cell, y1, mirrored ? u1 : u0, v0, mirrored ? u0 : u1, v0 + bandV, colour, overlay);
+            }
         }
-        if (random.nextFloat() < 0.25F + glitch * 0.45F) {
-            float split = (4 + random.nextInt(8)) * perPixel;
+        for (int i = random.nextFloat() < glitch * 0.7F ? 1 + random.nextInt(2) : 0; i > 0; i--) {
+            // A ghost of it aside, another frame of it, pink or cyan.
+            int ghostRow = random.nextFloat() < 0.7F ? row : random.nextInt(3), ghostFrame = random.nextInt(4);
+            float dx = (random.nextBoolean() ? 1 : -1) * (8 + random.nextInt(24)) * perPixel, dy = (random.nextInt(9) - 4) * 2 * perPixel;
+            float[] tint = GLITCH[random.nextInt(2)];
+            KiteKidRenderer.quad(out, pose, m, left + dx, top + dy, right + dx, bottom + dy, ghostFrame / 4F, ghostRow / 3F, (ghostFrame + 1) / 4F,
+                    (ghostRow + 1) / 3F, colour(r * tint[0], g * tint[1], b * tint[2], alpha * (0.25F + random.nextFloat() * 0.25F)), overlay);
+        }
+        if (random.nextFloat() < 0.4F + glitch * 0.5F) {
+            // Its colours split.
+            float split = (6 + random.nextInt(14)) * perPixel;
             float v0 = row / 3F, v1 = (row + 1) / 3F, u0 = frame / 4F, u1 = (frame + 1) / 4F;
             KiteKidRenderer.quad(out, pose, m, left - split, top, right - split, bottom, u0, v0, u1, v1, colour(1, 0.2F, 0.3F, alpha * 0.4F), overlay);
             KiteKidRenderer.quad(out, pose, m, left + split, top, right + split, bottom, u0, v0, u1, v1, colour(0.2F, 0.9F, 1, alpha * 0.4F), overlay);
+        }
+        // Blocks of noise over it (and about it). (After all of its own: another texture's buffer ends that one.)
+        VertexConsumer marks = buffers.getBuffer(RenderType.entityTranslucent(KiteKidRenderer.MARKS));
+        for (int i = (int) (glitch * 6) + random.nextInt(3); i > 0; i--) {
+            float w = (6 + random.nextInt(34)) * perPixel, h = (3 + random.nextInt(10)) * perPixel;
+            float x = left * 1.1F + random.nextFloat() * ((right - left) * 1.1F - w), y = bottom + random.nextFloat() * (height - h);
+            float[] c = KiteKidRenderer.NOISE[random.nextInt(KiteKidRenderer.NOISE.length)];
+            KiteKidRenderer.quad(marks, pose, m, x, y + h, x + w, y, 0.01F, KiteKidRenderer.WHITE_U0, 0.01F, KiteKidRenderer.WHITE_U1, 0.99F,
+                    colour(c[0], c[1], c[2], alpha * 0.9F), overlay);
         }
         pose.popPose();
     }

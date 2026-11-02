@@ -1,7 +1,6 @@
 package com.omori.omorimod.headspace;
 
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.item.ModItems;
 import com.omori.omorimod.network.StoryPayload;
 import com.omori.omorimod.recycle.RecycleMachine;
 import com.omori.omorimod.sound.ModSounds;
@@ -12,8 +11,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -277,12 +274,15 @@ public final class ForestStory {
             if (p.distanceToSqr(mirror) < 32 * 32) PacketDistributor.sendToPlayer(p, payload(player.server, "fx:mirror"));
         }
         later(player.server, 16, () -> {
-            ItemEntity item = new ItemEntity(level, drop.x, drop.y, drop.z, new ItemStack(ModItems.LOST_DATA.get()));
-            item.setDeltaMovement(toward.x * 0.1, 0.2, toward.z * 0.1);
-            item.setPickUpDelay(10);
-            level.addFreshEntity(item);
+            // Out of the mirror (its specks bursting out towards OMORI), straight into OMORI's inventory: "Got LOST DATA!"
+            level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1, 0.17F, 0.3F), 1.3F),
+                    drop.x, drop.y, drop.z, 14, 0.3, 0.3, 0.3, 0);
+            level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.17F, 0.96F, 1), 1.3F),
+                    drop.x, drop.y, drop.z, 14, 0.3, 0.3, 0.3, 0);
+            com.omori.omorimod.item.KeptItems.giveLostData(player, 1, true);
         });
-        later(player.server, 40, () -> {
+        // ("Mari?"'s words once "Got LOST DATA!" has gone.)
+        later(player.server, 70, () -> {
             if (player.isAlive() && mariWith(player) != null && !PLAYING.containsKey(player.getUUID())) {
                 beat(player, "mirror");
             }

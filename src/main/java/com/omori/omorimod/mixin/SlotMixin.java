@@ -1,5 +1,6 @@
 package com.omori.omorimod.mixin;
 
+import com.omori.omorimod.item.KeptItems;
 import com.omori.omorimod.item.KnifeRules;
 import com.omori.omorimod.tvgirl.RemoteExecutor;
 import net.minecraft.world.Container;
@@ -17,7 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * In every menu, an omori player's first hotbar slot can't be taken from or put into (click, shift-click, number
  * keys, drag, double click, Q...), and the knife can't go into any other slot. The same for its last hotbar slot while
- * TV GIRL'S REMOTE EXECUTOR is equipped there, and for the equipped one (tvgirl/RemoteExecutor).
+ * TV GIRL'S REMOTE EXECUTOR is equipped there, and for the equipped one (tvgirl/RemoteExecutor). An OMORI's LOST DATA
+ * goes into no slot but its own inventory's (item/KeptItems).
  */
 @Mixin(Slot.class)
 public abstract class SlotMixin {
@@ -41,7 +43,8 @@ public abstract class SlotMixin {
 
     @Inject(method = "mayPlace", at = @At("HEAD"), cancellable = true)
     private void omori$lockKnifeSlot(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
-        if (isOmoriKnifeSlot() || KnifeRules.isKnife(stack) || isExecutorSlot() || RemoteExecutor.isEquippedOne(stack)) {
+        if (isOmoriKnifeSlot() || KnifeRules.isKnife(stack) || isExecutorSlot() || RemoteExecutor.isEquippedOne(stack)
+                || !KeptItems.mayGoInto(container, stack)) {
             cir.setReturnValue(false);
         }
     }

@@ -4,6 +4,7 @@
   "package": "com.omori.omorimod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractContainerMenuMixin",
     "ArmorSlotMixin",
     "CreeperAccessor",
     "ExperienceOrbMixin",
