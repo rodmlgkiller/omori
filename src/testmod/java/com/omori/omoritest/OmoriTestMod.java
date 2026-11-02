@@ -11287,6 +11287,358 @@ public final class OmoriTestMod {
         commands(1, "effect clear @s");
         tvExecutor(mc);
         tvHacks(mc);
+        kiteKid(mc);
+    }
+
+    /**
+     * KITE KID, corrupted, up on his island over PINWHEEL FOREST (kitekid/): at its edge, his back to it, KID'S KITE out
+     * over the drop on its string; walked up to, he glitches, turns round and runs at OMORI (its eyes held on him), the
+     * kite's string snapping; his bar, as strong as OMORI, "Fade" playing. Each of his skills, told to him one at a time
+     * (holdForTests): his blow, wound up first; his RUSH, its line on the ground, hitting OMORI on it, missing OMORI once it
+     * steps aside; dizzy after it; BRAG (HAPPY), and BRAG stopped by two hits (stunned); glitched kites out of tears in the
+     * air; KID'S KITE's FLY (its shadow under OMORI, set, then down on it); REPAIR. Everyone gone: back at the edge, whole.
+     * Back near him: again. Beaten: his kites down, OMORI's EXP and CLAMS as his, glitched out and gone, a LOST DATA left.
+     */
+    /** OMORI's eyes on KITE KID (client side), a little over his middle. */
+    private static void lookAtKiteKid(Minecraft mc) {
+        var kids = mc.level.getEntitiesOfClass(com.omori.omorimod.kitekid.KiteKidEntity.class, mc.player.getBoundingBox().inflate(48));
+        if (kids.isEmpty()) {
+            return;
+        }
+        Vec3 eye = mc.player.getEyePosition(), at = kids.get(0).position().add(0, 1.2, 0);
+        double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        mc.player.setYRot(yaw);
+        mc.player.setXRot(pitch);
+        mc.player.yRotO = yaw;
+        mc.player.xRotO = pitch;
+    }
+
+    /** A camera beside OMORI and KITE KID (to one side of the line between them, {@code up} high), on both of them. */
+    private static void kiteKidShot(Minecraft mc, double up, double aside) {
+        var kids = mc.level.getEntitiesOfClass(com.omori.omorimod.kitekid.KiteKidEntity.class, mc.player.getBoundingBox().inflate(48));
+        Vec3 omori = mc.player.position(), kid = kids.isEmpty() ? omori.add(0, 0, -4) : kids.get(0).position();
+        Vec3 middle = omori.lerp(kid, 0.5), along = kid.subtract(omori).multiply(1, 0, 1);
+        Vec3 side = along.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-along.z, 0, along.x).normalize();
+        cameraAt(middle.add(side.scale(aside)).add(0, up, 0), middle.add(0, 1, 0));
+    }
+
+    private void kiteKid(Minecraft mc) {
+        section("kite_kid");
+        Vec3 spot = com.omori.omorimod.kitekid.KiteKidFight.spot();
+        float[] heart = {0}, before = {0};
+        int[] exp = {0}, clams = {0};
+        Vec3[] fell = {null};
+        java.util.function.Function<ServerPlayer, com.omori.omorimod.kitekid.KiteKidEntity> kid =
+                player -> com.omori.omorimod.kitekid.KiteKidFight.kid(player.serverLevel());
+        java.util.function.Function<ServerPlayer, com.omori.omorimod.kitekid.FlyingKite> kite =
+                player -> com.omori.omorimod.kitekid.KiteKidFight.kidsKite(player.serverLevel());
+        int y = HsWorld.placement(com.omori.omorimod.kitekid.KiteKidFight.MAP).y() + 1;
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Commands quiet: no lines of theirs over the screenshots.)
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s",
+                "emotion @s neutral", "mari reset", "clear @s", "omoriexp @s level 10", "time set day", "weather clear", "vastforest unlock all",
+                "kitekid @s reset");
+        // ("Mari?" at her picnic, not following OMORI: her lines over the screen when a fight is over.)
+        serverCheck(5, "(\"Mari?\" not with OMORI)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                mari.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+            }
+            return mari == null || mari.owner() == null;
+        });
+        serverCheck(1, "(he does what he picks; nothing told yet)", player -> {
+            com.omori.omorimod.kitekid.KiteKidEntity.holdForTests = false;
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = null;
+            com.omori.omorimod.kitekid.FlyingKite.holdForTests = false;
+            com.omori.omorimod.kitekid.FlyingKite.forceForTests = null;
+            return !com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player);
+        });
+        // Up on his island (map 100), 16 blocks south of him, looking his way.
+        commands(1, forestTp(com.omori.omorimod.kitekid.KiteKidFight.MAP, 14.5F, 15, y, 180, 4));
+        serverUntil(200, "KITE KID at the edge of his island (map 100: 15, 7), his back to it; KID'S KITE out over the drop on its string", player -> {
+            var k = kid.apply(player);
+            var kt = kite.apply(player);
+            return k != null && k.state() == com.omori.omorimod.kitekid.KiteKidEntity.State.IDLE && k.position().distanceTo(spot) < 0.6
+                    && Math.abs(net.minecraft.util.Mth.wrapDegrees(k.getYRot() - 180)) < 1 && kt != null && kt.tether() == k.getId() && kt.getZ() < spot.z - 4;
+        });
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        step(20, () -> screenshot("omoritest_kitekid_edge.png"));
+        // (From behind him, a little to the west of the pinwheels: him at the edge, his kite out over the drop.)
+        step(1, () -> cameraAt(spot.add(-4, 3, 8), spot.add(0.5, 3, -4)));
+        step(15, () -> screenshot("omoritest_kitekid_edge_side.png"));
+        step(1, () -> cameraAt(null, null));
+        // Walking up to him.
+        step(5, () -> mc.options.keyUp.setDown(true));
+        until(200, "walked up to him: OMORI's eyes held on him (a fear showing itself)", com.omori.omorimod.client.FearRevealClient::playing);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "...he glitches where he stands, his back still to OMORI", player -> {
+            var k = kid.apply(player);
+            return k != null && k.state() == com.omori.omorimod.kitekid.KiteKidEntity.State.REVEAL
+                    && Math.abs(net.minecraft.util.Mth.wrapDegrees(k.getYRot() - 180)) < 1;
+        });
+        step(6, () -> screenshot("omoritest_kitekid_glitching.png"));
+        serverUntil(40, "...he turns round to OMORI", player -> {
+            var k = kid.apply(player);
+            return k != null && Math.abs(net.minecraft.util.Mth.wrapDegrees(k.getYRot() - k.yawToForTests(player.position()))) < 20;
+        });
+        step(3, () -> screenshot("omoritest_kitekid_turned.png"));
+        serverUntil(40, "...and runs at it, KID'S KITE's string snapped (it comes too)", player -> {
+            var k = kid.apply(player);
+            var kt = kite.apply(player);
+            return k != null && kt != null && kt.tether() < 0 && k.getDeltaMovement().horizontalDistance() > 0.15;
+        });
+        step(6, () -> screenshot("omoritest_kitekid_running.png"));
+        serverUntil(80, "...the fight: hittable, as strong as OMORI (level 10), up close", player -> {
+            var k = kid.apply(player);
+            return k != null && k.state() == com.omori.omorimod.kitekid.KiteKidEntity.State.FIGHT && !k.isInvulnerable() && k.omoriLevel() == 10
+                    && k.distanceTo(player) < 4;
+        });
+        until(60, "...his bar on the screen (a fear's)", () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500);
+        until(100, "...\"Fade\" playing (OMORI's battle theme against the lesser SOMETHINGS)", com.omori.omorimod.client.kitekid.KiteKidClient::fadePlaying);
+        step(1, () -> lookAtKiteKid(mc));
+        step(4, () -> screenshot("omoritest_kitekid_fight.png"));
+        step(1, () -> kiteKidShot(mc, 3, 7));
+        step(4, () -> screenshot("omoritest_kitekid_fight_side.png"));
+        step(1, () -> cameraAt(null, null));
+        // His skills, one at a time.
+        serverCheck(1, "(he and his kites do only what they are told now: what they were doing left off, no glitched kites)", player -> {
+            com.omori.omorimod.kitekid.KiteKidEntity.holdForTests = true;
+            com.omori.omorimod.kitekid.FlyingKite.holdForTests = true;
+            kid.apply(player).calmForTests();
+            if (kite.apply(player) != null) {
+                kite.apply(player).calmForTests();
+            }
+            com.omori.omorimod.kitekid.KiteKidFight.glitchedKites(player.serverLevel()).forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        serverCheck(30, "(OMORI's HEART full, him 2 blocks off) ATTACK", player -> {
+            var k = kid.apply(player);
+            Vec3 p = player.position(), way = k.position().subtract(p).multiply(1, 0, 1).normalize();
+            k.moveTo(p.x + way.x * 2, k.getY(), p.z + way.z * 2, k.getYRot(), 0);
+            player.setHealth(player.getMaxHealth());
+            heart[0] = player.getHealth();
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = com.omori.omorimod.kitekid.KiteKidEntity.Action.SWIPE;
+            return true;
+        });
+        serverUntil(20, "...he winds up a blow (red)", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.SWIPE);
+        step(1, () -> kiteKidShot(mc, 2.5, 5));
+        step(3, () -> screenshot("omoritest_kitekid_swipe.png"));
+        step(1, () -> cameraAt(null, null));
+        serverUntil(40, "...the blow: OMORI hit, about 12% of its HEART (his ATTACK)", player -> {
+            float lost = heart[0] - player.getHealth();
+            return lost > 4 && lost < 16;
+        });
+        // (Along a clear way across the island: column 17, rows 13 to 19, nothing in it; the picnic's fruit, at 15, 12, is
+        // a wall he would run into, as anything is.)
+        HsWorld.Placement island = HsWorld.placement(com.omori.omorimod.kitekid.KiteKidFight.MAP);
+        Vec3 rushOmori = new Vec3(island.blockX(17) + 1.0, y, island.blockZ(17) + 1.0), rushKid = new Vec3(island.blockX(17) + 1.0, y, island.blockZ(13) + 1.0);
+        serverCheck(30, "(OMORI's HEART full, him 8 blocks off, nothing between them) RUSH", player -> {
+            var k = kid.apply(player);
+            player.teleportTo(rushOmori.x, rushOmori.y, rushOmori.z);
+            k.moveTo(rushKid.x, rushKid.y, rushKid.z, 0, 0);
+            Vec3 p = rushOmori;
+            LOGGER.info("[OMORITEST] rush from {} at OMORI {}", k.position(), p);
+            // (What stands in the way, if anything: blocks with a shape over the floor between them.)
+            for (int bx = net.minecraft.util.Mth.floor(Math.min(p.x, k.getX())) - 1; bx <= net.minecraft.util.Mth.floor(Math.max(p.x, k.getX())) + 1; bx++) {
+                for (int bz = net.minecraft.util.Mth.floor(Math.min(p.z, k.getZ())) - 1; bz <= net.minecraft.util.Mth.floor(Math.max(p.z, k.getZ())) + 1; bz++) {
+                    for (int by = net.minecraft.util.Mth.floor(p.y); by <= net.minecraft.util.Mth.floor(p.y) + 2; by++) {
+                        BlockPos at = new BlockPos(bx, by, bz);
+                        var state = player.serverLevel().getBlockState(at);
+                        var shape = state.getCollisionShape(player.serverLevel(), at);
+                        if (!shape.isEmpty()) {
+                            LOGGER.info("[OMORITEST] in the way: {} {} {}", at, state, shape.bounds());
+                        }
+                    }
+                }
+            }
+            player.setHealth(player.getMaxHealth());
+            heart[0] = player.getHealth();
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = com.omori.omorimod.kitekid.KiteKidEntity.Action.RUSH_AIM;
+            return true;
+        });
+        serverUntil(20, "...he stops and aims at OMORI: a red line on the ground", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.RUSH_AIM);
+        step(1, () -> kiteKidShot(mc, 9, 5));
+        step(5, () -> screenshot("omoritest_kitekid_rush_aim.png"));
+        serverUntil(30, "...his way set (the line steady)", player -> kid.apply(player).aimSet());
+        step(2, () -> screenshot("omoritest_kitekid_rush_set.png"));
+        step(1, () -> cameraAt(null, null));
+        serverUntil(40, "...he rushes along it: OMORI, standing on it, hit (about 18%)", player -> {
+            float lost = heart[0] - player.getHealth();
+            return lost > 7 && lost < 23;
+        });
+        serverUntil(40, "...dizzy after it", player -> {
+            LOGGER.info("[OMORITEST] rush stopped: {}; OMORI at {}, HEART {} of {}", com.omori.omorimod.kitekid.KiteKidEntity.lastRushStopForTests,
+                    player.position(), player.getHealth(), heart[0]);
+            return kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.DIZZY;
+        });
+        step(1, () -> lookAtKiteKid(mc));
+        step(5, () -> screenshot("omoritest_kitekid_dizzy.png"));
+        serverUntil(60, "(dizzy no more)", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.NONE);
+        serverCheck(20, "(OMORI's HEART full) RUSH again, him 8 blocks off along the same clear way", player -> {
+            var k = kid.apply(player);
+            player.teleportTo(rushOmori.x, rushOmori.y, rushOmori.z);
+            k.moveTo(rushKid.x, rushKid.y, rushKid.z, 0, 0);
+            player.setHealth(player.getMaxHealth());
+            heart[0] = player.getHealth();
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = com.omori.omorimod.kitekid.KiteKidEntity.Action.RUSH_AIM;
+            return true;
+        });
+        serverUntil(40, "...his way set", player -> kid.apply(player).aimSet());
+        serverCheck(1, "...OMORI steps 3 blocks aside, off his line (to a side where nothing is: not into a tree)", player -> {
+            Vec3 way = Vec3.directionFromRotation(0, kid.apply(player).aim());
+            for (int side : new int[]{1, -1}) {
+                Vec3 to = player.position().add(way.z * 3 * side, 0, -way.x * 3 * side);
+                if (player.serverLevel().noCollision(player, player.getBoundingBox().move(to.subtract(player.position())))) {
+                    player.teleportTo(to.x, to.y, to.z);
+                    return true;
+                }
+            }
+            return false;
+        });
+        serverUntil(40, "...he rushes by: OMORI unhurt (seen coming, out of the way)", player ->
+                kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.DIZZY && player.getHealth() == heart[0]);
+        serverUntil(60, "(dizzy no more)", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.NONE);
+        serverCheck(10, "BRAG", player -> {
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = com.omori.omorimod.kitekid.KiteKidEntity.Action.BRAG;
+            return true;
+        });
+        serverUntil(20, "...bragging (OMORI's \"HA!\"), hopping", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.BRAG);
+        step(1, () -> kiteKidShot(mc, 3, 6));
+        step(9, () -> screenshot("omoritest_kitekid_brag.png"));
+        step(1, () -> cameraAt(null, null));
+        serverUntil(40, "...done: HAPPY", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.NONE
+                && EmotionUtil.get(kid.apply(player)) == Emotion.HAPPY);
+        serverCheck(10, "BRAG again", player -> {
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = com.omori.omorimod.kitekid.KiteKidEntity.Action.BRAG;
+            return true;
+        });
+        serverUntil(20, "...bragging", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.BRAG);
+        serverCheck(4, "...OMORI hits him twice meanwhile", player -> {
+            var k = kid.apply(player);
+            for (int i = 0; i < 2; i++) {
+                k.invulnerableTime = 0;
+                k.hurt(player.damageSources().playerAttack(player), 2);
+            }
+            return true;
+        });
+        serverUntil(10, "...stunned: no happier (HAPPY still, not ECSTATIC)", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.STUNNED
+                && EmotionUtil.get(kid.apply(player)) == Emotion.HAPPY);
+        step(1, () -> kiteKidShot(mc, 2.5, 5));
+        step(3, () -> screenshot("omoritest_kitekid_stunned.png"));
+        step(1, () -> cameraAt(null, null));
+        serverUntil(40, "(stunned no more)", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.NONE);
+        serverCheck(10, "his kites called", player -> {
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = com.omori.omorimod.kitekid.KiteKidEntity.Action.CALL;
+            return true;
+        });
+        serverUntil(20, "...the air tearing about OMORI", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.CALL);
+        step(1, () -> kiteKidShot(mc, 5, 9));
+        step(9, () -> screenshot("omoritest_kitekid_call.png"));
+        serverUntil(40, "...two glitched kites out of it", player -> com.omori.omorimod.kitekid.KiteKidFight.glitchedKites(player.serverLevel()).size() == 2);
+        step(15, () -> screenshot("omoritest_kitekid_kites.png"));
+        step(1, () -> cameraAt(null, null));
+        serverCheck(10, "(OMORI's HEART full) KID'S KITE's FLY", player -> {
+            player.setHealth(player.getMaxHealth());
+            heart[0] = player.getHealth();
+            com.omori.omorimod.kitekid.FlyingKite.forceForTests = com.omori.omorimod.kitekid.FlyingKite.Move.FLY_UP;
+            return true;
+        });
+        serverUntil(60, "...up out of sight: its shadow on the ground under OMORI, following it", player -> {
+            var kt = kite.apply(player);
+            return kt != null && kt.move() == com.omori.omorimod.kitekid.FlyingKite.Move.SHADOW
+                    && kt.shadow().multiply(1, 0, 1).distanceTo(player.position().multiply(1, 0, 1)) < 1.2 && kt.getY() > player.getY() + 8;
+        });
+        // (From up behind OMORI: its shadow under it.)
+        step(1, () -> cameraAt(mc.player.position().add(3.5, 7, 3.5), mc.player.position()));
+        step(9, () -> screenshot("omoritest_kitekid_shadow.png"));
+        serverUntil(60, "...set (ringed red)", player -> kite.apply(player).move() == com.omori.omorimod.kitekid.FlyingKite.Move.LOCK);
+        step(5, () -> screenshot("omoritest_kitekid_shadow_set.png"));
+        serverUntil(60, "...FLY 2: down on OMORI, standing in it (about 20%), then lying there", player -> {
+            float lost = heart[0] - player.getHealth();
+            return kite.apply(player).move() == com.omori.omorimod.kitekid.FlyingKite.Move.GROUNDED && lost > 8 && lost < 26;
+        });
+        step(4, () -> screenshot("omoritest_kitekid_slam.png"));
+        step(1, () -> cameraAt(null, null));
+        serverCheck(40, "(KID'S KITE down to a third) REPAIR", player -> {
+            var kt = kite.apply(player);
+            kt.setHealth(kt.getMaxHealth() / 3);
+            before[0] = kt.getHealth();
+            com.omori.omorimod.kitekid.KiteKidEntity.forceForTests = com.omori.omorimod.kitekid.KiteKidEntity.Action.REPAIR;
+            return true;
+        });
+        serverUntil(20, "...mending it", player -> kid.apply(player).action() == com.omori.omorimod.kitekid.KiteKidEntity.Action.REPAIR);
+        step(1, () -> kiteKidShot(mc, 4, 8));
+        step(14, () -> screenshot("omoritest_kitekid_repair.png"));
+        step(1, () -> cameraAt(null, null));
+        serverUntil(60, "...mended: a quarter of its HEART back", player -> {
+            var kt = kite.apply(player);
+            return kt.getHealth() >= before[0] + kt.getMaxHealth() * 0.24F;
+        });
+        // Everyone gone: over.
+        commands(1, forestTp(com.omori.omorimod.kitekid.KiteKidFight.MAP, 9.5F, 40, y, 0, 0));
+        serverUntil(160, "OMORI gone (far down the island): he is back at the edge, whole, his back to it; KID'S KITE on its string; no glitched kites", player -> {
+            var k = kid.apply(player);
+            var kt = kite.apply(player);
+            return k != null && k.state() == com.omori.omorimod.kitekid.KiteKidEntity.State.IDLE && k.getHealth() == k.getMaxHealth()
+                    && k.position().distanceTo(spot) < 0.6 && kt != null && kt.tether() == k.getId()
+                    && com.omori.omorimod.kitekid.KiteKidFight.glitchedKites(player.serverLevel()).isEmpty();
+        });
+        commands(1, forestTp(com.omori.omorimod.kitekid.KiteKidFight.MAP, 14.5F, 12, y, 180, 4));
+        serverUntil(40, "back near him: he turns round again", player -> kid.apply(player).state() == com.omori.omorimod.kitekid.KiteKidEntity.State.REVEAL);
+        serverUntil(100, "...and the fight again", player -> kid.apply(player).state() == com.omori.omorimod.kitekid.KiteKidEntity.State.FIGHT);
+        // Beaten.
+        serverCheck(10, "OMORI beats him", player -> {
+            var k = kid.apply(player);
+            exp[0] = com.omori.omorimod.exp.OmoriExp.getTotal(player);
+            clams[0] = com.omori.omorimod.clams.ClamsUtil.get(player);
+            fell[0] = k.position();
+            k.setHealth(1);
+            k.invulnerableTime = 0;
+            k.hurt(player.damageSources().playerAttack(player), 50);
+            return !k.isAlive();
+        });
+        serverCheck(1, "...his kites down too", player -> kite.apply(player) == null
+                && com.omori.omorimod.kitekid.KiteKidFight.glitchedKites(player.serverLevel()).isEmpty());
+        serverCheck(1, "...OMORI got what OMORI's KITE KID gave: 1000 EXP, his CLAMS (350 and a foe's); beaten (never there for it again)", player -> {
+            int gotExp = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp[0], gotClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clams[0];
+            LOGGER.info("[OMORITEST] beaten: {} EXP, {} CLAMS", gotExp, gotClams);
+            return gotExp >= 1000 && gotExp <= 1040 && gotClams > 350 && com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player);
+        });
+        // (He glitches out: all of him; then his picture goes as a television's, and he is gone. Seen from just before him.)
+        step(1, () -> {
+            var kids = mc.level.getEntitiesOfClass(com.omori.omorimod.kitekid.KiteKidEntity.class, mc.player.getBoundingBox().inflate(48));
+            Vec3 at = kids.isEmpty() ? fell[0] : kids.get(0).position();
+            // (To one side of the way between them: OMORI not in front of him.)
+            Vec3 toOmori = mc.player.position().subtract(at).multiply(1, 0, 1).normalize(), aside = new Vec3(-toOmori.z, 0, toOmori.x);
+            cameraAt(at.add(aside.scale(3.4)).add(toOmori.scale(-0.8)).add(0, 1.3, 0), at.add(0, 0.9, 0));
+        });
+        step(9, () -> screenshot("omoritest_kitekid_glitching_out.png"));
+        step(19, () -> screenshot("omoritest_kitekid_going_off.png"));
+        step(2, () -> screenshot("omoritest_kitekid_going_off_2.png"));
+        step(1, () -> cameraAt(null, null));
+        serverUntil(40, "...glitched out and gone (in under 2 seconds); a LOST DATA where he went", player -> {
+            if (kid.apply(player) != null) {
+                return false;
+            }
+            boolean lying = !player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(fell[0], fell[0]).inflate(4), e -> e.getItem().is(com.omori.omorimod.item.ModItems.LOST_DATA.get())).isEmpty();
+            boolean taken = player.getInventory().countItem(com.omori.omorimod.item.ModItems.LOST_DATA.get()) > 0;
+            return lying || taken;
+        });
+        until(80, "...\"Got ... CLAMS and 1000 EXP!\"", () -> boxSays("message.omori.clams.earned_exp"));
+        step(10, () -> screenshot("omoritest_kitekid_lost_data.png"));
+        serverCheck(100, "...never there again for OMORI (it has beaten him)", player -> kid.apply(player) == null);
+        serverCheck(1, "(he and his kites pick for themselves again)", player -> {
+            com.omori.omorimod.kitekid.KiteKidEntity.holdForTests = false;
+            com.omori.omorimod.kitekid.FlyingKite.holdForTests = false;
+            return true;
+        });
+        commands(1, "gamerule sendCommandFeedback true");
     }
 
     /**

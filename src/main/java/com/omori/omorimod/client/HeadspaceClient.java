@@ -158,6 +158,11 @@ public final class HeadspaceClient {
             event.setMusic(null);
             return;
         }
+        if (com.omori.omorimod.client.kitekid.KiteKidClient.fightNear()) {
+            // KITE KID turning round (quiet), fought ("Fade"), going (quiet).
+            event.setMusic(com.omori.omorimod.client.kitekid.KiteKidClient.music());
+            return;
+        }
         if (fearKind != null && fear > 0.05F) {
             event.setMusic(switch (fearKind) {
                 case DROWNING -> DROWNING;

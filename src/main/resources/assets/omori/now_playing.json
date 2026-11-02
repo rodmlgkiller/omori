@@ -11,6 +11,7 @@
   "music.vf_train_station": {"track": 17, "title": "Forest Chillin'", "composer": "Pedro Silva", "seconds": 85.54, "disc": "white"},
   "music.vf_pinwheel": {"track": 18, "title": "Poems In The Fog", "composer": "Pedro Silva", "seconds": 110.93, "disc": "white"},
   "music.boss_fear_spiders": {"track": 64, "title": "Arachnophobia", "composer": "Jami Lynne", "seconds": 284.44, "disc": "dark"},
+  "music.bs_fade": {"track": 66, "title": "Fade", "composer": "Pedro Silva", "seconds": 35.76, "disc": "dark"},
   "music.oo_overworld": {"track": 67, "title": "The Heart of the Desert", "composer": "Jami Lynne", "seconds": 99.56, "disc": "white"},
   "music.event_puddles": {"track": 68, "title": "Puddles", "composer": "Pedro Silva", "seconds": 102.52, "disc": "white"},
   "music.goofy": {"track": 69, "title": "PRANKED.", "composer": "Pedro Silva", "seconds": 53.8, "disc": "white"},
