@@ -14,11 +14,12 @@ import java.util.function.Consumer;
 
 /**
  * Server -> client: OMORI's STRUCTURE CRACKER (tvgirl/StructureCracker): {@link #START}ed, cracking what was typed
- * ({@code what}) for {@code ticks}, its {@code chance} (0..1); over: {@link #CRACKED} ({@code what}: the structure's id),
- * {@link #FAILED} (the glitch hit it) or {@link #CANCELLED} (taken away meanwhile). client/StructureCrackClient.
+ * ({@code what}) for {@code ticks}, its {@code chance} (0..1), how many nearer ones its search passed over, cracked
+ * already ({@code skipped}); over: {@link #CRACKED} ({@code what}: the structure's id), {@link #FAILED} (the glitch hit
+ * it) or {@link #CANCELLED} (taken away meanwhile). client/StructureCrackClient.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record CrackPayload(int phase, int ticks, float chance, String what) implements CustomPacketPayload {
+public record CrackPayload(int phase, int ticks, float chance, int skipped, String what) implements CustomPacketPayload {
 
     public static final int START = 0, CRACKED = 1, FAILED = 2, CANCELLED = 3;
 
@@ -28,6 +29,7 @@ public record CrackPayload(int phase, int ticks, float chance, String what) impl
             ByteBufCodecs.VAR_INT, CrackPayload::phase,
             ByteBufCodecs.VAR_INT, CrackPayload::ticks,
             ByteBufCodecs.FLOAT, CrackPayload::chance,
+            ByteBufCodecs.VAR_INT, CrackPayload::skipped,
             ByteBufCodecs.stringUtf8(256), CrackPayload::what,
             CrackPayload::new);
 

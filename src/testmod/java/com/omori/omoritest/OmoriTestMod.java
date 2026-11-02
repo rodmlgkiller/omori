@@ -11765,7 +11765,7 @@ public final class OmoriTestMod {
             return !com.omori.omorimod.tvgirl.StructureCracker.cracking(player) && JuiceUtil.get(player).current() == before;
         });
         step(1, () -> mc.setScreen(null));
-        serverCheck(1, "(back in the Overworld, \"Mari?\" left at her picnic; a structure there is near enough to crack)", player -> {
+        serverCheck(1, "(back in the Overworld, \"Mari?\" left at her picnic; a structure there is near enough to crack) the nearest: never farther than vanilla /locate's", player -> {
             // (Near her picnic, she's there now: not following, or she'd come along, right where OMORI lands.)
             var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
             if (mari != null && !mari.isPassenger()) {
@@ -11782,11 +11782,16 @@ public final class OmoriTestMod {
             player.teleportTo(overworld, 3000.5, y, 3000.5, 0, 10);
             for (String query : new String[]{"minecraft:village_plains", "#minecraft:village", "minecraft:mineshaft", "minecraft:ruined_portal", "minecraft:stronghold"}) {
                 var holders = com.omori.omorimod.tvgirl.StructureCracker.holders(overworld, query);
-                var found = holders == null ? null : com.omori.omorimod.tvgirl.StructureCracker.locate(player, holders);
-                LOGGER.info("[OMORITEST] {}: {}", query, found);
-                if (found != null) {
+                var search = holders == null ? null : com.omori.omorimod.tvgirl.StructureCracker.locate(player, holders);
+                LOGGER.info("[OMORITEST] {}: {}", query, search);
+                if (search != null && search.found() != null) {
+                    BlockPos from = player.blockPosition();
+                    var vanilla = overworld.getChunkSource().getGenerator().findNearestMapStructure(overworld, holders, from, 100, false);
+                    double vanillaAway = vanilla == null ? Double.MAX_VALUE
+                            : Math.hypot(vanilla.getFirst().getX() - from.getX(), vanilla.getFirst().getZ() - from.getZ());
+                    LOGGER.info("[OMORITEST] vanilla /locate: {} ({} blocks)", vanilla == null ? null : vanilla.getFirst(), vanillaAway);
                     findable[0] = query;
-                    return true;
+                    return search.skipped() == 0 && search.found().distance() <= vanillaAway + 1e-6;
                 }
             }
             return false;
@@ -11888,6 +11893,48 @@ public final class OmoriTestMod {
             return !list.isEmpty() && list.get(0).name().equals("PUEBLO");
         });
         step(1, () -> mc.setScreen(null));
+        // The ones its list has, passed over: the next nearest looked for.
+        BlockPos[] pueblo = {null};
+        serverCheck(1, "the search again: PUEBLO passed over (cracked already), the next nearest found instead (not nearer)", player -> {
+            var list = com.omori.omorimod.tvgirl.RemoteExecutor.data(player).structures();
+            if (list.isEmpty()) {
+                return false;
+            }
+            pueblo[0] = list.get(0).pos();
+            BlockPos from = player.blockPosition();
+            double puebloAway = Math.hypot(pueblo[0].getX() - from.getX(), pueblo[0].getZ() - from.getZ());
+            var search = com.omori.omorimod.tvgirl.StructureCracker.locate(player, com.omori.omorimod.tvgirl.StructureCracker.holders(player.serverLevel(), findable[0]));
+            LOGGER.info("[OMORITEST] searched again: {} (PUEBLO {} blocks away)", search, puebloAway);
+            return search.skipped() == 1 && search.found() != null && search.found().distance() >= puebloAway - 1e-6
+                    && !(search.found().pos().getX() == pueblo[0].getX() && search.found().pos().getZ() == pueblo[0].getZ());
+        });
+        serverCheck(1, "(all its JUICE again) cracking it again", player -> {
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+            player.serverLevel().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy)
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            com.omori.omorimod.tvgirl.StructureCracker.start(player, findable[0]);
+            return com.omori.omorimod.tvgirl.StructureCracker.cracking(player);
+        });
+        until(20, "...her console: \"skipping the one already cracked...\"", () -> com.omori.omorimod.client.StructureCrackClient.progressForTests() >= 0
+                && com.omori.omorimod.client.StructureCrackClient.skippedForTests() == 1);
+        step(30, () -> screenshot("omoritest_hacks_cracking_next.png"));
+        serverUntil(220, "...cracked: the next one along kept as well (2 in its list, PUEBLO still first)", player -> {
+            var list = com.omori.omorimod.tvgirl.RemoteExecutor.data(player).structures();
+            if (com.omori.omorimod.tvgirl.StructureCracker.cracking(player) || list.size() != 2) {
+                return false;
+            }
+            LOGGER.info("[OMORITEST] cracked next {}", list.get(1));
+            return list.get(0).name().equals("PUEBLO") && !(list.get(1).pos().getX() == pueblo[0].getX() && list.get(1).pos().getZ() == pueblo[0].getZ());
+        });
+        step(20, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+        step(5, () -> screenshot("omoritest_hacks_structures_two.png"));
+        step(1, () -> mc.setScreen(null));
+        serverCheck(1, "PUEBLO taken off its list: the search finds it again, nothing passed over", player -> {
+            com.omori.omorimod.tvgirl.StructureCracker.delete(player, 0);
+            var search = com.omori.omorimod.tvgirl.StructureCracker.locate(player, com.omori.omorimod.tvgirl.StructureCracker.holders(player.serverLevel(), findable[0]));
+            return com.omori.omorimod.tvgirl.RemoteExecutor.data(player).structures().size() == 1 && search.skipped() == 0 && search.found() != null
+                    && search.found().pos().getX() == pueblo[0].getX() && search.found().pos().getZ() == pueblo[0].getZ();
+        });
         // Failed: nothing near enough (a Nether fortress, from the Overworld).
         serverCheck(1, "(all its JUICE and HEART again; the roll its own)", player -> {
             JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);

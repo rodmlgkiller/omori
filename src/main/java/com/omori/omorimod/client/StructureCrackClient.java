@@ -27,9 +27,10 @@ import static com.omori.omorimod.client.RemoteExecutorScreen.mono;
 /**
  * OMORI cracking a structure (tvgirl/StructureCracker, CrackPayload): glitching, defenceless, for the time it takes. Its
  * keys move it nowhere (it still falls, still gets knocked about), nothing is hit or used, no menu opens; the screen
- * errors over the world, harder and harder, the camera shaking; TV GIRL's console over it all, her crack going on line by
- * line (a beep each), its bar filling, its chance (SIGNAL), OMORI's danger blinking. Over: cracked, a pink flash; failed,
- * the glitch bursts over the screen, red, the camera thrown about (the server hurts it).
+ * errors over the world, harder and harder, the camera shaking; TV GIRL's console over it all (under her command, the
+ * nearer ones its search passed over, cracked already, if any), her crack going on line by line (a beep each), its bar
+ * filling, its chance (SIGNAL), OMORI's danger blinking. Over: cracked, a pink flash; failed, the glitch bursts over the
+ * screen, red, the camera thrown about (the server hurts it).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class StructureCrackClient {
@@ -38,11 +39,12 @@ public final class StructureCrackClient {
     /** Her console's lines after the command, and when each comes (of the time it takes). */
     private static final float[] LINES_AT = {0.1F, 0.32F, 0.55F, 0.78F};
     private static final long END_MS = 900;
-    /** Her console: up top (the view's middle left clear, to see what comes), its lines, how tall. */
-    private static final int TOP = 6, LINE = 10, HEIGHT = 15 + (1 + LINES_AT.length) * LINE + 30;
+    /** Her console: up top (the view's middle left clear, to see what comes), its lines. */
+    private static final int TOP = 6, LINE = 10;
     private static boolean on;
     private static int total = 1, left;
     private static float chance;
+    private static int skipped;
     private static String what = "";
     private static int lines;
     /** When it ended, and how. */
@@ -58,6 +60,7 @@ public final class StructureCrackClient {
                 on = true;
                 total = left = Math.max(1, payload.ticks());
                 chance = payload.chance();
+                skipped = payload.skipped();
                 what = payload.what();
                 lines = 0;
                 endedAt = Long.MIN_VALUE / 2;
@@ -82,9 +85,19 @@ public final class StructureCrackClient {
         return on;
     }
 
+    /** Her console's lines over her crack's: its command, what its search passed over (if anything). */
+    private static int heading() {
+        return skipped > 0 ? 2 : 1;
+    }
+
+    /** How tall her console is: its title, its lines, its bar and OMORI's danger. */
+    private static int height() {
+        return 15 + (heading() + LINES_AT.length) * LINE + 30;
+    }
+
     /** Where her console ends, down the screen (what else is up there goes under it meanwhile). */
     static int consoleBottom() {
-        return TOP + HEIGHT;
+        return TOP + height();
     }
 
     /** How far the crack is (0..1). */
@@ -99,6 +112,10 @@ public final class StructureCrackClient {
 
     public static float chanceForTests() {
         return chance;
+    }
+
+    public static int skippedForTests() {
+        return skipped;
     }
 
     @SubscribeEvent
@@ -181,10 +198,10 @@ public final class StructureCrackClient {
         }
     }
 
-    /** TV GIRL's console: what she typed, her crack line by line, its bar, its chance, OMORI's danger. */
+    /** TV GIRL's console: what she typed, what its search passed over, her crack line by line, its bar, its chance, OMORI's danger. */
     private static void drawConsole(GuiGraphics g, int w, int h, float p) {
         var font = Minecraft.getInstance().font;
-        int bw = Math.min(w - 16, 260), x0 = (w - bw) / 2, x1 = x0 + bw, y0 = TOP, line = LINE, bh = HEIGHT;
+        int bw = Math.min(w - 16, 260), x0 = (w - bw) / 2, x1 = x0 + bw, y0 = TOP, line = LINE, bh = height();
         long millis = Util.getMillis();
         boolean blink = millis / 350 % 2 == 0;
         g.fill(x0 + 3, y0 + 3, x1 + 3, y0 + bh + 3, 0x66000000);
@@ -197,6 +214,12 @@ public final class StructureCrackClient {
         g.drawString(font, rec, x1 - 5 - font.width(rec), y0 + 3, blink ? 0xFFFFFFFF : 0xFFFFB0DD, false);
         int y = y0 + 17;
         g.drawString(font, mono(Component.literal("> " + CrackerConsoleScreen.PREFIX + what)), x0 + 5, y, RemoteExecutorScreen.TEXT, false);
+        if (skipped > 0) {
+            // Those it has already: passed over, the next nearest looked for.
+            y += line;
+            Component passed = skipped == 1 ? Component.translatable(KEY + "skipped.one") : Component.translatable(KEY + "skipped", skipped);
+            g.drawString(font, mono(Component.literal("> ")).append(mono(passed)), x0 + 5, y, RemoteExecutorScreen.GREY, false);
+        }
         for (int i = 0; i < lines; i++) {
             y += line;
             boolean last = i == lines - 1 && p < 1;
@@ -205,7 +228,7 @@ public final class StructureCrackClient {
             g.drawString(font, text, x0 + 5, y, last ? RemoteExecutorScreen.LILAC : RemoteExecutorScreen.GREY, false);
         }
         // Its bar, how far; its chance.
-        int barY = y0 + 17 + (1 + LINES_AT.length) * line + 2, barX0 = x0 + 5, barX1 = x1 - 90;
+        int barY = y0 + 17 + (heading() + LINES_AT.length) * line + 2, barX0 = x0 + 5, barX1 = x1 - 90;
         g.fill(barX0, barY, barX1, barY + 8, 0xFF120718);
         g.fill(barX0, barY, barX0 + Math.round((barX1 - barX0) * p), barY + 8, RemoteExecutorScreen.PINK);
         g.renderOutline(barX0 - 1, barY - 1, barX1 - barX0 + 2, 10, RemoteExecutorScreen.PINK_DARK);

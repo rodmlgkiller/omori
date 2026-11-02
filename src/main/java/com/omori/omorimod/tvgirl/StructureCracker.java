@@ -1,6 +1,5 @@
 package com.omori.omorimod.tvgirl;
 
-import com.mojang.datafixers.util.Pair;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.juice.Juice;
@@ -14,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -27,8 +27,18 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -41,19 +51,24 @@ import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * STRUCTURE CRACKER (TV GIRL'S REMOTE EXECUTOR's menu of hacks), outside OMORI's own places: Minecraft's own /locate
  * structure, typed into her console (client/CrackerConsoleScreen: a structure's id or tag, as /locate takes them), run
- * without the permissions for it. {@link #JUICE} JUICE paid; the nearest of them found from where OMORI stands (vanilla's
- * search); OMORI then glitches where it stands for {@link #TICKS} ticks, defenceless (it can't move, hit, use anything:
- * here and client/StructureCrackClient; anyone near sees and hears it). Then a roll: its chance {@link #chance} (5% less
- * for each 100 blocks the structure is away; none found near enough, none). Cracked: the structure kept in its menu's list
+ * without the permissions for it. {@link #JUICE} JUICE paid; the nearest of them found from where OMORI stands that its
+ * list hasn't got (those cracked already passed over: the next nearest, then; {@link #RANGE} blocks away at most); OMORI
+ * then glitches where it stands for {@link #TICKS} ticks, defenceless (it can't move, hit, use anything: here and
+ * client/StructureCrackClient; anyone near sees and hears it). Then a roll: its chance {@link #chance} (5% less for each
+ * 100 blocks the structure is away; none found near enough, none). Cracked: the structure kept in its menu's list
  * (ExecutorData.MAX_STRUCTURES at most, the oldest dropped), its name the player's to change. Not: the glitch hurts OMORI
  * ({@link #HURT} HP, exactly) and nothing is kept.
  */
@@ -65,8 +80,8 @@ public final class StructureCracker {
     public static final int TICKS = 200;
     /** What a failed crack takes from OMORI's HEART. */
     public static final float HURT = 25;
-    /** As far as vanilla /locate looks (chunks). */
-    private static final int SEARCH_CHUNKS = 100;
+    /** As far as it looks (blocks, across): where its chance comes to nothing. */
+    public static final int RANGE = 2000;
     private static final Vector3f PINK = new Vector3f(1, 0.43F, 0.78F), CYAN = new Vector3f(0.17F, 0.96F, 1);
     private static final Map<UUID, Crack> CRACKING = new HashMap<>();
     /** For tests: how the roll goes (null: rolled). */
@@ -75,6 +90,23 @@ public final class StructureCracker {
 
     /** What the search found: which structure, where, how far from OMORI (blocks, across). */
     public record Found(ResourceLocation id, BlockPos pos, double distance) {
+    }
+
+    /** What the search came to: what it found (null: none near enough), how many nearer ones it passed over, cracked already. */
+    public record Search(@Nullable Found found, int skipped) {
+    }
+
+    /**
+     * Where one of them may start: its chunk, the placement it would come by (as worldgen places them), which of them could
+     * start there by it, where /locate would put it, how far that is from OMORI (blocks, across).
+     */
+    private record Spot(ChunkPos chunk, StructurePlacement placement, Set<Holder<Structure>> holders, BlockPos at, double distance) {
+
+        /** Whether it's that one, cracked already (where it starts, the structure's one of those that could). */
+        boolean is(CrackedStructure cracked) {
+            return cracked.pos().getX() == at.getX() && cracked.pos().getZ() == at.getZ()
+                    && holders.stream().anyMatch(holder -> holder.is(cracked.id()));
+        }
     }
 
     /** A crack going on: what was typed, what was found (null: nothing near enough), its chance, when it ends. */
@@ -110,19 +142,89 @@ public final class StructureCracker {
                 .<HolderSet<Structure>>map(holder -> HolderSet.direct(holder)).orElse(null);
     }
 
-    /** The nearest of them from where the player stands (vanilla /locate structure's search), or null: none near enough. */
-    @Nullable
-    public static Found locate(ServerPlayer player, HolderSet<Structure> holders) {
+    /**
+     * The nearest of them from where the player stands that its list hasn't got ({@link #RANGE} blocks away at most): those
+     * cracked already in this dimension passed over, the next nearest found instead. Vanilla /locate structure's search,
+     * made exact: every chunk one of them may start in (by their placements, worked out as worldgen does) taken nearest
+     * first, until one of them is there (its structure starts kept, else its chunk's, generated that far: as /locate checks).
+     */
+    public static Search locate(ServerPlayer player, HolderSet<Structure> holders) {
         ServerLevel level = player.serverLevel();
         BlockPos from = player.blockPosition();
-        Pair<BlockPos, Holder<Structure>> found = level.getChunkSource().getGenerator().findNearestMapStructure(level, holders, from, SEARCH_CHUNKS, false);
-        if (found == null) {
-            return null;
+        ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+        Map<StructurePlacement, Set<Holder<Structure>>> placements = new LinkedHashMap<>();
+        for (Holder<Structure> holder : holders) {
+            for (StructurePlacement placement : state.getPlacementsForStructure(holder)) {
+                placements.computeIfAbsent(placement, p -> new LinkedHashSet<>()).add(holder);
+            }
         }
-        ResourceLocation id = found.getSecond().unwrapKey().map(ResourceKey::location)
-                .orElse(ResourceLocation.withDefaultNamespace("unknown"));
-        BlockPos at = found.getFirst();
-        return new Found(id, at, Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ()));
+        List<Spot> spots = new ArrayList<>();
+        placements.forEach((placement, those) -> {
+            if (placement instanceof ConcentricRingsStructurePlacement rings) {
+                List<ChunkPos> chunks = state.getRingPositionsFor(rings);
+                if (chunks != null) {
+                    chunks.forEach(chunk -> spot(spots, from, chunk, placement, those));
+                }
+            } else if (placement instanceof RandomSpreadStructurePlacement spread) {
+                // One chunk each of its cells (spacing chunks across) may start one: every cell within reach.
+                int spacing = spread.spacing(), cells = RANGE / 16 / spacing + 2;
+                int cellX = Math.floorDiv(SectionPos.blockToSectionCoord(from.getX()), spacing),
+                        cellZ = Math.floorDiv(SectionPos.blockToSectionCoord(from.getZ()), spacing);
+                for (int x = cellX - cells; x <= cellX + cells; x++) {
+                    for (int z = cellZ - cells; z <= cellZ + cells; z++) {
+                        spot(spots, from, spread.getPotentialStructureChunk(state.getLevelSeed(), x * spacing, z * spacing), placement, those);
+                    }
+                }
+            }
+        });
+        spots.sort(Comparator.comparingDouble(Spot::distance));
+        List<CrackedStructure> cracked = RemoteExecutor.data(player).structures().stream()
+                .filter(structure -> structure.dimension() == level.dimension()).toList();
+        StructureManager structures = level.structureManager();
+        int skipped = 0;
+        for (Spot spot : spots) {
+            if (cracked.stream().anyMatch(spot::is)) {
+                skipped++;
+                continue;
+            }
+            // (Not even placed there, as worldgen has it: nothing to look at.)
+            if (!spot.placement().isStructureChunk(state, spot.chunk().x, spot.chunk().z)) {
+                continue;
+            }
+            Holder<Structure> there = startingAt(level, structures, spot);
+            if (there != null) {
+                ResourceLocation id = there.unwrapKey().map(ResourceKey::location).orElse(ResourceLocation.withDefaultNamespace("unknown"));
+                return new Search(new Found(id, spot.at(), spot.distance()), skipped);
+            }
+        }
+        return new Search(null, skipped);
+    }
+
+    private static void spot(List<Spot> spots, BlockPos from, ChunkPos chunk, StructurePlacement placement, Set<Holder<Structure>> holders) {
+        BlockPos at = placement.getLocatePos(chunk);
+        double distance = Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ());
+        if (distance < RANGE) {
+            spots.add(new Spot(chunk, placement, holders, at, distance));
+        }
+    }
+
+    /** Which of them starts there (null: none), as /locate makes sure: its structure starts kept, else its chunk's. */
+    @Nullable
+    private static Holder<Structure> startingAt(ServerLevel level, StructureManager structures, Spot spot) {
+        for (Holder<Structure> holder : spot.holders()) {
+            StructureCheckResult check = structures.checkStructurePresence(spot.chunk(), holder.value(), spot.placement(), false);
+            if (check == StructureCheckResult.START_PRESENT) {
+                return holder;
+            }
+            if (check == StructureCheckResult.CHUNK_LOAD_NEEDED) {
+                ChunkAccess chunk = level.getChunk(spot.chunk().x, spot.chunk().z, ChunkStatus.STRUCTURE_STARTS);
+                StructureStart start = structures.getStartForStructure(SectionPos.bottomOf(chunk), holder.value(), chunk);
+                if (start != null && start.isValid()) {
+                    return holder;
+                }
+            }
+        }
+        return null;
     }
 
     /** Run from her console: {@code query} typed after "/locate structure ". */
@@ -147,10 +249,11 @@ public final class StructureCracker {
             return;
         }
         JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() - JUICE));
-        Found found = locate(player, holders);
+        Search search = locate(player, holders);
+        Found found = search.found();
         double chance = found == null ? 0 : chance(found.distance());
         CRACKING.put(player.getUUID(), new Crack(typed, found, chance, level.getGameTime() + TICKS, level.dimension()));
-        PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.START, TICKS, (float) chance, typed));
+        PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.START, TICKS, (float) chance, search.skipped(), typed));
         // The line dialling out, static: anyone near hears it.
         sound(player, se("ba_do_nothing_dialtone"), 0.9F, 1);
         sound(player, ModSounds.MARI_STATIC.get(), 0.6F, 1.2F);
@@ -182,7 +285,7 @@ public final class StructureCracker {
         if (!player.isAlive() || !JuiceUtil.isOmori(player) || level.dimension() != crack.dimension() || OmoriDefeat.active(player)) {
             // Taken away meanwhile (defeated, gone elsewhere, no longer OMORI): over, nothing cracked.
             CRACKING.remove(player.getUUID());
-            PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.CANCELLED, 0, 0, crack.query()));
+            PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.CANCELLED, 0, 0, 0, crack.query()));
             return;
         }
         long left = crack.until() - level.getGameTime();
@@ -210,13 +313,13 @@ public final class StructureCracker {
                     crack.dimension(), found.pos()));
             RemoteExecutor.set(player, data);
             CrackedStructure kept = data.structures().get(data.structures().size() - 1);
-            PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.CRACKED, 0, (float) crack.chance(), found.id().toString()));
+            PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.CRACKED, 0, (float) crack.chance(), 0, found.id().toString()));
             sound(player, ModSounds.RECYCLE_DING.get(), 0.9F, 1.1F);
             sound(player, ModSounds.HEADSPACE_TV_BLIP.get(), 0.7F, 1.3F);
             OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".cracker.cracked", kept.name(),
                     found.pos().getX(), found.pos().getZ(), Mth.floor(found.distance())));
         } else {
-            PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.FAILED, 0, (float) crack.chance(), crack.query()));
+            PacketDistributor.sendToPlayer(player, new CrackPayload(CrackPayload.FAILED, 0, (float) crack.chance(), 0, crack.query()));
             sound(player, se("se_bs_shocking"), 1, 1);
             sound(player, ModSounds.MARI_GLITCH.get(), 1, 0.6F);
             OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".cracker." + (found == null ? "no_signal" : "failed"), (int) HURT));
