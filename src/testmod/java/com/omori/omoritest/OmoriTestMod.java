@@ -10284,6 +10284,52 @@ public final class OmoriTestMod {
         });
         commands(1, "fear @s spiders afraid", "effect clear @s");
 
+        section("glitch_foci");
+        // PYREFLY FOREST's glitch foci (client/GlitchFoci, tools/headspace/Foci.java): at its flat cliffs (153's) and a
+        // few anywhere; what stands near them glitching, the ground torn; its music skipping, out of tune a moment.
+        HsWorld.Placement f153 = HsWorld.placement(153);
+        Vec3 cliffFocus = new Vec3(f153.blockX(0) + 275 / 16.0, f153.y() + 1, f153.blockZ(0) + 256 / 16.0);
+        step(1, () -> check("foci on PYREFLY FOREST's maps: 153's flat cliffs, and at least one anywhere on each",
+                Headspace.map(153).foci.size() >= 10 && java.util.stream.IntStream.of(152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163,
+                        349, 350, 351, 352, 353, 354).allMatch(id -> !Headspace.map(id).foci.isEmpty())
+                        && Headspace.map(153).foci.stream().anyMatch(f -> f[0] == 275 && f[1] == 256)));
+        // (Below the cliff, by the pond: "Mari?" there, the forest's glitches with her.)
+        commands(1, "class @s omori", "gamemode survival", "vastforest unlock all", "time set noon", "weather clear", "fear @s spiders overcome",
+                "effect give @s minecraft:resistance 900 4 true", forestTp(153, 8.5F, 14.5F, f153.y() + 1, 180, 20));
+        serverCheck(20, "(\"Mari?\" there: the forest's glitches with her)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        until(100, "...near 153's cliff focus, what stands glitches fully at its middle, less further off",
+                () -> com.omori.omorimod.client.ForestGlitchTraces.near(cliffFocus.x, cliffFocus.z) > 0.9F
+                        && com.omori.omorimod.client.GlitchFoci.weight(cliffFocus.x + 4, cliffFocus.z) < 0.8F
+                        && com.omori.omorimod.client.GlitchFoci.weight(cliffFocus.x, cliffFocus.z + 12) == 0);
+        int[] glitchesBefore = {0};
+        step(1, () -> {
+            mc.options.hideGui = true;
+            glitchesBefore[0] = com.omori.omorimod.client.GlitchFoci.glitchesForTests();
+            cameraAt(cliffFocus.add(0, 6, 9), cliffFocus.add(0, 1, 0));
+        });
+        step(30, () -> screenshot("omoritest_glitch_focus_cliff_0.png"));
+        step(5, () -> screenshot("omoritest_glitch_focus_cliff_1.png"));
+        until(600, "...its music glitching now and then near it (skipping, out of tune)", () -> com.omori.omorimod.client.GlitchFoci.glitchesForTests() > glitchesBefore[0]);
+        int[] detunedBefore = {0};
+        step(1, () -> detunedBefore[0] = com.omori.omorimod.client.GlitchFoci.detunedForTests());
+        // (Its own music playing, once the music has started there: put out of tune a moment, now and then.)
+        until(1500, "...the music playing put out of tune a moment (if any plays)", () -> !com.omori.omorimod.client.GlitchFoci.musicForTests()
+                ? false : com.omori.omorimod.client.GlitchFoci.detunedForTests() > detunedBefore[0]);
+        step(1, () -> LOGGER.info("[OMORITEST] music glitches near the focus: {}, out of tune: {} (music playing: {})",
+                com.omori.omorimod.client.GlitchFoci.glitchesForTests() - glitchesBefore[0], com.omori.omorimod.client.GlitchFoci.detunedForTests(),
+                com.omori.omorimod.client.GlitchFoci.musicForTests()));
+        // One of the foci anywhere (162's, by its path).
+        HsWorld.Placement f162 = HsWorld.placement(162);
+        Vec3 anyFocus = new Vec3(f162.blockX(0) + 624 / 16.0, f162.y() + 1, f162.blockZ(0) + 336 / 16.0);
+        commands(1, forestTp(162, 19.5F, 10.5F, f162.y() + 1, 180, 30));
+        step(40, () -> cameraAt(anyFocus.add(-5, 7, 8), anyFocus.add(0, 1, 0)));
+        step(30, () -> screenshot("omoritest_glitch_focus_anywhere.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        commands(1, "fear @s spiders afraid", "effect clear @s", "mari reset");
+
         section("foggy_pier");
         // The FOGGY BRIDGE's pier (map 326) with "Mari?" (headspace/FoggyPier): its walkway north to its end not there at
         // first; through the door of smoke with her, the door and its walkway there while in OMORI's sight, then gone;

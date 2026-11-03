@@ -128,7 +128,8 @@ public final class ForestGlitchTraces {
 
     /**
      * How glitched what stands at (x, z) of the Vast Forest is (0 to 1): near where it goes on into what isn't there,
-     * once "Mari?" has appeared (its pictures jump, flicker, ghost red and cyan: HeadspaceAnchorRenderer).
+     * or near a glitch focus (GlitchFoci), once "Mari?" has appeared (its pictures jump, flicker, ghost red and cyan:
+     * HeadspaceAnchorRenderer).
      */
     public static float near(double x, double z) {
         if (!ForestStoryClient.mariAppeared()) {
@@ -136,7 +137,7 @@ public final class ForestGlitchTraces {
         }
         edges();
         Float w = near.get(net.minecraft.world.level.ChunkPos.asLong(Mth.floor(x), Mth.floor(z)));
-        return w == null ? 0 : w;
+        return Math.max(w == null ? 0 : w, GlitchFoci.weight(x, z));
     }
 
     /** A number from 0 to 1 for that seed (the same each time). */

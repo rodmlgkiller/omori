@@ -215,6 +215,8 @@ public final class HsMap {
     private final char[] kinds;
     /** x, y and the sides (1 up, 2 right, 4 down, 8 left) that can't be crossed. */
     public final List<int[]> edges = new ArrayList<>();
+    /** Its glitch foci (client/GlitchFoci, tools/headspace/Foci.java): x, y (map pixels: the middle), how far it reaches (pixels). */
+    public final List<int[]> foci = new ArrayList<>();
     public final List<Thing> things = new ArrayList<>();
     public final List<Transfer> transfers = new ArrayList<>();
 
@@ -261,6 +263,12 @@ public final class HsMap {
         for (JsonElement e : json.getAsJsonArray("edges")) {
             JsonArray a = e.getAsJsonArray();
             edges.add(new int[]{a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()});
+        }
+        if (json.has("foci")) {
+            for (JsonElement e : json.getAsJsonArray("foci")) {
+                JsonArray a = e.getAsJsonArray();
+                foci.add(new int[]{a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()});
+            }
         }
         for (JsonElement e : json.getAsJsonArray("things")) {
             JsonArray a = e.getAsJsonArray();

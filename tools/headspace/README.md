@@ -134,6 +134,15 @@ each water tile only the layers that move or are water stay (its ground drawn ag
 
     java -cp gson-2.10.jar Sink.java <res> 158 13:11 24:0
 
+`Foci.java` places PYREFLY FOREST's glitch foci (`"foci"`: middle and reach, map pixels; `client/GlitchFoci`): where its
+cliffs still lie flat (ground tiles with no height a sixteenth or more of a face's purple, by blocks of 6 x 6 tiles)
+and a few anywhere on walked ground (one per 300 tiles, seeded by the map's id), away from the ways out. There the
+forest glitches as by a part that isn't there yet: a knot of glitch curtains, the ground torn, what stands near
+jumping and ghosting (`ForestGlitchTraces.near`), its music skipping and out of tune a moment (a little anywhere in
+PYREFLY FOREST):
+
+    java -cp gson-2.10.jar Foci.java <res> 152 153 154 155 156 157 158 159 160 161 162 163 349 350 351 352 353 354
+
 ## Pinwheels (`Pinwheels.java`)
 
 Hs draws each pinwheel whole (its head, DW_VastForest's pole under it down to the ground, at the very column OMORI
