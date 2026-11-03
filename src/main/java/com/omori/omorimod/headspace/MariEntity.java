@@ -439,8 +439,12 @@ public class MariEntity extends PathfinderMob {
             }
             getLookControl().setLookAt(owner, 30, 30);
             // OMORI up the long ladder (LadderStory): she waits at its foot (no catching up with it up there); somewhere
-            // she can't walk there from (behind the ladder), there anyway after a while.
+            // she can't walk there from (behind the ladder), there anyway after a while. The same up KITE KID's island
+            // before he is beaten.
             net.minecraft.world.phys.Vec3 wait = LadderStory.waitingSpot(owner);
+            if (wait == null) {
+                wait = LadderStory.islandWaitingSpot(owner);
+            }
             if (wait != null) {
                 if (distanceToSqr(wait) <= 1.5 * 1.5) {
                     waitStuck = 0;

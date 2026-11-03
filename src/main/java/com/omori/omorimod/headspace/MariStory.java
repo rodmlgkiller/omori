@@ -641,11 +641,15 @@ public final class MariStory {
         return at.y < level.getMinBuildHeight() || Headspace.isIn(level) && at.y < -16;
     }
 
-    /** Where she should be when she can't be where she is: next to her OMORI (if it is on), else at the picnic. */
+    /**
+     * Where she should be when she can't be where she is: next to her OMORI (if it is on; up KITE KID's island before it
+     * has beaten him, at its ladder's foot), else at the picnic.
+     */
     private static void placeOf(MinecraftServer server, @Nullable UUID tiedTo, java.util.function.BiConsumer<ServerLevel, Vec3> then) {
         ServerPlayer omori = tiedTo == null ? null : server.getPlayerList().getPlayer(tiedTo);
         if (omori != null && !lost(omori.serverLevel(), omori.position())) {
-            then.accept(omori.serverLevel(), safeSpot(omori.serverLevel(), omori.position()));
+            Vec3 wait = LadderStory.islandWaitingSpot(omori);
+            then.accept(omori.serverLevel(), wait != null ? wait : safeSpot(omori.serverLevel(), omori.position()));
             return;
         }
         ServerLevel forest = server.getLevel(Headspace.LEVEL);
@@ -796,7 +800,7 @@ public final class MariStory {
 
     /**
      * Waiting for OMORI more than 50 blocks away while it comes up to a picnic: she is there, with her glitch (and says
-     * sorry for not waiting when talked to).
+     * sorry for not waiting when talked to). Not KITE KID's island's before it has beaten him.
      */
     private static void comeToPicnic(ServerPlayer player) {
         Data data = data(player.server);
@@ -805,6 +809,9 @@ public final class MariStory {
         }
         Vec3 near = null;
         for (int[] p : Headspace.PICNICS) {
+            if (!Headspace.picnicOpen(player, p[0])) {
+                continue;
+            }
             HsWorld.Placement at = HsWorld.placement(p[0]);
             HsMap map = Headspace.map(p[0]);
             Vec3 sparkle = new Vec3(at.blockX(p[3]) + 1.5, at.y() + 1 + 2 * map.level(p[3], p[4]), at.blockZ(p[4]) + 1.5);
@@ -906,7 +913,9 @@ public final class MariStory {
         }
         COMING_BACK.remove(id);
         Vec3 look = back.getLookAngle();
-        Vec3 at = safeSpot(back.serverLevel(), back.position().add(look.x * 2, 0, look.z * 2));
+        // (Up KITE KID's island, before it has beaten him: back at its ladder's foot.)
+        Vec3 wait = LadderStory.islandWaitingSpot(back);
+        Vec3 at = wait != null ? wait : safeSpot(back.serverLevel(), back.position().add(look.x * 2, 0, look.z * 2));
         MariEntity mari = spawn(back.serverLevel(), at, yawTo(at, back.position()));
         if (mari != null) {
             mari.setOwner(id);

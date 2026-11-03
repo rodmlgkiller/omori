@@ -139,6 +139,28 @@ public final class LadderStory {
         return new Vec3(x + 1.5, bottom, z + 3);
     }
 
+    /**
+     * Where "Mari?" waits with her OMORI gone up to KITE KID's island (map 100) or up its ladder (map 99's: HsWorld.SKY)
+     * before it has beaten him: by the ladder's foot, a little south of it (she goes up only once he is beaten); else null.
+     */
+    @Nullable
+    public static Vec3 islandWaitingSpot(net.minecraft.world.entity.player.Player owner) {
+        if (!(owner instanceof ServerPlayer player) || !Headspace.isIn(owner.level())
+                || com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player)) {
+            return null;
+        }
+        int[] sky = HsWorld.SKY[0];
+        HsWorld.Placement below = HsWorld.placement(sky[0]);
+        if (below == null) {
+            return null;
+        }
+        double x = below.blockX(sky[2]) + 1, z = below.blockZ(sky[3]) + 1;
+        int bottom = below.y() + 1 + 2 * Headspace.map(sky[0]).level(sky[2], sky[3]);
+        boolean up = Headspace.mapAt(owner.getX(), owner.getY(), owner.getZ()) == sky[1]
+                || Math.abs(owner.getX() - x) < 2.5 && Math.abs(owner.getZ() - z) < 2.5 && owner.getY() > bottom + 2.5;
+        return up ? MariStory.safeSpot(player.serverLevel(), new Vec3(x, bottom, z + 3)) : null;
+    }
+
     /** Whether that is in the long ladder's column (its blocks, any height). */
     public static boolean onTallLadder(Entity entity) {
         if (!Headspace.isIn(entity.level())) {

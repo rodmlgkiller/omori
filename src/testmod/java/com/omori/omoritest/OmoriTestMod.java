@@ -11296,6 +11296,7 @@ public final class OmoriTestMod {
         tvHacks(mc);
         kiteKid(mc);
         tvStream(mc);
+        kiteMari(mc);
     }
 
     /**
@@ -12042,6 +12043,139 @@ public final class OmoriTestMod {
             }
             return true;
         });
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "gamerule sendCommandFeedback true");
+    }
+
+    /**
+     * The playground's chalk ring round the tetherball's pole (its ground, map 92): a circle, as seen from above.
+     * "Mari?" and KITE KID's island (map 100) before he is beaten: following OMORI up there, she waits below by its
+     * ladder's foot (not taken up after it), a while too; waiting for it far away while it is by the island's picnic, she
+     * doesn't come; its food glitched, nothing to eat (no picnic, no HEART back). Beaten: she comes up after OMORI, comes
+     * to that picnic as to any other, and its food is there.
+     */
+    private void kiteMari(Minecraft mc) {
+        section("kite_mari");
+        HsWorld.Placement playground = HsWorld.placement(92), island = HsWorld.placement(com.omori.omorimod.kitekid.KiteKidFight.MAP);
+        int playgroundY = playground.y() + 1 + 2 * Headspace.map(92).level(23, 20), islandY = island.y() + 1;
+        // (The ring's middle as painted: 751, 656 of the ground picture.)
+        Vec3 chalk = new Vec3(playground.blockX(0) + 751 / 16.0, playgroundY, playground.blockZ(0) + 656 / 16.0);
+        int[] picnic = java.util.Arrays.stream(Headspace.PICNICS).filter(p -> p[0] == com.omori.omorimod.kitekid.KiteKidFight.MAP).findFirst().orElseThrow();
+        Vec3 sparkle = new Vec3(island.blockX(picnic[3]) + 1.5, islandY + 2 * Headspace.map(picnic[0]).level(picnic[3], picnic[4]), island.blockZ(picnic[4]) + 1.5);
+        BlockPos[] food = {null};
+        Vec3[] foot = {null};
+        int[] waited = {0};
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "vastforest unlock all", "mari reset", "kitekid @s reset", "clear @s", "time set day", "weather clear",
+                "effect give @s minecraft:resistance 900 4 true");
+        // The chalk ring: from above, a little to the south, and right over it.
+        commands(1, forestTp(92, 23.5F, 26, playgroundY, 180, 30));
+        step(40, () -> {
+            mc.gui.getChat().clearMessages(false);
+            cameraAt(chalk.add(0, 9, 6.5), chalk);
+        });
+        step(30, () -> screenshot("omoritest_kitemari_chalk.png"));
+        step(1, () -> cameraAt(chalk.add(0, 11, 0.05), chalk));
+        step(30, () -> screenshot("omoritest_kitemari_chalk_top.png"));
+        step(1, () -> cameraAt(null, null));
+        // Below the island, by its ladder, "Mari?" following.
+        serverCheck(1, "(nobody has beaten KITE KID: the island's picnic closed)", player -> !com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player)
+                && !Headspace.picnicOpen(player, com.omori.omorimod.kitekid.KiteKidFight.MAP) && Headspace.picnicOpen(player, 92));
+        commands(1, forestTp(99, 77.5F, 13.5F, HsWorld.placement(99).y() + 1 + 2 * Headspace.map(99).level(77, 13), 0, 0));
+        serverCheck(40, "(\"Mari?\" following)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        // OMORI up on the island, 16 blocks south of him (not near enough for him to turn round).
+        commands(40, forestTp(com.omori.omorimod.kitekid.KiteKidFight.MAP, 14.5F, 15, islandY, 180, 4));
+        serverUntil(200, "OMORI up on the island: \"Mari?\" waits below by its ladder's foot (not up after it)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            Vec3 wait = com.omori.omorimod.headspace.LadderStory.islandWaitingSpot(player);
+            if (waited[0]++ % 20 == 0) {
+                LOGGER.info("[OMORITEST] \"Mari?\" while OMORI is up the island: {} (her spot {})", mari == null ? null : mari.position(), wait);
+            }
+            foot[0] = wait;
+            return mari != null && wait != null && mari.getY() < islandY - 10 && mari.position().distanceTo(wait) < 2.5;
+        });
+        step(100, () -> { });
+        serverCheck(1, "...still there a while after (not caught up with OMORI up there)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            LOGGER.info("[OMORITEST] \"Mari?\" 5 seconds later: {}", mari == null ? null : mari.position());
+            return mari != null && mari.getY() < islandY - 10 && mari.position().distanceTo(foot[0]) < 2.5
+                    && Headspace.mapAt(mari.getX(), mari.getY(), mari.getZ()) != com.omori.omorimod.kitekid.KiteKidFight.MAP;
+        });
+        step(1, () -> cameraAt(foot[0].add(7, 5, 7), foot[0].add(0, 1, 0)));
+        step(30, () -> screenshot("omoritest_kitemari_waiting.png"));
+        step(1, () -> cameraAt(null, null));
+        // Waiting for OMORI where she is, it by the island's picnic: she doesn't come.
+        serverCheck(1, "(\"Mari?\" waiting for OMORI there; OMORI 5 blocks south of the island's picnic)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            mari.setOwner(null);
+            mari.setWaitingFor(player.getUUID());
+            mari.getNavigation().stop();
+            player.teleportTo(player.serverLevel(), sparkle.x, sparkle.y, sparkle.z + 5, 180, 20);
+            return true;
+        });
+        step(60, () -> { });
+        serverCheck(1, "...she doesn't come to it (still below, far off)", player -> {
+            var all = maris(player);
+            LOGGER.info("[OMORITEST] maris with OMORI by the island's picnic: {}", all.stream().map(m -> m.position().toString()).toList());
+            return all.size() == 1 && all.get(0).distanceTo(player) > 50 && all.get(0).position().distanceTo(foot[0]) < 2.5;
+        });
+        // Its food: glitched, nothing to eat.
+        serverCheck(1, "the island's picnic's food used", player -> {
+            player.setHealth(10);
+            for (int y = island.y() - 2; y < island.y() + 16 && food[0] == null; y++) {
+                BlockPos p = new BlockPos(island.blockX(picnic[3]) + 1, y, island.blockZ(picnic[4]) + 1);
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.PICNIC.get())) {
+                    food[0] = p;
+                }
+            }
+            LOGGER.info("[OMORITEST] the island's picnic block at {}", food[0]);
+            if (food[0] != null) {
+                useAt(player, food[0]);
+            }
+            return food[0] != null;
+        });
+        until(20, "...\"The picnic is glitching... Nothing here can be eaten right now.\"", () -> boxSays("headspace.omori.picnic.glitched"));
+        step(10, () -> screenshot("omoritest_kitemari_picnic_glitched.png"));
+        step(30, () -> check("...no picnic (no YES / NO)", scene() == null));
+        serverCheck(1, "...no HEART back", player -> player.getHealth() == 10);
+        // KITE KID beaten.
+        commands(1, "kitekid @s beaten");
+        serverCheck(1, "beaten: the island's picnic open; \"Mari?\" following again", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            mari.setWaitingFor(null);
+            mari.setOwner(player.getUUID());
+            return com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player) && Headspace.picnicOpen(player, com.omori.omorimod.kitekid.KiteKidFight.MAP)
+                    && com.omori.omorimod.headspace.LadderStory.islandWaitingSpot(player) == null;
+        });
+        serverUntil(100, "...she comes up after OMORI, next to it on the island", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            return mari != null && mari.distanceTo(player) < 4
+                    && Headspace.mapAt(mari.getX(), mari.getY(), mari.getZ()) == com.omori.omorimod.kitekid.KiteKidFight.MAP;
+        });
+        step(20, () -> screenshot("omoritest_kitemari_beaten_up.png"));
+        serverCheck(1, "(\"Mari?\" back below by the ladder, waiting for OMORI there)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            mari.setOwner(null);
+            mari.setWaitingFor(player.getUUID());
+            mari.getNavigation().stop();
+            mari.moveTo(foot[0].x, foot[0].y, foot[0].z, 0, 0);
+            return true;
+        });
+        serverUntil(40, "...OMORI by the island's picnic: she comes to it, with her glitch", player -> {
+            var all = maris(player);
+            return all.size() == 1 && all.get(0).position().distanceTo(sparkle) < 3;
+        });
+        step(20, () -> screenshot("omoritest_kitemari_beaten_came.png"));
+        serverCheck(1, "its food used", player -> {
+            useAt(player, food[0]);
+            return true;
+        });
+        until(20, "...\"Would you like to eat some?\" YES / NO", () -> scene() != null && scene().choices().size() == 2);
+        step(1, () -> screenshot("omoritest_kitemari_picnic_open.png"));
+        step(1, () -> scene().choose(1));
+        until(60, "(no)", () -> scene() == null);
+        commands(1, "kitekid @s reset", "mari reset", "effect clear @s");
         step(1, () -> WhiteSpaceSceneScreen.speed = 1);
         commands(1, "gamerule sendCommandFeedback true");
     }

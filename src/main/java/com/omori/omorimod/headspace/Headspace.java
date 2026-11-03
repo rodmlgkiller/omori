@@ -996,7 +996,29 @@ public final class Headspace {
      * map, the picnic's tile, its sparkles' tile.
      */
     public static final int[][] PICNICS = {{92, 12, 15, 14, 17}, {96, 12, 25, 12, 25}, {100, 13, 10, 15, 12}, {158, 17, 13, 19, 15}};
-    /** A picnic's food used: OMORI's picnic scene (Scene.PICNIC; the player stays put while it plays). */
+
+    /**
+     * Whether that map's picnic is there for that player: KITE KID's island's (map 100) only once it has beaten him (until
+     * then its food doesn't heal, and "Mari?" doesn't come to it).
+     */
+    public static boolean picnicOpen(ServerPlayer player, int map) {
+        return map != com.omori.omorimod.kitekid.KiteKidFight.MAP || com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player);
+    }
+
+    /**
+     * A picnic's food used ({@code pos}: its block): OMORI's picnic scene (Scene.PICNIC; the player stays put while it
+     * plays). KITE KID's island's before it has beaten him: glitched, nothing to eat.
+     */
+    public static void eatPicnic(ServerPlayer player, BlockPos pos) {
+        if (!picnicOpen(player, mapAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5))) {
+            player.level().playSound(null, pos, com.omori.omorimod.sound.ModSounds.MARI_GLITCH.get(), net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.3F);
+            com.omori.omorimod.message.OmoriMessages.show(player, Component.translatable("headspace." + OmoriMod.MOD_ID + ".picnic.glitched"));
+            return;
+        }
+        eatPicnic(player);
+    }
+
+    /** A picnic's food used, any picnic ("Mari?"'s own too: MariPicnic): OMORI's picnic scene. */
     public static void eatPicnic(ServerPlayer player) {
         com.omori.omorimod.whitespace.WhiteSpaceStory.play(player, com.omori.omorimod.whitespace.Scene.PICNIC);
     }

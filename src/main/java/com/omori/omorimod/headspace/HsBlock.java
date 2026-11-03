@@ -114,7 +114,7 @@ public class HsBlock extends Block {
             switch (kind) {
                 case MIRROR -> Headspace.useMirror(serverPlayer);
                 case SIGN -> Headspace.readSign(serverPlayer);
-                case PICNIC -> Headspace.eatPicnic(serverPlayer);
+                case PICNIC -> Headspace.eatPicnic(serverPlayer, pos);
                 case BENCH -> Headspace.sit(serverPlayer, pos);
                 case MAILBOX -> MailboxShop.open(serverPlayer);
                 case RECYCLE -> com.omori.omorimod.recycle.RecycleMachine.open(serverPlayer);
