@@ -848,13 +848,17 @@ public class WhiteSpaceSceneScreen extends Screen {
                 message(Component.literal("TV GIRL"), storyLine("tv_girl.cool.1")), call(ForestStoryClient::unfocus));
     }
 
-    /** YES to some gameplay: the camera's glide up to her screen (frames), and where it ends (the house's pixels: before it, filling the view). */
+    /**
+     * YES to some gameplay: the camera's glide up to her screen (frames), and where it ends (the house's pixels: before it,
+     * all of her screen seen, her house's frame round it).
+     */
     private static final int TV_ZOOM = 50;
-    private static final net.minecraft.world.phys.Vec3 TV_ZOOM_TO = new net.minecraft.world.phys.Vec3(0, 30, 17 + 12);
+    private static final net.minecraft.world.phys.Vec3 TV_ZOOM_TO = new net.minecraft.world.phys.Vec3(0, 30, 17 + 27);
 
     /**
      * After her word on it, touched again: nothing new yet; does OMORI want to see some sick gameplay? NO: "Boring...".
-     * YES: the camera glides up to her screen, into it: her TV's channels (TvStreamClient: once this is over).
+     * YES: the camera glides up to her screen, a picture of it kept there; her TV's channels on it (TvStreamClient: once this
+     * is over).
      */
     private void tvGirlGameplay() {
         boxLow = true;
@@ -874,7 +878,8 @@ public class WhiteSpaceSceneScreen extends Screen {
                     TvStreamClient.zoom();
                     ForestStoryClient.cinematic(player.getEyePosition(), TvHouseRenderer.world(tv, TV_ZOOM_TO), screen, TV_ZOOM * 1000L / 60);
                 }
-            }), wait(TV_ZOOM), call(() -> TvStreamClient.lookInto(tv.getId())));
+            }), wait(TV_ZOOM), call(TvStreamClient::capture), f -> TvStreamClient.captured() || f > 30,
+                    call(() -> TvStreamClient.lookInto(tv.getId())));
         }));
     }
 

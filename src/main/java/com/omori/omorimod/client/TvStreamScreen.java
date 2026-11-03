@@ -25,6 +25,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -34,19 +36,24 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * TV GIRL's TV, looked into (TvStreamClient): whoever is on its channel, through their eyes (the game's own view, the
- * camera on them), as an old television shows it (its scan lines, darker at its edges; static as the channel changes and
- * until they are there), and her TV's menu over it, as her REMOTE EXECUTOR's: LIVE, whose channel, where they are, their
- * effects; the channels (everyone on the server, the player itself first: CH 0); what to show of them: their hotbar,
- * their status (an OMORI's portrait, HEART, JUICE and EXP; anyone else's hearts, food, armor, air and EXP: TvStreamHud),
- * their inventory as their own would look (what is in it described under the mouse, as in one's own); the camera (first
- * person, second: facing them, third: behind them); off. Her lines over it all (OmoriMessageBox).
+ * TV GIRL's TV, looked into (TvStreamClient): her house as the camera last saw it, gliding up to it, held still, and on
+ * its screen her TV's menu, as her REMOTE EXECUTOR's: whoever is on its channel through their eyes (the camera on them,
+ * their view drawn small into her screen), as an old television shows it (its scan lines, a brighter band rolling down it,
+ * darker at its edges, its rows torn aside now and then; static as the channel changes and until they are there), and over
+ * it LIVE, whose channel, where they are, their effects; the channels (everyone on the server, the player itself first:
+ * CH 0); what to show of them: their hotbar, their status (an OMORI's portrait, HEART, JUICE and EXP; anyone else's
+ * hearts, food, armor, air and EXP: TvStreamHud), their inventory as their own would look (what is in it described under
+ * the mouse, as in one's own); the camera (first person, second: facing them, third: behind them); off. All of it laid out
+ * in her screen's own pixels (W x H, as her screen, 3 by 2), fitted to where her screen is. Her lines over it all
+ * (OmoriMessageBox).
  */
 public class TvStreamScreen extends Screen {
 
     private static final String KEY = "tvstream." + OmoriMod.MOD_ID + ".";
     private static final ResourceLocation INVENTORY = ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
-    private static final int ROW_H = 14, MARGIN = 6, TOP = 36, INV_W = 176, INV_H = 166;
+    /** Her screen's own pixels: everything on it is laid out in them. */
+    static final int W = 480, H = 320;
+    private static final int PANEL_W = 124, ROW_H = 14, MARGIN = 6, TOP = 36, INV_W = 176, INV_H = 166;
     /** The camera's modes, as its buttons have them. */
     private static final CameraType[] CAMERAS = {CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_FRONT, CameraType.THIRD_PERSON_BACK};
     /** Its options' rows: the hotbar, the status, the inventory, the camera, off. */
@@ -56,6 +63,9 @@ public class TvStreamScreen extends Screen {
     static boolean showHotbar = true, showStatus = true, showInventory = false;
     /** For tests: the thing last under the mouse (described). */
     private static ItemStack hoveredForTests = ItemStack.EMPTY;
+
+    /** Where her screen's own pixels start (GUI), how big each is. */
+    private float left, top, scale = 1;
 
     TvStreamScreen() {
         super(Component.translatable(KEY + "title"));
@@ -71,7 +81,7 @@ public class TvStreamScreen extends Screen {
         return false;
     }
 
-    /** (Nothing behind it: the view itself.) */
+    /** (Nothing behind it: her house is drawn over everything.) */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }
@@ -91,14 +101,26 @@ public class TvStreamScreen extends Screen {
 
     // ---------------------------------------------------------------- where things are
 
-    /** How wide its side panels are: as wide as they can be with their inventory between them (124 at most). */
-    private int panelW() {
-        return Mth.clamp((width - INV_W - 4 * MARGIN) / 2, 96, 124);
+    /** Her screen's own pixels fitted to where her screen is now. */
+    private void fit() {
+        float[] s = TvStreamClient.screen(width, height);
+        scale = Math.min((s[2] - s[0]) / W, (s[3] - s[1]) / H);
+        left = s[0] + (s[2] - s[0] - W * scale) / 2;
+        top = s[1] + (s[3] - s[1] - H * scale) / 2;
+    }
+
+    /** A point of the GUI in her screen's pixels. */
+    private double inX(double x) {
+        return (x - left) / scale;
+    }
+
+    private double inY(double y) {
+        return (y - top) / scale;
     }
 
     /** How many channels its list shows at once (above where an OMORI's portrait is); the first of them. */
     private int rows() {
-        return Math.max(3, (height - 112 - TOP - 20) / ROW_H);
+        return Math.max(3, (H - 112 - TOP - 20) / ROW_H);
     }
 
     private int firstRow() {
@@ -116,7 +138,7 @@ public class TvStreamScreen extends Screen {
     }
 
     private int optionsX() {
-        return width - MARGIN - panelW();
+        return W - MARGIN - PANEL_W;
     }
 
     private int optionY(int i) {
@@ -124,11 +146,11 @@ public class TvStreamScreen extends Screen {
     }
 
     private int inventoryX() {
-        return width / 2 - INV_W / 2;
+        return W / 2 - INV_W / 2;
     }
 
     private int inventoryY() {
-        return Math.max(TOP, height / 2 - INV_H / 2 - 20);
+        return TOP;
     }
 
     /** Where a slot of theirs is in the inventory drawn (its index: 0-35 the inventory, 36-39 armor from the feet, 40 the off hand). */
@@ -148,33 +170,49 @@ public class TvStreamScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // What the camera saw this frame (nothing drawn over it yet), for her screen; then her house over everything.
+        TvStreamClient.copyFeed();
+        fit();
+        TvStreamClient.drawHouse(graphics, width, height);
+        float[] s = TvStreamClient.screen(width, height);
+        float noise = TvStreamClient.staticNow();
+        graphics.flush();
+        if (noise < 1) {
+            TvStreamClient.drawFeed(graphics, s[0], s[1], s[2], s[3]);
+        }
+        oldTelevision(graphics, s);
+        TvStreamClient.drawStatic(graphics, s[0], s[1], s[2], s[3], noise);
+        // Her menu on her screen, in its own pixels.
         TvStreamPayload data = TvStreamClient.data();
         TvStreamPayload.Watched watched = data == null ? null : data.watched().orElse(null);
-        oldTelevision(graphics);
-        float noise = TvStreamClient.staticNow();
-        TvStreamClient.drawStatic(graphics, width, height, noise);
-        if (noise >= 1) {
-            graphics.drawCenteredString(font, mono(line("no_signal")), width / 2, height / 2 - 4, RemoteExecutorScreen.TEXT);
-        }
+        double mx = inX(mouseX), my = inY(mouseY);
         ItemStack hovered = ItemStack.EMPTY;
         List<Component> about = null;
+        graphics.pose().pushPose();
+        graphics.pose().translate(left, top, 0);
+        graphics.pose().scale(scale, scale, 1);
+        if (noise >= 1) {
+            graphics.drawCenteredString(font, mono(line("no_signal")), W / 2, H / 2 - 4, RemoteExecutorScreen.TEXT);
+        }
         if (watched != null && noise < 1) {
-            TvStreamHud.draw(graphics, font, watched, data.camera(), showHotbar, showStatus);
+            TvStreamHud.draw(graphics, font, watched, data.camera(), showHotbar, showStatus, W, H);
             if (showHotbar) {
-                hovered = TvStreamHud.hotbarAt(watched, width, height, mouseX, mouseY);
+                hovered = TvStreamHud.hotbarAt(watched, W, H, mx, my);
             }
         }
         if (watched != null) {
-            about = top(graphics, watched, mouseX, mouseY);
+            about = top(graphics, watched, mx, my);
         }
-        channels(graphics, mouseX, mouseY);
-        options(graphics, mouseX, mouseY);
+        channels(graphics, mx, my);
+        options(graphics, mx, my);
         if (watched != null && showInventory && watched.player()) {
-            ItemStack under = inventory(graphics, watched, data.camera(), mouseX, mouseY);
+            ItemStack under = inventory(graphics, watched, data.camera(), mx, my);
             if (!under.isEmpty()) {
                 hovered = under;
             }
         }
+        graphics.pose().popPose();
+        // What is under the mouse described, as big as anywhere else.
         hoveredForTests = hovered;
         if (!hovered.isEmpty()) {
             graphics.renderTooltip(font, hovered, mouseX, mouseY);
@@ -185,25 +223,32 @@ public class TvStreamScreen extends Screen {
         OmoriMessageBox.drawOver(graphics);
     }
 
-    /** Its old television's look: scan lines, darker at its edges, a frame round it. */
-    private void oldTelevision(GuiGraphics graphics) {
+    /** Her screen as an old television's: scan lines, a brighter band rolling down it, darker at its edges. */
+    private void oldTelevision(GuiGraphics graphics, float[] s) {
+        int x0 = Math.round(s[0]), y0 = Math.round(s[1]), x1 = Math.round(s[2]), y1 = Math.round(s[3]), h = y1 - y0;
         RenderSystem.enableBlend();
-        for (int y = 0; y < height; y += 3) {
-            graphics.fill(0, y, width, y + 1, 0x22000000);
+        for (int y = y0; y < y1; y += 2) {
+            graphics.fill(x0, y, x1, y + 1, 0x24000000);
         }
-        int edge = Math.max(24, height / 8);
-        graphics.fillGradient(0, 0, width, edge, 0x66000000, 0x00000000);
-        graphics.fillGradient(0, height - edge, width, height, 0x00000000, 0x66000000);
-        graphics.renderOutline(1, 1, width - 2, height - 2, 0xFF6C0EFF);
-        graphics.renderOutline(3, 3, width - 6, height - 6, RemoteExecutorScreen.PINK);
+        int band = Math.max(8, h / 5), by = y0 - band + (int) ((h + band) * (Util.getMillis() % 4000 / 4000F));
+        graphics.fillGradient(x0, Math.max(y0, by), x1, Mth.clamp(by + band / 2, y0, y1), 0x00FFFFFF, 0x12FFFFFF);
+        graphics.fillGradient(x0, Mth.clamp(by + band / 2, y0, y1), x1, Mth.clamp(by + band, y0, y1), 0x12FFFFFF, 0x00FFFFFF);
+        int e = Math.max(6, h / 7);
+        graphics.fillGradient(x0, y0, x1, y0 + e, 0x80000000, 0x00000000);
+        graphics.fillGradient(x0, y1 - e, x1, y1, 0x00000000, 0x80000000);
+        for (int i = 0; i < e; i++) {
+            int alpha = (int) (0x80 * (1 - i / (float) e));
+            graphics.fill(x0 + i, y0, x0 + i + 1, y1, alpha << 24);
+            graphics.fill(x1 - i - 1, y0, x1 - i, y1, alpha << 24);
+        }
         RenderSystem.disableBlend();
     }
 
     /** LIVE, whose channel, where they are; their effects (described under the mouse: returned). */
-    private List<Component> top(GuiGraphics graphics, TvStreamPayload.Watched watched, int mouseX, int mouseY) {
+    private List<Component> top(GuiGraphics graphics, TvStreamPayload.Watched watched, double mouseX, double mouseY) {
         int x = MARGIN + 2, y = MARGIN + 2;
-        // (A dark band behind it: read over any sky.)
-        graphics.fill(4, 4, width - 4, y + 11, 0xB0140820);
+        // (A dark band behind it: read over anything.)
+        graphics.fill(0, 0, W, y + 11, 0xB0140820);
         boolean blink = Util.getMillis() / 500 % 2 == 0;
         graphics.fill(x, y + 1, x + 6, y + 7, blink ? RemoteExecutorScreen.RED : 0xFF5A1020);
         Component live = mono(line("live"));
@@ -220,7 +265,7 @@ public class TvStreamScreen extends Screen {
         graphics.drawString(font, where, whoX + font.width(who) + 12, y, RemoteExecutorScreen.GREY, false);
         // Her name, at the top right, as on her REMOTE EXECUTOR's windows.
         MutableComponent name = mono(Component.literal("TV GIRL"));
-        graphics.drawString(font, name, width - MARGIN - 2 - font.width(name), y, RemoteExecutorScreen.PINK, false);
+        graphics.drawString(font, name, W - MARGIN - 2 - font.width(name), y, RemoteExecutorScreen.PINK, false);
         // Their effects: icons in a row under it.
         List<Component> about = null;
         int ex = x, ey = y + 13;
@@ -267,16 +312,16 @@ public class TvStreamScreen extends Screen {
     }
 
     /** Its channels: everyone on the server (the player itself first: CH 0), the one shown marked. */
-    private void channels(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void channels(GuiGraphics graphics, double mouseX, double mouseY) {
         List<TvStreamPayload.Channel> channels = channels();
         int x = MARGIN, h = 20 + Math.max(1, Math.min(channels.size(), rows())) * ROW_H;
-        panel(graphics, x, TOP, panelW(), h, line("channels"));
+        panel(graphics, x, TOP, PANEL_W, h, line("channels"));
         // (More than it shows: which way the rest are.)
         if (firstRow() > 0) {
-            graphics.drawString(font, mono(Component.literal("▲")), x + panelW() - 12, TOP + 6, RemoteExecutorScreen.GREY, false);
+            graphics.drawString(font, mono(Component.literal("▲")), x + PANEL_W - 12, TOP + 6, RemoteExecutorScreen.GREY, false);
         }
         if (firstRow() + rows() < channels.size()) {
-            graphics.drawString(font, mono(Component.literal("▼")), x + panelW() - 12, TOP + h - 9, RemoteExecutorScreen.GREY, false);
+            graphics.drawString(font, mono(Component.literal("▼")), x + PANEL_W - 12, TOP + h - 9, RemoteExecutorScreen.GREY, false);
         }
         UUID shown = TvStreamClient.showing().orElse(null);
         for (int i = 0; i < channels.size(); i++) {
@@ -285,33 +330,33 @@ public class TvStreamScreen extends Screen {
             }
             TvStreamPayload.Channel channel = channels.get(i);
             int y = channelY(i);
-            boolean on = channel.id().equals(shown), hover = mouseX >= x && mouseX < x + panelW() && mouseY >= y - 2 && mouseY < y + ROW_H - 2;
+            boolean on = channel.id().equals(shown), hover = mouseX >= x && mouseX < x + PANEL_W && mouseY >= y - 2 && mouseY < y + ROW_H - 2;
             if (on || hover) {
-                graphics.fill(x + 2, y - 2, x + panelW() - 2, y + ROW_H - 2, on ? RemoteExecutorScreen.ROW_ON : RemoteExecutorScreen.ROW_HOVER);
+                graphics.fill(x + 2, y - 2, x + PANEL_W - 2, y + ROW_H - 2, on ? RemoteExecutorScreen.ROW_ON : RemoteExecutorScreen.ROW_HOVER);
             }
             if (on) {
                 graphics.drawString(font, mono(Component.literal("▶")), x + 4, y + 1, RemoteExecutorScreen.PINK, false);
             }
             graphics.drawString(font, mono(line("channel", i)), x + 13, y + 1, on ? RemoteExecutorScreen.PINK : RemoteExecutorScreen.LILAC, false);
             Component name = i == 0 ? line("you", channel.name()) : Component.literal(channel.name());
-            String shownName = font.plainSubstrByWidth(name.getString(), panelW() - 46 - (channel.omori() ? 10 : 0));
+            String shownName = font.plainSubstrByWidth(name.getString(), PANEL_W - 46 - (channel.omori() ? 10 : 0));
             graphics.drawString(font, mono(Component.literal(shownName)), x + 40, y + 1, RemoteExecutorScreen.TEXT, false);
             if (channel.omori()) {
                 // (An OMORI: a little heart by its name.)
-                graphics.drawString(font, mono(Component.literal("♥")), x + panelW() - 11, y + 1, RemoteExecutorScreen.PINK, false);
+                graphics.drawString(font, mono(Component.literal("♥")), x + PANEL_W - 11, y + 1, RemoteExecutorScreen.PINK, false);
             }
         }
     }
 
     /** Its options: what to show of them, the camera, off. */
-    private void options(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void options(GuiGraphics graphics, double mouseX, double mouseY) {
         int x = optionsX();
-        panel(graphics, x, TOP, panelW(), 20 + OPTIONS * ROW_H + 12, line("options"));
+        panel(graphics, x, TOP, PANEL_W, 20 + OPTIONS * ROW_H + 12, line("options"));
         for (int i = 0; i < OPTIONS; i++) {
             int y = optionY(i);
-            boolean hover = mouseX >= x && mouseX < x + panelW() && mouseY >= y - 2 && mouseY < y + ROW_H - 2;
+            boolean hover = mouseX >= x && mouseX < x + PANEL_W && mouseY >= y - 2 && mouseY < y + ROW_H - 2;
             if (hover && i != CAMERA) {
-                graphics.fill(x + 2, y - 2, x + panelW() - 2, y + ROW_H - 2, RemoteExecutorScreen.ROW_HOVER);
+                graphics.fill(x + 2, y - 2, x + PANEL_W - 2, y + ROW_H - 2, RemoteExecutorScreen.ROW_HOVER);
             }
             switch (i) {
                 case HOTBAR, STATUS, INVENTORY_ROW -> {
@@ -319,7 +364,7 @@ public class TvStreamScreen extends Screen {
                     graphics.drawString(font, mono(line(i == HOTBAR ? "hotbar" : i == STATUS ? "status" : "inventory")), x + 8, y + 1,
                             RemoteExecutorScreen.TEXT, false);
                     Component state = mono(line(shown ? "on" : "off"));
-                    graphics.drawString(font, state, x + panelW() - 8 - font.width(state), y + 1, shown ? RemoteExecutorScreen.PINK : RemoteExecutorScreen.DIM,
+                    graphics.drawString(font, state, x + PANEL_W - 8 - font.width(state), y + 1, shown ? RemoteExecutorScreen.PINK : RemoteExecutorScreen.DIM,
                             false);
                 }
                 case CAMERA -> {
@@ -343,7 +388,7 @@ public class TvStreamScreen extends Screen {
 
     /** The camera's button {@code c}: x, y, width, height. */
     private int[] cameraBox(int c) {
-        int w = 21, x = optionsX() + panelW() - 6 - (CAMERAS.length - c) * (w + 2) + 2;
+        int w = 21, x = optionsX() + PANEL_W - 6 - (CAMERAS.length - c) * (w + 2) + 2;
         return new int[]{x, optionY(CAMERA) - 1, w, 11};
     }
 
@@ -351,7 +396,7 @@ public class TvStreamScreen extends Screen {
      * Their inventory, as their own would look: its slots, their armor, their off hand, their figure; the thing under the
      * mouse returned (described then, as in one's own).
      */
-    private ItemStack inventory(GuiGraphics graphics, TvStreamPayload.Watched watched, int camera, int mouseX, int mouseY) {
+    private ItemStack inventory(GuiGraphics graphics, TvStreamPayload.Watched watched, int camera, double mouseX, double mouseY) {
         Minecraft mc = Minecraft.getInstance();
         int x = inventoryX(), y = inventoryY();
         graphics.fill(x + 4, y + 4, x + INV_W + 4, y + INV_H + 4, 0x80000000);
@@ -359,7 +404,7 @@ public class TvStreamScreen extends Screen {
         graphics.drawString(font, Component.literal(font.plainSubstrByWidth(watched.name(), 74)), x + 97, y + 8, 0xFF404040, false);
         Entity entity = mc.level == null ? null : mc.level.getEntity(camera);
         if (entity instanceof LivingEntity living) {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, x + 26, y + 8, x + 75, y + 78, 30, 0.0625F, mouseX, mouseY, living);
+            figure(graphics, x + 26, y + 8, x + 75, y + 78, 30, mouseX, mouseY, living);
         }
         ResourceLocation[] empty = {InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS, InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS,
                 InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE, InventoryMenu.EMPTY_ARMOR_SLOT_HELMET, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD};
@@ -383,6 +428,31 @@ public class TvStreamScreen extends Screen {
         return under;
     }
 
+    /**
+     * Their figure in its box, turned to the mouse, as an inventory's (InventoryScreen's, without its cut to the box: that
+     * cut is the GUI's, not her screen's).
+     */
+    private static void figure(GuiGraphics graphics, int x0, int y0, int x1, int y1, int size, double mouseX, double mouseY, LivingEntity entity) {
+        float cx = (x0 + x1) / 2F, cy = (y0 + y1) / 2F;
+        float turn = (float) Math.atan((cx - mouseX) / 40F), tilt = (float) Math.atan((cy - mouseY) / 40F);
+        Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI), camera = new Quaternionf().rotateX(tilt * 20 * Mth.DEG_TO_RAD);
+        pose.mul(camera);
+        float bodyRot = entity.yBodyRot, yRot = entity.getYRot(), xRot = entity.getXRot(), headRotO = entity.yHeadRotO, headRot = entity.yHeadRot;
+        entity.yBodyRot = 180 + turn * 20;
+        entity.setYRot(180 + turn * 40);
+        entity.setXRot(-tilt * 20);
+        entity.yHeadRot = entity.getYRot();
+        entity.yHeadRotO = entity.getYRot();
+        float entityScale = entity.getScale();
+        InventoryScreen.renderEntityInInventory(graphics, cx, cy, size / entityScale, new Vector3f(0, entity.getBbHeight() / 2 + 0.0625F * entityScale, 0),
+                pose, camera, entity);
+        entity.yBodyRot = bodyRot;
+        entity.setYRot(yRot);
+        entity.setXRot(xRot);
+        entity.yHeadRotO = headRotO;
+        entity.yHeadRot = headRot;
+    }
+
     // ---------------------------------------------------------------- input
 
     @Override
@@ -390,17 +460,18 @@ public class TvStreamScreen extends Screen {
         if (button != 0) {
             return false;
         }
+        double mx = inX(mouseX), my = inY(mouseY);
         List<TvStreamPayload.Channel> channels = channels();
         for (int i = 0; i < channels.size(); i++) {
             int y = channelY(i);
-            if (listed(i) && mouseX >= MARGIN && mouseX < MARGIN + panelW() && mouseY >= y - 2 && mouseY < y + ROW_H - 2) {
+            if (listed(i) && mx >= MARGIN && mx < MARGIN + PANEL_W && my >= y - 2 && my < y + ROW_H - 2) {
                 choose(i);
                 return true;
             }
         }
         for (int c = 0; c < CAMERAS.length; c++) {
             int[] box = cameraBox(c);
-            if (mouseX >= box[0] && mouseX < box[0] + box[2] && mouseY >= box[1] && mouseY < box[1] + box[3]) {
+            if (mx >= box[0] && mx < box[0] + box[2] && my >= box[1] && my < box[1] + box[3]) {
                 camera(c);
                 return true;
             }
@@ -408,7 +479,7 @@ public class TvStreamScreen extends Screen {
         int x = optionsX();
         for (int i = 0; i < OPTIONS; i++) {
             int y = optionY(i);
-            if (i != CAMERA && mouseX >= x && mouseX < x + panelW() && mouseY >= y - 2 && mouseY < y + ROW_H - 2) {
+            if (i != CAMERA && mx >= x && mx < x + PANEL_W && my >= y - 2 && my < y + ROW_H - 2) {
                 option(i);
                 return true;
             }
@@ -499,11 +570,12 @@ public class TvStreamScreen extends Screen {
 
     // ---------------------------------------------------------------- tests
 
-    /** For tests: the screen position of slot {@code slot} of their inventory drawn (its middle). */
+    /** For tests: where slot {@code slot} of their inventory drawn is on the screen (GUI: its middle). */
     public static int[] slotForTests(int slot) {
         if (Minecraft.getInstance().screen instanceof TvStreamScreen screen) {
+            screen.fit();
             int[] at = screen.slotAt(slot);
-            return new int[]{at[0] + 8, at[1] + 8};
+            return new int[]{Math.round(screen.left + (at[0] + 8) * screen.scale), Math.round(screen.top + (at[1] + 8) * screen.scale)};
         }
         return new int[]{-1, -1};
     }
