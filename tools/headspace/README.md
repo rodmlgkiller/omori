@@ -79,6 +79,26 @@ pile drawing already in the things atlas, the pieces left out (run after Hs on m
 
     java -cp gson-2.10.jar Piles.java <omori/src/main/resources/assets/omori> 90
 
+## Sand patches (`SandEdges.java`)
+
+NORTH COAST's pink sand patches are drawn on the tile grid's corners (each 32 px grid point sand or grass, each tile by
+its four corners, the sand's edge and its blades along the tile's middle lines). Where OMORI's trees hid them their
+ground came out cut (straight or canopy-shaped edges without blades, the canopy's pink touches left on the grass).
+`SandEdges.java` reads each corner off the ground and draws every tile that isn't as its corners' own (the commonest
+drawing of those corners on the map that is as its corners are) as that drawing: the cut edges close with their blades,
+the stray marks go. Hand-painted ground: run on its picture as it is (rows from 17 down: the beach, not its shore):
+
+    java SandEdges.java <omori/src/main/resources/assets/omori> 90 17
+
+## Pier ladder (`PierLadder.java`)
+
+The ladder down into the sea at NORTH COAST's pier's end is one of the layers of the sea's tile north of the pier, so it
+lay flat on the water. `PierLadder.java` takes it out (that tile moves as the sea round it, its ground the sea's first
+frame), puts its picture in the things atlas and stands it there as a thing of its own (`HsMap.Thing.pierLadder`, style
+18), which the renderer builds at the pier's end going down into the sea (run after Hs and Moving on map 90):
+
+    java -cp gson-2.10.jar PierLadder.java <omori/src/main/resources/assets/omori> 90 9 6
+
 ## Pinwheels (`Pinwheels.java`)
 
 Hs draws each pinwheel whole (its head, DW_VastForest's pole under it down to the ground, at the very column OMORI

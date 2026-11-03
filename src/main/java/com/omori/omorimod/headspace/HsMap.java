@@ -153,6 +153,14 @@ public final class HsMap {
         public boolean church() {
             return style == 17;
         }
+
+        /**
+         * NORTH COAST's pier ladder (tools/headspace/PierLadder): standing at the pier's end, its rails up over the planks
+         * and down into the sea.
+         */
+        public boolean pierLadder() {
+            return style == 18;
+        }
     }
 
     /**

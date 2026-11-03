@@ -985,6 +985,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addTable(quads, mask, map, drawing);
                         } else if (drawing.ladder()) {
                             addTallLadder(quads, mask, map, drawing);
+                        } else if (drawing.pierLadder()) {
+                            addPierLadder(quads, map, drawing);
                         } else {
                             addThing(quads, mask, map, drawing, -drawing.w() / PX / 2, 0, 0);
                         }
@@ -1272,6 +1274,23 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         boxUv(q, u, v, right - rail, y0, z, right, y1 + 0.6F, z + d);
         for (float y = y0 + 0.25F; y < y1 + 0.3F; y += 0.5F) {
             boxUv(q, u, v, left + rail, y, z + 0.02F, right - rail, y + 0.08F, z + d - 0.02F);
+        }
+    }
+
+    /**
+     * NORTH COAST's pier ladder (HsMap.Thing.pierLadder, 15 x 14: two rails with rounded tops, two rungs): against the
+     * pier's end (its plane), its rails standing up over the planks as drawn and going on down into the sea, its rungs
+     * between them, a third under the water; in the colours of OMORI's picture of it.
+     */
+    private static void addPierLadder(Quads q, HsMap map, HsMap.Thing t) {
+        float left = -t.w() / PX / 2, rail = 3 / PX, z0 = -rail, z1 = 0, top = t.h() / PX, cap = 3 / PX, deep = -1.5F;
+        for (float x : new float[]{left + 0.5F / PX, left + (t.w() - 3.5F) / PX}) {
+            box(q, map, t, 1, 6, x, deep, z0, x + rail, top - cap, z1);
+            box(q, map, t, 1, 1, x, top - cap, z0, x + rail, top, z1);
+        }
+        // (Its rungs' middles: the picture's rows 4 and 11, as high over the planks as drawn.)
+        for (float y : new float[]{(t.h() - 4.5F) / PX, (t.h() - 11.5F) / PX, -0.4F}) {
+            box(q, map, t, 6, 4, left + 3.5F / PX, y - 1 / PX, z0 + 0.5F / PX, left + (t.w() - 3.5F) / PX, y + 1 / PX, z1 - 0.5F / PX);
         }
     }
 

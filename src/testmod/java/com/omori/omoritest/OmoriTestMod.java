@@ -10193,6 +10193,41 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
 
+        section("beach_sand");
+        // NORTH COAST's pink sand patches whole where its trees had eaten them (tools/headspace/SandEdges), and its pier's
+        // ladder standing at the pier's end, down into the sea (PierLadder: no longer drawn on the water).
+        HsWorld.Placement beach = HsWorld.placement(90);
+        com.omori.omorimod.headspace.HsMap beachMap = Headspace.map(90);
+        com.omori.omorimod.headspace.HsMap.Thing pierLadder = beachMap.things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::pierLadder).findFirst().orElse(null);
+        Vec3 ladderAt = pierLadder == null ? Vec3.ZERO : new Vec3(beach.blockX(0) + (pierLadder.left() + pierLadder.w() / 2.0) / 16,
+                beach.y() + 1, beach.blockZ(0) + pierLadder.planeZ() / 16.0);
+        step(1, () -> check("the pier's ladder a thing of its own, standing at the pier's end (tile 9, 7's north side)", pierLadder != null
+                && pierLadder.planeZ() == 7 * 32 && (pierLadder.left() + pierLadder.w() / 2) / 32 == 9 && beachMap.cell(9, 7) == '.'));
+        // (Its fear of drowning overcome meanwhile: none of its darkness over the sea.)
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", "time set noon", "weather clear", "fear @s drowning overcome",
+                forestTp(90, 9.5F, 9, beach.y() + 3, 180, 20));
+        step(1, () -> mc.options.hideGui = true);
+        step(80, () -> cameraAt(ladderAt.add(1.6, 1.3, 2.6), ladderAt.add(0, 0.4, 0)));
+        step(30, () -> screenshot("omoritest_beach_ladder.png"));
+        step(1, () -> cameraAt(ladderAt.add(-3.2, 1.0, -0.6), ladderAt.add(0, 0.3, 0)));
+        step(30, () -> screenshot("omoritest_beach_ladder_side.png"));
+        step(1, () -> cameraAt(ladderAt.add(0.3, 0.9, -3.4), ladderAt.add(0, 0.3, 0)));
+        step(30, () -> screenshot("omoritest_beach_ladder_sea.png"));
+        // The patches: from over the beach's south side, then down the forest.
+        step(1, () -> cameraAt(new Vec3(beach.blockX(0) + 20, beach.y() + 22, beach.blockZ(0) + 56), new Vec3(beach.blockX(0) + 20, beach.y() + 1, beach.blockZ(0) + 40)));
+        step(40, () -> screenshot("omoritest_beach_sand_north.png"));
+        commands(1, forestTp(90, 12, 26, beach.y() + 3, 180, 20));
+        step(1, () -> cameraAt(new Vec3(beach.blockX(0) + 25, beach.y() + 22, beach.blockZ(0) + 70), new Vec3(beach.blockX(0) + 25, beach.y() + 1, beach.blockZ(0) + 52)));
+        step(40, () -> screenshot("omoritest_beach_sand_middle.png"));
+        commands(1, forestTp(90, 9, 40, beach.y() + 3, 180, 20));
+        step(1, () -> cameraAt(new Vec3(beach.blockX(0) + 20, beach.y() + 20, beach.blockZ(0) + 94), new Vec3(beach.blockX(0) + 20, beach.y() + 1, beach.blockZ(0) + 78)));
+        step(40, () -> screenshot("omoritest_beach_sand_south.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        commands(1, "gamemode survival", "fear @s drowning afraid");
+
         section("foggy_pier");
         // The FOGGY BRIDGE's pier (map 326) with "Mari?" (headspace/FoggyPier): its walkway north to its end not there at
         // first; through the door of smoke with her, the door and its walkway there while in OMORI's sight, then gone;
