@@ -740,6 +740,53 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
     }
 
+    /** How far below the ground sunk water lies (HsMap.sunk), blocks. */
+    private static final float SUNK = 1;
+
+    /**
+     * A sunk water tile's banks: on each of its sides where the ground beside it is higher (not sunk too), a face from
+     * the water up to it, facing the water: the map's banks' face (HsMap.banksU, in its things atlas), or its sides' one
+     * (HsMap.sidesX: its picture's lower part, a block of it), else the playground's cliff. Under a bridge (ground beside
+     * it with water moving under it), the bridge's side (HsMap.bridgesU).
+     */
+    private static void addBanks(HsMap map, Tiles tiles, Quads ground, Quads cliff, Quads banks, float x, float z, int tx, int ty,
+                                 float top, float tw, float th, int variant) {
+        int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (int[] s : sides) {
+            int nx = tx + s[0], ny = ty + s[1];
+            boolean own = tiles.own(nx, ny);
+            if (own && map.sunken(nx, ny)) {
+                continue;
+            }
+            // (Up to its own ground's level: higher ground beside it stands its own sides from there up.)
+            float up = 1 + 2 * map.level(tx, ty);
+            if (up <= top + 0.01F) {
+                continue;
+            }
+            boolean bridge = own && map.bridgesU >= 0 && HeadspaceGrounds.moving(map, nx, ny, variant) >= 0;
+            int pu = bridge ? map.bridgesU : map.banksU, pv = bridge ? map.bridgesV : map.banksV;
+            boolean atlas = pu >= 0, pic = !atlas && map.sidesX >= 0;
+            Quads q = atlas ? banks : pic ? ground : cliff;
+            float wu0, wu1, wv0, wv1;
+            if (atlas) {
+                wu0 = (pu + 0.5F) / map.atlasWidth;
+                wu1 = (pu + T - 0.5F) / map.atlasWidth;
+                wv0 = (pv + 0.5F) / map.atlasHeight;
+                wv1 = (pv + (up - top) * (T / 2F) - 0.5F) / map.atlasHeight;
+            } else {
+                wu0 = pic ? (map.sidesX * T + 0.5F) / tw : 0;
+                wu1 = pic ? ((map.sidesX + 1) * T - 0.5F) / tw : 1;
+                wv1 = pic ? ((map.sidesY + 1) * T - 0.5F) / th : 1;
+                wv0 = pic ? wv1 - (up - top) * (T / 2F) / th : 0;
+            }
+            // (Seen from over the water: west on the left looking north, and so round.)
+            if (s[1] == -1) q.upright(x, z, x + 2, z, top, up, wu0, wv0, wu1, wv1);
+            if (s[1] == 1) q.upright(x + 2, z + 2, x, z + 2, top, up, wu0, wv0, wu1, wv1);
+            if (s[0] == -1) q.upright(x, z + 2, x, z, top, up, wu0, wv0, wu1, wv1);
+            if (s[0] == 1) q.upright(x + 2, z, x + 2, z + 2, top, up, wu0, wv0, wu1, wv1);
+        }
+    }
+
     /**
      * Whether a tile's own picture is drawn flat on its top and nowhere else (as build draws it: not stairs or what is over
      * them, a cliff's face, a ladder, raised ground's plain grass, a rock's sides, a sheer map's faces): where water may
@@ -761,6 +808,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         float tw = map.width * T, th = map.height * T;
         float bx = -2 * cx, bz = -2 * cy;
         Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads(), water = new Quads(), moving = new Quads();
+        // (Sunk water's banks, from the things atlas.)
+        Quads banks = new Quads();
         for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                 if (!tiles.own(tx, ty)) {
@@ -770,7 +819,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 float u0 = tx * T / tw, u1 = (tx + 1) * T / tw, v0 = ty * T / th, v1 = (ty + 1) * T / th;
                 int level = map.level(tx, ty);
                 char kind = map.kind(tx, ty);
-                float top = 1 + 2 * level;
+                // (Sunk water: a block below the ground, its banks standing round it.)
+                boolean sunk = map.sunken(tx, ty);
+                float top = 1 + 2 * level - (sunk ? SUNK : 0);
+                if (sunk) {
+                    addBanks(map, tiles, ground, cliff, banks, x, z, tx, ty, top, tw, th, variant);
+                }
                 // Plain grass (for raised ground's tops OMORI draws with an edge).
                 boolean grass = map.grassX >= 0;
                 // (Half a pixel in from its sides: nothing of the tiles round it shows at the seams.)
@@ -1019,6 +1073,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (c != null) parts.add(new Part(HeadspaceShaders.cutout(CLIFF), c));
         VertexBuffer d = dark.upload();
         if (d != null) parts.add(new Part(HeadspaceShaders.cutout(DARKNESS), d));
+        VertexBuffer bk = banks.upload();
+        if (bk != null) parts.add(new Part(HeadspaceShaders.cutout(texture(map.id, "_things")), bk));
         return new Chunk(parts, HeadspaceShaders.cutout(texture(map.id, "_things")), standing);
     }
 

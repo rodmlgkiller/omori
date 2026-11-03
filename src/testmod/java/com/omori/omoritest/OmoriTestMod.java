@@ -10269,6 +10269,15 @@ public final class OmoriTestMod {
         commands(1, forestTp(154, 10.5F, 13, p154.y() + 1, 180, 0));
         step(1, () -> cameraAt(new Vec3(p154.blockX(6), p154.y() + 9, p154.blockZ(14)), new Vec3(p154.blockX(10) + 1, p154.y() + 2, p154.blockZ(8))));
         step(40, () -> screenshot("omoritest_pyrefly_heights_154.png"));
+        // 158's river sunk a block (tools/headspace/Sink.java), its banks standing, its bridge's side under it.
+        HsWorld.Placement p158 = HsWorld.placement(158);
+        step(1, () -> check("158's river sunk (its banks' and bridges' faces in its atlas)", Headspace.map(158).sunken(10, 14)
+                && !Headspace.map(158).sunken(10, 12) && Headspace.map(158).banksU >= 0 && Headspace.map(158).bridgesU >= 0));
+        commands(1, forestTp(158, 15.5F, 13.5F, p158.y() + 1, 90, 20));
+        step(1, () -> cameraAt(new Vec3(p158.blockX(15), p158.y() + 3.5, p158.blockZ(16)), new Vec3(p158.blockX(10) + 1, p158.y() + 0.5, p158.blockZ(12) + 1)));
+        step(40, () -> screenshot("omoritest_pyrefly_heights_158_bridge.png"));
+        step(1, () -> cameraAt(new Vec3(p158.blockX(6), p158.y() + 6, p158.blockZ(19)), new Vec3(p158.blockX(10) + 1, p158.y() + 0.5, p158.blockZ(14))));
+        step(30, () -> screenshot("omoritest_pyrefly_heights_158_river.png"));
         step(1, () -> {
             cameraAt(null, null);
             mc.options.hideGui = false;

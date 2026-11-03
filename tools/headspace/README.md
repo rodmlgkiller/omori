@@ -125,6 +125,15 @@ of the playground's cliff, `HsMap.sidesX`): 154's and 156's plateaus (156's with
 
     java -cp gson-2.10.jar Plateaus.java <res> pyrefly_plateaus.txt
 
+`Sink.java` sinks a map's water a block below its ground (`"sunk"`, `HsMap.sunken`): the renderer draws its water
+there and stands its banks round it (`"banks"`: a 32 x 16 face in the things atlas; under a bridge, ground with water
+moving under it, `"bridges"`: the bridge's side). OMORI's banks' faces lie among the water tiles' moving layers: on
+each water tile only the layers that move or are water stay (its ground drawn again from them), and the faces given
+(16 rows of a moving cell from the row given) go into the atlas. 158's river (its north bank's face, cell 13 from row
+11; its bridge's side, cell 24):
+
+    java -cp gson-2.10.jar Sink.java <res> 158 13:11 24:0
+
 ## Pinwheels (`Pinwheels.java`)
 
 Hs draws each pinwheel whole (its head, DW_VastForest's pole under it down to the ground, at the very column OMORI

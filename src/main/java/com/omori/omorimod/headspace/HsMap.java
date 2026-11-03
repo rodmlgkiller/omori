@@ -194,6 +194,12 @@ public final class HsMap {
      * playground's cliff), or -1.
      */
     public final int sidesX, sidesY;
+    /** Whether its water ('~') lies a block below its ground, its banks standing round it (PYREFLY FOREST's river). */
+    public final boolean sunk;
+    /** Its sunk water's banks' face: a 32 x 16 picture in its things atlas (u, v), or -1. */
+    public final int banksU, banksV;
+    /** Its bridges' side over sunk water (their planks' edge, their posts): a 32 x 16 picture in its things atlas, or -1. */
+    public final int bridgesU, bridgesV;
     /**
      * Whether its raised ground's edges are sheer cliffs, the picture of their faces on them (what OMORI draws over
      * the drop, as tall as it: SNOWY HILL's terraces); their other sides the wall tile, of the map's own picture.
@@ -230,6 +236,11 @@ public final class HsMap {
         wallY = json.has("wall") ? json.getAsJsonArray("wall").get(1).getAsInt() : -1;
         sidesX = json.has("sides") ? json.getAsJsonArray("sides").get(0).getAsInt() : -1;
         sidesY = json.has("sides") ? json.getAsJsonArray("sides").get(1).getAsInt() : -1;
+        sunk = json.has("sunk") && json.get("sunk").getAsBoolean();
+        banksU = json.has("banks") ? json.getAsJsonArray("banks").get(0).getAsInt() : -1;
+        banksV = json.has("banks") ? json.getAsJsonArray("banks").get(1).getAsInt() : -1;
+        bridgesU = json.has("bridges") ? json.getAsJsonArray("bridges").get(0).getAsInt() : -1;
+        bridgesV = json.has("bridges") ? json.getAsJsonArray("bridges").get(1).getAsInt() : -1;
         sheer = json.has("sheer") && json.get("sheer").getAsBoolean();
         hollow = json.has("hollow") && json.get("hollow").getAsBoolean();
         ladderX = json.has("ladder") ? json.getAsJsonArray("ladder").get(0).getAsInt() : -1;
@@ -332,6 +343,11 @@ public final class HsMap {
     /** Whether a deck's ladder stands on that tile's north side, up to the higher ground north of it. */
     public boolean ladderUp(int x, int y) {
         return kind(x, y) == 'l' && level(x, y - 1) > level(x, y);
+    }
+
+    /** Whether that tile is its water lying a block below the ground (sunk). */
+    public boolean sunken(int x, int y) {
+        return sunk && x >= 0 && y >= 0 && x < width && y < height && cells[y * width + x] == '~';
     }
 
     public boolean solid(int x, int y) {
