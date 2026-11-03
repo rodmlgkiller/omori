@@ -57,7 +57,8 @@ import java.util.UUID;
  * on its screen, her command refused, her REMOTE EXECUTOR typed into the RECYCLING MACHINE (beat
  * "tv_girl_monitors": then RecycleMachine.typeIn); after, she reminds OMORI of it (beat "tv_girl_remind"). Once OMORI has
  * it (tvgirl/RemoteExecutor), she talks it through (beat "tv_girl_executor", once: only then can it be used); after that
- * a word of hers (beat "tv_girl_executor_again").</li>
+ * a word of hers (beat "tv_girl_executor_again") until it has been used; used, how cool it is (beat "tv_girl_cool", once);
+ * after that, her offer of others' gameplay (beat "tv_girl_gameplay": YES, her TV's channels, tvgirl/TvStream).</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -290,7 +291,8 @@ public final class LadderStory {
                 }
                 return true;
             }
-            case "tv_girl", "tv_girl_mari", "tv_girl_monitors", "tv_girl_remind", "tv_girl_executor", "tv_girl_executor_again" -> {
+            case "tv_girl", "tv_girl_mari", "tv_girl_monitors", "tv_girl_remind", "tv_girl_executor", "tv_girl_executor_again", "tv_girl_cool",
+                 "tv_girl_gameplay" -> {
                 // She has said it: its bars again ("Mari?"'s eyes off it). With "Mari?": its cord to be plugged in (the red
                 // hand over it). Her monitors' scene over: the RECYCLING MACHINE asks for what she typed into it.
                 MariEntity mari = MariStory.find(player.server);
@@ -310,6 +312,11 @@ public final class LadderStory {
                 if (beat.equals("tv_girl_executor")) {
                     // She has talked OMORI through her REMOTE EXECUTOR: it can be used now.
                     com.omori.omorimod.tvgirl.RemoteExecutor.set(player, com.omori.omorimod.tvgirl.RemoteExecutor.data(player).withTalked(true));
+                }
+                if (beat.equals("tv_girl_cool")) {
+                    // She has said how cool it is: from now on, her offer of others' gameplay.
+                    com.omori.omorimod.tvgirl.RemoteExecutor.set(player,
+                            com.omori.omorimod.tvgirl.RemoteExecutor.data(player).atLeast(com.omori.omorimod.tvgirl.ExecutorData.BRAGGED));
                 }
                 player.serverLevel().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))
                         .forEach(tv -> syncCord(player.serverLevel(), tv));
@@ -412,11 +419,14 @@ public final class LadderStory {
         Vec3 stand = player.position().add(hopBack(tv, player.position()).multiply(HOP_REACH, 0, HOP_REACH));
         MariEntity mari = mariWith(player);
         // Its cord plugged in: her monitors on (once; after, she reminds OMORI of the machine). Once OMORI has her REMOTE
-        // EXECUTOR, she talks it through (once: only then can it be used); after that, a word of hers.
+        // EXECUTOR, she talks it through (once: only then can it be used); after that, a word of hers until it has been used;
+        // used, how cool it is (once); after that, her offer of others' gameplay (tvgirl/TvStream).
         Data data = data(player.server);
         String beat = !data.cordPlugged ? mari == null ? "tv_girl" : "tv_girl_mari" : !data.monitors ? "tv_girl_monitors"
                 : !com.omori.omorimod.tvgirl.RemoteExecutor.has(player) ? "tv_girl_remind"
-                : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).talked() ? "tv_girl_executor" : "tv_girl_executor_again";
+                : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).talked() ? "tv_girl_executor"
+                : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).used() ? "tv_girl_executor_again"
+                : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).bragged() ? "tv_girl_cool" : "tv_girl_gameplay";
         if (mari == null) {
             ForestStory.beat(player, beat);
             return;

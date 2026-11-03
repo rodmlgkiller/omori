@@ -11295,6 +11295,7 @@ public final class OmoriTestMod {
         tvExecutor(mc);
         tvHacks(mc);
         kiteKid(mc);
+        tvStream(mc);
     }
 
     /**
@@ -11805,6 +11806,228 @@ public final class OmoriTestMod {
             return true;
         });
         commands(1, "kill @e[type=item,distance=..10]");
+    }
+
+    /**
+     * TV GIRL's TV's channels (tvgirl/TvStream). Her REMOTE EXECUTOR talked through, not used yet: her word to use it, as
+     * before; used once (her menu of hacks): her word on how cool it is; then her offer of some sick gameplay, YES / NO. NO:
+     * "Boring...", nothing on. YES: the camera up to her screen, into it: her TV, OMORI alone on the server, so its own
+     * channel (CH 0: the camera in its eyes, its hotbar and status as its HUD shows them), the camera second and third person,
+     * its inventory as its own (the knife under the mouse, described); a while after, TV GIRL: it's only you, boring.
+     * Another channel (a villager far off in the Overworld, as a player there would be): its body along with them, unseen
+     * (SPECTATOR), the camera on them there; its own again: back where it stood, in survival. Off: the camera back, as it
+     * was. Left while away (as if): back where it stood as it comes in again.
+     */
+    private void tvStream(Minecraft mc) {
+        section("tv_stream");
+        Vec3[] tvAt = {null}, home = {null};
+        net.minecraft.world.entity.Entity[] other = {null};
+        int[] executors = {0};
+        CameraType[] cameraBefore = {null};
+        step(1, () -> {
+            WhiteSpaceSceneScreen.speed = 10;
+            cameraBefore[0] = mc.options.getCameraType();
+        });
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "vastforest unlock all", "mari reset", "effect give @s minecraft:resistance 900 4 true", "clear @s", "time set day", "weather clear");
+        serverCheck(5, "(her house by the way out, its cord plugged in, her monitors' scene been; her REMOTE EXECUTOR had, talked through, not used)", player -> {
+            com.omori.omorimod.headspace.LadderStory.readyForExecutorForTests(player);
+            executors[0] = PocketUtil.get(player).count(PocketItem.REMOTE_EXECUTOR);
+            if (executors[0] == 0) {
+                PocketUtil.add(player, PocketItem.REMOTE_EXECUTOR, 1);
+            }
+            com.omori.omorimod.tvgirl.RemoteExecutor.set(player, com.omori.omorimod.tvgirl.ExecutorData.EMPTY.withTalked(true));
+            tvAt[0] = com.omori.omorimod.headspace.LadderStory.tvSpot();
+            return com.omori.omorimod.tvgirl.RemoteExecutor.has(player) && !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).used();
+        });
+        serverCheck(1, "(\"Mari?\" not with it)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                mari.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+            }
+            return mari == null || mari.owner() == null;
+        });
+        Runnable facingHer = () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8",
+                tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6));
+        // Not used yet: her word to use it, as before.
+        step(1, () -> mc.player.getInventory().selected = 1);
+        step(1, facingHer);
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "her house touched, her REMOTE EXECUTOR not used yet: her word to use it (beat tv_girl_executor_again)",
+                player -> "tv_girl_executor_again".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+        until(140, "TV GIRL: \"Go on, try out my REMOTE EXECUTOR!...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.executor_again.0") && tvGirlSays());
+        advance("headspace.omori.story.tv_girl.executor_again.0");
+        until(80, "...over", () -> scene() == null);
+        // Used once: her menu of hacks (looking up, away from her house).
+        serverCheck(10, "(her REMOTE EXECUTOR equipped)", player -> {
+            com.omori.omorimod.tvgirl.RemoteExecutor.equip(player);
+            return com.omori.omorimod.tvgirl.RemoteExecutor.isEquippedOne(player.getInventory().getItem(com.omori.omorimod.tvgirl.RemoteExecutor.SLOT));
+        });
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -90",
+                tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
+        step(5, () -> mc.player.getInventory().selected = com.omori.omorimod.tvgirl.RemoteExecutor.SLOT);
+        step(2, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        until(20, "used: her menu of hacks", () -> mc.screen instanceof com.omori.omorimod.client.RemoteExecutorScreen);
+        serverUntil(10, "...used once, as far as she knows", player -> com.omori.omorimod.tvgirl.RemoteExecutor.data(player).used()
+                && !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).bragged());
+        step(1, () -> mc.setScreen(null));
+        // Touched again: how cool it is.
+        step(1, () -> mc.player.getInventory().selected = 1);
+        step(1, facingHer);
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "touched again, it used: how cool it is (beat tv_girl_cool)",
+                player -> "tv_girl_cool".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+        until(140, "TV GIRL: \"Did you see how cool it is?...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.cool.0") && tvGirlSays());
+        step(10, () -> screenshot("omoritest_tvstream_cool.png"));
+        advance("headspace.omori.story.tv_girl.cool.0");
+        until(60, "...\"In the meantime, just keep doing your thing...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.cool.1") && tvGirlSays());
+        advance("headspace.omori.story.tv_girl.cool.1");
+        until(80, "...over", () -> scene() == null);
+        serverCheck(5, "...said: her offer from now on", player -> com.omori.omorimod.tvgirl.RemoteExecutor.data(player).bragged());
+        // Her offer: NO.
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "touched again: her offer (beat tv_girl_gameplay)",
+                player -> "tv_girl_gameplay".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+        until(140, "TV GIRL: \"I don't have anything new yet. Do you want to see some sick gameplay?\" YES / NO",
+                () -> sceneLineIs("headspace.omori.story.tv_girl.gameplay.0") && tvGirlSays() && scene().choices().size() == 2);
+        step(5, () -> screenshot("omoritest_tvstream_offer.png"));
+        step(1, () -> scene().choose(1));
+        until(60, "NO: \"Boring...\"", () -> sceneLineIs("headspace.omori.story.tv_girl.gameplay.no") && tvGirlSays());
+        step(5, () -> screenshot("omoritest_tvstream_boring.png"));
+        advance("headspace.omori.story.tv_girl.gameplay.no");
+        until(80, "...over, nothing on", () -> scene() == null && !com.omori.omorimod.client.TvStreamClient.on());
+        serverCheck(5, "...not watching anything", player -> !com.omori.omorimod.tvgirl.TvStream.watching(player));
+        // Her offer: YES.
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        until(140, "her offer again", () -> sceneLineIs("headspace.omori.story.tv_girl.gameplay.0") && scene().choices().size() == 2);
+        serverCheck(1, "(where it stands)", player -> {
+            home[0] = player.position();
+            return true;
+        });
+        step(1, () -> {
+            WhiteSpaceSceneScreen.speed = 1;
+            scene().choose(0);
+        });
+        until(30, "YES: the camera gliding up to her screen", com.omori.omorimod.client.ForestStoryClient::cinematicForTests);
+        for (int i = 0; i < 2; i++) {
+            int k = i;
+            step(i == 0 ? 3 : 10, () -> screenshot("omoritest_tvstream_zoom_" + k + ".png"));
+        }
+        until(120, "...into it: her TV", () -> mc.screen instanceof com.omori.omorimod.client.TvStreamScreen);
+        step(1, () -> screenshot("omoritest_tvstream_tuning.png"));
+        serverUntil(20, "...on: alone on the server, its own channel (not away: in survival where it stood)", player ->
+                com.omori.omorimod.tvgirl.TvStream.watching(player) && !com.omori.omorimod.tvgirl.TvStream.awayForTests(player)
+                        && player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL && player.position().distanceTo(home[0]) < 0.5);
+        until(40, "...the camera in its own eyes (the static gone)", () -> com.omori.omorimod.client.TvStreamClient.readyForTests()
+                && mc.getCameraEntity() == mc.player);
+        step(1, () -> check("...its channels: only itself (CH 0)",
+                com.omori.omorimod.client.TvStreamScreen.channelsForTests().equals(List.of(mc.player.getGameProfile().getName()))));
+        step(5, () -> screenshot("omoritest_tvstream_self.png"));
+        // The camera: second person, third, first.
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(1));
+        step(5, () -> {
+            Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+            boolean inside = mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, mc.player.getBoundingBox().inflate(16))
+                    .stream().anyMatch(t -> t.getBoundingBox().contains(camera));
+            LOGGER.info("[OMORITEST] second person camera at {} (in her house: {})", camera, inside);
+            check("2ND: facing it (the camera before her house, not in it)", mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT && !inside);
+            screenshot("omoritest_tvstream_second.png");
+        });
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(2));
+        step(5, () -> {
+            check("3RD: behind it", mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK);
+            screenshot("omoritest_tvstream_third.png");
+        });
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(0));
+        step(2, () -> check("1ST: its eyes", mc.options.getCameraType() == CameraType.FIRST_PERSON));
+        // Its inventory, as its own: the SHINY KNIFE under the mouse, described.
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.optionForTests(2));
+        step(2, () -> {
+            int[] at = com.omori.omorimod.client.TvStreamScreen.slotForTests(0);
+            mouseAt(at[0], at[1]);
+        });
+        step(5, () -> {
+            check("its inventory shown, the SHINY KNIFE under the mouse described", KnifeRules.isKnife(com.omori.omorimod.client.TvStreamScreen.hoveredForTests()));
+            screenshot("omoritest_tvstream_inventory.png");
+        });
+        step(1, () -> {
+            com.omori.omorimod.client.TvStreamScreen.optionForTests(2);
+            mouseAt(4, 4);
+        });
+        // Alone a while: TV GIRL says so.
+        until(com.omori.omorimod.tvgirl.TvStream.ALONE_TICKS + 40, "alone, its own channel a while: TV GIRL: \"Well, it's only you...\"",
+                () -> boxSays("message.omori.tv_stream.alone"));
+        step(40, () -> screenshot("omoritest_tvstream_alone.png"));
+        // Another channel: someone far off in the Overworld (a villager standing still, as a player there would be).
+        serverCheck(1, "(someone far off in the Overworld: a villager standing still; on its channel)", player -> {
+            net.minecraft.server.level.ServerLevel overworld = player.server.overworld();
+            overworld.getChunk(BlockPos.containing(2000.5, -60, 2000.5));
+            var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(overworld);
+            villager.moveTo(2000.5, -60, 2000.5, 30, 0);
+            villager.setNoAi(true);
+            villager.setInvulnerable(true);
+            villager.setCustomName(Component.literal("TV GIRL'S GUEST"));
+            overworld.addFreshEntity(villager);
+            other[0] = villager;
+            com.omori.omorimod.tvgirl.TvStream.watchForTests(player, villager);
+            return true;
+        });
+        serverUntil(40, "...its body along with them there, unseen (SPECTATOR, away)", player -> com.omori.omorimod.tvgirl.TvStream.awayForTests(player)
+                && player.isSpectator() && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD && player.distanceTo(other[0]) < 2);
+        until(200, "...the camera on them there, her TV again after the loading screen", () -> mc.level != null
+                && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && mc.screen instanceof com.omori.omorimod.client.TvStreamScreen
+                && mc.getCameraEntity() instanceof net.minecraft.world.entity.npc.Villager && com.omori.omorimod.client.TvStreamClient.readyForTests());
+        step(10, () -> screenshot("omoritest_tvstream_other.png"));
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(2));
+        step(5, () -> screenshot("omoritest_tvstream_other_third.png"));
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(0));
+        // Its own channel again: back where it stood, as it was.
+        serverCheck(1, "(its own channel again)", player -> {
+            com.omori.omorimod.tvgirl.TvStream.homeForTests(player);
+            return true;
+        });
+        serverUntil(40, "...back where it stood, as it was (survival, not away)", player -> !com.omori.omorimod.tvgirl.TvStream.awayForTests(player)
+                && !player.isSpectator() && player.level().dimension() == Headspace.LEVEL && player.position().distanceTo(home[0]) < 0.5
+                && !player.getData(com.omori.omorimod.ModAttachments.TV_HOME).known());
+        until(200, "...her TV again, the camera in its eyes", () -> mc.level != null && mc.level.dimension() == Headspace.LEVEL
+                && mc.screen instanceof com.omori.omorimod.client.TvStreamScreen && mc.getCameraEntity() == mc.player
+                && com.omori.omorimod.client.TvStreamClient.readyForTests());
+        // Off.
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.optionForTests(4));
+        step(5, () -> check("off: no TV, the camera back in its eyes, as it was", mc.screen == null && !com.omori.omorimod.client.TvStreamClient.on()
+                && mc.getCameraEntity() == mc.player && mc.options.getCameraType() == cameraBefore[0]));
+        serverCheck(5, "...not watching", player -> !com.omori.omorimod.tvgirl.TvStream.watching(player) && !player.isSpectator());
+        // Left while away (as if): back where it stood as it comes in again.
+        serverCheck(1, "(as if it had left while away: its place kept, a spectator in the Overworld)", player -> {
+            player.setData(com.omori.omorimod.ModAttachments.TV_HOME, new com.omori.omorimod.tvgirl.TvHome(
+                    new com.omori.omorimod.whitespace.ReturnPoint(Headspace.LEVEL, home[0].x, home[0].y, home[0].z, 0, 0),
+                    net.minecraft.world.level.GameType.SURVIVAL));
+            player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            player.teleportTo(player.server.overworld(), 2003.5, -60, 2003.5, 0, 0);
+            return true;
+        });
+        serverCheck(40, "(in again)", player -> {
+            com.omori.omorimod.tvgirl.TvStream.loginForTests(player);
+            return true;
+        });
+        serverUntil(20, "...back where it stood, in survival, its place forgotten", player -> player.level().dimension() == Headspace.LEVEL
+                && !player.isSpectator() && player.position().distanceTo(home[0]) < 0.5 && !player.getData(com.omori.omorimod.ModAttachments.TV_HOME).known());
+        serverCheck(20, "(the villager gone; its REMOTE EXECUTOR put away)", player -> {
+            if (other[0] != null) {
+                other[0].discard();
+            }
+            com.omori.omorimod.tvgirl.RemoteExecutor.unequip(player);
+            if (executors[0] == 0) {
+                PocketUtil.add(player, PocketItem.REMOTE_EXECUTOR, -1);
+            }
+            return true;
+        });
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "gamerule sendCommandFeedback true");
     }
 
     /**

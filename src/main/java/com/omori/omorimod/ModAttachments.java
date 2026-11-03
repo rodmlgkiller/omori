@@ -225,6 +225,16 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /**
+     * omori:tv_home, players only: where a player watching someone else on TV GIRL's TV stood, the way it looked, its game
+     * mode (tvgirl/TvStream: its body along with whoever it watches meanwhile, unseen), to come back to; kept until it is
+     * back (left meanwhile, or the server stopped: back as it comes in again).
+     */
+    public static final Supplier<AttachmentType<com.omori.omorimod.tvgirl.TvHome>> TV_HOME = ATTACHMENTS.register("tv_home",
+            () -> AttachmentType.builder(() -> com.omori.omorimod.tvgirl.TvHome.NONE)
+                    .serialize(com.omori.omorimod.tvgirl.TvHome.CODEC, com.omori.omorimod.tvgirl.TvHome::known)
+                    .build());
+
     private ModAttachments() {
     }
 }

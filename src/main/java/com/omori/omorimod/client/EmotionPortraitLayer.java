@@ -92,9 +92,23 @@ public final class EmotionPortraitLayer {
             return;
         }
 
-        Emotion emotion = EmotionUtil.get(player);
+        // Being taken back to WHITE SPACE: its TOAST face (UNCONSCIOUS); just saved by its PLOT ARMOR: "did not
+        // succumb" (OmoriSource: statusFaceIndex 3, statusBackIndex 11 while $gameTemp._secondChance).
+        int extra = DefeatClient.taken() ? 1 : PlotArmorClient.justSaved() ? 0 : -1;
+        draw(graphics, EmotionUtil.get(player), player.hurtTime > 0, extra, player.getHealth(), player.getMaxHealth(), JuiceUtil.get(player),
+                player.getId(), true);
+    }
+
+    /**
+     * The portrait at the screen's bottom left: {@code emotion}'s, hurt or not, OMORI's {@code extra} face (-1: none), that
+     * HEART and JUICE, the skills of {@code entityId} played over its face. {@code own}: the player's own (its PLOT ARMOR's
+     * badge, its damage props too); else someone else's, as TV GIRL's TV shows it (TvStreamScreen).
+     */
+    static void draw(GuiGraphics graphics, Emotion emotion, boolean hurt, int extra, float heart, float maxHeart, Juice juice, int entityId,
+                     boolean own) {
+        Minecraft mc = Minecraft.getInstance();
         Sprites sprites = Sprites.of(emotion);
-        Face face = player.hurtTime > 0 ? HURT_FACE : sprites.face();
+        Face face = hurt ? HURT_FACE : sprites.face();
         int animationFrame = (int) (Util.getMillis() / FACE_FRAME_MS % FACE_FRAMES);
 
         double guiScale = mc.getWindow().getGuiScale();
@@ -111,9 +125,6 @@ public final class EmotionPortraitLayer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        // Being taken back to WHITE SPACE: its TOAST face (UNCONSCIOUS); just saved by its PLOT ARMOR: "did not
-        // succumb" (OmoriSource: statusFaceIndex 3, statusBackIndex 11 while $gameTemp._secondChance).
-        int extra = DefeatClient.taken() ? 1 : PlotArmorClient.justSaved() ? 0 : -1;
         if (extra >= 0) {
             graphics.blit(EXTRA_BACKS, WINDOW_X, WINDOW_Y, extra * 100 + BG_INSET_U, BG_INSET_V, WINDOW_W, WINDOW_H, 200, 100);
             graphics.blit(EXTRA_FACES, WINDOW_X, WINDOW_Y, animationFrame * 106 + FACE_INSET_U, extra * 106 + FACE_INSET_V,
@@ -128,7 +139,7 @@ public final class EmotionPortraitLayer {
                     WINDOW_W, WINDOW_H, FACES_W, FACES_H);
         }
         // A skill being cast (SAD POEM's book...) plays over the face.
-        SkillAnimations.drawOnPortrait(graphics, player.getId(), WINDOW_X, WINDOW_Y, WINDOW_W, WINDOW_H);
+        SkillAnimations.drawOnPortrait(graphics, entityId, WINDOW_X, WINDOW_Y, WINDOW_W, WINDOW_H);
         graphics.blit(OmoriSprites.COMBAT, 0, 0, FRAME_U, FRAME_V, FRAME_W, FRAME_H, OmoriSprites.COMBAT_W, OmoriSprites.COMBAT_H);
         graphics.blit(EMOTIONS,
                 LABEL_BOX_X + (LABEL_BOX_W - sprites.labelW()) / 2, LABEL_BOX_Y + (LABEL_BOX_H - sprites.labelH()) / 2,
@@ -136,16 +147,17 @@ public final class EmotionPortraitLayer {
 
         SpriteSink sink = SpriteSink.gui(graphics);
         OmoriSprites.drawBar(sink, OmoriSprites.Bar.HEART, SLOT_X, HEART_SLOT_Y,
-                player.getHealth() / player.getMaxHealth(), Mth.ceil(player.getHealth()), Mth.ceil(player.getMaxHealth()), false);
-        Juice juice = JuiceUtil.get(player);
+                maxHeart > 0 ? heart / maxHeart : 0, Mth.ceil(heart), Mth.ceil(maxHeart), false);
         OmoriSprites.drawBar(sink, OmoriSprites.Bar.JUICE, SLOT_X, JUICE_SLOT_Y,
                 juice.ratio(), juice.current(), juice.max(), false);
 
-        // Its PLOT ARMOR, beside the frame's top right.
-        PlotArmorClient.drawBadge(graphics, FRAME_W + BADGE_GAP, WINDOW_Y);
+        if (own) {
+            // Its PLOT ARMOR, beside the frame's top right.
+            PlotArmorClient.drawBadge(graphics, FRAME_W + BADGE_GAP, WINDOW_Y);
 
-        // Damage / heal / juice props on the player itself pop up above the frame.
-        DamagePopups.drawOwn(sink, FRAME_W / 2, -POPUP_GAP);
+            // Damage / heal / juice props on the player itself pop up above the frame.
+            DamagePopups.drawOwn(sink, FRAME_W / 2, -POPUP_GAP);
+        }
 
         RenderSystem.disableBlend();
         pose.popPose();

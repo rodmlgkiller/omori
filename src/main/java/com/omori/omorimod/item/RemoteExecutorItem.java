@@ -50,6 +50,8 @@ public class RemoteExecutorItem extends Item {
         }
         if (level.isClientSide()) {
             RemoteExecutor.openScreen.run();
+        } else if (player instanceof ServerPlayer serverPlayer) {
+            RemoteExecutor.used(serverPlayer);
         }
         return InteractionResultHolder.consume(stack);
     }

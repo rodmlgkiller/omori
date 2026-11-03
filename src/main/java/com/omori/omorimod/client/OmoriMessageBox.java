@@ -159,9 +159,20 @@ public final class OmoriMessageBox {
 
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || TvStreamClient.on()) {
+            // (Not drawn, still going on. Looking into TV GIRL's TV, the HUD is hidden: her TV draws the box over itself,
+            // drawOver.)
+            update(Util.getMillis());
+            return;
+        }
+        drawOver(graphics);
+    }
+
+    /** The line being said, if any, typed out as it goes: over whatever is drawn (TV GIRL's TV: TvStreamScreen). */
+    static void drawOver(GuiGraphics graphics) {
         long now = Util.getMillis();
         update(now);
-        if (current == null || mc.options.hideGui) {
+        if (current == null) {
             return;
         }
         float open = openness(now);

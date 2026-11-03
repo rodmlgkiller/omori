@@ -433,6 +433,8 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "tv_girl_remind" -> screen.tvGirlRemind();
             case "tv_girl_executor" -> screen.tvGirlExecutor(false);
             case "tv_girl_executor_again" -> screen.tvGirlExecutor(true);
+            case "tv_girl_cool" -> screen.tvGirlCool();
+            case "tv_girl_gameplay" -> screen.tvGirlGameplay();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -830,6 +832,50 @@ public class WhiteSpaceSceneScreen extends Screen {
             }
         }
         then(call(ForestStoryClient::unfocus));
+    }
+
+    /**
+     * Her REMOTE EXECUTOR used once, touched again: TV GIRL asks if OMORI saw how cool it is; more to come as she learns
+     * how this world works; meanwhile, come to her to see others' gameplay (LadderStory.finished: her offer from now on).
+     */
+    private void tvGirlCool() {
+        boxLow = true;
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        if (tv != null) {
+            then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
+        }
+        then(wait(TV_GIRL_COMES), message(Component.literal("TV GIRL"), storyLine("tv_girl.cool.0")),
+                message(Component.literal("TV GIRL"), storyLine("tv_girl.cool.1")), call(ForestStoryClient::unfocus));
+    }
+
+    /** YES to some gameplay: the camera's glide up to her screen (frames), and where it ends (the house's pixels: before it, filling the view). */
+    private static final int TV_ZOOM = 50;
+    private static final net.minecraft.world.phys.Vec3 TV_ZOOM_TO = new net.minecraft.world.phys.Vec3(0, 30, 17 + 12);
+
+    /**
+     * After her word on it, touched again: nothing new yet; does OMORI want to see some sick gameplay? NO: "Boring...".
+     * YES: the camera glides up to her screen, into it: her TV's channels (TvStreamClient: once this is over).
+     */
+    private void tvGirlGameplay() {
+        boxLow = true;
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        net.minecraft.world.phys.Vec3 screen = tv == null ? null : TvHouseRenderer.world(tv, TV_SCREEN);
+        if (screen != null) {
+            then(call(() -> ForestStoryClient.focus(screen, 30)));
+        }
+        then(wait(TV_GIRL_COMES), message(Component.literal("TV GIRL"), storyLine("tv_girl.gameplay.0"), List.of(line("yes"), line("no")), 1, choice -> {
+            if (choice != 0 || tv == null) {
+                now(message(Component.literal("TV GIRL"), storyLine("tv_girl.gameplay.no")), call(ForestStoryClient::unfocus));
+                return;
+            }
+            now(call(() -> {
+                var player = Minecraft.getInstance().player;
+                if (player != null) {
+                    TvStreamClient.zoom();
+                    ForestStoryClient.cinematic(player.getEyePosition(), TvHouseRenderer.world(tv, TV_ZOOM_TO), screen, TV_ZOOM * 1000L / 60);
+                }
+            }), wait(TV_ZOOM), call(() -> TvStreamClient.lookInto(tv.getId())));
+        }));
     }
 
     /** TV GIRL's line {@code n} in her monitors' scene (her name over it). */

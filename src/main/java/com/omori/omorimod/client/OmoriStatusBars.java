@@ -52,8 +52,8 @@ public final class OmoriStatusBars {
     private static final double MAX_GUI_PER_SPRITE_PIXEL = 0.72;
 
     /** exp.png: 182x5 background on top, 182x5 fill below (same size as the vanilla bar). */
-    private static final ResourceLocation EXP = OmoriSprites.rl("textures/exp.png");
-    private static final int EXP_W = 182, EXP_H = 5, EXP_FILL_V = 5;
+    static final ResourceLocation EXP = OmoriSprites.rl("textures/exp.png");
+    static final int EXP_W = 182, EXP_H = 5, EXP_FILL_V = 5;
 
     private OmoriStatusBars() {
     }
@@ -134,8 +134,8 @@ public final class OmoriStatusBars {
         return Math.max(1, Math.floor(guiScale * MAX_GUI_PER_SPRITE_PIXEL)) / guiScale;
     }
 
-    /** Draws one bar on the row given by leftHeight / rightHeight and returns how much that height must grow. */
-    private static int drawBar(GuiGraphics graphics, OmoriSprites.Bar bar, int stackHeight, boolean alignRight,
+    /** Draws one bar on the row given by leftHeight / rightHeight and returns how much that height must grow (also TvStreamHud's). */
+    static int drawBar(GuiGraphics graphics, OmoriSprites.Bar bar, int stackHeight, boolean alignRight,
                                float ratio, int current, int max) {
         double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
         double scale = guiPerSpritePixel(guiScale);

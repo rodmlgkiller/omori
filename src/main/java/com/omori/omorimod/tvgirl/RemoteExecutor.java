@@ -139,6 +139,13 @@ public final class RemoteExecutor {
         OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".pocket.stored", name()));
     }
 
+    /** Used (its menu of hacks opened, TV GIRL having talked it through): once is enough for her word on it (LadderStory). */
+    public static void used(ServerPlayer player) {
+        if (!data(player).used()) {
+            set(player, data(player).atLeast(ExecutorData.USED));
+        }
+    }
+
     /** Used before TV GIRL has talked the player through it: she wants to, in front of her house (it's more dramatic). */
     public static void talkFirst(ServerPlayer player) {
         ModSounds.playAt(player, ModSounds.HEADSPACE_TV_BLIP);
