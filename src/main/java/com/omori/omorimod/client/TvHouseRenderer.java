@@ -71,8 +71,10 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
     private static final int BUBBLE_FRAMES = 8, BUBBLE_SPEED = 8, BUBBLE_WAIT = 12, BUBBLE_BURSTS = 6;
     /** How long (ticks) each of her steps takes while she walks (bobbing up a little each). */
     private static final float STEP = 5, STEP_BOB = 1.5F;
-    /** What its screen shows, by TvHouseEntity's SCREEN. */
-    public static final String BARS = "bars", STATIC = "static", TV_GIRL = "tv_girl";
+    /** What its screen shows, by TvHouseEntity's SCREEN; for the player looking into its TV, what it sees on its own (TvStreamClient). */
+    public static final String BARS = "bars", STATIC = "static", TV_GIRL = "tv_girl", MIRROR = "tv_stream";
+    /** For tests: when a house's screen last showed what the player sees (ms; -1: never). */
+    private static long mirroredAt = -1;
 
     /**
      * A box (pixels), its faces' pixels in the texture; turned {@code angle} degrees about {@code axis} through (ox, oy,
@@ -241,7 +243,8 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         }
         float switching = age - entity.switchedAt;
         boolean girl = entity.screen() == TvHouseEntity.TV_GIRL;
-        String picture = switching >= 0 && switching < TvHouseEntity.SWITCH_TICKS ? STATIC : girl ? TV_GIRL : BARS;
+        // (The player looking into its TV: what it sees on its own screen, on this one.)
+        String picture = TvStreamClient.mirrors(entity) ? MIRROR : switching >= 0 && switching < TvHouseEntity.SWITCH_TICKS ? STATIC : girl ? TV_GIRL : BARS;
         // (Its cord plugged in: glitching hard a while, till it holds.)
         float surge = surge();
         draw(pose, buffers, 1, surge, surge > 0 ? (long) (age * 7) : 0, picture, age, girl ? acting(entity, age) : null, age,
@@ -332,6 +335,21 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
      */
     private static void drawScreen(PoseStack pose, MultiBufferSource buffers, String name, float ticks, @Nullable Acting doing, float age,
                                    float alpha) {
+        if (MIRROR.equals(name)) {
+            // What the player sees on its own screen, the middle of it, as wide as this one fits; the glass over it.
+            pose.pushPose();
+            pose.scale(TvHouseEntity.SCALE, TvHouseEntity.SCALE, TvHouseEntity.SCALE);
+            float[] uv = TvStreamClient.mirrorUv((screenX1 - screenX0) / Math.max(1, screenY1 - screenY0));
+            quad(buffers.getBuffer(RenderType.entitySolid(TvStreamClient.MIRROR)), pose, screenX0, screenY0, screenX1, screenY1, screenZ,
+                    uv[0], uv[1], uv[2], uv[3], alpha);
+            if (glass != null) {
+                quad(buffers.getBuffer(RenderType.entityTranslucent(glass)), pose, screenX0, screenY0, screenX1, screenY1, screenZ + GLASS_OUT, 0, 0, 1, 1,
+                        alpha);
+            }
+            pose.popPose();
+            mirroredAt = net.minecraft.Util.getMillis();
+            return;
+        }
         Show girl = TV_GIRL.equals(name) ? show : null;
         Picture picture = girl != null ? girl.room : PICTURES.get(name);
         if (picture == null) {
@@ -614,6 +632,11 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
             out.addVertex(m, c[0], c[1], z).setColor(colour).setUv(c[2], c[3]).setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(LightTexture.FULL_BRIGHT).setNormal(at, 0, 1, 0);
         }
+    }
+
+    /** For tests: when a house's screen last showed what the player sees on its own (ms; -1: never). */
+    public static long mirroredAtForTests() {
+        return mirroredAt;
     }
 
     /** For tests: what TV GIRL was doing when last drawn (her sprite's name), or null. */

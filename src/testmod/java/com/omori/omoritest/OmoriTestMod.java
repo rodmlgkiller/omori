@@ -11942,6 +11942,17 @@ public final class OmoriTestMod {
             check("3RD: behind it", mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK);
             screenshot("omoritest_tvstream_third.png");
         });
+        // Her house seen (in this world): its own screen shows what the player sees on its own, her menu too.
+        long[] copied = {0};
+        step(10, () -> {
+            copied[0] = com.omori.omorimod.client.TvStreamClient.mirrorCopiesForTests();
+            long ago = net.minecraft.Util.getMillis() - com.omori.omorimod.client.TvHouseRenderer.mirroredAtForTests();
+            LOGGER.info("[OMORITEST] frames copied for her screen {}, her screen showing them {} ms ago", copied[0], ago);
+            check("her house's own screen showing what the player sees (her house in this world: its frames copied)", copied[0] > 10 && ago < 500);
+        });
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.optionForTests(0));
+        step(10, () -> screenshot("omoritest_tvstream_mirror.png"));
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.optionForTests(0));
         step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(0));
         step(2, () -> check("1ST: its eyes", mc.options.getCameraType() == CameraType.FIRST_PERSON));
         // Its inventory, as its own: the SHINY KNIFE under the mouse, described.
@@ -11981,7 +11992,12 @@ public final class OmoriTestMod {
         until(200, "...the camera on them there, her TV again after the loading screen", () -> mc.level != null
                 && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && mc.screen instanceof com.omori.omorimod.client.TvStreamScreen
                 && mc.getCameraEntity() instanceof net.minecraft.world.entity.npc.Villager && com.omori.omorimod.client.TvStreamClient.readyForTests());
-        step(10, () -> screenshot("omoritest_tvstream_other.png"));
+        step(10, () -> {
+            screenshot("omoritest_tvstream_other.png");
+            copied[0] = com.omori.omorimod.client.TvStreamClient.mirrorCopiesForTests();
+        });
+        step(20, () -> check("...her house not in this world: nothing copied for its screen",
+                com.omori.omorimod.client.TvStreamClient.mirrorCopiesForTests() == copied[0]));
         step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(2));
         step(5, () -> screenshot("omoritest_tvstream_other_third.png"));
         step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(0));

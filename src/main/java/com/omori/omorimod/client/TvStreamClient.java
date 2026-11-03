@@ -35,7 +35,10 @@ import java.util.UUID;
  * (TvStreamScreen), the server told (TvStreamControlPayload). On, meanwhile: the camera on whoever it shows once they are
  * there (static until then, and as the channel changes); the game's HUD hidden (her TV shows theirs); the player's own
  * body not drawn while it goes along with someone else; static over the loading screen of a channel in another dimension,
- * her TV opened again once the world is there. Off: the camera back in the player's head, its mode as it was.
+ * her TV opened again once the world is there. Her house's own screen, for the player only, showing what it sees on its
+ * own (mirror: the whole of it, her menu too, copied each frame) wherever it sees that house: in its own dimension only
+ * (in another one, it isn't there to be seen, so nothing is copied for it). Off: the camera back in the player's head, its
+ * mode as it was.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class TvStreamClient {
@@ -44,10 +47,20 @@ public final class TvStreamClient {
     private static final int STATIC_FRAMES = 4, STATIC_W = 48, STATIC_H = 32;
     /** Static at least this long as the channel changes (ms), then fading out (ms). */
     private static final long STATIC_MS = 450, FADE_MS = 250;
+    /** What the player sees, copied for her house's screen (MIRROR_H pixels tall: as wide as its window is). */
+    public static final ResourceLocation MIRROR = OmoriSprites.rl("dynamic/tv_stream_mirror");
+    private static final int MIRROR_H = 288;
 
     /** Her house looked into (its id), her scene still to end; -1: none. Whether the camera is gliding up to her screen. */
     private static int pending = -1;
     private static boolean zooming;
+    /** Her house it looked into (its id; -1: none): its screen showing what the player sees, while it is on. */
+    private static int house = -1;
+    @Nullable
+    private static com.mojang.blaze3d.pipeline.TextureTarget mirror;
+    private static boolean mirrorKnown;
+    /** For tests: how many times what the player sees has been copied for her screen. */
+    private static long copies;
     /** Whether it is on; what the server last said it shows. */
     private static boolean on;
     @Nullable
@@ -71,6 +84,7 @@ public final class TvStreamClient {
     /** Her house's screen looked into (its id): her TV once her scene is over. */
     static void lookInto(int tv) {
         pending = tv;
+        house = tv;
     }
 
     /** Whether her TV is on (or about to be): the HUD hidden, her TV over everything. */
@@ -126,6 +140,7 @@ public final class TvStreamClient {
         on = false;
         pending = -1;
         zooming = false;
+        house = -1;
         last = null;
         showing = null;
         if (mc.screen instanceof TvStreamScreen) {
@@ -281,12 +296,86 @@ public final class TvStreamClient {
         }
     }
 
+    // ---------------------------------------------------------------- her house's own screen
+
+    /** Its texture there (MIRROR): what the player saw last frame. */
+    private static final class Mirror extends net.minecraft.client.renderer.texture.AbstractTexture {
+        @Override
+        public void load(net.minecraft.server.packs.resources.ResourceManager manager) {
+        }
+
+        @Override
+        public int getId() {
+            return mirror != null ? mirror.getColorTextureId() : super.getId();
+        }
+    }
+
+    /**
+     * The frame drawn, all of it (the view, her menu over it), copied small for her house's screen: while it is on, and only
+     * with her house in this world (else it isn't there to be seen).
+     */
+    @SubscribeEvent
+    public static void onRenderFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!on || house < 0 || mc.level == null || !(mc.level.getEntity(house) instanceof com.omori.omorimod.headspace.TvHouseEntity)) {
+            return;
+        }
+        com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
+        int width = Math.max(1, Math.round(MIRROR_H * main.width / (float) Math.max(1, main.height)));
+        if (mirror == null || mirror.width != width || mirror.height != MIRROR_H) {
+            if (mirror != null) {
+                mirror.destroyBuffers();
+            }
+            mirror = new com.mojang.blaze3d.pipeline.TextureTarget(width, MIRROR_H, false, Minecraft.ON_OSX);
+            mirror.setFilterMode(org.lwjgl.opengl.GL11.GL_LINEAR);
+        }
+        if (!mirrorKnown) {
+            mirrorKnown = true;
+            mc.getTextureManager().register(MIRROR, new Mirror());
+        }
+        com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
+        com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, mirror.frameBufferId);
+        com.mojang.blaze3d.platform.GlStateManager._glBlitFrameBuffer(0, 0, main.width, main.height, 0, 0, mirror.width, mirror.height,
+                org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT, org.lwjgl.opengl.GL11.GL_LINEAR);
+        main.bindWrite(true);
+        copies++;
+    }
+
+    /** Whether that house's screen shows what the player sees (it is the one it looked into, its TV on, a frame copied). */
+    public static boolean mirrors(com.omori.omorimod.headspace.TvHouseEntity entity) {
+        return on && entity.getId() == house && mirror != null;
+    }
+
+    /**
+     * Which part of the copy her screen shows ({@code aspect}: her screen's, wide by tall): the middle of it, as wide as
+     * fits; u0, v0 (its top), u1, v1 (its bottom: pictures drawn into are upside down).
+     */
+    public static float[] mirrorUv(float aspect) {
+        float own = mirror == null ? aspect : mirror.width / (float) Math.max(1, mirror.height);
+        float u0 = 0, v0 = 1, u1 = 1, v1 = 0;
+        if (own > aspect) {
+            u0 = (1 - aspect / own) / 2;
+            u1 = 1 - u0;
+        } else {
+            float cut = (1 - own / aspect) / 2;
+            v0 = 1 - cut;
+            v1 = cut;
+        }
+        return new float[]{u0, v0, u1, v1};
+    }
+
+    /** For tests: how many frames have been copied for her house's screen. */
+    public static long mirrorCopiesForTests() {
+        return copies;
+    }
+
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         Minecraft mc = Minecraft.getInstance();
         on = false;
         pending = -1;
         zooming = false;
+        house = -1;
         last = null;
         showing = null;
         if (cameraBefore != null) {
