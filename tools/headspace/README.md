@@ -99,6 +99,32 @@ frame), puts its picture in the things atlas and stands it there as a thing of i
 
     java -cp gson-2.10.jar PierLadder.java <omori/src/main/resources/assets/omori> 90 9 6
 
+## PYREFLY FOREST's grounds (`Clearings.java`, `Remnants.java`, `Plateaus.java`)
+
+PYREFLY FOREST (152-163, 349-354) paints its floor dark and its clearings teal, their edges organic (a band of a colour
+between them, blades of it into the dark); under its trees the floor goes on in plain tiles, so where Hs stood the
+trees up the ground showed squares. `Clearings.java` finds the cuts (8 px or more in a straight line where dark meets
+teal, nothing between): a piece whose edges are mostly cuts takes the colour round it (its marks with it); near the
+cuts left, the edge is smoothed (a square window's majority) and gets the band and its blades; slivers of trunks (marks
+2 px wide, 10 or more tall) go. Run on 153-163 and 349-354 (152 is hand-painted otherwise), which are in `USER_GROUND`
+since:
+
+    java Clearings.java <omori/src/main/resources/assets/omori> [--debug dir] 153 154 155 ...
+
+Their rails mended where a tree took a piece (a straight piece of the same rails copied; `Repaint` copies need no
+OMORI map): `Repaint <any dir> <res> 156 3,7=4,7`, `158 8,4=9,4`, `160 15,10=15,11`.
+
+`Remnants.java` paints out what is left of a tree on the ground in the boxes given (every pixel not PYREFLY's ground
+takes the nearest ground pixel's colour): map 162's five canopy bottoms at its paths' ends:
+
+    java Remnants.java <res> 162 287,159,374,190 671,159,758,190 94,255,182,286 767,383,854,414 158,447,246,478
+
+`Plateaus.java` writes the heights OMORI draws as faces where Hs left the ground flat, from `pyrefly_plateaus.txt`
+(levels by rows, kinds 'f' and 'r' by tiles, and `sides`: the map's own face drawn on its raised ground's sides instead
+of the playground's cliff, `HsMap.sidesX`): 154's and 156's plateaus (156's with its stairs):
+
+    java -cp gson-2.10.jar Plateaus.java <res> pyrefly_plateaus.txt
+
 ## Pinwheels (`Pinwheels.java`)
 
 Hs draws each pinwheel whole (its head, DW_VastForest's pole under it down to the ground, at the very column OMORI

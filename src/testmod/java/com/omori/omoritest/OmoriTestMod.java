@@ -10228,6 +10228,53 @@ public final class OmoriTestMod {
         });
         commands(1, "gamemode survival", "fear @s drowning afraid");
 
+        section("pyrefly_look");
+        // PYREFLY FOREST's maps from above (its fear of spiders overcome meanwhile): each map's view (map, tile x, tile y).
+        int[][] pyreflyViews = {{153, 17, 12}, {153, 38, 13}, {154, 10, 8}, {154, 20, 12}, {155, 12, 17}, {156, 17, 8}, {156, 6, 13},
+                {157, 12, 12}, {158, 10, 14}, {158, 19, 3}, {159, 12, 26}, {160, 6, 5}, {160, 20, 10}, {161, 55, 28}, {161, 30, 16},
+                {162, 15, 12}, {163, 12, 22}, {349, 12, 10}, {350, 14, 18}, {351, 12, 12}, {352, 12, 11}, {353, 12, 11}, {354, 12, 12}};
+        commands(1, "class @s omori", "gamemode spectator", "vastforest unlock all", "time set noon", "weather clear", "fear @s spiders overcome");
+        step(1, () -> mc.options.hideGui = true);
+        for (int[] view : pyreflyViews) {
+            HsWorld.Placement at = HsWorld.placement(view[0]);
+            Vec3 middle = new Vec3(at.blockX(view[1]) + 1, at.y() + 1, at.blockZ(view[2]) + 1);
+            commands(1, forestTp(view[0], view[1], view[2] + 8, at.y() + 4, 180, 40));
+            step(40, () -> cameraAt(middle.add(0, 17, 13), middle));
+            step(30, () -> screenshot("omoritest_pyrefly_" + view[0] + "_" + view[1] + "_" + view[2] + ".png"));
+        }
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        commands(1, "gamemode survival", "fear @s spiders afraid");
+
+        section("pyrefly_heights");
+        // PYREFLY FOREST's plateaus raised (tools/headspace/Plateaus.java): 154's, and 156's walked up its stairs.
+        HsWorld.Placement p156 = HsWorld.placement(156), p154 = HsWorld.placement(154);
+        com.omori.omorimod.headspace.HsMap m154 = Headspace.map(154), m156 = Headspace.map(156);
+        step(1, () -> check("the plateaus raised: 154's (its faces on their south side), 156's (its stairs in the middle of its south side)",
+                m154.level(10, 7) == 1 && m154.kind(7, 8) == 'f' && m154.level(10, 11) == 0 && m156.level(16, 8) == 1
+                        && m156.kind(16, 11) == 'r' && m156.kind(15, 11) == 'f' && m156.level(16, 12) == 0));
+        commands(1, "class @s omori", "gamemode survival", "vastforest unlock all", "time set noon", "weather clear", "fear @s spiders overcome",
+                "effect give @s minecraft:resistance 900 4 true", forestTp(156, 16.5F, 12.8F, p156.y() + 1, 180, 0));
+        step(40, () -> mc.options.keyUp.setDown(true));
+        step(40, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "...up 156's stairs onto its plateau (two blocks up)", player -> {
+            LOGGER.info("[OMORITEST] after 156's stairs: {} (tile y {})", player.position(), Headspace.tileY(156, player.getZ()));
+            return player.getY() > p156.y() + 2.9 && Headspace.tileY(156, player.getZ()) < 11;
+        });
+        step(1, () -> mc.options.hideGui = true);
+        step(1, () -> cameraAt(new Vec3(p156.blockX(12), p156.y() + 9, p156.blockZ(15)), new Vec3(p156.blockX(16) + 1, p156.y() + 2, p156.blockZ(9))));
+        step(30, () -> screenshot("omoritest_pyrefly_heights_156.png"));
+        commands(1, forestTp(154, 10.5F, 13, p154.y() + 1, 180, 0));
+        step(1, () -> cameraAt(new Vec3(p154.blockX(6), p154.y() + 9, p154.blockZ(14)), new Vec3(p154.blockX(10) + 1, p154.y() + 2, p154.blockZ(8))));
+        step(40, () -> screenshot("omoritest_pyrefly_heights_154.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        commands(1, "fear @s spiders afraid", "effect clear @s");
+
         section("foggy_pier");
         // The FOGGY BRIDGE's pier (map 326) with "Mari?" (headspace/FoggyPier): its walkway north to its end not there at
         // first; through the door of smoke with her, the door and its walkway there while in OMORI's sight, then gone;

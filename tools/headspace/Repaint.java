@@ -24,9 +24,15 @@ public class Repaint {
         Path res = Path.of(a[1]);
         int id = Integer.parseInt(a[2]);
         Hs.MAP_ID = id;
-        JsonObject map = Tiled.json(Tiled.fetch("maps/map" + id + ".json", "map" + id + ".json"));
-        int w = map.get("width").getAsInt(), h = map.get("height").getAsInt();
-        List<List<Moving.Op>> stacks = Moving.stacks(map, w, h);
+        // (OMORI's map only when a tile is drawn from its floor: copies need nothing of it.)
+        List<List<Moving.Op>> stacks = null;
+        int w = 0;
+        for (int i = 3; i < a.length && stacks == null; i++) {
+            if (a[i].contains("=")) continue;
+            JsonObject map = Tiled.json(Tiled.fetch("maps/map" + id + ".json", "map" + id + ".json"));
+            w = map.get("width").getAsInt();
+            stacks = Moving.stacks(map, w, map.get("height").getAsInt());
+        }
         Path file = res.resolve("textures/headspace/" + id + ".png");
         BufferedImage ground = ImageIO.read(file.toFile());
         for (int i = 3; i < a.length; i++) {

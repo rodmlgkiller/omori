@@ -190,6 +190,11 @@ public final class HsMap {
     /** A plain grass tile (for raised ground's tops), or -1. */
     public final int grassX, grassY;
     /**
+     * A face of its own picture for its raised ground's sides (PYREFLY FOREST's plateaus: their purple, not the
+     * playground's cliff), or -1.
+     */
+    public final int sidesX, sidesY;
+    /**
      * Whether its raised ground's edges are sheer cliffs, the picture of their faces on them (what OMORI draws over
      * the drop, as tall as it: SNOWY HILL's terraces); their other sides the wall tile, of the map's own picture.
      */
@@ -223,6 +228,8 @@ public final class HsMap {
         grassY = json.has("grass") ? json.getAsJsonArray("grass").get(1).getAsInt() : -1;
         wallX = json.has("wall") ? json.getAsJsonArray("wall").get(0).getAsInt() : -1;
         wallY = json.has("wall") ? json.getAsJsonArray("wall").get(1).getAsInt() : -1;
+        sidesX = json.has("sides") ? json.getAsJsonArray("sides").get(0).getAsInt() : -1;
+        sidesY = json.has("sides") ? json.getAsJsonArray("sides").get(1).getAsInt() : -1;
         sheer = json.has("sheer") && json.get("sheer").getAsBoolean();
         hollow = json.has("hollow") && json.get("hollow").getAsBoolean();
         ladderX = json.has("ladder") ? json.getAsJsonArray("ladder").get(0).getAsInt() : -1;

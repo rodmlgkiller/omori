@@ -17,9 +17,11 @@ import java.util.regex.*;
 public class Hs {
     /**
      * Maps whose ground picture (textures/headspace/<id>.png) the user edited by hand (90: NORTH COAST's edges and pier, drawn
-     * again by Repaint.java as the user asked).
+     * again by Repaint.java as the user asked; PYREFLY FOREST's, 154-163 and 349-354: their squares cleaned by Clearings.java
+     * and their rails mended, as the user asked).
      */
-    static final Set<Integer> USER_GROUND = Set.of(152, 153, 92, 95, 97, 99, 100, 101, 102, 103, 104, 105, 90);
+    static final Set<Integer> USER_GROUND = Set.of(152, 153, 92, 95, 97, 99, 100, 101, 102, 103, 104, 105, 90,
+            154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 349, 350, 351, 352, 353, 354);
     /**
      * Grass and flowers of the forests' tilesets (tileset -> its tiles "x,y"): not drawn on the ground, they stand up on
      * their own (style 14).

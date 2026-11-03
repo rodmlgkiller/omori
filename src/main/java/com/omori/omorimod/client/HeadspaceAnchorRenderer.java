@@ -860,11 +860,12 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 if (level > 0) {
                     // The playground's cliff face, all round (rocks: their own picture down their sides).
                     boolean rock = kind == 'k';
-                    // (Sheer ones: the map's own wall tile, half a pixel in.)
-                    boolean own = map.sheer && map.wallX >= 0;
+                    // (Sheer ones: the map's own wall tile, half a pixel in; or its own sides' face, PYREFLY's.)
+                    boolean own = map.sheer && map.wallX >= 0 || map.sidesX >= 0;
+                    int ownX = map.sidesX >= 0 ? map.sidesX : map.wallX, ownY = map.sidesX >= 0 ? map.sidesY : map.wallY;
                     Quads side = rock || own ? ground : cliff;
-                    float wu0 = rock ? u0 : own ? (map.wallX * T + 0.5F) / tw : 0, wu1 = rock ? u1 : own ? ((map.wallX + 1) * T - 0.5F) / tw : 1;
-                    float wv0 = rock ? v0 : own ? (map.wallY * T + 0.5F) / th : 0, wv1 = rock ? v1 : own ? ((map.wallY + 1) * T - 0.5F) / th : 1;
+                    float wu0 = rock ? u0 : own ? (ownX * T + 0.5F) / tw : 0, wu1 = rock ? u1 : own ? ((ownX + 1) * T - 0.5F) / tw : 1;
+                    float wv0 = rock ? v0 : own ? (ownY * T + 0.5F) / th : 0, wv1 = rock ? v1 : own ? ((ownY + 1) * T - 0.5F) / th : 1;
                     int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
                     for (int[] s : sides) {
                         int nx = tx + s[0], ny = ty + s[1];
