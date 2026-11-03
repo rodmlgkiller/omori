@@ -11,10 +11,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Whoever TV GIRL's TV shows, their HUD as they see it, on her screen (TvStreamScreen: its own pixels, {@code width} x
- * {@code height}): their hotbar (the slot they hold, their off hand); their status: an OMORI's portrait, HEART and JUICE
- * bars and OMORI EXP (EmotionPortraitLayer, OmoriStatusBars' sprites), or anyone else's hearts, armor, food, air and EXP,
- * as Minecraft draws them.
+ * Whoever TV GIRL's TV shows, their HUD as they see it (TvStreamScreen): their hotbar (the slot they hold, their off
+ * hand); their status: an OMORI's portrait, HEART and JUICE bars and OMORI EXP (EmotionPortraitLayer, OmoriStatusBars), or
+ * anyone else's hearts, armor, food, air and EXP, as Minecraft draws them.
  */
 final class TvStreamHud {
 
@@ -26,8 +25,6 @@ final class TvStreamHud {
             EXP_FILL = sprite("experience_bar_progress");
     /** Minecraft's EXP level's green. */
     private static final int LEVEL_GREEN = 0xFF80FF20;
-    /** OMORI's HEART and JUICE bars' size against the hotbar (as OmoriStatusBars has them); its portrait's. */
-    private static final float BAR_SCALE = 0.72F, PORTRAIT_SCALE = 0.55F;
 
     private TvStreamHud() {
     }
@@ -36,8 +33,8 @@ final class TvStreamHud {
         return ResourceLocation.withDefaultNamespace("hud/" + name);
     }
 
-    static void draw(GuiGraphics graphics, Font font, TvStreamPayload.Watched watched, int entityId, boolean hotbar, boolean status, int width,
-                     int height) {
+    static void draw(GuiGraphics graphics, Font font, TvStreamPayload.Watched watched, int entityId, boolean hotbar, boolean status) {
+        int width = graphics.guiWidth(), height = graphics.guiHeight();
         RenderSystem.enableBlend();
         if (hotbar && watched.player()) {
             int x = width / 2 - 91, y = height - 22;
@@ -87,15 +84,12 @@ final class TvStreamHud {
     private static void omori(GuiGraphics graphics, Font font, TvStreamPayload.Watched watched, int entityId, int width, int height) {
         Emotion[] emotions = Emotion.values();
         Juice juice = new Juice(watched.juice(), watched.maxJuice());
-        graphics.pose().pushPose();
-        graphics.pose().translate(4, height - 4 - EmotionPortraitLayer.FRAME_H * PORTRAIT_SCALE, 0);
-        graphics.pose().scale(PORTRAIT_SCALE, PORTRAIT_SCALE, 1);
-        EmotionPortraitLayer.drawAt(graphics, emotions[Mth.clamp(watched.emotion(), 0, emotions.length - 1)], false, -1, watched.health(),
+        EmotionPortraitLayer.draw(graphics, emotions[Mth.clamp(watched.emotion(), 0, emotions.length - 1)], false, -1, watched.health(),
                 watched.maxHealth(), juice, entityId, false);
-        graphics.pose().popPose();
-        float max = Math.max(1, watched.maxHealth()), top = height - 30 - OmoriSprites.SLOT_H * BAR_SCALE;
-        bar(graphics, OmoriSprites.Bar.HEART, width / 2F - 91, top, watched.health() / max, Mth.ceil(watched.health()), Mth.ceil(watched.maxHealth()));
-        bar(graphics, OmoriSprites.Bar.JUICE, width / 2F + 91 - OmoriSprites.BAR_W * BAR_SCALE, top, juice.ratio(), juice.current(), juice.max());
+        float max = Math.max(1, watched.maxHealth());
+        OmoriStatusBars.drawBar(graphics, OmoriSprites.Bar.HEART, 39, false, watched.health() / max, Mth.ceil(watched.health()),
+                Mth.ceil(watched.maxHealth()));
+        OmoriStatusBars.drawBar(graphics, OmoriSprites.Bar.JUICE, 39, true, juice.ratio(), juice.current(), juice.max());
         int x = width / 2 - 91, y = height - 29;
         int filled = (int) (watched.omoriProgress() * (OmoriStatusBars.EXP_W + 1));
         graphics.blit(OmoriStatusBars.EXP, x, y, 0, 0, OmoriStatusBars.EXP_W, OmoriStatusBars.EXP_H, OmoriStatusBars.EXP_W, OmoriStatusBars.EXP_H * 2);
@@ -104,15 +98,6 @@ final class TvStreamHud {
                     OmoriStatusBars.EXP_W, OmoriStatusBars.EXP_H * 2);
         }
         level(graphics, font, String.valueOf(watched.omoriLevel()), width, height, 0xFFFFFFFF);
-    }
-
-    /** One of OMORI's bars there (its sprites, as big against the hotbar as on OMORI's own HUD). */
-    private static void bar(GuiGraphics graphics, OmoriSprites.Bar bar, float x, float y, float ratio, int current, int max) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        graphics.pose().scale(BAR_SCALE, BAR_SCALE, 1);
-        OmoriSprites.drawFullBar(SpriteSink.gui(graphics), bar, 0, 0, ratio, current, max);
-        graphics.pose().popPose();
     }
 
     /** Anyone else's, as Minecraft draws its own: hearts, armor over them, food, air over it, EXP. */

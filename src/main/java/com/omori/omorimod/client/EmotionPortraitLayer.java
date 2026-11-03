@@ -34,8 +34,7 @@ public final class EmotionPortraitLayer {
     private static final ResourceLocation LAYER_ID = OmoriSprites.rl("emotion_portrait");
 
     // combat.png: the party portrait frame. Its portrait window is transparent.
-    private static final int FRAME_U = 22, FRAME_V = 753;
-    static final int FRAME_W = 114, FRAME_H = 164;
+    private static final int FRAME_U = 22, FRAME_V = 753, FRAME_W = 114, FRAME_H = 164;
     /** Transparent window of the frame where background and face go, relative to the frame. */
     private static final int WINDOW_X = 8, WINDOW_Y = 27, WINDOW_W = 98, WINDOW_H = 90;
     /** Black box at the top of the frame where the emotion name goes. */
@@ -108,6 +107,10 @@ public final class EmotionPortraitLayer {
     static void draw(GuiGraphics graphics, Emotion emotion, boolean hurt, int extra, float heart, float maxHeart, Juice juice, int entityId,
                      boolean own) {
         Minecraft mc = Minecraft.getInstance();
+        Sprites sprites = Sprites.of(emotion);
+        Face face = hurt ? HURT_FACE : sprites.face();
+        int animationFrame = (int) (Util.getMillis() / FACE_FRAME_MS % FACE_FRAMES);
+
         double guiScale = mc.getWindow().getGuiScale();
         double screenHeight = graphics.guiHeight() * guiScale;
         int pixelScale = OmoriClientConfig.PORTRAIT_PIXEL_SCALE.get();
@@ -119,16 +122,6 @@ public final class EmotionPortraitLayer {
         pose.pushPose();
         pose.translate(MARGIN_PX / guiScale, (screenHeight - MARGIN_PX - FRAME_H * pixelScale) / guiScale, 0);
         pose.scale((float) (pixelScale / guiScale), (float) (pixelScale / guiScale), 1);
-        drawAt(graphics, emotion, hurt, extra, heart, maxHeart, juice, entityId, own);
-        pose.popPose();
-    }
-
-    /** The same, its frame's top left where the pose is, in its sprites' pixels (FRAME_W x FRAME_H): on TV GIRL's TV's screen. */
-    static void drawAt(GuiGraphics graphics, Emotion emotion, boolean hurt, int extra, float heart, float maxHeart, Juice juice, int entityId,
-                       boolean own) {
-        Sprites sprites = Sprites.of(emotion);
-        Face face = hurt ? HURT_FACE : sprites.face();
-        int animationFrame = (int) (Util.getMillis() / FACE_FRAME_MS % FACE_FRAMES);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
@@ -167,6 +160,7 @@ public final class EmotionPortraitLayer {
         }
 
         RenderSystem.disableBlend();
+        pose.popPose();
     }
 
     /** A face in omori.png: group = which of the 3 column groups, row = which of the 5 rows. */

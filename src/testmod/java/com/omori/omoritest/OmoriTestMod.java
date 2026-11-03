@@ -11917,14 +11917,7 @@ public final class OmoriTestMod {
             int k = i;
             step(i == 0 ? 3 : 10, () -> screenshot("omoritest_tvstream_zoom_" + k + ".png"));
         }
-        until(120, "...her TV's menu on her screen (a picture of her house kept, her screen most of the view in it)", () -> {
-            float[] s = com.omori.omorimod.client.TvStreamClient.screenForTests();
-            if (s != null) {
-                LOGGER.info("[OMORITEST] her screen in the picture: {} {} {} {}", s[0], s[1], s[2], s[3]);
-            }
-            return mc.screen instanceof com.omori.omorimod.client.TvStreamScreen && s != null && s[2] - s[0] > 0.3F && s[2] - s[0] < 1
-                    && s[3] - s[1] > 0.4F && s[3] - s[1] <= 1;
-        });
+        until(120, "...into it: her TV", () -> mc.screen instanceof com.omori.omorimod.client.TvStreamScreen);
         step(1, () -> screenshot("omoritest_tvstream_tuning.png"));
         serverUntil(20, "...on: alone on the server, its own channel (not away: in survival where it stood)", player ->
                 com.omori.omorimod.tvgirl.TvStream.watching(player) && !com.omori.omorimod.tvgirl.TvStream.awayForTests(player)
