@@ -31,7 +31,8 @@ public record HsFear(int map, int x0, int x1, float start, float full, boolean s
             new HsFear(117, 31, 35, 36, 31.5F, true, Kind.HEIGHTS),
             // The ladder up to KITE KID's pinwheels (map 99, events 4 and 5).
             new HsFear(99, 76, 81, 13, 10.5F, true, Kind.HEIGHTS),
-            new HsFear(152, 10, 13, 15, 11, true, Kind.SPIDERS));
+            // (At its fullest a little way before its web: all of it seen from there, near enough to cut it once not afraid.)
+            new HsFear(152, 10, 13, 15, 11.9F, true, Kind.SPIDERS));
 
     /** How afraid (0..1) at tile position (x, y) of the map (tiles, fractional). */
     public float at(float x, float y) {

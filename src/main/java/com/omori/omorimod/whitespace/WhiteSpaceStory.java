@@ -145,7 +145,7 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.MariShop.act(player, action);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.LADDER_HEIGHTS_OVERCOME || action == WhiteSpaceActionPayload.Action.LADDER_OBSERVE
+        if (action == WhiteSpaceActionPayload.Action.FEAR_OVERCOME || action == WhiteSpaceActionPayload.Action.LADDER_OBSERVE
                 || action == WhiteSpaceActionPayload.Action.LADDER_FALLEN || action == WhiteSpaceActionPayload.Action.LADDER_COOKIES
                 || action == WhiteSpaceActionPayload.Action.TV_CORD_TAKE || action == WhiteSpaceActionPayload.Action.TV_CORD_PLUG) {
             com.omori.omorimod.headspace.LadderStory.act(player, action);

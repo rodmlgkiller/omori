@@ -115,7 +115,7 @@ public final class RecycleMachine {
      * (her monitors' scene, headspace/LadderStory: client/TvGirlEdit types these very lines over it), 1 LOST DATA, 30
      * redstone, 5 diamonds, 10 gold ingots and 30 iron ingots for her REMOTE EXECUTOR.
      */
-    public static final List<Request> REQUESTS = List.of(
+    private static final List<Request> UP_TO_TV_GIRL = List.of(
             new Request(List.of(Need.of(ModItems.LOST_DATA, 1)), () -> new ItemStack(ModItems.BREAD.get())),
             new Request(List.of(Need.of(net.minecraft.tags.ItemTags.SAPLINGS, "saplings", 5, false),
                     Need.of(net.neoforged.neoforge.common.Tags.Items.SEEDS, "seeds", 10, false),
@@ -147,6 +147,18 @@ public final class RecycleMachine {
                     Need.of(() -> net.minecraft.world.item.Items.GOLD_INGOT, 10),
                     Need.of(() -> net.minecraft.world.item.Items.IRON_INGOT, 30)),
                     () -> new ItemStack(ModItems.TV_GIRLS_REMOTE_EXECUTOR.get())));
+    /**
+     * After hers (kept out of the list above, which ends as client/TvGirlEdit shows her leaving it): what PYREFLY FOREST is
+     * made of (141 rails, 24 cobwebs, 150 dark oak logs, 10 redstone lamps): the KEY P, and it comes back (not all of it:
+     * its glitch foci, client/GlitchFoci).
+     */
+    private static final Request PYREFLY_REQUEST = new Request(List.of(Need.of(() -> net.minecraft.world.item.Items.RAIL, 141),
+            Need.of(() -> net.minecraft.world.item.Items.COBWEB, 24),
+            Need.of(net.minecraft.tags.ItemTags.DARK_OAK_LOGS, "dark_oak_logs", 150, false),
+            Need.of(() -> net.minecraft.world.item.Items.REDSTONE_LAMP, 10)),
+            () -> new ItemStack(ModItems.KEYS.get('P').get()), 'P');
+    /** All it asks for, in turn. */
+    public static final List<Request> REQUESTS = java.util.stream.Stream.concat(UP_TO_TV_GIRL.stream(), java.util.stream.Stream.of(PYREFLY_REQUEST)).toList();
     /** TV GIRL's (her REMOTE EXECUTOR's): not asked for until she has typed it in (typeIn). */
     public static final int TV_GIRLS_REQUEST = 5;
 
@@ -564,6 +576,7 @@ public final class RecycleMachine {
                 case 2 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.TRAIN, out);
                 case 3 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.WINDMILLS, out);
                 case 4 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.LADDER, out);
+                case 6 -> com.omori.omorimod.headspace.ForestStory.restore(level, com.omori.omorimod.headspace.ForestSegments.Segment.PYREFLY, out);
                 default -> {
                 }
             }

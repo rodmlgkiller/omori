@@ -44,6 +44,7 @@ public final class GlitchSpawner {
     private static final GlitchKind[] PYREFLY = {GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.BUG_BUNNY, GlitchKind.POTTED_PLANT,
             GlitchKind.POTTED_PLANT, GlitchKind.SPROUT_MOLE};
     private static final GlitchKind[] LOST_FOREST = {GlitchKind.GHOST_BUNNY};
+    private static final GlitchKind[] LADDER_RIFT = {GlitchKind.GINGERDEAD_MAN};
     /** PYREFLY FOREST's way in (left of the stump): none there in OMORI. */
     private static final int PYREFLY_WAY_IN = 152;
     /** From TO LOST FOREST on, the PYREFLY segment's maps are the LOST FOREST's. */
@@ -70,6 +71,19 @@ public final class GlitchSpawner {
             case TRAIN -> TRAIN;
             case PYREFLY -> map == PYREFLY_WAY_IN ? NONE : map >= LOST_FOREST_FROM ? LOST_FOREST : PYREFLY;
         };
+    }
+
+    /**
+     * Which glitches come out of a GLITCH RIFT of a map: those of the map; the long ladder's, where none come in the forest
+     * itself, GINGERDEAD MEN (between the pinwheels' and PYREFLY FOREST's, and otherwise met nowhere).
+     */
+    public static GlitchKind[] ofRift(int map) {
+        return ForestSegments.of(map) == ForestSegments.Segment.LADDER ? LADDER_RIFT : at(map);
+    }
+
+    /** The highest OMORI level of the glitches out of a GLITCH RIFT of a map (0: none). */
+    public static int mostLevelOfRift(int map) {
+        return ForestSegments.of(map) == ForestSegments.Segment.LADDER ? GlitchKind.GINGERDEAD_MAN.mostLevel : mostLevelAt(map);
     }
 
     /** The OMORI level of a glitch of a kind met in a map: its kind's, but PYREFLY FOREST's moles PYREFLY FOREST's. */

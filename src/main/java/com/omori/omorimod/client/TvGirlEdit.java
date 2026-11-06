@@ -44,7 +44,7 @@ public final class TvGirlEdit {
     /** Its file, and the line its first line is on there. */
     public static final String FILE = "RecycleMachine.java";
     public static final int FIRST_LINE = 140;
-    /** Its lines as they were before her (the last request's), and as she leaves them: RecycleMachine.REQUESTS's end. */
+    /** Its lines as they were before her (the last request's), and as she leaves them: RecycleMachine.UP_TO_TV_GIRL's end. */
     public static final List<String> BEFORE = List.of(
             "            // The long ladder's (the LADDER segment), and the KEY E set down.",
             "            new Request(List.of(Need.of(() -> net.minecraft.world.item.Items.LADDER, 143)),",

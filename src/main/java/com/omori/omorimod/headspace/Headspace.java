@@ -972,7 +972,8 @@ public final class Headspace {
                 webBack = -1;
             }
         }
-        if (id != WEB_MAP || webBack >= 0 || player.isSpectator()
+        // (Not while "Mari?" talks it out of its fear: once that scene is over.)
+        if (id != WEB_MAP || webBack >= 0 || player.isSpectator() || ForestStory.busy(player)
                 || !com.omori.omorimod.classes.ClassUtil.hasClass(player, com.omori.omorimod.classes.OmoriClassRules.OMORI)
                 || !overcome(player, HsFear.Kind.SPIDERS) || !level.getBlockState(web.get(0)).is(HeadspaceBlocks.WEB.get())) {
             return;

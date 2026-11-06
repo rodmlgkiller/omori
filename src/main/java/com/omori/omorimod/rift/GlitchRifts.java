@@ -56,7 +56,8 @@ import java.util.UUID;
 
 /**
  * GLITCH RIFTS: once a part of the Vast Forest is restored (ForestSegments), distorted pieces of it tear into the
- * Overworld near the players there (the crops', the train station's, the pinwheels'), its glitches coming out of them. Near each player in
+ * Overworld near the players there (the crops', the train station's, the pinwheels', the long ladder's, PYREFLY FOREST's: each
+ * part the RECYCLING MACHINE brings back), its glitches coming out of them. Near each player in
  * survival, every few minutes (GlitchConfig), wherever they go: never a set number of them to run out (and so a few
  * at once, now and then). The higher a restored segment, the likelier its rifts: the highest's most of the time, the
  * rest shared by those below (rift.lowerShare); each segment beyond the first makes them all come a tenth sooner. Each MARKED a
@@ -72,9 +73,13 @@ public final class GlitchRifts {
     public record Source(ForestSegments.Segment segment, int... maps) {
     }
 
-    /** The segments whose rifts come, from the lowest (its glitches' OMORI levels) to the highest. */
+    /**
+     * The segments whose rifts come, from the lowest (its glitches' OMORI levels) to the highest. PYREFLY FOREST's from its
+     * own maps with glitches on them: not its way in, without any, nor the LOST FOREST past it (far stronger).
+     */
     public static final List<Source> SOURCES = List.of(new Source(ForestSegments.Segment.CROPS, 95),
-            new Source(ForestSegments.Segment.TRAIN, 103, 105), new Source(ForestSegments.Segment.WINDMILLS, 99, 100));
+            new Source(ForestSegments.Segment.TRAIN, 103, 105), new Source(ForestSegments.Segment.WINDMILLS, 99, 100),
+            new Source(ForestSegments.Segment.LADDER, 117), new Source(ForestSegments.Segment.PYREFLY, 153, 154, 155, 156, 157, 158, 159, 160));
     /** How long it is outlined before it tears in, how long it takes to go (ticks). */
     public static final int MARK_TICKS = 40, CLOSE_TICKS = 30;
     /** No two closer than this (blocks, middle to middle): never one over another. */
@@ -266,6 +271,17 @@ public final class GlitchRifts {
      */
     @Nullable
     public static GlitchRift openNear(ServerPlayer player, ForestSegments.Segment segment, boolean anywhere) {
+        return openNear(player, segment, anywhere, -1);
+    }
+
+    /** For tests: one out of that map of the segment's. */
+    @Nullable
+    public static GlitchRift openNearForTests(ServerPlayer player, ForestSegments.Segment segment, int map) {
+        return openNear(player, segment, true, map);
+    }
+
+    @Nullable
+    private static GlitchRift openNear(ServerPlayer player, ForestSegments.Segment segment, boolean anywhere, int only) {
         ServerLevel level = player.serverLevel();
         Source source = source(segment);
         if (source == null || level.dimension() != Level.OVERWORLD) {
@@ -274,7 +290,7 @@ public final class GlitchRifts {
         Data data = data(level.getServer());
         RandomSource random = level.random;
         for (int attempt = 0; attempt < 16; attempt++) {
-            int map = source.maps()[random.nextInt(source.maps().length)];
+            int map = only >= 0 ? only : source.maps()[random.nextInt(source.maps().length)];
             HsMap hs = Headspace.map(map);
             Shape shape = shape(hs, map, random);
             if (shape == null) {
@@ -318,7 +334,8 @@ public final class GlitchRifts {
 
     /**
      * A new shape each time: round a walkable tile of the map, a blob with a ragged, wavy edge (a few waves of their own
-     * round it, bites out of its rim), all in one piece; only the map's own tiles. Null if none came out big enough.
+     * round it, bites out of its rim), all in one piece; only the map's own tiles, never its long ladder's (drawn far higher
+     * than a rift has blocks for). Null if none came out big enough.
      */
     @Nullable
     static Shape shape(HsMap hs, int map, RandomSource random) {
@@ -327,6 +344,7 @@ public final class GlitchRifts {
         if (hs.width <= w || hs.height <= h) {
             return null;
         }
+        HsMap.Thing ladder = Headspace.tallLadder(map);
         for (int attempt = 0; attempt < 40; attempt++) {
             int sx = rx + random.nextInt(hs.width - w + 1), sy = ry + random.nextInt(hs.height - h + 1);
             if (hs.cell(sx, sy) != '.' || !HsWorld.owns(map, sx, sy)) {
@@ -342,7 +360,7 @@ public final class GlitchRifts {
                     double r = 0.92 + a2 * Math.sin(2 * a + p2) + a3 * Math.sin(3 * a + p3) + a5 * Math.sin(5 * a + p5);
                     // (Bites out of its rim.)
                     boolean bitten = d > 0.6 * r && random.nextFloat() < 0.12F;
-                    in[j * w + i] = d <= r && !bitten && HsWorld.owns(map, tx, ty);
+                    in[j * w + i] = d <= r && !bitten && HsWorld.owns(map, tx, ty) && !ladderTile(ladder, tx, ty);
                 }
             }
             // All in one piece: what joins its middle.
@@ -368,6 +386,12 @@ public final class GlitchRifts {
             }
         }
         return null;
+    }
+
+    /** Whether that tile has that long ladder (its blocks, its picture) standing on it. */
+    private static boolean ladderTile(@Nullable HsMap.Thing ladder, int tx, int ty) {
+        return ladder != null && ty == Math.floorDiv(ladder.planeZ(), 32) && tx >= Math.floorDiv(ladder.left(), 32)
+                && tx <= Math.floorDiv(ladder.left() + ladder.w() - 1, 32);
     }
 
     /** How high (blocks) a map's own blocks go over its floor: its highest ground and its walls over it. */
@@ -527,7 +551,7 @@ public final class GlitchRifts {
         }
         RandomSource random = level.getRandom();
         int[] tile = tiles.get(random.nextInt(tiles.size()));
-        WatermelonLoot.Stage stage = WatermelonLoot.Stage.forLevel(GlitchSpawner.mostLevelAt(rift.map));
+        WatermelonLoot.Stage stage = WatermelonLoot.Stage.forLevel(GlitchSpawner.mostLevelOfRift(rift.map));
         BlockPos at = new BlockPos(rift.blockX(tile[0]) + random.nextInt(2), rift.floorY + 1 + 2 * hs.level(tile[0], tile[1]),
                 rift.blockZ(tile[1]) + random.nextInt(2));
         put(level, rift, at, WatermelonBlocks.WATERMELONS.get(stage.ordinal()).get().defaultBlockState());
@@ -580,7 +604,7 @@ public final class GlitchRifts {
     @Nullable
     public static GlitchMob spawn(ServerLevel level, GlitchRift rift, RandomSource random) {
         HsMap hs = Headspace.map(rift.map);
-        GlitchKind[] kinds = GlitchSpawner.at(rift.map);
+        GlitchKind[] kinds = GlitchSpawner.ofRift(rift.map);
         if (kinds.length == 0) {
             return null;
         }

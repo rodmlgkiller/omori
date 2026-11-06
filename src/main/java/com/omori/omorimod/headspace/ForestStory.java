@@ -237,6 +237,9 @@ public final class ForestStory {
             advance(server, Stage.MACHINE);
             RecycleMachine.install(player.serverLevel());
             beat(player, "machine");
+        } else if (stage == Stage.RECYCLED && LATER.isEmpty()) {
+            // Nobody was by when it gave its BREAD: the way out comes for the first one back.
+            showPortal(player);
         } else if (portalThere(server) && !LEAVING.contains(player.getUUID())
                 && new AABB(portal(), portal()).inflate(PORTAL_HALF + 0.2).intersects(player.getBoundingBox())) {
             leave(player);
@@ -339,6 +342,10 @@ public final class ForestStory {
         }
         later(server, 30, () -> {
             ForestSegments.set(server, segment, true);
+            // (What its cinematic looks at there to be seen, with nobody near it yet.)
+            for (int id : segment == ForestSegments.Segment.PYREFLY ? new int[]{Headspace.WEB_MAP, 153} : segment.maps) {
+                Headspace.ensure(level, id);
+            }
             Vec3 seam = seam(segment);
             level.playSound(null, seam.x, seam.y, seam.z, ModSounds.MARI_DISTORT.get(), SoundSource.BLOCKS, 2, 0.8F);
             level.playSound(null, seam.x, seam.y, seam.z, ModSounds.MARI_STATIC.get(), SoundSource.BLOCKS, 2, 0.9F);
@@ -353,10 +360,13 @@ public final class ForestStory {
         });
     }
 
-    /** The middle of a segment's maps (at their ground): what its cinematic looks at; null: the playground's. */
-    public static Vec3 middle( ForestSegments.Segment segment) {
+    /**
+     * The middle of a segment's maps (at their ground): what its cinematic looks at; null: the playground's. PYREFLY
+     * FOREST's, spread far and wide: its way in (past the stump, the web on it).
+     */
+    public static Vec3 middle(@Nullable ForestSegments.Segment segment) {
         double x0 = Double.MAX_VALUE, z0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, z1 = -Double.MAX_VALUE, y = 0;
-        for (int id : segment == null ? new int[]{Headspace.PLAYGROUND} : segment.maps) {
+        for (int id : segment == null ? new int[]{Headspace.PLAYGROUND} : segment == ForestSegments.Segment.PYREFLY ? new int[]{Headspace.WEB_MAP} : segment.maps) {
             HsWorld.Placement at = HsWorld.placement(id);
             HsMap map = Headspace.map(id);
             x0 = Math.min(x0, at.blockX(0));

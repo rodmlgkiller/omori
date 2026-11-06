@@ -740,8 +740,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
     }
 
-    /** How far below the ground sunk water lies (HsMap.sunk), blocks. */
-    private static final float SUNK = 1;
+    /** How far below the ground sunk water lies (HsMap.sunk), blocks (just over a whole block's top: a rift's earth is there). */
+    private static final float SUNK = 0.96F;
 
     /**
      * A sunk water tile's banks: on each of its sides where the ground beside it is higher (not sunk too), a face from

@@ -423,7 +423,8 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "kite" -> screen.kiteTaken(false);
             case "kite_mari" -> screen.kiteTaken(true);
             case "pier_figure" -> screen.pierFigure();
-            case "heights" -> screen.heights();
+            case "heights" -> screen.fearOvercome("heights");
+            case "spiders" -> screen.fearOvercome("spiders");
             case "sky" -> screen.sky();
             case "rush" -> screen.storyLines("rush", 1);
             case "tv_girl" -> screen.tvGirl(false);
@@ -467,7 +468,8 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /**
      * Another segment comes back (ForestStory.restore): a camera of its own coming from the playground's side, high over it,
-     * gliding down towards its middle while it glitches into being until it holds; then back.
+     * gliding down towards its middle while it glitches into being until it holds; then back. PYREFLY FOREST didn't come
+     * back whole (its glitch foci, client/GlitchFoci): TV GIRL, who sees it all on her monitors, says so.
      */
     private void segmentComesBack(com.omori.omorimod.headspace.ForestSegments.Segment segment) {
         int ticks = com.omori.omorimod.headspace.ForestStory.RESTORE_TICKS;
@@ -480,6 +482,10 @@ public class WhiteSpaceSceneScreen extends Screen {
             CameraShake.shake((long) (ticks * 50 * 0.75F / speed), 70, 2, true);
             ForestStoryClient.screenErrors(900);
         }), wait(ticks * 3 + 50), call(ForestStoryClient::endCinematic));
+        if (segment == com.omori.omorimod.headspace.ForestSegments.Segment.PYREFLY) {
+            then(wait(20), message(Component.literal("TV GIRL"), storyLine("pyrefly_back.0")),
+                    message(Component.literal("TV GIRL"), storyLine("pyrefly_back.1")));
+        }
     }
 
     /**
@@ -536,14 +542,14 @@ public class WhiteSpaceSceneScreen extends Screen {
     private static final int SKILL_COLOUR = 0x5CC8FF;
 
     /**
-     * Afraid of heights at the ladder up to OTHERWORLD, "Mari?" by OMORI: what she says; the fear holding on, then
-     * bursting away (OMORI's own Ladder Scene: its picture gone big, BA_calmdown, the screen white): overcome, "You are no
-     * longer afraid of heights."
+     * Afraid of heights at the ladder up to OTHERWORLD, or of spiders before the web into PYREFLY FOREST, "Mari?" by OMORI:
+     * what she says; the fear holding on, then bursting away (OMORI's own Ladder Scene: its picture gone big, BA_calmdown,
+     * the screen white): overcome, "You are no longer afraid of heights."
      */
-    private void heights() {
-        then(wait(20), message(storyLine("heights.0")), wait(90),
-                call(HeadspaceClient::subside), sound(ModSounds.HEADSPACE_CALM_DOWN, 1), send(WhiteSpaceActionPayload.Action.LADDER_HEIGHTS_OVERCOME),
-                tint(1, 1), tint(0, 140), wait(120), message(storyLine("heights.1")));
+    private void fearOvercome(String fear) {
+        then(wait(20), message(storyLine(fear + ".0")), wait(90),
+                call(HeadspaceClient::subside), sound(ModSounds.HEADSPACE_CALM_DOWN, 1), send(WhiteSpaceActionPayload.Action.FEAR_OVERCOME),
+                tint(1, 1), tint(0, 140), wait(120), message(storyLine(fear + ".1")));
     }
 
     /**

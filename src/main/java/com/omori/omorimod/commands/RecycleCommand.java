@@ -41,7 +41,7 @@ public final class RecycleCommand {
                     context.getSource().sendSuccess(() -> Component.translatable("command." + OmoriMod.MOD_ID + ".recycle.reset"), true);
                     return 1;
                 }))
-                // One of its requests in particular (1 to 6; TV GIRL's typed in then), nothing given for it yet; alone, which
+                // One of its requests in particular (1 to 7; TV GIRL's typed in then), nothing given for it yet; alone, which
                 // it asks for now.
                 .then(Commands.literal("request")
                         .executes(context -> {

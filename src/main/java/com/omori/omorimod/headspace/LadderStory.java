@@ -41,8 +41,9 @@ import java.util.UUID;
  * <li>Afraid of heights in the Vast Forest (Headspace.overcome: not elsewhere), an OMORI against its fear's wall with
  * "Mari?" (following it, near): she comes to its side: "Don't be scared, OMORI. Nothing can hurt you, as long as you're
  * with me."; the fear holds, then bursts away (OMORI's own Ladder Scene: map 117, event 3, page 5): "You are no longer
- * afraid of heights." (client beat "heights"; LADDER_HEIGHTS_OVERCOME). Its ladder is climbed then (Headspace:
- * TALL_LADDER times as tall as drawn).</li>
+ * afraid of heights." (client beat "heights"; FEAR_OVERCOME). Its ladder is climbed then (Headspace:
+ * TALL_LADDER times as tall as drawn). The same before the web on PYREFLY FOREST's way in (map 152; beat "spiders"; her
+ * words there ours: in OMORI it is the party's): then OMORI cuts the web walking up to it (Headspace.web).</li>
  * <li>Near its top (SKY_BELOW blocks under it), once: holding on, OMORI looks up at the sky: "OMORI remembers the
  * nostalgic feeling of looking at this sky."; "OMORI learned OBSERVE!" (LADDER_OBSERVE: the skill given); the sky
  * glitching, the screen shaking harder and harder; "OMORI, watch out!" from "Mari?" below; TV GIRL's house glitching into
@@ -216,22 +217,20 @@ public final class LadderStory {
         if (now % 200 == 0 && id == Headspace.PLAYGROUND && data(player.server).tv) {
             placeTv(player.serverLevel());
         }
-        if (id != MAP || playing || player.isSpectator() || !JuiceUtil.isOmori(player)) {
+        if (playing || player.isSpectator() || !JuiceUtil.isOmori(player)) {
+            return;
+        }
+        if (id == Headspace.WEB_MAP) {
+            if (!Headspace.overcome(player, HsFear.Kind.SPIDERS)) {
+                fearWithMari(player, id, x, y, HsFear.Kind.SPIDERS, "spiders");
+            }
+            return;
+        }
+        if (id != MAP) {
             return;
         }
         if (!Headspace.overcome(player, HsFear.Kind.HEIGHTS)) {
-            HsFear fear = HsFear.in(id, x, y);
-            MariEntity mari = mariWith(player);
-            if (fear != null && fear.kind() == HsFear.Kind.HEIGHTS && fear.at(x, y) >= 0.98F && mari != null) {
-                // She comes to its side (its left, a little behind), turned to it.
-                float yaw = player.getYRot() * Mth.DEG_TO_RAD;
-                Vec3 left = new Vec3(Math.cos(yaw), 0, Math.sin(yaw)), ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
-                Vec3 at = MariStory.safeSpot(player.serverLevel(), player.position().add(left.scale(1.3)).subtract(ahead.scale(0.4)));
-                mari.getNavigation().stop();
-                mari.moveTo(at.x, at.y, at.z, yawTo(at, player.position()), 0);
-                mari.setYHeadRot(mari.getYRot());
-                ForestStory.beat(player, "heights");
-            }
+            fearWithMari(player, id, x, y, HsFear.Kind.HEIGHTS, "heights");
             return;
         }
         int top = ladderTop();
@@ -241,13 +240,31 @@ public final class LadderStory {
         }
     }
 
+    /** OMORI against that fear's wall with "Mari?" (following it, near): she comes to its side (its left, a little behind), turned to it; its scene. */
+    private static void fearWithMari(ServerPlayer player, int id, float x, float y, HsFear.Kind kind, String beat) {
+        HsFear fear = HsFear.in(id, x, y);
+        MariEntity mari = mariWith(player);
+        if (fear == null || fear.kind() != kind || fear.at(x, y) < 0.98F || mari == null) {
+            return;
+        }
+        float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+        Vec3 left = new Vec3(Math.cos(yaw), 0, Math.sin(yaw)), ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3 at = MariStory.safeSpot(player.serverLevel(), player.position().add(left.scale(1.3)).subtract(ahead.scale(0.4)));
+        mari.getNavigation().stop();
+        mari.moveTo(at.x, at.y, at.z, yawTo(at, player.position()), 0);
+        mari.setYHeadRot(mari.getYRot());
+        ForestStory.beat(player, beat);
+    }
+
     /** What its scenes do (each only while its scene plays). */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
         String beat = ForestStory.playing(player);
         switch (action) {
-            case LADDER_HEIGHTS_OVERCOME -> {
+            case FEAR_OVERCOME -> {
                 if ("heights".equals(beat)) {
                     Headspace.setOvercome(player, HsFear.Kind.HEIGHTS, true);
+                } else if ("spiders".equals(beat)) {
+                    Headspace.setOvercome(player, HsFear.Kind.SPIDERS, true);
                 }
             }
             case LADDER_OBSERVE -> {
@@ -283,7 +300,7 @@ public final class LadderStory {
     /** The client says a beat is over: whether it was one of these. */
     static boolean finished(ServerPlayer player, String beat) {
         switch (beat) {
-            case "heights" -> {
+            case "heights", "spiders" -> {
                 return true;
             }
             case "sky" -> {
@@ -676,6 +693,41 @@ public final class LadderStory {
 
     private static float yawTo(Vec3 from, Vec3 to) {
         return (float) Math.toDegrees(Math.atan2(-(to.x - from.x), to.z - from.z));
+    }
+
+    /** How far OMORI has come with the house, for "Mari?"'s ADVICE. */
+    public enum TvStep {
+        /** Its house hasn't come down on it yet (up the ladder). */
+        LADDER,
+        /** It has: TV GIRL to be talked to, with "Mari?". */
+        TALK,
+        /** They have talked: its cord to be plugged in (the red hand over its plug). */
+        CORD,
+        /** Plugged in: TV GIRL's monitors to be seen (touching it again). */
+        MONITORS,
+        /** All that has been: her request typed into the machine. */
+        DONE
+    }
+
+    /** How far that player has come with the house. */
+    public static TvStep tvStep(ServerPlayer player) {
+        Data data = data(player.server);
+        return data.monitors ? TvStep.DONE : !data.fell.contains(player.getUUID()) && !data.cordPlugged ? TvStep.LADDER
+                : data.cordPlugged ? TvStep.MONITORS : data.cordHint ? TvStep.CORD : TvStep.TALK;
+    }
+
+    /** For tests: that far with the house. */
+    public static void tvStepForTests(ServerPlayer player, TvStep step) {
+        Data data = data(player.server);
+        if (step == TvStep.LADDER) {
+            data.fell.remove(player.getUUID());
+        } else {
+            data.fell.add(player.getUUID());
+        }
+        data.cordHint = step.ordinal() >= TvStep.CORD.ordinal();
+        data.cordPlugged = step.ordinal() >= TvStep.MONITORS.ordinal();
+        data.monitors = step == TvStep.DONE;
+        data.setDirty();
     }
 
     /** For tests: the house by the way out (come down for that player), its cord plugged in, her monitors' scene been. */
