@@ -104,6 +104,14 @@ public enum SomethingKind implements FoeKind {
         };
     }
 
+    /** Whether it is one of the common ones: the six "???", neither SOMETHING itself nor a fear nor one of its spiders. */
+    public boolean common() {
+        return switch (this) {
+            case CINDI, DOROTHI, LILLI, MERCI, NANCI, SALLI -> true;
+            default -> false;
+        };
+    }
+
     /** Whether it is one of the fears (a boss: its bar over the screen, unmoved by hits). */
     public boolean fear() {
         return this == SOMETHING_IN_THE_DARK || this == SOMETHING_IN_THE_WALLS || this == SOMETHING_IN_THE_WATER;

@@ -2386,6 +2386,8 @@ public class Hs {
         for (JsonElement e : data.getAsJsonArray("events")) {
             if (e.isJsonNull()) continue;
             JsonObject ev = e.getAsJsonObject();
+            // (DADDY LONGLEGS's: talked to, after the end of the LOST FOREST he takes OMORI back; no way anyone walks into.)
+            if (ev.get("name").getAsString().equals("daddy")) continue;
             for (JsonElement pe : ev.getAsJsonArray("pages")) {
                 JsonObject page = pe.getAsJsonObject();
                 StringBuilder notes = new StringBuilder(ev.get("note").getAsString());

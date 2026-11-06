@@ -43,6 +43,11 @@ import java.util.Set;
  * ground torn round it, specks coming off it, and what stands near jumping aside, stretched, flickering, ghosting red
  * and cyan (ForestGlitchTraces.near). Its music glitches too: now and then it skips and goes out of tune a moment, more
  * often and more the nearer a focus is, a little anywhere in PYREFLY FOREST.
+ * <p>
+ * The LOST FOREST goes to pieces the further in one goes (HsWorld.lostDepth): more foci, all that stands in it glitching a
+ * little or a lot wherever it is, its ground torn all round, parts of it jumping about, a moment gone, errors on the screen.
+ * Its music glitches ever more often and deeper, lower and wavering between glitches, static breaking through it; at its
+ * end, where OMORI has no music, only the static.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class GlitchFoci {
@@ -82,11 +87,56 @@ public final class GlitchFoci {
                     int tx = Mth.clamp(f[0] / 32, 0, map.width - 1), ty = Mth.clamp(f[1] / 32, 0, map.height - 1);
                     list.add(new Focus(id, at.blockX(0) + f[0] / 16.0, at.blockZ(0) + f[1] / 16.0, at.y() + 1 + 2 * map.level(tx, ty), f[2] / 16.0));
                 }
+                lostFoci(id, map, at, list);
             }
             foci = list;
             weights = spread(list);
         }
         return foci;
+    }
+
+    /** One more focus for this many of the LOST FOREST's walkable tiles, all the way in (fewer the less far in). */
+    private static final int LOST_TILES_A_FOCUS = 40;
+    /** How far they reach (blocks); how far they stay from a way out (tiles). */
+    private static final double LOST_REACH = 7;
+    private static final int LOST_OFF_WAYS = 3;
+
+    /** The LOST FOREST's foci besides its own: on ground that is walked on, away from its ways out, the same each time. */
+    private static void lostFoci(int id, HsMap map, HsWorld.Placement at, List<Focus> list) {
+        float depth = HsWorld.lostDepth(id);
+        if (depth <= 0) {
+            return;
+        }
+        List<int[]> ground = new ArrayList<>();
+        for (int ty = 0; ty < map.height; ty++) {
+            tile:
+            for (int tx = 0; tx < map.width; tx++) {
+                if (map.solid(tx, ty) || map.cell(tx, ty) == ' ') continue;
+                for (HsMap.Transfer t : map.transfers) {
+                    if (tx >= t.x0() - LOST_OFF_WAYS && tx <= t.x1() + LOST_OFF_WAYS && ty >= t.y0() - LOST_OFF_WAYS && ty <= t.y1() + LOST_OFF_WAYS) continue tile;
+                }
+                ground.add(new int[]{tx, ty});
+            }
+        }
+        java.util.Random random = new java.util.Random(id * 7919L);
+        int count = Math.round(ground.size() * depth / LOST_TILES_A_FOCUS);
+        for (int i = 0; i < count && !ground.isEmpty(); i++) {
+            int[] tile = ground.get(random.nextInt(ground.size()));
+            // (Not all in one place: none other within a few tiles of it.)
+            ground.removeIf(o -> Math.abs(o[0] - tile[0]) + Math.abs(o[1] - tile[1]) < 4);
+            list.add(new Focus(id, at.blockX(tile[0]) + 1, at.blockZ(tile[1]) + 1, at.y() + 1 + 2 * map.level(tile[0], tile[1]), LOST_REACH));
+        }
+    }
+
+    /** How much all that stands on a map of the LOST FOREST glitches, wherever it is (0 to 1); 0 elsewhere, or until "Mari?" has appeared. */
+    public static float lostWeight(int map) {
+        float depth = HsWorld.lostDepth(map);
+        return depth <= 0 || !ForestStoryClient.mariAppeared() ? 0 : 0.7F * depth;
+    }
+
+    /** How far in the LOST FOREST the map the player is on is (0: not there), if anything glitches yet. */
+    private static float lostDepthHere(Minecraft mc) {
+        return on(mc) ? HsWorld.lostDepth(Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ())) : 0;
     }
 
     private static Map<Long, Float> spread(List<Focus> list) {
@@ -160,9 +210,84 @@ public final class GlitchFoci {
             if (dx * dx + dz * dz > TORN * TORN) continue;
             tears(pose, buffers, m, f, now);
         }
+        lostTears(pose, buffers, m, camera, now);
         buffers.endBatch();
         pose.popPose();
     }
+
+    /** How far round the camera (blocks) the LOST FOREST's ground is torn, in squares this wide. */
+    private static final int LOST_TORN = 28, LOST_TORN_CELL = 3;
+
+    /**
+     * The LOST FOREST's ground torn all round, the more the further in: in each square of the ground round the camera (the
+     * same squares wherever it goes), now and then a patch of it shifted, some red or cyan.
+     */
+    private static void lostTears(PoseStack pose, MultiBufferSource.BufferSource buffers, Matrix4f m, Vec3 camera, long now) {
+        int id = Headspace.mapAt(camera.x, camera.z);
+        float depth = HsWorld.lostDepth(id);
+        if (depth <= 0) {
+            return;
+        }
+        HsMap map = Headspace.map(id);
+        HsWorld.Placement at = HsWorld.placement(id);
+        float tw = map.width * 32F, th = map.height * 32F;
+        VertexConsumer c = buffers.getBuffer(RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID,
+                "textures/headspace/" + id + ".png")));
+        int cx = Mth.floor(camera.x / LOST_TORN_CELL), cz = Mth.floor(camera.z / LOST_TORN_CELL), cells = LOST_TORN / LOST_TORN_CELL;
+        float y = at.y() + 1 + 0.014F;
+        for (int gx = cx - cells; gx <= cx + cells; gx++) {
+            for (int gz = cz - cells; gz <= cz + cells; gz++) {
+                long base = gx * 73856093L ^ gz * 19349663L;
+                long seed = base + now / (80 + Math.floorMod(base, 90));
+                if (ForestGlitchTraces.roll(seed) > 0.28F * depth) continue;
+                float x0 = gx * LOST_TORN_CELL + ForestGlitchTraces.roll(seed + 1) * LOST_TORN_CELL, z0 = gz * LOST_TORN_CELL + ForestGlitchTraces.roll(seed + 2) * LOST_TORN_CELL;
+                float w = 0.3F + ForestGlitchTraces.roll(seed + 3) * (0.6F + 1.8F * depth), h = 0.1F + ForestGlitchTraces.roll(seed + 4) * (0.2F + 0.6F * depth);
+                boolean alongX = ForestGlitchTraces.roll(seed + 7) < 0.5F;
+                float x1 = x0 + (alongX ? w : h), z1 = z0 + (alongX ? h : w);
+                // (On its ground: not floating out in the void past where it ends.)
+                if (!onGround(id, at, x0, z0) || !onGround(id, at, x1, z1)) continue;
+                float shift = (ForestGlitchTraces.roll(seed + 5) - 0.5F) * (10 + 26 * depth);
+                float u0 = ((x0 - at.blockX(0)) * 16 + (alongX ? shift : 0)) / tw, u1 = u0 + (x1 - x0) * 16 / tw;
+                float v0 = ((z0 - at.blockZ(0)) * 16 + (alongX ? 0 : shift)) / th, v1 = v0 + (z1 - z0) * 16 / th;
+                float tint = ForestGlitchTraces.roll(seed + 6);
+                int color = tint < 0.22F ? 0xFFFF6A80 : tint < 0.44F ? 0xFF6AF8FF : tint < 0.52F ? 0xFF404040 : 0xFFFFFFFF;
+                flat(c, pose, m, x0, z0, x1, z1, y + (gx & 3) * 0.002F, u0, v0, u1, v1, color);
+            }
+        }
+    }
+
+    private static boolean onGround(int id, HsWorld.Placement at, float x, float z) {
+        HsMap map = Headspace.map(id);
+        int tx = Mth.floor((x - at.blockX(0)) / 2), ty = Mth.floor((z - at.blockZ(0)) / 2);
+        return tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && HsWorld.owns(id, tx, ty);
+    }
+
+    /**
+     * How a part of a map of the LOST FOREST (seed: its own) is drawn this moment: {@code null} as it is; else how far aside
+     * it jumps ({x, y, z}), or gone a moment ({0, -1000, 0}); more often and further the further in, from halfway in.
+     */
+    @javax.annotation.Nullable
+    public static float[] lostPart(int map, long seed) {
+        float depth = HsWorld.lostDepth(map);
+        if (depth < 0.45F || !ForestStoryClient.mariAppeared()) {
+            return null;
+        }
+        long now = net.minecraft.Util.getMillis();
+        float deep = (depth - 0.45F) / 0.55F;
+        if (ForestGlitchTraces.roll(seed + now / 70) < 0.012F * deep) {
+            return GONE;
+        }
+        long slot = now / 90;
+        if (ForestGlitchTraces.roll(seed + slot + 1) >= 0.07F * deep) {
+            return null;
+        }
+        float jump = 0.12F + 0.3F * deep;
+        return new float[]{(ForestGlitchTraces.roll(seed + slot * 3) - 0.5F) * 2 * jump, (ForestGlitchTraces.roll(seed + slot * 5) - 0.5F) * jump,
+                (ForestGlitchTraces.roll(seed + slot * 7) - 0.5F) * 2 * jump};
+    }
+
+    /** {@link #lostPart}: gone a moment. */
+    public static final float[] GONE = {0, -1000, 0};
 
     private static void tears(PoseStack pose, MultiBufferSource.BufferSource buffers, Matrix4f m, Focus f, long now) {
         HsMap map = Headspace.map(f.map);
@@ -215,6 +340,15 @@ public final class GlitchFoci {
     /** For tests: how many times the music has glitched; the pitch it was last put to. */
     private static int glitches;
     private static float lastPitch = 1;
+    /** The music's pitch between its glitches: lower and wavering the further into the LOST FOREST (1 elsewhere). */
+    private static float basePitch = 1;
+    /** How low it is at the LOST FOREST's far end, and how much it wavers there. */
+    private static final float LOST_LOWER = 0.17F, LOST_WAVER = 0.035F;
+    /** Errors on the screen in the LOST FOREST: ticks left of them, how hard. */
+    private static int errorTicks;
+    private static float errorStrength;
+    /** For tests: how many bursts of static and of errors there have been. */
+    private static int statics, errorBursts;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -237,7 +371,10 @@ public final class GlitchFoci {
             if (d < HEARD) near = Math.max(near, (float) (1 - d / HEARD));
         }
         boolean pyrefly = ForestSegments.of(Headspace.mapAt(p.x, p.y, p.z)) == ForestSegments.Segment.PYREFLY;
-        float strength = Math.max(near, pyrefly ? ANYWHERE : 0);
+        float depth = lostDepthHere(mc);
+        lostTick(mc, depth);
+        // (The further into the LOST FOREST, the more anywhere in it: from a little more than PYREFLY FOREST's to all of it.)
+        float strength = Math.max(Math.max(near, pyrefly ? ANYWHERE : 0), depth);
         if (glitchTicks > 0) {
             if (--glitchTicks == 0) {
                 settle(mc);
@@ -257,8 +394,55 @@ public final class GlitchFoci {
         apply(mc);
     }
 
+    /** The LOST FOREST's own, each tick: its music's pitch going lower and wavering; static; specks; errors on the screen. */
+    private static void lostTick(Minecraft mc, float depth) {
+        float was = basePitch;
+        basePitch = depth <= 0 ? 1 : 1 - LOST_LOWER * depth + LOST_WAVER * depth * Mth.sin(mc.level.getGameTime() * 0.11F);
+        if (basePitch != was) {
+            pitch(mc);
+        }
+        if (depth <= 0) {
+            errorTicks = 0;
+            return;
+        }
+        if (errorTicks > 0) {
+            errorTicks--;
+        }
+        var random = mc.level.random;
+        if (random.nextFloat() < 0.25F * depth) {
+            Vec3 p = mc.player.position();
+            LostDataItem.specks(mc.level, new Vec3(p.x + (random.nextFloat() - 0.5) * 16, p.y + random.nextFloat() * 4, p.z + (random.nextFloat() - 0.5) * 16), 0.15, 1);
+        }
+        // From a third of the way in: errors on the screen a moment, now and then.
+        if (depth >= 0.33F && errorTicks == 0 && random.nextFloat() < 0.018F * depth * depth) {
+            errorTicks = 2 + random.nextInt(2 + (int) (5 * depth));
+            errorStrength = 0.2F + 0.55F * depth;
+            errorBursts++;
+        }
+        // From halfway in: static breaking through (only that, at its end: no music there).
+        if (depth >= 0.5F && random.nextFloat() < 0.009F * depth) {
+            statics++;
+            mc.getSoundManager().play(new net.minecraft.client.resources.sounds.SimpleSoundInstance(
+                    (random.nextBoolean() ? com.omori.omorimod.sound.ModSounds.MARI_STATIC : com.omori.omorimod.sound.ModSounds.MARI_GLITCH).get().getLocation(),
+                    SoundSource.MUSIC, 0.15F + 0.3F * depth, 0.7F + random.nextFloat() * 0.7F, random, false, 0,
+                    SoundInstance.Attenuation.NONE, 0, 0, 0, true));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onGuiRender(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        if (errorTicks > 0 && Minecraft.getInstance().screen == null) {
+            ForestStoryClient.drawErrors(event.getGuiGraphics(), new java.util.Random(net.minecraft.Util.getMillis() / 50), errorStrength);
+        }
+    }
+
     /** The music back as it was. */
     private static void settle(Minecraft mc) {
+        errorTicks = 0;
+        if (basePitch != 1) {
+            basePitch = 1;
+            pitch(mc);
+        }
         if (glitchVolume == 1 && glitchPitch == 1) {
             return;
         }
@@ -270,20 +454,26 @@ public final class GlitchFoci {
 
     private static void apply(Minecraft mc) {
         mc.getSoundManager().updateSourceVolume(SoundSource.MUSIC, mc.options.getSoundSourceVolume(SoundSource.MUSIC));
+        if (pitch(mc) && glitchPitch != 1) {
+            detuned++;
+        }
+    }
+
+    /** The music at its pitch now (between glitches its own, or lower: {@link #basePitch}); whether there is any. */
+    private static boolean pitch(Minecraft mc) {
         SoundInstance music = ((MusicManagerAccessor) mc.getMusicManager()).omori$currentMusic();
         if (music == null) {
-            return;
+            return false;
         }
         ChannelAccess.ChannelHandle channel = ((SoundEngineAccessor) ((SoundManagerAccessor) mc.getSoundManager()).omori$soundEngine())
                 .omori$channels().get(music);
-        if (channel != null) {
-            float pitch = glitchPitch;
-            channel.execute(ch -> ch.setPitch(pitch));
-            lastPitch = pitch;
-            if (pitch != 1) {
-                detuned++;
-            }
+        if (channel == null) {
+            return false;
         }
+        float pitch = glitchPitch * basePitch;
+        channel.execute(ch -> ch.setPitch(pitch));
+        lastPitch = pitch;
+        return true;
     }
 
     /** For tests: how many times the music playing has been put out of tune. */
@@ -310,6 +500,21 @@ public final class GlitchFoci {
         glitchTicks = 0;
         glitchVolume = 1;
         glitchPitch = 1;
+        basePitch = 1;
+        errorTicks = 0;
+    }
+
+    /** For tests: the music's pitch between glitches; how many bursts of static and of errors there have been. */
+    public static float basePitchForTests() {
+        return basePitch;
+    }
+
+    public static int staticsForTests() {
+        return statics;
+    }
+
+    public static int errorBurstsForTests() {
+        return errorBursts;
     }
 
     /** For tests: how many times the music has glitched so far; the pitch it was last put to. */

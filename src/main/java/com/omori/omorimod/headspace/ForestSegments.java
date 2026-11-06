@@ -149,6 +149,7 @@ public final class ForestSegments {
      */
     private static void anew(MinecraftServer server, Segment segment) {
         com.omori.omorimod.glitch.TutorialMoles.back(server, segment.maps);
+        com.omori.omorimod.something.ForestSomethings.back(server, segment.maps);
         com.omori.omorimod.melon.ForestMelons.back(server, segment.maps);
     }
 

@@ -198,6 +198,11 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (unsettled > 0 && ForestGlitchTraces.roll(partSeed + net.minecraft.Util.getMillis() / 60) > 0.12F + settled * settled) {
             return;
         }
+        // The LOST FOREST, the further in: a part of it gone a moment, or jumping aside (GlitchFoci).
+        float[] lost = GlitchFoci.lostPart(id, partSeed);
+        if (lost == GlitchFoci.GONE) {
+            return;
+        }
         pose.pushPose();
         // The anchor is under the floor: everything is drawn from y 0 of the world (a map in the sky, higher).
         pose.translate(0, -pos.getY() + at.y(), 0);
@@ -206,6 +211,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             float jump = 1.6F * unsettled * unsettled;
             pose.translate((ForestGlitchTraces.roll(partSeed + slot * 3) - 0.5F) * 2 * jump, (ForestGlitchTraces.roll(partSeed + slot * 5) - 0.5F) * jump,
                     (ForestGlitchTraces.roll(partSeed + slot * 7) - 0.5F) * 2 * jump);
+        }
+        if (lost != null) {
+            pose.translate(lost[0], lost[1], lost[2]);
         }
         Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
         for (Part part : chunk.ground) {
@@ -221,6 +229,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             chunk.things.setupRenderState();
             ShaderInstance shader = RenderSystem.getShader();
             VertexBuffer bound = null;
+            // (All that stands in the LOST FOREST, the further in the more.)
+            float lostGlitch = GlitchFoci.lostWeight(id);
             for (Standing thing : chunk.standing) {
                 double dx = camera.x - (pos.getX() + thing.x), dz = camera.z - (pos.getZ() + thing.z);
                 if (dx * dx + dz * dz > THING_DISTANCE * THING_DISTANCE) {
@@ -238,7 +248,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
                 // Near where the forest isn't yet (once "Mari?" has appeared): jumping aside, stretched, flickering
                 // out, a red or cyan ghost beside it.
-                float glitch = Math.max(unsettled, ForestGlitchTraces.near(pos.getX() + thing.x, pos.getZ() + thing.z));
+                float glitch = Math.max(Math.max(unsettled, lostGlitch), ForestGlitchTraces.near(pos.getX() + thing.x, pos.getZ() + thing.z));
                 if (glitch > 0) {
                     long seed = (long) (thing.x * 73856093) ^ (long) (thing.z * 19349663) ^ (long) (pos.asLong() * 31);
                     long slot = net.minecraft.Util.getMillis() / 70 + (seed & 15);

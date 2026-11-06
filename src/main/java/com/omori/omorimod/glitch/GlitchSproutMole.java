@@ -46,6 +46,12 @@ public class GlitchSproutMole extends GlitchMob {
         return GlitchKind.SPROUT_MOLE;
     }
 
+    /** "Mari?" stays by an OMORI fighting one. */
+    @Override
+    public boolean mariStays() {
+        return true;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);

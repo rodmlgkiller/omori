@@ -435,10 +435,38 @@ public class SomethingMob extends OmoriFoe {
         return summoned;
     }
 
+    /** What it gives beaten, if not what its kind gives (PYREFLY FOREST's common ones: ForestSomethings); -1: its kind's. */
+    private int givesExp = -1, givesClams = -1;
+
+    public void setGives(int exp, int clams) {
+        givesExp = exp;
+        givesClams = clams;
+    }
+
+    @Override
+    public int expGiven() {
+        return givesExp >= 0 ? givesExp : super.expGiven();
+    }
+
+    @Override
+    public int clamsGiven() {
+        return givesClams >= 0 ? givesClams : super.clamsGiven();
+    }
+
+    /** "Mari?" stays by an OMORI fighting the common ones (the six "???"). */
+    @Override
+    public boolean mariStays() {
+        return kind.common();
+    }
+
     @Override
     public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("Summoned", summoned);
+        if (givesExp >= 0) {
+            tag.putInt("GivesExp", givesExp);
+            tag.putInt("GivesClams", givesClams);
+        }
     }
 
     @Override
@@ -446,6 +474,9 @@ public class SomethingMob extends OmoriFoe {
         super.readAdditionalSaveData(tag);
         if (tag.getBoolean("Summoned")) {
             markSummoned();
+        }
+        if (tag.contains("GivesExp")) {
+            setGives(tag.getInt("GivesExp"), tag.getInt("GivesClams"));
         }
     }
 

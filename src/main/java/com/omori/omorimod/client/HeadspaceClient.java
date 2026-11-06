@@ -200,8 +200,16 @@ public final class HeadspaceClient {
             fadeOutStart = -1;
             fear = 0;
             fearKind = null;
+            arriving = System.currentTimeMillis();
         } else if (fadeOutStart >= 0 && System.currentTimeMillis() - fadeOutStart > fadeOutMs + FADE_OUT_GIVE_UP_MS) {
             fadeOutStart = -1;
+            fadeStart = System.currentTimeMillis();
+        }
+        // (Still black until the map is there to be seen: its parts round the player not come from the server yet, the void.)
+        if (arriving >= 0) {
+            if (System.currentTimeMillis() - arriving > ARRIVING_GIVE_UP_MS || id >= 0 && partsThere(mc, id, player.position())) {
+                arriving = -1;
+            }
             fadeStart = System.currentTimeMillis();
         }
         lastPos = player.position();
@@ -242,6 +250,30 @@ public final class HeadspaceClient {
             }
             player.setDeltaMovement(motion.x, motion.y, Math.max(motion.z, 0));
         }
+    }
+
+    /** Come to another map: since when, the map not there to be seen yet (-1: it is); and at most for how long. */
+    private static long arriving = -1;
+    private static final long ARRIVING_GIVE_UP_MS = 4000;
+    /** How far round the player (blocks) the map's parts are waited for, its parts being 16 tiles across. */
+    private static final double ARRIVING_NEAR = 48;
+
+    /** Whether the chunks with the parts of the map round the player have come from the server. */
+    private static boolean partsThere(Minecraft mc, int id, Vec3 at) {
+        com.omori.omorimod.headspace.HsMap map = Headspace.map(id);
+        HsWorld.Placement placement = HsWorld.placement(id);
+        for (int cy = 0; cy < map.height; cy += Headspace.CHUNK) {
+            for (int cx = 0; cx < map.width; cx += Headspace.CHUNK) {
+                int x = placement.blockX(cx), z = placement.blockZ(cy);
+                double dx = Math.max(Math.max(x - at.x, at.x - (x + 2 * Headspace.CHUNK)), 0);
+                double dz = Math.max(Math.max(z - at.z, at.z - (z + 2 * Headspace.CHUNK)), 0);
+                if (dx * dx + dz * dz < ARRIVING_NEAR * ARRIVING_NEAR
+                        && !mc.level.hasChunk(net.minecraft.core.SectionPos.blockToSectionCoord(x), net.minecraft.core.SectionPos.blockToSectionCoord(z))) {
+                    return false;
+                }
+            }
+        }
+        return mc.level.hasChunk(net.minecraft.core.SectionPos.blockToSectionCoord(at.x), net.minecraft.core.SectionPos.blockToSectionCoord(at.z));
     }
 
     private static void renderOnScreen(GuiGraphics graphics, DeltaTracker deltaTracker) {

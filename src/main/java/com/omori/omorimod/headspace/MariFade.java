@@ -14,7 +14,9 @@ import net.minecraft.world.phys.Vec3;
  * back next to it with her glitch (now and then as SOMETHING, as always) and, at most every two minutes, "I'm sorry,
  * OMORI. Everything went... blurry." (not TOAST: she fades and is back, but says nothing). Not at her picnic (she defends it there, see MariPicnic). Faded too while
  * OMORI is defeated and taken back to WHITE SPACE (OmoriDefeat), where she never goes along. Waiting for an OMORI and
- * seeing it hit, she does the same, and follows it from then on ({@link #seenHit}).
+ * seeing it hit, she does the same, and follows it from then on ({@link #seenHit}). In the Vast Forest she doesn't fade while
+ * OMORI's fight is only with the least of its enemies (OmoriFoe.mariStays): she stays and follows it as ever, as they don't
+ * go after her; if it goes on to fight anything else, she fades then.
  */
 final class MariFade {
 
@@ -48,9 +50,11 @@ final class MariFade {
             return;
         }
         ServerPlayer owner = mari.owner() == null ? null : level.getServer().getPlayerList().getPlayer(mari.owner());
+        // (In the Vast Forest she stays through a fight with only the least of them: LOST SPROUT MOLES, the common SOMETHINGS.)
         boolean fighting = owner != null && owner.level() == level && !owner.isSpectator()
                 && MariPicnic.stage(mari) == MariPicnic.Stage.NONE
-                && (OmoriBattle.get(owner).inCombat() || com.omori.omorimod.battle.OmoriDefeat.active(owner));
+                && (OmoriBattle.get(owner).inCombat() && !(Headspace.isIn(level) && OmoriBattle.onlyMinorFoes(owner))
+                || com.omori.omorimod.battle.OmoriDefeat.active(owner));
         if (fighting && !mari.vanished()) {
             MariStory.glitch(level, mari.position(), mari);
             mari.getNavigation().stop();

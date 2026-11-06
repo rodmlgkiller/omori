@@ -238,6 +238,57 @@ public final class Headspace {
         ensureMap(level, id);
         placeLadders(level, id);
         placeTallLadder(level, id);
+        clearWhereItLay(level, id);
+    }
+
+    /**
+     * What is left in a world already played of a map laid beside this one once (HsWorld.LAID_BEFORE): its floor, its walls
+     * and the anchors it was drawn from, gone (but for what is this piece's now).
+     */
+    private static void clearWhereItLay(ServerLevel level, int id) {
+        for (int[] was : HsWorld.LAID_BEFORE) {
+            HsWorld.Placement old = HsWorld.laidBeside(id, was);
+            if (old == null || level.dimension() != LEVEL) {
+                continue;
+            }
+            HsMap gone = map(was[0]);
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int ty = -1; ty <= gone.height; ty++) {
+                for (int tx = -1; tx <= gone.width; tx++) {
+                    // (A tile of the map still there, or the walls it has next to it.)
+                    int x = old.blockX(tx), z = old.blockZ(ty);
+                    boolean taken = HsWorld.mapAt(x, z) >= 0 || nearOwner(x, z);
+                    for (int dx = 0; dx < 2; dx++) {
+                        for (int dz = 0; dz < 2; dz++) {
+                            if (!taken) {
+                                for (int y = 0; y <= WALL_HEIGHT + 2 * maxLevel(gone); y++) {
+                                    pos.set(x + dx, y, z + dz);
+                                    if (!level.getBlockState(pos).isAir()) {
+                                        level.setBlock(pos.immutable(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                                    }
+                                }
+                            }
+                            pos.set(x + dx, anchorY(was[0]), z + dz);
+                            if (!level.getBlockState(pos).isAir()) {
+                                level.setBlock(pos.immutable(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether a map has a tile next to the tile at block (x, z). */
+    private static boolean nearOwner(int x, int z) {
+        for (int dx = -2; dx <= 2; dx += 2) {
+            for (int dz = -2; dz <= 2; dz += 2) {
+                if (HsWorld.mapAt(x + dx, z + dz) >= 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void ensureMap(ServerLevel level, int id) {
@@ -652,6 +703,9 @@ public final class Headspace {
         }
     }
 
+    /** How near the side between two tiles (map pixels) a thing's middle is to stand on both. */
+    private static final int BETWEEN_TILES = 6;
+
     /**
      * A solid tile that only stops players at its trees' trunks: a standing thing's tile, or the forest's tiles next
      * to walkable ground (deeper in, the forest stays solid); never a way to another map (the stump's hole) or water.
@@ -664,8 +718,13 @@ public final class Headspace {
         if (c == 'o') {
             // Only if something stands there (a lying thing, like the picnic blanket, stays solid).
             for (HsMap.Thing thing : map.things) {
-                if (!thing.decor() && !thing.sky() && Math.floorDiv(thing.left() + thing.w() / 2, 32) == tx && Math.floorDiv(thing.planeZ(), 32) == ty) {
-                    return true;
+                if (!thing.decor() && !thing.sky() && Math.floorDiv(thing.planeZ(), 32) == ty) {
+                    int middle = thing.left() + thing.w() / 2;
+                    // (In the LOST FOREST also the tile either side of one standing just between two: only under its top.)
+                    if (Math.floorDiv(middle, 32) == tx || HsWorld.inLostForest(map.id)
+                            && (Math.floorDiv(middle + BETWEEN_TILES, 32) == tx || Math.floorDiv(middle - BETWEEN_TILES, 32) == tx)) {
+                        return true;
+                    }
                 }
             }
             return false;

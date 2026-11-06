@@ -298,6 +298,7 @@ public final class HsMap {
             // (With its heights as changed in game, not yet in its file: LevelEdits.)
             LevelEdits.applyTo(map);
             map.open(OPEN_SIDES);
+            map.beforeTheirTrees();
             return map;
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Can't read " + path, e);
@@ -310,6 +311,19 @@ public final class HsMap {
      * way in, straight from below), come up to from anywhere in front of it here.
      */
     private static final int[][] OPEN_SIDES = {{117, 31, 29, 2}, {117, 33, 29, 8}};
+
+    /**
+     * The LOST FOREST's clearing (map 162): OMORI goes out of it behind a big tree standing right in each path, under its top;
+     * here, where it stands up in the way, each way out is taken a tile sooner, just before it (nobody walks through its trunk).
+     */
+    private void beforeTheirTrees() {
+        if (id == 162) {
+            transfers.replaceAll(t -> t.y0() == t.y1() && t.y0() < height - 1 ? new Transfer(t.x0(), t.y0(), t.x1(), t.y1() + 1, t.map(), t.tx(), t.ty(), t.dir(), t.face(), t.name()) : t);
+        } else if (id == 349) {
+            // (Back from the first zone of its puzzle: in front of that tree, not in its trunk.)
+            transfers.replaceAll(t -> t.map() == 162 ? new Transfer(t.x0(), t.y0(), t.x1(), t.y1(), t.map(), t.tx(), t.ty() + 1, t.dir(), t.face(), t.name()) : t);
+        }
+    }
 
     /** Those of its tiles' sides opened (OPEN_SIDES: its own). */
     private void open(int[][] sides) {

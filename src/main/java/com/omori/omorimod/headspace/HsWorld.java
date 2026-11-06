@@ -50,7 +50,47 @@ public final class HsWorld {
      * beside the map they are gone into from; a piece of their own, their ways teleports (doors of smoke, as the
      * bridges' are).
      */
-    public static final Set<Integer> APART = Set.of(326);
+    public static final Set<Integer> APART = Set.of(326, 349, 350, 351, 352, 353, 354);
+
+    /**
+     * The LOST FOREST's puzzle: its six zones, each gone into in its order (its ways out all teleports, all but the right
+     * one back to the first zone), so each is a piece of its own: laid beside each other (352 over 351, 354 under 163, as
+     * their ways would have them) one could be seen and walked into from the other.
+     */
+    public static boolean inPuzzle(int map) {
+        return map >= 349 && map <= 354;
+    }
+
+    /** Whether a map is the LOST FOREST's: the way to it, its clearing, its puzzle, its end. */
+    public static boolean inLostForest(int map) {
+        return map >= 161 && map <= 163 || inPuzzle(map);
+    }
+
+    /**
+     * How far into the LOST FOREST a map is, 0 to 1 (the way to it a little, its end all of it); 0 elsewhere. How much it
+     * glitches there (client/GlitchFoci).
+     */
+    public static float lostDepth(int map) {
+        return switch (map) {
+            case 161 -> 0.12F;
+            case 162 -> 0.22F;
+            case 349 -> 0.34F;
+            case 350 -> 0.46F;
+            case 351 -> 0.58F;
+            case 352 -> 0.70F;
+            case 353 -> 0.82F;
+            case 354 -> 0.92F;
+            case 163 -> 1F;
+            default -> 0;
+        };
+    }
+
+    /**
+     * Maps laid beside another once, their own pieces now: where they lay in worlds already played (map, piece, offX, offY;
+     * what is left of them there goes when the map they lay beside is laid out: Headspace). They take the last pieces, so
+     * that no other map moves in those worlds.
+     */
+    public static final int[][] LAID_BEFORE = {{352, 5, -1, -22}, {354, 2, 7, 28}};
 
     private static final Map<Integer, Placement> PLACED = new HashMap<>();
     /** Per piece and height (layer 0 the ground, 1 the sky): tile (x, y) of the piece -> the map that has it. */
@@ -72,7 +112,17 @@ public final class HsWorld {
             return;
         }
         int piece = 0;
-        for (int start : Headspace.MAPS) {
+        // (Those that lay elsewhere once, last: LAID_BEFORE.)
+        List<Integer> order = new ArrayList<>();
+        for (int id : Headspace.MAPS) {
+            if (java.util.Arrays.stream(LAID_BEFORE).noneMatch(was -> was[0] == id)) {
+                order.add(id);
+            }
+        }
+        for (int[] was : LAID_BEFORE) {
+            order.add(was[0]);
+        }
+        for (int start : order) {
             if (PLACED.containsKey(start)) {
                 continue;
             }
@@ -281,6 +331,12 @@ public final class HsWorld {
     public static Placement placement(int id) {
         init();
         return PLACED.get(id);
+    }
+
+    /** Where a map of LAID_BEFORE lay in worlds already played (as a placement), by the map that was its neighbour; or null. */
+    @Nullable
+    public static Placement laidBeside(int neighbour, int[] was) {
+        return placement(neighbour).piece() == was[1] ? new Placement(was[0], was[1], was[2], was[3], 0) : null;
     }
 
     /** Whether the map has this tile of its own (not another's laid over it, not empty). */

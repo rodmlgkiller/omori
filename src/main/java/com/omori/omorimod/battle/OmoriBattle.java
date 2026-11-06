@@ -53,6 +53,8 @@ public final class OmoriBattle {
     private static final Map<UUID, Long> LAST_PLAYER_HIT = new HashMap<>();
     /** Server tick of each player's last ENERGY gain. Server thread only. */
     private static final Map<UUID, Long> LAST_ENERGY = new HashMap<>();
+    /** Those whose combat now has been with anyone "Mari?" doesn't stay by (OmoriFoe.mariStays). Server thread only. */
+    private static final java.util.Set<UUID> NOT_MINOR = new java.util.HashSet<>();
 
     private OmoriBattle() {
     }
@@ -106,12 +108,28 @@ public final class OmoriBattle {
         boolean betweenPlayers = target instanceof Player && attacker instanceof Player;
         if (isOmori(target)) {
             combatHit((ServerPlayer) target, true);
+            noteFoe((ServerPlayer) target, attacker);
             if (betweenPlayers) LAST_PLAYER_HIT.put(target.getUUID(), (long) ((ServerPlayer) target).server.getTickCount());
         }
         if (isOmori(attacker)) {
             combatHit((ServerPlayer) attacker, false);
+            noteFoe((ServerPlayer) attacker, target);
             if (betweenPlayers) LAST_PLAYER_HIT.put(attacker.getUUID(), (long) ((ServerPlayer) attacker).server.getTickCount());
         }
+    }
+
+    private static void noteFoe(ServerPlayer omori, LivingEntity foe) {
+        if (!(foe instanceof com.omori.omorimod.foe.OmoriFoe minor && minor.mariStays())) {
+            NOT_MINOR.add(omori.getUUID());
+        }
+    }
+
+    /**
+     * Whether the player's combat now has only been with the least of OMORI's enemies (OmoriFoe.mariStays): LOST SPROUT MOLES
+     * and the common SOMETHINGS.
+     */
+    public static boolean onlyMinorFoes(ServerPlayer player) {
+        return get(player).inCombat() && !NOT_MINOR.contains(player.getUUID());
     }
 
     /**
@@ -167,10 +185,16 @@ public final class OmoriBattle {
         }
     }
 
+    /** The combat over now (tests). */
+    public static void endCombatForTests(ServerPlayer player) {
+        endCombat(player);
+    }
+
     private static void endCombat(ServerPlayer player) {
         LAST_HIT.remove(player.getUUID());
         LAST_ENERGY.remove(player.getUUID());
         LAST_PLAYER_HIT.remove(player.getUUID());
+        NOT_MINOR.remove(player.getUUID());
         set(player, BattleState.NONE);
     }
 
@@ -194,6 +218,7 @@ public final class OmoriBattle {
         LAST_HIT.clear();
         LAST_ENERGY.clear();
         LAST_PLAYER_HIT.clear();
+        NOT_MINOR.clear();
     }
 
     /** Sets and syncs the state; a new ENERGY re-applies the stats if the worn charm grows with it. */

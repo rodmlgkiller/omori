@@ -83,8 +83,35 @@ public final class ForestGlitchTraces {
                     }
                 }
             }
+            lostWays(id, map, at, list);
         }
         return list;
+    }
+
+    /**
+     * The LOST FOREST's ways out where its maps end (its puzzle's, its end's, and the way in from PYREFLY FOREST and back): each
+     * goes on into a place that lies elsewhere, nothing beyond it but the void, so they are curtains of the same.
+     */
+    private static void lostWays(int id, HsMap map, HsWorld.Placement at, List<Edge> list) {
+        for (HsMap.Transfer t : map.transfers) {
+            if (!(HsWorld.inPuzzle(id) || id == 163 || id == 161 && t.map() == 160 || id == 160 && t.map() == 161) || !Headspace.known(t.map()) || HsWorld.seam(id, t.map())) {
+                continue;
+            }
+            double y = at.y() + 1;
+            if (t.x0() == 0 && t.x1() == 0 || t.x0() == map.width - 1 && t.x1() == map.width - 1) {
+                boolean west = t.x0() == 0;
+                double x = at.blockX(west ? 0 : map.width);
+                for (int ty = Math.max(0, t.y0()); ty <= Math.min(map.height - 1, t.y1()); ty++) {
+                    list.add(new Edge(id, x, at.blockZ(ty), x, at.blockZ(ty) + 2, y, west ? -1 : 1, 0));
+                }
+            } else if (t.y0() == 0 && t.y1() == 0 || t.y0() == map.height - 1 && t.y1() == map.height - 1) {
+                boolean north = t.y0() == 0;
+                double z = at.blockZ(north ? 0 : map.height);
+                for (int tx = Math.max(0, t.x0()); tx <= Math.min(map.width - 1, t.x1()); tx++) {
+                    list.add(new Edge(id, at.blockX(tx), z, at.blockX(tx) + 2, z, y, 0, north ? -1 : 1));
+                }
+            }
+        }
     }
 
     private static boolean there(Set<ForestSegments.Segment> open, int map) {

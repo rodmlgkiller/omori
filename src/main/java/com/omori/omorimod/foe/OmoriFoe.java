@@ -275,6 +275,14 @@ public abstract class OmoriFoe extends Monster {
         }
     }
 
+    /**
+     * Whether "Mari?" stays by an OMORI fighting it in the Vast Forest, rather than fading away with her glitch until it is
+     * over (headspace/MariFade): only for the least of them (LOST SPROUT MOLES, the common SOMETHINGS).
+     */
+    public boolean mariStays() {
+        return false;
+    }
+
     /** Whether beaten it gives nothing at all: no CLAMS, no EXP (brought by another foe: SOMETHING IN THE WALLS' spiders). */
     public boolean givesNothing() {
         return false;
