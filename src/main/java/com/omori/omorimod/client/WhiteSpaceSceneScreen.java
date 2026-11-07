@@ -442,6 +442,8 @@ public class WhiteSpaceSceneScreen extends Screen {
                     if (segment != null) screen.segmentComesBack(segment);
                 } else if (beat.startsWith("pier.")) {
                     screen.pier(Integer.parseInt(beat.substring("pier.".length())));
+                } else if (beat.startsWith(com.omori.omorimod.headspace.MariPyrefly.BEAT)) {
+                    screen.mariDeleted(Integer.parseInt(beat.substring(com.omori.omorimod.headspace.MariPyrefly.BEAT.length())));
                 }
             }
         }
@@ -525,6 +527,58 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (mari) {
             then(message(storyLine("kite.mari")));
         }
+    }
+
+    /**
+     * Frames (OMORI's, 60 a second): the camera turning to her, then on her before she speaks; her line's last letter shown
+     * (then cut off). Her line typed a little slower than OMORI's (each letter heard), to be read before it is cut off.
+     */
+    private static final int DELETED_TURN = 30, DELETED_BEFORE = 40, DELETED_CUT = 9;
+    private static final float DELETED_PACE = 2;
+
+    /**
+     * Past PYREFLY FOREST's web with "Mari?" the first time (headspace/MariPyrefly): OMORI's eyes turned to her; "OMORI,
+     * I don't fe-", cut off, the box gone at once; she is deleted (client/glitch/MariDeletion) while the camera stays on
+     * her; then back.
+     */
+    private void mariDeleted(int id) {
+        // (Its box down low: all of her seen over it.)
+        boxLow = true;
+        then(wait(5), call(() -> {
+            var level = Minecraft.getInstance().level;
+            var mari = level == null ? null : level.getEntity(id);
+            if (mari != null) {
+                ForestStoryClient.focus(mari.getEyePosition(), DELETED_TURN);
+            }
+        }), wait(DELETED_TURN + DELETED_BEFORE), cutOff(storyLine("mari_deleted.0"), DELETED_PACE, DELETED_CUT),
+                send(WhiteSpaceActionPayload.Action.MARI_DELETE),
+                wait(com.omori.omorimod.headspace.MariPyrefly.EFFECT_TICKS * 3 + 45), call(ForestStoryClient::unfocus), wait(15));
+    }
+
+    /**
+     * A line cut off: typed out ({@code pace} frames a letter), and a few frames after its last letter the box is gone at
+     * once (no key waited for, no closing), as if what said it was.
+     */
+    private Step cutOff(Component text, float pace, int after) {
+        Step line = slowly(null, text, pace);
+        float[] typed = {-1};
+        return f -> {
+            line.update(f);
+            Message m = message;
+            if (m == null || m.text != text) {
+                return true;
+            }
+            if (m.phase == Phase.WAITING || m.phase == Phase.CLOSING) {
+                if (typed[0] < 0) {
+                    typed[0] = f;
+                }
+                if (f - typed[0] >= after) {
+                    message = null;
+                    return true;
+                }
+            }
+            return false;
+        };
     }
 
     /** Past the playground's MAILBOX with her: the screen black, what she does (OMORI only hears it). */

@@ -371,6 +371,17 @@ public final class GlitchFoci {
             if (d < HEARD) near = Math.max(near, (float) (1 - d / HEARD));
         }
         boolean pyrefly = ForestSegments.of(Headspace.mapAt(p.x, p.y, p.z)) == ForestSegments.Segment.PYREFLY;
+        if (Headspace.mapAt(p.x, p.y, p.z) < 0 && com.omori.omorimod.headspace.GlitchBridge.near(p) && ForestSegments.clientOpen(com.omori.omorimod.headspace.GlitchBridge.MAP)) {
+            // On the glitched bridge the tracks go on over the void on: more and more towards its break; specks round DADDY
+            // LONG LEGS past it.
+            Vec3 start = com.omori.omorimod.headspace.GlitchBridge.deck(0), daddy = com.omori.omorimod.headspace.GlitchBridge.daddy();
+            near = Math.max(near, 0.25F + 0.65F * Mth.clamp((float) (start.z - p.z) / com.omori.omorimod.headspace.GlitchBridge.LENGTH, 0, 1));
+            pyrefly = true;
+            if (daddy.distanceToSqr(p) < 30 * 30 && mc.level.random.nextFloat() < 0.12F) {
+                LostDataItem.specks(mc.level, daddy.add((mc.level.random.nextFloat() - 0.5) * 2.4, 0.3 + mc.level.random.nextFloat() * 4.5,
+                        (mc.level.random.nextFloat() - 0.5) * 1.5), 0.12, 1);
+            }
+        }
         float depth = lostDepthHere(mc);
         lostTick(mc, depth);
         // (The further into the LOST FOREST, the more anywhere in it: from a little more than PYREFLY FOREST's to all of it.)

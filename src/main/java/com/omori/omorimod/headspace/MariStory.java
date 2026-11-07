@@ -95,6 +95,8 @@ public final class MariStory {
         if (player.tickCount % 10 == 0) {
             comeToPicnic(player);
         }
+        // Into PYREFLY FOREST with her: she is deleted.
+        MariPyrefly.tick(player, id, x, y);
         if (id != Headspace.PLAYGROUND || player.isSpectator() || !JuiceUtil.isOmori(player) || data(player.server).appeared
                 || x < WAY_X0 || x > WAY_X1 + 1 || y < WAY_Y0 || y > WAY_Y1 + 1) {
             return;
@@ -272,6 +274,7 @@ public final class MariStory {
                     MariPicnic.start(player, mari);
                 }
             }
+            case MARI_DELETE -> MariPyrefly.fromScene(player);
             case MARI_TALK_END -> {
                 UUID id = TALKING.remove(player.getUUID());
                 for (Scene talk : new Scene[]{Scene.MARI_BUSY, Scene.MARI_TALK, Scene.MARI_TALK_FOLLOWING, Scene.MARI_TALK_PICNIC, Scene.MARI_SORRY}) {
@@ -353,7 +356,7 @@ public final class MariStory {
     /** A picnic eaten: a "Mari?" of that player (or nobody's) who is TOAST is back, next to them. Whether one was. */
     public static boolean revive(ServerPlayer player) {
         boolean any = false;
-        for (MariEntity mari : player.serverLevel().getEntities(ModEntities.MARI.get(), MariEntity::isToast)) {
+        for (MariEntity mari : player.serverLevel().getEntities(ModEntities.MARI.get(), m -> m.isToast() && m.deleting() < 0)) {
             if (mari.tiedTo() == null || player.getUUID().equals(mari.tiedTo())) {
                 mari.revive();
                 if (mari.distanceToSqr(player) > 12 * 12) {
@@ -375,7 +378,7 @@ public final class MariStory {
 
     // ---------------------------------------------------------------- the world's "Mari?"
 
-    private static Data data(MinecraftServer server) {
+    static Data data(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_mari");
     }
 
@@ -395,12 +398,20 @@ public final class MariStory {
         boolean sorry;
         /** Gone while her OMORI is away; TOAST then. Whether she is TOAST now (last seen). */
         boolean away, awayToast, toast;
+        /**
+         * Away because PYREFLY FOREST deleted her (MariPyrefly): back once her OMORI is out of it; whether her last
+         * words there were said (the first time); whether, back the first time, she asked what just happened.
+         */
+        boolean deleted, deletionSeen, backSaid;
         @Nullable
         ResourceKey<Level> lastLevel;
         Vec3 lastPos = Vec3.ZERO;
 
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
             Data d = new Data();
+            d.deleted = tag.getBoolean("Deleted");
+            d.deletionSeen = tag.getBoolean("DeletionSeen");
+            d.backSaid = tag.getBoolean("BackSaid");
             d.appeared = tag.getBoolean("Appeared");
             d.mariId = tag.hasUUID("Mari") ? tag.getUUID("Mari") : null;
             d.tiedTo = tag.hasUUID("TiedTo") ? tag.getUUID("TiedTo") : null;
@@ -426,6 +437,9 @@ public final class MariStory {
             tag.putBoolean("Away", away);
             tag.putBoolean("AwayToast", awayToast);
             tag.putBoolean("Toast", toast);
+            tag.putBoolean("Deleted", deleted);
+            tag.putBoolean("DeletionSeen", deletionSeen);
+            tag.putBoolean("BackSaid", backSaid);
             if (lastLevel != null) {
                 tag.putString("LastLevel", lastLevel.location().toString());
                 tag.putDouble("LastX", lastPos.x);
@@ -478,6 +492,65 @@ public final class MariStory {
         } else if (data.away || !mari.getUUID().equals(data.mariId)) {
             event.setCanceled(true);
         }
+    }
+
+    /**
+     * A "Mari?" that isn't the world's one, or any while she is away: gone at once, without a word or a glitch. (A copy of
+     * her left where nothing ticked, not to be found there then, and a new one put by OMORI: the old one, there again
+     * when its place is, never came in again to be left out by {@link #onJoin}.) Not one being deleted (MariPyrefly):
+     * she goes herself. Whether she was.
+     */
+    static boolean stray(MariEntity mari) {
+        if (!(mari.level() instanceof ServerLevel level) || mari.deleting() >= 0 || mari.isRemoved()) {
+            return false;
+        }
+        Data data = data(level.getServer());
+        if (data.away || data.mariId != null && !data.mariId.equals(mari.getUUID())) {
+            mari.forget();
+            return true;
+        }
+        return false;
+    }
+
+    /** Every "Mari?" there is (seen, ticking or not) that is a stray: gone (see {@link #stray}). */
+    private static void strays(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            for (MariEntity mari : level.getEntities(ModEntities.MARI.get(), m -> true)) {
+                stray(mari);
+            }
+        }
+    }
+
+    /**
+     * For tests: a copy of "Mari?" next to the player behind the story's back, as a copy of her left where nothing ticked
+     * comes back unseen (in, though not the world's one).
+     */
+    public static MariEntity copyForTests(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        MariEntity copy = ModEntities.MARI.get().create(level);
+        if (copy == null) {
+            return null;
+        }
+        Vec3 at = safeSpot(level, player.position().add(-1.5, 0, 0));
+        copy.moveTo(at.x, at.y, at.z, 0, 0);
+        Data data = data(player.server);
+        UUID was = data.mariId;
+        boolean away = data.away;
+        data.mariId = copy.getUUID();
+        data.away = false;
+        level.addFreshEntity(copy);
+        data.mariId = was;
+        data.away = away;
+        return copy;
+    }
+
+    /** For tests: how many "Mari?" the server has (seen, ticking or not). */
+    public static int countForTests(MinecraftServer server) {
+        int n = 0;
+        for (ServerLevel level : server.getAllLevels()) {
+            n += level.getEntities(ModEntities.MARI.get(), m -> !m.isRemoved()).size();
+        }
+        return n;
     }
 
     /** The world's "Mari?", if she is loaded somewhere. */
@@ -548,11 +621,13 @@ public final class MariStory {
             }
         }
         LATER.clear();
+        COMING_BACK.clear();
         Data data = data(player.server);
         data.appeared = false;
         data.mariId = null;
         data.tiedTo = null;
         data.waiting = data.sorry = data.away = data.awayToast = false;
+        data.deleted = data.deletionSeen = data.backSaid = false;
         data.setDirty();
         WATCHING.remove(player.getUUID());
         ForestStory.sync(player.server);
@@ -566,7 +641,7 @@ public final class MariStory {
 
     private static final List<Later> LATER = new ArrayList<>();
 
-    private static void later(MinecraftServer server, int ticks, Runnable what) {
+    static void later(MinecraftServer server, int ticks, Runnable what) {
         LATER.add(new Later(server.getTickCount() + ticks, what));
     }
 
@@ -597,6 +672,9 @@ public final class MariStory {
         if (event.getServer().getTickCount() % 10 == 0) {
             tellLists(event.getServer());
             catchUpUnloaded(event.getServer());
+        }
+        if (event.getServer().getTickCount() % 20 == 5) {
+            strays(event.getServer());
         }
         int now = event.getServer().getTickCount();
         List<Runnable> due = new ArrayList<>();
@@ -669,6 +747,7 @@ public final class MariStory {
     public static boolean comeAlong(ServerPlayer player, ServerLevel fromLevel, Vec3 from) {
         MariEntity mari = loaded(player.server);
         if (mari == null || mari.level() != fromLevel || !player.getUUID().equals(mari.owner()) || mari.vanished() || mari.isPassenger()
+                || mari.deleting() >= 0 || mari.held()
                 || mari.picnic.stage() != MariPicnic.Stage.NONE || mari.position().distanceToSqr(from) > COME_ALONG * COME_ALONG) {
             return false;
         }
@@ -746,6 +825,10 @@ public final class MariStory {
         }
         MariEntity old = loaded(server);
         if (old != null) {
+            if (old.deleting() >= 0) {
+                // (Being deleted: she goes herself.)
+                return;
+            }
             // Loaded but standing still (nothing ticks there), far from OMORI: left behind too.
             boolean ticking = ((ServerLevel) old.level()).isPositionEntityTicking(old.blockPosition());
             if (ticking || old.level() == omori.level() && old.distanceToSqr(omori) < 32 * 32) {
@@ -809,7 +892,8 @@ public final class MariStory {
         }
         Vec3 near = null;
         for (int[] p : Headspace.PICNICS) {
-            if (!Headspace.picnicOpen(player, p[0])) {
+            // (Not PYREFLY FOREST's: it would delete her, MariPyrefly.)
+            if (!Headspace.picnicOpen(player, p[0]) || ForestSegments.of(p[0]) == ForestSegments.Segment.PYREFLY) {
                 continue;
             }
             HsWorld.Placement at = HsWorld.placement(p[0]);
@@ -858,6 +942,13 @@ public final class MariStory {
         MariEntity mari = loaded(player.server);
         data.awayToast = mari != null && mari.isToast();
         if (mari != null) {
+            // (Being deleted by PYREFLY FOREST: deleted, back once OMORI is out of it. Held for her last words, never
+            // said: said the next time.)
+            if (mari.deleting() >= 0) {
+                data.deleted = true;
+            } else if (mari.held()) {
+                data.deletionSeen = false;
+            }
             glitch((ServerLevel) mari.level(), mari.position());
             mari.forget();
         }
@@ -887,13 +978,29 @@ public final class MariStory {
         comeBackWhenOut(player.server, player.getUUID(), token);
     }
 
-    /** Once its OMORI is out of WHITE SPACE (checked every second), she comes back 5 s later. */
+    /** Deleted by PYREFLY FOREST (MariPyrefly): she comes back to that OMORI once it is out of it and away. */
+    static void awaitReturn(MinecraftServer server, UUID id) {
+        Object token = new Object();
+        COMING_BACK.put(id, token);
+        comeBackWhenOut(server, id, token);
+    }
+
+    /** Whether she can't come back to that OMORI where it is now: WHITE SPACE and the like; PYREFLY FOREST, deleted by it. */
+    private static boolean notYet(Data data, ServerPlayer back) {
+        return noMari(back.level().dimension()) || data.deleted && MariPyrefly.near(back);
+    }
+
+    /**
+     * Once its OMORI is out of WHITE SPACE (checked every second), she comes back 5 s later. Deleted by PYREFLY FOREST,
+     * once it is out of PYREFLY FOREST and away from its way in.
+     */
     private static void comeBackWhenOut(MinecraftServer server, UUID id, Object token) {
         ServerPlayer back = server.getPlayerList().getPlayer(id);
-        if (back == null || COMING_BACK.get(id) != token || !data(server).away) {
+        Data data = data(server);
+        if (back == null || COMING_BACK.get(id) != token || !data.away) {
             return;
         }
-        if (noMari(back.level().dimension())) {
+        if (notYet(data, back)) {
             later(server, 20, () -> comeBackWhenOut(server, id, token));
             return;
         }
@@ -906,18 +1013,21 @@ public final class MariStory {
         if (back == null || COMING_BACK.get(id) != token || !data.away) {
             return;
         }
-        if (noMari(back.level().dimension())) {
-            // Back in WHITE SPACE meanwhile: once it is out again.
+        if (notYet(data, back)) {
+            // Back in WHITE SPACE (or PYREFLY FOREST) meanwhile: once it is out again.
             comeBackWhenOut(server, id, token);
             return;
         }
         COMING_BACK.remove(id);
+        boolean deleted = data.deleted;
         Vec3 look = back.getLookAngle();
         // (Up KITE KID's island, before it has beaten him: back at its ladder's foot.)
         Vec3 wait = LadderStory.islandWaitingSpot(back);
         Vec3 at = wait != null ? wait : safeSpot(back.serverLevel(), back.position().add(look.x * 2, 0, look.z * 2));
         MariEntity mari = spawn(back.serverLevel(), at, yawTo(at, back.position()));
         if (mari != null) {
+            data.deleted = false;
+            data.setDirty();
             mari.setOwner(id);
             if (data.awayToast) {
                 mari.setToast(true);
@@ -926,9 +1036,16 @@ public final class MariStory {
             glitch(back.serverLevel(), at, mari);
             // As when she first appeared (MariCinematic): "Mari joined the game", to her OMORI.
             back.sendSystemMessage(Component.translatable("multiplayer.player.joined", "Mari").withStyle(net.minecraft.ChatFormatting.YELLOW));
-            // (TOAST says nothing.)
-            if (!mari.isToast()) {
+            // (TOAST says nothing. Back from PYREFLY FOREST's deletion: the first time, what just happened?; then nothing.)
+            if (mari.isToast()) {
+                return;
+            }
+            if (!deleted) {
                 OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "welcome." + back.getRandom().nextInt(3)));
+            } else if (!data.backSaid) {
+                data.backSaid = true;
+                data.setDirty();
+                OmoriMessages.show(back, Component.literal("MARI?"), Component.translatable(KEY + "what_happened"));
             }
         }
     }
@@ -968,7 +1085,8 @@ public final class MariStory {
     /** Her OMORI stabs itself (STAB): with her glitch she is back at her picnic at once, without a word, waiting for it. */
     public static void backToPicnic(ServerPlayer player) {
         ServerLevel forest = player.server.getLevel(Headspace.LEVEL);
-        for (MariEntity mari : player.serverLevel().getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
+        for (MariEntity mari : player.serverLevel().getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()) && m.deleting() < 0)) {
+            mari.letGo();
             glitch((ServerLevel) mari.level(), mari.position(), mari);
             mari.setOwner(null);
             mari.setWaitingFor(player.getUUID());
@@ -994,7 +1112,8 @@ public final class MariStory {
         if (from == null) {
             return;
         }
-        for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()))) {
+        for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()) && m.deleting() < 0)) {
+            mari.letGo();
             if (noMari(event.getTo())) {
                 if (!mari.isToast() && event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL) {
                     OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));

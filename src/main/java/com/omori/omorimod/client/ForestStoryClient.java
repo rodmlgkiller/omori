@@ -85,6 +85,12 @@ public final class ForestStoryClient {
             }
             case "fx:mirror" -> mirrorGlitch = Freeze.now();
             case "fx:loading" -> loading();
+            case "fx:mari_deleted" -> {
+                // "Mari?" deleted near the player (headspace/MariPyrefly): its screen erroring, its camera shaking, as long as it lasts.
+                long ms = com.omori.omorimod.headspace.MariPyrefly.EFFECT_TICKS * 50L;
+                screenErrors(ms);
+                CameraShake.shake((long) (ms / WhiteSpaceSceneScreen.speed), 55, 2.2F, true);
+            }
             default -> {
                 if (payload.beat().startsWith("fx:restore:")) {
                     // A segment coming back (ForestStory.restore).

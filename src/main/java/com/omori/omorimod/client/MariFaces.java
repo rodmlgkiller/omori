@@ -94,6 +94,9 @@ public final class MariFaces {
         line("mari.welcome.1", "surprised");
         line("mari.welcome.2", "content");
         line("mari.blurry", "hollow_worried");
+        // PYREFLY FOREST deletes her (headspace/MariPyrefly): her last words, cut off; back, the first time.
+        line("story.mari_deleted.0", "hollow_worried");
+        line("mari.what_happened", "surprised");
         // The MAILBOX taken from for nothing.
         line("mailbox.scold.0", "stern");
         line("mailbox.scold.1", "worried");

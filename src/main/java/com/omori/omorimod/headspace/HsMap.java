@@ -322,6 +322,10 @@ public final class HsMap {
         } else if (id == 349) {
             // (Back from the first zone of its puzzle: in front of that tree, not in its trunk.)
             transfers.replaceAll(t -> t.map() == 162 ? new Transfer(t.x0(), t.y0(), t.x1(), t.y1(), t.map(), t.tx(), t.ty() + 1, t.dir(), t.face(), t.name()) : t);
+        } else if (id == GlitchBridge.MAP) {
+            // (PYREFLY FOREST's tracks' way north, to PYREFLY TO SWEETHEART, not here: they go on over the void instead, on a
+            // glitched bridge, GlitchBridge.)
+            transfers.removeIf(t -> t.y0() == 0 && t.y1() == 0 && t.x0() <= GlitchBridge.TX0 && t.x1() >= GlitchBridge.TX1);
         }
     }
 

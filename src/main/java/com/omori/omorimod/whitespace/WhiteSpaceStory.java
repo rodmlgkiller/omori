@@ -136,7 +136,7 @@ public final class WhiteSpaceStory {
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
         if (action == WhiteSpaceActionPayload.Action.MARI_APPEARS || action == WhiteSpaceActionPayload.Action.MARI_FOLLOW
                 || action == WhiteSpaceActionPayload.Action.MARI_STAY || action == WhiteSpaceActionPayload.Action.MARI_PICNIC
-                || action == WhiteSpaceActionPayload.Action.MARI_TALK_END) {
+                || action == WhiteSpaceActionPayload.Action.MARI_TALK_END || action == WhiteSpaceActionPayload.Action.MARI_DELETE) {
             com.omori.omorimod.headspace.MariStory.act(player, action);
             return;
         }

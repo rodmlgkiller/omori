@@ -41,6 +41,8 @@ public class MariEntity extends PathfinderMob {
     /** Her picnic's fight (MariPicnic): when she knelt by her basket for things, when her next throw goes (game time; -1: not). */
     private static final EntityDataAccessor<Long> GATHER_AT = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> THROW_AT = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.LONG);
+    /** Being deleted by PYREFLY FOREST (MariPyrefly): since when (game time); -1: not. */
+    private static final EntityDataAccessor<Long> DELETING = SynchedEntityData.defineId(MariEntity.class, EntityDataSerializers.LONG);
     public static final String NAME = "Mari?";
 
     public MariEntity(EntityType<? extends MariEntity> type, Level level) {
@@ -67,6 +69,47 @@ public class MariEntity extends PathfinderMob {
         builder.define(VANISHED, false);
         builder.define(GATHER_AT, -1L);
         builder.define(THROW_AT, -1L);
+        builder.define(DELETING, -1L);
+    }
+
+    /** When PYREFLY FOREST started deleting her (game time), or -1 (MariPyrefly; client/glitch/MariDeletion draws it). */
+    public long deleting() {
+        return entityData.get(DELETING);
+    }
+
+    /** How far her deletion has gone (0 to 1, by the level's time), or -1: not being deleted. */
+    public float deletion(float partialTick) {
+        long since = deleting();
+        return since < 0 ? -1 : Math.min(1, Math.max(0, (level().getGameTime() - since + partialTick) / MariPyrefly.EFFECT_TICKS));
+    }
+
+    /** Deleted from now on: still, untouchable, nobody's target, until she is gone (MariPyrefly). */
+    void startDeletion(long now) {
+        heldUntil = -1;
+        entityData.set(DELETING, now);
+        getNavigation().stop();
+        setDeltaMovement(0, Math.min(0, getDeltaMovement().y), 0);
+    }
+
+    /** Held still for a scene (MariPyrefly's last words): until when (game time); -1: not. */
+    private long heldUntil = -1;
+
+    public boolean held() {
+        return heldUntil >= 0 && level().getGameTime() < heldUntil;
+    }
+
+    void hold(int ticks) {
+        heldUntil = level().getGameTime() + ticks;
+        getNavigation().stop();
+    }
+
+    void letGo() {
+        heldUntil = -1;
+    }
+
+    /** Held or being deleted: she stays where she is, doing nothing of her own. */
+    private boolean stopped() {
+        return deleting() >= 0 || held();
     }
 
     /** When she knelt by her basket for things (game time), or -1. */
@@ -130,7 +173,7 @@ public class MariEntity extends PathfinderMob {
 
     @Override
     public boolean isPickable() {
-        return !vanished() && super.isPickable();
+        return !vanished() && deleting() < 0 && super.isPickable();
     }
 
     public boolean isToast() {
@@ -196,6 +239,19 @@ public class MariEntity extends PathfinderMob {
         if (level().isClientSide) {
             return;
         }
+        // Not the world's "Mari?" (a copy of her left behind, there again unseen), or she is away: gone at once.
+        if (MariStory.stray(this)) {
+            return;
+        }
+        // Being deleted by PYREFLY FOREST: still where she is until it is over (MariPyrefly), then gone.
+        if (deleting() >= 0) {
+            getNavigation().stop();
+            setDeltaMovement(0, Math.min(0, getDeltaMovement().y), 0);
+            if (level().getGameTime() - deleting() >= MariPyrefly.EFFECT_TICKS) {
+                forget();
+            }
+            return;
+        }
         // Fallen off a map of the Vast Forest (as OMORI is sent back to the stump): back, not dead.
         if (Headspace.isIn(level()) && getY() < -16) {
             MariStory.rescue(this);
@@ -204,8 +260,21 @@ public class MariEntity extends PathfinderMob {
         if (something() > 0) {
             setSomething(something() - 1);
         }
-        MariPicnic.tick(this);
-        MariFade.tick(this);
+        if (heldUntil >= 0 && !held()) {
+            // (Held for a scene that never said it was over: let go.)
+            heldUntil = -1;
+        }
+        if (held()) {
+            getNavigation().stop();
+        } else {
+            MariPicnic.tick(this);
+            MariFade.tick(this);
+            // Into PYREFLY FOREST (past its web): deleted.
+            MariPyrefly.tick(this);
+            if (deleting() >= 0 || isRemoved()) {
+                return;
+            }
+        }
         // (Sitting with no picnic: a seat left from one, after a reload: up, and the seat gone. Not by OMORI after its fall.)
         if (isPassenger() && picnic.stage() == MariPicnic.Stage.NONE && !LadderStory.seatedWithOmori(getVehicle())) {
             net.minecraft.world.entity.Entity seat = getVehicle();
@@ -281,6 +350,10 @@ public class MariEntity extends PathfinderMob {
         if ((isToast() || vanished()) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
+        // Being deleted (or held for her last words): nothing hurts her.
+        if (stopped() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
         // At her picnic, made: nothing hurts her.
         if (MariPicnic.safe(this) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
@@ -340,10 +413,10 @@ public class MariEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND) {
+        if (hand != InteractionHand.MAIN_HAND || deleting() >= 0) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer serverPlayer) {
+        if (player instanceof ServerPlayer serverPlayer && !held()) {
             MariStory.talk(serverPlayer, this);
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
@@ -362,13 +435,13 @@ public class MariEntity extends PathfinderMob {
 
     @Override
     public boolean isPushable() {
-        return !isToast() && !vanished();
+        return !isToast() && !vanished() && !stopped();
     }
 
     /** TOAST (a slice of bread) or faded away: her standing body isn't there to push anyone (OMORI) about. */
     @Override
     protected void pushEntities() {
-        if (!isToast() && !vanished()) {
+        if (!isToast() && !vanished() && deleting() < 0) {
             super.pushEntities();
         }
     }
@@ -416,14 +489,14 @@ public class MariEntity extends PathfinderMob {
         public boolean canUse() {
             Player owner = ownerPlayer();
             // (TOAST too: floating after OMORI, as OMORI's party does out of battle. Watching a scene's thing by it, she
-            // stays put unless it goes far.)
-            return owner != null && !owner.isSpectator() && distanceToSqr(owner) > (watching != null && tickCount < watchingUntil ? 8 * 8 : 9);
+            // stays put unless it goes far. Held or being deleted: still.)
+            return owner != null && !owner.isSpectator() && !stopped() && distanceToSqr(owner) > (watching != null && tickCount < watchingUntil ? 8 * 8 : 9);
         }
 
         @Override
         public boolean canContinueToUse() {
             Player owner = ownerPlayer();
-            return owner != null && !owner.isSpectator() && distanceToSqr(owner) > 4;
+            return owner != null && !owner.isSpectator() && !stopped() && distanceToSqr(owner) > 4;
         }
 
         @Override
@@ -497,8 +570,8 @@ public class MariEntity extends PathfinderMob {
 
         @Override
         public boolean canUse() {
-            // (Making a picnic: her eyes on it, see MariPicnic.)
-            if (isToast() || picnic.stage() != MariPicnic.Stage.NONE) {
+            // (Making a picnic: her eyes on it, see MariPicnic. Being deleted: frozen as she was.)
+            if (isToast() || deleting() >= 0 || picnic.stage() != MariPicnic.Stage.NONE) {
                 return false;
             }
             looked = level().getNearestPlayer(getX(), getY(), getZ(), 24, p -> !p.isSpectator() && JuiceUtil.isOmori((Player) p));
@@ -507,7 +580,7 @@ public class MariEntity extends PathfinderMob {
 
         @Override
         public boolean canContinueToUse() {
-            return !isToast() && picnic.stage() == MariPicnic.Stage.NONE && looked != null && looked.isAlive() && distanceToSqr(looked) < 26 * 26;
+            return !isToast() && deleting() < 0 && picnic.stage() == MariPicnic.Stage.NONE && looked != null && looked.isAlive() && distanceToSqr(looked) < 26 * 26;
         }
 
         @Override

@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -63,15 +64,15 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
     @Override
     public void render(MariEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         shadowRadius = entity.isToast() ? 0 : 0.5F;
+        float deletion = entity.deletion(partialTick);
+        if (deletion >= 0) {
+            // Deleted by PYREFLY FOREST (headspace/MariPyrefly).
+            renderDeleted(entity, deletion, partialTick, pose, buffers, light);
+            return;
+        }
         if (entity.something() > 0) {
             // A glitch's moment: SOMETHING standing where she is (its battle drawing, 73 x 233), turned to the camera.
-            Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            Vec3 at = entity.getPosition(partialTick);
-            float high = 2.4F, half = high * 73 / 233 / 2;
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
-            upright(buffers.getBuffer(RenderType.entityTranslucent(SOMETHING)), pose, -half, 0, half, high, 0, 0, 0, 1, 1, LightTexture.FULL_BRIGHT);
-            pose.popPose();
+            something(entity, partialTick, pose, buffers);
             afterOwnDrawing(entity, partialTick, pose, buffers, light);
             return;
         }
@@ -112,6 +113,66 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             pose.popPose();
         }
         afterOwnDrawing(entity, partialTick, pose, buffers, light);
+    }
+
+    /** SOMETHING standing where she is (its battle drawing, 73 x 233), turned to the camera. */
+    private static void something(MariEntity entity, float partialTick, PoseStack pose, MultiBufferSource buffers) {
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 at = entity.getPosition(partialTick);
+        float high = 2.4F, half = high * 73 / 233 / 2;
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
+        upright(buffers.getBuffer(RenderType.entityTranslucent(SOMETHING)), pose, -half, 0, half, high, 0, 0, 0, 1, 1, LightTexture.FULL_BRIGHT);
+        pose.popPose();
+    }
+
+    /**
+     * Being deleted ({@code t}, 0 to 1: client/glitch/MariDeletion): her model as it was when it began (still, her
+     * moves stopped), or TOAST, torn apart and gone; her name glitching over her until she goes out.
+     */
+    private void renderDeleted(MariEntity entity, float t, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        shadowRadius = 0;
+        if (com.omori.omorimod.client.glitch.MariDeletion.something(t)) {
+            something(entity, partialTick, pose, buffers);
+        } else if (entity.isToast()) {
+            Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            Vec3 at = entity.getPosition(partialTick);
+            float facing = (float) Math.atan2(camera.x - at.x, camera.z - at.z);
+            com.omori.omorimod.client.glitch.MariDeletion.render(entity, t, facing, SIZE + 0.35F, TOAST, 32, (p, out, l, overlay) -> {
+                p.translate(0, 0.35, 0);
+                toast(out, p, l);
+            }, pose, buffers, light);
+        } else {
+            PlayerModel<MariEntity> model = getModel();
+            float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+            float headYaw = Mth.rotLerp(partialTick, entity.yHeadRotO, entity.yHeadRot) - bodyYaw;
+            float pitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
+            // (Her moves stopped where they were when it began.)
+            float age = entity.tickCount - (entity.level().getGameTime() - entity.deleting());
+            model.attackTime = 0;
+            model.riding = false;
+            model.young = false;
+            model.crouching = false;
+            model.prepareMobModel(entity, 0, 0, 0);
+            model.setupAnim(entity, 0, 0, age, headYaw, pitch);
+            com.omori.omorimod.client.glitch.MariDeletion.render(entity, t, (180 - bodyYaw) * Mth.DEG_TO_RAD, 1.8F, SKIN, 64, (p, out, l, overlay) -> {
+                // (As LivingEntityRenderer turns and places a model.)
+                p.scale(-1, -1, 1);
+                p.translate(0, -1.501F, 0);
+                model.renderToBuffer(p, out, l, overlay, -1);
+            }, pose, buffers, light);
+        }
+        Component name = com.omori.omorimod.client.glitch.MariDeletion.name(MariEntity.NAME, t);
+        if (name != null && shouldShowName(entity)) {
+            if (entity.isToast()) {
+                pose.pushPose();
+                pose.translate(0, -0.9, 0);
+                renderNameTag(entity, name, pose, buffers, light, partialTick);
+                pose.popPose();
+            } else {
+                renderNameTag(entity, name, pose, buffers, light, partialTick);
+            }
+        }
     }
 
     /**

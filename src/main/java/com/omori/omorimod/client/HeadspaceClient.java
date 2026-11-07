@@ -207,7 +207,9 @@ public final class HeadspaceClient {
         }
         // (Still black until the map is there to be seen: its parts round the player not come from the server yet, the void.)
         if (arriving >= 0) {
-            if (System.currentTimeMillis() - arriving > ARRIVING_GIVE_UP_MS || id >= 0 && partsThere(mc, id, player.position())) {
+            // (On PYREFLY FOREST's glitched bridge, on no map: the parts of the map it goes on from.)
+            int there = id < 0 && com.omori.omorimod.headspace.GlitchBridge.near(player.position()) ? com.omori.omorimod.headspace.GlitchBridge.MAP : id;
+            if (System.currentTimeMillis() - arriving > ARRIVING_GIVE_UP_MS || there >= 0 && partsThere(mc, there, player.position())) {
                 arriving = -1;
             }
             fadeStart = System.currentTimeMillis();

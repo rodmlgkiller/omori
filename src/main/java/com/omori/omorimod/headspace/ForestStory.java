@@ -169,6 +169,11 @@ public final class ForestStory {
         PacketDistributor.sendToPlayer(player, payload(player.server, beat));
     }
 
+    /** Something seen by the player, no beat of its own ("fx:" + what: client/ForestStoryClient). */
+    public static void fx(ServerPlayer player, String what) {
+        PacketDistributor.sendToPlayer(player, payload(player.server, "fx:" + what));
+    }
+
     /** The client says a beat is over. */
     public static void finished(ServerPlayer player, String beat) {
         if (!beat.equals(PLAYING.get(player.getUUID()))) return;
@@ -186,8 +191,8 @@ public final class ForestStory {
             }
             case "underwhelming" -> showPortal(player);
             default -> {
-                // (The way up to OTHERWORLD's; the FOGGY BRIDGE's pier's; MARI's shop's.)
-                if (!LadderStory.finished(player, beat) && !FoggyPier.finished(player, beat)) {
+                // (The way up to OTHERWORLD's; the FOGGY BRIDGE's pier's; PYREFLY FOREST deleting "Mari?"; MARI's shop's.)
+                if (!LadderStory.finished(player, beat) && !FoggyPier.finished(player, beat) && !MariPyrefly.finished(player, beat)) {
                     MariShop.finished(player, beat);
                 }
             }

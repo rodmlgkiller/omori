@@ -239,6 +239,8 @@ public final class Headspace {
         placeLadders(level, id);
         placeTallLadder(level, id);
         clearWhereItLay(level, id);
+        // (PYREFLY FOREST's tracks going on north over the void.)
+        GlitchBridge.place(level, id);
     }
 
     /**
@@ -301,7 +303,8 @@ public final class Headspace {
             for (int tx = -1; tx <= map.width; tx++) {
                 boolean own = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && HsWorld.owns(id, tx, ty);
                 // (Another map's not there yet, ForestSegments: walled as where none goes on.)
-                boolean edge = !own && !openOwned(level, id, tx, ty) && nextToOwn(id, map, tx, ty) && !ladderTop(id, tx, ty);
+                boolean edge = !own && !openOwned(level, id, tx, ty) && nextToOwn(id, map, tx, ty) && !ladderTop(id, tx, ty)
+                        && !GlitchBridge.opens(id, tx, ty);
                 if (!own && !edge) {
                     continue;
                 }

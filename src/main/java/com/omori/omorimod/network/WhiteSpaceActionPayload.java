@@ -68,7 +68,9 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** TV GIRL's house's cord's scene: the screen black, OMORI behind the house with its plug in its hand. */
         TV_CORD_TAKE,
         /** ...the plug in the grass block by the house: plugged in (kept). */
-        TV_CORD_PLUG
+        TV_CORD_PLUG,
+        /** PYREFLY FOREST: "Mari?"'s last words cut off, she is deleted (headspace/MariPyrefly). */
+        MARI_DELETE
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =
