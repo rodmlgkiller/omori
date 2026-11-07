@@ -50,6 +50,11 @@ public final class ForestSomethings {
 
     /** How many times a POTTED PLANT's EXP and CLAMS each gives. */
     public static final int TIMES = 3;
+    /**
+     * How many times their kind's HEART at their level they have (theirs in BLACK SPACE: 2 or 3 hits of an OMORI of their
+     * level; here 10 to 15); the most HEART one of their hits takes (theirs: 29% to 46% of it; here a tenth, at most).
+     */
+    public static final float HEART_TIMES = 5, SHARE_MOST = 0.10F;
     private static final String TAG = OmoriMod.MOD_ID + ":forest_something";
     /** How near (blocks) a player must come to where one is for it to be there. */
     private static final double NEAR = 48;
@@ -132,6 +137,7 @@ public final class ForestSomethings {
             return;
         }
         something.moveTo(at.x, at.y, at.z, level.getRandom().nextFloat() * 360, 0);
+        tougher(something);
         something.setOmoriLevel(spot.level());
         something.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
         something.setGives(GIVES[0], GIVES[1]);
@@ -143,7 +149,18 @@ public final class ForestSomethings {
         level.addFreshEntity(something);
     }
 
-    /** Never two of one, nor one beaten back: one not the one there now doesn't come into the world. */
+    /** Five times their HEART, none of their hits taking more than a tenth of anyone's (the user's: see HEART_TIMES). */
+    private static void tougher(com.omori.omorimod.foe.OmoriFoe something) {
+        if (something.heartTimes() != HEART_TIMES || something.shareMost() != SHARE_MOST) {
+            something.setHeartTimes(HEART_TIMES);
+            something.setShareMost(SHARE_MOST);
+        }
+    }
+
+    /**
+     * Never two of one, nor one beaten back: one not the one there now doesn't come into the world. (One there from before
+     * they were tougher: as they are now.)
+     */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
@@ -152,7 +169,15 @@ public final class ForestSomethings {
         Data d = data(level.getServer());
         if (d.beaten.contains(spot.id()) || !event.getEntity().getUUID().equals(d.alive.get(spot.id()))) {
             event.setCanceled(true);
+        } else if (event.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe) {
+            tougher(foe);
         }
+    }
+
+    /** No hit of theirs (of any OMORI enemy with a most: OmoriFoe#setShareMost) takes more than its most of HEART. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
+        com.omori.omorimod.foe.OmoriFoe.capHit(event);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

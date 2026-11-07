@@ -182,8 +182,8 @@ public abstract class OmoriFoe extends Monster {
             return;
         }
         tableVersion = OmoriStats.tableVersion();
-        setHeart(hits() * omoriHit(OmoriStats.defaultsForLevel(omoriLevel)) * offenseRatio(omoriLevel));
-        omoriDamage = share() * (float) OmoriStats.forLevel(omoriLevel).heart();
+        setHeart(hits() * omoriHit(OmoriStats.defaultsForLevel(omoriLevel)) * offenseRatio(omoriLevel) * heartTimes);
+        omoriDamage = capped(share()) * (float) OmoriStats.forLevel(omoriLevel).heart();
     }
 
     /**
@@ -237,6 +237,7 @@ public abstract class OmoriFoe extends Monster {
 
     /** The same, {@code throughDefense}: a hit OMORI's DEFENSE takes nothing from (SCREAM, SHOVE). */
     public float damageTo(Entity target, float share, boolean throughDefense) {
+        share = capped(share);
         if (target instanceof LivingEntity living && JuiceUtil.isOmori(living) && omoriLevel > 0) {
             return omoriHitOn(living, share, throughDefense);
         }
@@ -329,16 +330,75 @@ public abstract class OmoriFoe extends Monster {
         if (rewardTimes != 1) {
             tag.putInt("RewardTimes", rewardTimes);
         }
+        if (heartTimes != 1) {
+            tag.putFloat("HeartTimes", heartTimes);
+        }
+        if (shareMost > 0) {
+            tag.putFloat("ShareMost", shareMost);
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        // (Before its level: its HEART from both.)
+        if (tag.contains("HeartTimes")) {
+            heartTimes = Math.max(0.01F, tag.getFloat("HeartTimes"));
+        }
+        if (tag.contains("ShareMost")) {
+            shareMost = tag.getFloat("ShareMost");
+        }
         if (tag.getInt("OmoriLevel") > 0) {
             setOmoriLevel(tag.getInt("OmoriLevel"));
         }
         if (tag.contains("RewardTimes")) {
             setRewardTimes(tag.getInt("RewardTimes"));
+        }
+    }
+
+    // ---------------------------------------------------------------- tougher, softer
+
+    /** How many times the HEART of its level it has (1: its kind's); the most HEART one of its hits may take (-1: as it is). */
+    private float heartTimes = 1, shareMost = -1;
+
+    /** That many times the HEART of its level (hurt staying as hurt). */
+    public void setHeartTimes(float times) {
+        heartTimes = Math.max(0.01F, times);
+        applyLevel();
+    }
+
+    public float heartTimes() {
+        return heartTimes;
+    }
+
+    /**
+     * None of its hits (its skills' too) taking more than that share of HEART: of an OMORI of its level, and, whatever
+     * it hits, of what it has at most ({@link #capHit}).
+     */
+    public void setShareMost(float most) {
+        shareMost = most;
+        applyLevel();
+    }
+
+    public float shareMost() {
+        return shareMost;
+    }
+
+    /** A share of HEART, no more than its most. */
+    protected float capped(float share) {
+        return shareMost > 0 ? Math.min(share, shareMost) : share;
+    }
+
+    /**
+     * Whatever made it more (its target's emotion, a critical, chance): one of its hits takes no more than its most of
+     * HEART (something/ForestSomethings hears it, last).
+     */
+    public static void capHit(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
+        if (event.getSource().getEntity() instanceof OmoriFoe foe && foe.shareMost > 0) {
+            float most = event.getEntity().getMaxHealth() * foe.shareMost;
+            if (event.getNewDamage() > most) {
+                event.setNewDamage(most);
+            }
         }
     }
 }

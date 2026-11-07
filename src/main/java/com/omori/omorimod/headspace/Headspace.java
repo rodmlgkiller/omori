@@ -913,6 +913,7 @@ public final class Headspace {
             LadderStory.tick(player, id, x, y);
             ForestStory.tick(player, id, x, y);
             FoggyPier.tick(player, id, x, y);
+            WeepingWillow.tick(player, id, x, y);
         }
         Taking taking = TAKING.get(player.getUUID());
         if (taking != null) {

@@ -85,6 +85,10 @@ public final class ForestStoryClient {
             }
             case "fx:mirror" -> mirrorGlitch = Freeze.now();
             case "fx:loading" -> loading();
+            // WEEPING WILLOW at PYREFLY FOREST's pond (headspace/WeepingWillow): rising; risen (the sparkle gone), or not.
+            case "fx:willow" -> WeepingWillowClient.rise();
+            case "fx:willow_seen" -> WeepingWillowClient.seen(true);
+            case "fx:willow_unseen" -> WeepingWillowClient.seen(false);
             case "fx:mari_deleted" -> {
                 // "Mari?" deleted near the player (headspace/MariPyrefly): its screen erroring, its camera shaking, as long as it lasts.
                 long ms = com.omori.omorimod.headspace.MariPyrefly.EFFECT_TICKS * 50L;

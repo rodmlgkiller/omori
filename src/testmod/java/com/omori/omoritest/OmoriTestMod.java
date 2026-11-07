@@ -11024,6 +11024,163 @@ public final class OmoriTestMod {
         sectionsGuide(mc);
         sectionsLost(mc);
         sectionsPyreflyMari(mc);
+        sectionsWillow(mc);
+    }
+
+    /**
+     * PYREFLY FOREST's common SOMETHINGS tougher, softer; WEEPING WILLOW at its pond (headspace/WeepingWillow); the stump
+     * facing south; the RUBBER BANDS' drawings.
+     */
+    private void sectionsWillow(Minecraft mc) {
+        section("something_tough");
+        // Five times their HEART, no hit of theirs taking more than a tenth of anyone's (BLACK SPACE's as they were).
+        com.omori.omorimod.something.ForestSomethings.Spot first = com.omori.omorimod.something.ForestSomethings.SPOTS.get(0);
+        commands(1, "class @s omori", "gamemode survival", "difficulty normal", "vastforest unlock all", "effect clear @s", "fear @s spiders overcome",
+                "omoriexp @s level 11", "mari reset");
+        serverCheck(1, "(none of them yet)", player -> {
+            com.omori.omorimod.something.ForestSomethings.resetForTests(player.server);
+            return true;
+        });
+        commands(1, forestTp(first.map(), first.tx() + 3.5F, first.ty() + 0.5F, 1 + 2 * Headspace.map(first.map()).level(first.tx() + 3, first.ty()) + 1, 90, 15));
+        com.omori.omorimod.something.SomethingMob[] tough = {null};
+        serverUntil(80, first.id() + " there", player -> (tough[0] = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                player.getBoundingBox().inflate(100), m -> m.isAlive() && first.equals(com.omori.omorimod.something.ForestSomethings.of(m))).stream().findFirst().orElse(null)) != null);
+        serverCheck(1, "...five times the HEART of one of its kind and level (BLACK SPACE's), its hits a tenth at most", player -> {
+            var plain = com.omori.omorimod.something.SomethingEntities.type(first.kind()).create(player.serverLevel());
+            plain.setOmoriLevel(first.level());
+            float ours = tough[0].getMaxHealth() * tough[0].heartScale(), theirs = plain.getMaxHealth() * plain.heartScale();
+            LOGGER.info("[OMORITEST] ...HEART {} (one of BLACK SPACE's {}), most {} (theirs {})", ours, theirs, tough[0].shareMost(), plain.shareMost());
+            boolean ok = Math.abs(ours / theirs - 5) < 0.1 && tough[0].shareMost() == 0.10F && plain.shareMost() < 0;
+            plain.discard();
+            return ok;
+        });
+        serverCheck(1, "...its hardest hit on OMORI: a tenth of its HEART at most", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            float before = player.getHealth();
+            player.hurt(player.damageSources().mobAttack(tough[0]), tough[0].damageTo(player, first.kind().share() * 3));
+            float lost = before - player.getHealth();
+            LOGGER.info("[OMORITEST] ...lost {} of {}", lost, player.getMaxHealth());
+            return lost > 0 && lost <= player.getMaxHealth() * 0.1F + 0.01F;
+        });
+        serverCheck(1, "...nor anything else whatever was meant (1000)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            float before = player.getHealth();
+            player.hurt(player.damageSources().mobAttack(tough[0]), 1000);
+            return before - player.getHealth() <= player.getMaxHealth() * 0.1F + 0.01F && player.isAlive();
+        });
+        serverCheck(1, "(gone)", player -> {
+            com.omori.omorimod.something.ForestSomethings.resetForTests(player.server);
+            player.setHealth(player.getMaxHealth());
+            return true;
+        });
+        commands(1, "difficulty peaceful");
+
+        section("weeping_willow");
+        // A sparkle in front of PYREFLY FOREST's pond; OMORI up to it: the water stirs, WEEPING WILLOW rises out of it glitched
+        // past knowing, says what can't be read, sinks back; the sparkle gone for good, not again.
+        commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "effect give @s minecraft:resistance 900 4 true",
+                "time set noon", "weather clear", "vastforest unlock all", "fear @s spiders overcome", "mari reset");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        serverCheck(1, "(she hasn't risen yet)", player -> {
+            com.omori.omorimod.headspace.WeepingWillow.resetForTests(player.server);
+            return !com.omori.omorimod.headspace.WeepingWillow.seenForTests(player.server);
+        });
+        commands(30, forestTp(com.omori.omorimod.headspace.WeepingWillow.MAP, 12.5F, 17.6F, 1, 180, 12));
+        until(20, "its sparkle there", com.omori.omorimod.client.WeepingWillowClient::sparkleForTests);
+        step(1, () -> mc.options.hideGui = true);
+        // (Once the screen is back from black, come in.)
+        step(70, () -> screenshot("omoritest_willow_0_sparkle.png"));
+        step(5, () -> mc.options.keyUp.setDown(true));
+        serverUntil(100, "up to it: her scene", player -> com.omori.omorimod.headspace.WeepingWillow.BEAT.equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        step(1, () -> mc.options.keyUp.setDown(false));
+        until(10, "...she comes", com.omori.omorimod.client.WeepingWillowClient::risingForTests);
+        // Its moments (ms of hers): the water stirring, her rising, there (what she says), sinking.
+        long[] at = {900, 2300, 3300, 5000, 6100, 7300, 8900, 10900, 11300};
+        long done = 0;
+        for (long ms : at) {
+            int ticks = (int) ((ms - done) / 50);
+            done = ms;
+            step(Math.max(1, ticks), () -> screenshot("omoritest_willow_1_" + ms + ".png"));
+        }
+        until(120, "...her scene over", () -> scene() == null);
+        serverCheck(1, "...risen (the world's)", player -> com.omori.omorimod.headspace.WeepingWillow.seenForTests(player.server));
+        step(5, () -> check("...its sparkle gone", !com.omori.omorimod.client.WeepingWillowClient.sparkleForTests()));
+        step(1, () -> screenshot("omoritest_willow_2_after.png"));
+        commands(10, forestTp(com.omori.omorimod.headspace.WeepingWillow.MAP, 12.5F, 17.6F, 1, 180, 12));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(40, () -> mc.options.keyUp.setDown(false));
+        serverCheck(20, "...up to where it was again: nothing", player -> com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null);
+        step(1, () -> mc.options.hideGui = false);
+
+        section("stump_fixed");
+        // The stump at the Vast Forest's start: its outline blue all round; facing south as drawn (not turning to the camera).
+        step(1, () -> check("the stump keeps facing south", Headspace.map(Headspace.STUMP).things.stream()
+                .filter(t -> t.u() == 61 && t.v() == 169 && t.w() == 78).allMatch(com.omori.omorimod.headspace.HsMap.Thing::fixed)));
+        step(1, () -> {
+            try (var in = mc.getResourceManager().open(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("omori", "textures/headspace/89_things.png"));
+                 var image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+                // (ABGR: the outline's 00388E.)
+                check("...no brown pixel in its outline", image.getPixelRGBA(118, 186) == 0xFF8E3800);
+            } catch (java.io.IOException e) {
+                check("...its picture read", false);
+            }
+        });
+        commands(1, "gamemode creative", "time set noon");
+        step(1, () -> mc.options.hideGui = true);
+        Vec3 stump = new Vec3(HsWorld.placement(Headspace.STUMP).blockX(0) + 296 / 16.0 + 78 / 32.0, 1, HsWorld.placement(Headspace.STUMP).blockZ(0) + 464 / 16.0);
+        step(1, () -> cameraAt(stump.add(0, 2.5, 7), stump.add(0, 1.2, 0)));
+        step(25, () -> screenshot("omoritest_stump_south.png"));
+        step(1, () -> cameraAt(stump.add(7, 2.5, 0.5), stump.add(0, 1.2, 0)));
+        step(25, () -> screenshot("omoritest_stump_east.png"));
+        step(1, () -> cameraAt(stump.add(-5, 2.5, 5), stump.add(0, 1.2, 0)));
+        step(25, () -> screenshot("omoritest_stump_southwest.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+
+        section("rubber_bands");
+        // The RUBBER BANDS' drawings: their insides see-through (not black), the big one bigger.
+        step(1, () -> {
+            int[] small = band(mc, "rubber_band"), big = band(mc, "big_rubber_band");
+            LOGGER.info("[OMORITEST] ...RUBBER BAND {}x{} inside {} ; BIG {}x{} inside {}", small[0], small[1], small[2], big[0], big[1], big[2]);
+            check("the RUBBER BAND's inside see-through", small[2] == 0);
+            check("...the BIG RUBBER BAND's too", big[2] == 0);
+            check("...the big one bigger (each way)", big[0] > small[0] + 4 && big[1] > small[1] + 2);
+        });
+        commands(1, "clear @s", "give @s omori:rubber_band 1", "give @s omori:big_rubber_band 1");
+        step(10, () -> screenshot("omoritest_rubber_bands.png"));
+    }
+
+    /** A band's drawing: how wide, how high what is seen of it is; how many of its middle's pixels are dark and seen (its inside). */
+    private static int[] band(Minecraft mc, String name) {
+        try (var in = mc.getResourceManager().open(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("omori", "textures/item/" + name + ".png"));
+             var image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+            int x0 = 99, y0 = 99, x1 = -1, y1 = -1, dark = 0;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int p = image.getPixelRGBA(x, y);
+                    if ((p >>> 24) >= 128) {
+                        x0 = Math.min(x0, x);
+                        y0 = Math.min(y0, y);
+                        x1 = Math.max(x1, x);
+                        y1 = Math.max(y1, y);
+                    }
+                }
+            }
+            // (Its middle: a quarter of the way in from each side of what is seen.)
+            for (int y = y0 + (y1 - y0) / 3; y <= y1 - (y1 - y0) / 3; y++) {
+                for (int x = x0 + (x1 - x0) / 3; x <= x1 - (x1 - x0) / 3; x++) {
+                    int p = image.getPixelRGBA(x, y);
+                    if ((p >>> 24) >= 128 && (p & 255) + (p >> 8 & 255) + (p >> 16 & 255) < 3 * 0x60) dark++;
+                }
+            }
+            return new int[]{x1 - x0 + 1, y1 - y0 + 1, dark};
+        } catch (java.io.IOException e) {
+            return new int[]{0, 0, -1};
+        }
     }
 
     /** The LOST FOREST walked map by map; its puzzle's zones each on its own; its glitches; PYREFLY FOREST's SOMETHINGS. */

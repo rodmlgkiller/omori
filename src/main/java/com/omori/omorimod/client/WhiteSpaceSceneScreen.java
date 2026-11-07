@@ -436,6 +436,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "tv_girl_executor_again" -> screen.tvGirlExecutor(true);
             case "tv_girl_cool" -> screen.tvGirlCool();
             case "tv_girl_gameplay" -> screen.tvGirlGameplay();
+            case com.omori.omorimod.headspace.WeepingWillow.BEAT -> screen.weepingWillow();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -535,6 +536,73 @@ public class WhiteSpaceSceneScreen extends Screen {
      */
     private static final int DELETED_TURN = 30, DELETED_BEFORE = 40, DELETED_CUT = 9;
     private static final float DELETED_PACE = 2;
+
+    /** WEEPING WILLOW's lines (her name and what she says, glitched past reading: {@link #garbled}), and how long each shows (frames). */
+    private static final String WILLOW = "headspace." + OmoriMod.MOD_ID + ".willow.";
+    private static final int[] WILLOW_LINES = {140, 150, 100};
+
+    /**
+     * Up to PYREFLY FOREST's pond's sparkle (headspace/WeepingWillow): OMORI's eyes on the water as it stirs, then on her as
+     * she rises out of it, glitched past knowing (client/WeepingWillowClient); what she says, glitched past reading; its
+     * eyes following her back down; then back.
+     */
+    private void weepingWillow() {
+        boxLow = true;
+        net.minecraft.world.phys.Vec3 pond = com.omori.omorimod.headspace.WeepingWillow.pond();
+        int stirring = (int) (WeepingWillowClient.STIRRING * 60 / 1000), risen = (int) (WeepingWillowClient.RISEN * 60 / 1000),
+                sinks = (int) (WeepingWillowClient.SINKS * 60 / 1000), over = (int) (WeepingWillowClient.OVER * 60 / 1000);
+        int talk = 0;
+        for (int frames : WILLOW_LINES) talk += frames + 10;
+        then(call(() -> ForestStoryClient.focus(pond.add(0, 0.2, 0), 40)), wait(stirring),
+                call(() -> ForestStoryClient.focus(pond.add(0, 3.2, 0), risen - stirring)), wait(risen - stirring + 10));
+        for (int i = 0; i < WILLOW_LINES.length; i++) {
+            then(garbled(Component.translatable(WILLOW + "name").getString(), Component.translatable(WILLOW + i).getString(), WILLOW_LINES[i]), wait(10));
+        }
+        then(wait(Math.max(0, sinks - risen - 10 - talk)), call(() -> ForestStoryClient.focus(pond.add(0, 0.4, 0), 40)),
+                wait(over - sinks + 10), call(ForestStoryClient::unfocus), wait(10));
+    }
+
+    /**
+     * Something said past reading, for {@code frames}: who says it and what, glitched anew every moment (most of its letters
+     * the glitch's, struck out, in its colours), there at once, gone at once.
+     */
+    private Step garbled(String speaker, String plain, int frames) {
+        return f -> {
+            long now = (long) (Freeze.now() * speed);
+            Message m = new Message(garble(plain, now, 0.55F), List.of(), -1, null);
+            m.phase(Phase.WAITING);
+            m.speaker = garble(speaker, now + 31, 0.35F);
+            message = m;
+            if (f >= frames) {
+                message = null;
+                return true;
+            }
+            return false;
+        };
+    }
+
+    /** {@code plain}, glitched that moment (a new way every 70 ms): {@code share} of its letters the glitch's, some struck out. */
+    private static Component garble(String plain, long millis, float share) {
+        java.util.Random r = new java.util.Random(millis / 70 * 0x9E3779B97F4A7C15L + plain.hashCode());
+        String glyphs = "#$%&@!?/\\|<>*+=~^_0123456789";
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        for (int i = 0; i < plain.length(); i++) {
+            char c = plain.charAt(i);
+            if (c == ' ') {
+                out.append(" ");
+                continue;
+            }
+            String s = r.nextFloat() < share ? String.valueOf(glyphs.charAt(r.nextInt(glyphs.length()))) : String.valueOf(c);
+            float hue = r.nextFloat();
+            net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY
+                    .withColor(hue < 0.2F ? 0xFF2B4E : hue < 0.4F ? 0x2BF6FF : hue < 0.5F ? 0x6C0EFF : 0xFFFFFF);
+            if (r.nextFloat() < 0.3F) {
+                style = style.withObfuscated(true);
+            }
+            out.append(Component.literal(s).withStyle(style));
+        }
+        return out;
+    }
 
     /**
      * Past PYREFLY FOREST's web with "Mari?" the first time (headspace/MariPyrefly): OMORI's eyes turned to her; "OMORI,
