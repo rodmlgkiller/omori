@@ -23,7 +23,7 @@ import net.minecraft.world.phys.AABB;
  */
 public class DaddyLongLegsEntity extends Entity {
 
-    /** How long (ticks) he takes to glitch away, and to glitch into being. */
+    /** How long (ticks) he takes to glitch away, and to glitch into being (down in the DEEP WELL too, as at the playground). */
     public static final int GLITCH_TICKS = 60;
     /** His size: as tall as his drawing's body (blocks), not as wide. */
     public static final float WIDE = 0.9F, TALL = 4.6F;
@@ -32,6 +32,8 @@ public class DaddyLongLegsEntity extends Entity {
     private static final EntityDataAccessor<Long> CAME = SynchedEntityData.defineId(DaddyLongLegsEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> LEFT = SynchedEntityData.defineId(DaddyLongLegsEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> BACK = SynchedEntityData.defineId(DaddyLongLegsEntity.class, EntityDataSerializers.LONG);
+    /** Down in the DEEP WELL for a word (deepwell/DeepWellDaddy): not the playground's (coming and going as he does there). */
+    private static final EntityDataAccessor<Boolean> VISIT = SynchedEntityData.defineId(DaddyLongLegsEntity.class, EntityDataSerializers.BOOLEAN);
 
     public DaddyLongLegsEntity(EntityType<? extends DaddyLongLegsEntity> type, Level level) {
         super(type, level);
@@ -45,6 +47,25 @@ public class DaddyLongLegsEntity extends Entity {
         builder.define(CAME, -1L);
         builder.define(LEFT, -1L);
         builder.define(BACK, -1L);
+        builder.define(VISIT, false);
+    }
+
+    /** He is down in the DEEP WELL for a word (DeepWellDaddy). */
+    public void visit() {
+        entityData.set(VISIT, true);
+    }
+
+    public boolean visiting() {
+        return entityData.get(VISIT);
+    }
+
+    /** How long he takes to glitch into being, and away (the same down in the DEEP WELL as at the playground). */
+    public int comingTicks() {
+        return GLITCH_TICKS;
+    }
+
+    public int leavingTicks() {
+        return GLITCH_TICKS;
     }
 
     public long came() {
@@ -59,8 +80,8 @@ public class DaddyLongLegsEntity extends Entity {
         return entityData.get(BACK);
     }
 
-    /** What he is doing, told (DaddyLongLegs). */
-    void times(long came, long left, long back) {
+    /** What he is doing, told (DaddyLongLegs; deepwell/DeepWellDaddy). */
+    public void times(long came, long left, long back) {
         if (came() != came) entityData.set(CAME, came);
         if (left() != left) entityData.set(LEFT, left);
         if (back() != back) entityData.set(BACK, back);
@@ -80,9 +101,9 @@ public class DaddyLongLegsEntity extends Entity {
     public Doing doing(long now) {
         long came = came(), left = left(), back = back();
         if (came >= 0 && now < came) return Doing.NOT_YET;
-        if (came >= 0 && now < came + GLITCH_TICKS) return Doing.COMING;
+        if (came >= 0 && now < came + comingTicks()) return Doing.COMING;
         if (left >= 0 && now >= left) {
-            if (now < left + GLITCH_TICKS) return Doing.LEAVING;
+            if (now < left + leavingTicks()) return Doing.LEAVING;
             if (back < 0 || now < back) return Doing.AWAY;
             if (now < back + GLITCH_TICKS) return Doing.RETURNING;
         }
@@ -93,8 +114,8 @@ public class DaddyLongLegsEntity extends Entity {
     public float glitching(long now, float partialTick) {
         float t;
         switch (doing(now)) {
-            case COMING -> t = (now - came() + partialTick) / GLITCH_TICKS;
-            case LEAVING -> t = (now - left() + partialTick) / GLITCH_TICKS;
+            case COMING -> t = (now - came() + partialTick) / comingTicks();
+            case LEAVING -> t = (now - left() + partialTick) / leavingTicks();
             case RETURNING -> t = (now - back() + partialTick) / GLITCH_TICKS;
             default -> {
                 return -1;
@@ -106,7 +127,9 @@ public class DaddyLongLegsEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && tickCount % 20 == 0) {
+        if (!level().isClientSide && com.omori.omorimod.deepwell.DeepWell.isIn(level())) {
+            com.omori.omorimod.deepwell.DeepWellDaddy.check(this);
+        } else if (!level().isClientSide && tickCount % 20 == 0) {
             DaddyLongLegs.check(this);
         }
     }

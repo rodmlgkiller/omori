@@ -235,6 +235,15 @@ public final class ModAttachments {
                     .serialize(com.omori.omorimod.tvgirl.TvHome.CODEC, com.omori.omorimod.tvgirl.TvHome::known)
                     .build());
 
+    /**
+     * omori:deep_well_furnished, the DEEP WELL's chunks only: how far it has been furnished (its paintings' walls, its
+     * WATERMELONS, its residents: deepwell/DeepWellFurnish), so a chunk made before any of it was there gets it too.
+     */
+    public static final Supplier<AttachmentType<Integer>> DEEP_WELL_FURNISHED = ATTACHMENTS.register("deep_well_furnished",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(Codec.INT)
+                    .build());
+
     private ModAttachments() {
     }
 }

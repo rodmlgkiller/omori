@@ -62,7 +62,8 @@ public final class DaddyLongLegsClient {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || mc.level.dimension() != Headspace.LEVEL) {
+        if (mc.level == null || mc.player == null
+                || mc.level.dimension() != Headspace.LEVEL && !com.omori.omorimod.deepwell.DeepWell.isIn(mc.level)) {
             return;
         }
         long now = mc.level.getGameTime();
@@ -81,13 +82,15 @@ public final class DaddyLongLegsClient {
         for (DaddyLongLegsEntity daddy : mc.level.getEntitiesOfClass(DaddyLongLegsEntity.class, mc.player.getBoundingBox().inflate(64))) {
             DaddyLongLegsEntity.Doing doing = daddy.doing(now), was = LAST.put(daddy.getId(), doing);
             Vec3 at = daddy.position().add(0, 2, 0);
-            if (was != null && was != doing) {
+            // (One seen coming the moment he is here, down in the DEEP WELL: heard and felt too.)
+            if (was != null && was != doing || was == null && daddy.visiting() && doing == DaddyLongLegsEntity.Doing.COMING) {
                 switch (doing) {
                     case LEAVING -> {
                         gone(at);
                         COLLAPSED.put(daddy.getId(), false);
                     }
                     case COMING, RETURNING -> {
+                        // (Down in the DEEP WELL too: as at the playground.)
                         sound(at, ModSounds.MARI_STATIC.get(), 1, 1);
                         sound(at, ModSounds.MARI_GLITCH.get(), 1.2F, 1.4F);
                         if (mc.player.distanceToSqr(at) < 24 * 24) {

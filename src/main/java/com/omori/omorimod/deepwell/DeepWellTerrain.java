@@ -80,7 +80,7 @@ public final class DeepWellTerrain {
     }
 
     /** How far (0..1) a place is out of the clearing round the nearest site. */
-    private static double outOfSites(double x, double z) {
+    public static double outOfSites(double x, double z) {
         int ci = (int) Math.floor(x / SITE + 0.5), cj = (int) Math.floor(z / SITE + 0.5);
         double nearest = Double.MAX_VALUE;
         for (int i = ci - 1; i <= ci + 1; i++) {

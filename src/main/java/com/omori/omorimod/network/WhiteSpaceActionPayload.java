@@ -74,7 +74,9 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** DADDY LONGLEGS's words on the glitched bridge over: he glitches away, to the playground (headspace/DaddyLongLegs). */
         DADDY_LEAVE_BRIDGE,
         /** His goodbye over: he goes for what was asked of him. */
-        DADDY_LEAVE
+        DADDY_LEAVE,
+        /** His word down in the DEEP WELL over: he glitches away (deepwell/DeepWellDaddy). */
+        DADDY_DEEP_WELL_LEAVE
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

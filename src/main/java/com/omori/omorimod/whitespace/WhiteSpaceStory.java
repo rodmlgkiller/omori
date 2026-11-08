@@ -144,6 +144,10 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.headspace.DaddyLongLegs.act(player, action);
             return;
         }
+        if (action == WhiteSpaceActionPayload.Action.DADDY_DEEP_WELL_LEAVE) {
+            com.omori.omorimod.deepwell.DeepWellDaddy.act(player, action);
+            return;
+        }
         if (action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_SHOW || action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK
                 || action == WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE) {
             com.omori.omorimod.headspace.MariShop.act(player, action);

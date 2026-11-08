@@ -294,6 +294,14 @@ public class MariEntity extends PathfinderMob {
         if (tickCount % 40 == 0) {
             MariStory.track(this);
         }
+        // Down in the DEEP WELL by OMORI (not swimming after it: near enough), treading water at its height, as it is.
+        Player owner = ownerPlayer();
+        if (com.omori.omorimod.deepwell.DeepWell.isIn(level()) && owner != null && owner.level() == level() && !onGround() && !held()
+                && distanceToSqr(owner) < 6 * 6) {
+            net.minecraft.world.phys.Vec3 v = getDeltaMovement();
+            double wanted = Math.max(-0.15, Math.min(0.15, (owner.getY() - getY()) * 0.08));
+            setDeltaMovement(v.x, v.y + (wanted - v.y) * 0.2, v.z);
+        }
     }
 
     /** Fallen out of the world: back next to OMORI (or at the picnic), with her glitch; not killed over and over. */
@@ -511,6 +519,11 @@ public class MariEntity extends PathfinderMob {
                 return;
             }
             getLookControl().setLookAt(owner, 30, 30);
+            // Down in the DEEP WELL: she swims after OMORI, any way it goes (up, down: no ground to walk on up there).
+            if (com.omori.omorimod.deepwell.DeepWell.isIn(level())) {
+                swimAfter(owner);
+                return;
+            }
             // OMORI up the long ladder (LadderStory): she waits at its foot (no catching up with it up there); somewhere
             // she can't walk there from (behind the ladder), there anyway after a while. The same up KITE KID's island
             // before he is beaten.
@@ -541,6 +554,35 @@ public class MariEntity extends PathfinderMob {
                 // is also its steps' push, so it goes as its square: a player's run, 0.98 x its speed x 1.3.)
                 double run = owner.getAttributeValue(Attributes.MOVEMENT_SPEED) * 1.3 * 0.98 * (distanceToSqr(owner) > 6 * 6 ? 1.25 : 1);
                 getNavigation().moveTo(owner, Math.sqrt(run) / getAttributeValue(Attributes.MOVEMENT_SPEED));
+            }
+        }
+
+        /**
+         * Swimming after OMORI in the DEEP WELL: towards a little behind it, quicker the farther she is (as fast as it swims
+         * at most, a bit faster when left behind), slowing as she comes up to it; far behind (or lost), next to it at once.
+         */
+        private void swimAfter(Player owner) {
+            getNavigation().stop();
+            net.minecraft.world.phys.Vec3 look = owner.getLookAngle().multiply(1, 0, 1);
+            if (look.lengthSqr() < 1e-4) {
+                look = new net.minecraft.world.phys.Vec3(0, 0, 1);
+            }
+            net.minecraft.world.phys.Vec3 to = owner.position().subtract(look.normalize().scale(1.6)).add(0, 0.2, 0);
+            net.minecraft.world.phys.Vec3 way = to.subtract(position());
+            double far = way.length();
+            if (far > 28) {
+                moveTo(to.x, to.y, to.z, getYRot(), getXRot());
+                setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                return;
+            }
+            net.minecraft.world.phys.Vec3 wanted = far < 0.6 ? net.minecraft.world.phys.Vec3.ZERO
+                    : way.scale(Math.min(0.42, 0.05 + far * 0.035) / far);
+            net.minecraft.world.phys.Vec3 now = getDeltaMovement();
+            setDeltaMovement(now.add(wanted.subtract(now).scale(0.3)));
+            if (wanted.horizontalDistanceSqr() > 1e-4) {
+                float yaw = (float) Math.toDegrees(Math.atan2(-wanted.x, wanted.z));
+                setYRot(yaw);
+                setYBodyRot(yaw);
             }
         }
 

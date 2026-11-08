@@ -40,10 +40,12 @@ import java.util.UUID;
 /**
  * The DEEP WELL: the sea under NORTH COAST, as OMORI's DEEP WELL (its things, its foes, its music), a huge one. OMORI gets
  * there by going into the sea off the beach or the end of its pier once it is no longer afraid of drowning (with "Mari?",
- * on the pier: headspace/LadderStory, beat "drowning"); "Mari?" waits at the picnic meanwhile. It comes down slowly
- * onto the sand round the sunken ship (deepwell's middle) and swims about it as it walks out of the water (the client:
- * client/DeepWellClient's strokes): every way it likes, sinking slowly, its jumps pushing off the bottom; no falling hurts.
- * Swum up to the top (or carried up by the bubbles by the ship), it is back at the end of the pier.
+ * on the pier: headspace/LadderStory, beat "drowning"): it hops in with a splash, "Mari?" after it if she is following it
+ * (she comes along, swimming after it down there: headspace/MariEntity). It comes down slowly onto the sand round the
+ * sunken ship (deepwell's middle) and swims about it as it walks out of the water (the client: client/DeepWellClient's
+ * strokes): every way it likes, sinking slowly, its jumps pushing off the bottom; no falling hurts. Swum up to the top (or
+ * carried up by the bubbles by the ship), it is back at the end of the pier. Its paintings' doors are only painted ones
+ * (DeepWellSites); DADDY LONGLEGS has something to say down there (DeepWellDaddy).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class DeepWell {
@@ -145,6 +147,12 @@ public final class DeepWell {
     /** How much of a knock the sea lets through. */
     public static final float KNOCKED = 0.3F;
 
+    @SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        DIVING.remove(event.getEntity().getUUID());
+        TOLD.remove(event.getEntity().getUUID());
+    }
+
     /** Whatever comes into the DEEP WELL swims it (players: each tick, onPlayerTick). */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
@@ -161,11 +169,22 @@ public final class DeepWell {
         boolean in = isIn(player.level());
         sea(player, in);
         if (in) {
+            DIVING.remove(player.getUUID());
             // (Swimming isn't flying: nobody is kicked for it.)
             ((com.omori.omorimod.mixin.ServerGamePacketListenerAccessor) player.connection).omori$setAboveGroundTickCount(0);
             if (player.getY() >= DeepWellTerrain.SURFACE - SURFACE_BELOW && !player.isSpectator()) {
                 surface(player);
+                return;
             }
+            if (player.tickCount % 5 == 0 && !player.isSpectator()) {
+                paintedDoors(player);
+            }
+            DeepWellDaddy.tick(player);
+            return;
+        }
+        Dive diving = DIVING.get(player.getUUID());
+        if (diving != null) {
+            diving(player, diving);
             return;
         }
         if (!Headspace.isIn(player.level()) || player.isSpectator() || player.tickCount % 2 != 0 || ForestStory.playing(player) != null
@@ -175,12 +194,116 @@ public final class DeepWell {
         if (firstSight(player)) {
             return;
         }
-        // Into the sea off NORTH COAST, no longer afraid of drowning: down into the DEEP WELL.
+        // Into the sea off NORTH COAST, no longer afraid of drowning: in it goes (a hop, a splash), down into the DEEP WELL.
         if (!player.isPassenger() && Headspace.overcome(player, HsFear.Kind.DROWNING)
                 && inSea(Headspace.tileX(BEACH_MAP, player.getX()), Headspace.tileY(BEACH_MAP, player.getZ()))) {
-            dive(player);
+            startDive(player);
         }
     }
+
+    // ---------------------------------------------------------------- in it goes
+
+    /**
+     * Going in: OMORI hops forward off where it stands into the water, falls in with a splash (Minecraft's own, and the
+     * water's: drawn on the sea, its drops flying) and sinks under it, "Mari?" (following it) jumping in after it; the screen
+     * goes the sea's blue, and they are down in the DEEP WELL (client/DeepWellDive draws it all: "fx:dive:...").
+     */
+    public static final int DIVE_TICKS = 34, SPLASH_AT = 12, MARI_AFTER = 9;
+
+    /** A dive: when it began (game time), where it splashes in; "Mari?" with it, where she does (or null). */
+    record Dive(long start, Vec3 splash, @javax.annotation.Nullable Vec3 mariSplash) {
+    }
+
+    private static final java.util.Map<UUID, Dive> DIVING = new java.util.HashMap<>();
+
+    /** Whether that player is going in now. */
+    public static boolean diving(ServerPlayer player) {
+        return DIVING.containsKey(player.getUUID());
+    }
+
+    static void startDive(ServerPlayer player) {
+        Vec3 ahead = player.getDeltaMovement().multiply(1, 0, 1);
+        if (ahead.lengthSqr() < 1e-4) {
+            ahead = Vec3.directionFromRotation(0, player.getYRot());
+        }
+        ahead = ahead.normalize();
+        Vec3 splash = player.position().add(ahead.scale(1.3));
+        com.omori.omorimod.headspace.MariEntity mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+        Vec3 mariSplash = null;
+        int mariId = -1;
+        if (mari != null && player.getUUID().equals(mari.owner()) && mari.level() == player.level() && mari.distanceToSqr(player) < 24 * 24
+                && !mari.isToast()) {
+            mariSplash = splash.add(new Vec3(-ahead.z, 0, ahead.x).scale(1.6)).add(ahead.scale(0.4));
+            mariId = mari.getId();
+        }
+        DIVING.put(player.getUUID(), new Dive(player.level().getGameTime(), splash, mariSplash));
+        String fx = "dive:" + player.getId() + ":" + mariId + ":" + fmt(splash.x) + ":" + fmt(splash.y) + ":" + fmt(splash.z)
+                + (mariSplash == null ? "" : ":" + fmt(mariSplash.x) + ":" + fmt(mariSplash.z));
+        for (ServerPlayer p : player.serverLevel().players()) {
+            if (p == player || p.distanceToSqr(player) < 64 * 64) {
+                ForestStory.fx(p, fx);
+            }
+        }
+    }
+
+    private static String fmt(double v) {
+        return String.format(java.util.Locale.ROOT, "%.3f", v);
+    }
+
+    private static void diving(ServerPlayer player, Dive dive) {
+        long t = player.level().getGameTime() - dive.start;
+        ServerLevel level = player.serverLevel();
+        // (Still where it went in from, meanwhile: its client draws it going in.)
+        player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
+        if (t == SPLASH_AT) {
+            splash(level, dive.splash);
+        }
+        if (dive.mariSplash != null && t == SPLASH_AT + MARI_AFTER) {
+            splash(level, dive.mariSplash);
+        }
+        if (t >= DIVE_TICKS || !Headspace.isIn(player.level())) {
+            DIVING.remove(player.getUUID());
+            if (Headspace.isIn(player.level())) {
+                dive(player);
+            }
+        }
+    }
+
+    /** Something falls into the sea there: Minecraft's splash, the water's drops. */
+    private static void splash(ServerLevel level, Vec3 at) {
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1, 1);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, at.x, at.y + 0.3, at.z, 70, 0.55, 0.15, 0.55, 0.35);
+    }
+
+    // ---------------------------------------------------------------- its paintings' doors
+
+    /** Who was last told about a painted door (game time), so as not to be told again while still at it. */
+    private static final java.util.Map<UUID, Long> TOLD = new java.util.HashMap<>();
+
+    /** Up against a painting's door (DeepWellSites), trying to go in: it is only painted. */
+    static void paintedDoors(ServerPlayer player) {
+        boolean at = false;
+        for (DeepWellSites.Painting painting : DeepWellSites.paintingsNear(player.getX(), player.getZ())) {
+            if (Math.abs(painting.x() - player.getX()) < 40 && Math.abs(painting.z() - player.getZ()) < 40
+                    && DeepWellSites.atDoor(painting, player.getX(), player.getY(), player.getZ())) {
+                at = true;
+                break;
+            }
+        }
+        if (!at) {
+            return;
+        }
+        // (Told again only once away from any door a while: not over and over while still at it.)
+        long now = player.level().getGameTime();
+        Long last = TOLD.put(player.getUUID(), now);
+        if (last == null || now - last > TOLD_AGAIN) {
+            com.omori.omorimod.message.OmoriMessages.show(player,
+                    net.minecraft.network.chat.Component.translatable("deepwell." + OmoriMod.MOD_ID + ".painting"));
+        }
+    }
+
+    /** Away from the painted doors this long (ticks): told again at the next one. */
+    private static final int TOLD_AGAIN = 40;
 
     /**
      * NORTH COAST back (the RECYCLING MACHINE's request), seen the first time a player comes to it: there it glitches into
@@ -209,13 +332,12 @@ public final class DeepWell {
         }
     }
 
-    /** Into the sea: a splash, down into the DEEP WELL, coming down onto its sand by the sunken ship. */
+    /** Into the sea (gone in: startDive), down into the DEEP WELL, coming down onto its sand by the sunken ship. */
     public static void dive(ServerPlayer player) {
         ServerLevel sea = player.server.getLevel(LEVEL);
         if (sea == null) {
             return;
         }
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.PLAYERS, 1, 1);
         Vec3 at = arrival();
         sea.getChunk((int) Math.floor(at.x) >> 4, (int) Math.floor(at.z) >> 4);
         player.fallDistance = 0;

@@ -20,6 +20,7 @@
   "music.pyrefly_forest": {"track": 74, "title": "Pyrefly Forest - Cat's Cradle", "composer": "Pedro Silva", "seconds": 261.49, "disc": "white"},
   "music.boss_fear_drowning": {"track": 93, "title": "Thalassophobia", "composer": "Jami Lynne", "seconds": 284.44, "disc": "dark"},
   "music.bs_numbered": {"track": 110, "title": "Numbers", "composer": "Pedro Silva", "seconds": 181.19, "disc": "dark"},
+  "music.deep_well": {"track": 111, "title": "Sinking", "composer": "Pedro Silva", "seconds": 207.59, "disc": "dark"},
   "music.black_space": {"track": 131, "title": "Welcome Again.", "composer": "Pedro Silva", "seconds": 16.0, "disc": "dark"},
   "music.bs_fleur": {"track": 132, "title": "Fleur", "composer": "Pedro Silva", "seconds": 55.38, "disc": "dark"},
   "music.bs_distance": {"track": 133, "title": "Distance", "composer": "Pedro Silva", "seconds": 13.46, "disc": "dark"},

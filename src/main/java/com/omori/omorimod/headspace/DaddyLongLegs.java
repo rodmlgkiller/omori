@@ -267,7 +267,9 @@ public final class DaddyLongLegs {
     /** No copy of him but the world's one comes in (one saved with its chunk before he was placed again). */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
-        if (event.getEntity() instanceof DaddyLongLegsEntity daddy && event.getLevel() instanceof ServerLevel level) {
+        // (Not the one down in the DEEP WELL for a word: deepwell/DeepWellDaddy's, its own.)
+        if (event.getEntity() instanceof DaddyLongLegsEntity daddy && event.getLevel() instanceof ServerLevel level
+                && !com.omori.omorimod.deepwell.DeepWell.isIn(level)) {
             Data data = data(level.getServer());
             if (data.entity != null && !data.entity.equals(daddy.getUUID())) {
                 event.setCanceled(true);

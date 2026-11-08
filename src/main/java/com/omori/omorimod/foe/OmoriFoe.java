@@ -64,9 +64,13 @@ public abstract class OmoriFoe extends Monster {
 
     public abstract FoeKind foeKind();
 
-    /** Anyone it goes after: all that lives, but "Mari?" and OMORI's enemies. */
+    /**
+     * Anyone it goes after: all that lives, but "Mari?" and OMORI's enemies (and whoever DADDY LONGLEGS is talking to down in
+     * the DEEP WELL, meanwhile: deepwell/DeepWellDaddy).
+     */
     public static boolean prey(LivingEntity entity) {
-        return !(entity instanceof OmoriFoe) && !(entity instanceof MariEntity) && !(entity instanceof ArmorStand) && entity.isAlive();
+        return !(entity instanceof OmoriFoe) && !(entity instanceof MariEntity) && !(entity instanceof ArmorStand) && entity.isAlive()
+                && !com.omori.omorimod.deepwell.DeepWellDaddy.spared(entity);
     }
 
     @Override

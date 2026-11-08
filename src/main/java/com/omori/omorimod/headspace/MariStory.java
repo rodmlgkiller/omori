@@ -1115,8 +1115,7 @@ public final class MariStory {
         for (MariEntity mari : from.getEntities(ModEntities.MARI.get(), m -> player.getUUID().equals(m.owner()) && m.deleting() < 0)) {
             mari.letGo();
             if (noMari(event.getTo())) {
-                if (!mari.isToast() && (event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL
-                        || event.getTo() == com.omori.omorimod.deepwell.DeepWell.LEVEL)) {
+                if (!mari.isToast() && event.getTo() == com.omori.omorimod.whitespace.WhiteSpace.LEVEL) {
                     OmoriMessages.show(player, Component.literal("MARI?"), Component.translatable(KEY + "waits"));
                 }
                 mari.setOwner(null);
@@ -1134,13 +1133,13 @@ public final class MariStory {
     }
 
     /**
-     * Where "Mari?" never goes along: WHITE SPACE, BLACK SPACE (its room and its sequences), RED SPACE, the fears' arenas,
-     * the DEEP WELL (she waits at the picnic while OMORI is down in the sea).
+     * Where "Mari?" never goes along: WHITE SPACE, BLACK SPACE (its room and its sequences), RED SPACE, the fears' arenas.
+     * (Into the DEEP WELL she does: she jumps into the sea after OMORI and swims after it down there, MariEntity.)
      */
     private static boolean noMari(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level) {
         return level == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || level == com.omori.omorimod.blackspace.BlackSpace.LEVEL
                 || level == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES || level == com.omori.omorimod.redspace.RedSpace.LEVEL
-                || level == com.omori.omorimod.fear.FearArena.LEVEL || level == com.omori.omorimod.deepwell.DeepWell.LEVEL;
+                || level == com.omori.omorimod.fear.FearArena.LEVEL;
     }
 
     private static void send(MariEntity mari, ServerLevel to, Vec3 at) {

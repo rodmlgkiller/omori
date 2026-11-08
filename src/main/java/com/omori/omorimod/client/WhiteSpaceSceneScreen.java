@@ -452,6 +452,8 @@ public class WhiteSpaceSceneScreen extends Screen {
                     screen.pier(Integer.parseInt(beat.substring("pier.".length())));
                 } else if (beat.startsWith(com.omori.omorimod.headspace.MariPyrefly.BEAT)) {
                     screen.mariDeleted(Integer.parseInt(beat.substring(com.omori.omorimod.headspace.MariPyrefly.BEAT.length())));
+                } else if (beat.startsWith(com.omori.omorimod.deepwell.DeepWellDaddy.BEAT)) {
+                    screen.daddyDeepWell(Integer.parseInt(beat.substring(com.omori.omorimod.deepwell.DeepWellDaddy.BEAT.length())));
                 }
             }
         }
@@ -573,6 +575,32 @@ public class WhiteSpaceSceneScreen extends Screen {
         }
         then(send(WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE), wait(com.omori.omorimod.headspace.DaddyLongLegsEntity.GLITCH_TICKS * 3 + 40),
                 call(ForestStoryClient::unfocus), wait(10));
+    }
+
+    /**
+     * DADDY LONGLEGS down in the DEEP WELL (deepwell/DeepWellDaddy): glitching into being as at the playground, OMORI's eyes
+     * snapping round to him as he comes; what he says about this place, its holes, the two realms; glitching away as there.
+     */
+    private void daddyDeepWell(int id) {
+        boxLow = true;
+        // (A moment for him to be here on this client too: his scene's word can come before he does. Then OMORI's eyes on
+        // him, and nothing of the sea's between them and him meanwhile: DeepWellDecor.)
+        then(wait(8), call(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.world.entity.Entity daddy = mc.level == null ? null : mc.level.getEntity(id);
+            net.minecraft.world.phys.Vec3 head = daddy != null ? daddy.position().add(0, 4.0, 0)
+                    : mc.player == null ? net.minecraft.world.phys.Vec3.ZERO : mc.player.getEyePosition().add(mc.player.getLookAngle().scale(6));
+            ForestStoryClient.focus(head, 12);
+            DeepWellDecor.clearFor(id);
+        }), wait(com.omori.omorimod.headspace.DaddyLongLegsEntity.GLITCH_TICKS * 3 + 20));
+        for (int i = 0; i < com.omori.omorimod.deepwell.DeepWellDaddy.LINES; i++) {
+            then(message(daddyName(), Component.translatable(DADDY + "deep_well." + i)));
+        }
+        then(send(WhiteSpaceActionPayload.Action.DADDY_DEEP_WELL_LEAVE), wait(com.omori.omorimod.headspace.DaddyLongLegsEntity.GLITCH_TICKS * 3 + 30),
+                call(() -> {
+                    ForestStoryClient.unfocus();
+                    DeepWellDecor.clearFor(-1);
+                }), wait(10));
     }
 
     /** One of his lines at the playground (his question; what he found; that he is keeping it for someone; nothing lost). */

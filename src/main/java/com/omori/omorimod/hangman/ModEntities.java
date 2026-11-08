@@ -66,6 +66,14 @@ public final class ModEntities {
                     .noSummon()
                     .build("daddy_long_legs"));
 
+    /** The DEEPER WELL's residents, in the DEEP WELL (deepwell/DeeperWellResident; its size its own, by who it is). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.deepwell.DeeperWellResident>> DEEPER_WELL_RESIDENT = ENTITY_TYPES.register("deeper_well_resident",
+            () -> EntityType.Builder.<com.omori.omorimod.deepwell.DeeperWellResident>of(com.omori.omorimod.deepwell.DeeperWellResident::new, MobCategory.MISC)
+                    .sized(1.6F, 3.0F)
+                    .clientTrackingRange(10)
+                    .updateInterval(20)
+                    .build("deeper_well_resident"));
+
     /** What a player rides going up and down the FOREST PLAYGROUND's slide (headspace/SlideRide): never seen, never kept. */
     public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.SlideSeatEntity>> SLIDE_SEAT = ENTITY_TYPES.register("slide_seat",
             () -> EntityType.Builder.<com.omori.omorimod.headspace.SlideSeatEntity>of(com.omori.omorimod.headspace.SlideSeatEntity::new, MobCategory.MISC)

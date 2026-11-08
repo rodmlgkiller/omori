@@ -40,7 +40,7 @@ import java.util.Random;
  * (OMORI's view_deepwell: purple waters over pale mountains and a drowned city) behind a fog of its colours, lighter up
  * near the top, darker down in the trenches; light playing on the floor (OMORI's DW_Underwater_Anim); bubbles rising
  * from the floor, from OMORI now and then, and in a column by the sunken ship (which carries whoever swims into it up to
- * the top); its things (DeepWellDecor); its music (OMORI's dw_depths, now and then its UNDERWATER HIGHWAY's).
+ * the top); its things (DeepWellDecor); its music (OMORI's dw_depths, "Sinking": client/NowPlaying shows its name).
  * <p>
  * Swimming (the player's own, as its movement is its client's): it moves as out of the water; held, jump swims up, crouch
  * swims down (Minecraft's own jump only pushes off the bottom: DeepWell's attributes). The screen comes back from the
@@ -255,10 +255,49 @@ public final class DeepWellClient {
             view(new Matrix4f(event.getModelViewMatrix()), buffers, cam);
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             DeepWellDecor.draw(event.getPoseStack().last().pose(), buffers, cam, partial);
-        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !lightsHiddenForTests) {
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             Matrix4f pose = event.getPoseStack().last().pose();
-            caustics(pose, buffers, cam, partial);
-            drawBubbles(pose, buffers, cam, event.getCamera().getYRot(), event.getCamera().getXRot(), partial);
+            // (What of its things is see-through: jellyfish, glitches' colours; its holes and their smoke.)
+            DeepWellDecor.drawLater(pose, buffers);
+            DeepWellHoles.draw(pose, buffers, cam, partial);
+            if (!lightsHiddenForTests) {
+                caustics(pose, buffers, cam, partial);
+                drawBubbles(pose, buffers, cam, event.getCamera().getYRot(), event.getCamera().getXRot(), partial);
+            }
+        }
+    }
+
+    /** For tests: how many holes' smoke was drawn last frame. */
+    public static int smokeForTests() {
+        return DeepWellHoles.drawnForTests();
+    }
+
+    // ---------------------------------------------------------------- its ground darker the deeper
+
+    /**
+     * Its ground's colour by how deep it is (its blocks' models tinted: models/block/deep_well_rock and _sand): as it is
+     * down to a little under the floor's height, darker and darker below that, the trenches' bottoms nearly black (their
+     * rock darker than their sand).
+     */
+    public static int groundTint(int y, boolean rock) {
+        float t = Mth.clamp((DeepWellTerrain.FLOOR - 2 - y) / 28F, 0, 1);
+        t = t * t * (3 - 2 * t);
+        float keep = 1 - t * (rock ? 0.74F : 0.66F);
+        int r = (int) (255 * Math.pow(keep, 1.15)), g = (int) (255 * Math.pow(keep, 1.1)), b = (int) (255 * keep);
+        return r << 16 | g << 8 | b;
+    }
+
+    @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+    public static final class Colours {
+        private Colours() {
+        }
+
+        @SubscribeEvent
+        public static void registerBlockColours(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block event) {
+            event.register((state, level, pos, tint) -> pos == null ? 0xFFFFFF : groundTint(pos.getY(), true),
+                    com.omori.omorimod.deepwell.DeepWellBlocks.ROCK.get());
+            event.register((state, level, pos, tint) -> pos == null ? 0xFFFFFF : groundTint(pos.getY(), false),
+                    com.omori.omorimod.deepwell.DeepWellBlocks.SAND.get());
         }
     }
 
@@ -383,6 +422,7 @@ public final class DeepWellClient {
     /** Come down into the sea (ForestStoryClient: "fx:deep_well_in"): the screen comes back from its blue, a burst of bubbles. */
     public static void cameIn() {
         cameIn = net.minecraft.Util.getMillis();
+        DeepWellDive.arrived();
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             for (int i = 0; i < 40; i++) {

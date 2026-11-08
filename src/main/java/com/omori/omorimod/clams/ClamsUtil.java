@@ -69,7 +69,9 @@ public final class ClamsUtil {
         int times = glitch != null ? glitch.rewardTimes() : 1;
         int earned = (worth(foe) + (glitch != null ? glitch.clamsGiven() : 0)) * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1) * times;
         add(player, earned);
-        int exp = glitch == null ? 0 : (int) Math.round(glitch.expGiven() * (charm == null ? 1 : charm.expMultiplier())) * times;
+        // (Down in the DEEP WELL, no OMORI EXP: its foes give Minecraft's, orbs and loot: deepwell/DeepWellLoot.)
+        int exp = glitch == null || com.omori.omorimod.deepwell.DeepWell.isIn(foe.level()) ? 0
+                : (int) Math.round(glitch.expGiven() * (charm == null ? 1 : charm.expMultiplier())) * times;
         if (exp > 0) {
             com.omori.omorimod.exp.OmoriExp.addAndSync(player, exp);
             OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".clams.earned_exp", earned, exp));

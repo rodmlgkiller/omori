@@ -56,8 +56,43 @@ public final class DeepWellSpawner {
             if (level.getEntitiesOfClass(GlitchMob.class, player.getBoundingBox().inflate(40)).size() >= GlitchConfig.mostAround()) {
                 continue;
             }
+            if (random.nextInt(ABYSS_ONE_IN) == 0 && abyssNear(level, player, random) != null) {
+                continue;
+            }
             spawnNear(level, player, random);
         }
+    }
+
+    /**
+     * Now and then (rarely), instead of a glitch, one of THE ABYSS's SOMETHINGS (OMORI's: LILI or MERCI, its shadowy
+     * creatures that give nothing beaten): more of them, stronger than the DEEP WELL's glitches, of higher levels; beaten,
+     * nothing at all (no CLAMS, no EXP, no orbs). One at a time this far round.
+     */
+    private static final int ABYSS_ONE_IN = 28;
+    private static final double ABYSS_ALONE = 80;
+    public static final int ABYSS_FEWEST = 33, ABYSS_MOST = 38;
+    public static final float ABYSS_HEART_TIMES = 2;
+
+    /** One of THE ABYSS's SOMETHINGS a little way off a player (none if one is about already, or nowhere fit): null if none. */
+    @Nullable
+    public static com.omori.omorimod.something.SomethingMob abyssNear(ServerLevel level, ServerPlayer player, RandomSource random) {
+        if (!level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(ABYSS_ALONE, 256, ABYSS_ALONE)).isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < 8; i++) {
+            float angle = random.nextFloat() * Mth.TWO_PI, distance = 16 + random.nextFloat() * 14;
+            double x = player.getX() + Mth.cos(angle) * distance, z = player.getZ() + Mth.sin(angle) * distance;
+            if (x * x + z * z < SAFE * SAFE) {
+                continue;
+            }
+            com.omori.omorimod.something.SomethingMob something = abyss(level,
+                    random.nextBoolean() ? com.omori.omorimod.something.SomethingKind.LILLI : com.omori.omorimod.something.SomethingKind.MERCI,
+                    x, z, random);
+            if (something != null) {
+                return something;
+            }
+        }
+        return null;
     }
 
     /** One glitch a little way off a player (out of the ship's ground); null if nowhere fit. */
@@ -75,6 +110,28 @@ public final class DeepWellSpawner {
             }
         }
         return null;
+    }
+
+    /** One of THE ABYSS's SOMETHINGS on the floor at (x, z): tougher, of higher levels, giving nothing; null if it doesn't fit. */
+    @Nullable
+    public static com.omori.omorimod.something.SomethingMob abyss(ServerLevel level, com.omori.omorimod.something.SomethingKind kind,
+                                                                  double x, double z, RandomSource random) {
+        com.omori.omorimod.something.SomethingMob something = com.omori.omorimod.something.SomethingEntities.type(kind).create(level);
+        if (something == null) {
+            return null;
+        }
+        x = Mth.floor(x) + 0.5;
+        z = Mth.floor(z) + 0.5;
+        something.moveTo(x, DeepWellTerrain.top(Mth.floor(x), Mth.floor(z)) + 1, z, random.nextFloat() * 360, 0);
+        if (!level.noCollision(something)) {
+            return null;
+        }
+        something.setHeartTimes(ABYSS_HEART_TIMES);
+        something.setOmoriLevel(ABYSS_FEWEST + random.nextInt(ABYSS_MOST - ABYSS_FEWEST + 1));
+        something.finalizeSpawn(level, level.getCurrentDifficultyAt(something.blockPosition()), MobSpawnType.NATURAL, null);
+        something.markSummoned();
+        level.addFreshEntity(something);
+        return something;
     }
 
     /** Which comes out there. */
