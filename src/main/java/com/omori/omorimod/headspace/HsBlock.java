@@ -24,7 +24,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class HsBlock extends Block {
 
     public enum Kind {
-        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE, PIER
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE, PIER,
+        /** The playground's frames (PlaygroundFrames): shaped as built there (Headspace.frameShape); the slide gone up and down. */
+        FRAME
     }
 
     private final Kind kind;
@@ -61,6 +63,7 @@ public class HsBlock extends Block {
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             case KITE -> Kite.shape(context);
+            case FRAME -> Headspace.frameShape(pos);
         };
     }
 
@@ -72,6 +75,7 @@ public class HsBlock extends Block {
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             case PIER -> FoggyPier.wall(context, pos);
+            case FRAME -> Headspace.frameShape(pos);
             default -> Shapes.block();
         };
     }
@@ -97,7 +101,7 @@ public class HsBlock extends Block {
      */
     @Override
     public boolean hasDynamicShape() {
-        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || super.hasDynamicShape();
+        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || super.hasDynamicShape();
     }
 
     @Override
@@ -120,9 +124,17 @@ public class HsBlock extends Block {
                 case RECYCLE -> com.omori.omorimod.recycle.RecycleMachine.open(serverPlayer);
                 case TALK, TALK_WALL -> com.omori.omorimod.blackspace.BlackSpace.talk(serverPlayer, pos);
                 case KITE -> Kite.take(serverPlayer);
+                case FRAME -> {
+                    if (!SlideRide.use(serverPlayer, pos)) {
+                        return InteractionResult.PASS;
+                    }
+                }
                 default -> {
                 }
             }
+        } else if (kind == Kind.FRAME && !SlideRide.slideAt(pos)) {
+            // (Only the slide is used: the hanging bars and swings let a held item be used as ever.)
+            return InteractionResult.PASS;
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }

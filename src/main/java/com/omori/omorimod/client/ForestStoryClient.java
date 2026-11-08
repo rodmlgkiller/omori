@@ -87,6 +87,8 @@ public final class ForestStoryClient {
             case "fx:loading" -> loading();
             // WEEPING WILLOW at PYREFLY FOREST's pond (headspace/WeepingWillow): rising; risen (the sparkle gone), or not.
             case "fx:glitch_burst" -> DaddyLongLegsClient.burst();
+            // TV GIRL's word on DADDY LONGLEGS first in the scene coming (headspace/DaddyLongLegs.tvGirlAsks).
+            case "fx:tv_girl_daddy" -> WhiteSpaceSceneScreen.girlOnDaddy();
             case "fx:willow" -> WeepingWillowClient.rise();
             case "fx:willow_seen" -> WeepingWillowClient.seen(true);
             case "fx:willow_unseen" -> WeepingWillowClient.seen(false);

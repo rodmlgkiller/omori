@@ -144,6 +144,12 @@
     "tv_girl.executor_again.0": [
       {"for": 8},
       {"face": "down", "for": 20, "bubble": "music", "hold": 10, "hops": 1, "hop": 6}
+    ],
+    "tv_girl.daddy": [
+      {"for": 6},
+      {"face": "down", "for": 22, "bubble": "question", "hold": 6},
+      {"face": "left", "for": 26},
+      {"face": "down", "for": 30, "bubble": "sweat", "bubbleAt": 4, "shake": 1}
     ]
   }
 }

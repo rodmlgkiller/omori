@@ -426,7 +426,27 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (thing.bars() || thing.swing() || thing.slide() || thing.fence() || thing.picket()) {
+            if (PlaygroundFrames.frame(thing)) {
+                // The playground's frames: blocks wherever they are built, shaped as built (frameShape: what is seen is what
+                // is walked into); the slide gone up and down where it is used (SlideRide).
+                double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, cz = at.blockZ(0) + thing.planeZ() / 16.0;
+                int y0 = 1 + 2 * map.level(tileX, tileY);
+                for (float[] b : PlaygroundFrames.boxes(thing)) {
+                    for (int x = Mth.floor(cx + b[0]); x < cx + b[3]; x++) {
+                        for (int y = Mth.floor(y0 + b[1]); y < y0 + b[4]; y++) {
+                            for (int z = Mth.floor(cz + b[2]); z < cz + b[5]; z++) {
+                                BlockPos p = new BlockPos(x, y, z);
+                                BlockState there = blocks.get(p);
+                                if (there == null || there.is(HeadspaceBlocks.TRUNK.get())) {
+                                    blocks.put(p, HeadspaceBlocks.FRAME.get().defaultBlockState());
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            if (thing.fence() || thing.picket()) {
                 frame(blocks, map, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
                         at.blockZ(0) + thing.planeZ() / 16.0);
                 continue;
@@ -625,8 +645,8 @@ public final class Headspace {
     }
 
     /**
-     * The playground's frames stop players where they are (as HeadspaceAnchorRenderer builds them): the hanging bars'
-     * posts, the swings' legs, the slide's ladder and chute; under the bars and the swings' bar, players walk.
+     * Fences stop players where they are (as HeadspaceAnchorRenderer builds them): a picket fence's pieces and rails, a
+     * crop plot's fence round it but its gate. (The playground's frames: PlaygroundFrames, frameShape.)
      */
     private static void frame(Map<BlockPos, BlockState> blocks, HsMap map, HsMap.Thing thing, double cx, int y, double cz) {
         if (thing.picket()) {
@@ -657,29 +677,56 @@ public final class Headspace {
                 box(blocks, cx + Math.min(r[0], r[2]) - 0.1, y, cz + Math.min(r[1], r[3]) - 0.1, cx + Math.max(r[0], r[2]) + 0.1, y + 1.5,
                         cz + Math.max(r[1], r[3]) + 0.1);
             }
-            return;
         }
-        if (thing.bars()) {
-            double half = thing.w() / 32.0;
-            for (double x : new double[]{-half + 0.2, half - 0.2}) {
-                for (double z : new double[]{-0.55, 0.55}) {
-                    box(blocks, cx + x - 0.15, y, cz + z - 0.15, cx + x + 0.15, y + 2.4, cz + z + 0.15);
+    }
+
+    /** Each block's shape where the playground's frames are (by block, packed BlockPos), built at first need. */
+    private static volatile Map<Long, net.minecraft.world.phys.shapes.VoxelShape> frameShapes;
+
+    /**
+     * A playground frame's block's shape (HeadspaceBlocks.FRAME): the parts of the frames built there (PlaygroundFrames:
+     * as drawn), cut to the block; empty if none. The same for the client as for the server: both build it from the maps.
+     */
+    public static net.minecraft.world.phys.shapes.VoxelShape frameShape(BlockPos pos) {
+        Map<Long, net.minecraft.world.phys.shapes.VoxelShape> shapes = frameShapes;
+        if (shapes == null) {
+            Map<Long, java.util.List<net.minecraft.world.phys.shapes.VoxelShape>> pieces = new HashMap<>();
+            for (int id : MAPS) {
+                HsMap map = map(id);
+                HsWorld.Placement at = HsWorld.placement(id);
+                for (HsMap.Thing t : map.things) {
+                    if (!PlaygroundFrames.frame(t)) continue;
+                    int tileX = Mth.clamp(Math.floorDiv(t.left() + t.w() / 2, 32), 0, map.width - 1);
+                    int tileY = Mth.clamp(Math.floorDiv(t.planeZ(), 32), 0, map.height - 1);
+                    double cx = at.blockX(0) + (t.left() + t.w() / 2.0) / 16, cz = at.blockZ(0) + t.planeZ() / 16.0;
+                    double cy = at.y() + 1 + 2 * map.level(tileX, tileY);
+                    for (float[] b : PlaygroundFrames.boxes(t)) {
+                        double x0 = cx + b[0], y0 = cy + b[1], z0 = cz + b[2], x1 = cx + b[3], y1 = cy + b[4], z1 = cz + b[5];
+                        for (int x = Mth.floor(x0); x < x1; x++) {
+                            for (int y = Mth.floor(y0); y < y1; y++) {
+                                for (int z = Mth.floor(z0); z < z1; z++) {
+                                    double a0 = Math.max(0, x0 - x), a1 = Math.min(1, x1 - x), b0 = Math.max(0, y0 - y), b1 = Math.min(1, y1 - y);
+                                    double c0 = Math.max(0, z0 - z), c1 = Math.min(1, z1 - z);
+                                    if (a1 - a0 < 1e-4 || b1 - b0 < 1e-4 || c1 - c0 < 1e-4) continue;
+                                    pieces.computeIfAbsent(BlockPos.asLong(x, y, z), k -> new java.util.ArrayList<>())
+                                            .add(net.minecraft.world.phys.shapes.Shapes.box(a0, b0, c0, a1, b1, c1));
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        } else if (thing.swing()) {
-            for (double x : new double[]{-2.73, 2.73}) {
-                for (double z : new double[]{-1.1, 1.1}) {
-                    box(blocks, cx + x - 0.15, y, cz + z - 0.15, cx + x + 0.15, y + 1.5, cz + z + 0.15);
+            Map<Long, net.minecraft.world.phys.shapes.VoxelShape> built = new HashMap<>();
+            pieces.forEach((key, list) -> {
+                net.minecraft.world.phys.shapes.VoxelShape shape = net.minecraft.world.phys.shapes.Shapes.empty();
+                for (var piece : list) {
+                    shape = net.minecraft.world.phys.shapes.Shapes.joinUnoptimized(shape, piece, net.minecraft.world.phys.shapes.BooleanOp.OR);
                 }
-            }
-        } else {
-            double xTop = 1.6, xEnd = -2.3;
-            for (double x = xEnd; x < xTop; x += 0.25) {
-                double f = (x + 0.25 - xEnd) / (xTop - xEnd);
-                box(blocks, cx + x, y, cz - 0.45, cx + x + 0.25, y + 0.15 + 2.45 * f * f + 0.25, cz + 0.45);
-            }
-            box(blocks, cx + xTop, y, cz - 0.45, cx + xTop + 0.5, y + 3.2, cz + 0.45);
+                built.put(key, shape.optimize());
+            });
+            frameShapes = shapes = built;
         }
+        return shapes.getOrDefault(pos.asLong(), net.minecraft.world.phys.shapes.Shapes.empty());
     }
 
     /** Boxes (quarters of a block, HsTrunkBlock) filling (x0, y0, z0)..(x1, y1, z1), merged with what is there. */

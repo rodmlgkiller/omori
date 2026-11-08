@@ -811,7 +811,7 @@ public class WhiteSpaceSceneScreen extends Screen {
                 }
             }));
         }
-        then(wait(TV_GIRL_COMES));
+        girlComes();
         for (int i = 0; i < TV_GIRL_LINES; i++) {
             then(message(Component.literal("TV GIRL"), storyLine("tv_girl." + i)));
         }
@@ -937,7 +937,8 @@ public class WhiteSpaceSceneScreen extends Screen {
                 }
             }));
         }
-        then(wait(TV_GIRL_COMES), girlSays(0));
+        girlComes();
+        then(girlSays(0));
         if (tv != null) {
             then(cue("tv_girl.monitors.close"), wait(MONITORS_CLOSE), call(() -> {
                 var player = Minecraft.getInstance().player;
@@ -981,7 +982,8 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (tv != null) {
             then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
         }
-        then(wait(TV_GIRL_COMES), message(Component.literal("TV GIRL"), storyLine("tv_girl.remind.0")), call(ForestStoryClient::unfocus));
+        girlComes();
+        then(message(Component.literal("TV GIRL"), storyLine("tv_girl.remind.0")), call(ForestStoryClient::unfocus));
     }
 
     /** TV GIRL's lines in her REMOTE EXECUTOR's talk (for now: the user writes them later). */
@@ -997,7 +999,7 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (tv != null) {
             then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
         }
-        then(wait(TV_GIRL_COMES));
+        girlComes();
         if (again) {
             then(message(Component.literal("TV GIRL"), storyLine("tv_girl.executor_again.0")));
         } else {
@@ -1018,7 +1020,8 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (tv != null) {
             then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
         }
-        then(wait(TV_GIRL_COMES), message(Component.literal("TV GIRL"), storyLine("tv_girl.cool.0")),
+        girlComes();
+        then(message(Component.literal("TV GIRL"), storyLine("tv_girl.cool.0")),
                 message(Component.literal("TV GIRL"), storyLine("tv_girl.cool.1")), call(ForestStoryClient::unfocus));
     }
 
@@ -1037,7 +1040,8 @@ public class WhiteSpaceSceneScreen extends Screen {
         if (screen != null) {
             then(call(() -> ForestStoryClient.focus(screen, 30)));
         }
-        then(wait(TV_GIRL_COMES), message(Component.literal("TV GIRL"), storyLine("tv_girl.gameplay.0"), List.of(line("yes"), line("no")), 1, choice -> {
+        girlComes();
+        then(message(Component.literal("TV GIRL"), storyLine("tv_girl.gameplay.0"), List.of(line("yes"), line("no")), 1, choice -> {
             if (choice != 0 || tv == null) {
                 now(message(Component.literal("TV GIRL"), storyLine("tv_girl.gameplay.no")), call(ForestStoryClient::unfocus));
                 return;
@@ -1050,6 +1054,25 @@ public class WhiteSpaceSceneScreen extends Screen {
                 }
             }), wait(TV_ZOOM), call(() -> TvStreamClient.lookInto(tv.getId())));
         }));
+    }
+
+    /**
+     * Her word on DADDY LONGLEGS due (ForestStoryClient: "fx:tv_girl_daddy", the server's, just before her scene: the first
+     * time this player talks to her since he came to the playground, headspace/DaddyLongLegs.tvGirlAsks).
+     */
+    private static boolean girlOnDaddy;
+
+    public static void girlOnDaddy() {
+        girlOnDaddy = true;
+    }
+
+    /** TV GIRL coming to her screen; if her word on DADDY LONGLEGS is due, it first (then what she says as ever). */
+    private void girlComes() {
+        then(wait(TV_GIRL_COMES));
+        if (girlOnDaddy) {
+            girlOnDaddy = false;
+            then(message(Component.literal("TV GIRL"), storyLine("tv_girl.daddy")));
+        }
     }
 
     /** TV GIRL's line {@code n} in her monitors' scene (her name over it). */

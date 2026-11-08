@@ -45,6 +45,8 @@ public final class HeadspaceBlocks {
     public static final DeferredBlock<HsStepBlock> STEP = BLOCKS.register("hs_step", () -> new HsStepBlock(forest()));
     public static final DeferredBlock<HsTrunkBlock> TRUNK = BLOCKS.register("hs_trunk", () -> new HsTrunkBlock(forest()));
     public static final DeferredBlock<HsLadderBlock> LADDER = BLOCKS.register("hs_ladder", () -> new HsLadderBlock(forest()));
+    /** The playground's hanging bars, swings and slide, where they are built (PlaygroundFrames: shaped as built). */
+    public static final DeferredBlock<HsBlock> FRAME = BLOCKS.register("hs_frame", () -> new HsBlock(forest(), HsBlock.Kind.FRAME));
     /** The playground's RECYCLING MACHINE (recycle/RecycleMachine): where it stands, and its block that draws it. */
     public static final DeferredBlock<HsBlock> RECYCLE_PART = BLOCKS.register("hs_recycle", () -> new HsBlock(forest(), HsBlock.Kind.RECYCLE));
     public static final DeferredBlock<com.omori.omorimod.recycle.RecycleMachineBlock> RECYCLE_MACHINE = BLOCKS.register("hs_recycle_machine",

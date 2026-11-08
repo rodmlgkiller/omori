@@ -77,9 +77,12 @@ public final class SitClient {
         return a * a * (3 - 2 * a);
     }
 
-    /** Its hands in its lap: nothing in them (ItemInHandLayerMixin), from halfway down. */
+    /**
+     * Its hands in its lap: nothing in them (ItemInHandLayerMixin), from halfway down; or going up and down the playground's
+     * slide (headspace/SlideRide: its hands on the ladder, then on the chute).
+     */
     public static boolean handsInLap(LivingEntity entity) {
-        return amount(entity, 1) > 0.5F;
+        return amount(entity, 1) > 0.5F || entity.getVehicle() instanceof com.omori.omorimod.headspace.SlideSeatEntity;
     }
 
     private static float ease(float t) {

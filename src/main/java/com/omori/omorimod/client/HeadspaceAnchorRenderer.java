@@ -1038,12 +1038,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addFence(quads, mask, map, drawing);
                         } else if (drawing.stop()) {
                             addStop(quads, mask, map, drawing);
-                        } else if (drawing.slide()) {
-                            addSlide(quads, mask, map, drawing);
-                        } else if (drawing.swing()) {
-                            addSwing(quads, mask, map, drawing);
-                        } else if (drawing.bars()) {
-                            addBars(quads, mask, map, drawing);
+                        } else if (com.omori.omorimod.headspace.PlaygroundFrames.frame(drawing)) {
+                            addFrame(quads, map, drawing);
                         } else if (drawing.bench()) {
                             addBench(quads, mask, map, drawing);
                         } else if (drawing.table()) {
@@ -1128,50 +1124,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         for (float x : xs) for (float y : ys) boxUv(q, du, dv, x - e, y - e, z0 - e, x + e, y + e, z1 + e);
     }
 
-    /**
-     * A beam from y0 to y1, x0..x1 wide, leaning in z: its middle at z0 below and z1 above, half hw thick; all one
-     * colour (the texel (px, py) of the thing's picture), with the purple outline along its edges.
-     */
-    private static void slanted(Quads q, HsMap map, HsMap.Thing t, int px, int py, float x0, float x1, float y0, float y1,
-                                float z0, float z1, float hw) {
-        slantedUv(q, (t.u() + px + 0.5F) / map.atlasWidth, (t.v() + py + 0.5F) / map.atlasHeight, x0, x1, y0, y1, z0, z1, hw);
-        int[] d = DARK.get(texture(map.id, "_things"));
-        if (d == null) {
-            return;
-        }
-        float du = (d[0] + 0.5F) / map.atlasWidth, dv = (d[1] + 0.5F) / map.atlasHeight, e = 0.025F;
-        for (float x : new float[]{x0, x1}) {
-            for (float s : new float[]{-hw, hw}) {
-                slantedUv(q, du, dv, x - e, x + e, y0, y1, z0 + s, z1 + s, e);
-            }
-        }
-        for (float[] end : new float[][]{{y0, z0}, {y1, z1}}) {
-            for (float s : new float[]{-hw, hw}) {
-                boxUv(q, du, dv, x0 - e, end[0] - e, end[1] + s - e, x1 + e, end[0] + e, end[1] + s + e);
-            }
-            for (float x : new float[]{x0, x1}) {
-                boxUv(q, du, dv, x - e, end[0] - e, end[1] - hw - e, x + e, end[0] + e, end[1] + hw + e);
-            }
-        }
-    }
-
-    private static void slantedUv(Quads q, float u, float v, float x0, float x1, float y0, float y1, float z0, float z1, float hw) {
-        for (float x : new float[]{x0, x1}) {
-            q.add(x, y0, z0 - hw, u, v);
-            q.add(x, y0, z0 + hw, u, v);
-            q.add(x, y1, z1 + hw, u, v);
-            q.add(x, y1, z1 - hw, u, v);
-        }
-        for (float s : new float[]{-hw, hw}) {
-            q.add(x0, y0, z0 + s, u, v);
-            q.add(x1, y0, z0 + s, u, v);
-            q.add(x1, y1, z1 + s, u, v);
-            q.add(x0, y1, z1 + s, u, v);
-        }
-        q.flat(x0, z0 - hw, x1, z0 + hw, y0, u, v, u, v);
-        q.flat(x0, z1 - hw, x1, z1 + hw, y1, u, v, u, v);
-    }
-
     /** Whether box() outlines its edges. */
     private static boolean outline = true;
 
@@ -1185,69 +1137,72 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /**
-     * The hanging bars as real ones: a ladder lying up high (two rails and their rungs) on four posts, in the colours
-     * of OMORI's picture of them (its light rail, its rungs, its darker posts).
+     * One of the playground's frames (its hanging bars, swing set, slide: headspace/PlaygroundFrames, which also shapes
+     * what players walk into there): each part's faces in its picture's colours (the light one on top, as OMORI's
+     * pictures show tops; a little darker underneath and turned north), then its edges outlined in the picture's own
+     * outline colour (not the forest's purple).
      */
-    private static void addBars(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
-        float len = t.w() / PX, half = len / 2, high = 2.2F, side = 0.55F, rail = 0.12F, post = 0.18F;
-        for (float z : new float[]{-side, side}) {
-            box(q, map, t, 5, 1, -half + 0.1F + post, high, z - rail / 2, half - 0.1F - post, high + rail, z + rail / 2);
-            for (float x : new float[]{-half + 0.1F, half - 0.1F - post}) {
-                box(q, map, t, 1, 22, x, 0, z - post / 2, x + post, high + rail + 0.05F, z + post / 2);
+    private static void addFrame(Quads q, HsMap map, HsMap.Thing t) {
+        List<com.omori.omorimod.headspace.PlaygroundFrames.Part> parts = com.omori.omorimod.headspace.PlaygroundFrames.parts(t);
+        for (var p : parts) {
+            framePart(q, map, t, p);
+        }
+        var line = com.omori.omorimod.headspace.PlaygroundFrames.outline(t);
+        for (var p : parts) {
+            for (int bit = 0; bit < 12; bit++) {
+                if ((p.edges() & 1 << bit) == 0) continue;
+                // Bits 0..3 along a, 4..7 along b, 8..11 along c; the other two ways' 0 or 1 by the bit's own two bits.
+                int along = bit / 4, first = bit & 1, second = bit >> 1 & 1;
+                int i = along == 0 ? 0 : first, j = along == 0 ? first : along == 1 ? 0 : second, k = along == 2 ? 0 : second;
+                var s = p.corner(i, j, k);
+                var e = p.corner(along == 0 ? 1 : i, along == 1 ? 1 : j, along == 2 ? 1 : k);
+                edge(q, map, t, s, e, line);
             }
         }
-        for (float x = -half + 0.5F; x < half - 0.3F; x += 0.5F) {
-            box(q, map, t, 9, 4, x, high + 0.02F, -side, x + 0.08F, high + 0.1F, side);
-        }
+        q.shade = 1;
     }
 
-    /**
-     * The slide as a slide: its ladder standing at the east end, a small landing on top, and its chute (its pink bed
-     * between two rails) going down west to the ground, in the colours of OMORI's picture of it.
-     */
-    private static void addSlide(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
-        float topY = 2.6F, xTop = 1.6F, xEnd = -2.3F, half = 0.45F;
-        // (BLACK SPACE's PLAYGROUND has the same picture cut close: 19 rows less over it.)
-        int sy = t.h() == 96 ? 0 : -19;
-        int n = 16;
-        for (int i = 0; i < n; i++) {
-            float f0 = (float) i / n, f1 = (float) (i + 1) / n;
-            float x0 = xEnd + (xTop - xEnd) * f0, x1 = xEnd + (xTop - xEnd) * f1;
-            float y0 = 0.15F + (topY - 0.15F) * f0 * f0, y1 = 0.15F + (topY - 0.15F) * f1 * f1;
-            float lo = Math.min(y0, y1), hi = Math.max(y0, y1);
-            box(q, map, t, 38, 40 + sy, x0, lo, -half + 0.08F, x1, hi + 0.05F, half - 0.08F);
-            box(q, map, t, 34, 40 + sy, x0, lo, -half, x1, hi + 0.25F, -half + 0.08F);
-            box(q, map, t, 34, 40 + sy, x0, lo, half - 0.08F, x1, hi + 0.25F, half);
-        }
-        box(q, map, t, 45, 23 + sy, xTop, topY - 0.1F, -half, xTop + 0.45F, topY + 0.05F, half);
-        for (float z : new float[]{-half, half - 0.1F}) {
-            box(q, map, t, 59, 50 + sy, xTop + 0.35F, 0, z, xTop + 0.45F, topY + 0.6F, z + 0.1F);
-        }
-        for (float y = 0.4F; y < topY; y += 0.45F) {
-            box(q, map, t, 52, 52 + sy, xTop + 0.37F, y, -half, xTop + 0.43F, y + 0.06F, half);
-        }
+    /** How thick (half) a frame's outline is: about a pixel of OMORI's across. */
+    private static final float FRAME_LINE = 0.025F;
+
+    /** A thin rod along an edge from s to e (a little past both ends), in the outline's colour. */
+    private static void edge(Quads q, HsMap map, HsMap.Thing t, com.omori.omorimod.headspace.PlaygroundFrames.V s,
+                             com.omori.omorimod.headspace.PlaygroundFrames.V e, com.omori.omorimod.headspace.PlaygroundFrames.Paint line) {
+        var d = e.minus(s);
+        var u = d.unit();
+        var p = (Math.abs(u.y()) < 0.9F ? u.cross(new com.omori.omorimod.headspace.PlaygroundFrames.V(0, 1, 0))
+                : u.cross(new com.omori.omorimod.headspace.PlaygroundFrames.V(1, 0, 0))).unit();
+        var w = u.cross(p).unit();
+        float k = FRAME_LINE;
+        framePart(q, map, t, new com.omori.omorimod.headspace.PlaygroundFrames.Part(s.minus(p.times(k)).minus(w.times(k)).minus(u.times(k)),
+                d.plus(u.times(2 * k)), p.times(2 * k), w.times(2 * k), line, line, line, 0, false));
     }
 
-    /**
-     * The swings as a swing set: a top bar on two A-shaped pairs of legs, and two seats on their ropes, in the colours
-     * of OMORI's picture of them (DW_Playground_NPCs: its bar, its legs, its ropes, its yellow seats).
-     */
-    private static void addSwing(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
-        float half = 2.8F, high = 3.2F, spread = 1.1F, thick = 0.14F;
-        // (BLACK SPACE's PLAYGROUND has the same picture cut close: 16 columns and 43 rows less round it.)
-        int sx = t.w() == 128 ? 0 : -16, sy = t.h() == 96 ? 0 : -43;
-        box(q, map, t, 40 + sx, 45 + sy, -half - 0.1F, high, -thick / 2, half + 0.1F, high + thick, thick / 2);
-        for (float x : new float[]{-half, half - thick}) {
-            for (float dz : new float[]{-spread, spread}) {
-                // A leg leaning from the ground out there up to the bar's end: one slanted beam, outlined.
-                slanted(q, map, t, 19 + sx, 60 + sy, x, x + thick, 0, high, dz, 0, thick / 2);
+    /** A frame's part: its six faces, each in the colour for the way it faces. */
+    private static void framePart(Quads q, HsMap map, HsMap.Thing t, com.omori.omorimod.headspace.PlaygroundFrames.Part p) {
+        var middle = p.middle();
+        // Each face by its corners (a, b, c along: 0 or 1), the fixed one first.
+        int[][][] faces = {
+                {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}, {{0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}},
+                {{0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}}, {{0, 1, 0}, {1, 1, 0}, {1, 1, 1}, {0, 1, 1}},
+                {{0, 0, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 1}}, {{1, 0, 0}, {1, 1, 0}, {1, 1, 1}, {1, 0, 1}}};
+        for (int[][] face : faces) {
+            var c0 = p.corner(face[0][0], face[0][1], face[0][2]);
+            var c1 = p.corner(face[1][0], face[1][1], face[1][2]);
+            var c2 = p.corner(face[2][0], face[2][1], face[2][2]);
+            var c3 = p.corner(face[3][0], face[3][1], face[3][2]);
+            var n = c1.minus(c0).cross(c3.minus(c0)).unit();
+            var centre = c0.plus(c1).plus(c2).plus(c3).times(0.25F);
+            if (n.dot(centre.minus(middle)) < 0) {
+                n = n.times(-1);
             }
-        }
-        for (float cx : new float[]{-1.3F, 1.3F}) {
-            box(q, map, t, 45 + sx, 83 + sy, cx - 0.7F, 0.55F, -0.25F, cx + 0.7F, 0.65F, 0.25F);
-            for (float rx : new float[]{cx - 0.65F, cx + 0.6F}) {
-                box(q, map, t, 35 + sx, 60 + sy, rx, 0.65F, -0.03F, rx + 0.05F, high, 0.03F);
-            }
+            var paint = n.y() > 0.5F ? p.top() : n.y() < -0.5F ? p.under() : p.side();
+            q.shade = n.y() < -0.5F ? 0.82F : n.z() < -0.5F ? 0.9F : 1;
+            float u = (t.u() + paint.x() + 0.5F) / map.atlasWidth, v = (t.v() + paint.y() + 0.5F) / map.atlasHeight;
+            q.add(c0.x(), c0.y(), c0.z(), u, v);
+            q.add(c1.x(), c1.y(), c1.z(), u, v);
+            q.add(c2.x(), c2.y(), c2.z(), u, v);
+            q.add(c3.x(), c3.y(), c3.z(), u, v);
         }
     }
 

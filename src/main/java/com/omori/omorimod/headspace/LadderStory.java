@@ -466,6 +466,10 @@ public final class LadderStory {
                 : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).talked() ? "tv_girl_executor"
                 : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).used() ? "tv_girl_executor_again"
                 : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).bragged() ? "tv_girl_cool" : "tv_girl_gameplay";
+        // The first time since DADDY LONGLEGS came to the playground: her word on him first (the client's scene).
+        if (DaddyLongLegs.tvGirlAsks(player)) {
+            ForestStory.fx(player, "tv_girl_daddy");
+        }
         if (mari == null) {
             ForestStory.beat(player, beat);
             return;

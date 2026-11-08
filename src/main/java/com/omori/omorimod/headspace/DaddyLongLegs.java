@@ -21,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -30,6 +31,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.item.ItemExpireEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -463,6 +465,36 @@ public final class DaddyLongLegs {
         lose(level.getServer(), item.getItem());
     }
 
+    /**
+     * A thing fallen into the void (gone as anything is past the world's bottom: Entity.checkBelowWorld, 64 under it):
+     * kept too. (Not one merged into another there: nothing left of it.)
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLeave(EntityLeaveLevelEvent event) {
+        if (!(event.getEntity() instanceof ItemEntity item) || !(event.getLevel() instanceof ServerLevel level)
+                || item.getRemovalReason() != Entity.RemovalReason.DISCARDED || item.getItem().isEmpty()
+                || item.getY() >= level.getMinBuildHeight() - VOID_BELOW) {
+            return;
+        }
+        lose(level.getServer(), item.getItem());
+    }
+
+    /** How far under the world's bottom (blocks) anything is gone into the void (Entity.checkBelowWorld). */
+    private static final int VOID_BELOW = 64;
+
+    /**
+     * Whether TV GIRL, talked to by that player now, first asks about him (the user's line: is he a new friend of its, or a
+     * sleep paralysis demon?): the first time each player talks to her once he has come to the playground (asked, then).
+     */
+    public static boolean tvGirlAsks(ServerPlayer player) {
+        Data data = data(player.server);
+        if (data.stage == 0 || !data.girlAsked.add(player.getUUID())) {
+            return false;
+        }
+        data.setDirty();
+        return true;
+    }
+
     /** That, lost (kept: as many as there were). */
     public static void lose(MinecraftServer server, ItemStack stack) {
         Data data = data(server);
@@ -526,6 +558,7 @@ public final class DaddyLongLegs {
         data.requester = null;
         data.left = data.back = -1;
         data.lost.clear();
+        data.girlAsked.clear();
         data.setDirty();
         ServerLevel level = server.getLevel(Headspace.LEVEL);
         if (level != null) {
@@ -567,6 +600,8 @@ public final class DaddyLongLegs {
         ItemStack item = ItemStack.EMPTY;
         long count, finding, asked = -1, left = -1, back = -1;
         final List<Lost> lost = new ArrayList<>();
+        /** The players TV GIRL has asked about him (tvGirlAsks). */
+        final java.util.Set<UUID> girlAsked = new java.util.HashSet<>();
 
         boolean pending() {
             return !charm.isEmpty() || !item.isEmpty();
@@ -593,6 +628,9 @@ public final class DaddyLongLegs {
                     d.lost.add(new Lost(stack, c.getLong("Count")));
                 }
             }
+            for (Tag t : tag.getList("GirlAsked", Tag.TAG_INT_ARRAY)) {
+                d.girlAsked.add(net.minecraft.nbt.NbtUtils.loadUUID(t));
+            }
             return d;
         }
 
@@ -618,6 +656,11 @@ public final class DaddyLongLegs {
                 list.add(c);
             }
             tag.put("Lost", list);
+            ListTag asked = new ListTag();
+            for (UUID id : girlAsked) {
+                asked.add(net.minecraft.nbt.NbtUtils.createUUID(id));
+            }
+            tag.put("GirlAsked", asked);
             return tag;
         }
     }

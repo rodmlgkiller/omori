@@ -66,6 +66,16 @@ public final class ModEntities {
                     .noSummon()
                     .build("daddy_long_legs"));
 
+    /** What a player rides going up and down the FOREST PLAYGROUND's slide (headspace/SlideRide): never seen, never kept. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.SlideSeatEntity>> SLIDE_SEAT = ENTITY_TYPES.register("slide_seat",
+            () -> EntityType.Builder.<com.omori.omorimod.headspace.SlideSeatEntity>of(com.omori.omorimod.headspace.SlideSeatEntity::new, MobCategory.MISC)
+                    .sized(0.3F, 0.3F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .noSummon()
+                    .noSave()
+                    .build("slide_seat"));
+
     /** Where TV GIRL's house's power cord's plug lies, unplugged (headspace/LadderStory). */
     public static final DeferredHolder<EntityType<?>, EntityType<com.omori.omorimod.headspace.TvPlugEntity>> TV_PLUG = ENTITY_TYPES.register("tv_plug",
             () -> EntityType.Builder.<com.omori.omorimod.headspace.TvPlugEntity>of(com.omori.omorimod.headspace.TvPlugEntity::new, MobCategory.MISC)
