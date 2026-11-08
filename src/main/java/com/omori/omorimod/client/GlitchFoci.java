@@ -377,7 +377,7 @@ public final class GlitchFoci {
             Vec3 start = com.omori.omorimod.headspace.GlitchBridge.deck(0), daddy = com.omori.omorimod.headspace.GlitchBridge.daddy();
             near = Math.max(near, 0.25F + 0.65F * Mth.clamp((float) (start.z - p.z) / com.omori.omorimod.headspace.GlitchBridge.LENGTH, 0, 1));
             pyrefly = true;
-            if (daddy.distanceToSqr(p) < 30 * 30 && mc.level.random.nextFloat() < 0.12F) {
+            if (daddy.distanceToSqr(p) < 30 * 30 && DaddyLongLegsClient.onBridge() && mc.level.random.nextFloat() < 0.12F) {
                 LostDataItem.specks(mc.level, daddy.add((mc.level.random.nextFloat() - 0.5) * 2.4, 0.3 + mc.level.random.nextFloat() * 4.5,
                         (mc.level.random.nextFloat() - 0.5) * 1.5), 0.12, 1);
             }

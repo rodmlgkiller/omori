@@ -138,7 +138,7 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             Vec3 at = entity.getPosition(partialTick);
             float facing = (float) Math.atan2(camera.x - at.x, camera.z - at.z);
-            com.omori.omorimod.client.glitch.MariDeletion.render(entity, t, facing, SIZE + 0.35F, TOAST, 32, (p, out, l, overlay) -> {
+            com.omori.omorimod.client.glitch.MariDeletion.render(entity.getId(), t, facing, SIZE + 0.35F, TOAST, 32, (p, out, l, overlay) -> {
                 p.translate(0, 0.35, 0);
                 toast(out, p, l);
             }, pose, buffers, light);
@@ -155,7 +155,7 @@ public class MariRenderer extends MobRenderer<MariEntity, PlayerModel<MariEntity
             model.crouching = false;
             model.prepareMobModel(entity, 0, 0, 0);
             model.setupAnim(entity, 0, 0, age, headYaw, pitch);
-            com.omori.omorimod.client.glitch.MariDeletion.render(entity, t, (180 - bodyYaw) * Mth.DEG_TO_RAD, 1.8F, SKIN, 64, (p, out, l, overlay) -> {
+            com.omori.omorimod.client.glitch.MariDeletion.render(entity.getId(), t, (180 - bodyYaw) * Mth.DEG_TO_RAD, 1.8F, SKIN, 64, (p, out, l, overlay) -> {
                 // (As LivingEntityRenderer turns and places a model.)
                 p.scale(-1, -1, 1);
                 p.translate(0, -1.501F, 0);

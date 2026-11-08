@@ -569,6 +569,8 @@ public final class RecycleMachine {
                     }
                 }
             }
+            // (Some requests also give a CHARM, as OMORI's recycling did: RecycleCharms.)
+            RecycleCharms.give(level, data.request, out);
             switch (data.request) {
                 case 0 -> com.omori.omorimod.headspace.ForestStory.recycled(level, out);
                 // (The KEY F: then the CROPS come back; the train station's things: it comes back; the pinwheels' too.)

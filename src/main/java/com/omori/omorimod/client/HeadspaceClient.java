@@ -111,6 +111,7 @@ public final class HeadspaceClient {
     @SubscribeEvent
     public static void registerEffects(RegisterDimensionSpecialEffectsEvent event) {
         ShopScreen.init0();
+        DaddyScreen.init0();
         RecycleScreen.init0();
         RecycleClient.init0();
         ForestStoryClient.init0();

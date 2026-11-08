@@ -394,6 +394,23 @@ public final class GlitchBridgeClient {
      */
     private static void daddy(MultiBufferSource.BufferSource buffers, PoseStack pose, Vec3 camera, Vec3 start, float time) {
         Vec3 feet = GlitchBridge.daddy().add(0, leftBob(time) - 0.01, 0);
+        if (!DaddyLongLegsClient.onBridge()) {
+            // Gone from it (to the playground: headspace/DaddyLongLegs): glitching away a moment, as "Mari?" is deleted.
+            float gone = DaddyLongLegsClient.leavingBridge((long) time, time - (long) time);
+            if (gone >= 0) {
+                pose.pushPose();
+                pose.translate(feet.x - start.x, feet.y - start.y, feet.z - start.z);
+                Vec3 toCamera = camera.subtract(feet);
+                com.omori.omorimod.client.glitch.MariDeletion.render(160_160, gone, (float) Mth.atan2(toCamera.x, toCamera.z), FRAME_H / PIXELS_PER_BLOCK,
+                        DADDY, SHEET_W, (p, out, light, overlay) -> {
+                            p.scale(1 / PIXELS_PER_BLOCK, 1 / PIXELS_PER_BLOCK, 1 / PIXELS_PER_BLOCK);
+                            CutOutSprites.draw(out, p, DADDY, SHEET_W, SHEET_H, STANDING * FRAME_W, BACK_ROW * FRAME_H, FRAME_W, FRAME_H, 2, 0xFFFFFFFF);
+                        }, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+                pose.popPose();
+                buffers.endBatch();
+            }
+            return;
+        }
         int tick = (int) time, moment = (int) time / 2;
         if (h(moment, 504) < 0.015F) {
             return;

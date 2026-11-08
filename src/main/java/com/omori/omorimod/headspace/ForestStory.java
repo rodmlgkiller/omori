@@ -192,7 +192,8 @@ public final class ForestStory {
             case "underwhelming" -> showPortal(player);
             default -> {
                 // (The way up to OTHERWORLD's; the FOGGY BRIDGE's pier's; PYREFLY FOREST deleting "Mari?"; MARI's shop's.)
-                if (!LadderStory.finished(player, beat) && !FoggyPier.finished(player, beat) && !MariPyrefly.finished(player, beat)) {
+                if (!LadderStory.finished(player, beat) && !FoggyPier.finished(player, beat) && !MariPyrefly.finished(player, beat)
+                        && !DaddyLongLegs.finished(player, beat)) {
                     MariShop.finished(player, beat);
                 }
             }

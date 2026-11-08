@@ -70,7 +70,11 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** ...the plug in the grass block by the house: plugged in (kept). */
         TV_CORD_PLUG,
         /** PYREFLY FOREST: "Mari?"'s last words cut off, she is deleted (headspace/MariPyrefly). */
-        MARI_DELETE
+        MARI_DELETE,
+        /** DADDY LONGLEGS's words on the glitched bridge over: he glitches away, to the playground (headspace/DaddyLongLegs). */
+        DADDY_LEAVE_BRIDGE,
+        /** His goodbye over: he goes for what was asked of him. */
+        DADDY_LEAVE
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =

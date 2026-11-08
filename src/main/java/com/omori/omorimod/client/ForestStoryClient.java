@@ -86,6 +86,7 @@ public final class ForestStoryClient {
             case "fx:mirror" -> mirrorGlitch = Freeze.now();
             case "fx:loading" -> loading();
             // WEEPING WILLOW at PYREFLY FOREST's pond (headspace/WeepingWillow): rising; risen (the sparkle gone), or not.
+            case "fx:glitch_burst" -> DaddyLongLegsClient.burst();
             case "fx:willow" -> WeepingWillowClient.rise();
             case "fx:willow_seen" -> WeepingWillowClient.seen(true);
             case "fx:willow_unseen" -> WeepingWillowClient.seen(false);
@@ -96,7 +97,11 @@ public final class ForestStoryClient {
                 CameraShake.shake((long) (ms / WhiteSpaceSceneScreen.speed), 55, 2.2F, true);
             }
             default -> {
-                if (payload.beat().startsWith("fx:restore:")) {
+                if (payload.beat().startsWith("fx:daddy:")) {
+                    // Where DADDY LONGLEGS is (headspace/DaddyLongLegs): "fx:daddy:<stage>:<when he left the bridge>".
+                    String[] parts = payload.beat().split(":");
+                    DaddyLongLegsClient.told(Integer.parseInt(parts[2]), Long.parseLong(parts[3]));
+                } else if (payload.beat().startsWith("fx:restore:")) {
                     // A segment coming back (ForestStory.restore).
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(payload.beat().substring("fx:restore:".length()));
                     if (segment != null) restore(segment);

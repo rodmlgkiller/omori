@@ -914,6 +914,8 @@ public final class Headspace {
             ForestStory.tick(player, id, x, y);
             FoggyPier.tick(player, id, x, y);
             WeepingWillow.tick(player, id, x, y);
+            HiddenCharms.tick(player, id, x, y);
+            com.omori.omorimod.recycle.RecycleCharms.tick(player, id);
         }
         Taking taking = TAKING.get(player.getUUID());
         if (taking != null) {

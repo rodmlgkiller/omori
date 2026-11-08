@@ -90,9 +90,9 @@ public final class MariDeletion {
      * pixels across), turned {@code turn} (radians round up), {@code height} blocks tall; the squares flying off her; her
      * last line of light.
      */
-    public static void render(MariEntity mari, float t, float turn, float height, ResourceLocation texture, int texSize, Her her,
+    public static void render(int id, float t, float turn, float height, ResourceLocation texture, int texSize, Her her,
                               PoseStack pose, MultiBufferSource buffers, int light) {
-        int seed = mari.getId() * 7919 + 13;
+        int seed = id * 7919 + 13;
         int tick = (int) (t * MariPyrefly.EFFECT_TICKS), moment = tick / 2;
         float force = smooth(t / 0.08F);
         float collapse = smooth((t - COLLAPSE) / (FLAT - COLLAPSE));

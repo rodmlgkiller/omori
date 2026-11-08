@@ -437,6 +437,12 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "tv_girl_cool" -> screen.tvGirlCool();
             case "tv_girl_gameplay" -> screen.tvGirlGameplay();
             case com.omori.omorimod.headspace.WeepingWillow.BEAT -> screen.weepingWillow();
+            case com.omori.omorimod.headspace.DaddyLongLegs.BRIDGE -> screen.daddyBridge();
+            case com.omori.omorimod.headspace.DaddyLongLegs.ASK -> screen.daddyLine("ask");
+            case com.omori.omorimod.headspace.DaddyLongLegs.GOODBYE -> screen.daddyGoodbye();
+            case com.omori.omorimod.headspace.DaddyLongLegs.BACK -> screen.daddyLine("back");
+            case com.omori.omorimod.headspace.DaddyLongLegs.BUSY -> screen.daddyLine("busy");
+            case com.omori.omorimod.headspace.DaddyLongLegs.NOTHING -> screen.daddyLine("nothing");
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -536,6 +542,46 @@ public class WhiteSpaceSceneScreen extends Screen {
      */
     private static final int DELETED_TURN = 30, DELETED_BEFORE = 40, DELETED_CUT = 9;
     private static final float DELETED_PACE = 2;
+
+    /** DADDY LONGLEGS's lines (headspace/DaddyLongLegs): on the glitched bridge, ten of them. */
+    private static final String DADDY = "headspace." + OmoriMod.MOD_ID + ".daddy.";
+    private static final int DADDY_BRIDGE_LINES = 10;
+
+    private static Component daddyName() {
+        return Component.translatable(DADDY + "name");
+    }
+
+    /**
+     * Up to the glitched bridge's break: OMORI's eyes on DADDY LONGLEGS past it, his back to it; what he says; he glitches
+     * away (as "Mari?" is deleted: client/DaddyLongLegsClient, GlitchBridgeClient), to the playground; then back.
+     */
+    private void daddyBridge() {
+        boxLow = true;
+        net.minecraft.world.phys.Vec3 head = com.omori.omorimod.headspace.GlitchBridge.daddy().add(0, 4.4, 0);
+        then(call(() -> ForestStoryClient.focus(head, 50)), wait(60));
+        for (int i = 0; i < DADDY_BRIDGE_LINES; i++) {
+            then(message(daddyName(), Component.translatable(DADDY + "bridge." + i)));
+        }
+        then(send(WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE), wait(com.omori.omorimod.headspace.DaddyLongLegsEntity.GLITCH_TICKS * 3 + 40),
+                call(ForestStoryClient::unfocus), wait(10));
+    }
+
+    /** One of his lines at the playground (his question; what he found; that he is keeping it for someone; nothing lost). */
+    private void daddyLine(String key) {
+        boxLow = true;
+        net.minecraft.world.phys.Vec3 head = com.omori.omorimod.headspace.DaddyLongLegs.spot().add(0, 4.2, 0);
+        then(call(() -> ForestStoryClient.focus(head, 25)), wait(10), message(daddyName(), Component.translatable(DADDY + key)),
+                call(ForestStoryClient::unfocus));
+    }
+
+    /** Asked for something: his goodbye; he glitches away, OMORI's eyes on him; the countdown left where he stood. */
+    private void daddyGoodbye() {
+        boxLow = true;
+        net.minecraft.world.phys.Vec3 head = com.omori.omorimod.headspace.DaddyLongLegs.spot().add(0, 4.2, 0);
+        then(call(() -> ForestStoryClient.focus(head, 25)), wait(10), message(daddyName(), Component.translatable(DADDY + "goodbye")),
+                send(WhiteSpaceActionPayload.Action.DADDY_LEAVE), wait(com.omori.omorimod.headspace.DaddyLongLegsEntity.GLITCH_TICKS * 3 + 30),
+                call(ForestStoryClient::unfocus), wait(10));
+    }
 
     /** WEEPING WILLOW's lines (her name and what she says, glitched past reading: {@link #garbled}), and how long each shows (frames). */
     private static final String WILLOW = "headspace." + OmoriMod.MOD_ID + ".willow.";
