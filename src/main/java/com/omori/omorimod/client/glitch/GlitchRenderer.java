@@ -104,6 +104,10 @@ public class GlitchRenderer<T extends GlitchMob> extends MobRenderer<T, EntityMo
         event.registerEntityRenderer(GlitchEntities.WATERMELON_MIMIC.get(), c -> new GlitchRenderer<>(c, GlitchKind.WATERMELON_MIMIC, 0.5F));
         event.registerEntityRenderer(GlitchEntities.SHADY_MOLE.get(), c -> new GlitchRenderer<>(c, GlitchKind.SHADY_MOLE, 0.45F));
         event.registerEntityRenderer(GlitchEntities.RABBIT.get(), c -> new GlitchRenderer<>(c, GlitchKind.RABBIT, 0.45F));
+        event.registerEntityRenderer(GlitchEntities.FISH_BUNNY.get(), c -> new GlitchRenderer<>(c, GlitchKind.FISH_BUNNY, 0.4F));
+        event.registerEntityRenderer(GlitchEntities.MUSSEL.get(), c -> new GlitchRenderer<>(c, GlitchKind.MUSSEL, 0.55F));
+        event.registerEntityRenderer(GlitchEntities.SHARK_FIN.get(), c -> new GlitchRenderer<>(c, GlitchKind.SHARK_FIN, 0.45F));
+        event.registerEntityRenderer(GlitchEntities.SNALEY.get(), c -> new GlitchRenderer<>(c, GlitchKind.SNALEY, 0.7F));
     }
 
     @SubscribeEvent

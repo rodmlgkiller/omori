@@ -89,6 +89,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> NEIGHBORS_ROOM_MUSIC = register("music.neighbors_room");
     /** RED SPACE (OmoriSource bs_listening, map 465's). */
     public static final DeferredHolder<SoundEvent, SoundEvent> RED_SPACE_MUSIC = register("music.red_space");
+    /** The DEEP WELL (OmoriSource dw_depths, map 216 DEEPER WELL's; now and then dw_underwater_highway, map 215's). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEEP_WELL_MUSIC = register("music.deep_well");
     /** BLACK SPACE (OmoriSource bs_entrance, map 264's) and its doors (SE_locked_door, SE_Door_Unlock), its coming (sys_blackletter2). */
     public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_MUSIC = register("music.black_space");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_LOCKED = register("blackspace.locked_door");

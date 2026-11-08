@@ -39,6 +39,10 @@ final class GlitchDesign {
             case WATERMELON_MIMIC -> new String[]{"watermelon_mimic"};
             case SHADY_MOLE -> new String[]{"shady_mole"};
             case RABBIT -> new String[]{"rabbit"};
+            case FISH_BUNNY -> new String[]{"fish_bunny"};
+            case MUSSEL -> new String[]{"mussel"};
+            case SHARK_FIN -> new String[]{"shark_fin"};
+            case SNALEY -> new String[]{"snaley"};
         };
     }
 
@@ -61,6 +65,10 @@ final class GlitchDesign {
             case WATERMELON_MIMIC -> java.util.Arrays.stream(SHULKER_COLOURS).map(c -> mc("shulker/shulker" + c)).toArray(ResourceLocation[]::new);
             case SHADY_MOLE -> new ResourceLocation[]{mc("illager/pillager")};
             case RABBIT -> new ResourceLocation[]{mc("enderman/enderman")};
+            case FISH_BUNNY -> new ResourceLocation[]{mc("fish/pufferfish")};
+            case MUSSEL -> new ResourceLocation[]{mc("turtle/big_sea_turtle")};
+            case SHARK_FIN -> new ResourceLocation[]{mc("dolphin")};
+            case SNALEY -> new ResourceLocation[]{mc("squid/glow_squid"), mc("squid/squid")};
         };
     }
 

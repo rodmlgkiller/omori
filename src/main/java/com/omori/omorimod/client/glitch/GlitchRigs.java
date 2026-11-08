@@ -36,6 +36,10 @@ final class GlitchRigs {
             case WATERMELON_MIMIC -> new Shulker(context.bakeLayer(ModelLayers.SHULKER));
             case SHADY_MOLE -> new Illager(context.bakeLayer(ModelLayers.PILLAGER));
             case RABBIT -> new Humanoid(context.bakeLayer(ModelLayers.ENDERMAN), Humanoid.Arms.ENDERMAN);
+            case FISH_BUNNY -> new Pufferfish(context.bakeLayer(ModelLayers.PUFFERFISH_BIG));
+            case MUSSEL -> new Turtle(context.bakeLayer(ModelLayers.TURTLE));
+            case SHARK_FIN -> new Dolphin(context.bakeLayer(ModelLayers.DOLPHIN));
+            case SNALEY -> new Squid(context.bakeLayer(ModelLayers.GLOW_SQUID));
         };
     }
 
@@ -391,6 +395,108 @@ final class GlitchRigs {
             leftWing.xRot = rightWing.xRot = 0.47123888F;
             leftWing.zRot = -0.47123888F;
             rightWing.zRot = 0.47123888F;
+        }
+    }
+
+    /** A pufferfish's (puffed up): its blue fins beating (PufferfishBigModel's). */
+    private static final class Pufferfish extends Rig {
+        private final ModelPart rightFin, leftFin;
+
+        Pufferfish(ModelPart root) {
+            super(root);
+            rightFin = root.getChild("right_blue_fin");
+            leftFin = root.getChild("left_blue_fin");
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            rightFin.zRot = -0.2F + 0.4F * Mth.sin(age * 0.2F);
+            leftFin.zRot = 0.2F - 0.4F * Mth.sin(age * 0.2F);
+        }
+    }
+
+    /**
+     * A sea turtle's (no egg), stood up on its hind flippers, its shell upright as the MUSSEL's (its head up out of it as
+     * the MUSSEL's arm): its flippers paddling as it walks (TurtleModel's), its head turning. (Lying flat it is too low:
+     * its OMORI half, as tall as it, would be a crumb.)
+     */
+    private static final class Turtle extends Rig {
+        @Override
+        void render(PoseStack pose, VertexConsumer out, int light, int overlay, int colour) {
+            pose.pushPose();
+            pose.translate(0, 18 / 16F, 0);
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90));
+            pose.translate(0, -18 / 16F, 0);
+            super.render(pose, out, light, overlay, colour);
+            pose.popPose();
+        }
+
+        private final ModelPart head, rightHind, leftHind, rightFront, leftFront;
+
+        Turtle(ModelPart root) {
+            super(root, "head", "body", "right_hind_leg", "left_hind_leg", "right_front_leg", "left_front_leg");
+            head = root.getChild("head");
+            rightHind = root.getChild("right_hind_leg");
+            leftHind = root.getChild("left_hind_leg");
+            rightFront = root.getChild("right_front_leg");
+            leftFront = root.getChild("left_front_leg");
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            head.yRot = headYaw * Mth.DEG_TO_RAD;
+            head.xRot = headPitch * Mth.DEG_TO_RAD;
+            float step = walk * 0.6662F * 0.6F;
+            rightHind.xRot = Mth.cos(step) * 0.5F * walkSpeed;
+            leftHind.xRot = Mth.cos(step + Mth.PI) * 0.5F * walkSpeed;
+            rightFront.zRot = Mth.cos(step + Mth.PI) * 0.5F * walkSpeed;
+            leftFront.zRot = Mth.cos(step) * 0.5F * walkSpeed;
+            // Its arm (its OMORI half's) flexed when it hits: the flippers flung up.
+            float attack = glitch != null ? glitch.getAttackAnim(partialTick) : 0;
+            if (attack > 0) {
+                rightFront.zRot -= Mth.sin(attack * Mth.PI) * 0.9F;
+                leftFront.zRot += Mth.sin(attack * Mth.PI) * 0.9F;
+            }
+        }
+    }
+
+    /** A dolphin's: its tail beating as it swims (DolphinModel's), harder the faster. */
+    private static final class Dolphin extends Rig {
+        private final ModelPart body, tail, tailFin;
+
+        Dolphin(ModelPart root) {
+            super(root);
+            body = root.getChild("body");
+            tail = body.getChild("tail");
+            tailFin = tail.getChild("tail_fin");
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            float beat = 0.4F + Math.min(1, walkSpeed * 2);
+            body.xRot = (-0.05F - 0.05F * Mth.cos(age * 0.3F)) * beat;
+            tail.xRot = -0.1F * Mth.cos(age * 0.3F) * beat * 1.6F;
+            tailFin.xRot = -0.2F * Mth.cos(age * 0.3F) * beat * 1.6F;
+        }
+    }
+
+    /** A squid's: its tentacles opening and closing as it swims (Squid's tentacle angle). */
+    private static final class Squid extends Rig {
+        private final ModelPart[] tentacles = new ModelPart[8];
+
+        Squid(ModelPart root) {
+            super(root);
+            for (int i = 0; i < tentacles.length; i++) {
+                tentacles[i] = root.getChild("tentacle" + i);
+            }
+        }
+
+        @Override
+        void animate(GlitchMob glitch, float walk, float walkSpeed, float age, float headYaw, float headPitch, float partialTick) {
+            float angle = Mth.abs(Mth.sin(age * 0.11F)) * Mth.PI * 0.25F;
+            for (ModelPart tentacle : tentacles) {
+                tentacle.xRot = angle;
+            }
         }
     }
 }

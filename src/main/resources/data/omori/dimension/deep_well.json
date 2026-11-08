@@ -1,0 +1,10 @@
+{
+  "type": "omori:deep_well",
+  "generator": {
+    "type": "omori:deep_well",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "omori:deep_well"
+    }
+  }
+}

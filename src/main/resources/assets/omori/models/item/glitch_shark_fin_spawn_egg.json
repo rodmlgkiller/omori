@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "omori:item/glitch_shark_fin_spawn_egg"
+  }
+}

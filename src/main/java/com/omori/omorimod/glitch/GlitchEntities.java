@@ -48,6 +48,15 @@ public final class GlitchEntities {
     /** (Tall: an enderman's height, nearly.) */
     public static final DeferredHolder<EntityType<?>, EntityType<GlitchRabbit>> RABBIT =
             register(GlitchKind.RABBIT, () -> EntityType.Builder.of(GlitchRabbit::new, MobCategory.MONSTER).sized(0.7F, 2.6F));
+    // The DEEP WELL's: the swimmers about as long as their fish, MUSSEL a turtle's width, SNALEY big.
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchFishBunny>> FISH_BUNNY =
+            register(GlitchKind.FISH_BUNNY, () -> EntityType.Builder.of(GlitchFishBunny::new, MobCategory.MONSTER).sized(0.9F, 0.9F));
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchMussel>> MUSSEL =
+            register(GlitchKind.MUSSEL, () -> EntityType.Builder.of(GlitchMussel::new, MobCategory.MONSTER).sized(1.1F, 1.2F));
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchSharkFin>> SHARK_FIN =
+            register(GlitchKind.SHARK_FIN, () -> EntityType.Builder.of(GlitchSharkFin::new, MobCategory.MONSTER).sized(1.0F, 0.85F));
+    public static final DeferredHolder<EntityType<?>, EntityType<GlitchSnaley>> SNALEY =
+            register(GlitchKind.SNALEY, () -> EntityType.Builder.of(GlitchSnaley::new, MobCategory.MONSTER).sized(1.5F, 1.9F));
 
     private GlitchEntities() {
     }
@@ -70,6 +79,10 @@ public final class GlitchEntities {
             case WATERMELON_MIMIC -> WATERMELON_MIMIC.get();
             case SHADY_MOLE -> SHADY_MOLE.get();
             case RABBIT -> RABBIT.get();
+            case FISH_BUNNY -> FISH_BUNNY.get();
+            case MUSSEL -> MUSSEL.get();
+            case SHARK_FIN -> SHARK_FIN.get();
+            case SNALEY -> SNALEY.get();
         };
     }
 
@@ -87,5 +100,9 @@ public final class GlitchEntities {
         event.put(WATERMELON_MIMIC.get(), GlitchWatermelonMimic.attributes().build());
         event.put(SHADY_MOLE.get(), GlitchShadyMole.attributes().build());
         event.put(RABBIT.get(), GlitchRabbit.attributes().build());
+        event.put(FISH_BUNNY.get(), GlitchFishBunny.attributes().build());
+        event.put(MUSSEL.get(), GlitchMussel.attributes().build());
+        event.put(SHARK_FIN.get(), GlitchSharkFin.attributes().build());
+        event.put(SNALEY.get(), GlitchSnaley.attributes().build());
     }
 }

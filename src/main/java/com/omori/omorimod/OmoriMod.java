@@ -32,6 +32,8 @@ public class OmoriMod {
         com.omori.omorimod.melon.WatermelonBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.tvgirl.TvGirlBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.tvgirl.TvGirlBlocks.BLOCK_ENTITIES.register(modBus);
+        com.omori.omorimod.deepwell.DeepWellBlocks.BLOCKS.register(modBus);
+        com.omori.omorimod.deepwell.DeepWellBlocks.CHUNK_GENERATORS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
         ModEntities.ENTITY_TYPES.register(modBus);

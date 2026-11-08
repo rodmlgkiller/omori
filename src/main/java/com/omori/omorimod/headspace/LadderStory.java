@@ -226,6 +226,14 @@ public final class LadderStory {
             }
             return;
         }
+        if (id == com.omori.omorimod.deepwell.DeepWell.BEACH_MAP) {
+            // NORTH COAST's pier, out over the sea: afraid of drowning there until "Mari?" is with it (then the sea
+            // under it: deepwell/DeepWell).
+            if (!Headspace.overcome(player, HsFear.Kind.DROWNING)) {
+                fearWithMari(player, id, x, y, HsFear.Kind.DROWNING, "drowning");
+            }
+            return;
+        }
         if (id != MAP) {
             return;
         }
@@ -265,6 +273,8 @@ public final class LadderStory {
                     Headspace.setOvercome(player, HsFear.Kind.HEIGHTS, true);
                 } else if ("spiders".equals(beat)) {
                     Headspace.setOvercome(player, HsFear.Kind.SPIDERS, true);
+                } else if ("drowning".equals(beat)) {
+                    Headspace.setOvercome(player, HsFear.Kind.DROWNING, true);
                 }
             }
             case LADDER_OBSERVE -> {
@@ -300,7 +310,7 @@ public final class LadderStory {
     /** The client says a beat is over: whether it was one of these. */
     static boolean finished(ServerPlayer player, String beat) {
         switch (beat) {
-            case "heights", "spiders" -> {
+            case "heights", "spiders", "drowning" -> {
                 return true;
             }
             case "sky" -> {

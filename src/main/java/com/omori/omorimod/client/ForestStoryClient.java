@@ -90,6 +90,9 @@ public final class ForestStoryClient {
             // TV GIRL's word on DADDY LONGLEGS first in the scene coming (headspace/DaddyLongLegs.tvGirlAsks).
             case "fx:tv_girl_daddy" -> WhiteSpaceSceneScreen.girlOnDaddy();
             case "fx:willow" -> WeepingWillowClient.rise();
+            // Down into the DEEP WELL, out of it (deepwell/DeepWell).
+            case "fx:deep_well_in" -> DeepWellClient.cameIn();
+            case "fx:deep_well_out" -> DeepWellClient.cameOut();
             case "fx:willow_seen" -> WeepingWillowClient.seen(true);
             case "fx:willow_unseen" -> WeepingWillowClient.seen(false);
             case "fx:mari_deleted" -> {

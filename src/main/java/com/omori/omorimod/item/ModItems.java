@@ -134,6 +134,14 @@ public final class ModItems {
             glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SHADY_MOLE);
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_RABBIT_EGG =
             glitchEgg(com.omori.omorimod.glitch.GlitchEntities.RABBIT);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_FISH_BUNNY_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.FISH_BUNNY);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_MUSSEL_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.MUSSEL);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_SHARK_FIN_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SHARK_FIN);
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> GLITCH_SNALEY_EGG =
+            glitchEgg(com.omori.omorimod.glitch.GlitchEntities.SNALEY);
 
     /** The SOMETHINGS (something/SomethingKind): black, their eye's white (the fears' purple). */
     static {

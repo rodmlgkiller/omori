@@ -349,7 +349,8 @@ public final class ForestStory {
         later(server, 30, () -> {
             ForestSegments.set(server, segment, true);
             // (What its cinematic looks at there to be seen, with nobody near it yet.)
-            for (int id : segment == ForestSegments.Segment.PYREFLY ? new int[]{Headspace.WEB_MAP, 153} : segment.maps) {
+            int[] seen = segment == ForestSegments.Segment.PYREFLY ? new int[]{Headspace.WEB_MAP, 153} : segment.maps;
+            for (int id : seen) {
                 Headspace.ensure(level, id);
             }
             Vec3 seam = seam(segment);
@@ -360,7 +361,9 @@ public final class ForestStory {
                 PacketDistributor.sendToPlayer(p, payload(server, "fx:restore:" + segment.id()));
                 if (p.distanceToSqr(at) < 40 * 40 && (nearest == null || p.distanceToSqr(at) < nearest.distanceToSqr(at))) nearest = p;
             }
-            if (nearest != null && !PLAYING.containsKey(nearest.getUUID())) {
+            // (NORTH COAST, too far off the machine to be seen from it: its camera when someone first comes to it,
+            // deepwell/DeepWell.firstSight.)
+            if (nearest != null && !PLAYING.containsKey(nearest.getUUID()) && segment != ForestSegments.Segment.BEACH) {
                 beat(nearest, segment == ForestSegments.Segment.CROPS ? "crops" : "restore:" + segment.id());
             }
         });

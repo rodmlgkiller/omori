@@ -10,6 +10,7 @@ public final class GlitchConfig {
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue SPAWN;
+    public static final ModConfigSpec.BooleanValue DEEP_WELL_SPAWN;
     public static final ModConfigSpec.IntValue MOST_AROUND;
     public static final ModConfigSpec.IntValue EVERY_SECONDS;
     public static final ModConfigSpec.BooleanValue RIFTS;
@@ -26,6 +27,9 @@ public final class GlitchConfig {
         SPAWN = builder.comment("Whether glitches come out in the Vast Forest by themselves (each where its OMORI enemy was).",
                         "Off for now: only spawn eggs and /summon bring them.")
                 .define("glitch.spawnNaturally", false);
+        DEEP_WELL_SPAWN = builder.comment("Whether the DEEP WELL's glitches (its FISH BUNNIES, MUSSELS, SHARK FINS, REVERSE MERMAIDS and, now and then,",
+                        "SNALEY) come out by themselves round players down there (not round the sunken ship). Its own: on.")
+                .define("glitch.deepWellSpawn", true);
         MOST_AROUND = builder.comment("At most this many glitches around a player (40 blocks) before no more come.")
                 .defineInRange("glitch.mostAround", 4, 0, 32);
         EVERY_SECONDS = builder.comment("About how often (seconds) one more comes near each player, while there are fewer.")
@@ -59,11 +63,15 @@ public final class GlitchConfig {
         return SPEC.isLoaded() ? SPAWN.get() : SPAWN.getDefault();
     }
 
-    static int mostAround() {
+    public static boolean deepWellSpawn() {
+        return SPEC.isLoaded() ? DEEP_WELL_SPAWN.get() : DEEP_WELL_SPAWN.getDefault();
+    }
+
+    public static int mostAround() {
         return SPEC.isLoaded() ? MOST_AROUND.get() : MOST_AROUND.getDefault();
     }
 
-    static int everySeconds() {
+    public static int everySeconds() {
         return SPEC.isLoaded() ? EVERY_SECONDS.get() : EVERY_SECONDS.getDefault();
     }
 

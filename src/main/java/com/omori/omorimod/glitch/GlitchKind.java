@@ -19,6 +19,8 @@ import com.omori.omorimod.emotion.Emotion;
  *     <li>SHADY MOLE and a pillager;</li>
  *     <li>RABBIT? and an enderman.</li>
  * </ol>
+ * And the DEEP WELL's (with the REVERSE MERMAIDS there), after them only so as not to change those before: FISH BUNNY and
+ * a pufferfish, MUSSEL and a turtle, SHARK FIN and a dolphin, and SNALEY and a glow squid.
  * Each one an enemy for the OMORI it would meet: of an OMORI level (in its kind's range, as OMORI would be by then),
  * as tough and hitting as hard as that OMORI's stats (the configurable table) say ({@link GlitchMob#applyLevel}).
  * Beaten by an OMORI, besides what any foe gives, OMORI's EXP and CLAMS as its enemy gave them (by its emotion).
@@ -49,7 +51,17 @@ public enum GlitchKind implements com.omori.omorimod.foe.FoeKind {
     SHADY_MOLE("glitch_shady_mole", 11, 37, 43, 8, 0.11F, 6,
             new int[][]{{5000, 0}, {5000, 0}, {3750, 0}, {7500, 0}}),
     RABBIT("glitch_rabbit", 12, 42, 50, 10, 0.15F, 7,
-            new int[][]{{5000, 500}, {5000, 750}, {3750, 375}, {7500, 500}});
+            new int[][]{{5000, 500}, {5000, 750}, {3750, 375}, {7500, 500}}),
+    // The DEEP WELL's (deepwell/DeepWellSpawner), met there with REVERSE MERMAIDS, of their levels (as in OMORI's DEEP WELL).
+    FISH_BUNNY("glitch_fish_bunny", 8, 24, 28, 5, 0.09F, 3,
+            new int[][]{{600, 100}, {600, 150}, {450, 75}, {900, 100}}),
+    MUSSEL("glitch_mussel", 8, 25, 29, 9, 0.12F, 5,
+            new int[][]{{1376, 400}, {1376, 600}, {1032, 300}, {2064, 400}}),
+    SHARK_FIN("glitch_shark_fin", 9, 26, 31, 7, 0.11F, 6,
+            new int[][]{{1400, 240}, {1400, 360}, {1050, 180}, {2100, 240}}),
+    /** (OMORI's three fights with it gave nothing: here, a rare one, as much as two SHARK FINS.) */
+    SNALEY("glitch_snaley", 9, 28, 33, 24, 0.16F, 8,
+            new int[][]{{2800, 480}, {2800, 720}, {2100, 360}, {4200, 480}});
 
     /** PYREFLY FOREST's LOST SPROUT MOLES (OMORI's stronger ones): what one gives from this level up. */
     static final int STRONG_MOLE_LEVEL = 11;

@@ -62,6 +62,7 @@
   "music.neighbors_room": {"sounds": [{"name": "omori:music/neighbors_room", "stream": true}]},
   "music.red_space": {"sounds": [{"name": "omori:music/red_space", "stream": true}]},
   "music.black_space": {"sounds": [{"name": "omori:music/black_space", "stream": true}]},
+  "music.deep_well": {"sounds": [{"name": "omori:music/dw_depths", "stream": true, "weight": 2}, {"name": "omori:music/dw_underwater_highway", "stream": true}]},
   "blackspace.locked_door": {"sounds": ["omori:blackspace/locked_door"], "subtitle": "subtitles.omori.blackspace.locked_door"},
   "blackspace.door_unlock": {"sounds": ["omori:blackspace/door_unlock"], "subtitle": "subtitles.omori.blackspace.door_unlock"},
   "blackspace.blackletter": {"sounds": ["omori:blackspace/blackletter"]},

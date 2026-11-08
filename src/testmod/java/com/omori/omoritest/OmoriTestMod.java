@@ -8865,7 +8865,9 @@ public final class OmoriTestMod {
         // (One row a kind, in GlitchKind's order.)
         int[][] seeds = {{11, 2024, -7, 90210, 31337, 4}, {5, 77, 1234, -999, 8080, 42}, {3, 18, 600, -42, 7777, 1}, {13, 99, 555, -31, 2222, 7},
                 {9, 64, 2048, -5, 4096, 12}, {17, 123, 808, -64, 6060, 15}, {2, 21, 3333, -77, 5150, 8}, {19, 404, 1717, -11, 9090, 23},
-                {29, 505, 2525, -13, 3030, 31}, {37, 606, 4141, -17, 7070, 41}, {43, 707, 5353, -19, 1919, 47}, {53, 808, 6464, -23, 2929, 59}};
+                {29, 505, 2525, -13, 3030, 31}, {37, 606, 4141, -17, 7070, 41}, {43, 707, 5353, -19, 1919, 47}, {53, 808, 6464, -23, 2929, 59},
+                // (The DEEP WELL's.)
+                {61, 909, 7575, -29, 3939, 67}, {71, 1010, 8686, -31, 4949, 73}, {79, 1111, 9797, -37, 5959, 83}, {89, 1212, 1088, -41, 6969, 97}};
         com.omori.omorimod.glitch.GlitchKind[] kinds = com.omori.omorimod.glitch.GlitchKind.values();
         for (com.omori.omorimod.glitch.GlitchKind kind : kinds) {
             serverCheck(1, "(a row of " + kind + ")", player -> {
@@ -11027,6 +11029,473 @@ public final class OmoriTestMod {
         sectionsWillow(mc);
         sectionsDaddy(mc);
         sectionsPlayground(mc);
+        sectionsDeepWell(mc);
+        sectionsDeepWellFoes(mc);
+        sectionsDrowning(mc);
+    }
+
+    /** "Mari?"'s ADVICE now: the last word of each line's key (or the line). */
+    private static List<String> adviceNow(ServerPlayer player) {
+        return com.omori.omorimod.headspace.MariAdvice.of(player).stream()
+                .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
+    }
+
+    /**
+     * The machine's eighth request (the sea's things: 128 kelp, 24 ink sacs, 32 sea pickles, 48 prismarine shards, 4 nautilus
+     * shells): NORTH COAST comes back (its cinematic), the KEY S by the chute, "Mari?"'s ADVICE: its fear. Then on its pier:
+     * afraid of drowning, alone no further than its fear; with "Mari?" there, her words, the fear gone; on off the pier's end,
+     * down into the DEEP WELL (her waiting by her picnic, as she does for where she doesn't go); her ADVICE after.
+     */
+    private void sectionsDrowning(Minecraft mc) {
+        section("ocean_request");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "clear @s", "vastforest story visited",
+                "vastforest unlock all", "vastforest lock beach", "mari reset", "mari shop open", "recycle request 8", "fear @s drowning afraid",
+                "fear @s drowning afraid world", "effect give @s minecraft:resistance 900 4 true", "kill @e[type=item,distance=..60]",
+                "give @s minecraft:kelp 128", "give @s minecraft:ink_sac 24", "give @s minecraft:sea_pickle 32", "give @s minecraft:prismarine_shard 48",
+                "give @s minecraft:nautilus_shell 4");
+        serverCheck(1, "(asking for the sea's things; OMORI in front of its chute)", player -> {
+            Vec3 at = com.omori.omorimod.recycle.RecycleMachine.world(17.5, 0, 32);
+            player.teleportTo(player.server.getLevel(Headspace.LEVEL), at.x, at.y, at.z, -90, 10);
+            return com.omori.omorimod.recycle.RecycleMachine.request(player.server) == com.omori.omorimod.recycle.RecycleMachine.OCEAN_REQUEST_INDEX
+                    && !com.omori.omorimod.headspace.ForestSegments.open(player.server, com.omori.omorimod.deepwell.DeepWell.BEACH_MAP);
+        });
+        commands(5, "execute in omori:vast_forest run kill @e[type=omori:key]");
+        serverUntil(1500, "it takes all of it (128 kelp, 24 ink sacs, 32 sea pickles, 48 prismarine shards, 4 nautilus shells)", player -> {
+            int[] given = new int[5];
+            for (int i = 0; i < 5; i++) given[i] = com.omori.omorimod.recycle.RecycleMachine.givenForTests(player.server, i);
+            return java.util.Arrays.equals(given, new int[]{128, 24, 32, 48, 4});
+        });
+        serverUntil(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 80, "recycled: NORTH COAST comes back (too far off to be seen from here: no camera now)", player ->
+                com.omori.omorimod.headspace.ForestSegments.open(player.server, com.omori.omorimod.deepwell.DeepWell.BEACH_MAP)
+                        && com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null);
+        serverCheck(1, "...the KEY S set down just in front of its chute", player -> {
+            Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
+            return player.level().getEntitiesOfClass(com.omori.omorimod.hangman.KeyEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(1.5),
+                    k -> k.letter() == 'S').size() == 1;
+        });
+        serverCheck(1, "...and the machine wants nothing more", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server)
+                == com.omori.omorimod.recycle.RecycleMachine.REQUESTS.size());
+        serverCheck(1, "\"Mari?\"'s ADVICE now: NORTH COAST's pier, with her (afraid of drowning)", player -> {
+            List<String> now = adviceNow(player);
+            LOGGER.info("[OMORITEST] ADVICE {}", now);
+            return now.contains("drowning");
+        });
+        commands(1, "execute in omori:vast_forest run kill @e[type=omori:key]", "clear @s");
+        // The first time there: NORTH COAST glitching into being, seen from over its sea (DeepWell.firstSight).
+        Vec3 pierFootNow = tileSpot(com.omori.omorimod.deepwell.DeepWell.BEACH_MAP, 9.5F, 12.5F);
+        serverCheck(1, "(it hasn't seen NORTH COAST come back)", player -> {
+            com.omori.omorimod.deepwell.DeepWell.sawCoastForTests(player, false);
+            return true;
+        });
+        commands(1, "fear @s drowning overcome", vastTp(pierFootNow, 0, 10));
+        serverUntil(40, "come to NORTH COAST: its camera, over its sea, back to its beach", player ->
+                "restore:beach".equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
+        step(1, () -> mc.options.hideGui = true);
+        step(25, () -> screenshot("omoritest_beach_restore_0.png"));
+        step(50, () -> screenshot("omoritest_beach_restore_1.png"));
+        step(50, () -> screenshot("omoritest_beach_restore_2.png"));
+        until(600, "(its cinematic over)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
+        serverCheck(20, "...only the first time", player -> com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null);
+        // NORTH COAST as it is now, from its pier: back to its beach, and out to its sea.
+        Vec3 pierEndNow = com.omori.omorimod.deepwell.DeepWell.pierEnd();
+        commands(30, vastTp(pierEndNow.add(0, 0, 3), 0, 25));
+        step(20, () -> screenshot("omoritest_north_coast_beach.png"));
+        commands(20, vastTp(pierEndNow.add(0, 0, 3), 180, 15));
+        step(10, () -> screenshot("omoritest_north_coast_sea.png"));
+        step(1, () -> mc.options.hideGui = false);
+
+        section("drowning_mari");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
+                "fear @s drowning afraid", "fear @s drowning afraid world", "time set noon", "weather clear", "effect give @s minecraft:resistance 900 4 true");
+        serverCheck(1, "(nobody down in the DEEP WELL yet; the machine wanting nothing more)", player -> {
+            com.omori.omorimod.deepwell.DeepWell.resetForTests(player.server);
+            com.omori.omorimod.recycle.RecycleMachine.requestForTests(player.server, com.omori.omorimod.recycle.RecycleMachine.REQUESTS.size());
+            com.omori.omorimod.deepwell.DeepWell.sawCoastForTests(player, true);
+            return true;
+        });
+        parkMari();
+        Vec3 pierFoot = tileSpot(com.omori.omorimod.deepwell.DeepWell.BEACH_MAP, 9.5F, 12.5F);
+        commands(20, vastTp(pierFoot, 180, 0));
+        until(300, "(on NORTH COAST's pier, the world round it loaded)", () -> mc.screen == null && mc.level != null && Headspace.isIn(mc.level)
+                && mc.player != null && mc.player.position().distanceTo(pierFoot) < 1.5);
+        step(20, () -> {
+        });
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(80, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "afraid of drowning, alone: along the pier no further than its fear (no scene, not in the sea)", player -> {
+            float ty = Headspace.tileY(com.omori.omorimod.deepwell.DeepWell.BEACH_MAP, player.getZ());
+            LOGGER.info("[OMORITEST] at the fear's wall: tile y {}", ty);
+            return ty > 9.3F && ty < 9.8F && com.omori.omorimod.headspace.ForestStory.playing(player) == null && Headspace.isIn(player.level());
+        });
+        until(20, "...\"You are afraid of drowning.\"", () -> com.omori.omorimod.client.HeadspaceClient.fear() > 0.9F);
+        step(1, () -> screenshot("omoritest_drowning_afraid.png"));
+        serverCheck(1, "(\"Mari?\" following it, by it)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        until(80, "with \"Mari?\" there: her words", () -> sceneLineIs("headspace.omori.story.drowning.0"));
+        step(40, () -> screenshot("omoritest_drowning_mari.png"));
+        advance("headspace.omori.story.drowning.0");
+        serverUntil(200, "...the fear bursts away: overcome in the Vast Forest (not elsewhere)", player ->
+                Headspace.overcome(player, com.omori.omorimod.headspace.HsFear.Kind.DROWNING)
+                        && !Headspace.overcomeElsewhere(player, com.omori.omorimod.headspace.HsFear.Kind.DROWNING));
+        step(4, () -> screenshot("omoritest_drowning_burst.png"));
+        until(300, "\"You are no longer afraid of drowning.\"", () -> sceneLineIs("headspace.omori.story.drowning.1"));
+        advance("headspace.omori.story.drowning.1");
+        until(60, "(over)", () -> scene() == null);
+        serverCheck(1, "\"Mari?\"'s ADVICE: into the water off the pier", player -> {
+            List<String> now = adviceNow(player);
+            LOGGER.info("[OMORITEST] ADVICE {}", now);
+            return now.contains("dive");
+        });
+        // (Her picnic kept loaded a moment: she is to be found there after.)
+        Vec3 picnicAt = com.omori.omorimod.headspace.MariStory.picnic();
+        commands(1, String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run forceload add %d %d", (int) Math.floor(picnicAt.x), (int) Math.floor(picnicAt.z)));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        serverUntil(200, "...on along the pier and off its end: down into the DEEP WELL", player -> com.omori.omorimod.deepwell.DeepWell.isIn(player.level()));
+        serverCheck(1, "\"Mari?\" not down there: sent back to her picnic, waiting for OMORI", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari == null) {
+                LOGGER.info("[OMORITEST] ...\"Mari?\" not loaded");
+                return false;
+            }
+            LOGGER.info("[OMORITEST] ...\"Mari?\" in {} at {} (picnic {}), owner {}, waiting for {}", mari.level().dimension().location(), mari.position(),
+                    com.omori.omorimod.headspace.MariStory.picnic(), mari.owner(), mari.waitingFor());
+            return Headspace.isIn(mari.level()) && mari.owner() == null && player.getUUID().equals(mari.waitingFor())
+                    && mari.position().distanceTo(com.omori.omorimod.headspace.MariStory.picnic()) < 8;
+        });
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(30, () -> screenshot("omoritest_drowning_down.png"));
+        commands(1, String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run forceload remove %d %d", (int) Math.floor(picnicAt.x), (int) Math.floor(picnicAt.z)));
+        serverCheck(1, "\"Mari?\"'s ADVICE after: the DEEP WELL", player -> {
+            List<String> now = adviceNow(player);
+            LOGGER.info("[OMORITEST] ADVICE {}", now);
+            return now.contains("deep_well");
+        });
+        commands(1, "execute in omori:vast_forest run tp @s " + String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", pierFoot.x, pierFoot.y, pierFoot.z),
+                "effect clear @s", "mari reset");
+    }
+
+    /** The nearest of that class round a place on the client (or null). */
+    @Nullable
+    private static <T extends net.minecraft.world.entity.Entity> T nearestClient(Minecraft mc, Class<T> type, Vec3 around) {
+        if (mc.level == null) return null;
+        T best = null;
+        for (T e : mc.level.getEntitiesOfClass(type, new net.minecraft.world.phys.AABB(around, around).inflate(48))) {
+            if (best == null || e.distanceToSqr(around) < best.distanceToSqr(around)) best = e;
+        }
+        return best;
+    }
+
+    /**
+     * The DEEP WELL's glitches (glitch/GlitchSwimmer, deepwell/DeepWellSpawner): FISH BUNNY, MUSSEL, SHARK FIN and SNALEY
+     * out on the sand of a site's clearing: the swimmers floating where they are (never sinking), MUSSEL on the floor; each
+     * seen close; at OMORI as soon as it can be hurt (SHARK FIN rushing); SNALEY's ink blinding; the spawner's own (the
+     * DEEP WELL's kinds, the swimmers over the floor, none round the ship), and by itself.
+     */
+    private void sectionsDeepWellFoes(Minecraft mc) {
+        section("deep_well_foes");
+        serverCheck(1, "(the DEEP WELL's glitches not coming by themselves yet)", player -> {
+            com.omori.omorimod.glitch.GlitchConfig.DEEP_WELL_SPAWN.set(false);
+            return true;
+        });
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "vastforest unlock all", "clear @s",
+                "effect give @s minecraft:resistance 900 4 true", "effect give @s minecraft:regeneration 900 4 true", "fear @s drowning overcome");
+        parkMari();
+        // The reef nearest the middle: its clearing.
+        double[] site = null;
+        for (int r = 1; r <= 4 && site == null; r++) {
+            for (int i = -r; i <= r && site == null; i++) {
+                for (int j = -r; j <= r && site == null; j++) {
+                    if (com.omori.omorimod.deepwell.DeepWellTerrain.site(i, j) == com.omori.omorimod.deepwell.DeepWellTerrain.Site.REEF) {
+                        site = com.omori.omorimod.deepwell.DeepWellTerrain.siteAt(i, j);
+                    }
+                }
+            }
+        }
+        int sx = (int) Math.floor(site[0]), sz = (int) Math.floor(site[1]);
+        Vec3 s = new Vec3(sx + 0.5, com.omori.omorimod.deepwell.DeepWellTerrain.top(sx, sz) + 1, sz + 0.5);
+        commands(60, String.format(java.util.Locale.ROOT, "execute in omori:deep_well run tp @s %.2f %.2f %.2f 180 10", s.x, s.y, s.z + 12));
+        serverCheck(1, "(down in the DEEP WELL, by a reef)", player -> com.omori.omorimod.deepwell.DeepWell.isIn(player.level()));
+        // The reef as seen from over its edge: its things whole (none with bits of its neighbours on OMORI's sheet: no strips
+        // down their sides, no bars over them).
+        Vec3 eye = s.add(2, 9, 26);
+        step(1, () -> {
+            mc.options.hideGui = true;
+            cameraAt(eye, s.add(0, 4, 0));
+        });
+        step(20, () -> screenshot("omoritest_deepwell_reef.png"));
+        step(1, () -> cameraAt(null, null));
+        // Each summoned out in front of OMORI (in creative: let alone), the swimmers a few blocks up: on the open sand by
+        // the ship (few things standing about there to hide them).
+        Vec3 c = new Vec3(24.5, com.omori.omorimod.deepwell.DeepWellTerrain.top(24, 40) + 1, 40.5);
+        commands(40, String.format(java.util.Locale.ROOT, "execute in omori:deep_well run tp @s %.2f %.2f %.2f 180 10", c.x, c.y, c.z + 12));
+        String[] ids = {"fish_bunny", "mussel", "shark_fin", "snaley"};
+        for (int k = 0; k < ids.length; k++) {
+            boolean swims = k != 1;
+            commands(1, String.format(java.util.Locale.ROOT, "execute in omori:deep_well run summon omori:glitch_%s %.2f %.2f %.2f", ids[k],
+                    c.x - 9 + k * 6, c.y + (swims ? 3 : 0), c.z));
+        }
+        serverCheck(80, "the swimmers still up in the water (not sunk to the floor), MUSSEL standing on it", player -> {
+            var level = player.serverLevel();
+            var all = level.getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, new net.minecraft.world.phys.AABB(c, c).inflate(30));
+            boolean ok = all.size() == 4;
+            for (var g : all) {
+                int floor = com.omori.omorimod.deepwell.DeepWellTerrain.top(g.getBlockX(), g.getBlockZ()) + 1;
+                LOGGER.info("[OMORITEST] ...{} at {} (floor {}), on the ground {}", g.kind(), g.position(), floor, g.onGround());
+                ok &= g instanceof com.omori.omorimod.glitch.GlitchSwimmer ? g.getY() > floor + 0.9 && !g.onGround() : g.onGround();
+            }
+            return ok;
+        });
+        Class<?>[] classes = {com.omori.omorimod.glitch.GlitchFishBunny.class, com.omori.omorimod.glitch.GlitchMussel.class,
+                com.omori.omorimod.glitch.GlitchSharkFin.class, com.omori.omorimod.glitch.GlitchSnaley.class};
+        for (int k = 0; k < ids.length; k++) {
+            String id = ids[k];
+            @SuppressWarnings("unchecked") Class<? extends net.minecraft.world.entity.Entity> type = (Class<? extends net.minecraft.world.entity.Entity>) classes[k];
+            step(1, () -> {
+                var e = nearestClient(mc, type, c);
+                if (e != null) {
+                    double back = 2.2 + e.getBbWidth() * 1.6;
+                    Vec3 mid = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                    cameraAt(mid.add(0.8, e.getBbHeight() * 0.35 + 0.3, back), mid);
+                }
+            });
+            step(12, () -> screenshot("omoritest_deepwell_foe_" + id + ".png"));
+        }
+        step(1, () -> cameraAt(null, null));
+        step(1, () -> {
+            cameraAt(c.add(0, 7, 18), c.add(0, 2, 0));
+        });
+        step(10, () -> screenshot("omoritest_deepwell_foes_all.png"));
+        step(1, () -> cameraAt(null, null));
+        // Hurtable: at OMORI. The SHARK FIN rushes at it now and then; the FISH BUNNY swims up to it. (MUSSEL's punches
+        // throwing it back only so far: the sea holds it.)
+        commands(1, "gamemode survival");
+        int[] watched = {0};
+        double[] highest = {-1e9};
+        java.util.function.Consumer<ServerPlayer> watch = player -> {
+            highest[0] = Math.max(highest[0], player.getY());
+            if (watched[0]++ % 40 == 0) {
+                var level = player.serverLevel();
+                for (var g : level.getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(60))) {
+                    LOGGER.info("[OMORITEST] ...{} {} blocks off OMORI (at {}), after {}{}", g.kind(), String.format(java.util.Locale.ROOT, "%.1f",
+                            g.distanceTo(player)), player.position(), g.getTarget() == null ? "nobody" : g.getTarget().getName().getString(),
+                            g instanceof com.omori.omorimod.glitch.GlitchSharkFin shark && shark.rushing() ? ", rushing" : "");
+                }
+            }
+        };
+        serverUntil(300, "the SHARK FIN rushes at OMORI", player -> {
+            watch.accept(player);
+            return player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchSharkFin.class, player.getBoundingBox().inflate(40))
+                    .stream().anyMatch(com.omori.omorimod.glitch.GlitchSharkFin::rushing);
+        });
+        serverUntil(300, "the FISH BUNNY swum up to OMORI", player -> {
+            watch.accept(player);
+            var fish = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchFishBunny.class, player.getBoundingBox().inflate(40));
+            return !fish.isEmpty() && fish.get(0).distanceTo(player) < 2.5;
+        });
+        serverCheck(1, "...hit and hit, OMORI never thrown far up (the sea holds it)", player -> {
+            int floor = com.omori.omorimod.deepwell.DeepWellTerrain.top(player.getBlockX(), player.getBlockZ()) + 1;
+            LOGGER.info("[OMORITEST] ...highest {}, floor here {}, now {}", highest[0], floor, player.getY());
+            return highest[0] < c.y + 5;
+        });
+        step(1, () -> {
+            mc.options.hideGui = false;
+            screenshot("omoritest_deepwell_foes_at_omori.png");
+        });
+        serverCheck(1, "SNALEY's ink: OMORI blinded a moment, right by it", player -> {
+            var level = player.serverLevel();
+            var snaley = level.getEntitiesOfClass(com.omori.omorimod.glitch.GlitchSnaley.class, player.getBoundingBox().inflate(40));
+            if (snaley.isEmpty()) return false;
+            snaley.get(0).teleportTo(player.getX() + 2, player.getY(), player.getZ());
+            snaley.get(0).ink(level);
+            return player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+        });
+        step(3, () -> screenshot("omoritest_deepwell_snaley_ink.png"));
+        commands(1, "effect clear @s minecraft:blindness", "kill @e[type=omori:glitch_fish_bunny]", "kill @e[type=omori:glitch_mussel]",
+                "kill @e[type=omori:glitch_shark_fin]", "kill @e[type=omori:glitch_snaley]", "kill @e[type=omori:glitch_reverse_mermaid]");
+        // The spawner's own: twelve about OMORI out at the reef.
+        commands(40, String.format(java.util.Locale.ROOT, "execute in omori:deep_well run tp @s %.2f %.2f %.2f 180 10", s.x, s.y, s.z + 12));
+        serverCheck(5, "the spawner's: the DEEP WELL's kinds, the swimmers in the water over the floor, the others on it", player -> {
+            var level = player.serverLevel();
+            java.util.Set<com.omori.omorimod.glitch.GlitchKind> fit = java.util.EnumSet.of(com.omori.omorimod.glitch.GlitchKind.FISH_BUNNY,
+                    com.omori.omorimod.glitch.GlitchKind.MUSSEL, com.omori.omorimod.glitch.GlitchKind.SHARK_FIN,
+                    com.omori.omorimod.glitch.GlitchKind.SNALEY, com.omori.omorimod.glitch.GlitchKind.REVERSE_MERMAID);
+            boolean ok = true;
+            int made = 0;
+            java.util.Map<com.omori.omorimod.glitch.GlitchKind, Integer> count = new java.util.EnumMap<>(com.omori.omorimod.glitch.GlitchKind.class);
+            for (int i = 0; i < 12; i++) {
+                var g = com.omori.omorimod.deepwell.DeepWellSpawner.spawnNear(level, player, level.getRandom());
+                if (g == null) continue;
+                made++;
+                count.merge(g.kind(), 1, Integer::sum);
+                int floor = com.omori.omorimod.deepwell.DeepWellTerrain.top(g.getBlockX(), g.getBlockZ()) + 1;
+                double far = Math.sqrt(g.getX() * g.getX() + g.getZ() * g.getZ());
+                ok &= fit.contains(g.kind()) && far >= com.omori.omorimod.deepwell.DeepWellSpawner.SAFE
+                        && (g instanceof com.omori.omorimod.glitch.GlitchSwimmer ? g.getY() >= floor + 1.4 : Math.abs(g.getY() - floor) < 0.01)
+                        && g.omoriLevel() >= g.kind().fewestLevel && g.omoriLevel() <= g.kind().mostLevel;
+            }
+            LOGGER.info("[OMORITEST] ...{} made: {}", made, count);
+            return ok && made >= 10;
+        });
+        commands(1, "kill @e[type=omori:glitch_fish_bunny]", "kill @e[type=omori:glitch_mussel]", "kill @e[type=omori:glitch_shark_fin]",
+                "kill @e[type=omori:glitch_snaley]", "kill @e[type=omori:glitch_reverse_mermaid]");
+        // By the ship: none.
+        commands(40, "execute in omori:deep_well run tp @s 0.5 52 16.5 180 10");
+        serverCheck(1, "none come round the sunken ship (where OMORI comes down)", player -> {
+            var level = player.serverLevel();
+            for (int i = 0; i < 12; i++) {
+                var g = com.omori.omorimod.deepwell.DeepWellSpawner.spawnNear(level, player, level.getRandom());
+                if (g != null) {
+                    LOGGER.info("[OMORITEST] ...one came at {}", g.position());
+                    g.discard();
+                    return false;
+                }
+            }
+            return true;
+        });
+        // By themselves, out at the reef, as often as can be: soon some round OMORI.
+        commands(40, String.format(java.util.Locale.ROOT, "execute in omori:deep_well run tp @s %.2f %.2f %.2f 180 10", s.x, s.y, s.z + 12));
+        serverCheck(1, "(coming by themselves, every second)", player -> {
+            com.omori.omorimod.glitch.GlitchConfig.EVERY_SECONDS.set(1);
+            com.omori.omorimod.glitch.GlitchConfig.DEEP_WELL_SPAWN.set(true);
+            return true;
+        });
+        serverUntil(200, "by themselves: some of the DEEP WELL's glitches come round OMORI", player ->
+                player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(40)).size() >= 2);
+        serverCheck(1, "(as often as they come again)", player -> {
+            com.omori.omorimod.glitch.GlitchConfig.EVERY_SECONDS.set(10);
+            return true;
+        });
+        commands(1, "kill @e[type=omori:glitch_fish_bunny]", "kill @e[type=omori:glitch_mussel]", "kill @e[type=omori:glitch_shark_fin]",
+                "kill @e[type=omori:glitch_snaley]", "kill @e[type=omori:glitch_reverse_mermaid]", "effect clear @s", "difficulty peaceful");
+    }
+
+    /**
+     * The sea under NORTH COAST (deepwell/DeepWell): off the end of its pier, no longer afraid of drowning, OMORI goes down
+     * into the DEEP WELL, slowly, onto the sand by the sunken ship; swims (up, down; walks as out of the water; no fall
+     * hurts); its things (client/DeepWellDecor) and its sites; the bubbles by the ship carry it up and out: back on the pier.
+     */
+    private void sectionsDeepWell(Minecraft mc) {
+        section("deep_well_dive");
+        commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "time set noon", "vastforest unlock all", "clear @s",
+                "effect give @s minecraft:resistance 900 4 true", "fear @s drowning overcome");
+        parkMari();
+        serverCheck(1, "(NORTH COAST seen come back already)", player -> {
+            com.omori.omorimod.deepwell.DeepWell.sawCoastForTests(player, true);
+            return true;
+        });
+        Vec3 pier = com.omori.omorimod.deepwell.DeepWell.pierEnd();
+        commands(40, vastTp(pier, 180, 10));
+        serverCheck(1, "(on the end of NORTH COAST's pier, out over the sea, still in the Vast Forest)", player ->
+                com.omori.omorimod.headspace.Headspace.isIn(player.level()) && player.position().distanceTo(pier) < 1);
+        step(1, () -> mc.options.keyUp.setDown(true));
+        serverUntil(80, "walked off the pier's end into the sea: down in the DEEP WELL", player -> com.omori.omorimod.deepwell.DeepWell.isIn(player.level()));
+        step(1, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "...coming down over the sand south of the sunken ship", player -> {
+            LOGGER.info("[OMORITEST] ...at {} (arrival {})", player.position(), com.omori.omorimod.deepwell.DeepWell.arrival());
+            return player.position().distanceTo(com.omori.omorimod.deepwell.DeepWell.arrival()) < 4;
+        });
+        step(1, () -> mc.options.hideGui = true);
+        step(20, () -> screenshot("omoritest_deepwell_arrive.png"));
+        double[] y0 = {0};
+        serverCheck(1, "(how high now)", player -> {
+            y0[0] = player.getY();
+            return true;
+        });
+        serverCheck(20, "...sinking slowly (not falling)", player -> {
+            double fell = y0[0] - player.getY();
+            LOGGER.info("[OMORITEST] ...sank {} blocks in 20 ticks", fell);
+            return fell > 0.3 && fell < 5;
+        });
+        serverUntil(500, "...down on the sand, unhurt", player -> player.onGround() && player.getHealth() >= player.getMaxHealth() - 0.01F);
+        step(10, () -> screenshot("omoritest_deepwell_floor.png"));
+        // Swimming: up while jump is held, down while crouch is held; walking as out of the water.
+        serverCheck(1, "(how high now)", player -> {
+            y0[0] = player.getY();
+            return true;
+        });
+        step(1, () -> mc.options.keyJump.setDown(true));
+        step(30, () -> mc.options.keyJump.setDown(false));
+        serverCheck(1, "jump held: swum up", player -> {
+            LOGGER.info("[OMORITEST] ...up {} blocks", player.getY() - y0[0]);
+            return player.getY() - y0[0] > 3;
+        });
+        step(1, () -> screenshot("omoritest_deepwell_swimming.png"));
+        step(1, () -> mc.options.keyShift.setDown(true));
+        serverUntil(200, "crouch held: swum down to the sand again", net.minecraft.world.entity.Entity::onGround);
+        step(1, () -> mc.options.keyShift.setDown(false));
+        double[] at = {0, 0};
+        serverCheck(5, "(where it stands)", player -> {
+            at[0] = player.getX();
+            at[1] = player.getZ();
+            return true;
+        });
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(20, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "walking on the sand as out of the water (as far in a second)", player -> {
+            double d = Math.hypot(player.getX() - at[0], player.getZ() - at[1]);
+            LOGGER.info("[OMORITEST] ...walked {} blocks in 20 ticks", d);
+            return d > 3;
+        });
+        // Its things round the ship, as seen (from all round, and from over it).
+        Vec3 hub = new Vec3(0.5, com.omori.omorimod.deepwell.DeepWellTerrain.top(0, 0) + 1, 0.5);
+        int[][] views = {{0, 26, 0}, {28, 6, 1}, {-30, -4, 2}, {4, -40, 3}};
+        for (int[] v : views) {
+            int k = v[2];
+            step(1, () -> cameraAt(hub.add(v[0], 7, v[1]), hub.add(0, 5, -8)));
+            step(15, () -> screenshot("omoritest_deepwell_hub_" + k + ".png"));
+        }
+        step(1, () -> cameraAt(hub.add(0, 46, 34), hub.add(0, 0, -6)));
+        step(15, () -> screenshot("omoritest_deepwell_hub_above.png"));
+        // Looking up from the sand: the sea's top all round (no hole over the view of it).
+        step(1, () -> cameraAt(hub.add(6, 2, 10), hub.add(6, 60, -20)));
+        step(15, () -> screenshot("omoritest_deepwell_up.png"));
+        step(1, () -> cameraAt(null, null));
+        until(5, "its things drawn round it", () -> com.omori.omorimod.client.DeepWellDecor.drawnForTests() > 20);
+        // Each kind of site, the nearest of each to the middle: in its clearing (flat sand, no rock standing in it).
+        for (com.omori.omorimod.deepwell.DeepWellTerrain.Site kind : com.omori.omorimod.deepwell.DeepWellTerrain.Site.values()) {
+            if (kind == com.omori.omorimod.deepwell.DeepWellTerrain.Site.SHIP) continue;
+            double[] site = null;
+            for (int r = 1; r <= 4 && site == null; r++) {
+                for (int i = -r; i <= r && site == null; i++) {
+                    for (int j = -r; j <= r && site == null; j++) {
+                        if (com.omori.omorimod.deepwell.DeepWellTerrain.site(i, j) == kind) site = com.omori.omorimod.deepwell.DeepWellTerrain.siteAt(i, j);
+                    }
+                }
+            }
+            if (site == null) continue;
+            int sx = (int) Math.floor(site[0]), sz = (int) Math.floor(site[1]);
+            Vec3 s = new Vec3(site[0], com.omori.omorimod.deepwell.DeepWellTerrain.top(sx, sz) + 1, site[1]);
+            String name = kind.name().toLowerCase(java.util.Locale.ROOT);
+            int highest = Integer.MIN_VALUE, rocks = 0;
+            for (int dx = -18; dx <= 18; dx++) {
+                for (int dz = -18; dz <= 18; dz++) {
+                    if (dx * dx + dz * dz > 18 * 18) continue;
+                    highest = Math.max(highest, com.omori.omorimod.deepwell.DeepWellTerrain.top(sx + dx, sz + dz));
+                    rocks += com.omori.omorimod.deepwell.DeepWellTerrain.sand(sx + dx, sz + dz) ? 0 : 1;
+                }
+            }
+            int high = highest, rocky = rocks;
+            step(1, () -> {
+                LOGGER.info("[OMORITEST] ...{} at ({}, {}): {} rock columns, its floor {} .. {}", name, sx, sz, rocky, (int) s.y - 1, high);
+                check("the " + name + " in its clearing: no rock in it, its sand nearly flat", rocky == 0 && high - (s.y - 1) < 6);
+            });
+            Vec3 eye = s.add(2, Math.max(8, high - s.y + 6), 26);
+            commands(60, String.format(java.util.Locale.ROOT, "execute in omori:deep_well run tp @s %.2f %.2f %.2f 180 10", s.x, s.y + 3, s.z + 22));
+            step(1, () -> cameraAt(eye, s.add(0, 4, 0)));
+            step(30, () -> screenshot("omoritest_deepwell_site_" + name + ".png"));
+            step(1, () -> cameraAt(null, null));
+        }
+        // The bubbles by the ship: carried up and out of the top, back on the pier.
+        Vec3 column = new Vec3(com.omori.omorimod.deepwell.DeepWell.BUBBLES_X, 0, com.omori.omorimod.deepwell.DeepWell.BUBBLES_Z);
+        commands(60, String.format(java.util.Locale.ROOT, "execute in omori:deep_well run tp @s %.2f %.2f %.2f 0 -20", column.x,
+                (double) com.omori.omorimod.deepwell.DeepWellTerrain.top((int) Math.floor(column.x), (int) Math.floor(column.z)) + 2, column.z));
+        step(10, () -> screenshot("omoritest_deepwell_bubbles.png"));
+        serverUntil(400, "in the bubbles by the ship: carried up and out of the top, on the pier again", player ->
+                com.omori.omorimod.headspace.Headspace.isIn(player.level()) && player.position().distanceTo(pier) < 2);
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(20, "...not straight back down (the pier isn't the sea)", player -> com.omori.omorimod.headspace.Headspace.isIn(player.level()));
+        commands(1, "effect clear @s");
     }
 
     /** "Mari?" (if the world has her, appeared) not with the player: waiting at her picnic, nobody's. */
@@ -12423,8 +12892,8 @@ public final class OmoriTestMod {
         until(60, "...its glitches, even its music", () -> sceneLineIs("headspace.omori.story.pyrefly_back.1"));
         advance("headspace.omori.story.pyrefly_back.1");
         until(60, "(over)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
-        serverCheck(1, "...and the machine wants nothing more", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server)
-                == com.omori.omorimod.recycle.RecycleMachine.REQUESTS.size());
+        serverCheck(1, "...and the machine wants the sea's things next", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server)
+                == com.omori.omorimod.recycle.RecycleMachine.OCEAN_REQUEST_INDEX);
         commands(1, "execute in omori:vast_forest run kill @e[type=omori:key]", "clear @s", "effect clear @s");
 
         section("spiders_mari");

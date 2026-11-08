@@ -29,7 +29,7 @@ public final class MariAdvice {
     /** Steps that can be taken from anywhere: nothing about going back to the forest. */
     private static final Set<String> ANYWHERE = Set.of("recycling", "executor_use", "shop", "done");
     /** Steps that don't happen without her following OMORI, near it. */
-    private static final Set<String> TOGETHER = Set.of("start", "met", "portal", "lemonade", "mailbox", "ladder", "tv", "spiders");
+    private static final Set<String> TOGETHER = Set.of("start", "met", "portal", "lemonade", "mailbox", "ladder", "tv", "spiders", "drowning");
 
     private MariAdvice() {
     }
@@ -131,12 +131,23 @@ public final class MariAdvice {
                 }
             }
         }
+        // PYREFLY FOREST back: its web first, with her (before what the machine asks for next).
+        if (ForestSegments.open(server, Headspace.WEB_MAP) && !Headspace.overcome(player, HsFear.Kind.SPIDERS)) {
+            return "spiders";
+        }
         if (wanted != null) {
             return wanted.seen() ? null : "new_request";
         }
-        // The machine wants nothing more: what it brought back last, then her shop.
+        // The machine wants nothing more: what it brought back last (the beach: its pier, with her; the sea under it), then
+        // PYREFLY FOREST, then her shop.
+        if (ForestSegments.open(server, com.omori.omorimod.deepwell.DeepWell.BEACH_MAP)) {
+            if (!Headspace.overcome(player, HsFear.Kind.DROWNING)) {
+                return "drowning";
+            }
+            return com.omori.omorimod.deepwell.DeepWell.visited(player) ? "deep_well" : "dive";
+        }
         if (ForestSegments.open(server, Headspace.WEB_MAP)) {
-            return Headspace.overcome(player, HsFear.Kind.SPIDERS) ? "pyrefly" : "spiders";
+            return "pyrefly";
         }
         return station ? "shop" : "done";
     }

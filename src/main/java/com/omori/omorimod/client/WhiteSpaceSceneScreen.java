@@ -425,6 +425,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "pier_figure" -> screen.pierFigure();
             case "heights" -> screen.fearOvercome("heights");
             case "spiders" -> screen.fearOvercome("spiders");
+            case "drowning" -> screen.fearOvercome("drowning");
             case "sky" -> screen.sky();
             case "rush" -> screen.storyLines("rush", 1);
             case "tv_girl" -> screen.tvGirl(false);
@@ -486,8 +487,16 @@ public class WhiteSpaceSceneScreen extends Screen {
         net.minecraft.world.phys.Vec3 playground = com.omori.omorimod.headspace.ForestStory.middle(null);
         net.minecraft.world.phys.Vec3 side = playground.subtract(look).multiply(1, 0, 1).normalize();
         net.minecraft.world.phys.Vec3 from = look.add(side.scale(46)).add(0, 30, 0), to = look.add(side.scale(30)).add(0, 18, 0);
+        if (segment == com.omori.omorimod.headspace.ForestSegments.Segment.BEACH) {
+            // NORTH COAST (its middle out in its sea; its place shared with PYREFLY FOREST's, only one of them drawn: the one
+            // the camera is over): from over its own sea, looking back at its beach where its pier starts.
+            look = com.omori.omorimod.deepwell.DeepWell.shore();
+            from = com.omori.omorimod.deepwell.DeepWell.overSea(1.5, 24);
+            to = com.omori.omorimod.deepwell.DeepWell.overSea(5, 14);
+        }
+        net.minecraft.world.phys.Vec3 lookAt = look, camFrom = from, camTo = to;
         then(call(() -> {
-            ForestStoryClient.cinematic(from, to, look, ticks * 50L + 1000);
+            ForestStoryClient.cinematic(camFrom, camTo, lookAt, ticks * 50L + 1000);
             CameraShake.shake((long) (ticks * 50 * 0.75F / speed), 70, 2, true);
             ForestStoryClient.screenErrors(900);
         }), wait(ticks * 3 + 50), call(ForestStoryClient::endCinematic));

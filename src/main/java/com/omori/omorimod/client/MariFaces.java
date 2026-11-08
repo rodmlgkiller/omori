@@ -55,11 +55,13 @@ public final class MariFaces {
         String[][] guide = {{"follow_me", "gentle"}, {"go_back", "worried"}, {"go_back_stump", "gentle"}, {"needs_find_here", "content"},
                 {"lost_data", "worried"}, {"lemonade_taken", "content"}, {"ladder", "gentle"}, {"ladder_climb", "laugh"}, {"tv", "surprised"},
                 {"tv_cord", "talk"}, {"tv_monitors", "laugh"}, {"executor_take", "surprised"}, {"executor_tv", "talk"}, {"executor_use", "laugh"},
-                {"executor_brag", "smug"}, {"spiders", "gentle"}, {"pyrefly", "worried"}};
+                {"executor_brag", "smug"}, {"spiders", "gentle"}, {"pyrefly", "worried"}, {"drowning", "gentle"}, {"dive", "talk"},
+                {"deep_well", "content"}};
         for (String[] g : guide) line("mari.advice.story." + g[0], g[1]);
         // The way up to OTHERWORLD (headspace/LadderStory): at the fear, from below the ladder, at the picnic after; PYREFLY
-        // FOREST's fear.
+        // FOREST's fear; NORTH COAST's pier's.
         line("story.spiders.0", "gentle");
+        line("story.drowning.0", "gentle");
         String[][] ladder = {{"story.heights.0", "gentle"}, {"story.sky.watch_out", "surprised"}, {"story.sky.wake.0", "worried"},
                 {"story.sky.wake.1", "worried"}, {"story.sky.wake.2", "gentle"}, {"story.sky.wake.3", "talk"}, {"story.rush.0", "worried"}};
         for (String[] l : ladder) line(l[0], l[1]);
