@@ -6,7 +6,6 @@ import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.foe.FoeKind;
 import com.omori.omorimod.foe.OmoriFoe;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -19,10 +18,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -31,17 +28,18 @@ import org.joml.Vector3f;
 import java.util.UUID;
 
 /**
- * One of ABBI's TENTACLES (OMORI's: up to four fight with her, each on its own; AbbiEntity raises them): rooted where it
- * rose in her lair, it acts on its own turns (faster than her: its SPEED 110 to her 90), as OMORI's AI picks (each tried in
- * turn, the last sure; its emotion's own chances):
+ * One of ABBI's TENTACLES (OMORI's: up to four fight with her, each on its own; AbbiEntity raises them), in OMORI's own
+ * picture of it fought (client/AbbiTentacleRenderer): rooted where it rose in her lair, it acts on its own turns, as
+ * OMORI's AI picks (each tried in turn, its emotion's own chances, GOOP if none), each with OMORI's own animation over its
+ * target, landing on its frame (whoever got far enough away from where it was by then, or out of its reach: missed):
  * <ul>
- * <li>ATTACK: rears back and slams down where its target stood (dodged by moving off: AbyssFoeKind's four tenths of
- * HEART);</li>
- * <li>WEAKEN: lets its target's guard down: VULNERABLE, the next hit right in the HEART (ModEffects.VULNERABLE);</li>
- * <li>GRAB: wraps round it: held a while, 100 of HEART whatever its DEFENSE, AFRAID (an OMORI, never AFRAID: slowed);</li>
- * <li>GOOP: drenches it in dark liquid, from further off: its ATTACK, DEFENSE and SPEED down.</li>
+ * <li>ATTACK (animation 123): a hit;</li>
+ * <li>WEAKEN (129): its target's guard down: VULNERABLE, the next hit right in the HEART (ModEffects.VULNERABLE);</li>
+ * <li>GRAB (197, DRAG DOWN): held a moment, a hit whatever its DEFENSE, AFRAID (an OMORI, never AFRAID: slowed);</li>
+ * <li>GOOP (291): drenched in dark goo, from further off: its ATTACK, DEFENSE and SPEED down.</li>
  * </ul>
- * ANGRY (ABBI's ATTACK ORDER) it hits harder. Beaten it sinks back into the ground; it gives nothing.
+ * ANGRY (ABBI's ATTACK ORDER) it hits harder. Its hits are fairer than OMORI's (it never waits for OMORI's turn here).
+ * Beaten it sinks back into the ground; it gives nothing.
  */
 public class AbbiTentacle extends OmoriFoe {
 
@@ -55,14 +53,24 @@ public class AbbiTentacle extends OmoriFoe {
     private static final EntityDataAccessor<Vector3f> AIM = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> ANGRY = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.BOOLEAN);
 
-    /** Rising out of the ground, its turns (ticks); how far it reaches, how far its GOOP goes (blocks, from its foot). */
-    public static final int RISE = 24, TURN = 46, WINDUP = 14, STRIKE_SHOWN = 10, GRAB_AT = 10, GRAB_HOLD = 40, GOOP_AT = 10, WEAKEN_AT = 8;
-    public static final double REACH = 9, GOOP_REACH = 16, SLAM_RADIUS = 1.7;
-    /** ANGRY (ABBI's ATTACK ORDER): its hits this much harder. */
-    public static final float ANGRY_HIT = 1.35F;
+    /** Rising out of the ground (ticks); its turns, each so long give or take. */
+    public static final int RISE = 24, TURN = 70, TURN_SPREAD = 20;
+    /**
+     * Each begins with it rearing back (ticks: whoever steps far enough away from where it was meanwhile is missed, OMORI's
+     * animation not even shown); then OMORI's animation over its target, landing on its frame (ticks from its start: 15
+     * frames a second); how long each goes on after.
+     */
+    public static final int TELL = 14, SLAM_AT = frame(2), WEAKEN_AT = frame(3), GRAB_AT = frame(4), GOOP_AT = frame(6), LASTS = 24, GRAB_HOLD = 20;
+    /** How far it reaches, how far its GOOP goes (blocks, from its foot); gone this far from where it was aimed, missed. */
+    public static final double REACH = 7, GOOP_REACH = 12, DODGE = 2.5;
+    /** Its hits' shares of a level 35 OMORI's HEART (its ATTACK; its GRAB, whatever the DEFENSE); ANGRY this much more. */
+    public static final float SLAM_SHARE = 0.19F, GRAB_SHARE = 0.22F, ANGRY_HIT = 1.2F;
+
+    /** How high its HEART bar is over its foot (blocks: it is taller than anyone could see over). */
+    public static final double BAR_AT = 3.2;
 
     @Nullable
-    private UUID owner;
+    private UUID owner, target;
     private int nextTurn = -1;
     @Nullable
     private UUID held;
@@ -73,6 +81,11 @@ public class AbbiTentacle extends OmoriFoe {
         setNoGravity(true);
         setPersistenceRequired();
         xpReward = 0;
+    }
+
+    /** Ticks from an animation's start to its frame {@code frame} (15 frames a second). */
+    static int frame(int frame) {
+        return Math.round(frame * 4 / 3F);
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -184,25 +197,27 @@ public class AbbiTentacle extends OmoriFoe {
         }
         holdWhoIsHeld();
         if (nextTurn < 0) {
-            nextTurn = tickCount + RISE + 10 + slot() * 11;
+            nextTurn = tickCount + RISE + 20 + slot() * 17;
         }
         int t = actTicks();
         Act act = act();
-        // What it does, as it does it.
-        if (act == Act.SLAM && t == WINDUP) {
+        // What it does: reared back, OMORI's animation over its target, landing on its frame.
+        if (act != Act.IDLE && t == TELL) {
+            show(act);
+        } else if (act == Act.SLAM && t == TELL + SLAM_AT) {
             slam(abbi);
-        } else if (act == Act.WEAKEN && t == WEAKEN_AT) {
+        } else if (act == Act.WEAKEN && t == TELL + WEAKEN_AT) {
             weaken();
-        } else if (act == Act.GRAB && t == GRAB_AT) {
+        } else if (act == Act.GRAB && t == TELL + GRAB_AT) {
             grab(abbi);
-        } else if (act == Act.GOOP && t == GOOP_AT) {
+        } else if (act == Act.GOOP && t == TELL + GOOP_AT) {
             goop();
         }
-        if (act != Act.IDLE && t > WINDUP + STRIKE_SHOWN + (act == Act.GRAB ? GRAB_HOLD : 0)) {
+        if (act != Act.IDLE && t > TELL + LASTS + (act == Act.GRAB ? GRAB_HOLD : 0)) {
             act(Act.IDLE, aim());
         }
         if (tickCount >= nextTurn && act() == Act.IDLE) {
-            nextTurn = tickCount + TURN + random.nextInt(10);
+            nextTurn = tickCount + TURN + random.nextInt(TURN_SPREAD);
             turn(abbi);
         }
     }
@@ -216,25 +231,58 @@ public class AbbiTentacle extends OmoriFoe {
         return e instanceof AbbiEntity a && a.isAlive() ? a : null;
     }
 
-    /** Its turn: as OMORI's AI tries them (ATTACK, WEAKEN, GRAB; GOOP sure), what it can reach. */
+    /** Its turn: as OMORI's AI tries them, its emotion's chances (ATTACK, WEAKEN, GRAB; GOOP if none), what it can reach. */
     private void turn(AbbiEntity abbi) {
-        ServerPlayer target = abbi.targetFor(position());
-        if (target == null) {
+        ServerPlayer on = abbi.targetFor(position());
+        if (on == null) {
             return;
         }
-        double far = horizontal(target.position());
-        boolean angry = angry();
-        float attack = angry ? 0.45F : 0.40F, weaken = angry ? 0.20F : 0.30F, grab = angry ? 0.35F : 0.30F;
-        if (far <= REACH && random.nextFloat() < attack) {
-            act(Act.SLAM, target.position());
-            level().playSound(null, getX(), getY() + 4, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 0.6F, 1.4F);
-        } else if (far <= REACH && random.nextFloat() < weaken) {
-            act(Act.WEAKEN, target.getEyePosition());
-        } else if (far <= REACH && random.nextFloat() < grab && !target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
-            act(Act.GRAB, target.position());
+        double far = horizontal(on.position());
+        float[] chances = switch (EmotionUtil.get(this).family()) {
+            case HAPPY -> new float[]{0.25F, 0.35F, 0.35F};
+            case SAD -> new float[]{0.30F, 0.25F, 0.45F};
+            case ANGRY -> new float[]{0.45F, 0.20F, 0.35F};
+            default -> new float[]{0.40F, 0.30F, 0.30F};
+        };
+        if (far <= REACH && random.nextFloat() < chances[0]) {
+            start(Act.SLAM, on);
+        } else if (far <= REACH && random.nextFloat() < chances[1] && !on.hasEffect(ModEffects.VULNERABLE)) {
+            start(Act.WEAKEN, on);
+        } else if (far <= REACH && random.nextFloat() < chances[2] && held == null) {
+            start(Act.GRAB, on);
         } else if (far <= GOOP_REACH) {
-            act(Act.GOOP, target.getEyePosition());
+            start(Act.GOOP, on);
         }
+    }
+
+    /** That act begun on {@code on}: it rears back, a low growl. */
+    private void start(Act act, ServerPlayer on) {
+        act(act, on.position());
+        target = on.getUUID();
+        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 0.7F, 1.5F);
+    }
+
+    /** Reared back: OMORI's animation over its target and its sound, unless it got away already (a swish: missed). */
+    private void show(Act act) {
+        ServerPlayer on = landsOn(act == Act.GOOP ? GOOP_REACH : REACH);
+        if (on == null) {
+            level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("blackspace.se.gen_swish"), SoundSource.HOSTILE, 0.8F, 0.8F);
+            return;
+        }
+        int animation = switch (act) {
+            case SLAM -> 123;
+            case WEAKEN -> 129;
+            case GRAB -> 197;
+            default -> 291;
+        };
+        String sound = switch (act) {
+            case SLAM -> "something.se.ba_basic_attack_solid";
+            case WEAKEN -> "something.se.se_bs_scare3";
+            case GRAB -> "something.se.ba_grab";
+            default -> "something.se.ba_goop";
+        };
+        AbbiEntity.animate(this, on, animation);
+        level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound(sound), SoundSource.HOSTILE, 1.1F, 1);
     }
 
     private double horizontal(Vec3 to) {
@@ -246,54 +294,60 @@ public class AbbiTentacle extends OmoriFoe {
         return angry() ? ANGRY_HIT : 1;
     }
 
-    /** Down where it aimed: whoever is still there is hit. */
-    private void slam(AbbiEntity abbi) {
+    /** Whom it aimed at, if still where it was aimed and in its reach (else it missed), or null. */
+    @Nullable
+    private ServerPlayer landsOn(double reach) {
+        if (target == null || !(level() instanceof ServerLevel level)) {
+            return null;
+        }
+        ServerPlayer on = level.getServer().getPlayerList().getPlayer(target);
+        if (on == null || on.level() != level || !TheAbyss.there(on) || on.isCreative()) {
+            return null;
+        }
         Vec3 at = aim();
-        ServerLevel level = (ServerLevel) level();
-        level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 0.2, at.z, 24, 0.8, 0.1, 0.8, 0.05);
-        level.playSound(null, at.x, at.y, at.z, TheAbyss.sound("blackspace.se.se_impact2"), SoundSource.HOSTILE, 1, 0.8F);
-        for (Player player : level.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(SLAM_RADIUS, 2.5, SLAM_RADIUS))) {
-            double dx = player.getX() - at.x, dz = player.getZ() - at.z;
-            if (dx * dx + dz * dz <= SLAM_RADIUS * SLAM_RADIUS && TheAbyss.there(player) && !player.isCreative()) {
-                if (player.hurt(damageSources().mobAttack(this), damageTo(player, share() * mult())) && player instanceof ServerPlayer hitOne) {
-                    abbi.hit(hitOne);
-                }
-            }
+        double dx = on.getX() - at.x, dz = on.getZ() - at.z;
+        return dx * dx + dz * dz <= DODGE * DODGE && horizontal(on.position()) <= reach + 1 ? on : null;
+    }
+
+    /** Its ATTACK lands: a hit. */
+    private void slam(AbbiEntity abbi) {
+        ServerPlayer on = landsOn(REACH);
+        if (on != null && on.hurt(damageSources().mobAttack(this), damageTo(on, SLAM_SHARE * mult()))) {
+            abbi.hit(on);
+            AbbiEntity.shake(on);
         }
     }
 
-    /** Its target's guard down: VULNERABLE (its next hit right in the HEART). */
+    /** Its WEAKEN lands: its target's guard down, VULNERABLE (its next hit right in the HEART). */
     private void weaken() {
-        LivingEntity target = nearestAt(aim(), 3);
-        if (target == null) {
-            return;
+        ServerPlayer on = landsOn(REACH);
+        if (on != null) {
+            on.addEffect(new MobEffectInstance(ModEffects.VULNERABLE, 20 * 8, 0));
         }
-        target.addEffect(new MobEffectInstance(ModEffects.VULNERABLE, 20 * 8, 0));
-        ((ServerLevel) level()).sendParticles(ParticleTypes.WITCH, target.getX(), target.getY() + 1, target.getZ(), 16, 0.3, 0.5, 0.3, 0.02);
-        level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.se_bs_scare3"), SoundSource.HOSTILE, 0.8F, 1.2F);
     }
 
-    /** Wrapped round its target (if still there): held, 100 of HEART, AFRAID (an OMORI: slowed instead). */
+    /** Its GRAB lands: held a moment where it was, a hit whatever its DEFENSE, AFRAID (an OMORI: slowed instead). */
     private void grab(AbbiEntity abbi) {
-        LivingEntity target = nearestAt(aim(), 2.2);
-        if (target == null) {
+        ServerPlayer on = landsOn(REACH);
+        if (on == null) {
             return;
         }
-        held = target.getUUID();
+        held = on.getUUID();
         heldUntil = tickCount + GRAB_HOLD;
-        act(Act.GRAB, target.position());
-        entityData.set(ACT_AT, (int) level().getGameTime() - GRAB_AT);
-        level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.ba_grab"), SoundSource.HOSTILE, 1, 0.9F);
-        if (target.hurt(damageSources().mobAttack(this), damageTo(target, AbyssFoeKind.GRAB_SHARE * mult(), true)) && target instanceof ServerPlayer player) {
-            abbi.hit(player);
+        // (Held where it is now.)
+        entityData.set(AIM, new Vector3f((float) on.getX(), (float) on.getY(), (float) on.getZ()));
+        level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("something.se.se_bs_drowning"), SoundSource.HOSTILE, 1, 0.9F);
+        if (on.hurt(damageSources().mobAttack(this), damageTo(on, GRAB_SHARE * mult(), true))) {
+            abbi.hit(on);
+            AbbiEntity.shake(on);
         }
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, GRAB_HOLD, 9, false, false));
-        target.addEffect(new MobEffectInstance(MobEffects.JUMP, GRAB_HOLD, 250, false, false));
-        if (EmotionUtil.get(target).family() != Emotion.AFRAID) {
-            EmotionUtil.setAndSync(target, Emotion.AFRAID);
+        on.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, GRAB_HOLD, 9, false, false));
+        on.addEffect(new MobEffectInstance(MobEffects.JUMP, GRAB_HOLD, 250, false, false));
+        if (EmotionUtil.get(on).family() != Emotion.AFRAID) {
+            EmotionUtil.setAndSync(on, Emotion.AFRAID);
         }
-        if (EmotionUtil.get(target).family() != Emotion.AFRAID) {
-            StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this);
+        if (EmotionUtil.get(on).family() != Emotion.AFRAID) {
+            StatDowns.lower(on, ModEffects.SPEED_DOWN, 1, this);
         }
     }
 
@@ -303,53 +357,27 @@ public class AbbiTentacle extends OmoriFoe {
             return;
         }
         Entity e = ((ServerLevel) level()).getEntity(held);
-        if (!(e instanceof LivingEntity target) || !target.isAlive() || tickCount >= heldUntil) {
+        if (!(e instanceof ServerPlayer on) || !on.isAlive() || tickCount >= heldUntil) {
             held = null;
             return;
         }
         Vec3 at = aim();
-        if (target.position().distanceToSqr(at) > 0.04) {
-            if (target instanceof ServerPlayer player) {
-                player.teleportTo(at.x, at.y, at.z);
-            } else {
-                target.setPos(at);
-            }
+        if (on.position().distanceToSqr(at) > 0.04) {
+            on.teleportTo(at.x, at.y, at.z);
         }
-        target.setDeltaMovement(Vec3.ZERO);
+        on.setDeltaMovement(Vec3.ZERO);
     }
 
-    /** Dark liquid at its target, from further off: its ATTACK, DEFENSE and SPEED down. */
+    /** Its GOOP lands: dark goo all over its target, from further off: its ATTACK, DEFENSE and SPEED down. */
     private void goop() {
-        LivingEntity target = nearestAt(aim(), 3);
-        if (target == null) {
+        ServerPlayer on = landsOn(GOOP_REACH);
+        if (on == null) {
             return;
         }
-        ServerLevel level = (ServerLevel) level();
-        Vec3 from = position().add(0, 5, 0), to = target.getEyePosition();
-        for (int i = 0; i <= 12; i++) {
-            Vec3 p = from.lerp(to, i / 12.0);
-            level.sendParticles(ParticleTypes.SQUID_INK, p.x, p.y, p.z, 2, 0.05, 0.05, 0.05, 0.0);
-        }
-        level.sendParticles(ParticleTypes.SQUID_INK, to.x, to.y, to.z, 20, 0.3, 0.4, 0.3, 0.05);
-        level.playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("blackspace.se.ft_gross"), SoundSource.HOSTILE, 1, 1);
-        StatDowns.lower(target, ModEffects.ATTACK_DOWN, 1, this);
-        StatDowns.lower(target, ModEffects.DEFENSE_DOWN, 1, this);
-        StatDowns.lower(target, ModEffects.SPEED_DOWN, 1, this);
-    }
-
-    @Nullable
-    private LivingEntity nearestAt(Vec3 at, double within) {
-        Player best = null;
-        double bestFar = within * within;
-        for (Player player : level().getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(within + 2))) {
-            // (Its middle or its eyes, whichever is nearer what it aimed at.)
-            double d = Math.min(player.getBoundingBox().getCenter().distanceToSqr(at), player.getEyePosition().distanceToSqr(at));
-            if (d <= bestFar && TheAbyss.there(player) && !player.isCreative() && horizontal(player.position()) <= GOOP_REACH + 2) {
-                bestFar = d;
-                best = player;
-            }
-        }
-        return best;
+        AbbiEntity.shake(on);
+        StatDowns.lower(on, ModEffects.ATTACK_DOWN, 1, this);
+        StatDowns.lower(on, ModEffects.DEFENSE_DOWN, 1, this);
+        StatDowns.lower(on, ModEffects.SPEED_DOWN, 1, this);
     }
 
     // ---------------------------------------------------------------- hit
@@ -369,10 +397,16 @@ public class AbbiTentacle extends OmoriFoe {
         return hurt;
     }
 
-    /** For tests: that act now, aimed there; its own turns held off a while. */
+    /** For tests: that act now on whoever is nearest where it is aimed (OMORI's animation over it); its turns held off a while. */
     public void actForTests(Act act, Vec3 aim) {
         nextTurn = tickCount + 20 * 30;
-        act(act, aim);
+        AbbiEntity abbi = abbi();
+        ServerPlayer on = abbi == null ? null : abbi.targetFor(aim);
+        if (on == null || act == Act.IDLE) {
+            act(act, aim);
+            return;
+        }
+        start(act, on);
     }
 
     /** For tests: its own turns held off a long while (or let go again). */

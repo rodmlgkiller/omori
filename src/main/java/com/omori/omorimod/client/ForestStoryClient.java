@@ -94,6 +94,8 @@ public final class ForestStoryClient {
             case "fx:deep_well_in" -> DeepWellClient.cameIn();
             case "fx:deep_well_out" -> DeepWellClient.cameOut();
             case "fx:abyss_in" -> AbyssClient.arrived();
+            case "fx:abyss_climb_up" -> AbyssClient.climbing(true);
+            case "fx:abyss_climb_down" -> AbyssClient.climbing(false);
             case "fx:abyss_out" -> {
                 // (Back up in the DEEP WELL: the black lifts by itself, FearBlackout.)
             }

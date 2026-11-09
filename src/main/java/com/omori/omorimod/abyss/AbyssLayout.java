@@ -4,15 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * THE ABYSS's floors as they are laid out (after OMORI's ABYSS maps, one block a tile: their islands of floor in the
- * dark, its waterfalls, ladders, WATERMELONS, whirlpools, those met there), all in one x/z frame, each floor at its own
+ * THE ABYSS's floors as they are laid out (after OMORI's ABYSS maps, one block a tile: each floor a cave, its floor walled
+ * and roofed round, its waterfalls, ladders, rays of light, WATERMELONS, whirlpools, those met there), all in one x/z frame, each floor at its own
  * height, a floor's ladder right over where it comes down on the one under it. The server builds it from this
  * (AbyssBuilder) and puts its creatures there (AbyssSpawns); the client draws its waterfalls and KEYS from it.
  * <pre>
  * ENTRANCE TO ABYSS  the long hollow corridor the KEYS float along; a ladder down at its end.
  * ABYSS HUB          islands joined by paths, its waterfalls; an island of its own (its ladder comes up from LOWER 1).
  * ABYSS LOWER 1      a big cave round a hole, SHARK FINS; ladders up (to the HUB's island) and down.
- * ABYSS LOWER 2      darker; LILIS; HITCHHIKER; three ladders down: to two rooms of LOWER 3 and its corridor.
+ * ABYSS LOWER 2      darker; LILIS; a ray of light; three ladders down: to two rooms of LOWER 3 and its corridor.
  * ABYSS LOWER 3      rooms of their own (MERCI; ANGI) and the corridor down.
  * ABYSS LOWER 4      rooms joined only by whirlpools; LITTLE ONES, bones, AUBREY?; the checkpoint and its long ladder.
  * ABYSS FINAL        ABBI'S LAIR: a hall of static, her picnic by the ladder, her at its end.
@@ -23,12 +23,12 @@ public final class AbyssLayout {
     /** The floors, top down: the y of each one's top blocks (stood on at y + 1). */
     public enum Floor {
         // (Its floors lit all alike, each its own colour, darker the deeper, as OMORI's maps; their dark, the fog's: AbyssClient.)
-        ENTRANCE(208, 0x6F86FF, 15),
-        HUB(192, 0x4E70FF, 15),
-        LOWER_1(176, 0x3A55E8, 15),
-        LOWER_2(160, 0x3340B8, 15),
-        LOWER_3(144, 0x332E9C, 15),
-        LOWER_4(128, 0x2E2478, 15),
+        ENTRANCE(208, 0x3359FF, 15),
+        HUB(192, 0x456EFF, 15),
+        LOWER_1(176, 0x2444FF, 15),
+        LOWER_2(160, 0x1D2FE5, 15),
+        LOWER_3(144, 0x000EB9, 15),
+        LOWER_4(128, 0x141553, 15),
         FINAL(100, 0x141414, 0);
 
         public final int y;
@@ -144,13 +144,145 @@ public final class AbyssLayout {
                 grid[(x - MIN_X) * SPAN_Z + (z - MIN_Z)] = in;
             }
         }
-        // (A ladder's shaft through the floor over it.)
-        for (Ladder l : LADDERS) {
-            if (l.upper() == f) {
-                grid[(l.x() - MIN_X) * SPAN_Z + (l.z() - MIN_Z)] = false;
+        // (LOWER 4's whirlpools all on its floor, all three blocks by three of each.)
+        if (f == Floor.LOWER_4) {
+            for (Whirlpool w : WHIRLPOOLS) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        grid[(w.x() + dx - MIN_X) * SPAN_Z + (w.z() + dz - MIN_Z)] = true;
+                    }
+                }
+            }
+        }
+        // (LOWER 4's walls of rock: walls of its caves, not floor.)
+        for (Wall w : WALLS) {
+            if (w.floor() != f) {
+                continue;
+            }
+            int n = Math.max(Math.abs(w.x1() - w.x0()), Math.abs(w.z1() - w.z0()));
+            for (int i = 0; i <= n; i++) {
+                int x = w.x0() + (n == 0 ? 0 : (w.x1() - w.x0()) * i / n), z = w.z0() + (n == 0 ? 0 : (w.z1() - w.z0()) * i / n);
+                if (x >= MIN_X && x <= MAX_X && z >= MIN_Z && z <= MAX_Z) {
+                    grid[(x - MIN_X) * SPAN_Z + (z - MIN_Z)] = false;
+                }
             }
         }
         return grid;
+    }
+
+    // ---------------------------------------------------------------- its caves
+
+    /** How tall its caves are over their floors (blocks of air): at least, at most (each spot its own, as a cave's roof goes). */
+    public static final int LOW = 5, HIGH = 7;
+    /** How tall the holes through a cave's roof go (a ladder's up, a ray of light's), over the roof's underside. */
+    public static final int SHAFT = 3;
+
+    /** How many blocks of air there are over a floor's (x, z) (its cave's roof just over that): ABBI'S LAIR's, its walls'. */
+    public static int ceiling(Floor f, int x, int z) {
+        if (f == Floor.FINAL) {
+            return LAIR_TALL;
+        }
+        int k = f.ordinal();
+        double n = Math.sin(x * 0.31 + k * 1.7) * Math.sin(z * 0.27 - x * 0.11 + k) + 0.5 * Math.sin((x + z) * 0.19 + k * 2.3);
+        int h = LOW + (int) Math.round((n + 1.5) / 3 * (HIGH - LOW));
+        return Math.max(LOW, Math.min(HIGH, h));
+    }
+
+    /** Whether (x, z) of that floor is one of its caves' walls: not floor, but beside some (corners too). */
+    public static boolean wallAt(Floor f, int x, int z) {
+        if (floorAt(f, x, z)) {
+            return false;
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if ((dx != 0 || dz != 0) && floorAt(f, x + dx, z + dz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Where one stands by (x, z) of a floor (a ladder's foot, a ladder's hole), facing away from it: the first spot of floor
+     * beside it (south, north, east, west, then the corners) that is nothing else; its x, z and yaw.
+     */
+    public static double[] beside(Floor f, int x, int z) {
+        int[][] ways = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+        for (int[] w : ways) {
+            int bx = x + w[0], bz = z + w[1];
+            if (floorAt(f, bx, bz) && free(f, bx, bz)) {
+                float yaw = (float) Math.toDegrees(Math.atan2(-w[0], w[1]));
+                return new double[]{bx + 0.5, bz + 0.5, yaw};
+            }
+        }
+        return new double[]{x + 0.5, z + 1.5, 0};
+    }
+
+    /** Whether nothing is on (x, z) of that floor (no ladder, WATERMELON, whirlpool, ray of light). */
+    private static boolean free(Floor f, int x, int z) {
+        for (Ladder l : LADDERS) {
+            if ((l.upper() == f || l.lower() == f) && l.x() == x && l.z() == z) {
+                return false;
+            }
+        }
+        for (Melon m : MELONS) {
+            if (m.floor() == f && m.x() == x && m.z() == z) {
+                return false;
+            }
+        }
+        for (Light l : LIGHTS) {
+            if (l.floor() == f && Math.abs(l.x() - (x + 0.5)) < 1 && Math.abs(l.z() - (z + 0.5)) < 1) {
+                return false;
+            }
+        }
+        return f != Floor.LOWER_4 || whirlpoolAt(x, z) < 0;
+    }
+
+    /** A waterfall down a cave's wall: the middle of its foot (x, z, against the wall), which way it faces (into the cave), how tall. */
+    public record Fall(Floor floor, double x, double z, int nx, int nz, int tall) {
+    }
+
+    private static volatile List<Fall> falls;
+
+    /** Its waterfalls, each on the bit of cave wall nearest where it was put (worked out once). */
+    public static List<Fall> falls() {
+        List<Fall> out = falls;
+        if (out == null) {
+            out = new ArrayList<>();
+            for (Waterfall w : WATERFALLS) {
+                Fall best = null;
+                double far = Double.MAX_VALUE;
+                int cx = (int) Math.floor(w.x()), cz = (int) Math.floor(w.z());
+                for (int x = cx - 14; x <= cx + 14; x++) {
+                    for (int z = cz - 14; z <= cz + 14; z++) {
+                        if (!floorAt(w.floor(), x, z) || !free(w.floor(), x, z)) {
+                            continue;
+                        }
+                        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                            if (!wallAt(w.floor(), x + d[0], z + d[1])) {
+                                continue;
+                            }
+                            double fx = x + 0.5 + d[0] * 0.47, fz = z + 0.5 + d[1] * 0.47;
+                            double dd = (fx - w.x()) * (fx - w.x()) + (fz - w.z()) * (fz - w.z());
+                            boolean taken = false;
+                            for (Fall o : out) {
+                                taken |= o.floor() == w.floor() && Math.abs(o.x() - fx) + Math.abs(o.z() - fz) < 3;
+                            }
+                            if (!taken && dd < far) {
+                                far = dd;
+                                best = new Fall(w.floor(), fx, fz, -d[0], -d[1], ceiling(w.floor(), x, z));
+                            }
+                        }
+                    }
+                }
+                if (best != null) {
+                    out.add(best);
+                }
+            }
+            falls = out;
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- what is on them
@@ -183,6 +315,13 @@ public final class AbyssLayout {
     public record Wall(Floor floor, int x0, int z0, int x1, int z1, int tall) {
     }
 
+    /**
+     * A ray of light falling on (x, z) of a floor through a hole in its cave's roof, where the HITCHHIKER waits in OMORI:
+     * whoever stands under it is asked whether to leave THE ABYSS (TheAbyss).
+     */
+    public record Light(Floor floor, double x, double z) {
+    }
+
     public static final List<Ladder> LADDERS = new ArrayList<>();
     public static final List<Melon> MELONS = new ArrayList<>();
     public static final List<Whirlpool> WHIRLPOOLS = new ArrayList<>();
@@ -190,16 +329,17 @@ public final class AbyssLayout {
     public static final List<Spawn> SPAWNS = new ArrayList<>();
     public static final List<Waterfall> WATERFALLS = new ArrayList<>();
     public static final List<Wall> WALLS = new ArrayList<>();
+    public static final List<Light> LIGHTS = new ArrayList<>();
 
     /** Where one comes in (from the DEEP WELL's holes): the ENTRANCE's west end, facing east along it. */
     public static final double ARRIVE_X = -27.5, ARRIVE_Z = -29.5;
     public static final float ARRIVE_YAW = -90;
 
     /** ABBI'S LAIR: its hall (x from, x to, z from, z to), its walls' height; ABBI's head's middle, how big it is. */
-    public static final int LAIR_X0 = 54, LAIR_X1 = 144, LAIR_Z0 = 95, LAIR_Z1 = 107, LAIR_TALL = 14;
+    public static final int LAIR_X0 = 54, LAIR_X1 = 144, LAIR_Z0 = 95, LAIR_Z1 = 107, LAIR_TALL = 9;
     public static final double ABBI_X = 137.5, ABBI_Z = 101.5;
     /** Coming this far east (x) into the lair, ABBI wakes. */
-    public static final double ABBI_WAKES_AT = 106;
+    public static final double ABBI_WAKES_AT = 118;
     /** Her picnic, by the ladder's foot. */
     public static final int PICNIC_X = 59, PICNIC_Z = 103;
 
@@ -210,7 +350,7 @@ public final class AbyssLayout {
         // ENTRANCE TO ABYSS: one long hollow corridor, the KEYS float along it (client); the ladder down at its end.
         path(E, 5, -31, -29.5, 13, -29.5);
         LADDERS.add(new Ladder(E, H, 10, -30));
-        FIGURES.add(new Figure(E, -23.5, -31.5, "hitchhiker", 0));
+        LIGHTS.add(new Light(E, -24.5, -31.5));
 
         // ABYSS HUB.
         blob(H, 8, -28, 5);
@@ -269,7 +409,7 @@ public final class AbyssLayout {
         LADDERS.add(new Ladder(L2, L3, 40, 58));
         LADDERS.add(new Ladder(L2, L3, 3, 27));
         LADDERS.add(new Ladder(L2, L3, 5, 63));
-        FIGURES.add(new Figure(L2, 14.5, 38.5, "hitchhiker", 45));
+        LIGHTS.add(new Light(L2, 12.5, 39.5));
         MELONS.add(new Melon(L2, 11, 48, "combo_meal"));
         SPAWNS.add(new Spawn(L2, 30.5, 54.5, "lilli"));
         SPAWNS.add(new Spawn(L2, 36.5, 57.5, "lilli"));
@@ -279,7 +419,7 @@ public final class AbyssLayout {
         // ABYSS LOWER 3: rooms of their own, and the corridor down.
         blob(L3, 40, 60, 5);
         MELONS.add(new Melon(L3, 37, 63, "life_jam"));
-        MELONS.add(new Melon(L3, 44, 62, "spaghetti"));
+        MELONS.add(new Melon(L3, 43, 62, "spaghetti"));
         SPAWNS.add(new Spawn(L3, 41.5, 63.5, "merci"));
         blob(L3, 3, 26, 4);
         MELONS.add(new Melon(L3, 1, 23, "s_berry_smoothie"));
@@ -288,7 +428,7 @@ public final class AbyssLayout {
         path(L3, 3, 5, 63, 28, 66);
         blob(L3, 29, 66, 3);
         SPAWNS.add(new Spawn(L3, 16.5, 64.5, "merci"));
-        FIGURES.add(new Figure(L3, 24.5, 63.5, "hitchhiker", 0));
+        LIGHTS.add(new Light(L3, 27.5, 67.5));
         LADDERS.add(new Ladder(L3, L4, 29, 66));
 
         // ABYSS LOWER 4: rooms joined only by whirlpools (two ways each: k and k ^ 1 are a pair).
@@ -310,7 +450,7 @@ public final class AbyssLayout {
                 {56, 36}, {68, 27},   // ROOM 2 <-> the little room (its top right one)
                 {49, 76}, {60, 76},   // upper rooms
                 {64, 78}, {71, 63},
-                {18, 94}, {56, 90},   // ROOM 3 <-> ROOM 4 (by the HITCHHIKER)
+                {18, 94}, {56, 90},   // ROOM 3 <-> ROOM 4 (by the ray of light)
                 {27, 94}, {27, 110},  // ROOM 3 <-> the long room
         };
         for (int i = 0; i < pools.length; i++) {
@@ -329,20 +469,22 @@ public final class AbyssLayout {
         SPAWNS.add(new Spawn(L4, 60.5, 103.5, "merci"));
         SPAWNS.add(new Spawn(L4, 68.0, 103.0, "lilli"));
         SPAWNS.add(new Spawn(L4, 60.5, 98.5, "lilli"));
-        FIGURES.add(new Figure(L4, 16.5, 91.5, "hitchhiker", -90));
+        LIGHTS.add(new Light(L4, 19.5, 90.5));
         FIGURES.add(new Figure(L4, 18.5, 86.5, "aubrey", 135));
-        for (double[] o : new double[][]{{25.5, 61.5}, {26.5, 67.5}, {54.5, 44.5}, {23.5, 92.5}, {10.5, 109.5}, {67.5, 104.5}, {46.5, 72.5}}) {
+        for (double[] o : new double[][]{{25.5, 61.5}, {26.5, 67.5}, {53.5, 43.5}, {23.5, 92.5}, {10.5, 109.5}, {67.5, 104.5}, {46.5, 72.5}}) {
             FIGURES.add(new Figure(L4, o[0], o[1], "little_one", (float) (o[0] * 37 % 360)));
         }
         WALLS.add(new Wall(L4, 48, 34, 56, 34, 4));
         WALLS.add(new Wall(L4, 16, 86, 16, 93, 4));
-        WALLS.add(new Wall(L4, 59, 95, 69, 95, 4));
-        for (double[] b : new double[][]{{50.5, 35.5}, {54.5, 35.5}, {17.5, 89.5}, {61.5, 96.5}, {64.5, 96.5}, {67.5, 96.5}}) {
-            FIGURES.add(new Figure(L4, b[0], b[1], "bones", b[1] > 95 || b[1] < 36 ? 0 : -90));
+        WALLS.add(new Wall(L4, 62, 95, 69, 95, 4));
+        double[][] bones = {{50.5, 35.5}, {54.5, 35.5}, {17.5, 89.5}, {63.5, 96.5}, {65.5, 96.5}, {67.5, 96.5}};
+        for (int i = 0; i < bones.length; i++) {
+            // (Whose: AUBREY's, KEL's, HERO's, BASIL's, one more: AbyssFigure's variant.)
+            FIGURES.add(new Figure(L4, bones[i][0], bones[i][1], "bones:" + i % 5, bones[i][1] > 95 || bones[i][1] < 36 ? 0 : -90));
         }
 
         // ABYSS FINAL: ABBI'S LAIR (built as a hall: AbyssBuilder), the dark picnic by the ladder (rested at: AbyssFigure).
-        FIGURES.add(new Figure(F, 62.5, 98.5, "hitchhiker", -90));
+        LIGHTS.add(new Light(F, 62.5, 98.5));
         FIGURES.add(new Figure(F, PICNIC_X + 0.5, PICNIC_Z + 0.5, "picnic", 0));
     }
 

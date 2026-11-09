@@ -30,7 +30,7 @@ import java.util.Locale;
 
 /**
  * Who is down in THE ABYSS, each where it belongs (AbyssLayout), whenever its place is loaded with its things (one set
- * down before would be lost): its figures (the HITCHHIKER, AUBREY?, bones, LITTLE ONES: one faded away comes back a long
+ * down before would be lost): its figures (AUBREY?, the heads on the walls, LITTLE ONES, the picnic: one faded away comes back a long
  * while later), its creatures (a REVERSE MERMAID, SHARK FINS; LILIS, MERCIS, ANGIS: THE ABYSS's, of OMORI's level there,
  * giving nothing; one beaten comes back some minutes later; none of them wanders off its island), the Z KEY at the
  * ENTRANCE's end (where OMORI's is), and ABBI in her lair (unless she is gone).
@@ -67,12 +67,12 @@ public final class AbyssSpawns {
         long now = level.getGameTime();
         for (int i = 0; i < AbyssLayout.FIGURES.size(); i++) {
             AbyssLayout.Figure f = AbyssLayout.FIGURES.get(i);
-            String key = "figure_" + i;
+            String key = "fig_" + i;
             Vec3 at = new Vec3(f.x(), f.floor().y + 1, f.z());
             if (loaded(level, at) && find(level, key, at) == null && back(key, now, f.who().equals("little_one") ? LITTLE_ONE_BACK : 0)) {
                 AbyssFigure figure = AbyssEntities.FIGURE.get().create(level);
                 if (figure != null) {
-                    figure.setWho(AbyssFigure.Who.of(f.who()));
+                    figure.setFrom(f.who());
                     figure.moveTo(at.x, at.y, at.z, f.yaw(), 0);
                     figure.addTag(TAG + key);
                     level.addFreshEntity(figure);

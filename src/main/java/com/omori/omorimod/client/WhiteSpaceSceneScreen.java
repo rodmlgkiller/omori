@@ -444,7 +444,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             case com.omori.omorimod.headspace.DaddyLongLegs.BACK -> screen.daddyLine("back");
             case com.omori.omorimod.headspace.DaddyLongLegs.BUSY -> screen.daddyLine("busy");
             case com.omori.omorimod.headspace.DaddyLongLegs.NOTHING -> screen.daddyLine("nothing");
-            case com.omori.omorimod.abyss.AbyssFigure.HITCHHIKER_BEAT -> screen.hitchhiker();
+            case com.omori.omorimod.abyss.TheAbyss.LIGHT_BEAT -> screen.abyssLight();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -608,23 +608,21 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     private static final String ABYSS = "abyss." + OmoriMod.MOD_ID + ".";
 
-    /** THE ABYSS's HITCHHIKER (abyss/AbyssFigure): his word, then whether OMORI goes back up (yes: abyss/TheAbyss.up). */
-    private void hitchhiker() {
+    /** A ray of light down in THE ABYSS (abyss/TheAbyss, where OMORI's HITCHHIKER waits): leave it? (yes: abyss/TheAbyss.up). */
+    private void abyssLight() {
         boxLow = true;
-        Component name = Component.translatable(ABYSS + "hitchhiker.name");
-        then(message(name, Component.translatable(ABYSS + "hitchhiker.0")));
-        then(message(name, Component.translatable(ABYSS + "hitchhiker.1"), List.of(line("yes"), line("no")), 1, choice -> {
+        then(message(Component.translatable(ABYSS + "light.0")));
+        then(message(Component.translatable(ABYSS + "light.1"), List.of(line("yes"), line("no")), 1, choice -> {
             if (choice == 0) {
-                now(message(name, Component.translatable(ABYSS + "hitchhiker.yes")), send(WhiteSpaceActionPayload.Action.ABYSS_LEAVE));
-            } else {
-                now(message(name, Component.translatable(ABYSS + "hitchhiker.no")));
+                now(send(WhiteSpaceActionPayload.Action.ABYSS_LEAVE));
             }
         }));
     }
 
     /**
-     * ABBI beaten (abyss/AbbiEntity): OMORI's eyes on her; she says she is sorry, begs to be forgiven; forgive her or not
-     * (no way out of it). Forgiven, she thanks OMORI and tells of her tentacles across HEADSPACE; not, she fades away.
+     * ABBI beaten (abyss/AbbiEntity), as in OMORI (sidequest_dreamworld_tentacle): OMORI's eyes on her; she is sorry, she is
+     * eight small pools across HEADSPACE, she brings offerings there; she begs to be forgiven: YES or NO (no way out of it).
+     * Forgiven, she thanks the DREAMER; not, she fades away (ABBI'S EYE left: abyss/AbbiEntity).
      */
     private void abbiBeaten(int id) {
         boxLow = true;
@@ -632,16 +630,16 @@ public class WhiteSpaceSceneScreen extends Screen {
         then(wait(6), call(() -> {
             Minecraft mc = Minecraft.getInstance();
             net.minecraft.world.entity.Entity abbi = mc.level == null ? null : mc.level.getEntity(id);
-            net.minecraft.world.phys.Vec3 face = abbi != null ? abbi.position().add(-3.0, 3.3, -1.3)
+            net.minecraft.world.phys.Vec3 face = abbi != null ? abbi.position().add(0, com.omori.omorimod.abyss.AbbiEntity.EYE, 0)
                     : mc.player == null ? net.minecraft.world.phys.Vec3.ZERO : mc.player.getEyePosition().add(mc.player.getLookAngle().scale(6));
             ForestStoryClient.focus(face, 12);
         }), wait(16));
         then(message(name, Component.translatable(ABYSS + "abbi.sorry")));
-        then(message(name, Component.translatable(ABYSS + "abbi.beg"), List.of(Component.translatable(ABYSS + "abbi.forgive"),
-                Component.translatable(ABYSS + "abbi.not_forgive")), -1, choice -> {
+        then(message(name, Component.translatable(ABYSS + "abbi.pools")));
+        then(message(name, Component.translatable(ABYSS + "abbi.offerings")));
+        then(message(name, Component.translatable(ABYSS + "abbi.beg"), List.of(line("yes"), line("no")), -1, choice -> {
             if (choice == 0) {
                 now(send(WhiteSpaceActionPayload.Action.ABBI_FORGIVE), message(name, Component.translatable(ABYSS + "abbi.thanks")),
-                        message(name, Component.translatable(ABYSS + "abbi.pools")), message(name, Component.translatable(ABYSS + "abbi.offerings")),
                         call(ForestStoryClient::unfocus), wait(6));
             } else {
                 now(send(WhiteSpaceActionPayload.Action.ABBI_KILL), wait(com.omori.omorimod.abyss.AbbiEntity.DIE * 3 - 30),

@@ -1,34 +1,34 @@
 package com.omori.omorimod.abyss;
 
 import com.omori.omorimod.charm.Charms;
-import com.omori.omorimod.deepwell.DeepWellBlocks;
 import com.omori.omorimod.melon.WatermelonBlocks;
 import com.omori.omorimod.melon.WatermelonLoot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * THE ABYSS built out of its layout (AbyssLayout), once (TheAbyss's saved data says which way it was built; a newer way:
  * built again, what stood there cleared first):
  * <ul>
- * <li>each floor's islands: its floor blocks on top (giving that floor's light), rock under them;</li>
- * <li>round every island, unseen walls (DeepWellBlocks.WALL: nobody walks off into the dark, as nobody can in OMORI);</li>
- * <li>its ladders: a shaft through the floor above, a post of rock beside it from the floor below to over the floor above,
- * the pink ladder up it all the way;</li>
- * <li>LOWER 4's whirlpools, its walls of rock (bones hang on them), every WATERMELON (blue: a CHARM's; green: a thing's);</li>
- * <li>ABBI'S LAIR: a hall of static, its floor black.</li>
+ * <li>each floor a cave: its floor blocks (giving that floor's light), rock under them, air over them as tall as its roof
+ * goes there (AbyssLayout.ceiling), its roof of rock over that, walls of rock all round (OMORI's dark purple spikes);</li>
+ * <li>its ladders: down, a hole in the upper floor with the ladder in it; up, the ladder standing on the lower floor up
+ * into a hole in its roof (a short shaft, black inside);</li>
+ * <li>its rays of light: a hole in the roof (the light itself is drawn: client/AbyssClient);</li>
+ * <li>LOWER 4's whirlpools, every WATERMELON (blue: a CHARM's; green: a thing's);</li>
+ * <li>ABBI'S LAIR: a hall of static, walls and roof, its floor black.</li>
  * </ul>
  */
 public final class AbyssBuilder {
 
     /** The way it is built now. */
-    public static final int VERSION = 2;
-    /** How tall the unseen walls round its islands stand (blocks over the floor). */
-    private static final int WALL_UP = 3;
+    public static final int VERSION = 3;
+    /** How far up the walls of a cave go over its floor (over its highest roof). */
+    private static final int WALL_UP = AbyssLayout.HIGH + 2;
 
     private AbyssBuilder() {
     }
@@ -55,7 +55,7 @@ public final class AbyssBuilder {
         if (TheAbyss.built(level.getServer()) > 0) {
             for (int x = x0; x <= x1; x++) {
                 for (int z = z0; z <= z1; z++) {
-                    for (int y = AbyssLayout.Floor.FINAL.y - 4; y < AbyssLayout.Floor.ENTRANCE.y + 8; y++) {
+                    for (int y = AbyssLayout.Floor.FINAL.y - 4; y < AbyssLayout.Floor.ENTRANCE.y + WALL_UP + AbyssLayout.SHAFT + 6; y++) {
                         if (!level.getBlockState(p.set(x, y, z)).isAir()) {
                             level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
                         }
@@ -63,87 +63,74 @@ public final class AbyssBuilder {
                 }
             }
         }
-        BlockState wall = DeepWellBlocks.WALL.get().defaultBlockState();
-        BlockState rock = AbyssBlocks.ROCK.get().defaultBlockState();
+        BlockState rock = AbyssBlocks.ROCK.get().defaultBlockState(), black = AbyssBlocks.BLACK.get().defaultBlockState();
         for (AbyssLayout.Floor floor : AbyssLayout.Floor.values()) {
             if (floor == AbyssLayout.Floor.FINAL) {
                 continue;
             }
+            int y = floor.y;
             BlockState top = AbyssBlocks.FLOOR.get().defaultBlockState().setValue(AbyssBlocks.LIGHT, floor.light);
-            for (int x = AbyssLayout.MIN_X; x <= AbyssLayout.MAX_X; x++) {
-                for (int z = AbyssLayout.MIN_Z; z <= AbyssLayout.MAX_Z; z++) {
-                    if (!AbyssLayout.floorAt(floor, x, z)) {
-                        continue;
-                    }
-                    level.setBlock(p.set(x, floor.y, z), top, 2 | 16);
-                    for (int d = 1; d < AbyssLayout.THICK; d++) {
-                        level.setBlock(p.set(x, floor.y - d, z), rock, 2 | 16);
-                    }
-                }
-            }
-            // Unseen walls round it, but not over a ladder's shaft through it.
             for (int x = AbyssLayout.MIN_X - 1; x <= AbyssLayout.MAX_X + 1; x++) {
                 for (int z = AbyssLayout.MIN_Z - 1; z <= AbyssLayout.MAX_Z + 1; z++) {
-                    if (AbyssLayout.floorAt(floor, x, z) || shaft(floor, x, z) || !nextToFloor(floor, x, z)) {
-                        continue;
-                    }
-                    for (int y = 1; y <= WALL_UP; y++) {
-                        level.setBlock(p.set(x, floor.y + y, z), wall, 2 | 16);
+                    if (AbyssLayout.floorAt(floor, x, z)) {
+                        int h = AbyssLayout.ceiling(floor, x, z);
+                        level.setBlock(p.set(x, y, z), top, 2 | 16);
+                        for (int d = 1; d < AbyssLayout.THICK; d++) {
+                            level.setBlock(p.set(x, y - d, z), rock, 2 | 16);
+                        }
+                        for (int d = h + 1; d <= WALL_UP; d++) {
+                            level.setBlock(p.set(x, y + d, z), rock, 2 | 16);
+                        }
+                    } else if (AbyssLayout.wallAt(floor, x, z)) {
+                        for (int d = -(AbyssLayout.THICK - 1); d <= WALL_UP; d++) {
+                            level.setBlock(p.set(x, y + d, z), rock, 2 | 16);
+                        }
                     }
                 }
             }
         }
-        // ABBI'S LAIR.
+        // ABBI'S LAIR: its floor black, its walls and roof static.
         int fy = AbyssLayout.Floor.FINAL.y;
-        BlockState black = AbyssBlocks.BLACK.get().defaultBlockState(), noise = AbyssBlocks.STATIC.get().defaultBlockState();
+        BlockState noise = AbyssBlocks.STATIC.get().defaultBlockState();
         for (int x = AbyssLayout.LAIR_X0 - 1; x <= AbyssLayout.LAIR_X1 + 1; x++) {
             for (int z = AbyssLayout.LAIR_Z0 - 1; z <= AbyssLayout.LAIR_Z1 + 1; z++) {
                 boolean edge = x < AbyssLayout.LAIR_X0 || x > AbyssLayout.LAIR_X1 || z < AbyssLayout.LAIR_Z0 || z > AbyssLayout.LAIR_Z1;
                 level.setBlock(p.set(x, fy, z), edge ? noise : black, 2 | 16);
                 level.setBlock(p.set(x, fy - 1, z), black, 2 | 16);
-                if (edge) {
-                    for (int y = 1; y <= AbyssLayout.LAIR_TALL; y++) {
+                for (int y = 1; y <= AbyssLayout.LAIR_TALL + 1; y++) {
+                    if (edge || y == AbyssLayout.LAIR_TALL + 1) {
                         level.setBlock(p.set(x, fy + y, z), noise, 2 | 16);
                     }
                 }
             }
         }
-        // LOWER 4's walls of rock.
-        for (AbyssLayout.Wall w : AbyssLayout.WALLS) {
-            int n = Math.max(Math.abs(w.x1() - w.x0()), Math.abs(w.z1() - w.z0()));
-            for (int i = 0; i <= n; i++) {
-                int x = w.x0() + (n == 0 ? 0 : (w.x1() - w.x0()) * i / n), z = w.z0() + (n == 0 ? 0 : (w.z1() - w.z0()) * i / n);
-                for (int y = 1; y <= w.tall(); y++) {
-                    level.setBlock(p.set(x, w.floor().y + y, z), rock, 2 | 16);
-                }
-            }
-        }
-        // The ladders: the post first (what each ladder hangs on), then the ladder.
+        // The ladders: down, a hole in the upper floor; up, the ladder up through a hole in the lower one's roof.
         for (AbyssLayout.Ladder l : AbyssLayout.LADDERS) {
-            int from = l.lower().y + 1, to = l.upper().y + 2;
-            for (int y = from; y <= to; y++) {
-                level.setBlock(p.set(l.x(), y, l.z() + 1), rock, 2 | 16);
-            }
-            BlockState ladder = AbyssBlocks.LADDER.get().defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
-            for (int y = from; y <= to; y++) {
+            level.setBlock(p.set(l.x(), l.upper().y, l.z()), AbyssBlocks.LADDER_HOLE.get().defaultBlockState()
+                    .setValue(AbyssBlocks.LIGHT, l.upper().light), 2 | 16);
+            double[] foot = AbyssLayout.beside(l.lower(), l.x(), l.z());
+            Direction facing = Direction.fromYRot(foot[2]);
+            BlockState ladder = AbyssBlocks.LADDER.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing);
+            int roof = shaft(level, l.lower(), l.x(), l.z(), l.lower() == AbyssLayout.Floor.FINAL ? noise : black, rock);
+            for (int y = l.lower().y + 1; y < roof; y++) {
                 level.setBlock(p.set(l.x(), y, l.z()), ladder, 2 | 16);
             }
+        }
+        // The rays of light's holes.
+        for (AbyssLayout.Light light : AbyssLayout.LIGHTS) {
+            shaft(level, light.floor(), (int) Math.floor(light.x()), (int) Math.floor(light.z()),
+                    light.floor() == AbyssLayout.Floor.FINAL ? noise : rock, rock);
         }
         // LOWER 4's whirlpools.
         int wy = AbyssLayout.Floor.LOWER_4.y;
         for (AbyssLayout.Whirlpool w : AbyssLayout.WHIRLPOOLS) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
+                    if (!AbyssLayout.floorAt(AbyssLayout.Floor.LOWER_4, w.x() + dx, w.z() + dz)) {
+                        continue;
+                    }
                     level.setBlock(p.set(w.x() + dx, wy, w.z() + dz),
                             AbyssBlocks.WHIRLPOOL.get().defaultBlockState().setValue(AbyssBlocks.Whirlpool.PART, (dz + 1) * 3 + dx + 1), 2 | 16);
-                    for (int d = 1; d < AbyssLayout.THICK; d++) {
-                        level.setBlock(p.set(w.x() + dx, wy - d, w.z() + dz), rock, 2 | 16);
-                    }
-                    for (int y = 1; y <= WALL_UP; y++) {
-                        if (level.getBlockState(p.set(w.x() + dx, wy + y, w.z() + dz)).is(DeepWellBlocks.WALL.get())) {
-                            level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
-                        }
-                    }
                 }
             }
         }
@@ -156,24 +143,23 @@ public final class AbyssBuilder {
         }
     }
 
-    /** Whether (x, z) is a ladder's shaft through that floor. */
-    private static boolean shaft(AbyssLayout.Floor floor, int x, int z) {
-        for (AbyssLayout.Ladder l : AbyssLayout.LADDERS) {
-            if (l.upper() == floor && l.x() == x && l.z() == z) {
-                return true;
+    /**
+     * A hole up through the roof over (x, z) of a floor: SHAFT blocks of air over where its roof was, lined with
+     * {@code lining}, shut over the top with {@code lid}. Where its top is (the first block of its lid).
+     */
+    private static int shaft(ServerLevel level, AbyssLayout.Floor floor, int x, int z, BlockState lining, BlockState lid) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int roof = floor.y + AbyssLayout.ceiling(floor, x, z) + 1, top = roof + AbyssLayout.SHAFT;
+        for (int y = roof; y < top; y++) {
+            level.setBlock(p.set(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                level.setBlock(p.set(x + d.getStepX(), y, z + d.getStepZ()), lining, 2 | 16);
+            }
+            for (int[] c : new int[][]{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
+                level.setBlock(p.set(x + c[0], y, z + c[1]), lining, 2 | 16);
             }
         }
-        return false;
-    }
-
-    private static boolean nextToFloor(AbyssLayout.Floor floor, int x, int z) {
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if ((dx != 0 || dz != 0) && AbyssLayout.floorAt(floor, x + dx, z + dz)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        level.setBlock(p.set(x, top, z), lid, 2 | 16);
+        return top;
     }
 }

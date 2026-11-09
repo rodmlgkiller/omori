@@ -61,9 +61,10 @@ public final class EnergyBar {
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        // (Not in the fears' arenas, nor fighting KITE KID: the energy goes on, unseen; their bar is up there.)
+        // (Not in the fears' arenas, nor fighting KITE KID or ABBI: the energy goes on, unseen; their bar is up there.)
         if (player == null || mc.options.hideGui || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)
-                || com.omori.omorimod.fear.FearArena.isIn(player.level()) || com.omori.omorimod.client.kitekid.KiteKidClient.fightNear()) {
+                || com.omori.omorimod.fear.FearArena.isIn(player.level()) || com.omori.omorimod.client.kitekid.KiteKidClient.fightNear()
+                || AbyssClient.fighting()) {
             return;
         }
         BattleState battle = OmoriBattle.get(player);

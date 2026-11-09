@@ -91,6 +91,12 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> RED_SPACE_MUSIC = register("music.red_space");
     /** The DEEP WELL (OmoriSource dw_depths, DEEPER WELL's: "Sinking", the soundtrack's 111; only it: the sadder of its two). */
     public static final DeferredHolder<SoundEvent, SoundEvent> DEEP_WELL_MUSIC = register("music.deep_well");
+    /** THE ABYSS (OmoriSource dw_abyss, "Undertow", the soundtrack's 121): one for each way its maps play it (HUB 20, LOWER 1 30,
+     * LOWER 2 70, LOWER 3 and 4 90: louder the deeper; sounds.json's volumes). */
+    public static final java.util.List<DeferredHolder<SoundEvent, SoundEvent>> ABYSS_MUSIC = java.util.List.of(register("music.abyss_1"),
+            register("music.abyss_2"), register("music.abyss_3"), register("music.abyss_4"));
+    /** ABBI fought (troop 430's bs_loop9, at 60% pitch: sounds.json). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> ABBI_MUSIC = register("music.abbi");
     /** BLACK SPACE (OmoriSource bs_entrance, map 264's) and its doors (SE_locked_door, SE_Door_Unlock), its coming (sys_blackletter2). */
     public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_MUSIC = register("music.black_space");
     public static final DeferredHolder<SoundEvent, SoundEvent> BLACK_SPACE_LOCKED = register("blackspace.locked_door");

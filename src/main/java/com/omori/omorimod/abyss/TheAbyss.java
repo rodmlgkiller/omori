@@ -54,8 +54,9 @@ import java.util.UUID;
 /**
  * THE ABYSS (OMORI's, under the DEEP WELL): a hole the KEYS left used (deepwell/DeepWellBlocks.HOLE), the screen goes
  * black with a low roar and OMORI is at its ENTRANCE (AbyssLayout: built the first time anyone goes down, AbyssBuilder),
- * the KEYS it has floating along it; from there down floor after floor, by its ladders (and LOWER 4's whirlpools), to ABBI
- * at the bottom (AbbiEntity). The HITCHHIKER (AbyssFigure) takes it back up to the hole it came down. ABBI beaten and not
+ * the KEYS it has floating along it; from there down floor after floor, cave after cave, by its ladders (used, the screen
+ * goes dark and OMORI is on the next floor; and LOWER 4's whirlpools), to ABBI at the bottom (AbbiEntity). Under a ray of
+ * light (where OMORI's HITCHHIKER waits) it is asked whether to leave: yes, back up to the hole it came down. ABBI beaten and not
  * forgiven: she is gone for good, and the holes lead nowhere any more; nor is there a HANGMAN any more (client).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -70,10 +71,18 @@ public final class TheAbyss {
     private static final int WHIRL_IN = 6, WHIRL_HOLD = 8, WHIRL_OUT = 14;
     /** After one, no other whirlpool for this long (ticks): not back at once. */
     private static final int WHIRL_AGAIN = 50;
+    /** Up or down a ladder: the screen dark (ticks: in, held, out); after arriving anywhere, no ladder nor light takes it on
+     * for a while. */
+    public static final int CLIMB_IN = 10, CLIMB_HOLD = 12, CLIMB_OUT = 16, SETTLE = 30;
+    /** Under a ray of light this near its middle (blocks), one is asked; this far off again, it may ask again. */
+    private static final double UNDER = 0.9, AWAY = 1.8;
+    public static final String LIGHT_BEAT = "abyss_light";
 
     /** Those on their way (down, up, through a whirlpool) now. */
     private static final Set<UUID> GOING = new HashSet<>();
-    private static final Map<UUID, Long> WHIRLED = new HashMap<>();
+    private static final Map<UUID, Long> WHIRLED = new HashMap<>(), ARRIVED = new HashMap<>();
+    /** Those asked under a ray of light (not again till they step out of it). */
+    private static final Set<UUID> ASKED = new HashSet<>();
     /** Where each player last stood safe on a floor (fallen off somehow: back there). */
     private static final Map<UUID, Vec3> SAFE = new HashMap<>();
 
@@ -136,9 +145,10 @@ public final class TheAbyss {
         }
         player.fallDistance = 0;
         SAFE.put(player.getUUID(), at);
+        ARRIVED.put(player.getUUID(), abyss.getGameTime());
     }
 
-    /** Back up to the DEEP WELL, by the hole it came down (the HITCHHIKER's way). */
+    /** Back up to the DEEP WELL, by the hole it came down (the ray of light's way). */
     public static void up(ServerPlayer player) {
         if (!isIn(player.level()) || !GOING.add(player.getUUID())) {
             return;
@@ -164,6 +174,85 @@ public final class TheAbyss {
 
     static void blackout(ServerPlayer player, int in, int hold, int out) {
         PacketDistributor.sendToPlayer(player, new FearBlackoutPayload(in, hold, out));
+    }
+
+    // ---------------------------------------------------------------- its ladders
+
+    /**
+     * A ladder used (its hole down at {@code pos}, or, {@code up}, the ladder up standing there): OMORI's eyes go down the
+     * hole (or up the ladder), the screen goes dark as it climbs, and it is on the next floor, beside the ladder's other end,
+     * facing away from it.
+     */
+    public static void climb(ServerPlayer player, BlockPos pos, boolean up) {
+        UUID id = player.getUUID();
+        if (!isIn(player.level()) || GOING.contains(id) || settling(player)) {
+            return;
+        }
+        AbyssLayout.Ladder ladder = ladderAt(pos, up);
+        if (ladder == null) {
+            return;
+        }
+        GOING.add(id);
+        AbyssLayout.Floor to = up ? ladder.upper() : ladder.lower();
+        double[] spot = AbyssLayout.beside(to, ladder.x(), ladder.z());
+        blackout(player, CLIMB_IN, CLIMB_HOLD, CLIMB_OUT);
+        ForestStory.fx(player, up ? "abyss_climb_up" : "abyss_climb_down");
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, CLIMB_IN + 2, 9,
+                false, false));
+        for (int i = 0; i < 4; i++) {
+            float pitch = 0.85F + i * 0.06F;
+            SkillEffects.later(i * 5, () -> player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sounds.SoundEvents.LADDER_STEP, SoundSource.PLAYERS, 0.9F, pitch));
+        }
+        SkillEffects.later(CLIMB_IN, () -> {
+            GOING.remove(id);
+            if (player.isRemoved() || !player.isAlive() || !(player.level() instanceof ServerLevel level) || !isIn(level)) {
+                return;
+            }
+            player.teleportTo(level, spot[0], to.y + 1, spot[1], (float) spot[2], 0);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.fallDistance = 0;
+            ARRIVED.put(id, level.getGameTime());
+            SAFE.put(id, player.position());
+        });
+    }
+
+    /** The ladder whose hole down is at {@code pos} (or, {@code up}, whose ladder up stands there), or null. */
+    @Nullable
+    public static AbyssLayout.Ladder ladderAt(BlockPos pos, boolean up) {
+        for (AbyssLayout.Ladder l : AbyssLayout.LADDERS) {
+            if (l.x() != pos.getX() || l.z() != pos.getZ()) {
+                continue;
+            }
+            if (up ? pos.getY() > l.lower().y && pos.getY() < l.lower().y + 16 : pos.getY() == l.upper().y) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    /** Just arrived somewhere (a ladder, a whirlpool, the way in): nothing takes it on yet. */
+    private static boolean settling(ServerPlayer player) {
+        Long at = ARRIVED.get(player.getUUID());
+        return at != null && player.level().getGameTime() - at < SETTLE;
+    }
+
+    /** Under a ray of light (on its floor, by its middle): asked whether to leave, once till it steps out of it. */
+    private static void underLight(ServerPlayer player) {
+        AbyssLayout.Floor floor = AbyssLayout.Floor.at(player.getY());
+        double nearest = Double.MAX_VALUE;
+        for (AbyssLayout.Light l : AbyssLayout.LIGHTS) {
+            if (l.floor() == floor) {
+                double dx = player.getX() - l.x(), dz = player.getZ() - l.z();
+                nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
+            }
+        }
+        if (nearest > AWAY) {
+            ASKED.remove(player.getUUID());
+        } else if (nearest <= UNDER && Math.abs(player.getY() - (floor.y + 1)) < 1.2 && ForestStory.playing(player) == null
+                && ASKED.add(player.getUUID())) {
+            ForestStory.beat(player, LIGHT_BEAT);
+        }
     }
 
     // ---------------------------------------------------------------- whirlpools
@@ -275,6 +364,18 @@ public final class TheAbyss {
         if (player.onGround() && player.level().getBlockState(player.getOnPos()).is(AbyssBlocks.WHIRLPOOL.get())) {
             whirl(player, player.getOnPos());
         }
+        // Walked into a ladder up, or onto a ladder's hole down: up or down a floor. Under a ray of light: asked.
+        if (!GOING.contains(player.getUUID()) && !settling(player)) {
+            BlockPos feet = player.blockPosition();
+            BlockPos under = BlockPos.containing(player.getX(), player.getY() - 0.2, player.getZ());
+            if (player.level().getBlockState(feet).is(AbyssBlocks.LADDER.get())) {
+                climb(player, feet, true);
+            } else if (player.onGround() && player.level().getBlockState(under).is(AbyssBlocks.LADDER_HOLE.get())) {
+                climb(player, under, false);
+            } else if (player.tickCount % 5 == 0) {
+                underLight(player);
+            }
+        }
         Vec3 safe = SAFE.get(player.getUUID());
         if (!player.onClimbable() && !GOING.contains(player.getUUID()) && player.getY() < AbyssLayout.Floor.FINAL.y - 14) {
             Vec3 to = safe != null ? safe : new Vec3(AbyssLayout.ARRIVE_X, AbyssLayout.Floor.ENTRANCE.y + 1, AbyssLayout.ARRIVE_Z);
@@ -289,6 +390,8 @@ public final class TheAbyss {
         GOING.remove(event.getEntity().getUUID());
         WHIRLED.remove(event.getEntity().getUUID());
         SAFE.remove(event.getEntity().getUUID());
+        ARRIVED.remove(event.getEntity().getUUID());
+        ASKED.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
@@ -358,7 +461,7 @@ public final class TheAbyss {
 
     // ---------------------------------------------------------------- its scenes' answers
 
-    /** What came of one of its scenes (the HITCHHIKER's yes; ABBI forgiven or not). */
+    /** What came of one of its scenes (a ray of light's yes; ABBI forgiven or not). */
     public static void act(ServerPlayer player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action action) {
         switch (action) {
             case ABYSS_LEAVE -> up(player);
@@ -389,10 +492,12 @@ public final class TheAbyss {
 
     // ---------------------------------------------------------------- bits
 
-    /** One of the mod's sounds by its name (sounds.json). */
+    /**
+     * One of the mod's sounds by its name (sounds.json; most of OMORI's own are only there, not registered: sent by name,
+     * whoever hears it plays it by that name).
+     */
     public static SoundEvent sound(String name) {
-        SoundEvent event = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, name));
-        return event != null ? event : net.minecraft.sounds.SoundEvents.EMPTY;
+        return SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, name));
     }
 
     /** Whether that one is someone who could be down there fighting (alive, not watching). */

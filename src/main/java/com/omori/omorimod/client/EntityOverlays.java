@@ -66,7 +66,7 @@ public final class EntityOverlays {
         pose.pushPose();
         Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(event.getPartialTick()));
         boolean showsName = entity instanceof Player || entity.shouldShowName();
-        pose.translate(0, (nameTag != null ? nameTag.y : entity.getBbHeight()) + LIFT + (showsName ? NAME_TAG_LIFT : 0), 0);
+        pose.translate(0, barHeight(entity, nameTag) + LIFT + (showsName ? NAME_TAG_LIFT : 0), 0);
         pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         // Like name tags: y down, so sprite rows draw top to bottom. (0, 0) is the bottom centre of the bar.
         pose.scale(BLOCKS_PER_PIXEL, -BLOCKS_PER_PIXEL, BLOCKS_PER_PIXEL);
@@ -89,7 +89,7 @@ public final class EntityOverlays {
     static double overlaysTop(LivingEntity entity, LocalPlayer me, float partialTick) {
         Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(partialTick));
         boolean showsName = entity instanceof Player || entity.shouldShowName();
-        double top = (nameTag != null ? nameTag.y : entity.getBbHeight()) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
+        double top = barHeight(entity, nameTag) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
         boolean omori = ClassUtil.hasClass(me, OmoriClassRules.OMORI);
         boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
         boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
@@ -107,9 +107,19 @@ public final class EntityOverlays {
         return (omori || overOmori) && showsHealthBar(entity, me);
     }
 
+    /** How high over its feet what is drawn over it starts: its name tag's height (ABBI's TENTACLES, taller than anyone sees
+     * over: lower down them, where it is seen). */
+    private static double barHeight(LivingEntity entity, @org.jetbrains.annotations.Nullable Vec3 nameTag) {
+        if (entity instanceof com.omori.omorimod.abyss.AbbiTentacle) {
+            return com.omori.omorimod.abyss.AbbiTentacle.BAR_AT;
+        }
+        return nameTag != null ? nameTag.y : entity.getBbHeight();
+    }
+
     /** Living, visible to us, close enough and able to take damage (not "Mari?" TOAST: a slice of bread; nothing over anyone in WHITE SPACE's chase). */
     private static boolean showsHealthBar(LivingEntity entity, LocalPlayer me) {
         return entity.isAlive() && !WhiteSpaceChaseClient.running()
+                && !(entity instanceof com.omori.omorimod.abyss.AbbiEntity)
                 && !(entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast())
                 && !entity.isInvisibleTo(me)
                 && !(entity instanceof ArmorStand)

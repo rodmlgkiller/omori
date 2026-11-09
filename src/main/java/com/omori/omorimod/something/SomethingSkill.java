@@ -14,8 +14,8 @@ public enum SomethingSkill {
     ATTACK_TWICE(123, 2, 2, "ba_basic_attack_solid"),
     /** A hard hit (CINDI's: ATTACK x 3 - DEFENSE). */
     SLAM(123, 2, 2, "ba_basic_attack_solid"),
-    /** ANGI's: impaled on its teeth (ATTACK x 3 - DEFENSE). */
-    CRUNCH(123, 2, 2, "ba_something_bite"),
+    /** ANGI's: impaled on its teeth (ATTACK x 3 - DEFENSE; OMORI's BITE, animation 157, GEN_Bite). */
+    CRUNCH(157, 4, 0, "gen_bite"),
     /** A hit on everyone near (SOMETHING IN THE WALLS). */
     ATTACK_ALL(287, 3, 3, "ba_stab"),
     /** SOMETHING's: dragged into the shadows, 30% of the most HEART. */

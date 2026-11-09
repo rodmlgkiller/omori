@@ -12137,6 +12137,27 @@ public final class OmoriTestMod {
         return tentaclesOf(player).stream().min(java.util.Comparator.comparingDouble(t -> t.distanceToSqr(player))).orElse(null);
     }
 
+    /** The music playing now (its sound event's path, "music.abyss_1"), or null. */
+    @Nullable
+    private static String musicNow(Minecraft mc) {
+        var now = ((com.omori.omorimod.mixin.client.MusicManagerAccessor) mc.getMusicManager()).omori$currentMusic();
+        return now == null || !mc.getSoundManager().isActive(now) ? null : now.getLocation().getPath();
+    }
+
+    /** Whether something is on or over (x, z) of that floor, or by it (a ladder, a ray of light's hole, a WATERMELON). */
+    private static boolean somethingOn(com.omori.omorimod.abyss.AbyssLayout.Floor f, int x, int z) {
+        for (var l : com.omori.omorimod.abyss.AbyssLayout.LADDERS) {
+            if ((l.lower() == f || l.upper() == f) && Math.abs(l.x() - x) <= 1 && Math.abs(l.z() - z) <= 1) return true;
+        }
+        for (var l : com.omori.omorimod.abyss.AbyssLayout.LIGHTS) {
+            if (l.floor() == f && Math.abs(Math.floor(l.x()) - x) <= 1 && Math.abs(Math.floor(l.z()) - z) <= 1) return true;
+        }
+        for (var m : com.omori.omorimod.abyss.AbyssLayout.MELONS) {
+            if (m.floor() == f && m.x() == x && m.z() == z) return true;
+        }
+        return false;
+    }
+
     /**
      * The DEEP WELL's fixes (the user's: DADDY LONGLEGS's last line in two, to fit OMORI's box; no countdown left behind
      * down there; the KEYS' holes only on flat floor, three blocks by three, their picture laid on it; their smoke not
@@ -12271,72 +12292,119 @@ public final class OmoriTestMod {
                     com.omori.omorimod.abyss.AbyssLayout.ARRIVE_Z), com.omori.omorimod.abyss.AbyssLayout.ARRIVE_YAW);
             return com.omori.omorimod.abyss.TheAbyss.isIn(player.level());
         });
-        serverCheck(20, "built: each floor's islands (giving its light), its ladders, LOWER 4's whirlpools, its WATERMELONS, ABBI'S LAIR", player -> {
+        serverCheck(20, "built: each floor a cave (its floor giving its light, air over it as tall as its roof there, its roof of rock, walls of rock "
+                + "round it), its ladders (a hole down in one floor, the ladder up into a hole in the next one's roof), its rays of light's holes, "
+                + "LOWER 4's whirlpools, its WATERMELONS, ABBI'S LAIR (roofed with static)", player -> {
             var level = player.serverLevel();
-            boolean floors = true;
+            var rockBlock = com.omori.omorimod.abyss.AbyssBlocks.ROCK.get();
+            boolean caves = true;
             for (var f : com.omori.omorimod.abyss.AbyssLayout.Floor.values()) {
                 if (f == floorF) continue;
-                boolean one = false;
-                for (int x = com.omori.omorimod.abyss.AbyssLayout.MIN_X; x <= com.omori.omorimod.abyss.AbyssLayout.MAX_X && !one; x++) {
-                    for (int z = com.omori.omorimod.abyss.AbyssLayout.MIN_Z; z <= com.omori.omorimod.abyss.AbyssLayout.MAX_Z && !one; z++) {
-                        if (com.omori.omorimod.abyss.AbyssLayout.floorAt(f, x, z) && com.omori.omorimod.abyss.AbyssLayout.whirlpoolAt(x, z) < 0) {
-                            BlockState s = level.getBlockState(new BlockPos(x, f.y, z));
-                            one = true;
-                            floors &= s.is(com.omori.omorimod.abyss.AbyssBlocks.FLOOR.get()) && s.getValue(com.omori.omorimod.abyss.AbyssBlocks.LIGHT) == f.light;
+                int floorsSeen = 0, wallsSeen = 0;
+                for (int x = com.omori.omorimod.abyss.AbyssLayout.MIN_X - 1; x <= com.omori.omorimod.abyss.AbyssLayout.MAX_X + 1; x++) {
+                    for (int z = com.omori.omorimod.abyss.AbyssLayout.MIN_Z - 1; z <= com.omori.omorimod.abyss.AbyssLayout.MAX_Z + 1; z++) {
+                        BlockState top = level.getBlockState(new BlockPos(x, f.y, z));
+                        if (com.omori.omorimod.abyss.AbyssLayout.floorAt(f, x, z) && top.is(com.omori.omorimod.abyss.AbyssBlocks.FLOOR.get()) && !somethingOn(f, x, z)) {
+                            int h = com.omori.omorimod.abyss.AbyssLayout.ceiling(f, x, z);
+                            boolean ok = top.getValue(com.omori.omorimod.abyss.AbyssBlocks.LIGHT) == f.light && level.getBlockState(new BlockPos(x, f.y + 1, z)).isAir()
+                                    && level.getBlockState(new BlockPos(x, f.y + h, z)).isAir() && level.getBlockState(new BlockPos(x, f.y + h + 1, z)).is(rockBlock);
+                            if (!ok && caves) LOGGER.info("[OMORITEST] ...{} floor at {} {} not as built: {} {} {} (roof {})", f, x, z, top,
+                                    level.getBlockState(new BlockPos(x, f.y + 1, z)), level.getBlockState(new BlockPos(x, f.y + h + 1, z)), h);
+                            caves &= ok;
+                            floorsSeen++;
+                        } else if (com.omori.omorimod.abyss.AbyssLayout.wallAt(f, x, z)) {
+                            boolean ok = level.getBlockState(new BlockPos(x, f.y + 1, z)).is(rockBlock) && level.getBlockState(new BlockPos(x, f.y + 4, z)).is(rockBlock);
+                            if (!ok && caves) LOGGER.info("[OMORITEST] ...{} wall at {} {} not as built: {} {}", f, x, z,
+                                    level.getBlockState(new BlockPos(x, f.y + 1, z)), level.getBlockState(new BlockPos(x, f.y + 4, z)));
+                            caves &= ok;
+                            wallsSeen++;
                         }
                     }
                 }
-                floors &= one;
+                caves &= floorsSeen > 10 && wallsSeen > 10;
             }
             boolean ladders = true;
             for (var l : com.omori.omorimod.abyss.AbyssLayout.LADDERS) {
-                var footBlock = l.lower() == floorF ? com.omori.omorimod.abyss.AbyssBlocks.BLACK.get() : com.omori.omorimod.abyss.AbyssBlocks.FLOOR.get();
-                ladders &= level.getBlockState(new BlockPos(l.x(), l.lower().y + 1, l.z())).is(com.omori.omorimod.abyss.AbyssBlocks.LADDER.get())
-                        && level.getBlockState(new BlockPos(l.x(), l.upper().y + 1, l.z())).is(com.omori.omorimod.abyss.AbyssBlocks.LADDER.get())
-                        && level.getBlockState(new BlockPos(l.x(), l.lower().y + 3, l.z() + 1)).is(com.omori.omorimod.abyss.AbyssBlocks.ROCK.get())
-                        && level.getBlockState(new BlockPos(l.x(), l.lower().y, l.z())).is(footBlock);
+                int roof = l.lower().y + com.omori.omorimod.abyss.AbyssLayout.ceiling(l.lower(), l.x(), l.z()) + 1;
+                ladders &= level.getBlockState(new BlockPos(l.x(), l.upper().y, l.z())).is(com.omori.omorimod.abyss.AbyssBlocks.LADDER_HOLE.get())
+                        && level.getBlockState(new BlockPos(l.x(), l.lower().y + 1, l.z())).is(com.omori.omorimod.abyss.AbyssBlocks.LADDER.get())
+                        && level.getBlockState(new BlockPos(l.x(), roof, l.z())).is(com.omori.omorimod.abyss.AbyssBlocks.LADDER.get());
             }
+            boolean lights = com.omori.omorimod.abyss.AbyssLayout.LIGHTS.stream().allMatch(l -> {
+                int x = (int) Math.floor(l.x()), z = (int) Math.floor(l.z());
+                return level.getBlockState(new BlockPos(x, l.floor().y + com.omori.omorimod.abyss.AbyssLayout.ceiling(l.floor(), x, z) + 1, z)).isAir();
+            });
             boolean pools = com.omori.omorimod.abyss.AbyssLayout.WHIRLPOOLS.stream().allMatch(w -> level.getBlockState(new BlockPos(w.x(), floor4.y, w.z()))
                     .is(com.omori.omorimod.abyss.AbyssBlocks.WHIRLPOOL.get()));
             boolean melons = com.omori.omorimod.abyss.AbyssLayout.MELONS.stream().allMatch(m -> level.getBlockState(new BlockPos(m.x(), m.floor().y + 1, m.z()))
                     .getBlock() instanceof com.omori.omorimod.melon.WatermelonBlock);
-            boolean lair = level.getBlockState(new BlockPos(com.omori.omorimod.abyss.AbyssLayout.LAIR_X0 + 3, floorF.y, com.omori.omorimod.abyss.AbyssLayout.LAIR_Z0 + 3))
-                    .is(com.omori.omorimod.abyss.AbyssBlocks.BLACK.get()) && level.getBlockState(new BlockPos(com.omori.omorimod.abyss.AbyssLayout.LAIR_X0 + 9,
-                    floorF.y + 6, com.omori.omorimod.abyss.AbyssLayout.LAIR_Z0 - 1)).is(com.omori.omorimod.abyss.AbyssBlocks.STATIC.get());
-            LOGGER.info("[OMORITEST] ...floors {} ladders {} whirlpools {} melons {} lair {}", floors, ladders, pools, melons, lair);
-            return floors && ladders && pools && melons && lair;
+            int x0 = com.omori.omorimod.abyss.AbyssLayout.LAIR_X0, z0 = com.omori.omorimod.abyss.AbyssLayout.LAIR_Z0;
+            boolean lair = level.getBlockState(new BlockPos(x0 + 3, floorF.y, z0 + 3)).is(com.omori.omorimod.abyss.AbyssBlocks.BLACK.get())
+                    && level.getBlockState(new BlockPos(x0 + 9, floorF.y + 6, z0 - 1)).is(com.omori.omorimod.abyss.AbyssBlocks.STATIC.get())
+                    && level.getBlockState(new BlockPos(x0 + 30, floorF.y + com.omori.omorimod.abyss.AbyssLayout.LAIR_TALL + 1, z0 + 5))
+                    .is(com.omori.omorimod.abyss.AbyssBlocks.STATIC.get());
+            LOGGER.info("[OMORITEST] ...caves {} ladders {} lights {} whirlpools {} melons {} lair {}", caves, ladders, lights, pools, melons, lair);
+            return caves && ladders && lights && pools && melons && lair;
         });
 
         section("abyss.floors");
         // Seen through OMORI's own eyes, whatever was chosen.
         step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
         until(40, "seen through OMORI's own eyes down there (first person, kept so)", () -> mc.options.getCameraType() == net.minecraft.client.CameraType.FIRST_PERSON);
-        commands(20, abyssTp(-26.5, floorE.y + 1, -29.5, -90, 6));
-        serverUntil(200, "the ENTRANCE: the HITCHHIKER by where OMORI comes in; the Z KEY at the corridor's end", player ->
-                figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.HITCHHIKER, player.position(), 10) != null
+        commands(20, abyssTp(-28.5, floorE.y + 1, -29.5, -90, 4));
+        serverUntil(200, "the ENTRANCE: no HITCHHIKER down there any more; the Z KEY at the corridor's end", player ->
+                figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.HITCHHIKER, player.position(), 60) == null
                         && !player.serverLevel().getEntitiesOfClass(KeyEntity.class, new AABB(com.omori.omorimod.abyss.AbyssSpawns.Z_KEY,
                         com.omori.omorimod.abyss.AbyssSpawns.Z_KEY).inflate(2), k -> k.letter() == 'Z').isEmpty());
-        until(400, "its music: \"Drone\" (OMORI's own for it isn't in the mod)", () -> "Drone".equals(com.omori.omorimod.client.NowPlaying.shownForTests()));
+        until(200, "its sound, as OMORI's map: its sub bass (AMB_sub_bass), no music", () -> "abyss.amb_sub_bass".equals(
+                com.omori.omorimod.client.AbyssClient.ambienceForTests()) && musicNow(mc) == null);
         step(1, () -> mc.gui.getChat().clearMessages(false));
         step(10, () -> screenshot("omoritest_abyss_entrance.png"));
+        commands(10, abyssTp(-33.5, floorE.y + 1, -29.5, -90, 0));
+        step(1, () -> {
+            mc.options.hideGui = true;
+            cameraAt(new Vec3(-29.0, floorE.y + 2.4, -28.4), new Vec3(-24.5, floorE.y + 2.6, -31.5));
+        });
+        step(30, () -> screenshot("omoritest_abyss_light.png"));
+        step(1, () -> cameraAt(null, null));
         commands(20, abyssTp(-4.5, floorE.y + 1, -29.5, -90, 10));
-        step(1, () -> mc.options.hideGui = true);
         step(20, () -> screenshot("omoritest_abyss_entrance_end.png"));
+        commands(40, abyssTp(9.5, floorH.y + 1.0, -25.5, -110, 12));
+        until(400, "the HUB: OMORI's own music for it, \"Undertow\" (dw_abyss, as quiet as OMORI plays it there), its name in the corner",
+                () -> "Undertow".equals(com.omori.omorimod.client.NowPlaying.shownForTests()) && "music.abyss_1".equals(musicNow(mc)));
+        until(100, "...the waterfalls' rush under it (BGS_Waterfall)", () -> "abyss.bgs_waterfall".equals(com.omori.omorimod.client.AbyssClient.ambienceForTests()));
+        until(100, "...bubbles rising from its floor (still under the sea)", () -> com.omori.omorimod.client.AbyssClient.bubblesForTests() > 5);
+        step(1, () -> mc.options.hideGui = true);
         Object[][] views = {
-                {"hub", 9.5, floorH.y + 1.0, -25.5, -110F, 12F}, {"hub_middle", 28.5, floorH.y + 1.0, -14.5, -150F, 10F},
-                {"lower_1", 44.5, floor1.y + 1.0, 17.5, 120F, 12F}, {"lower_1_cave", 33.5, floor1.y + 1.0, 30.5, 120F, 12F},
-                {"lower_2", 12.5, floor2.y + 1.0, 40.5, -110F, 10F}, {"lower_2_room", 30.5, floor2.y + 1.0, 50.5, 150F, 10F},
-                {"lower_3", 7.5, floor3.y + 1.0, 63.5, -95F, 6F}, {"lower_4", 26.5, floor4.y + 1.0, 66.5, -150F, 14F},
-                {"lower_4_bones", 67.5, floor4.y + 1.0, 104.5, 165F, -4F}, {"lair", 72.5, floorF.y + 1.0, 101.5, -90F, -4F}};
+                {"hub", 9.5, floorH.y + 1.0, -25.5, -110F, 6F, null}, {"hub_middle", 28.5, floorH.y + 1.0, -14.5, -150F, 4F, null},
+                {"lower_1", 44.5, floor1.y + 1.0, 17.5, 120F, 6F, "music.abyss_2"}, {"lower_1_cave", 33.5, floor1.y + 1.0, 30.5, 120F, 4F, null},
+                {"lower_2", 10.5, floor2.y + 1.0, 42.5, -110F, 4F, "music.abyss_3"}, {"lower_2_room", 30.5, floor2.y + 1.0, 50.5, 150F, 4F, null},
+                {"lower_3", 7.5, floor3.y + 1.0, 63.5, -95F, 4F, "music.abyss_4"}, {"lower_4", 26.5, floor4.y + 1.0, 66.5, -150F, 6F, "music.abyss_4"},
+                {"lower_4_bones", 65.5, floor4.y + 1.0, 104.5, 180F, -12F, null}};
         for (Object[] v : views) {
             commands(40, abyssTp((double) v[1], (double) v[2], (double) v[3], (float) v[4], (float) v[5]));
+            if (v[6] != null) {
+                until(400, "...on " + v[0] + ": \"Undertow\" louder (" + v[6] + ")", () -> v[6].equals(musicNow(mc)));
+            }
             step(30, () -> screenshot("omoritest_abyss_" + v[0] + ".png"));
         }
+        // Its waterfalls down the caves' walls.
+        // (One with room in front of it.)
+        var hubFall = com.omori.omorimod.abyss.AbyssLayout.falls().stream().filter(x -> x.floor() == floorH && java.util.stream.IntStream.rangeClosed(1, 7)
+                .allMatch(k -> com.omori.omorimod.abyss.AbyssLayout.floorAt(floorH, (int) Math.floor(x.x() + x.nx() * (k + 0.5)), (int) Math.floor(x.z() + x.nz() * (k + 0.5)))))
+                .findFirst().orElse(com.omori.omorimod.abyss.AbyssLayout.falls().get(0));
+        Vec3 fallFoot = new Vec3(hubFall.x(), floorH.y + 1, hubFall.z());
+        commands(20, abyssTp(fallFoot.x + hubFall.nx() * 7, fallFoot.y, fallFoot.z + hubFall.nz() * 7, 0, 0));
+        step(1, () -> cameraAt(fallFoot.add(hubFall.nx() * 3.5, 2.0, hubFall.nz() * 3.5 + 0.3), fallFoot.add(0, 2.4, 0)));
+        step(30, () -> screenshot("omoritest_abyss_waterfall.png"));
+        step(1, () -> cameraAt(null, null));
+        // Her lair, ABBI asleep: a thick dark, her drone (bs_loop7), no music.
+        commands(40, abyssTp(72.5, floorF.y + 1, 101.5, -90, -4));
+        until(300, "ABBI'S LAIR, her asleep: a thick dark (none of her to be seen), its drone (bs_loop7), no music", () ->
+                com.omori.omorimod.client.AbyssClient.lairDarkForTests() > 0.99F && "abyss.bs_loop7".equals(com.omori.omorimod.client.AbyssClient.ambienceForTests())
+                        && musicNow(mc) == null);
+        step(20, () -> screenshot("omoritest_abyss_lair.png"));
         step(1, () -> mc.options.hideGui = false);
-        until(400, "her lair's music: \"Waiting For...\"", () -> {
-            var now = ((com.omori.omorimod.mixin.client.MusicManagerAccessor) mc.getMusicManager()).omori$currentMusic();
-            return now != null && now.getLocation().getPath().equals("music.bs_waiting_for");
-        });
         commands(40, abyssTp(66.5, floor4.y + 1, 103.5, 135, 0));
         step(1, () -> mc.gui.getChat().clearMessages(false));
         serverUntil(200, "its creatures where they live (LOWER 4's: ANGIS, MERCIS, LILIS; giving nothing)", player -> {
@@ -12344,21 +12412,53 @@ public final class OmoriTestMod {
             return !near.isEmpty() && near.stream().allMatch(com.omori.omorimod.something.SomethingMob::givesNothing);
         });
         step(20, () -> screenshot("omoritest_abyss_checkpoint.png"));
-        commands(40, abyssTp(26.5, floor4.y + 1, 66.5, -150, 14));
-        serverUntil(200, "LOWER 4: LITTLE ONES lying about", player ->
-                figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.LITTLE_ONE, player.position(), 12) != null);
+        // ANGI as OMORI draws it.
+        serverUntil(200, "(an ANGI)", player -> !player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                player.getBoundingBox().inflate(80), m -> m.kind() == com.omori.omorimod.something.SomethingKind.ANGI).isEmpty());
+        commands(40, abyssTp(70.5, floor4.y + 1, 64.5, 135, 4));
         step(1, () -> {
             mc.options.hideGui = true;
-            cameraAt(new Vec3(23.0, floor4.y + 2.2, 63.5), new Vec3(25.5, floor4.y + 1.2, 61.5));
+            cameraAt(new Vec3(70.0, floor4.y + 2.4, 63.5), new Vec3(73.5, floor4.y + 1.6, 60.5));
         });
+        step(30, () -> screenshot("omoritest_abyss_angi.png"));
+        step(1, () -> cameraAt(null, null));
+        commands(40, abyssTp(24.5, floor4.y + 1, 65.5, 0, 14));
+        serverUntil(200, "LOWER 4: LITTLE ONES lying about", player ->
+                figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.LITTLE_ONE, player.position(), 12) != null);
+        step(1, () -> cameraAt(new Vec3(23.0, floor4.y + 2.2, 63.5), new Vec3(25.5, floor4.y + 1.2, 61.5)));
         step(30, () -> screenshot("omoritest_abyss_little_ones.png"));
-        commands(40, abyssTp(20.5, floor4.y + 1, 88.5, 135, 0));
-        step(1, () -> cameraAt(new Vec3(20.5, floor4.y + 2.3, 84.0), new Vec3(17.5, floor4.y + 1.2, 88.5)));
+        commands(40, abyssTp(24.5, floor4.y + 1, 91.0, 0, 0));
+        step(1, () -> cameraAt(new Vec3(22.5, floor4.y + 2.2, 89.5), new Vec3(18.5, floor4.y + 1.3, 86.5)));
         step(30, () -> screenshot("omoritest_abyss_aubrey.png"));
+        commands(40, abyssTp(65.5, floor4.y + 1, 104.5, 0, 0));
+        step(1, () -> cameraAt(new Vec3(65.5, floor4.y + 2.6, 100.0), new Vec3(65.5, floor4.y + 2.5, 96.0)));
+        step(30, () -> screenshot("omoritest_abyss_heads.png"));
         step(1, () -> {
             cameraAt(null, null);
             mc.options.hideGui = false;
         });
+        serverCheck(1, "(a head on the wall looked at)", player -> {
+            var head = figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.BONES, new Vec3(65.5, floor4.y + 1, 96.5), 3);
+            if (head == null) return false;
+            head.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        until(60, "a head hanging on LOWER 4's wall: \"It is not alive.\"", () -> messageIs("abyss.omori.not_alive"));
+        commands(40, abyssTp(20.5, floor4.y + 1, 88.5, 135, 0));
+        serverCheck(1, "(AUBREY? looked at)", player -> {
+            var her = figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.AUBREY, new Vec3(18.5, floor4.y + 1, 86.5), 2);
+            if (her == null) return false;
+            her.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        until(60, "AUBREY?, the first time: \"Sniff... Sniff... OMORI...\"", () -> messageIs("abyss.omori.aubrey.0"));
+        step(20, () -> screenshot("omoritest_abyss_aubrey_sniff.png"));
+        serverCheck(40, "(looked at again)", player -> {
+            figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.AUBREY, new Vec3(18.5, floor4.y + 1, 86.5), 2)
+                    .interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        until(60, "...then: \"It is not alive.\"", () -> messageIs("abyss.omori.not_alive"));
         commands(1, "gamemode survival");
         serverCheck(1, "a WATERMELON of the HUB's smashed: what OMORI's held there (a CHEESEBURGER)", player -> {
             var m = com.omori.omorimod.abyss.AbyssLayout.MELONS.get(0);
@@ -12384,14 +12484,33 @@ public final class OmoriTestMod {
 
         section("abyss.ways");
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "effect give @s minecraft:resistance 600 4 true");
-        // Down a ladder: the HUB's, to LOWER 1.
-        commands(40, abyssTp(46.5, floorH.y + 1.2, 12.5, 0, 25));
-        serverUntil(300, "(halfway down)", player -> player.getY() < floorH.y - 5);
+        // Down a ladder: the HUB's hole, to LOWER 1.
+        commands(40, abyssTp(46.5, floorH.y + 1, 10.5, 0, 50));
         step(1, () -> mc.options.hideGui = true);
-        step(1, () -> screenshot("omoritest_abyss_ladder_down.png"));
+        step(10, () -> screenshot("omoritest_abyss_hole_down.png"));
         step(1, () -> mc.options.hideGui = false);
-        serverUntil(500, "down its ladder (through the floor, OMORI's pink ladder down its post) to LOWER 1", player ->
-                player.getY() < floor1.y + 1.6 && player.getY() > floor1.y + 0.5 && Math.abs(player.getX() - 46.5) < 2);
+        serverCheck(1, "(onto the hole)", player -> {
+            player.teleportTo(46.5, floorH.y + 1, 12.5);
+            return true;
+        });
+        step(6, () -> screenshot("omoritest_abyss_climbing_down.png"));
+        double[] foot1 = com.omori.omorimod.abyss.AbyssLayout.beside(floor1, 46, 12);
+        serverUntil(80, "stepped onto a ladder's hole: OMORI's eyes down it, the screen dark; OMORI on LOWER 1, beside the ladder's foot, facing away", player ->
+                Math.abs(player.getY() - (floor1.y + 1)) < 0.6 && Math.hypot(player.getX() - foot1[0], player.getZ() - foot1[1]) < 0.7
+                        && Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot() - (float) foot1[2])) < 20);
+        step(40, () -> screenshot("omoritest_abyss_climbed_down.png"));
+        commands(1, abyssTp(foot1[0], floor1.y + 1, foot1[1], (float) foot1[2] + 180, -45));
+        step(1, () -> mc.options.hideGui = true);
+        step(20, () -> screenshot("omoritest_abyss_ladder_up.png"));
+        step(1, () -> mc.options.hideGui = false);
+        // Up it again.
+        serverCheck(30, "(into the ladder)", player -> {
+            player.teleportTo(46.5, floor1.y + 1, 12.5);
+            return true;
+        });
+        double[] top1 = com.omori.omorimod.abyss.AbyssLayout.beside(floorH, 46, 12);
+        serverUntil(80, "walked into the ladder up: OMORI's eyes up it, the screen dark; OMORI back on the HUB, beside its hole", player ->
+                Math.abs(player.getY() - (floorH.y + 1)) < 0.6 && Math.hypot(player.getX() - top1[0], player.getZ() - top1[1]) < 0.7);
         // LOWER 4's whirlpools.
         commands(40, abyssTp(29.5, floor4.y + 1, 64.5, -60, 20));
         serverCheck(1, "(onto ROOM 1's top right whirlpool)", player -> {
@@ -12406,24 +12525,37 @@ public final class OmoriTestMod {
         });
         step(20, () -> screenshot("omoritest_abyss_whirlpool.png"));
         step(1, () -> mc.options.hideGui = false);
-        // The HITCHHIKER: back up to the DEEP WELL.
-        commands(40, abyssTp(16.5, floor2.y + 1, 40.5, 135, 5));
-        serverUntil(200, "(LOWER 2's HITCHHIKER there)", player -> figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.HITCHHIKER, player.position(), 10) != null);
-        serverCheck(1, "(talked to)", player -> {
-            var h = figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.HITCHHIKER, player.position(), 10);
-            player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.position().add(0, 1.6, 0));
-            h.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        // A ray of light (LOWER 2's): leave? no; and again, yes: back up to the DEEP WELL.
+        commands(40, abyssTp(15.5, floor2.y + 1, 41.0, 112, -12));
+        step(1, () -> mc.options.hideGui = true);
+        step(30, () -> screenshot("omoritest_abyss_light_ray.png"));
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(1, "(under it)", player -> {
+            player.teleportTo(12.5, floor2.y + 1, 39.5);
             return true;
         });
-        until(160, "the HITCHHIKER's word", () -> sceneLineIs("abyss.omori.hitchhiker.0"));
-        step(30, () -> screenshot("omoritest_abyss_hitchhiker.png"));
-        advance("abyss.omori.hitchhiker.0");
-        until(160, "...whether OMORI goes back up (YES, NO)", () -> sceneLineIs("abyss.omori.hitchhiker.1") && scene().choices().size() == 2);
-        step(30, () -> screenshot("omoritest_abyss_hitchhiker_ask.png"));
+        until(200, "under a ray of light (where OMORI's HITCHHIKER waits): its light...", () -> sceneLineIs("abyss.omori.light.0"));
+        step(20, () -> screenshot("omoritest_abyss_light_0.png"));
+        advance("abyss.omori.light.0");
+        until(160, "...leave THE ABYSS? (YES, NO)", () -> sceneLineIs("abyss.omori.light.1") && scene().choices().size() == 2);
+        step(20, () -> screenshot("omoritest_abyss_light_ask.png"));
+        step(1, () -> scene().choose(1));
+        until(100, "NO: nothing", () -> scene() == null);
+        serverCheck(60, "...still down there, not asked again while under it", player -> com.omori.omorimod.abyss.TheAbyss.isIn(player.level())
+                && com.omori.omorimod.headspace.ForestStory.playing(player) == null);
+        serverCheck(1, "(out of it)", player -> {
+            player.teleportTo(16.5, floor2.y + 1, 40.5);
+            return true;
+        });
+        serverCheck(20, "(under it again)", player -> {
+            player.teleportTo(12.5, floor2.y + 1, 39.5);
+            return true;
+        });
+        until(200, "under it again: asked again", () -> sceneLineIs("abyss.omori.light.0"));
+        advance("abyss.omori.light.0");
+        until(160, "(asked)", () -> sceneLineIs("abyss.omori.light.1") && scene().choices().size() == 2);
         step(1, () -> scene().choose(0));
-        until(160, "...yes", () -> sceneLineIs("abyss.omori.hitchhiker.yes"));
-        advance("abyss.omori.hitchhiker.yes");
-        serverUntil(200, "...back up in the DEEP WELL", player -> com.omori.omorimod.deepwell.DeepWell.isIn(player.level()));
+        serverUntil(200, "YES: back up in the DEEP WELL", player -> com.omori.omorimod.deepwell.DeepWell.isIn(player.level()));
         step(40, () -> screenshot("omoritest_abyss_back_up.png"));
         commands(1, "effect clear @s");
 
@@ -12441,7 +12573,7 @@ public final class OmoriTestMod {
                 return true;
             });
             serverCheck(10, "(off it)", player -> {
-                player.teleportTo(25.5, floor4.y + 1, 64.5);
+                player.teleportTo(24.5, floor4.y + 1, 65.5);
                 return true;
             });
         }
@@ -12471,10 +12603,11 @@ public final class OmoriTestMod {
             com.omori.omorimod.abyss.TheAbyss.sendTo(player, new Vec3(80.5, floorF.y + 1, 101.5), -90);
             return true;
         });
-        serverUntil(300, "ABBI in her lair, asleep (her eye shut, eight tentacles swaying in front of her)", player -> {
+        serverUntil(300, "ABBI in her lair, asleep", player -> {
             var abbi = abbiOf(player);
             return abbi != null && abbi.state() == com.omori.omorimod.abyss.AbbiEntity.State.ASLEEP;
         });
+        until(200, "...unseen in her lair's thick dark", () -> com.omori.omorimod.client.AbyssClient.lairDarkForTests() > 0.99F);
         Vec3 picnicAt = new Vec3(com.omori.omorimod.abyss.AbyssLayout.PICNIC_X + 0.5, floorF.y + 1, com.omori.omorimod.abyss.AbyssLayout.PICNIC_Z + 0.5);
         serverUntil(120, "the dark picnic by her ladder: rested at, HEART whole again, OMORI comes back there if it falls", player -> {
             var picnic = figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.PICNIC, picnicAt, 2);
@@ -12486,35 +12619,40 @@ public final class OmoriTestMod {
         });
         step(1, () -> {
             mc.options.hideGui = true;
-            cameraAt(picnicAt.add(3.5, 2.2, 2.5), picnicAt.add(0, 0.3, 0));
+            cameraAt(picnicAt.add(2.0, 1.6, 2.0), picnicAt.add(0, 0.5, 0));
         });
         step(20, () -> screenshot("omoritest_abyss_picnic.png"));
+        step(1, () -> cameraAt(new Vec3(112.5, floorF.y + 2.6, 101.5), new Vec3(com.omori.omorimod.abyss.AbyssLayout.ABBI_X, floorF.y + 4,
+                com.omori.omorimod.abyss.AbyssLayout.ABBI_Z)));
+        step(30, () -> screenshot("omoritest_abbi_dark.png"));
         step(1, () -> {
             cameraAt(null, null);
             mc.options.hideGui = false;
         });
-        step(1, () -> {
-            mc.options.hideGui = true;
-            cameraAt(new Vec3(114.5, floorF.y + 4.5, 103.5), new Vec3(com.omori.omorimod.abyss.AbyssLayout.ABBI_X - 3, floorF.y + 3, com.omori.omorimod.abyss.AbyssLayout.ABBI_Z));
-        });
-        step(30, () -> screenshot("omoritest_abbi_asleep.png"));
-        step(1, () -> {
-            cameraAt(null, null);
-            mc.options.hideGui = false;
-        });
-        commands(1, abyssTp(112.5, floorF.y + 1, 101.5, -90, -2));
-        serverUntil(100, "come near, she wakes, glaring, without a word", player -> {
+        commands(1, abyssTp(119.5, floorF.y + 1, 101.5, -90, 6));
+        serverUntil(100, "come near enough, she wakes (OMORI's se_evil9): the dark going", player -> {
             var abbi = abbiOf(player);
             return abbi != null && abbi.fighting();
         });
+        until(100, "her fight's music at once (OMORI's: bs_loop9, slowed), its name in the corner", () -> "ABBI".equals(com.omori.omorimod.client.NowPlaying.shownForTests())
+                && "music.abbi".equals(musicNow(mc)));
         step(1, () -> mc.gui.getChat().clearMessages(false));
-        step(16, () -> screenshot("omoritest_abbi_wakes.png"));
-        serverUntil(160, "her four TENTACLES rise out of the ground in front of her: the fight", player -> {
+        step(30, () -> screenshot("omoritest_abbi_waking.png"));
+        serverUntil(160, "her roar, her four TENTACLES up out of the ground in front of her: the fight", player -> {
             var abbi = abbiOf(player);
             return abbi != null && abbi.state() == com.omori.omorimod.abyss.AbbiEntity.State.FIGHT && tentaclesOf(player).size() == 4;
         });
+        until(60, "...the dark gone: ABBI as OMORI draws her fought", () -> com.omori.omorimod.client.AbyssClient.lairDarkForTests() < 0.01F);
         serverCheck(1, "her bar over the screen (as the fears')", player -> abbiOf(player).barShownForTests(player));
-        until(400, "her fight's music (\"Thalassophobia\": ABBI's own isn't in the mod)", () -> "Thalassophobia".equals(com.omori.omorimod.client.NowPlaying.shownForTests()));
+        until(100, "...on as she fights", () -> "music.abbi".equals(musicNow(mc)));
+        until(60, "...her lair's drone stopped meanwhile", () -> com.omori.omorimod.client.AbyssClient.ambienceForTests() == null);
+        step(1, () -> check("OMORI's energy bar hidden while she is fought (her bar is up there)", com.omori.omorimod.client.AbyssClient.fighting()));
+        until(60, "a HEART bar over each of her TENTACLES (low enough to be seen), none over her", () -> {
+            var tentacles = mc.level.getEntitiesOfClass(com.omori.omorimod.abyss.AbbiTentacle.class, mc.player.getBoundingBox().inflate(48));
+            var hers = mc.level.getEntitiesOfClass(com.omori.omorimod.abyss.AbbiEntity.class, mc.player.getBoundingBox().inflate(48));
+            return tentacles.size() == 4 && tentacles.stream().allMatch(com.omori.omorimod.client.EntityOverlays::barOver)
+                    && !hers.isEmpty() && hers.stream().noneMatch(com.omori.omorimod.client.EntityOverlays::barOver);
+        });
         serverCheck(1, "(her turns and theirs held: one thing at a time)", player -> {
             abbiOf(player).holdTurnsForTests(true);
             tentaclesOf(player).forEach(t -> t.holdTurnsForTests(true));
@@ -12522,55 +12660,70 @@ public final class OmoriTestMod {
         });
         step(30, () -> screenshot("omoritest_abbi_fight.png"));
         float[] hp = {0};
-        // A TENTACLE's ATTACK: rearing back, slamming down where OMORI stands.
-        serverCheck(1, "(a TENTACLE slams where OMORI stands)", player -> {
+        // A TENTACLE's ATTACK: it rears back, then OMORI's animation over OMORI, its hit.
+        serverCheck(1, "(a TENTACLE's ATTACK on OMORI)", player -> {
             player.teleportTo(119.5, floorF.y + 1, 99.5);
             player.setHealth(player.getMaxHealth());
             hp[0] = player.getHealth();
             tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.SLAM, player.position());
             return true;
         });
-        step(1, () -> mc.player.setXRot(40));
-        step(5, () -> screenshot("omoritest_abbi_slam_warn.png"));
-        step(1, () -> mc.player.setXRot(-2));
-        step(2, () -> screenshot("omoritest_abbi_slam_rear.png"));
-        serverCheck(10, "a TENTACLE's ATTACK: down where it aimed, OMORI hit", player -> player.getHealth() < hp[0]);
+        step(10, () -> screenshot("omoritest_abbi_slam_rear.png"));
+        until(20, "...reared back, OMORI's animation over OMORI (its ATTACK's: 123)", () -> com.omori.omorimod.client.SkillAnimations.playingForTests() > 0);
         step(1, () -> screenshot("omoritest_abbi_slam.png"));
-        // WEAKEN: VULNERABLE, the next hit right in the HEART.
-        serverCheck(20, "(WEAKEN)", player -> {
-            player.setHealth(player.getMaxHealth());
-            tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.WEAKEN, player.getEyePosition());
-            return true;
+        serverCheck(6, "a TENTACLE's ATTACK: OMORI hit, a fair bit of its HEART", player -> {
+            LOGGER.info("[OMORITEST] ...{} -> {} of {}", hp[0], player.getHealth(), player.getMaxHealth());
+            return player.getHealth() < hp[0] && hp[0] - player.getHealth() <= player.getMaxHealth() * 0.3F;
         });
-        serverCheck(com.omori.omorimod.abyss.AbbiTentacle.WEAKEN_AT + 3, "WEAKEN: OMORI's guard down (VULNERABLE)", player -> player.hasEffect(ModEffects.VULNERABLE));
-        serverCheck(20, "(hit again)", player -> {
+        serverCheck(30, "(another, OMORI stepping away as it rears back)", player -> {
+            player.setHealth(player.getMaxHealth());
             hp[0] = player.getHealth();
             tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.SLAM, player.position());
             return true;
         });
-        serverCheck(com.omori.omorimod.abyss.AbbiTentacle.WINDUP + 3, "...the next hit right in the HEART (VULNERABLE gone)", player ->
-                player.getHealth() < hp[0] && !player.hasEffect(ModEffects.VULNERABLE));
-        // GRAB: wrapped round, held, slowed (an OMORI is never AFRAID).
+        serverCheck(6, "(stepped away)", player -> {
+            player.teleportTo(player.getX() - 4, player.getY(), player.getZ());
+            return true;
+        });
+        serverCheck(com.omori.omorimod.abyss.AbbiTentacle.TELL + com.omori.omorimod.abyss.AbbiTentacle.SLAM_AT + 2,
+                "...stepped away in time: missed (no animation even), OMORI untouched", player -> player.getHealth() >= hp[0]);
+        // WEAKEN: VULNERABLE, the next hit right in the HEART.
+        serverCheck(10, "(WEAKEN)", player -> {
+            player.teleportTo(119.5, floorF.y + 1, 99.5);
+            player.setHealth(player.getMaxHealth());
+            tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.WEAKEN, player.position());
+            return true;
+        });
+        serverCheck(com.omori.omorimod.abyss.AbbiTentacle.TELL + com.omori.omorimod.abyss.AbbiTentacle.WEAKEN_AT + 3, "WEAKEN: OMORI's guard down (VULNERABLE)",
+                player -> player.hasEffect(ModEffects.VULNERABLE));
+        serverCheck(10, "(hit again)", player -> {
+            hp[0] = player.getHealth();
+            tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.SLAM, player.position());
+            return true;
+        });
+        serverCheck(com.omori.omorimod.abyss.AbbiTentacle.TELL + com.omori.omorimod.abyss.AbbiTentacle.SLAM_AT + 3, "...the next hit right in the HEART (VULNERABLE gone)",
+                player -> player.getHealth() < hp[0] && !player.hasEffect(ModEffects.VULNERABLE));
+        // GRAB (DRAG DOWN): held a moment, hit whatever its DEFENSE (an OMORI is never AFRAID: slowed).
         serverCheck(30, "(GRAB)", player -> {
             player.setHealth(player.getMaxHealth());
             hp[0] = player.getHealth();
             tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.GRAB, player.position());
             return true;
         });
-        serverCheck(com.omori.omorimod.abyss.AbbiTentacle.GRAB_AT + 3, "GRAB: OMORI wrapped and held, 100 of its HEART taken", player ->
-                player.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN) && player.getHealth() < hp[0]);
-        step(4, () -> screenshot("omoritest_abbi_grab.png"));
+        serverCheck(com.omori.omorimod.abyss.AbbiTentacle.TELL + com.omori.omorimod.abyss.AbbiTentacle.GRAB_AT + 3, "GRAB: OMORI held a moment, hit whatever its DEFENSE",
+                player -> player.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN) && player.getHealth() < hp[0]);
+        step(2, () -> screenshot("omoritest_abbi_grab.png"));
         // GOOP: ATTACK, DEFENSE, SPEED down.
-        serverCheck(50, "(GOOP)", player -> {
+        serverCheck(40, "(GOOP)", player -> {
             player.removeAllEffects();
             player.setHealth(player.getMaxHealth());
-            tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.GOOP, player.getEyePosition());
+            tentacleNear(player).actForTests(com.omori.omorimod.abyss.AbbiTentacle.Act.GOOP, player.position());
             return true;
         });
-        step(com.omori.omorimod.abyss.AbbiTentacle.GOOP_AT - 2, () -> screenshot("omoritest_abbi_goop.png"));
-        serverCheck(6, "GOOP: drenched in dark liquid, its ATTACK, DEFENSE and SPEED down", player -> player.hasEffect(ModEffects.ATTACK_DOWN)
+        step(com.omori.omorimod.abyss.AbbiTentacle.TELL + com.omori.omorimod.abyss.AbbiTentacle.GOOP_AT - 2, () -> screenshot("omoritest_abbi_goop.png"));
+        serverCheck(6, "GOOP (OMORI's animation 291): its ATTACK, DEFENSE and SPEED down", player -> player.hasEffect(ModEffects.ATTACK_DOWN)
                 && player.hasEffect(ModEffects.DEFENSE_DOWN) && player.hasEffect(ModEffects.SPEED_DOWN));
-        // Her ATTACK: the ground dark under OMORI, a tentacle bursting up there.
+        // Her ATTACK: she shudders, then OMORI's animation 144 over OMORI, landing on its eleventh frame.
         serverCheck(30, "(her ATTACK)", player -> {
             player.removeAllEffects();
             player.setHealth(player.getMaxHealth());
@@ -12578,25 +12731,27 @@ public final class OmoriTestMod {
             abbiOf(player).actForTests(com.omori.omorimod.abyss.AbbiEntity.Act.ATTACK, player.position());
             return true;
         });
-        step(1, () -> mc.player.setXRot(55));
-        step(11, () -> screenshot("omoritest_abbi_attack_warn.png"));
-        serverCheck(com.omori.omorimod.abyss.AbbiEntity.WARN - 10, "her ATTACK: bursting up under OMORI, hit", player -> player.getHealth() < hp[0]);
-        step(3, () -> screenshot("omoritest_abbi_attack_burst.png"));
-        step(1, () -> mc.player.setXRot(-2));
+        step(6, () -> screenshot("omoritest_abbi_attack_shudder.png"));
+        step(com.omori.omorimod.abyss.AbbiEntity.TELL + 4 - 6, () -> screenshot("omoritest_abbi_attack.png"));
+        serverCheck(com.omori.omorimod.abyss.AbbiEntity.ATTACK_STRIKE - 4 + 3, "her ATTACK: OMORI hit on its eleventh frame, a fair bit of its HEART", player -> {
+            LOGGER.info("[OMORITEST] ...{} -> {} of {}", hp[0], player.getHealth(), player.getMaxHealth());
+            return player.getHealth() < hp[0] && hp[0] - player.getHealth() <= player.getMaxHealth() * 0.3F;
+        });
         // ATTACK ORDER: she and hers ANGRY.
         serverCheck(30, "(ATTACK ORDER)", player -> {
             player.setHealth(player.getMaxHealth());
             abbiOf(player).actForTests(com.omori.omorimod.abyss.AbbiEntity.Act.ORDER, abbiOf(player).position());
             return true;
         });
-        serverCheck(5, "ATTACK ORDER: she and her TENTACLES ANGRY", player -> abbiOf(player).angry() && tentaclesOf(player).stream().allMatch(
-                com.omori.omorimod.abyss.AbbiTentacle::angry));
+        serverCheck(5, "ATTACK ORDER (OMORI's animation 188 over each TENTACLE): she and her TENTACLES ANGRY", player -> abbiOf(player).angry()
+                && tentaclesOf(player).stream().allMatch(com.omori.omorimod.abyss.AbbiTentacle::angry));
         step(10, () -> screenshot("omoritest_abbi_angry.png"));
         // REVIVE TENTACLES: one beaten rises again.
         serverCheck(1, "(one of her TENTACLES beaten)", player -> {
             tentacleNear(player).kill();
             return true;
         });
+        step(8, () -> screenshot("omoritest_abbi_tentacle_beaten.png"));
         serverCheck(30, "(three left)", player -> tentaclesOf(player).size() == 3);
         serverCheck(1, "(REVIVE TENTACLES)", player -> {
             abbiOf(player).actForTests(com.omori.omorimod.abyss.AbbiEntity.Act.REVIVE, abbiOf(player).position());
@@ -12604,7 +12759,7 @@ public final class OmoriTestMod {
         });
         serverCheck(com.omori.omorimod.abyss.AbbiEntity.REVIVE_AT + 4, "REVIVE TENTACLES: it rises again (four)", player -> tentaclesOf(player).size() == 4);
         step(10, () -> screenshot("omoritest_abbi_revive.png"));
-        // Beaten: she begs; forgiven.
+        // Beaten: she is sorry, she tells, she begs; forgiven.
         int[] before = {0, 0};
         serverCheck(1, "(her HEART gone)", player -> {
             before[0] = com.omori.omorimod.exp.OmoriExp.getTotal(player);
@@ -12618,26 +12773,29 @@ public final class OmoriTestMod {
             return abbiOf(player) != null && tentaclesOf(player).isEmpty() && com.omori.omorimod.exp.OmoriExp.getTotal(player) >= before[0] + 15000
                     && ClamsUtil.get(player) > before[1];
         });
-        until(200, "she says she is sorry", () -> sceneLineIs("abyss.omori.abbi.sorry"));
+        until(200, "as in OMORI: \"Please... No more... I am... sorry...\"", () -> sceneLineIs("abyss.omori.abbi.sorry"));
         step(30, () -> screenshot("omoritest_abbi_sorry.png"));
         advance("abyss.omori.abbi.sorry");
-        until(200, "...begs to be forgiven (FORGIVE, DON'T FORGIVE; no way out)", () -> sceneLineIs("abyss.omori.abbi.beg") && scene().choices().size() == 2);
+        until(200, "...\"I am eight small pools... red tentacles... across HEADSPACE...\"", () -> sceneLineIs("abyss.omori.abbi.pools"));
+        advance("abyss.omori.abbi.pools");
+        until(200, "...\"I am bring... offerings there...\"", () -> sceneLineIs("abyss.omori.abbi.offerings"));
+        advance("abyss.omori.abbi.offerings");
+        until(200, "...\"Please... please... please... Forgive me... My best friend...\" (YES, NO; no way out)", () -> sceneLineIs("abyss.omori.abbi.beg")
+                && scene().choices().size() == 2);
         step(30, () -> screenshot("omoritest_abbi_beg.png"));
         step(1, () -> scene().choose(0));
-        until(200, "forgiven: \"Thank you... DREAMER...\"", () -> sceneLineIs("abyss.omori.abbi.thanks"));
+        until(200, "YES: \"Thank you... DREAMER...\"", () -> sceneLineIs("abyss.omori.abbi.thanks"));
+        step(20, () -> screenshot("omoritest_abbi_thanks.png"));
         advance("abyss.omori.abbi.thanks");
-        until(200, "...her tentacles across HEADSPACE", () -> sceneLineIs("abyss.omori.abbi.pools"));
-        step(30, () -> screenshot("omoritest_abbi_pools.png"));
-        advance("abyss.omori.abbi.pools");
-        until(200, "...her offerings there", () -> sceneLineIs("abyss.omori.abbi.offerings"));
-        advance("abyss.omori.abbi.offerings");
         until(200, "(the scene over)", () -> scene() == null);
         serverCheck(10, "forgiven, she stays (the world's: SPARED)", player -> com.omori.omorimod.abyss.TheAbyss.abbi(player.server)
                 == com.omori.omorimod.abyss.TheAbyss.Abbi.SPARED && abbiOf(player).state() == com.omori.omorimod.abyss.AbbiEntity.State.SPARED);
+        until(60, "...her lair's drone back, her music gone", () -> "abyss.bs_loop7".equals(com.omori.omorimod.client.AbyssClient.ambienceForTests()));
         serverCheck(1, "(talked to)", player -> {
             abbiOf(player).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
             return true;
         });
+        until(60, "talked to: \"The truth... I am used to know it... But... I am... cannot remember...\"", () -> messageIs("abyss.omori.abbi.truth"));
         step(30, () -> screenshot("omoritest_abbi_truth.png"));
         commands(1, "effect clear @s");
 
@@ -12659,7 +12817,7 @@ public final class OmoriTestMod {
             var abbi = abbiOf(player);
             return abbi != null && abbi.state() == com.omori.omorimod.abyss.AbbiEntity.State.ASLEEP;
         });
-        commands(1, abyssTp(112.5, floorF.y + 1, 101.5, -90, -2));
+        commands(1, abyssTp(119.5, floorF.y + 1, 101.5, -90, -2));
         serverUntil(200, "(she wakes, fights)", player -> {
             var abbi = abbiOf(player);
             return abbi != null && abbi.state() == com.omori.omorimod.abyss.AbbiEntity.State.FIGHT;
@@ -12670,15 +12828,18 @@ public final class OmoriTestMod {
             abbiOf(player).hurtForTests(0);
             return abbiOf(player).state() == com.omori.omorimod.abyss.AbbiEntity.State.BEATEN;
         });
-        until(200, "(she says she is sorry)", () -> sceneLineIs("abyss.omori.abbi.sorry"));
-        advance("abyss.omori.abbi.sorry");
+        for (String line : new String[]{"sorry", "pools", "offerings"}) {
+            until(200, "(" + line + ")", () -> sceneLineIs("abyss.omori.abbi." + line));
+            advance("abyss.omori.abbi." + line);
+        }
         until(200, "(she begs)", () -> sceneLineIs("abyss.omori.abbi.beg") && scene().choices().size() == 2);
         step(1, () -> scene().choose(1));
         step(50, () -> screenshot("omoritest_abbi_fading.png"));
-        serverUntil(300, "not forgiven: she fades away for good (THE ABYSS closed), ABBI'S EYE left to OMORI (the CHARM)", player ->
+        serverUntil(300, "NO: she fades away for good (THE ABYSS closed), ABBI'S EYE left to OMORI (the CHARM)", player ->
                 com.omori.omorimod.abyss.TheAbyss.abbi(player.server) == com.omori.omorimod.abyss.TheAbyss.Abbi.GONE
                         && CharmUtil.get(player).owned().contains("abbis_eye"));
         serverUntil(160, "...OMORI back at THE ABYSS's ENTRANCE", player -> player.getY() > floorE.y - 1 && com.omori.omorimod.abyss.TheAbyss.isIn(player.level()));
+        until(100, "...\"You got ABBI'S EYE.\"", () -> messageIs("block.omori.watermelon.got"));
         until(60, "...its KEYS gone from it, no HANGMAN any more (this client told)", com.omori.omorimod.abyss.AbyssStatePayload::abbiGone);
         step(60, () -> screenshot("omoritest_abyss_entrance_after.png"));
         step(1, HangmanScreen::open);

@@ -62,7 +62,7 @@ public class SomethingRenderer extends MobRenderer<SomethingMob, EntityModel<Som
             case MERCI -> new Sheet("merci", 244, 389, 4);
             case NANCI -> new Sheet("nanci", 319, 351, 4);
             case SALLI -> new Sheet("salli", 43, 163, 4);
-            case ANGI -> new Sheet("angi", 128, 128, 4);
+            case ANGI -> new Sheet("angi", 385, 403, 4);
         };
     }
 

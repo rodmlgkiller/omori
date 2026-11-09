@@ -13,6 +13,8 @@ import com.omori.omorimod.foe.OmoriFoe;
 import com.omori.omorimod.headspace.ForestStory;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.network.ShakePayload;
+import com.omori.omorimod.network.SkillAnimationPayload;
 import com.omori.omorimod.skill.SkillEffects;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -36,6 +38,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -46,14 +49,16 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * ABBI (OMORI's), the wisest of the three great creatures, down at the bottom of THE ABYSS: a great head lying in the
- * ground of her lair, her tentacles rising in front of her. Asleep until someone comes near; then she wakes, glaring,
- * without a word, and fights (her bar over the screen as the fears', a hard fight for one OMORI of level 35: AbyssFoeKind),
+ * ABBI (OMORI's), the wisest of the three great creatures, down at the bottom of THE ABYSS, in OMORI's own picture of
+ * her fought (client/AbbiRenderer), her tentacles rising in front of her. Asleep, unseen in the dark of her lair, until
+ * someone comes near; then the dark goes, she wakes (se_evil9, her roar) without a word, and fights (her bar over the screen as the fears', a hard fight for one OMORI of level 35: AbyssFoeKind),
  * with four TENTACLES of hers (AbbiTentacle), on her own turns as OMORI's AI picks:
  * <ul>
  * <li>REVIVE TENTACLES ("focuses her HEART"): one beaten rises again (fewer than four up: seven times in ten);</li>
- * <li>ATTACK ORDER ("stretches her tentacles", not alone: a third of the time): she and they ANGRY, hitting harder;</li>
- * <li>ATTACK: the ground goes dark under someone, and one of her tentacles bursts up there (off it in time: missed).</li>
+ * <li>ATTACK ORDER ("stretches her tentacles", not alone: a third of the time; animation 188 over each): she and they
+ * ANGRY, hitting harder;</li>
+ * <li>ATTACK: OMORI's animation 144 over someone, striking on its eleventh frame (got far enough away by then:
+ * missed).</li>
  * </ul>
  * Half beaten: "Ngh...". Someone beaten by her: "Goodbye...". Her HEART gone she doesn't die (her tentacles do): she begs
  * whoever beat her for forgiveness (its scene: "abbi_beaten:<her id>", WhiteSpaceSceneScreen), and those who fought her
@@ -79,9 +84,18 @@ public class AbbiEntity extends OmoriFoe {
     private static final EntityDataAccessor<Vector3f> AIM = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> ANGRY = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.BOOLEAN);
 
-    /** Waking (ticks); her turns; her ATTACK's warning before it bursts up, and how wide it is; her ATTACK ORDER's while. */
-    public static final int WAKE = 50, TURN = 60, WARN = 22, BURST = 16, ORDER = 20 * 15, DIE = 70, REVIVE_AT = 20;
-    public static final double BURST_RADIUS = 1.8;
+    /** Waking (ticks: the dark in her lair going meanwhile); her turns (each so long, give or take); her ATTACK ORDER's while. */
+    public static final int WAKE = 60, TURN = 80, TURN_SPREAD = 20, ORDER = 20 * 15, DIE = 70, REVIVE_AT = 20;
+    /**
+     * Her ATTACK: she shudders a moment (TELL, ticks), then OMORI's animation 144 over whoever she picked, striking on its
+     * eleventh frame (ticks from its start); gone this far from where it was (blocks) by either, it missed. Its share of a level 35 OMORI's HEART (OMORI's would be a third: fairer
+     * here, where she never waits her turn), ANGRY more.
+     */
+    public static final int TELL = 16, ATTACK_STRIKE = Math.round(11 * 4 / 3F), ATTACK_LASTS = 26;
+    public static final double DODGE = 2.5;
+    static final float ATTACK_SHARE = 0.15F, ANGRY_HIT = 1.2F;
+    /** How high her eye is over her feet (on her picture: client/AbbiRenderer). */
+    public static final double EYE = 4.5;
     /** Where her TENTACLES rise (x, z), in front of her. */
     public static final double[][] SLOTS = {{124.5, 97.5}, {124.5, 105.5}, {130.5, 96.5}, {130.5, 106.5}};
     /** Nobody fighting her this long (ticks): she settles again, whole. */
@@ -93,7 +107,7 @@ public class AbbiEntity extends OmoriFoe {
     /** Those fighting her now; those who hit her or hers (to be given what she gives); those she has said goodbye to. */
     private final Set<UUID> fighters = new HashSet<>(), fought = new HashSet<>(), goodbye = new HashSet<>();
     @Nullable
-    private UUID lastHit, decider;
+    private UUID lastHit, decider, attacked;
     private int nobodySince = -1, nextTurn;
     private boolean halfSaid, rewarded;
 
@@ -209,7 +223,19 @@ public class AbbiEntity extends OmoriFoe {
 
     /** Whether that one could fight her (in her lair near enough, alive, playing). */
     private static boolean canFight(Player player) {
-        return TheAbyss.there(player) && !player.isCreative() && inLair(player.position()) && player.getX() >= AbyssLayout.ABBI_WAKES_AT - 10;
+        return TheAbyss.there(player) && !player.isCreative() && inLair(player.position()) && player.getX() >= AbyssLayout.ABBI_WAKES_AT - 24;
+    }
+
+    /** One of OMORI's animations (client/SkillAnimations' "something:" ones) played over {@code on}, for whoever sees it. */
+    static void animate(Entity from, Entity on, int animation) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(on, new SkillAnimationPayload(from.getId(), on.getId(), "something:" + animation, 0));
+    }
+
+    /** A hit's shake of the screen (OMORI's "doShake"), for whoever was hit. */
+    static void shake(Entity hit) {
+        if (hit instanceof ServerPlayer player) {
+            PacketDistributor.sendToPlayer(player, ShakePayload.INSTANCE);
+        }
     }
 
     private List<ServerPlayer> near() {
@@ -272,13 +298,16 @@ public class AbbiEntity extends OmoriFoe {
         }
         switch (state()) {
             case ASLEEP -> {
-                if (tickCount % 10 == 0 && !near().isEmpty()) {
+                if (tickCount % 10 == 0 && near().stream().anyMatch(p -> p.getX() >= AbyssLayout.ABBI_WAKES_AT)) {
                     wake();
                 }
             }
             case WAKING -> {
                 if (stateTicks() >= WAKE / 2 && tentacles().size() < SLOTS.length) {
-                    // (Each slot once: raise skips one already up.)
+                    // Her roar (OMORI's BA_roar, low), her TENTACLES up. (Each slot once: raise skips one already up.)
+                    if (tentacles().isEmpty()) {
+                        level.playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("abyss.ba_roar"), SoundSource.HOSTILE, 1.6F, 0.5F);
+                    }
                     for (int i = 0; i < SLOTS.length; i++) {
                         raise(i);
                     }
@@ -338,8 +367,8 @@ public class AbbiEntity extends OmoriFoe {
         for (ServerPlayer p : near()) {
             fighters.add(p.getUUID());
         }
-        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_scare5"), SoundSource.HOSTILE, 1.4F, 0.6F);
-        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.45F);
+        // (OMORI's: se_evil9, low, as the dark goes.)
+        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("abyss.se_evil9"), SoundSource.HOSTILE, 1.6F, 0.5F);
     }
 
     /** One of her TENTACLES up out of the ground at that slot (one already there: not again). */
@@ -400,18 +429,13 @@ public class AbbiEntity extends OmoriFoe {
         int t = actTicks();
         switch (act()) {
             case ATTACK -> {
-                Vec3 at = aim();
-                if (t < WARN && t % 2 == 0) {
-                    for (int i = 0; i < 10; i++) {
-                        double a = random.nextDouble() * Math.PI * 2, r = BURST_RADIUS * Math.sqrt(random.nextDouble());
-                        level.sendParticles(ParticleTypes.SMOKE, at.x + Math.cos(a) * r, at.y + 0.1, at.z + Math.sin(a) * r, 1, 0, 0.02, 0, 0.01);
-                    }
+                if (t == TELL) {
+                    showAttack(level);
+                } else if (t == TELL + ATTACK_STRIKE) {
+                    strike(level);
                 }
-                if (t == WARN) {
-                    burst(level, at);
-                }
-                if (t > WARN + BURST) {
-                    act(Act.NONE, at);
+                if (t > TELL + ATTACK_LASTS) {
+                    act(Act.NONE, aim());
                 }
             }
             case REVIVE -> {
@@ -437,7 +461,7 @@ public class AbbiEntity extends OmoriFoe {
             }
         }
         if (tickCount >= nextTurn && act() == Act.NONE) {
-            nextTurn = tickCount + TURN + random.nextInt(14);
+            nextTurn = tickCount + TURN + random.nextInt(TURN_SPREAD);
             turn(there);
         }
     }
@@ -453,14 +477,7 @@ public class AbbiEntity extends OmoriFoe {
             return;
         }
         if (!mine.isEmpty() && !angry() && random.nextFloat() < 0.35F) {
-            act(Act.ORDER, position());
-            entityData.set(ANGRY, true);
-            lastOrder = tickCount;
-            EmotionUtil.setAndSync(this, Emotion.ANGRY);
-            for (AbbiTentacle t : mine) {
-                t.setAngry(true);
-            }
-            level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.ba_stat_up2"), SoundSource.HOSTILE, 1.2F, 0.7F);
+            order(mine);
             return;
         }
         List<ServerPlayer> up = there.stream().filter(p -> !OmoriDefeat.active(p)).toList();
@@ -469,7 +486,58 @@ public class AbbiEntity extends OmoriFoe {
         }
         ServerPlayer target = up.get(random.nextInt(up.size()));
         act(Act.ATTACK, target.position());
-        level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.se_bs_drowning"), SoundSource.HOSTILE, 0.9F, 0.5F);
+        attacked = target.getUUID();
+        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.6F);
+    }
+
+    /** Whom her ATTACK is on, if still where it was (else it missed), or null. */
+    @Nullable
+    private ServerPlayer attackedStill(ServerLevel level) {
+        ServerPlayer target = attacked == null ? null : level.getServer().getPlayerList().getPlayer(attacked);
+        if (target == null || target.level() != level || !TheAbyss.there(target) || target.isCreative()) {
+            return null;
+        }
+        Vec3 at = aim();
+        double dx = target.getX() - at.x, dz = target.getZ() - at.z;
+        return dx * dx + dz * dz <= DODGE * DODGE ? target : null;
+    }
+
+    /** Her ATTACK after her shudder: OMORI's animation 144 over whoever she picked (got away already: a swish, missed). */
+    private void showAttack(ServerLevel level) {
+        ServerPlayer target = attackedStill(level);
+        if (target == null) {
+            level.playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("blackspace.se.gen_swish"), SoundSource.HOSTILE, 1, 0.7F);
+            return;
+        }
+        animate(this, target, 144);
+        level.playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 1);
+    }
+
+    /** Her ATTACK ORDER (OMORI's animation 188 over each of her TENTACLES): she and they ANGRY a while, hitting harder. */
+    private void order(List<AbbiTentacle> mine) {
+        act(Act.ORDER, position());
+        entityData.set(ANGRY, true);
+        lastOrder = tickCount;
+        EmotionUtil.setAndSync(this, Emotion.ANGRY);
+        for (AbbiTentacle t : mine) {
+            t.setAngry(true);
+            animate(this, t, 188);
+        }
+        level().playSound(null, getX(), getY() + 3, getZ(), com.omori.omorimod.sound.ModSounds.EMOTION_ANGRY_2.get(), SoundSource.HOSTILE, 1.2F, 1);
+        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_scare6"), SoundSource.HOSTILE, 1.0F, 1);
+    }
+
+    /** Her ATTACK lands (its eleventh frame): on whoever she picked, unless it got away from where it was. */
+    private void strike(ServerLevel level) {
+        ServerPlayer target = attackedStill(level);
+        if (target == null) {
+            return;
+        }
+        level.playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.se_bs_airbeam"), SoundSource.HOSTILE, 1.2F, 1);
+        if (target.hurt(damageSources().mobAttack(this), damageTo(target, ATTACK_SHARE * (angry() ? ANGRY_HIT : 1)))) {
+            hit(target);
+            shake(target);
+        }
     }
 
     private void calm() {
@@ -477,22 +545,6 @@ public class AbbiEntity extends OmoriFoe {
         EmotionUtil.setAndSync(this, Emotion.NEUTRAL);
         for (AbbiTentacle t : tentacles()) {
             t.setAngry(false);
-        }
-    }
-
-    /** One of her tentacles bursting up where the ground went dark: whoever is still on it is hit. */
-    private void burst(ServerLevel level, Vec3 at) {
-        level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 1, at.z, 40, 0.6, 1.2, 0.6, 0.08);
-        level.playSound(null, at.x, at.y, at.z, TheAbyss.sound("something.se.ba_basic_attack_solid"), SoundSource.HOSTILE, 1.2F, 0.7F);
-        for (Player p : level.getEntitiesOfClass(Player.class, new AABB(at, at).inflate(BURST_RADIUS, 3, BURST_RADIUS))) {
-            double dx = p.getX() - at.x, dz = p.getZ() - at.z;
-            if (dx * dx + dz * dz <= BURST_RADIUS * BURST_RADIUS && TheAbyss.there(p) && !p.isCreative()) {
-                if (p.hurt(damageSources().mobAttack(this), damageTo(p, share() * (angry() ? AbbiTentacle.ANGRY_HIT : 1))) && p instanceof ServerPlayer sp) {
-                    hit(sp);
-                    p.setDeltaMovement(p.getDeltaMovement().add(0, 0.6, 0));
-                    p.hurtMarked = true;
-                }
-            }
         }
     }
 
@@ -702,11 +754,13 @@ public class AbbiEntity extends OmoriFoe {
     public void actForTests(Act act, Vec3 at) {
         nextTurn = tickCount + 20 * 60;
         if (act == Act.ORDER) {
-            lastOrder = tickCount;
-            entityData.set(ANGRY, true);
-            EmotionUtil.setAndSync(this, Emotion.ANGRY);
-            for (AbbiTentacle t : tentacles()) {
-                t.setAngry(true);
+            order(tentacles());
+            return;
+        }
+        if (act == Act.ATTACK) {
+            ServerPlayer target = targetFor(at);
+            if (target != null) {
+                attacked = target.getUUID();
             }
         }
         act(act, at);

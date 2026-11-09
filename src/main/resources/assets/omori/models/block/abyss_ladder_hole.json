@@ -1,0 +1,31 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "omori:block/abyss_floor",
+    "floor": "omori:block/abyss_floor",
+    "hole": "omori:block/abyss_ladder_hole"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": {"texture": "#floor", "cullface": "down", "tintindex": 0},
+        "up": {"texture": "#floor", "cullface": "up", "tintindex": 0},
+        "north": {"texture": "#floor", "cullface": "north", "tintindex": 0},
+        "south": {"texture": "#floor", "cullface": "south", "tintindex": 0},
+        "west": {"texture": "#floor", "cullface": "west", "tintindex": 0},
+        "east": {"texture": "#floor", "cullface": "east", "tintindex": 0}
+      }
+    },
+    {
+      "from": [0, 16.02, 0],
+      "to": [16, 16.02, 16],
+      "shade": false,
+      "faces": {
+        "up": {"uv": [0, 0, 16, 16], "texture": "#hole"}
+      }
+    }
+  ]
+}

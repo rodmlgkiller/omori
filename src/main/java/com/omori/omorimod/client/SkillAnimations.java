@@ -223,6 +223,11 @@ public final class SkillAnimations {
     /** Only touched on the client main thread. */
     private static final List<Playing> ACTIVE = new ArrayList<>();
 
+    /** For tests: how many animations are playing now. */
+    public static int playingForTests() {
+        return ACTIVE.size();
+    }
+
     static {
         SkillAnimationPayload.clientHandler = payload -> {
             Skill skill = Skill.byId(payload.skillId());
@@ -271,7 +276,9 @@ public final class SkillAnimations {
             {123, 164, 164, 7, 77, 107, 1000}, {129, 167, 114, 7, 86, 67, 1000}, {176, 561, 514, 23, 297, 239, 1000},
             // KITE KID's BRAG ("HA!"), KID'S KITE's FLY (kitekid/).
             {162, 290, 139, 21, 150, 185, 1000}, {166, 280, 382, 17, 146, 191, 1000},
-            {299, 574, 573, 13, 288, 288, 1000}, {150, 348, 364, 45, 177, 183, 484}};
+            {299, 574, 573, 13, 288, 288, 1000}, {150, 348, 364, 45, 177, 183, 484},
+            // THE ABYSS: ANGI's CRUNCH (BITE), ABBI's ATTACK ORDER (GIVE ORDER), her TENTACLES' GOOP (abyss/).
+            {157, 150, 93, 9, 77, 57, 1000}, {188, 94, 95, 14, -22, 106, 1000}, {291, 99, 104, 11, 50, 60, 1000}};
     private static final java.util.Map<Integer, Animation> SOMETHING = new java.util.HashMap<>();
 
     static {
