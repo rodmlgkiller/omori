@@ -15,27 +15,23 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * The holes the KEYS leave, down in the DEEP WELL (deepwell/DeepWellSites: rare, mostly in the trenches): the biggest of
- * OMORI's (BS_Objects') lying on the floor over three blocks by three, and black smoke going up out of each all the way to
- * the sea's top (textures/deepwell/smoke.png, tools/deepwell/DeepWellFx), drawn as far as this client has the world loaded
- * round it: through the sea's fog (none on it), to be seen from afar.
+ * The holes the KEYS leave, down in the DEEP WELL (deepwell/DeepWellSites: rare, mostly in the trenches, each on a flat
+ * bit of floor three blocks by three, the biggest of OMORI's (BS_Objects') key holes on those blocks: DeepWellBlocks.HOLE),
+ * and the black smoke going up out of each all the way to the sea's top (textures/deepwell/smoke.png,
+ * tools/deepwell/DeepWellFx), drawn as far as this client has the world loaded round it: through the sea's fog (none on
+ * it), to be seen from afar.
  */
 final class DeepWellHoles {
 
     static final ResourceLocation SMOKE = OmoriSprites.rl("textures/deepwell/smoke.png");
-    /** How wide a hole is drawn (blocks), how wide its smoke is at its foot and at the top. */
-    private static final float HOLE = 3, FOOT = 3.2F, SPREAD = 10;
+    /** How wide its smoke is at its foot and at the top (blocks). */
+    private static final float FOOT = 3.2F, SPREAD = 10;
     /** Its smoke drawn in pieces this tall (blocks), its picture this many blocks a repeat. */
     private static final float PIECE = 6, REPEAT = 26;
 
-    /** Each square's hole (its middle's x, z), or none (an empty array), as worked out once. */
-    private static final Map<Long, int[]> HOLES = new HashMap<>();
-    private static final int[] NONE = new int[0];
     private static int drawnForTests;
 
     private DeepWellHoles() {
@@ -47,10 +43,8 @@ final class DeepWellHoles {
     }
 
     private static int[] hole(int ci, int cj) {
-        return HOLES.computeIfAbsent(((long) ci << 32) ^ (cj & 0xFFFFFFFFL), k -> {
-            int[] at = DeepWellSites.hole(ci, cj);
-            return at == null ? NONE : at;
-        });
+        int[] at = DeepWellSites.hole(ci, cj);
+        return at == null ? new int[0] : at;
     }
 
     /** The holes round the camera (as far as the world is loaded), their smoke. */
@@ -73,25 +67,11 @@ final class DeepWellHoles {
         if (holes.isEmpty()) {
             return;
         }
-        // The holes themselves, lying on the floor (their rays' see-through edges as drawn).
-        DeepWellDecor.Sprite hole = DeepWellDecor.sprite("key_hole");
-        if (hole != null) {
-            RenderType see = RenderType.entityTranslucent(DeepWellDecor.ATLAS);
-            VertexConsumer out = buffers.getBuffer(see);
-            float[] f = hole.frames()[0];
-            for (int[] at : holes) {
-                float x = (float) (at[0] + 0.5 - cam.x), y = (float) (DeepWellTerrain.top(at[0], at[1]) + 1.02 - cam.y), z = (float) (at[1] + 0.5 - cam.z);
-                float r = HOLE / 2;
-                vertex(out, pose, x - r, y, z - r, f[0], f[1], 255);
-                vertex(out, pose, x - r, y, z + r, f[0], f[3], 255);
-                vertex(out, pose, x + r, y, z + r, f[2], f[3], 255);
-                vertex(out, pose, x + r, y, z - r, f[2], f[1], 255);
-            }
-            buffers.endBatch(see);
-        }
-        // Their smoke, up to the sea's top, turned to the camera (round its upright), rising; no fog on it.
+        // (The holes themselves are blocks of the floor: DeepWellBlocks.HOLE.)
+        // Their smoke, up to the sea's top, turned to the camera (round its upright), rising; no fog on it; writing no
+        // depth, so its two layers, in one plane, never fight over which is in front (they blend).
         float time = (mc.level.getGameTime() % 24000L + partial) / 20F;
-        RenderType smoke = RenderType.entityTranslucent(SMOKE);
+        RenderType smoke = DeepWellRenderTypes.SMOKE;
         VertexConsumer out = buffers.getBuffer(smoke);
         for (int[] at : holes) {
             double foot = DeepWellTerrain.top(at[0], at[1]) + 1, cx = at[0] + 0.5 - cam.x, cz = at[1] + 0.5 - cam.z;
@@ -135,8 +115,4 @@ final class DeepWellHoles {
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
     }
 
-    /** The world left: nothing kept. */
-    static void forget() {
-        HOLES.clear();
-    }
 }

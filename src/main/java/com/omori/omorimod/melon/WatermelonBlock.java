@@ -83,6 +83,12 @@ public class WatermelonBlock extends Block {
     /** Smashed: the burst, then what it holds. */
     public void smash(ServerLevel level, BlockPos pos, ServerPlayer player) {
         level.playSound(null, pos, ModSounds.WATERMELON_SMASH.get(), SoundSource.BLOCKS, 1, 1);
+        // (One of THE ABYSS's: what OMORI's holds there, always.)
+        String holds = com.omori.omorimod.abyss.TheAbyss.melonHolds(level, pos);
+        if (holds != null) {
+            com.omori.omorimod.abyss.TheAbyss.giveFromMelon(level, pos, player, holds);
+            return;
+        }
         if (kind == Kind.CHARMS) {
             Charm charm = charmFor(player, stage);
             if (charm != null) {

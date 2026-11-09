@@ -444,6 +444,7 @@ public class WhiteSpaceSceneScreen extends Screen {
             case com.omori.omorimod.headspace.DaddyLongLegs.BACK -> screen.daddyLine("back");
             case com.omori.omorimod.headspace.DaddyLongLegs.BUSY -> screen.daddyLine("busy");
             case com.omori.omorimod.headspace.DaddyLongLegs.NOTHING -> screen.daddyLine("nothing");
+            case com.omori.omorimod.abyss.AbyssFigure.HITCHHIKER_BEAT -> screen.hitchhiker();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -454,6 +455,8 @@ public class WhiteSpaceSceneScreen extends Screen {
                     screen.mariDeleted(Integer.parseInt(beat.substring(com.omori.omorimod.headspace.MariPyrefly.BEAT.length())));
                 } else if (beat.startsWith(com.omori.omorimod.deepwell.DeepWellDaddy.BEAT)) {
                     screen.daddyDeepWell(Integer.parseInt(beat.substring(com.omori.omorimod.deepwell.DeepWellDaddy.BEAT.length())));
+                } else if (beat.startsWith(com.omori.omorimod.abyss.AbbiEntity.BEAT)) {
+                    screen.abbiBeaten(Integer.parseInt(beat.substring(com.omori.omorimod.abyss.AbbiEntity.BEAT.length())));
                 }
             }
         }
@@ -601,6 +604,50 @@ public class WhiteSpaceSceneScreen extends Screen {
                     ForestStoryClient.unfocus();
                     DeepWellDecor.clearFor(-1);
                 }), wait(10));
+    }
+
+    private static final String ABYSS = "abyss." + OmoriMod.MOD_ID + ".";
+
+    /** THE ABYSS's HITCHHIKER (abyss/AbyssFigure): his word, then whether OMORI goes back up (yes: abyss/TheAbyss.up). */
+    private void hitchhiker() {
+        boxLow = true;
+        Component name = Component.translatable(ABYSS + "hitchhiker.name");
+        then(message(name, Component.translatable(ABYSS + "hitchhiker.0")));
+        then(message(name, Component.translatable(ABYSS + "hitchhiker.1"), List.of(line("yes"), line("no")), 1, choice -> {
+            if (choice == 0) {
+                now(message(name, Component.translatable(ABYSS + "hitchhiker.yes")), send(WhiteSpaceActionPayload.Action.ABYSS_LEAVE));
+            } else {
+                now(message(name, Component.translatable(ABYSS + "hitchhiker.no")));
+            }
+        }));
+    }
+
+    /**
+     * ABBI beaten (abyss/AbbiEntity): OMORI's eyes on her; she says she is sorry, begs to be forgiven; forgive her or not
+     * (no way out of it). Forgiven, she thanks OMORI and tells of her tentacles across HEADSPACE; not, she fades away.
+     */
+    private void abbiBeaten(int id) {
+        boxLow = true;
+        Component name = Component.translatable(ABYSS + "abbi.name");
+        then(wait(6), call(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.world.entity.Entity abbi = mc.level == null ? null : mc.level.getEntity(id);
+            net.minecraft.world.phys.Vec3 face = abbi != null ? abbi.position().add(-3.0, 3.3, -1.3)
+                    : mc.player == null ? net.minecraft.world.phys.Vec3.ZERO : mc.player.getEyePosition().add(mc.player.getLookAngle().scale(6));
+            ForestStoryClient.focus(face, 12);
+        }), wait(16));
+        then(message(name, Component.translatable(ABYSS + "abbi.sorry")));
+        then(message(name, Component.translatable(ABYSS + "abbi.beg"), List.of(Component.translatable(ABYSS + "abbi.forgive"),
+                Component.translatable(ABYSS + "abbi.not_forgive")), -1, choice -> {
+            if (choice == 0) {
+                now(send(WhiteSpaceActionPayload.Action.ABBI_FORGIVE), message(name, Component.translatable(ABYSS + "abbi.thanks")),
+                        message(name, Component.translatable(ABYSS + "abbi.pools")), message(name, Component.translatable(ABYSS + "abbi.offerings")),
+                        call(ForestStoryClient::unfocus), wait(6));
+            } else {
+                now(send(WhiteSpaceActionPayload.Action.ABBI_KILL), wait(com.omori.omorimod.abyss.AbbiEntity.DIE * 3 - 30),
+                        call(ForestStoryClient::unfocus), wait(6));
+            }
+        }));
     }
 
     /** One of his lines at the playground (his question; what he found; that he is keeping it for someone; nothing lost). */

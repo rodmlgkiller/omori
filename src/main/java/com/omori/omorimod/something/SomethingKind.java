@@ -43,7 +43,10 @@ public enum SomethingKind implements FoeKind {
             new Object[]{ATTACK, 0.6F, NOTHING, 0.35F, MELODY, 0.4F, SCREAM, 1F}),
     NANCI("something_nanci", 35, 45, 3, 0.406F, 7, 0, 0, 3, 0.22F, 129, new Object[]{ATTACK, 0.75F, NOTHING, 1F}),
     SALLI("something_salli", 35, 45, 2, 0.29F, 6, 0, 0, 3, 0.3F, 144,
-            new Object[]{ATTACK, 0.65F, NOTHING, 0.35F, SPEED_UP, 0.35F, DODGE, 1F});
+            new Object[]{ATTACK, 0.65F, NOTHING, 0.35F, SPEED_UP, 0.35F, DODGE, 1F}),
+    // THE ABYSS's anglerfish (OMORI's ANGI: 960 HEART, ATTACK 75, DEFENSE 74; ATTACK x 2 - DEFENSE against a level 40-45
+    // OMORI, its CRUNCH x 3; "its stomach growls": nothing).
+    ANGI("something_angi", 35, 45, 3, 0.39F, 7, 0, 0, 3, 0.18F, 129, new Object[]{ATTACK, 0.65F, NOTHING, 0.45F, CRUNCH, 1F});
 
     /** Its turn: once every this many ticks (a turn of OMORI's, 3 seconds). */
     public static final int TURN_TICKS = 60;
@@ -93,6 +96,7 @@ public enum SomethingKind implements FoeKind {
         return switch (skill) {
             // ATTACK x 3 - DEFENSE; ATTACK x 2 (no DEFENSE): against a level 40-45 OMORI.
             case SLAM -> 0.783F;
+            case CRUNCH -> 0.68F;
             case SCREAM -> 0.609F;
             // SOMETHING IN THE DARK's ATTACK as is (no DEFENSE); SOMETHING IN THE WATER's skills (in OMORI 15% of the most
             // HEART, half of what is left, 10% of the most: here as much of its level's OMORI's, whoever is hit).

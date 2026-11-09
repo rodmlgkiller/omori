@@ -154,7 +154,7 @@ public final class DeepWellDecor {
 
     private static void add(List<Thing> out, Random r, String name, double x, double y, double z, float scale, float phase, Kind kind) {
         Sprite s = sprite(name);
-        if (s != null && !byResident(x, z)) {
+        if (s != null && !byResident(x, z) && !byHole(x, z)) {
             // (A share of them glitched, each as much as its own: from its chunk's dice, the same for everyone.)
             float glitch = r.nextFloat() < GLITCHED ? 0.35F + r.nextFloat() * 0.65F : 0;
             out.add(new Thing(s, x, y, z, scale, phase, kind, glitch, r.nextFloat() * 360));
@@ -163,6 +163,26 @@ public final class DeepWellDecor {
 
     /** Room round where the DEEPER WELL's residents stand (deepwell/DeepWellSites.homes): nothing hiding them (blocks). */
     private static final double RESIDENT_ROOM = 6.5;
+
+    /** Room round a hole the KEYS left (blocks): nothing of the sea's standing on it, at its smoke's foot, nor hiding it. */
+    private static final double HOLE_ROOM = 6.5;
+
+    private static boolean byHole(double x, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), reach = (int) Math.ceil(HOLE_ROOM);
+        int cell = DeepWellSites.HOLE_CELL;
+        for (int ci = Math.floorDiv(bx - reach, cell); ci <= Math.floorDiv(bx + reach, cell); ci++) {
+            for (int cj = Math.floorDiv(bz - reach, cell); cj <= Math.floorDiv(bz + reach, cell); cj++) {
+                int[] at = DeepWellSites.hole(ci, cj);
+                if (at != null) {
+                    double dx = at[0] + 0.5 - x, dz = at[1] + 0.5 - z;
+                    if (dx * dx + dz * dz < HOLE_ROOM * HOLE_ROOM) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
 
     private static boolean byResident(double x, double z) {
         for (DeepWellSites.Home home : DeepWellSites.homes()) {

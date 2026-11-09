@@ -32,6 +32,7 @@ public final class SomethingEntities {
         register(SomethingKind.MERCI, 1.0F, 2.7F);
         register(SomethingKind.NANCI, 1.6F, 2.4F);
         register(SomethingKind.SALLI, 0.6F, 2.2F);
+        register(SomethingKind.ANGI, 1.6F, 1.6F);
     }
 
     private SomethingEntities() {

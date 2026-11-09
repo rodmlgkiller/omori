@@ -1,0 +1,13 @@
+{
+  "type": "omori:the_abyss",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:the_abyss",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

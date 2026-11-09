@@ -76,6 +76,14 @@ public final class ModEffects {
     public static final DeferredHolder<MobEffect, MobEffect> DROWNING = EFFECTS.register("drowning",
             () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x1E3A6E));
 
+    /**
+     * VULNERABLE (ABBI's TENTACLES' WEAKEN: "let its guard down"): the next hit an enemy lands on it goes right in the HEART
+     * (x {@link #VULNERABLE_HIT}, a critical's sound), and it is over (abyss/AbbiFight). Icon: a cracked heart.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> VULNERABLE = EFFECTS.register("vulnerable",
+            () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x8A3CC8));
+    public static final float VULNERABLE_HIT = 1.5F;
+
     public static final float OBSERVED_MISS_CHANCE = 0.75F;
     /** Ten seconds. */
     public static final int OBSERVED_TICKS = 20 * 10;

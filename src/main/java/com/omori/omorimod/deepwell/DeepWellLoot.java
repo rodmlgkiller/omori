@@ -25,7 +25,7 @@ public final class DeepWellLoot {
 
     @SubscribeEvent
     public static void onDrops(LivingDropsEvent event) {
-        if (!(event.getEntity() instanceof GlitchMob glitch) || !DeepWell.isIn(glitch.level()) || glitch.givesNothing()) {
+        if (!(event.getEntity() instanceof GlitchMob glitch) || !DeepWell.isIn(glitch.level()) && !com.omori.omorimod.abyss.TheAbyss.isIn(glitch.level()) || glitch.givesNothing()) {
             return;
         }
         RandomSource r = glitch.getRandom();

@@ -244,6 +244,13 @@ public final class ModAttachments {
                     .serialize(Codec.INT)
                     .build());
 
+    /** omori:abyss_return, players only: where in the DEEP WELL to come back up to from THE ABYSS (abyss/TheAbyss). Kept on death. */
+    public static final Supplier<AttachmentType<ReturnPoint>> ABYSS_RETURN = ATTACHMENTS.register("abyss_return",
+            () -> AttachmentType.builder(() -> ReturnPoint.NONE)
+                    .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
     private ModAttachments() {
     }
 }

@@ -240,33 +240,88 @@ public final class DeepWellSites {
     /** One hole at most in each of these squares (blocks). */
     public static final int HOLE_CELL = 96;
 
+    /** Each square's hole as worked out once (none: an empty array); the server's and the client's alike. */
+    private static final Map<Long, int[]> HOLES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int[] NO_HOLE = new int[0];
+    /** How far round each of the places tried a flat bit of floor is looked for (blocks). */
+    private static final int FLAT_REACH = 5;
+
     /**
      * The hole in the square (ci, cj): its middle block's x and z, or null (most have none). Rare; where there is one,
-     * at the deepest of a few places in it (a trench's bottom, if it has one; one out of a trench even rarer).
+     * at the deepest of a few places in it (a trench's bottom, if it has one; one out of a trench even rarer), always on a
+     * flat bit of sand three blocks by three (its picture lies on them: DeepWellBlocks.HOLE, set by DeepWellFurnish), the
+     * nearest such bit round each place tried.
      */
     public static int[] hole(int ci, int cj) {
+        int[] at = HOLES.computeIfAbsent(((long) ci << 32) ^ (cj & 0xFFFFFFFFL), k -> {
+            int[] found = findHole(ci, cj);
+            return found == null ? NO_HOLE : found;
+        });
+        return at.length == 0 ? null : at;
+    }
+
+    private static int[] findHole(int ci, int cj) {
         if (DeepWellTerrain.hash(ci, cj, 51) >= 0.22) {
             return null;
         }
         double best = -1;
         int[] at = null;
         for (int k = 0; k < 10; k++) {
-            int x = ci * HOLE_CELL + 6 + (int) (DeepWellTerrain.hash(ci * 31 + k, cj, 53) * (HOLE_CELL - 12));
-            int z = cj * HOLE_CELL + 6 + (int) (DeepWellTerrain.hash(ci, cj * 31 + k, 54) * (HOLE_CELL - 12));
-            if (x * (double) x + z * (double) z < Math.pow(DeepWellTerrain.HUB + 24, 2) || DeepWellTerrain.outOfSites(x, z) < 1
-                    || !DeepWellTerrain.sand(x, z) || !DeepWellTerrain.sand(x - 1, z - 1) || !DeepWellTerrain.sand(x + 1, z + 1)) {
+            int x0 = ci * HOLE_CELL + 6 + (int) (DeepWellTerrain.hash(ci * 31 + k, cj, 53) * (HOLE_CELL - 12));
+            int z0 = cj * HOLE_CELL + 6 + (int) (DeepWellTerrain.hash(ci, cj * 31 + k, 54) * (HOLE_CELL - 12));
+            int[] flat = null;
+            int nearest = Integer.MAX_VALUE;
+            for (int dx = -FLAT_REACH; dx <= FLAT_REACH; dx++) {
+                for (int dz = -FLAT_REACH; dz <= FLAT_REACH; dz++) {
+                    int x = x0 + dx, z = z0 + dz, far = dx * dx + dz * dz;
+                    if (far < nearest && x * (double) x + z * (double) z >= Math.pow(DeepWellTerrain.HUB + 24, 2)
+                            && Math.floorDiv(x - 1, HOLE_CELL) == ci && Math.floorDiv(x + 1, HOLE_CELL) == ci
+                            && Math.floorDiv(z - 1, HOLE_CELL) == cj && Math.floorDiv(z + 1, HOLE_CELL) == cj
+                            && DeepWellTerrain.outOfSites(x, z) >= 1 && flat(x, z)) {
+                        nearest = far;
+                        flat = new int[]{x, z};
+                    }
+                }
+            }
+            if (flat == null) {
                 continue;
             }
-            double deep = DeepWellTerrain.trench(x, z);
+            double deep = DeepWellTerrain.trench(flat[0], flat[1]);
             if (deep > best) {
                 best = deep;
-                at = new int[]{x, z};
+                at = flat;
             }
         }
         if (at == null || best < 0.25 && DeepWellTerrain.hash(ci, cj, 52) >= 0.25) {
             return null;
         }
         return at;
+    }
+
+    /** Whether the three blocks by three round (x, z) are sand all of one height. */
+    public static boolean flat(int x, int z) {
+        int top = DeepWellTerrain.top(x, z);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (!DeepWellTerrain.sand(x + dx, z + dz) || DeepWellTerrain.top(x + dx, z + dz) != top) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The hole whose three blocks by three (x, z) is one of, or null. */
+    public static int[] holeAt(int x, int z) {
+        for (int ci = Math.floorDiv(x - 1, HOLE_CELL); ci <= Math.floorDiv(x + 1, HOLE_CELL); ci++) {
+            for (int cj = Math.floorDiv(z - 1, HOLE_CELL); cj <= Math.floorDiv(z + 1, HOLE_CELL); cj++) {
+                int[] at = hole(ci, cj);
+                if (at != null && Math.abs(at[0] - x) <= 1 && Math.abs(at[1] - z) <= 1) {
+                    return at;
+                }
+            }
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- the watermelons

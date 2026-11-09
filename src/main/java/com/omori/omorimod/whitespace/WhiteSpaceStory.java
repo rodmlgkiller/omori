@@ -148,6 +148,11 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.deepwell.DeepWellDaddy.act(player, action);
             return;
         }
+        if (action == WhiteSpaceActionPayload.Action.ABYSS_LEAVE || action == WhiteSpaceActionPayload.Action.ABBI_FORGIVE
+                || action == WhiteSpaceActionPayload.Action.ABBI_KILL) {
+            com.omori.omorimod.abyss.TheAbyss.act(player, action);
+            return;
+        }
         if (action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_SHOW || action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK
                 || action == WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE) {
             com.omori.omorimod.headspace.MariShop.act(player, action);

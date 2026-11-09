@@ -93,6 +93,10 @@ public final class ForestStoryClient {
             // Down into the DEEP WELL, out of it (deepwell/DeepWell).
             case "fx:deep_well_in" -> DeepWellClient.cameIn();
             case "fx:deep_well_out" -> DeepWellClient.cameOut();
+            case "fx:abyss_in" -> AbyssClient.arrived();
+            case "fx:abyss_out" -> {
+                // (Back up in the DEEP WELL: the black lifts by itself, FearBlackout.)
+            }
             case "fx:willow_seen" -> WeepingWillowClient.seen(true);
             case "fx:willow_unseen" -> WeepingWillowClient.seen(false);
             case "fx:mari_deleted" -> {

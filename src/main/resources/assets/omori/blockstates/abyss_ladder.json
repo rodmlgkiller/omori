@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=east": {"model": "omori:block/abyss_ladder", "y": 90},
+    "facing=north": {"model": "omori:block/abyss_ladder"},
+    "facing=south": {"model": "omori:block/abyss_ladder", "y": 180},
+    "facing=west": {"model": "omori:block/abyss_ladder", "y": 270}
+  }
+}

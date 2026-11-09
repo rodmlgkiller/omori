@@ -278,7 +278,7 @@ public class SomethingMob extends OmoriFoe {
         }
         boolean there = target.isAlive() && near(target, 2);
         switch (skill) {
-            case ATTACK, SLAM -> {
+            case ATTACK, SLAM, CRUNCH -> {
                 if (there) {
                     hit(target, kind.shareOf(skill));
                 }

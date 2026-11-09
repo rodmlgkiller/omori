@@ -185,7 +185,8 @@ public class HangmanScreen extends Screen {
             return;
         }
         KeyData keys = Hangman.get(mc.player);
-        if (keys.letters().isEmpty()) {
+        // (None, or none any more: ABBI beaten and not forgiven, abyss/TheAbyss.)
+        if (keys.letters().isEmpty() || com.omori.omorimod.abyss.AbyssStatePayload.abbiGone()) {
             play(ModSounds.MENU_BUZZER.value(), 1, 1);
             return;
         }

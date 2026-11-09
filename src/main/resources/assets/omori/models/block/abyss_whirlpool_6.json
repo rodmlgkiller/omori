@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "omori:block/abyss_rock",
+    "side": "omori:block/abyss_rock",
+    "top": "omori:block/abyss_whirlpool"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": {"texture": "#side", "cullface": "down", "tintindex": 0},
+        "up": {"texture": "#top", "uv": [0.0000, 10.6667, 5.3333, 16.0000], "cullface": "up"},
+        "north": {"texture": "#side", "cullface": "north", "tintindex": 0},
+        "south": {"texture": "#side", "cullface": "south", "tintindex": 0},
+        "west": {"texture": "#side", "cullface": "west", "tintindex": 0},
+        "east": {"texture": "#side", "cullface": "east", "tintindex": 0}
+      }
+    }
+  ]
+}

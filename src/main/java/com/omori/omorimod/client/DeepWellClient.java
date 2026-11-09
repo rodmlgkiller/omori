@@ -297,7 +297,7 @@ public final class DeepWellClient {
             event.register((state, level, pos, tint) -> pos == null ? 0xFFFFFF : groundTint(pos.getY(), true),
                     com.omori.omorimod.deepwell.DeepWellBlocks.ROCK.get());
             event.register((state, level, pos, tint) -> pos == null ? 0xFFFFFF : groundTint(pos.getY(), false),
-                    com.omori.omorimod.deepwell.DeepWellBlocks.SAND.get());
+                    com.omori.omorimod.deepwell.DeepWellBlocks.SAND.get(), com.omori.omorimod.deepwell.DeepWellBlocks.HOLE.get());
         }
     }
 

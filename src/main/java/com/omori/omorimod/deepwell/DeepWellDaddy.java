@@ -45,7 +45,7 @@ public final class DeepWellDaddy {
 
     public static final String BEAT = "daddy_deep_well:";
     /** How many lines he says (lang: headspace.omori.daddy.deep_well.N). */
-    public static final int LINES = 7;
+    public static final int LINES = 8;
     /** Down there this long (ticks) before he comes. */
     public static final int AFTER = 30 * 20;
     /** His scene at most this long (ticks), then over anyway. */

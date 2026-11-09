@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "part=0": {"model": "omori:block/deep_well_hole_0"},
+    "part=1": {"model": "omori:block/deep_well_hole_1"},
+    "part=2": {"model": "omori:block/deep_well_hole_2"},
+    "part=3": {"model": "omori:block/deep_well_hole_3"},
+    "part=4": {"model": "omori:block/deep_well_hole_4"},
+    "part=5": {"model": "omori:block/deep_well_hole_5"},
+    "part=6": {"model": "omori:block/deep_well_hole_6"},
+    "part=7": {"model": "omori:block/deep_well_hole_7"},
+    "part=8": {"model": "omori:block/deep_well_hole_8"}
+  }
+}

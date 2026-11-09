@@ -69,7 +69,12 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
         switch (doing) {
             case NOT_YET -> {
             }
-            case AWAY -> countdown(daddy, now, partialTick, pose, buffers);
+            case AWAY -> {
+                // (Down in the DEEP WELL he only comes to say his word: no countdown left behind there.)
+                if (!daddy.visiting()) {
+                    countdown(daddy, now, partialTick, pose, buffers);
+                }
+            }
             case LEAVING, COMING, RETURNING -> {
                 float t = daddy.glitching(now, partialTick);
                 // (Coming, the same backwards: put together out of the glitch.)
@@ -78,7 +83,7 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
                     com.omori.omorimod.client.glitch.MariDeletion.render(daddy.getId(), shown, turn, HIGH, DADDY, SHEET_W, DaddyLongLegsRenderer::drawn,
                             pose, buffers, LightTexture.FULL_BRIGHT);
                 }
-                if (doing == DaddyLongLegsEntity.Doing.LEAVING && t > 0.85F) {
+                if (doing == DaddyLongLegsEntity.Doing.LEAVING && t > 0.85F && !daddy.visiting()) {
                     countdown(daddy, now, partialTick, pose, buffers);
                 }
             }

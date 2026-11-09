@@ -31,8 +31,8 @@ import java.util.Set;
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class DeepWellFurnish {
 
-    /** How far a chunk is furnished now (a later one done again: its walls; never its melons again). */
-    public static final int FURNISHED = 1;
+    /** How far a chunk is furnished now (a later one done again: its walls, its holes; never its melons again). */
+    public static final int FURNISHED = 2;
     /** At most this many chunks furnished a tick. */
     private static final int EACH_TICK = 6;
 
@@ -117,6 +117,32 @@ public final class DeepWellFurnish {
             for (int[] c : DeepWellSites.wall(painting)) {
                 if (c[0] >> 4 == at.x && c[2] >> 4 == at.z && c[1] < DeepWellTerrain.SURFACE && level.getBlockState(p.set(c[0], c[1], c[2])).isAir()) {
                     level.setBlock(p, wall, 2);
+                }
+            }
+        }
+        // Its share of the holes the KEYS left (DeepWellSites.hole): their nine blocks, each with its piece of the picture.
+        int cell = DeepWellSites.HOLE_CELL;
+        for (int ci = Math.floorDiv(x0 - 1, cell); ci <= Math.floorDiv(x0 + 16, cell); ci++) {
+            for (int cj = Math.floorDiv(z0 - 1, cell); cj <= Math.floorDiv(z0 + 16, cell); cj++) {
+                int[] hole = DeepWellSites.hole(ci, cj);
+                if (hole == null) {
+                    continue;
+                }
+                int y = DeepWellTerrain.top(hole[0], hole[1]);
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        int bx = hole[0] + dx, bz = hole[1] + dz;
+                        if (bx >> 4 != at.x || bz >> 4 != at.z) {
+                            continue;
+                        }
+                        level.setBlock(p.set(bx, y, bz), DeepWellBlocks.HOLE.get().defaultBlockState()
+                                .setValue(DeepWellBlocks.KeyHole.PART, (dz + 1) * 3 + dx + 1), 2);
+                        // (Nothing left standing on it.)
+                        BlockState over = level.getBlockState(p.set(bx, y + 1, bz));
+                        if (!over.isAir() && !over.is(DeepWellBlocks.WALL.get()) && over.getFluidState().isEmpty()) {
+                            level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
                 }
             }
         }

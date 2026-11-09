@@ -76,7 +76,13 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         /** His goodbye over: he goes for what was asked of him. */
         DADDY_LEAVE,
         /** His word down in the DEEP WELL over: he glitches away (deepwell/DeepWellDaddy). */
-        DADDY_DEEP_WELL_LEAVE
+        DADDY_DEEP_WELL_LEAVE,
+        /** THE ABYSS's HITCHHIKER: yes, back up to the DEEP WELL (abyss/TheAbyss.up). */
+        ABYSS_LEAVE,
+        /** ABBI beaten, begging: forgiven (abyss/AbbiEntity.decide). */
+        ABBI_FORGIVE,
+        /** ...not forgiven. */
+        ABBI_KILL
     }
 
     public static final Type<WhiteSpaceActionPayload> TYPE =
