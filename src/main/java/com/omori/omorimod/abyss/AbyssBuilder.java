@@ -204,15 +204,29 @@ public final class AbyssBuilder {
      * is (asleep, fought, beaten, forgiven), gone once she is (AbyssSpawns looks after it).
      */
     public static void barrier(ServerLevel level, boolean there) {
+        across(level, AbbiEntity.BARRIER_X, there);
+    }
+
+    /**
+     * ABBI's wall of TENTACLES behind whoever fights her (they are drawn: client/AbbiRenderer), across her lair from wall to
+     * wall and from its floor to its roof, unseen and solid: there while she fights (nobody gets out: the user's), gone
+     * otherwise (AbbiEntity puts it up and takes it down; AbyssSpawns looks after it).
+     */
+    public static void cage(ServerLevel level, boolean there) {
+        across(level, AbbiEntity.CAGE_X, there);
+    }
+
+    /** An unseen wall across ABBI's lair at that x, from wall to wall and floor to roof: there, or not. */
+    private static void across(ServerLevel level, int x, boolean there) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         BlockState want = there ? DeepWellBlocks.WALL.get().defaultBlockState() : Blocks.AIR.defaultBlockState();
         int fy = AbyssLayout.Floor.FINAL.y;
         for (int z = AbyssLayout.LAIR_Z0; z <= AbyssLayout.LAIR_Z1; z++) {
-            if (!level.hasChunk(AbbiEntity.BARRIER_X >> 4, z >> 4)) {
+            if (!level.hasChunk(x >> 4, z >> 4)) {
                 continue;
             }
             for (int y = 1; y <= AbyssLayout.LAIR_TALL; y++) {
-                if (level.getBlockState(p.set(AbbiEntity.BARRIER_X, fy + y, z)) != want) {
+                if (level.getBlockState(p.set(x, fy + y, z)) != want) {
                     level.setBlock(p, want, 2 | 16);
                 }
             }

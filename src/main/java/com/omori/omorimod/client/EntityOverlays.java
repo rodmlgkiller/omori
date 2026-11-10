@@ -66,7 +66,9 @@ public final class EntityOverlays {
         pose.pushPose();
         Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(event.getPartialTick()));
         boolean showsName = entity instanceof Player || entity.shouldShowName();
-        pose.translate(0, barHeight(entity, nameTag) + LIFT + (showsName ? NAME_TAG_LIFT : 0), 0);
+        // (Over ABBI, lying across her lair: over what of her was struck.)
+        Vec3 from = DrawnOver.of(entity, event.getPartialTick()).from();
+        pose.translate(from.x, from.y + barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0), from.z);
         pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         // Like name tags: y down, so sprite rows draw top to bottom. (0, 0) is the bottom centre of the bar.
         pose.scale(BLOCKS_PER_PIXEL, -BLOCKS_PER_PIXEL, BLOCKS_PER_PIXEL);
@@ -89,7 +91,7 @@ public final class EntityOverlays {
     static double overlaysTop(LivingEntity entity, LocalPlayer me, float partialTick) {
         Vec3 nameTag = entity.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, entity.getViewYRot(partialTick));
         boolean showsName = entity instanceof Player || entity.shouldShowName();
-        double top = barHeight(entity, nameTag) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
+        double top = barHeight(entity, nameTag, partialTick) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
         boolean omori = ClassUtil.hasClass(me, OmoriClassRules.OMORI);
         boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
         boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
@@ -109,9 +111,13 @@ public final class EntityOverlays {
 
     /** How high over its feet what is drawn over it starts: its name tag's height (ABBI's TENTACLES, taller than anyone sees
      * over: lower down them, where it is seen). */
-    private static double barHeight(LivingEntity entity, @org.jetbrains.annotations.Nullable Vec3 nameTag) {
+    private static double barHeight(LivingEntity entity, @org.jetbrains.annotations.Nullable Vec3 nameTag, float partialTick) {
         if (entity instanceof com.omori.omorimod.abyss.AbbiTentacle) {
             return com.omori.omorimod.abyss.AbbiTentacle.BAR_AT;
+        }
+        if (entity instanceof com.omori.omorimod.abyss.AbbiEntity) {
+            // (Over what of her was struck: DrawnOver.)
+            return DrawnOver.of(entity, partialTick).top();
         }
         return nameTag != null ? nameTag.y : entity.getBbHeight();
     }

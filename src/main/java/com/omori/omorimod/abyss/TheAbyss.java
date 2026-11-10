@@ -63,7 +63,8 @@ import java.util.UUID;
  * forgiven: she is gone, her EYE left where she was; her ladder leads straight back to the ENTRANCE then, and there is no
  * HANGMAN any more (client); THE ABYSS can still be gone down into. Built another way before (an older version of the
  * mod): built again as soon as anyone is down there, whoever is there set down at its ENTRANCE (renew). "Mari?" never goes
- * down with OMORI (headspace/MariStory.noMari). Its state is changed by /abyss (commands/AbyssCommand).
+ * down with OMORI (headspace/MariStory.noMari). Its state is changed by /abyss (commands/AbyssCommand); ABBI brought back
+ * by it, however she was left: revive.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class TheAbyss {
@@ -532,6 +533,27 @@ public final class TheAbyss {
         }
     }
 
+    /**
+     * ABBI back as before she was ever fought (/abyss abbi revive), however she was left: gone (there again, her EYE to be
+     * left again), forgiven, beaten with nothing said yet, in the middle of her fight. She hears of it herself (AbbiEntity,
+     * wherever she is: by its count, kept with the world), and is there at once if her lair is loaded.
+     */
+    public static void revive(MinecraftServer server) {
+        Data data = data(server);
+        data.revived++;
+        data.setDirty();
+        setAbbi(server, Abbi.THERE);
+        ServerLevel abyss = server.getLevel(LEVEL);
+        if (abyss != null && built(server) >= AbyssBuilder.VERSION) {
+            AbyssSpawns.look(abyss);
+        }
+    }
+
+    /** How many times ABBI has been brought back by /abyss abbi revive (each ABBI answers each one once). */
+    public static int revived(MinecraftServer server) {
+        return data(server).revived;
+    }
+
     /** Whether ABBI'S EYE, left where she was, has been taken. */
     public static boolean eyeTaken(MinecraftServer server) {
         return data(server).eyeTaken;
@@ -566,12 +588,14 @@ public final class TheAbyss {
         int abbi;
         int built;
         boolean eyeTaken;
+        int revived;
 
         static Data load(CompoundTag tag, HolderLookup.Provider registries) {
             Data d = new Data();
             d.abbi = tag.getInt("Abbi");
             d.built = tag.getInt("Built");
             d.eyeTaken = tag.getBoolean("EyeTaken");
+            d.revived = tag.getInt("Revived");
             return d;
         }
 
@@ -580,6 +604,7 @@ public final class TheAbyss {
             tag.putInt("Abbi", abbi);
             tag.putInt("Built", built);
             tag.putBoolean("EyeTaken", eyeTaken);
+            tag.putInt("Revived", revived);
             return tag;
         }
     }

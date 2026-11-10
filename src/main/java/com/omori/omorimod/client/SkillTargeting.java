@@ -185,13 +185,14 @@ public final class SkillTargeting {
                     || living.isInvisibleTo(player) || !allowed.test(living)) {
                 continue;
             }
-            Vec3 toEntity = living.getBoundingBox().getCenter().subtract(eye);
+            // (Its middle; ABBI, lying across her lair: whatever of her is before one's eyes. Seen: as the server will see it.)
+            Vec3 toEntity = SkillUtil.aimedAt(living, eye, look).subtract(eye);
             double distance = toEntity.length();
             if (distance > SkillUtil.RANGE || distance < 1e-4) {
                 continue;
             }
             double cos = toEntity.scale(1 / distance).dot(look);
-            if (cos > (all ? minCos : bestCos) && player.hasLineOfSight(living)) {
+            if (cos > (all ? minCos : bestCos) && SkillUtil.sees(player, living)) {
                 found.add(living);
                 bestCos = cos;
                 best = living;
@@ -268,14 +269,16 @@ public final class SkillTargeting {
         float width = HAND_W * HAND_SCALE, height = HAND_H * HAND_SCALE;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
+        // (Over ABBI: over what of her is before one's eyes now.)
+        DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick(), true);
         // (Over a TOAST "Mari?": over the toast, not where her head would be.)
-        float top = entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast() ? 1.45F : entity.getBbHeight();
-        pose.translate(0, top + HAND_GAP + bob, 0);
+        float top = entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast() ? 1.45F : spot.top();
+        pose.translate(spot.from().x, spot.from().y + top + HAND_GAP + bob, spot.from().z);
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
-                .subtract(entity.getPosition(event.getPartialTick()));
+                .subtract(entity.getPosition(event.getPartialTick()).add(spot.from()));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
         // A bit towards the camera so the entity's own overlays don't cover it.
-        pose.translate(0, 0, entity.getBbWidth() * 0.6F);
+        pose.translate(0, 0, spot.wide() * 0.6F);
         Matrix4f matrix = pose.last().pose();
         VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(OmoriSprites.COMBAT));
         float u0 = HAND_U / (float) OmoriSprites.COMBAT_W, u1 = (HAND_U + HAND_W) / (float) OmoriSprites.COMBAT_W;

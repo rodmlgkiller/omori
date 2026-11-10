@@ -62,6 +62,17 @@ public final class SlashEffects {
     private SlashEffects() {
     }
 
+    /** When the last slash still on that one began (Util.getMillis), or -1: none on it now. */
+    static long lastOn(int entityId) {
+        long now = Util.getMillis(), last = -1;
+        for (Slash slash : ACTIVE) {
+            if (slash.entityId == entityId && slash.frame(now) >= 0) {
+                last = Math.max(last, slash.start);
+            }
+        }
+        return last;
+    }
+
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
         LivingEntity entity = event.getEntity();
@@ -77,11 +88,13 @@ public final class SlashEffects {
     private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, int frame) {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(0, entity.getBbHeight() * 0.55, 0);
+        // (Over most: by its hitbox. Over ABBI: in front of what of her was struck.)
+        DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick());
+        pose.translate(spot.from().x, spot.from().y + spot.tall() * 0.55, spot.from().z);
         pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         // Slightly in front of the entity, towards the camera, so the body doesn't hide it.
-        pose.translate(0, 0, entity.getBbWidth() * 0.7);
-        float scale = Math.max(1, entity.getBbHeight()) * HEIGHT_PER_ENTITY_HEIGHT / FRAME_H;
+        pose.translate(0, 0, spot.wide() * 0.7);
+        float scale = Math.max(1, spot.tall()) * HEIGHT_PER_ENTITY_HEIGHT / FRAME_H;
         pose.scale(scale, -scale, scale);
 
         Matrix4f matrix = pose.last().pose();

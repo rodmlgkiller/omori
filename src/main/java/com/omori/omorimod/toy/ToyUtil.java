@@ -77,7 +77,7 @@ public final class ToyUtil {
             // The reviving snacks: on "Mari?" when she is TOAST (JAM PACKETS: every one in range).
             return requested.stream()
                     .filter(t -> t instanceof com.omori.omorimod.headspace.MariEntity m && m.isToast()
-                            && player.distanceTo(t) <= SkillUtil.RANGE + 2 && player.hasLineOfSight(t))
+                            && player.distanceTo(t) <= SkillUtil.RANGE + 2 && SkillUtil.sees(player, t))
                     .distinct().limit(toy == Toy.JAM_PACKETS ? SkillUtil.MAX_TARGETS : 1).toList();
         }
         if (toy.target() == Toy.Target.FRIENDS) {

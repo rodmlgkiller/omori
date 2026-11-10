@@ -42,21 +42,25 @@ import java.util.UUID;
  * <ul>
  * <li>ATTACK (animation 123): a hit;</li>
  * <li>WEAKEN (129): its target's guard down: VULNERABLE, the next hit right in the HEART (ModEffects.VULNERABLE);</li>
- * <li>GRAB (197, DRAG DOWN): held a moment, a hit whatever its DEFENSE, AFRAID (an OMORI, never AFRAID: slowed);</li>
+ * <li>GRAB (197, DRAG DOWN): held a moment (a TENTACLE up out of the floor under it, coiled round it meanwhile), a hit
+ * whatever its DEFENSE, AFRAID (an OMORI, never AFRAID: slowed);</li>
  * <li>GOOP (291): drenched in dark goo, from further off: its ATTACK, DEFENSE and SPEED down.</li>
  * </ul>
  * Those she guards herself with (the user's: GUARD): hit enough on one part of her body, she crosses two of them in front
- * of that part; what would hit her there hits them instead, till they are broken (hit hard enough: she is hurt by it, and
- * that part of her open and tender a while), drawn back (her third guard: the oldest goes), or have stood their while.
+ * of that part; what would hit her there hits them instead, till they are broken (hit hard enough: nothing of it reaches
+ * her, the user's; that part is only not guarded again for a while), drawn back (her third guard: the oldest goes), or have
+ * stood their while. Behind her unseen wall as she is, they are seen and aimed at by OMORI's skills as she is (SkillSight).
  * <p>
  * The one that comes for someone (the user's: GRABBER): up out of the floor in front of whoever she picks, it rears back
- * and grabs; whoever has not got away from it by then is held where it stands and squeezed, hurt again and again, till the
- * tentacle is broken or lets go; missed, it stays up a moment, then sinks.
+ * and grabs; whoever has not got away from it by then is held where it stands, the TENTACLE coiled round its body (the
+ * user's: drawn so, client/AbbiTentacleRenderer; what of it is hit is all round whoever it holds too, so that one can
+ * strike at it wherever it looks), and squeezed, hurt again and again, till the tentacle is broken or lets go; missed, it
+ * stays up a moment, then sinks.
  * <p>
  * ANGRY (ABBI's ATTACK ORDER) they hit harder. Their hits are fairer than OMORI's (they never wait for OMORI's turn here).
  * Beaten they sink back into the floor; they give nothing.
  */
-public class AbbiTentacle extends OmoriFoe {
+public class AbbiTentacle extends OmoriFoe implements com.omori.omorimod.skill.SkillSight {
 
     public enum Role {
         FIGHTER, GUARD, GRABBER
@@ -72,7 +76,9 @@ public class AbbiTentacle extends OmoriFoe {
     private static final EntityDataAccessor<Vector3f> AIM = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> ANGRY = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> ROLE = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Boolean> HOLDING = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.BOOLEAN);
+    /** The world's time it took hold of someone (held at {@link #aim} since), or 0: it holds nobody; and who (its entity's id). */
+    private static final EntityDataAccessor<Integer> HELD_AT = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> HELD_ID = SynchedEntityData.defineId(AbbiTentacle.class, EntityDataSerializers.INT);
 
     /** Rising out of the ground (ticks: those that fight beside her; a guard or the one that grabs, quicker); its turns, each so long give or take. */
     public static final int RISE = 24, QUICK_RISE = 12, TURN = 70, TURN_SPREAD = 20;
@@ -84,11 +90,11 @@ public class AbbiTentacle extends OmoriFoe {
     public static final int TELL = 14, SLAM_AT = frame(2), WEAKEN_AT = frame(3), GRAB_AT = frame(4), GOOP_AT = frame(6), LASTS = 24, GRAB_HOLD = 20;
     /** How far it reaches, how far its GOOP goes (blocks, from its foot); gone this far from where it was aimed, missed. */
     public static final double REACH = 7, GOOP_REACH = 12, DODGE = 2.5;
-    /** Its hits' shares of a level 35 OMORI's HEART (its ATTACK; its GRAB, whatever the DEFENSE); ANGRY this much more. */
+    /** Its hits' shares of a level 43 OMORI's HEART (its ATTACK; its GRAB, whatever the DEFENSE); ANGRY this much more. */
     public static final float SLAM_SHARE = 0.19F, GRAB_SHARE = 0.22F, ANGRY_HIT = 1.2F;
 
     /**
-     * A guard: how long it stands (ticks), how many of a level 35 OMORI's hits break it, how tall what of it is hit is
+     * A guard: how long it stands (ticks), how many of a level 43 OMORI's hits break it, how tall what of it is hit is
      * (blocks), how far in front of her picture it stands and how thick what is hit is.
      */
     public static final int GUARD_LASTS = 20 * 12;
@@ -96,12 +102,14 @@ public class AbbiTentacle extends OmoriFoe {
     public static final double GUARD_TALL = 6.6, GUARD_FRONT = 1.1, GUARD_THICK = 0.8;
     /**
      * The one that grabs: how near whoever it is after must still be as it grabs (blocks), how long it holds at most and
-     * how often it squeezes (ticks), each squeeze's share of a level 35 OMORI's HEART, how many hits break it, how long it
-     * stays up having missed (ticks), how tall it is.
+     * how often it squeezes (ticks), each squeeze's share of a level 43 OMORI's HEART, how many hits break it, how long it
+     * stays up having missed (ticks), how tall it is; holding someone, how far round that one and how high what of it is
+     * hit goes (blocks: its coils).
      */
     public static final double GRABBER_REACH = 2.6;
     public static final int HOLD = 80, SQUEEZE_EVERY = 10, MISSED_STAYS = 40;
     public static final float SQUEEZE_SHARE = 0.035F, GRABBER_HITS = 3, GRABBER_TALL = 5.2F;
+    public static final double COILS_ROUND = 0.75, COILS_HIGH = 2.1;
 
     /** How high its HEART bar is over its foot (blocks: it is taller than anyone could see over). */
     public static final double BAR_AT = 3.2;
@@ -141,7 +149,8 @@ public class AbbiTentacle extends OmoriFoe {
         builder.define(AIM, new Vector3f());
         builder.define(ANGRY, false);
         builder.define(ROLE, 0);
-        builder.define(HOLDING, false);
+        builder.define(HELD_AT, 0);
+        builder.define(HELD_ID, 0);
     }
 
     @Override
@@ -208,7 +217,7 @@ public class AbbiTentacle extends OmoriFoe {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (ROLE.equals(key) || SLOT.equals(key)) {
+        if (ROLE.equals(key) || SLOT.equals(key) || HELD_AT.equals(key) || AIM.equals(key) && holding()) {
             refreshDimensions();
         }
     }
@@ -218,15 +227,36 @@ public class AbbiTentacle extends OmoriFoe {
         return role() == Role.GRABBER ? EntityDimensions.fixed(1.1F, GRABBER_TALL) : super.getDefaultDimensions(pose);
     }
 
-    /** A guard: what of it is hit lies across the part of her body it guards, in front of her (not its kind's square). */
+    /**
+     * A guard: what of it is hit lies across the part of her body it guards, in front of her (not its kind's square). The
+     * one that grabs, holding someone: its coils round that one too (whoever it holds strikes at it wherever it looks).
+     */
     @Override
     protected AABB makeBoundingBox() {
-        if (role() != Role.GUARD) {
-            return super.makeBoundingBox();
+        if (role() == Role.GUARD) {
+            double[] across = AbbiEntity.partAcross(slot());
+            double x = AbbiEntity.FACE_X - GUARD_FRONT;
+            return new AABB(x - GUARD_THICK / 2, getY(), across[0] + 0.15, x + GUARD_THICK / 2, getY() + GUARD_TALL, across[1] - 0.15);
         }
-        double[] across = AbbiEntity.partAcross(slot());
-        double x = AbbiEntity.FACE_X - GUARD_FRONT;
-        return new AABB(x - GUARD_THICK / 2, getY(), across[0] + 0.15, x + GUARD_THICK / 2, getY() + GUARD_TALL, across[1] - 0.15);
+        AABB box = super.makeBoundingBox();
+        if (role() == Role.GRABBER && holding()) {
+            Vec3 at = aim();
+            box = box.minmax(new AABB(at.x - COILS_ROUND, at.y, at.z - COILS_ROUND, at.x + COILS_ROUND, at.y + COILS_HIGH, at.z + COILS_ROUND));
+        }
+        return box;
+    }
+
+    /** A guard, behind ABBI's unseen wall as she is: aimed at wherever of it is before one's eyes, seen through that wall. */
+    @Override
+    public Vec3 aimedAt(Vec3 eye, Vec3 look) {
+        AABB box = getBoundingBox();
+        return role() == Role.GUARD ? box.clip(eye, eye.add(look.scale(32))).orElseGet(box::getCenter) : box.getCenter();
+    }
+
+    @Override
+    public boolean seenBy(net.minecraft.world.entity.LivingEntity viewer) {
+        return role() == Role.GUARD ? AbbiEntity.seenPastWall(viewer, aimedAt(viewer.getEyePosition(), viewer.getViewVector(1)))
+                : viewer.hasLineOfSight(this);
     }
 
     @Nullable
@@ -258,9 +288,36 @@ public class AbbiTentacle extends OmoriFoe {
         EmotionUtil.setAndSync(this, angry ? Emotion.ANGRY : Emotion.NEUTRAL);
     }
 
-    /** Whether it (the one that grabs) holds someone now: {@link #aim} is where. */
+    /** Whether it holds someone now (the one that grabs; one of those that fight beside her, its GRAB's moment): {@link #aim} is where. */
     public boolean holding() {
-        return entityData.get(HOLDING);
+        return entityData.get(HELD_AT) != 0;
+    }
+
+    /** How long it has held whoever it holds (ticks, {@code partial} of one on; holding nobody: 0). */
+    public float heldTicks(float partial) {
+        int at = entityData.get(HELD_AT);
+        return at == 0 ? 0 : Math.max(0, (int) level().getGameTime() - at + partial);
+    }
+
+    /** Whoever it holds now, as this side knows it (its coils are drawn round where that one is seen: client/AbbiTentacleRenderer), or null. */
+    @Nullable
+    public Entity heldOne() {
+        int id = entityData.get(HELD_ID);
+        return holding() && id != 0 ? level().getEntity(id) : null;
+    }
+
+    private void setHolding(@Nullable Entity who) {
+        entityData.set(HELD_ID, who == null ? 0 : who.getId());
+        entityData.set(HELD_AT, who != null ? Math.max(1, (int) level().getGameTime()) : 0);
+    }
+
+    /**
+     * Whoever it holds doesn't budge: what a hit of its own would shove it (told to whoever plays it, who moves itself) is
+     * taken back at once, so it stays in the middle of its coils.
+     */
+    private static void still(ServerPlayer on) {
+        on.setDeltaMovement(Vec3.ZERO);
+        on.hurtMarked = true;
     }
 
     /** How long it takes coming up out of the ground (ticks). */
@@ -416,7 +473,7 @@ public class AbbiTentacle extends OmoriFoe {
             return null;
         }
         ServerPlayer on = level.getServer().getPlayerList().getPlayer(target);
-        return on == null || on.level() != level || !TheAbyss.there(on) || on.isCreative() ? null : on;
+        return on == null || on.level() != level || !TheAbyss.there(on) ? null : on;
     }
 
     /** Whom it aimed at, if still where it was aimed and in its reach (else it missed), or null. */
@@ -456,13 +513,15 @@ public class AbbiTentacle extends OmoriFoe {
         }
         held = on.getUUID();
         heldUntil = tickCount + GRAB_HOLD;
-        // (Held where it is now.)
+        // (Held where it is now, coiled round meanwhile.)
         entityData.set(AIM, new Vector3f((float) on.getX(), (float) on.getY(), (float) on.getZ()));
+        setHolding(on);
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("something.se.se_bs_drowning"), SoundSource.HOSTILE, 1, 0.9F);
         if (on.hurt(damageSources().mobAttack(this), damageTo(on, GRAB_SHARE * mult(), true))) {
             abbi.hit(on);
             AbbiEntity.shake(on);
         }
+        still(on);
         on.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, GRAB_HOLD, 9, false, false));
         on.addEffect(new MobEffectInstance(MobEffects.JUMP, GRAB_HOLD, 250, false, false));
         if (EmotionUtil.get(on).family() != Emotion.AFRAID) {
@@ -481,6 +540,7 @@ public class AbbiTentacle extends OmoriFoe {
         Entity e = ((ServerLevel) level()).getEntity(held);
         if (!(e instanceof ServerPlayer on) || !on.isAlive() || tickCount >= heldUntil) {
             held = null;
+            setHolding(null);
             return;
         }
         keep(on);
@@ -529,6 +589,7 @@ public class AbbiTentacle extends OmoriFoe {
                     abbi.hit(on);
                     AbbiEntity.shake(on);
                 }
+                still(on);
             }
             return;
         }
@@ -558,8 +619,8 @@ public class AbbiTentacle extends OmoriFoe {
         held = on.getUUID();
         heldUntil = tickCount + HOLD;
         grabbedAt = tickCount;
-        entityData.set(HOLDING, true);
         entityData.set(AIM, new Vector3f((float) on.getX(), (float) on.getY(), (float) on.getZ()));
+        setHolding(on);
         AbbiEntity.animate(this, on, 197);
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("something.se.ba_grab"), SoundSource.HOSTILE, 1.1F, 1);
         level().playSound(null, on.getX(), on.getY(), on.getZ(), TheAbyss.sound("something.se.se_bs_drowning"), SoundSource.HOSTILE, 1, 0.9F);
@@ -576,7 +637,7 @@ public class AbbiTentacle extends OmoriFoe {
             on.removeEffect(MobEffects.JUMP);
         }
         held = null;
-        entityData.set(HOLDING, false);
+        setHolding(null);
     }
 
     /** Whether it holds that one now (the one that grabs; one of the others, its GRAB's moment). */

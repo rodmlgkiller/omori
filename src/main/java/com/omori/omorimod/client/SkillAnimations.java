@@ -228,6 +228,17 @@ public final class SkillAnimations {
         return ACTIVE.size();
     }
 
+    /** When the last of them still on that one began (Util.getMillis), or -1: none on it now (begun, not over yet). */
+    static long lastOn(int entityId) {
+        long now = Util.getMillis(), last = -1;
+        for (Playing playing : ACTIVE) {
+            if (playing.entityId == entityId && playing.frame(now) >= 0) {
+                last = Math.max(last, playing.start);
+            }
+        }
+        return last;
+    }
+
     static {
         SkillAnimationPayload.clientHandler = payload -> {
             Skill skill = Skill.byId(payload.skillId());
@@ -357,22 +368,24 @@ public final class SkillAnimations {
 
     private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, Animation animation, int frame,
                                     long elapsed) {
+        // (Over most: by its hitbox. Over ABBI: in front of what of her was before one's eyes as it began.)
+        DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick());
         float width, anchorY, towardsCamera;
         if (animation.atBody) {
             // The anchor (STAB: where the blade sinks in) on the middle of the hitbox, a bit towards the camera so the
             // body doesn't hide it.
-            width = Math.max(1, entity.getBbHeight()) * animation.worldSize;
-            anchorY = entity.getBbHeight() / 2;
-            towardsCamera = entity.getBbWidth() * 0.7F;
+            width = Math.max(1, spot.tall()) * animation.worldSize;
+            anchorY = spot.tall() / 2;
+            towardsCamera = spot.wide() * 0.7F;
         } else {
             width = animation.worldSize;
-            anchorY = entity.getBbHeight() + CASTER_GAP;
+            anchorY = spot.top() + CASTER_GAP;
             towardsCamera = 0;
         }
         float scale = width / animation.frameW;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        Vec3 anchor = new Vec3(0, anchorY, 0);
+        Vec3 anchor = spot.from().add(0, anchorY, 0);
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
                 .subtract(entity.getPosition(event.getPartialTick()).add(anchor));
         // Moved towards the camera along the line of sight, so on screen the anchor stays exactly on its point.

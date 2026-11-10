@@ -156,10 +156,12 @@ public final class FearEffects {
             if (playing.targetId != entity.getId() || progress <= 0) {
                 continue;
             }
-            float width = Math.max(1, entity.getBbHeight()) * WORLD_SIZE * scale(progress) / SCALE_TO;
+            // (Over most: by its hitbox. Over ABBI: in front of what of her was before one's eyes as it began.)
+            DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick());
+            float width = Math.max(1, spot.tall()) * WORLD_SIZE * scale(progress) / SCALE_TO;
             PoseStack pose = event.getPoseStack();
             pose.pushPose();
-            Vec3 anchor = new Vec3(0, entity.getBbHeight() / 2, 0);
+            Vec3 anchor = spot.from().add(0, spot.tall() / 2, 0);
             Vec3 toCamera = mc.gameRenderer.getMainCamera().getPosition()
                     .subtract(entity.getPosition(event.getPartialTick()).add(anchor));
             pose.translate(anchor.x, anchor.y, anchor.z);

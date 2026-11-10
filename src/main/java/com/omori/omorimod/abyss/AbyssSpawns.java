@@ -139,6 +139,11 @@ public final class AbyssSpawns {
                 || TheAbyss.built(level.getServer()) < AbyssBuilder.VERSION) {
             return;
         }
+        look(level);
+    }
+
+    /** Everyone of THE ABYSS's looked for, now (every so often; and as ABBI is brought back: TheAbyss.revive). */
+    static void look(ServerLevel level) {
         long now = level.getGameTime();
         // Whoever is of THE ABYSS as it was built before: gone.
         List<Entity> old = new ArrayList<>();
@@ -149,9 +154,15 @@ public final class AbyssSpawns {
         }
         old.forEach(Entity::discard);
         TheAbyss.Abbi fate = TheAbyss.abbi(level.getServer());
-        // ABBI lies across her lair: a wall nobody gets past while she is there (gone with her).
+        // ABBI lies across her lair: a wall nobody gets past while she is there (gone with her); whoever is behind it as it
+        // comes back (where she lay) set down in front of it. Her wall of TENTACLES: only while she fights (left standing
+        // by an ABBI put away in the middle of her fight: gone).
         if (loaded(level, ABBI)) {
             AbyssBuilder.barrier(level, fate != TheAbyss.Abbi.GONE);
+            if (fate != TheAbyss.Abbi.GONE) {
+                AbbiEntity.clearBehind(level);
+            }
+            AbyssBuilder.cage(level, level.getEntitiesOfClass(AbbiEntity.class, new AABB(ABBI, ABBI).inflate(12)).stream().anyMatch(AbbiEntity::caged));
         }
         for (Place f : FIGURES) {
             figure(level, f, now);

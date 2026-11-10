@@ -30,8 +30,9 @@ import java.util.List;
  * <li>/abyss enter [targets]: down into it, at its ENTRANCE, as through one of the DEEP WELL's holes; /abyss leave
  * [targets]: back up, as by a ray of light; /abyss floor (entrance, hub, lower_1 .. lower_4, lair) [targets]: to that
  * floor, where OMORI comes to it;</li>
- * <li>/abyss abbi revive: ABBI back in her lair, asleep, never fought (the HANGMAN back with her); spare: forgiven; kill:
- * gone, her EYE left where she was;</li>
+ * <li>/abyss abbi revive: ABBI back in her lair, asleep, never fought (the HANGMAN back with her), however she was left
+ * and as often as it is asked (she wakes as soon as anyone not just watching comes near, whatever it plays as); spare:
+ * forgiven; kill: gone, her EYE left where she was;</li>
  * <li>/abyss regenerate: THE ABYSS built again from its maps, its creatures and figures put back (whoever is down there
  * set down at its ENTRANCE); /abyss reset: all of it as the first time (regenerated, ABBI asleep);</li>
  * <li>/abyss status: how it is.</li>
@@ -104,9 +105,14 @@ public final class AbyssCommand {
 
     private static int abbi(CommandContext<CommandSourceStack> context, TheAbyss.Abbi fate) {
         MinecraftServer server = context.getSource().getServer();
-        // (Gone by command: her EYE is left there again.)
-        TheAbyss.setAbbi(server, TheAbyss.Abbi.THERE);
-        TheAbyss.setAbbi(server, fate);
+        if (fate == TheAbyss.Abbi.THERE) {
+            // (However she was left: gone, forgiven, beaten with nothing said yet, in the middle of her fight.)
+            TheAbyss.revive(server);
+        } else {
+            // (Gone by command: her EYE is left there again.)
+            TheAbyss.setAbbi(server, TheAbyss.Abbi.THERE);
+            TheAbyss.setAbbi(server, fate);
+        }
         context.getSource().sendSuccess(() -> Component.translatable(KEY + "abbi." + fate.name().toLowerCase(java.util.Locale.ROOT)), true);
         return 1;
     }

@@ -49,6 +49,17 @@ public final class DamagePopups {
         return hasPopups(entityId, popup -> true);
     }
 
+    /** When the last prop still over that one came up (Util.getMillis), or -1: none over it now. */
+    static long lastOn(int entityId) {
+        long last = -1;
+        for (Active active : ACTIVE) {
+            if (active.entityId() == entityId) {
+                last = Math.max(last, active.start());
+            }
+        }
+        return last;
+    }
+
     static boolean hasPopups(int entityId, Predicate<Popup> shown) {
         for (Active active : ACTIVE) {
             if (active.entityId() == entityId && shown.test(active.popup())) {

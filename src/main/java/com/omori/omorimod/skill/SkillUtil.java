@@ -132,7 +132,23 @@ public final class SkillUtil {
     public static boolean canReach(ServerPlayer caster, LivingEntity target) {
         // ("Mari?" is never a target of OMORI's skills or toys.)
         return target.isAlive() && !(target instanceof com.omori.omorimod.headspace.MariEntity)
-                && caster.distanceTo(target) <= RANGE + 2 && caster.hasLineOfSight(target);
+                && caster.distanceTo(target) <= RANGE + 2 && sees(caster, target);
+    }
+
+    /**
+     * Whether {@code viewer} sees {@code target}: a line from its eyes to it with nothing in the way (a {@link SkillSight}:
+     * as it says itself). The server's and the client's (client/SkillTargeting) the same.
+     */
+    public static boolean sees(LivingEntity viewer, LivingEntity target) {
+        return target instanceof SkillSight sight ? sight.seenBy(viewer) : viewer.hasLineOfSight(target);
+    }
+
+    /**
+     * The point of {@code target} that one looking from {@code eye} along {@code look} aims a skill at: its middle (a
+     * {@link SkillSight}: what of it is before those eyes).
+     */
+    public static net.minecraft.world.phys.Vec3 aimedAt(LivingEntity target, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 look) {
+        return target instanceof SkillSight sight ? sight.aimedAt(eye, look) : target.getBoundingBox().getCenter();
     }
 
     /** The skill's (first) animation, to everyone around the caster and the target. */

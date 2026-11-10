@@ -77,8 +77,9 @@ public final class ModEffects {
             () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x1E3A6E));
 
     /**
-     * VULNERABLE (ABBI's TENTACLES' WEAKEN: "let its guard down"): the next hit an enemy lands on it goes right in the HEART
-     * (x {@link #VULNERABLE_HIT}, a critical's sound), and it is over (abyss/AbbiFight). Icon: a cracked heart.
+     * VULNERABLE (ABBI's TENTACLES' WEAKEN: "let its guard down"; given by abyss/AbbiTentacle.weaken, eight seconds): the
+     * next hit one of OMORI's enemies lands on it goes right in the HEART (x {@link #VULNERABLE_HIT}, a critical's sound),
+     * and it is over (abyss/TheAbyss.onIncomingDamage); not hit meanwhile, it wears off. Icon: a cracked heart.
      */
     public static final DeferredHolder<MobEffect, MobEffect> VULNERABLE = EFFECTS.register("vulnerable",
             () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x8A3CC8));

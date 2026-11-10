@@ -87,8 +87,10 @@ public final class ObservedMarkers {
         float v0 = (float) frame / FRAME_MS.length, v1 = (float) (frame + 1) / FRAME_MS.length;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(0, entity.getBbHeight() + CENTER_ABOVE_HEAD - height / 2, 0);
-        Vec3 toCamera = mc.gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(event.getPartialTick()));
+        // (Over most: over its head. Over ABBI: over what of her is before one's eyes.)
+        DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick(), true);
+        pose.translate(spot.from().x, spot.from().y + spot.top() + CENTER_ABOVE_HEAD - height / 2, spot.from().z);
+        Vec3 toCamera = mc.gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(event.getPartialTick()).add(spot.from()));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
         Matrix4f matrix = pose.last().pose();
         VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(EYE));
