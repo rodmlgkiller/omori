@@ -12586,6 +12586,71 @@ public final class OmoriTestMod {
         });
         commands(1, "gamemode creative");
 
+        section("abyss.holes");
+        // Every ladder's hole down: none of OMORI's flat picture of it (a hole, a ladder drawn down it) left on the floor round
+        // the real one: its tile of the floor's picture is the floor OMORI lays under that.
+        commands(1, "class @s omori", "gamemode creative", "effect clear @s");
+        step(1, () -> {
+            int tiles = 0, black = 0, ladder = 0;
+            for (var f : com.omori.omorimod.abyss.AbyssLayout.Floor.values()) {
+                if (f == floorF) continue;
+                try (var in = mc.getResourceManager().open(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("omori", "textures/abyss/ground_" + f.key + ".png"));
+                     var image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+                    // (The colours of OMORI's ladder tiles, DW_Abyss 12, 2 and 13, 2..3: its pink, its three dark reds. Nowhere in a floor's picture.)
+                    for (int y = 0; y < image.getHeight(); y++) {
+                        for (int x = 0; x < image.getWidth(); x++) {
+                            int c = image.getPixelRGBA(x, y), rgb = (c & 0xFF) << 16 | c & 0xFF00 | c >> 16 & 0xFF;
+                            if (rgb == 0xF600F9 || rgb == 0x830025 || rgb == 0x32000E || rgb == 0x180007) ladder++;
+                        }
+                    }
+                    // (The black of the hole OMORI draws: none on a hole's tile.)
+                    for (var t : f.map().transfers) {
+                        if (t.kind() != com.omori.omorimod.abyss.AbyssLayout.Transfer.Kind.HOLE) continue;
+                        tiles++;
+                        for (int y = 0; y < 32; y++) {
+                            for (int x = 0; x < 32; x++) {
+                                if ((image.getPixelRGBA(t.x() * 32 + x, t.y() * 32 + y) & 0xFFFFFF) == 0) black++;
+                            }
+                        }
+                    }
+                } catch (java.io.IOException e) {
+                    ladder = -1;
+                    break;
+                }
+            }
+            LOGGER.info("[OMORITEST] ...{} holes' tiles: {} pixels of OMORI's flat ladders in the floors' pictures, {} of its holes' black on those tiles", tiles, ladder, black);
+            check("the floors' pictures: nothing of OMORI's flat picture of a ladder down its hole left in them (on a hole's tile, the floor OMORI "
+                    + "lays under it instead), all nine holes", tiles == 9 && ladder == 0 && black == 0);
+        });
+        step(1, () -> mc.options.hideGui = true);
+        for (var f : com.omori.omorimod.abyss.AbyssLayout.Floor.values()) {
+            if (f == floorF) continue;
+            for (var t : f.map().transfers) {
+                if (t.kind() != com.omori.omorimod.abyss.AbyssLayout.Transfer.Kind.HOLE) continue;
+                // (Seen from where one comes to it, from over OMORI's head: the rim all round it, the ladder across.)
+                int[] side = com.omori.omorimod.abyss.AbyssLayout.ladderSide(t);
+                Vec3 middle = abyssTile(f, t.x(), t.y()), from = middle.add(-side[0] * 2.6, 0, -side[1] * 2.6);
+                float yaw = (float) Math.toDegrees(Math.atan2(-side[0], side[1]));
+                serverCheck(20, "(by " + f.key + "'s hole at " + t.x() + ", " + t.y() + ")", player -> {
+                    com.omori.omorimod.abyss.TheAbyss.sendTo(player, from, yaw);
+                    return com.omori.omorimod.abyss.AbyssLayout.floorAt(f, (int) Math.floor(from.x), (int) Math.floor(from.z));
+                });
+                step(10, () -> cameraAt(middle.add(-side[0] * 1.9, 2.5, -side[1] * 1.9), middle.add(side[0] * 0.3, -1.2, side[1] * 0.3)));
+                step(30, () -> screenshot("omoritest_abyss_hole_" + f.key + "_" + t.x() + "_" + t.y() + ".png"));
+                step(1, () -> cameraAt(null, null));
+            }
+        }
+        // (The HUB's, as one walks up to it along its passage; the ENTRANCE's, looked down into.)
+        abyssView(floorH, 33, 27, 33, 30, "hub_hole");
+        serverCheck(20, "(by the ENTRANCE's hole, looking down it)", player -> {
+            Vec3 by = abyssTile(floorE, 10, 6);
+            com.omori.omorimod.abyss.TheAbyss.sendTo(player, by.add(0, 0, 0.7), 180);
+            return true;
+        });
+        step(1, () -> mc.player.setXRot(55));
+        step(30, () -> screenshot("omoritest_abyss_hole_3d.png"));
+        step(1, () -> mc.options.hideGui = false);
+
         section("abyss.ways");
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "effect give @s minecraft:resistance 600 4 true");
         // Down a ladder: the HUB's hole (33, 30), to LOWER 1 (34, 28), as OMORI's leads.

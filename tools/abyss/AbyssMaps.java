@@ -17,8 +17,9 @@ import java.util.regex.*;
  * under its picture, and what is on it where OMORI has it: its ladders down (holes) and up, LOWER 4's whirlpools, where
  * each leads; its WATERMELONS and what each holds; its creatures; where the HITCHHIKER waits (the mod's rays of light);
  * LOWER 4's skeletons and LITTLE ONES; its rocks; its waterfalls; where the Z KEY lies; ABBI, her picnic, her ladder;</li>
- * <li>textures/abyss/ground_(floor).png: each floor's ground as OMORI draws it (its rocks, standing ladders, whirlpools,
- * chained skeletons and waterfalls left out: the mod stands those up); lair.png: the static ABBI's room is drawn on;</li>
+ * <li>textures/abyss/ground_(floor).png: each floor's ground as OMORI draws it (its rocks, standing ladders, ladders'
+ * holes, whirlpools, chained skeletons and waterfalls left out: the mod stands or builds those); lair.png: the static
+ * ABBI's room is drawn on;</li>
  * <li>textures/entity/abyss/figures.png: what stands there (their places in maps.json's "sprites"): a LITTLE ONE's three
  * frames, the whirlpool's four, the dark picnic, a skeleton chained to the wall, AUBREY?'s (its bow), ABBI'S EYE, the
  * rocks.</li>
@@ -185,7 +186,12 @@ public class AbyssMaps {
                         wallArt[i] = false;
                         holeArt[i] = false;
                     }
-                    if (col == 12 && row == 2) holeArt[i] = true;
+                    // (A ladder's hole, its ladder drawn down it: the mod builds a real hole there and stands a ladder in it,
+                    // so none of that picture is left on the floor round it; the floor OMORI lays under it shows instead.)
+                    if (col == 12 && row == 2) {
+                        holeArt[i] = true;
+                        draw = false;
+                    }
                     if (col == 13 && (row == 2 || row == 3)) {
                         ladderArt[i] = true;
                         draw = false;

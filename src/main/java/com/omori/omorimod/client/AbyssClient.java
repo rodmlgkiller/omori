@@ -460,7 +460,8 @@ public final class AbyssClient {
                 }
                 float px = (float) (x - cam.x), pz = (float) (z - cam.z);
                 if (map.hole(x, z)) {
-                    // (Round a ladder's hole: only the rim of its tile's picture, along the block's two outer sides.)
+                    // (Round a ladder's hole: only the rim of its tile's picture, along the block's two outer sides. That tile
+                    // is plain floor: the hole and the ladder OMORI draws on it are not in the picture.)
                     float r = AbyssBlocks.HoleRim.WIDE / 16F;
                     boolean east = Math.floorMod(x, AbyssLayout.SCALE) == 1, south = Math.floorMod(z, AbyssLayout.SCALE) == 1;
                     float z0 = south ? 1 - r : 0, x0 = east ? 1 - r : 0;
@@ -856,34 +857,16 @@ public final class AbyssClient {
         }
 
         /**
-         * Its floor blocks (a ladder's hole and a whirlpool too) the colour OMORI's ground is there: what shows of them
-         * under its picture, far off or should it not be drawn.
+         * Its floor blocks (a ladder's hole and its rim, a whirlpool too) the colour OMORI's ground is there: what shows of
+         * them under its picture, far off or should it not be drawn. (A hole's tile of that picture is the floor OMORI lays
+         * under the hole it draws: tools/abyss/AbyssMaps leaves that drawing out.)
          */
         @SubscribeEvent
         public static void registerBlockColours(RegisterColorHandlersEvent.Block event) {
             event.register((state, level, pos, tint) -> {
                 AbyssLayout.Floor floor = pos == null ? null : AbyssLayout.Floor.top(pos.getY());
                 return floor == null ? 0xFFFFFF : floor.map().tint(pos.getX(), pos.getZ());
-            }, AbyssBlocks.FLOOR.get(), AbyssBlocks.LADDER_HOLE.get(), AbyssBlocks.WHIRLPOOL.get());
-            // (The rim of a ladder's hole: the colour of the floor beside it, not of the hole OMORI draws in its tile.)
-            event.register((state, level, pos, tint) -> {
-                AbyssLayout.Floor floor = pos == null ? null : AbyssLayout.Floor.top(pos.getY());
-                if (floor == null) {
-                    return 0xFFFFFF;
-                }
-                AbyssLayout.FloorMap map = floor.map();
-                for (int far = 1; far <= 2; far++) {
-                    for (int dx = -far; dx <= far; dx++) {
-                        for (int dz = -far; dz <= far; dz++) {
-                            int x = pos.getX() + dx, z = pos.getZ() + dz;
-                            if (map.cell(x, z) == AbyssLayout.FLOOR && !map.hole(x, z)) {
-                                return map.tint(x, z);
-                            }
-                        }
-                    }
-                }
-                return map.tint(pos.getX(), pos.getZ());
-            }, AbyssBlocks.HOLE_RIM.get());
+            }, AbyssBlocks.FLOOR.get(), AbyssBlocks.LADDER_HOLE.get(), AbyssBlocks.HOLE_RIM.get(), AbyssBlocks.WHIRLPOOL.get());
         }
     }
 }
