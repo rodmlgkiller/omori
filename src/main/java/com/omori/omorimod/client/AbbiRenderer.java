@@ -23,8 +23,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /**
  * ABBI (abyss/AbbiEntity) as OMORI draws her fought (its battler, !battle_abbi: tools/abyss/AbyssOriginals), standing
- * up out of the ground at the end of her lair, turned to whoever looks, her four frames going round: neutral; a moment
- * hurt when hit; ANGRY (her ATTACK ORDER) with its red outline; beaten, her defeated row. Unseen while she sleeps (the dark
+ * up out of the ground along her lair, turned to whoever looks, her four frames going round: neutral; a moment hurt when
+ * hit; her emotion's own row (ANGRY, her ATTACK ORDER: its red outline; SAD: blue; HAPPY: yellow); beaten, her defeated row. Unseen while she sleeps (the dark
  * of her lair: client/AbyssClient); waking, she comes out of it; her ATTACK's shudder first; not forgiven, she sinks
  * away to nothing.
  */
@@ -32,8 +32,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 public class AbbiRenderer extends EntityRenderer<AbbiEntity> {
 
     static final ResourceLocation SHEET = OmoriSprites.rl("textures/entity/abyss/abbi.png");
-    /** Her sheet: its cells (pixels), how many frames across and rows down (neutral, hurt, defeated, sad, angry). */
-    private static final int CELL_W = 365, CELL_H = 208, FRAMES = 4, ROWS = 5;
+    /** Her sheet: its cells (pixels), how many frames across and rows down (neutral, hurt, defeated, sad, angry, happy). */
+    private static final int CELL_W = 365, CELL_H = 208, FRAMES = 4, ROWS = 6;
     /** How wide she stands (blocks), how far into the ground her picture's foot goes. */
     public static final float WIDE = 11, SUNK = 0.4F;
 
@@ -70,7 +70,7 @@ public class AbbiRenderer extends EntityRenderer<AbbiEntity> {
         if (alpha <= 0.01F) {
             return;
         }
-        int row = state == AbbiEntity.State.BEATEN || state == AbbiEntity.State.DYING ? 2 : abbi.hurtTime > 0 ? 1 : abbi.angry() ? 4 : 0;
+        int row = state == AbbiEntity.State.BEATEN || state == AbbiEntity.State.DYING ? 2 : abbi.hurtTime > 0 ? 1 : emotionRow(abbi);
         int frame = (int) (net.minecraft.Util.getMillis() / 170 % FRAMES);
         float tall = WIDE * CELL_H / CELL_W;
         // (Her ATTACK's shudder; not forgiven, sinking.)
@@ -86,6 +86,19 @@ public class AbbiRenderer extends EntityRenderer<AbbiEntity> {
         sprite(buffers.getBuffer(RenderType.entityTranslucent(SHEET)), pose, -WIDE / 2, 0, WIDE / 2, tall, u0, v0, u1, v1, (int) (255 * alpha));
         pose.popPose();
         super.render(abbi, yaw, partialTick, pose, buffers, light);
+    }
+
+    /**
+     * The row of OMORI's battler that one's emotion is drawn with (its own outline for it: blue SAD, red ANGRY, yellow HAPPY;
+     * so no aura of the mod's round it: client/EmotionAuras).
+     */
+    static int emotionRow(net.minecraft.world.entity.LivingEntity entity) {
+        return switch (com.omori.omorimod.emotion.EmotionUtil.get(entity).family()) {
+            case SAD -> 3;
+            case ANGRY -> 4;
+            case HAPPY -> 5;
+            default -> 0;
+        };
     }
 
     /** A picture from (x0, y0) to (x1, y1) in the pose's XY plane (facing +z), full bright, so see-through. */

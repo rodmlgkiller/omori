@@ -1,13 +1,5 @@
 {
   "variants": {
-    "part=0": {"model": "omori:block/abyss_whirlpool_0"},
-    "part=1": {"model": "omori:block/abyss_whirlpool_1"},
-    "part=2": {"model": "omori:block/abyss_whirlpool_2"},
-    "part=3": {"model": "omori:block/abyss_whirlpool_3"},
-    "part=4": {"model": "omori:block/abyss_whirlpool_4"},
-    "part=5": {"model": "omori:block/abyss_whirlpool_5"},
-    "part=6": {"model": "omori:block/abyss_whirlpool_6"},
-    "part=7": {"model": "omori:block/abyss_whirlpool_7"},
-    "part=8": {"model": "omori:block/abyss_whirlpool_8"}
+    "": {"model": "omori:block/abyss_floor"}
   }
 }

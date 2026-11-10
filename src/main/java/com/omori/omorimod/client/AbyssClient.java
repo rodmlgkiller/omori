@@ -44,25 +44,37 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
- * THE ABYSS on the client (abyss/TheAbyss): still under the sea, as the DEEP WELL over it (its deep blue water all round,
- * darker floor after floor; bubbles rising; light playing on its floors), each floor a cave walled and roofed; always
- * seen through OMORI's own eyes (a dungeon walked in the first person: the camera kept so, a cinematic aside). OMORI's
- * own sounds there: "Undertow" (dw_abyss) louder floor after floor as OMORI's maps play it, none at its ENTRANCE; under
- * it each map's own sound (its sub bass at the ENTRANCE, the waterfalls' rush, quieter the deeper; ABBI'S LAIR's drone);
- * ABBI fought, her theme (bs_loop9, slowed); she gone, silence. Its waterfalls down its caves' walls; its rays of light
- * down through holes in their roofs (TheAbyss: stood under, it asks); the KEYS OMORI has floating along its ENTRANCE (gone
- * with ABBI); its name coming up as OMORI arrives; going up or down a ladder, OMORI's eyes go up it or down the hole as the
- * screen goes dark. ABBI'S LAIR in a thick dark till she wakes (none of her to be seen), the dark going as she does.
+ * THE ABYSS on the client (abyss/TheAbyss): OMORI's own maps of it (abyss/AbyssLayout), each floor a cave, still under the
+ * sea as the DEEP WELL over it (its deep blue water all round, darker floor after floor; bubbles rising; light playing on
+ * its floors); always seen through OMORI's own eyes (a dungeon walked in the first person: the camera kept so, a cinematic
+ * aside). Drawn here, over its blocks, what OMORI draws there:
+ * <ul>
+ * <li>each floor's ground, block by block (textures/abyss/ground_(floor).png: tools/abyss/AbyssMaps);</li>
+ * <li>its ladders up, at the back of their niches, up into the dark; LOWER 4's whirlpools turning; its rocks, standing,
+ * turned to whoever looks;</li>
+ * <li>ABBI'S LAIR's static, on its walls and roof (textures/abyss/lair.png: the wall OMORI walks along);</li>
+ * <li>its waterfalls down its caves' walls; its rays of light down through holes in their roofs (TheAbyss: stood under,
+ * it asks); the KEYS OMORI has, each floating where OMORI has it round the ENTRANCE's first platform (gone with ABBI).</li>
+ * </ul>
+ * OMORI's own sounds there: "Undertow" (dw_abyss) louder floor after floor as OMORI's maps play it, none at its ENTRANCE;
+ * under it each map's own sound (its sub bass at the ENTRANCE, the waterfalls' rush, quieter the deeper; ABBI'S LAIR's
+ * drone); ABBI fought, her theme (bs_loop9, slowed); she gone, silence. Its name coming up as OMORI arrives; going up or
+ * down a ladder, OMORI's eyes go up it or down the hole as the screen goes dark. ABBI'S LAIR in a thick dark till she
+ * wakes (none of her to be seen), the dark going as she does.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class AbyssClient {
 
     static final ResourceLocation WATERFALL = OmoriSprites.rl("textures/abyss/waterfall.png"), LIGHT_BEAM = OmoriSprites.rl("textures/abyss/light_beam.png"),
-            LIGHT_SPOT = OmoriSprites.rl("textures/abyss/light_spot.png");
+            LIGHT_SPOT = OmoriSprites.rl("textures/abyss/light_spot.png"), LAIR = OmoriSprites.rl("textures/abyss/lair.png"),
+            LADDER = OmoriSprites.rl("textures/block/abyss_ladder.png");
+    private static final Map<AbyssLayout.Floor, ResourceLocation> GROUND = new EnumMap<>(AbyssLayout.Floor.class);
     /** "Undertow" as each floor plays it (HUB 20, LOWER 1 30, LOWER 2 70, LOWER 3 and 4 90: ModSounds.ABYSS_MUSIC); ABBI fought. */
     private static final List<Music> FLOOR_MUSIC = new ArrayList<>();
     private static final Music ABBI = new Music(ModSounds.ABBI_MUSIC, 0, 0, true);
@@ -71,17 +83,24 @@ public final class AbyssClient {
         for (var holder : ModSounds.ABYSS_MUSIC) {
             FLOOR_MUSIC.add(new Music(holder, 0, 0, true));
         }
+        for (AbyssLayout.Floor floor : AbyssLayout.Floor.values()) {
+            if (floor != AbyssLayout.Floor.FINAL) {
+                GROUND.put(floor, OmoriSprites.rl("textures/abyss/ground_" + floor.key + ".png"));
+            }
+        }
     }
 
     /** How far one sees on each floor (blocks), top down (the lair's: once its dark is gone). */
-    private static final float[] FAR = {34, 40, 36, 32, 28, 26, 64};
+    private static final float[] FAR = {38, 44, 40, 36, 32, 30, 64};
     /** Its water's colour on each floor, top down (the DEEP WELL's deep blue, darker and darker); the lair's grey static. */
     private static final float[][] SEA = {{0.16F, 0.12F, 0.46F}, {0.15F, 0.14F, 0.50F}, {0.12F, 0.10F, 0.42F}, {0.10F, 0.08F, 0.36F},
             {0.07F, 0.05F, 0.28F}, {0.05F, 0.04F, 0.20F}, {0.2F, 0.2F, 0.2F}};
-    /** How dark the screen is made on each floor. */
-    private static final float[] DARK = {0, 0, 0.03F, 0.06F, 0.09F, 0.12F, 0};
+    /** How dark the screen is made on each floor (OMORI's own grounds are darker and darker by themselves). */
+    private static final float[] DARK = {0, 0, 0.02F, 0.04F, 0.05F, 0.06F, 0};
     /** Its lair's dark (ABBI asleep): how far one sees in it. */
     private static final float LAIR_DARK_FAR = 5;
+    /** How far from the camera what OMORI draws there is drawn (blocks: past what its water lets one see). */
+    private static final int SEEN = 48;
 
     private static long arrived = -1, climbed = -1;
     private static boolean climbedUp;
@@ -123,7 +142,7 @@ public final class AbyssClient {
         if (mc.level == null || mc.player == null) {
             return null;
         }
-        List<AbbiEntity> near = mc.level.getEntitiesOfClass(AbbiEntity.class, mc.player.getBoundingBox().inflate(128, 32, 128));
+        List<AbbiEntity> near = mc.level.getEntitiesOfClass(AbbiEntity.class, mc.player.getBoundingBox().inflate(160, 48, 160));
         return near.isEmpty() ? null : near.get(0);
     }
 
@@ -150,6 +169,11 @@ public final class AbyssClient {
             case WAKING -> 1 - Mth.clamp((abbi.stateTicks() + partial) / AbbiEntity.WAKE, 0, 1);
             default -> 0;
         };
+    }
+
+    /** For tests: how thick the dark in ABBI's lair is where this client is (1 thick .. 0 none). */
+    public static float lairDarkForTests() {
+        return lairDark(0);
     }
 
     // ---------------------------------------------------------------- its water, its music
@@ -348,7 +372,7 @@ public final class AbyssClient {
                 for (AbyssLayout.Fall f : AbyssLayout.falls()) {
                     double dx = f.x() - player.getX(), dz = f.z() - player.getZ();
                     if (f.floor() == floor && dx * dx + dz * dz < 24 * 24) {
-                        bubble(f.x() + f.nx() * 0.3 + (RANDOM.nextDouble() - 0.5) * 0.8, floor.y + 1.1, f.z() + f.nz() * 0.3 + (RANDOM.nextDouble() - 0.5) * 0.8,
+                        bubble(f.x() + f.nx() * 0.3 + (RANDOM.nextDouble() - 0.5) * 1.6, floor.y + 1.1, f.z() + f.nz() * 0.3 + (RANDOM.nextDouble() - 0.5) * 1.6,
                                 floor.y + 1 + f.tall(), 0.08F + RANDOM.nextFloat() * 0.1F, 0.05F + RANDOM.nextFloat() * 0.04F, 120);
                     }
                 }
@@ -377,28 +401,233 @@ public final class AbyssClient {
         return BUBBLES.size();
     }
 
-    /** For tests: how thick the dark in ABBI's lair is where this client is (1 thick .. 0 none). */
-    public static float lairDarkForTests() {
-        return lairDark(0);
-    }
-
     // ---------------------------------------------------------------- drawn
+
+    private static int groundDrawn, sceneryDrawn;
+
+    /** For tests: how many blocks of ground, and how many other things of OMORI's (ladders, whirlpools, rocks, static), were drawn last frame. */
+    public static int[] drawnForTests() {
+        return new int[]{groundDrawn, sceneryDrawn};
+    }
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (!in() || event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+        if (!in()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         Vec3 cam = event.getCamera().getPosition();
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        Matrix4f pose = event.getPoseStack().last().pose();
-        caustics(pose, buffers, cam);
-        waterfalls(pose, buffers, cam, partial);
-        lights(pose, buffers, cam, partial);
-        keys(pose, buffers, cam, partial);
-        drawBubbles(pose, buffers, cam, event.getCamera().getYRot(), event.getCamera().getXRot(), partial);
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
+            // What OMORI draws on its floors and walls: before whoever stands there (the camera's turning isn't set yet).
+            Matrix4f pose = new Matrix4f(event.getModelViewMatrix());
+            AbyssLayout.Floor floor = AbyssLayout.Floor.at(cam.y);
+            if (floor == AbyssLayout.Floor.FINAL) {
+                groundDrawn = 0;
+                sceneryDrawn = lair(pose, buffers, cam, partial);
+            } else {
+                groundDrawn = ground(pose, buffers, cam, floor);
+                sceneryDrawn = scenery(pose, buffers, cam, floor);
+            }
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            Matrix4f pose = event.getPoseStack().last().pose();
+            caustics(pose, buffers, cam);
+            waterfalls(pose, buffers, cam, partial);
+            lights(pose, buffers, cam, partial);
+            keys(pose, buffers, cam, partial);
+            drawBubbles(pose, buffers, cam, event.getCamera().getYRot(), event.getCamera().getXRot(), partial);
+        }
+    }
+
+    private static void flat(VertexConsumer out, Matrix4f pose, float x, float y, float z, float u, float v) {
+        out.addVertex(pose, x, y, z).setColor(0xFFFFFFFF).setUv(u, v).setLight(LightTexture.FULL_BRIGHT);
+    }
+
+    /** A floor's ground as OMORI draws it, on its floor blocks round the camera: each block its own bit of the picture. */
+    private static int ground(Matrix4f pose, MultiBufferSource.BufferSource buffers, Vec3 cam, AbyssLayout.Floor floor) {
+        AbyssLayout.FloorMap map = floor.map();
+        RenderType type = RenderType.text(GROUND.get(floor));
+        VertexConsumer out = buffers.getBuffer(type);
+        float w = map.w * AbyssLayout.SCALE, h = map.h * AbyssLayout.SCALE;
+        int cx = Mth.floor(cam.x), cz = Mth.floor(cam.z), drawn = 0;
+        float y = (float) (floor.y + 1.01 - cam.y);
+        for (int x = Math.max(0, cx - SEEN); x <= Math.min((int) w - 1, cx + SEEN); x++) {
+            for (int z = Math.max(0, cz - SEEN); z <= Math.min((int) h - 1, cz + SEEN); z++) {
+                if (map.cell(x, z) != AbyssLayout.FLOOR) {
+                    continue;
+                }
+                float px = (float) (x - cam.x), pz = (float) (z - cam.z);
+                flat(out, pose, px, y, pz, x / w, z / h);
+                flat(out, pose, px, y, pz + 1, x / w, (z + 1) / h);
+                flat(out, pose, px + 1, y, pz + 1, (x + 1) / w, (z + 1) / h);
+                flat(out, pose, px + 1, y, pz, (x + 1) / w, z / h);
+                drawn++;
+            }
+        }
+        buffers.endBatch(type);
+        return drawn;
+    }
+
+    /** What stands or lies on a floor in OMORI: its ladders up at the back of their niches, LOWER 4's whirlpools turning, its rocks. */
+    private static int scenery(Matrix4f pose, MultiBufferSource.BufferSource buffers, Vec3 cam, AbyssLayout.Floor floor) {
+        AbyssLayout.FloorMap map = floor.map();
+        int drawn = 0;
+        // Ladders up: against the wall across from where each niche opens, up into the dark of its shaft.
+        RenderType ladders = RenderType.text(LADDER);
+        VertexConsumer out = buffers.getBuffer(ladders);
+        for (AbyssLayout.Transfer t : map.transfers) {
+            if (t.kind() != AbyssLayout.Transfer.Kind.LADDER) {
+                continue;
+            }
+            int[] open = AbyssLayout.opening(t);
+            double mx = t.x() * AbyssLayout.SCALE + 1 - open[0] * 0.97, mz = t.y() * AbyssLayout.SCALE + 1 - open[1] * 0.97;
+            ladder(out, pose, cam, mx, mz, open[1] != 0 ? 1 : 0, open[1] != 0 ? 0 : 1, floor.y + 1, AbyssLayout.SHAFT_TOP - 1);
+            drawn++;
+        }
+        buffers.endBatch(ladders);
+        // Whirlpools and rocks: the figures' picture.
+        RenderType things = RenderType.text(AbyssFigureRenderer.SHEET);
+        out = buffers.getBuffer(things);
+        int[] pool = AbyssLayout.SPRITES.get("pool");
+        int frame = (int) (net.minecraft.Util.getMillis() / 300 % pool[4]);
+        float sw = AbyssFigureRenderer.SHEET_W, sh = AbyssFigureRenderer.SHEET_H;
+        float y = (float) (floor.y + 1.02 - cam.y);
+        for (AbyssLayout.Transfer t : map.transfers) {
+            if (t.kind() != AbyssLayout.Transfer.Kind.POOL) {
+                continue;
+            }
+            float px = (float) (t.x() * AbyssLayout.SCALE - cam.x), pz = (float) (t.y() * AbyssLayout.SCALE - cam.z);
+            if (px * px + pz * pz > SEEN * SEEN) {
+                continue;
+            }
+            float u0 = (pool[0] + frame * pool[2]) / sw, u1 = u0 + pool[2] / sw, v0 = pool[1] / sh, v1 = v0 + pool[3] / sh;
+            flat(out, pose, px, y, pz, u0, v0);
+            flat(out, pose, px, y, pz + 2, u0, v1);
+            flat(out, pose, px + 2, y, pz + 2, u1, v1);
+            flat(out, pose, px + 2, y, pz, u1, v0);
+            drawn++;
+        }
+        for (AbyssLayout.Rock rock : map.rocks) {
+            int[] r = AbyssLayout.SPRITES.get("rock" + rock.sprite());
+            double rx = rock.x() * AbyssLayout.SCALE + 1 - cam.x, rz = rock.y() * AbyssLayout.SCALE + 1 - cam.z, far = Math.sqrt(rx * rx + rz * rz);
+            if (r == null || far > SEEN) {
+                continue;
+            }
+            // (Turned to the camera, standing on the floor: two blocks wide and tall, a tile of OMORI's.)
+            float ax = far < 1e-3 ? 1 : (float) (-rz / far), az = far < 1e-3 ? 0 : (float) (rx / far);
+            float y0 = (float) (floor.y + 1 - cam.y), u0 = r[0] / sw, u1 = (r[0] + r[2]) / sw, v0 = r[1] / sh, v1 = (r[1] + r[3]) / sh;
+            flat(out, pose, (float) rx - ax, y0 + 2, (float) rz - az, u0, v0);
+            flat(out, pose, (float) rx - ax, y0, (float) rz - az, u0, v1);
+            flat(out, pose, (float) rx + ax, y0, (float) rz + az, u1, v1);
+            flat(out, pose, (float) rx + ax, y0 + 2, (float) rz + az, u1, v0);
+            drawn++;
+        }
+        buffers.endBatch(things);
+        return drawn;
+    }
+
+    /**
+     * A ladder up, flat against a wall: its middle at (mx, mz), a block to each side along (ax, az), from y so tall; OMORI's
+     * ladder tile over and over up it (two blocks a tile), seen from both sides.
+     */
+    private static void ladder(VertexConsumer out, Matrix4f pose, Vec3 cam, double mx, double mz, int ax, int az, double y, int tall) {
+        float x0 = (float) (mx - ax - cam.x), z0 = (float) (mz - az - cam.z), x1 = (float) (mx + ax - cam.x), z1 = (float) (mz + az - cam.z);
+        float y0 = (float) (y - cam.y), y1 = y0 + tall, v1 = tall / 2F;
+        for (int side = 0; side < 2; side++) {
+            float ua = side, ub = 1 - side;
+            flat(out, pose, side == 0 ? x0 : x1, y1, side == 0 ? z0 : z1, ua, 0);
+            flat(out, pose, side == 0 ? x0 : x1, y0, side == 0 ? z0 : z1, ua, v1);
+            flat(out, pose, side == 0 ? x1 : x0, y0, side == 0 ? z1 : z0, ub, v1);
+            flat(out, pose, side == 0 ? x1 : x0, y1, side == 0 ? z1 : z0, ub, 0);
+        }
+    }
+
+    /**
+     * ABBI'S LAIR: the static OMORI draws its room on (the wall OMORI walks along, 64 tiles by 19), on its walls and roof,
+     * a tile of it every two blocks; her ladder up its north wall. Only what its dark lets one see.
+     */
+    private static int lair(Matrix4f pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partial) {
+        float seen = Mth.lerp(lairDark(partial), FAR[AbyssLayout.Floor.FINAL.ordinal()], LAIR_DARK_FAR) + 4;
+        int fy = AbyssLayout.Floor.FINAL.y + 1, x0 = AbyssLayout.LAIR_X0, x1 = AbyssLayout.LAIR_X1 + 1, z0 = AbyssLayout.LAIR_Z0, z1 = AbyssLayout.LAIR_Z1 + 1;
+        int across = (x1 - x0) / 2, up = AbyssLayout.LAIR_TALL / 2, deep = (z1 - z0) / 2, drawn = 0;
+        RenderType type = RenderType.text(LAIR);
+        VertexConsumer out = buffers.getBuffer(type);
+        float e = 0.02F;
+        // Its north and south walls: the picture itself (the south one its mirror, so it reads the same from inside).
+        for (int tx = 0; tx < across; tx++) {
+            for (int ty = 0; ty < up; ty++) {
+                double qx = x0 + tx * 2 + 1, qy = fy + (up - 1 - ty) * 2 + 1;
+                float u0 = tx / (float) across, u1 = (tx + 1) / (float) across, v0 = ty / (float) up, v1 = (ty + 1) / (float) up;
+                float ax = (float) (qx - 1 - cam.x), bx = (float) (qx + 1 - cam.x), ay = (float) (qy + 1 - cam.y), by = (float) (qy - 1 - cam.y);
+                if (near(cam, qx, qy, z0, seen)) {
+                    float z = (float) (z0 + e - cam.z);
+                    flat(out, pose, ax, ay, z, u0, v0);
+                    flat(out, pose, ax, by, z, u0, v1);
+                    flat(out, pose, bx, by, z, u1, v1);
+                    flat(out, pose, bx, ay, z, u1, v0);
+                    drawn++;
+                }
+                if (near(cam, qx, qy, z1, seen)) {
+                    float z = (float) (z1 - e - cam.z);
+                    flat(out, pose, bx, ay, z, u0, v0);
+                    flat(out, pose, bx, by, z, u0, v1);
+                    flat(out, pose, ax, by, z, u1, v1);
+                    flat(out, pose, ax, ay, z, u1, v0);
+                    drawn++;
+                }
+            }
+            // Its roof: the picture's top rows.
+            for (int tz = 0; tz < deep; tz++) {
+                double qx = x0 + tx * 2 + 1, qz = z0 + tz * 2 + 1, qy = fy + AbyssLayout.LAIR_TALL;
+                if (near(cam, qx, qy, qz, seen)) {
+                    float u0 = tx / (float) across, u1 = (tx + 1) / (float) across, v0 = tz / (float) up, v1 = (tz + 1) / (float) up;
+                    float ax = (float) (qx - 1 - cam.x), bx = (float) (qx + 1 - cam.x), az = (float) (qz - 1 - cam.z), bz = (float) (qz + 1 - cam.z);
+                    float y = (float) (qy - e - cam.y);
+                    flat(out, pose, ax, y, bz, u0, v1);
+                    flat(out, pose, ax, y, az, u0, v0);
+                    flat(out, pose, bx, y, az, u1, v0);
+                    flat(out, pose, bx, y, bz, u1, v1);
+                    drawn++;
+                }
+            }
+        }
+        // Its two ends: the picture's first and last columns.
+        for (int tz = 0; tz < deep; tz++) {
+            for (int ty = 0; ty < up; ty++) {
+                double qz = z0 + tz * 2 + 1, qy = fy + (up - 1 - ty) * 2 + 1;
+                float v0 = ty / (float) up, v1 = (ty + 1) / (float) up;
+                float az = (float) (qz - 1 - cam.z), bz = (float) (qz + 1 - cam.z), ay = (float) (qy + 1 - cam.y), by = (float) (qy - 1 - cam.y);
+                if (near(cam, x0, qy, qz, seen)) {
+                    float x = (float) (x0 + e - cam.x), u0 = tz / (float) across, u1 = (tz + 1) / (float) across;
+                    flat(out, pose, x, ay, bz, u0, v0);
+                    flat(out, pose, x, by, bz, u0, v1);
+                    flat(out, pose, x, by, az, u1, v1);
+                    flat(out, pose, x, ay, az, u1, v0);
+                    drawn++;
+                }
+                if (near(cam, x1, qy, qz, seen)) {
+                    float x = (float) (x1 - e - cam.x), u0 = (across - deep + tz) / (float) across, u1 = (across - deep + tz + 1) / (float) across;
+                    flat(out, pose, x, ay, az, u0, v0);
+                    flat(out, pose, x, by, az, u0, v1);
+                    flat(out, pose, x, by, bz, u1, v1);
+                    flat(out, pose, x, ay, bz, u1, v0);
+                    drawn++;
+                }
+            }
+        }
+        buffers.endBatch(type);
+        // Her ladder, up the north wall.
+        RenderType ladders = RenderType.text(LADDER);
+        out = buffers.getBuffer(ladders);
+        ladder(out, pose, cam, AbyssLayout.LAIR_LADDER_X + 1, z0 + 0.05, 1, 0, fy, AbyssLayout.LAIR_TALL);
+        buffers.endBatch(ladders);
+        return drawn + 1;
+    }
+
+    private static boolean near(Vec3 cam, double x, double y, double z, float within) {
+        double dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+        return dx * dx + dy * dy + dz * dz < (double) within * within;
     }
 
     /** Light playing on its floors round the camera (the DEEP WELL's, fainter the deeper). */
@@ -407,16 +636,17 @@ public final class AbyssClient {
         if (floor == AbyssLayout.Floor.FINAL) {
             return;
         }
+        AbyssLayout.FloorMap map = floor.map();
         RenderType type = RenderType.eyes(DeepWellClient.CAUSTICS);
         VertexConsumer out = buffers.getBuffer(type);
         int frame = (int) (net.minecraft.Util.getMillis() / 130 % 6), col = frame % 3, row = frame / 3;
         int cx = Mth.floor(cam.x), cz = Mth.floor(cam.z), reach = 14;
-        float strength = 0.42F * (1 - floor.ordinal() * 0.13F);
-        float y = floor.y + 1.015F;
+        float strength = 0.34F * (1 - floor.ordinal() * 0.13F);
+        float y = floor.y + 1.03F;
         for (int x = cx - reach; x <= cx + reach; x++) {
             for (int z = cz - reach; z <= cz + reach; z++) {
                 double d2 = (x + 0.5 - cam.x) * (x + 0.5 - cam.x) + (z + 0.5 - cam.z) * (z + 0.5 - cam.z);
-                if (d2 > reach * reach || !AbyssLayout.floorAt(floor, x, z)) {
+                if (d2 > reach * reach || map.cell(x, z) != AbyssLayout.FLOOR) {
                     continue;
                 }
                 int c = (int) (255 * strength * (1 - (float) Math.sqrt(d2) / reach));
@@ -431,7 +661,7 @@ public final class AbyssClient {
         buffers.endBatch(type);
     }
 
-    /** Its waterfalls: each down a bit of its cave's wall, from its roof to its floor, its stripes falling. */
+    /** Its waterfalls: each down a bit of its cave's wall, two blocks wide, from its roof to its floor, its stripes falling. */
     private static void waterfalls(Matrix4f pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partial) {
         Minecraft mc = Minecraft.getInstance();
         float time = (mc.level.getGameTime() % 24000L + partial) / 20F;
@@ -443,13 +673,13 @@ public final class AbyssClient {
                 continue;
             }
             // (Along the wall: across the way it faces.)
-            float ax = -f.nz() * 0.5F, az = f.nx() * 0.5F;
+            float ax = -f.nz(), az = f.nx();
             float y0 = (float) (f.floor().y + 1 - cam.y), y1 = y0 + f.tall();
-            float v0 = time * 1.6F, v1 = v0 - f.tall() / 2F;
-            vertex(out, pose, (float) cx - ax, y1, (float) cz - az, 0, v1, 235);
-            vertex(out, pose, (float) cx - ax, y0, (float) cz - az, 0, v0, 160);
-            vertex(out, pose, (float) cx + ax, y0, (float) cz + az, 1, v0, 160);
-            vertex(out, pose, (float) cx + ax, y1, (float) cz + az, 1, v1, 235);
+            float v0 = time * 0.8F, v1 = v0 - f.tall() / 4F;
+            glow(out, pose, (float) cx - ax, y1, (float) cz - az, 0, v1, 255, 235);
+            glow(out, pose, (float) cx - ax, y0, (float) cz - az, 0, v0, 255, 160);
+            glow(out, pose, (float) cx + ax, y0, (float) cz + az, 1, v0, 255, 160);
+            glow(out, pose, (float) cx + ax, y1, (float) cz + az, 1, v1, 255, 235);
         }
         buffers.endBatch(type);
     }
@@ -464,16 +694,17 @@ public final class AbyssClient {
         RenderType beams = RenderType.eyes(LIGHT_BEAM), spots = RenderType.eyes(LIGHT_SPOT);
         VertexConsumer out = buffers.getBuffer(beams);
         List<float[]> fallen = new ArrayList<>();
-        for (AbyssLayout.Light l : AbyssLayout.LIGHTS) {
+        AbyssLayout.Floor floor = AbyssLayout.Floor.at(cam.y);
+        for (AbyssLayout.Light l : floor.map().lights) {
             double cx = l.x() - cam.x, cz = l.z() - cam.z, far = Math.sqrt(cx * cx + cz * cz);
-            if (far > 60 || Math.abs(l.floor().y - cam.y) > 14) {
+            if (far > 60) {
                 continue;
             }
-            int x = Mth.floor(l.x()), z = Mth.floor(l.z());
-            float y0 = (float) (l.floor().y + 1 - cam.y), y1 = y0 + AbyssLayout.ceiling(l.floor(), x, z) + AbyssLayout.SHAFT;
+            int x = Mth.floor(l.x());
+            float y0 = (float) (floor.y + 1 - cam.y), y1 = y0 + AbyssLayout.SHAFT_TOP - 1;
             float ax = far < 1e-3 ? 1 : (float) (-cz / far), az = far < 1e-3 ? 0 : (float) (cx / far);
             float pulse = 0.85F + 0.15F * Mth.sin(time * 1.7F + x);
-            for (float[] beam : new float[][]{{0.9F, 0.35F, 0.75F}, {0.45F, 0.3F, 0.55F}}) {
+            for (float[] beam : new float[][]{{1.0F, 0.35F, 0.75F}, {0.5F, 0.3F, 0.55F}}) {
                 float half = beam[0];
                 float bottom = beam[1] * pulse, top = beam[2] * pulse;
                 // (Both ways round, whichever way it is seen from.)
@@ -485,12 +716,12 @@ public final class AbyssClient {
                     light(out, pose, (float) cx + sx, y1, (float) cz + sz, 1, 0, top);
                 }
             }
-            fallen.add(new float[]{(float) cx, y0 + 0.02F, (float) cz, pulse});
+            fallen.add(new float[]{(float) cx, y0 + 0.04F, (float) cz, pulse});
         }
         buffers.endBatch(beams);
         out = buffers.getBuffer(spots);
         for (float[] f : fallen) {
-            float r = 1.3F, k = 0.55F * f[3];
+            float r = 1.5F, k = 0.55F * f[3];
             for (int side = -1; side <= 1; side += 2) {
                 light(out, pose, f[0] - r, f[1], f[2] - r * side, 0, 0, k);
                 light(out, pose, f[0] - r, f[1], f[2] + r * side, 0, 1, k);
@@ -509,16 +740,8 @@ public final class AbyssClient {
     }
 
     private static void glow(VertexConsumer out, Matrix4f pose, float x, float y, float z, float u, float v, int c, int alpha) {
-        glow(out, pose, x, y, z, u, v, c, alpha, c, c);
-    }
-
-    private static void glow(VertexConsumer out, Matrix4f pose, float x, float y, float z, float u, float v, int r, int alpha, int g, int b) {
-        out.addVertex(pose, x, y, z).setColor(r, g, b, Mth.clamp(alpha, 0, 255)).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+        out.addVertex(pose, x, y, z).setColor(c, c, c, Mth.clamp(alpha, 0, 255)).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
-    }
-
-    private static void vertex(VertexConsumer out, Matrix4f pose, float x, float y, float z, float u, float v, int alpha) {
-        glow(out, pose, x, y, z, u, v, 255, alpha);
     }
 
     /** The bubbles, facing the camera. */
@@ -545,7 +768,7 @@ public final class AbyssClient {
         buffers.endBatch(type);
     }
 
-    /** The KEYS OMORI has, floating along the ENTRANCE's corridor on both sides (none any more once ABBI is gone). */
+    /** The KEYS OMORI has, each floating where OMORI has it round the ENTRANCE's first platform (none any more once ABBI is gone). */
     private static void keys(Matrix4f pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || AbyssStatePayload.abbiGone() || Math.abs(cam.y - AbyssLayout.Floor.ENTRANCE.y) > 30) {
@@ -558,25 +781,37 @@ public final class AbyssClient {
         float time = (mc.level.getGameTime() % 24000L + partial) / 20F;
         RenderType type = RenderType.entityCutoutNoCull(KeySprites.MAP);
         VertexConsumer out = buffers.getBuffer(type);
-        int n = keys.letters().size();
         int frame = KeySprites.steppingFrame(net.minecraft.Util.getMillis());
-        for (int i = 0; i < n; i++) {
-            char letter = keys.letters().get(i).charAt(0);
-            double x = -23 + i * (32.0 / Math.max(1, Math.max(n, 12))), z = i % 2 == 0 ? -31.4 : -27.6;
-            double y = AbyssLayout.Floor.ENTRANCE.y + 2.2 + Math.sin(time * 1.3 + i * 0.9) * 0.25;
-            double dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+        keysDrawn = 0;
+        for (String key : keys.letters()) {
+            char letter = key.charAt(0);
+            double[] at = AbyssLayout.keyAt(letter);
+            if (at == null) {
+                continue;
+            }
+            double y = AbyssLayout.Floor.ENTRANCE.y + 2.0 + Math.sin(time * 1.3 + letter * 0.9) * 0.25;
+            double dx = at[0] - cam.x, dy = y - cam.y, dz = at[1] - cam.z;
             double far = Math.sqrt(dx * dx + dz * dz);
             float ax = far < 1e-3 ? 1 : (float) (-dz / far), az = far < 1e-3 ? 0 : (float) (dx / far);
             int[] uv = KeySprites.mapFrame(letter, frame);
             float u0 = uv[0] / (float) KeySprites.MAP_W, u1 = (uv[0] + KeySprites.SIZE) / (float) KeySprites.MAP_W;
             float v0 = uv[1] / (float) KeySprites.MAP_H, v1 = (uv[1] + KeySprites.SIZE) / (float) KeySprites.MAP_H;
-            float h = 0.5F;
+            // (A tile of OMORI's: two blocks.)
+            float h = 1.0F;
             glow(out, pose, (float) dx - ax * h, (float) dy + 2 * h, (float) dz - az * h, u0, v0, 255, 255);
             glow(out, pose, (float) dx - ax * h, (float) dy, (float) dz - az * h, u0, v1, 255, 255);
             glow(out, pose, (float) dx + ax * h, (float) dy, (float) dz + az * h, u1, v1, 255, 255);
             glow(out, pose, (float) dx + ax * h, (float) dy + 2 * h, (float) dz + az * h, u1, v0, 255, 255);
+            keysDrawn++;
         }
         buffers.endBatch(type);
+    }
+
+    private static int keysDrawn;
+
+    /** For tests: how many KEYS were drawn floating last frame. */
+    public static int keysForTests() {
+        return keysDrawn;
     }
 
     // ---------------------------------------------------------------- over the screen
@@ -629,11 +864,16 @@ public final class AbyssClient {
             });
         }
 
-        /** Its floors' blocks (and its ladders' holes in them) tinted their floor's colour (OMORI's maps': DW_Abyss's ramp). */
+        /**
+         * Its floor blocks (a ladder's hole and a whirlpool too) the colour OMORI's ground is there: what shows of them
+         * under its picture, far off or should it not be drawn.
+         */
         @SubscribeEvent
         public static void registerBlockColours(RegisterColorHandlersEvent.Block event) {
-            event.register((state, level, pos, tint) -> pos == null ? 0xFFFFFF : AbyssLayout.Floor.at(pos.getY()).tint,
-                    AbyssBlocks.FLOOR.get(), AbyssBlocks.LADDER_HOLE.get());
+            event.register((state, level, pos, tint) -> {
+                AbyssLayout.Floor floor = pos == null ? null : AbyssLayout.Floor.top(pos.getY());
+                return floor == null ? 0xFFFFFF : floor.map().tint(pos.getX(), pos.getZ());
+            }, AbyssBlocks.FLOOR.get(), AbyssBlocks.LADDER_HOLE.get(), AbyssBlocks.WHIRLPOOL.get());
         }
     }
 }

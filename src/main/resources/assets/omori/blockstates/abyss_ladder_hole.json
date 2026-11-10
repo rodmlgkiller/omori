@@ -1,5 +1,5 @@
 {
   "variants": {
-    "": {"model": "omori:block/abyss_ladder_hole"}
+    "": {"model": "omori:block/abyss_floor"}
   }
 }

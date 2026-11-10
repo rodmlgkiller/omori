@@ -23,18 +23,21 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * Who is down in THE ABYSS, each where it belongs (AbyssLayout), whenever its place is loaded with its things (one set
- * down before would be lost): its figures (AUBREY?, the heads on the walls, LITTLE ONES, the picnic: one faded away comes back a long
- * while later), its creatures (a REVERSE MERMAID, SHARK FINS; LILIS, MERCIS, ANGIS: THE ABYSS's, of OMORI's level there,
- * giving nothing; one beaten comes back some minutes later; none of them wanders off its island), the Z KEY at the
- * ENTRANCE's end (where OMORI's is), and ABBI in her lair (unless she is gone).
- * Each is known by its tag ("omori_abyss:" its place's key).
+ * Who is down in THE ABYSS, each where OMORI has it (AbyssLayout), whenever its place is loaded with its things (one set
+ * down before would be lost): LOWER 4's skeletons (chained to its walls, AUBREY?'s, the ones lying there) and LITTLE ONES
+ * (one faded away comes back a long while later), ABBI'S LAIR's picnic, her EYE once she is gone (till it is taken); its
+ * creatures (a REVERSE MERMAID, SHARK FINS; LILIS, MERCIS, ANGIS: THE ABYSS's, of OMORI's level there, giving nothing;
+ * one beaten comes back some minutes later; none of them wanders far from its place), the Z KEY at the end of the
+ * ENTRANCE's first platform (where OMORI's is), and ABBI in her lair (unless she is gone).
+ * Each is known by its tag ("omori_abyss:", the way THE ABYSS is built, its place's key); one of THE ABYSS as it was built
+ * another way (an older version of the mod: its floors were other ones) goes as soon as it is seen.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class AbyssSpawns {
@@ -46,56 +49,133 @@ public final class AbyssSpawns {
     /** THE ABYSS's SOMETHINGS' levels (as the DEEP WELL's ABYSS ones: OMORI's level down there). */
     private static final int FEWEST = 33, MOST = 38;
     /** A creature this far off its place (blocks): back there. */
-    private static final double LEASH = 9;
+    private static final double LEASH = 12;
     private static final String TAG = OmoriMod.MOD_ID + "_abyss:";
 
     /** When each place's one went (game time). */
     private static final Map<String, Long> WENT = new HashMap<>();
 
-    /** The Z KEY: at the ENTRANCE's far end, past its ladder. */
-    public static final Vec3 Z_KEY = new Vec3(12.5, AbyssLayout.Floor.ENTRANCE.y + 1, -29.5);
+    /** A figure's place: its key, where, which way it faces, who, whether it sniffles (AUBREY?'s). */
+    private record Place(String key, Vec3 at, float yaw, AbyssFigure.Who who, boolean sniff) {
+    }
+
+    private static final List<Place> FIGURES = new ArrayList<>();
+    /** The Z KEY: at the end of the ENTRANCE's first platform. */
+    public static final Vec3 Z_KEY = new Vec3(AbyssLayout.Z_KEY_X, AbyssLayout.Floor.ENTRANCE.y + 1, AbyssLayout.Z_KEY_Z);
+    /** ABBI'S LAIR's picnic; where ABBI is, and her EYE once she is gone. */
+    public static final Vec3 PICNIC = new Vec3(AbyssLayout.PICNIC_X, AbyssLayout.Floor.FINAL.y + 1, AbyssLayout.PICNIC_Z),
+            ABBI = new Vec3(AbyssLayout.ABBI_X, AbyssLayout.Floor.FINAL.y + 1, AbyssLayout.ABBI_Z);
+
+    static {
+        for (AbyssLayout.Floor floor : AbyssLayout.Floor.values()) {
+            AbyssLayout.FloorMap map = floor.map();
+            for (int i = 0; i < map.skeletons.size(); i++) {
+                AbyssLayout.Skeleton s = map.skeletons.get(i);
+                boolean lying = s.kind().equals("lying");
+                // (Chained: against the wall its tile is of, over the floor in front of it. Lying: on its tile.)
+                Vec3 at = lying ? new Vec3(s.x() * AbyssLayout.SCALE + 1, floor.y + 1, s.y() * AbyssLayout.SCALE + 1)
+                        : new Vec3(s.x() * AbyssLayout.SCALE + 1, floor.y + 1, (s.y() + 1) * AbyssLayout.SCALE + AbyssFigure.OFF_WALL);
+                FIGURES.add(new Place("skeleton_" + floor.key + "_" + i, at, 0, lying ? AbyssFigure.Who.LYING : s.kind().equals("bow")
+                        ? AbyssFigure.Who.AUBREY : AbyssFigure.Who.BONES, s.sniff()));
+            }
+            for (int i = 0; i < map.littleOnes.size(); i++) {
+                int[] l = map.littleOnes.get(i);
+                FIGURES.add(new Place("little_" + floor.key + "_" + i, new Vec3(l[0] * AbyssLayout.SCALE + 1, floor.y + 1, l[1] * AbyssLayout.SCALE + 1), 0,
+                        AbyssFigure.Who.LITTLE_ONE, false));
+            }
+        }
+        FIGURES.add(new Place("picnic", PICNIC, 0, AbyssFigure.Who.PICNIC, false));
+    }
 
     private AbyssSpawns() {
+    }
+
+    /** The tag of the one of that place, THE ABYSS built as it is now. */
+    static String tag(String key) {
+        return TAG + AbyssBuilder.VERSION + ":" + key;
+    }
+
+    /** Whether that one is THE ABYSS's own (ABBI, hers, its figures; anything with its tag). */
+    private static boolean ours(Entity entity) {
+        if (entity instanceof AbbiEntity || entity instanceof AbbiTentacle || entity instanceof AbyssFigure) {
+            return true;
+        }
+        for (String tag : entity.getTags()) {
+            if (tag.startsWith(TAG)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether that one is of THE ABYSS as it is built now. */
+    private static boolean current(Entity entity) {
+        String now = TAG + AbyssBuilder.VERSION + ":";
+        for (String tag : entity.getTags()) {
+            if (tag.startsWith(now)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Everyone of THE ABYSS's down there now gone (it is being built anew: they are put back where they belong). */
+    static void clear(ServerLevel level) {
+        List<Entity> gone = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity != null && ours(entity)) {
+                gone.add(entity);
+            }
+        }
+        gone.forEach(Entity::discard);
+        HAD.clear();
+        WENT.clear();
     }
 
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !TheAbyss.isIn(level) || level.getGameTime() % EVERY != 0
-                || TheAbyss.built(level.getServer()) <= 0) {
+                || TheAbyss.built(level.getServer()) < AbyssBuilder.VERSION) {
             return;
         }
         long now = level.getGameTime();
-        for (int i = 0; i < AbyssLayout.FIGURES.size(); i++) {
-            AbyssLayout.Figure f = AbyssLayout.FIGURES.get(i);
-            String key = "fig_" + i;
-            Vec3 at = new Vec3(f.x(), f.floor().y + 1, f.z());
-            if (loaded(level, at) && find(level, key, at) == null && back(key, now, f.who().equals("little_one") ? LITTLE_ONE_BACK : 0)) {
-                AbyssFigure figure = AbyssEntities.FIGURE.get().create(level);
-                if (figure != null) {
-                    figure.setFrom(f.who());
-                    figure.moveTo(at.x, at.y, at.z, f.yaw(), 0);
-                    figure.addTag(TAG + key);
-                    level.addFreshEntity(figure);
-                }
+        // Whoever is of THE ABYSS as it was built before: gone.
+        List<Entity> old = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity != null && ours(entity) && !current(entity)) {
+                old.add(entity);
             }
         }
-        for (int i = 0; i < AbyssLayout.SPAWNS.size(); i++) {
-            AbyssLayout.Spawn s = AbyssLayout.SPAWNS.get(i);
-            String key = "spawn_" + i;
-            Vec3 at = new Vec3(s.x(), s.floor().y + 1, s.z());
-            if (!loaded(level, at)) {
-                continue;
-            }
-            Entity there = find(level, key, at);
-            if (there == null) {
-                if (back(key, now, CREATURE_BACK)) {
-                    spawn(level, s.kind(), at, key);
+        old.forEach(Entity::discard);
+        TheAbyss.Abbi fate = TheAbyss.abbi(level.getServer());
+        for (Place f : FIGURES) {
+            figure(level, f, now);
+        }
+        // ABBI'S EYE, left where she was, till someone takes it.
+        if (fate == TheAbyss.Abbi.GONE && !TheAbyss.eyeTaken(level.getServer())
+                && level.getEntitiesOfClass(AbbiEntity.class, new AABB(ABBI, ABBI).inflate(12)).isEmpty()) {
+            figure(level, new Place("eye", ABBI, 0, AbyssFigure.Who.EYE, false), now);
+        }
+        for (AbyssLayout.Floor floor : AbyssLayout.Floor.values()) {
+            List<AbyssLayout.Spawn> spawns = floor.map().spawns;
+            for (int i = 0; i < spawns.size(); i++) {
+                AbyssLayout.Spawn s = spawns.get(i);
+                String key = "creature_" + floor.key + "_" + i;
+                Vec3 at = new Vec3(s.x() * AbyssLayout.SCALE + 1, floor.y + 1, s.y() * AbyssLayout.SCALE + 1);
+                if (!loaded(level, at)) {
+                    continue;
                 }
-            } else if (there instanceof Mob mob && (horizontal(mob.position(), at) > LEASH || mob.getY() < s.floor().y - 1
-                    || mob.getY() > s.floor().y + 8)) {
-                // (Off its island, or about to be: back where it belongs.)
-                mob.teleportTo(at.x, at.y + (mob instanceof GlitchMob g && g.isNoGravity() ? 1.5 : 0), at.z);
-                mob.getNavigation().stop();
+                Entity there = find(level, key, at);
+                if (there == null) {
+                    if (back(key, now, CREATURE_BACK)) {
+                        spawn(level, s.kind(), at, key);
+                    }
+                } else if (there instanceof Mob mob && (horizontal(mob.position(), at) > LEASH || mob.getY() < floor.y - 1
+                        || mob.getY() > floor.y + 8)) {
+                    // (Far from its place, or out of its cave: back where it belongs.)
+                    mob.teleportTo(at.x, at.y + (mob instanceof GlitchMob g && g.isNoGravity() ? 1.5 : 0), at.z);
+                    mob.getNavigation().stop();
+                }
             }
         }
         // The Z KEY.
@@ -104,25 +184,40 @@ public final class AbyssSpawns {
             if (key != null) {
                 key.setLetter('Z');
                 key.moveTo(Z_KEY.x, Z_KEY.y, Z_KEY.z, 0, 0);
-                key.addTag(TAG + "z_key");
+                key.addTag(tag("z_key"));
                 level.addFreshEntity(key);
             }
         }
         // ABBI, unless she is gone.
-        Vec3 abbi = new Vec3(AbyssLayout.ABBI_X, AbyssLayout.Floor.FINAL.y + 1, AbyssLayout.ABBI_Z);
-        if (TheAbyss.abbi(level.getServer()) != TheAbyss.Abbi.GONE && loaded(level, abbi)) {
-            List<AbbiEntity> found = level.getEntitiesOfClass(AbbiEntity.class, new AABB(abbi, abbi).inflate(12));
+        if (fate != TheAbyss.Abbi.GONE && loaded(level, ABBI)) {
+            List<AbbiEntity> found = level.getEntitiesOfClass(AbbiEntity.class, new AABB(ABBI, ABBI).inflate(12));
             for (int i = 1; i < found.size(); i++) {
                 found.get(i).discard();
             }
             if (found.isEmpty()) {
                 AbbiEntity her = AbyssEntities.ABBI.get().create(level);
                 if (her != null) {
-                    her.moveTo(abbi.x, abbi.y, abbi.z, 90, 0);
+                    her.moveTo(ABBI.x, ABBI.y, ABBI.z, 90, 0);
                     her.setOmoriLevel(AbyssFoeKind.ABBI.fewestLevel());
-                    her.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(abbi)), MobSpawnType.STRUCTURE, null);
+                    her.addTag(tag("abbi"));
+                    her.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(ABBI)), MobSpawnType.STRUCTURE, null);
                     level.addFreshEntity(her);
                 }
+            }
+        }
+    }
+
+    /** The figure of that place there, if it isn't (and may be: a LITTLE ONE faded away, only a long while later). */
+    private static void figure(ServerLevel level, Place f, long now) {
+        if (loaded(level, f.at()) && find(level, f.key(), f.at()) == null
+                && back(f.key(), now, f.who() == AbyssFigure.Who.LITTLE_ONE ? LITTLE_ONE_BACK : 0)) {
+            AbyssFigure figure = AbyssEntities.FIGURE.get().create(level);
+            if (figure != null) {
+                figure.setWho(f.who());
+                figure.setSniffs(f.sniff());
+                figure.moveTo(f.at().x, f.at().y, f.at().z, f.yaw(), 0);
+                figure.addTag(tag(f.key()));
+                level.addFreshEntity(figure);
             }
         }
     }
@@ -140,7 +235,8 @@ public final class AbyssSpawns {
 
     @Nullable
     private static Entity find(ServerLevel level, String key, Vec3 at) {
-        List<Entity> found = level.getEntities((Entity) null, new AABB(at, at).inflate(24, 12, 24), e -> e.isAlive() && e.getTags().contains(TAG + key));
+        String tag = tag(key);
+        List<Entity> found = level.getEntities((Entity) null, new AABB(at, at).inflate(28, 10, 28), e -> e.isAlive() && e.getTags().contains(tag));
         for (int i = 1; i < found.size(); i++) {
             found.get(i).discard();
         }
@@ -174,9 +270,10 @@ public final class AbyssSpawns {
 
     /** A figure faded away (a LITTLE ONE): when, so it comes back only after a long while. */
     static void gone(AbyssFigure figure) {
+        String mine = TAG + AbyssBuilder.VERSION + ":";
         for (String tag : figure.getTags()) {
-            if (tag.startsWith(TAG)) {
-                String key = tag.substring(TAG.length());
+            if (tag.startsWith(mine)) {
+                String key = tag.substring(mine.length());
                 WENT.put(key, figure.level().getGameTime());
                 HAD.add(key);
             }
@@ -210,7 +307,7 @@ public final class AbyssSpawns {
         }
         mob.restrictTo(BlockPos.containing(at), (int) LEASH - 2);
         mob.setPersistenceRequired();
-        mob.addTag(TAG + key);
+        mob.addTag(tag(key));
         level.addFreshEntity(mob);
     }
 }

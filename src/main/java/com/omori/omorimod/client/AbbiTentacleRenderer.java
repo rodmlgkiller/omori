@@ -24,15 +24,16 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 /**
  * One of ABBI's TENTACLES (abyss/AbbiTentacle) as OMORI draws it fought (its battler, !battle_abbi_tentacle:
  * tools/abyss/AbyssOriginals), standing up out of the ground, turned to whoever looks, its four frames going round:
- * neutral; a moment hurt when hit; ANGRY with its red outline; beaten, its defeated row (white), sinking away. It comes
+ * neutral; a moment hurt when hit; its emotion's own row (ANGRY: its red outline; SAD: blue; HAPPY: yellow); beaten, its
+ * defeated row (white), sinking away. It comes
  * up out of the ground; before each of its attacks it rears back (the moment to step away).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public class AbbiTentacleRenderer extends LivingEntityRenderer<AbbiTentacle, EntityModel<AbbiTentacle>> {
 
     static final ResourceLocation SHEET = OmoriSprites.rl("textures/entity/abyss/tentacle.png");
-    /** Its sheet: its cells (pixels), how many frames across and rows down (neutral, hurt, defeated, sad, angry). */
-    private static final int CELL_W = 84, CELL_H = 242, FRAMES = 4, ROWS = 5;
+    /** Its sheet: its cells (pixels), how many frames across and rows down (neutral, hurt, defeated, sad, angry, happy). */
+    private static final int CELL_W = 84, CELL_H = 242, FRAMES = 4, ROWS = 6;
     /** How tall it stands (blocks). */
     public static final float TALL = 7;
 
@@ -76,7 +77,7 @@ public class AbbiTentacleRenderer extends LivingEntityRenderer<AbbiTentacle, Ent
         // Coming up out of the ground; beaten, sinking back into it (what is under the floor, unseen).
         float rise = Mth.clamp((tentacle.tickCount + partialTick) / AbbiTentacle.RISE, 0, 1);
         float lift = -(1 - rise * rise * (3 - 2 * rise)) * TALL - dead * TALL * 0.8F;
-        int row = dying ? 2 : tentacle.hurtTime > 0 ? 1 : tentacle.angry() ? 4 : 0;
+        int row = dying ? 2 : tentacle.hurtTime > 0 ? 1 : AbbiRenderer.emotionRow(tentacle);
         int frame = (int) ((net.minecraft.Util.getMillis() / 190 + tentacle.slot()) % FRAMES);
         // Rearing back before it strikes; lunging as it does.
         float lean = 0, grow = 1;

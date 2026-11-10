@@ -78,6 +78,10 @@ public final class EmotionAuras {
         if (emotion == Emotion.NEUTRAL || !visible(entity) || !ensureTextures()) {
             return;
         }
+        // (ABBI and her TENTACLES: OMORI's own pictures of them have each emotion's outline already.)
+        if (entity instanceof com.omori.omorimod.abyss.AbbiEntity || entity instanceof com.omori.omorimod.abyss.AbbiTentacle) {
+            return;
+        }
         ResourceLocation texture = TEXTURES.get(emotion);
         int tier = Mth.clamp(emotion.tier(), 1, 3) - 1;
         int frame = (int) ((Util.getMillis() + entity.getId() * 37L) / FRAME_MS[tier] % FRAMES);

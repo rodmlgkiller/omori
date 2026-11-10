@@ -1133,13 +1133,15 @@ public final class MariStory {
     }
 
     /**
-     * Where "Mari?" never goes along: WHITE SPACE, BLACK SPACE (its room and its sequences), RED SPACE, the fears' arenas.
+     * Where "Mari?" never goes along: WHITE SPACE, BLACK SPACE (its room and its sequences), RED SPACE, the fears' arenas,
+     * THE ABYSS (OMORI down one of the DEEP WELL's holes: without a word she is back at the picnic, waiting; nor does she
+     * come back to an OMORI that joins the game down there, till it is out).
      * (Into the DEEP WELL she does: she jumps into the sea after OMORI and swims after it down there, MariEntity.)
      */
     private static boolean noMari(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level) {
         return level == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || level == com.omori.omorimod.blackspace.BlackSpace.LEVEL
                 || level == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES || level == com.omori.omorimod.redspace.RedSpace.LEVEL
-                || level == com.omori.omorimod.fear.FearArena.LEVEL;
+                || level == com.omori.omorimod.fear.FearArena.LEVEL || level == com.omori.omorimod.abyss.TheAbyss.LEVEL;
     }
 
     private static void send(MariEntity mari, ServerLevel to, Vec3 at) {

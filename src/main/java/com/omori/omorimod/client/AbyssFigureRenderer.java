@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.abyss.AbyssEntities;
 import com.omori.omorimod.abyss.AbyssFigure;
+import com.omori.omorimod.abyss.AbyssLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -18,18 +19,20 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /**
- * THE ABYSS's figures (abyss/AbyssFigure) in OMORI's own pictures of them (its DW_Abyss tiles and BS_Objects' picnic:
- * tools/abyss/AbyssOriginals, textures/entity/abyss/figures.png, 32 pixels a block), a little thick (client/CutOutSprites):
- * a LITTLE ONE, its three frames going round, turned to whoever looks (stepped on too often, fading away); AUBREY?, her
- * head over her bones, turned so too; a head hanging flat against its wall; the dark picnic.
+ * THE ABYSS's figures (abyss/AbyssFigure) in OMORI's own pictures of them (tools/abyss/AbyssMaps:
+ * textures/entity/abyss/figures.png, each one's place in it in abyss/AbyssLayout.SPRITES; 16 pixels a block, as its
+ * grounds), a little thick (client/CutOutSprites): a skeleton chained flat against its wall (AUBREY?'s with its bow); a
+ * LITTLE ONE, its three frames going round, turned to whoever looks, less of it to see the more it is stepped on; the
+ * dark picnic; ABBI'S EYE. (The skeletons lying on the floor are part of the ground's picture.)
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public class AbyssFigureRenderer extends EntityRenderer<AbyssFigure> {
 
     static final ResourceLocation SHEET = OmoriSprites.rl("textures/entity/abyss/figures.png");
-    private static final int SHEET_W = 160, SHEET_H = 96, CELL = 32;
-    /** How high a head hangs on its wall (its foot, blocks over the floor), how near the wall. */
-    private static final float HANG = 1.9F, WALL = 0.45F;
+    static final int SHEET_W = 256, SHEET_H = 96;
+    /** How much of a chained skeleton's cell is drawn (pixels down from its top: under that, nothing), and how far over the floor its feet hang. */
+    private static final int CHAINED_TALL = 46;
+    private static final float CHAINED_UP = 0.2F;
 
     public AbyssFigureRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -49,43 +52,44 @@ public class AbyssFigureRenderer extends EntityRenderer<AbyssFigure> {
     @Override
     public void render(AbyssFigure figure, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         AbyssFigure.Who who = figure.who();
-        if (who == AbyssFigure.Who.HITCHHIKER) {
+        String name = switch (who) {
+            case AUBREY -> "bow";
+            case BONES -> "chained";
+            case LITTLE_ONE -> "little";
+            case PICNIC -> "picnic";
+            case EYE -> "eye";
+            default -> null;
+        };
+        int[] rect = name == null ? null : AbyssLayout.SPRITES.get(name);
+        float seen = figure.opacity();
+        if (rect == null || seen <= 0.01F) {
             return;
         }
         long ms = net.minecraft.Util.getMillis() + figure.getId() * 137L;
-        float fade = figure.fading(partialTick);
-        int colour = (int) (255 * (1 - fade)) << 24 | 0xFFFFFF;
-        RenderType type = fade > 0 ? RenderType.entityTranslucent(SHEET) : RenderType.entityCutoutNoCull(SHEET);
+        int colour = (int) (255 * seen) << 24 | 0xFFFFFF;
+        RenderType type = seen < 1 ? RenderType.entityTranslucent(SHEET) : RenderType.entityCutoutNoCull(SHEET);
+        boolean chained = who == AbyssFigure.Who.BONES || who == AbyssFigure.Who.AUBREY;
         pose.pushPose();
-        if (who == AbyssFigure.Who.BONES) {
-            // Flat against its wall, behind it.
+        if (chained) {
+            // Flat against its wall, behind where it stands.
             pose.mulPose(Axis.YP.rotationDegrees(-figure.getYRot()));
-            pose.translate(0, HANG, -WALL);
+            pose.translate(0, CHAINED_UP, -(AbyssFigure.OFF_WALL - 0.06));
         } else {
             Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             Vec3 at = figure.getPosition(partialTick);
             pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
         }
-        float pixel = 1F / CELL;
-        if (who == AbyssFigure.Who.PICNIC) {
-            pixel *= 1.4F;
+        pose.scale(1 / 16F, 1 / 16F, 1 / 16F);
+        int u = rect[0], h = rect[3];
+        if (who == AbyssFigure.Who.LITTLE_ONE) {
+            // (As OMORI steps its characters: its frames there and back.)
+            int[] cycle = {0, 1, 2, 1};
+            u += cycle[(int) (ms / 250 % cycle.length)] * rect[2];
         }
-        pose.scale(pixel, pixel, pixel);
-        var out = buffers.getBuffer(type);
-        switch (who) {
-            case LITTLE_ONE -> {
-                int[] cycle = {0, 1, 2, 1};
-                int frame = cycle[(int) (ms / 280 % cycle.length)];
-                CutOutSprites.draw(out, pose, SHEET, SHEET_W, SHEET_H, frame * CELL, 0, CELL, CELL, 2, colour);
-            }
-            case BONES -> CutOutSprites.draw(out, pose, SHEET, SHEET_W, SHEET_H, figure.variant() * CELL, CELL, CELL, CELL, 1, colour);
-            case AUBREY -> {
-                CutOutSprites.draw(out, pose, SHEET, SHEET_W, SHEET_H, CELL, 2 * CELL, CELL, CELL, 2, colour);
-                pose.translate(0, CELL, 0);
-                CutOutSprites.draw(out, pose, SHEET, SHEET_W, SHEET_H, 0, 2 * CELL, CELL, CELL, 2, colour);
-            }
-            default -> CutOutSprites.draw(out, pose, SHEET, SHEET_W, SHEET_H, 4 * CELL, 2 * CELL, CELL, CELL, 2, colour);
+        if (chained) {
+            h = CHAINED_TALL;
         }
+        CutOutSprites.draw(buffers.getBuffer(type), pose, SHEET, SHEET_W, SHEET_H, u, rect[1], rect[2], h, chained ? 1 : 2, colour);
         pose.popPose();
         super.render(figure, yaw, partialTick, pose, buffers, light);
     }

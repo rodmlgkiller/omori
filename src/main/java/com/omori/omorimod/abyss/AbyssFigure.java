@@ -1,6 +1,8 @@
 package com.omori.omorimod.abyss;
 
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.charm.Charms;
 import com.omori.omorimod.message.OmoriMessages;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -25,23 +27,23 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Those met down in THE ABYSS who are not foes (AbyssLayout's figures, put there by AbyssSpawns), drawn by
+ * Those met down in THE ABYSS who are not foes (put where OMORI has them by AbyssSpawns), drawn by
  * client/AbyssFigureRenderer in OMORI's own pictures of them:
  * <ul>
- * <li>AUBREY?: her head with its pink bow over her bones, in a corridor of LOWER 4: looked at the first time, "Sniff...
- * Sniff... OMORI..."; then, "It is not alive.";</li>
- * <li>heads hanging on LOWER 4's walls (the friends of loops before: AUBREY's, KEL's, HERO's, BASIL's, one more; VARIANT
- * says whose): "It is not alive.";</li>
- * <li>a LITTLE ONE lying on the floor: stepped on, it moans; stepped on again and again, it fades away, saying "Help Me"
- * in its broken voice;</li>
- * <li>ABBI'S LAIR's dark picnic by the ladder: rested at.</li>
+ * <li>a skeleton chained to one of LOWER 4's walls: "It is not alive."; AUBREY?'s, a bow on its skull: looked at the first
+ * time, "Sniff... Sniff... OMORI..."; then, "It is not alive."; the ones lying on its floor (drawn on the ground itself:
+ * only where they are looked at): "It is not alive.";</li>
+ * <li>a LITTLE ONE lying on LOWER 4's floor (OMORI's "Lil Basil"): stepped on, it squelches and whimpers, and fades a
+ * little; stepped on again and again (nineteen times, as OMORI counts them down), it is gone, sorry;</li>
+ * <li>ABBI'S LAIR's dark picnic by the ladder: rested at;</li>
+ * <li>ABBI'S EYE, left where she was once she is gone: taken, the CHARM.</li>
  * </ul>
- * (The HITCHHIKER is no longer down there: a ray of light is, TheAbyss. One left from before goes.)
+ * (The HITCHHIKER is not down there: a ray of light is, TheAbyss.)
  */
 public class AbyssFigure extends Entity {
 
     public enum Who {
-        HITCHHIKER(0.9F, 2.0F), AUBREY(0.9F, 1.9F), BONES(1.0F, 3.0F), LITTLE_ONE(0.9F, 0.5F), PICNIC(1.4F, 1.0F);
+        HITCHHIKER(0.9F, 2.0F), AUBREY(1.6F, 3.0F), BONES(1.6F, 3.0F), LITTLE_ONE(1.3F, 0.5F), PICNIC(1.7F, 1.3F), LYING(1.8F, 0.5F), EYE(0.8F, 0.7F);
 
         public final float wide, tall;
 
@@ -61,17 +63,16 @@ public class AbyssFigure extends Entity {
     }
 
     private static final EntityDataAccessor<Integer> WHO = SynchedEntityData.defineId(AbyssFigure.class, EntityDataSerializers.INT);
-    /** Whose head it is (BONES: 0 AUBREY's .. 4). */
-    private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(AbyssFigure.class, EntityDataSerializers.INT);
-    /** A LITTLE ONE fading away since (its tickCount), or -1. */
-    private static final EntityDataAccessor<Integer> FADING = SynchedEntityData.defineId(AbyssFigure.class, EntityDataSerializers.INT);
+    /** How much of a LITTLE ONE is left to see (255 all of it .. 0 none). */
+    private static final EntityDataAccessor<Integer> OPACITY = SynchedEntityData.defineId(AbyssFigure.class, EntityDataSerializers.INT);
 
-    /** Stepped on this many times, a LITTLE ONE fades away; its fading this long (ticks). */
-    public static final int STEPS = 5, FADE = 40;
-    /** How many heads there are to hang. */
-    public static final int HEADS = 5;
+    /** A LITTLE ONE's opacity, step after step on it (OMORI's own count: its common event "Step on Little Basil"). */
+    public static final int[] STEPS = {255, 254, 253, 252, 251, 250, 225, 200, 175, 150, 125, 100, 75, 50, 25, 20, 16, 12, 9, 0};
+    /** How far in front of its wall a chained skeleton's place is (blocks): its picture hangs back against the wall. */
+    public static final double OFF_WALL = 0.3;
 
     private int steps;
+    private boolean sniffs;
     private final Set<UUID> standing = new HashSet<>();
     /** Those AUBREY? has sniffled to already. */
     private final Set<UUID> heard = new HashSet<>();
@@ -86,8 +87,7 @@ public class AbyssFigure extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(WHO, 0);
-        builder.define(VARIANT, 0);
-        builder.define(FADING, -1);
+        builder.define(OPACITY, 255);
     }
 
     public Who who() {
@@ -100,25 +100,14 @@ public class AbyssFigure extends Entity {
         refreshDimensions();
     }
 
-    public int variant() {
-        return Math.floorMod(entityData.get(VARIANT), HEADS);
+    /** Whether it sniffles the first time it is looked at (AUBREY?'s). */
+    public void setSniffs(boolean sniffs) {
+        this.sniffs = sniffs;
     }
 
-    public void setVariant(int variant) {
-        entityData.set(VARIANT, variant);
-    }
-
-    /** One of AbyssLayout's figures' ids ("bones:2": whose head too) made into this. */
-    public void setFrom(String id) {
-        int colon = id.indexOf(':');
-        setWho(Who.of(colon < 0 ? id : id.substring(0, colon)));
-        setVariant(colon < 0 ? 0 : Integer.parseInt(id.substring(colon + 1)));
-    }
-
-    /** How far through fading away it is (0 not at all .. 1 gone). */
-    public float fading(float partial) {
-        int since = entityData.get(FADING);
-        return since < 0 ? 0 : Math.min(1, (tickCount - since + partial) / FADE);
+    /** How much of it is left to see (a LITTLE ONE stepped on: less and less; 0 none .. 1 all). */
+    public float opacity() {
+        return entityData.get(OPACITY) / 255F;
     }
 
     @Override
@@ -147,7 +136,9 @@ public class AbyssFigure extends Entity {
         if (player instanceof ServerPlayer server) {
             if (who == Who.PICNIC) {
                 rest(server);
-            } else if (who == Who.AUBREY && heard.add(server.getUUID())) {
+            } else if (who == Who.EYE) {
+                take(server);
+            } else if (who == Who.AUBREY && sniffs && heard.add(server.getUUID())) {
                 OmoriMessages.show(server, Component.translatable("abyss." + OmoriMod.MOD_ID + ".aubrey.name"),
                         Component.translatable("abyss." + OmoriMod.MOD_ID + ".aubrey.0"));
             } else {
@@ -172,35 +163,46 @@ public class AbyssFigure extends Entity {
         OmoriMessages.show(player, Component.translatable("abyss." + OmoriMod.MOD_ID + ".picnic"));
     }
 
+    /** ABBI'S EYE taken (as in OMORI: a wet sound, "You got ABBI'S EYE."): the CHARM is that one's; the eye is gone. */
+    private void take(ServerPlayer player) {
+        level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("blackspace.se.ft_gross"), SoundSource.PLAYERS, 1, 1);
+        if (Charms.get("abbis_eye") != null) {
+            CharmUtil.setAndSync(player, CharmUtil.get(player).with("abbis_eye"));
+            TheAbyss.got(player, Component.literal(Charms.get("abbis_eye").name()));
+        }
+        TheAbyss.setEyeTaken(player.server);
+        discard();
+    }
+
     @Override
     public void tick() {
         super.tick();
         if (level().isClientSide) {
             return;
         }
-        // (Left from before: the HITCHHIKER, or one known by its place the old way.)
-        if (who() == Who.HITCHHIKER || getTags().stream().anyMatch(t -> t.startsWith(OmoriMod.MOD_ID + "_abyss:figure_"))) {
+        Who who = who();
+        if (who == Who.HITCHHIKER) {
+            // (Left from before.)
             discard();
             return;
         }
-        if (who() != Who.LITTLE_ONE) {
+        if (who == Who.EYE && tickCount % 20 == 0 && (TheAbyss.abbi(level().getServer()) != TheAbyss.Abbi.GONE || TheAbyss.eyeTaken(level().getServer()))) {
+            discard();
             return;
         }
-        int fading = entityData.get(FADING);
-        if (fading >= 0) {
-            if (tickCount - fading >= FADE) {
-                AbyssSpawns.gone(this);
-                discard();
-            }
+        if (who != Who.LITTLE_ONE) {
             return;
         }
         // Stepped on: whoever stands on it now that wasn't a moment ago.
         Set<UUID> now = new HashSet<>();
-        for (Player player : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(0.15, 0.6, 0.15))) {
+        for (Player player : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(0.1, 0.6, 0.1))) {
             if (TheAbyss.there(player) && player.getY() >= getY() - 0.2) {
                 now.add(player.getUUID());
                 if (!standing.contains(player.getUUID())) {
-                    step(player);
+                    step();
+                    if (isRemoved()) {
+                        return;
+                    }
                 }
             }
         }
@@ -208,17 +210,23 @@ public class AbyssFigure extends Entity {
         standing.addAll(now);
     }
 
-    private void step(Player player) {
-        steps++;
-        if (steps < STEPS) {
-            level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("blackspace.se.se_bs_weird_cat"), SoundSource.NEUTRAL, 0.9F,
-                    0.55F + steps * 0.04F);
-            return;
+    /** Stepped on once more: OMORI's sounds for it, a little less of it to see; the last time, sorry, and gone. */
+    private void step() {
+        int left = STEPS[Math.min(steps, STEPS.length - 1)];
+        if (left > 24) {
+            level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("abyss.se_little_basil1"), SoundSource.NEUTRAL, 0.2F, 0.6F);
+            level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("blackspace.se.ft_gross"), SoundSource.NEUTRAL, 1, 0.5F);
+            level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("abyss.ft_gloop"), SoundSource.NEUTRAL, 1, 0.5F);
+        } else {
+            level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("blackspace.se.ft_gross"), SoundSource.NEUTRAL, 0.5F, 0.5F);
+            level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("abyss.ft_gloop"), SoundSource.NEUTRAL, 0.5F, 0.5F);
         }
-        entityData.set(FADING, tickCount);
-        level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("blackspace.se.se_bs_little_scream"), SoundSource.NEUTRAL, 1, 0.45F);
-        if (player instanceof ServerPlayer server) {
-            OmoriMessages.show(server, Component.translatable("abyss." + OmoriMod.MOD_ID + ".little_one.help"));
+        steps = Math.min(steps + 1, STEPS.length - 1);
+        entityData.set(OPACITY, STEPS[steps]);
+        if (STEPS[steps] == 0) {
+            level().playSound(null, getX(), getY(), getZ(), TheAbyss.sound("abyss.se_sorry"), SoundSource.NEUTRAL, 0.9F, 0.5F);
+            AbyssSpawns.gone(this);
+            discard();
         }
     }
 
@@ -230,13 +238,16 @@ public class AbyssFigure extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         setWho(Who.of(tag.getString("Who")));
-        setVariant(tag.getInt("Variant"));
+        sniffs = tag.getBoolean("Sniffs");
+        steps = Math.max(0, Math.min(tag.getInt("Steps"), STEPS.length - 1));
+        entityData.set(OPACITY, STEPS[steps]);
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putString("Who", who().name().toLowerCase(Locale.ROOT));
-        tag.putInt("Variant", variant());
+        tag.putBoolean("Sniffs", sniffs);
+        tag.putInt("Steps", steps);
     }
 
     @Override

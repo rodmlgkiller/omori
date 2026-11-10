@@ -1,5 +1,12 @@
 {
   "variants": {
-    "": {"model": "omori:block/abyss_rock"}
+    "odd_x=false,odd_y=false,odd_z=false": {"model": "omori:block/abyss_rock_000"},
+    "odd_x=true,odd_y=false,odd_z=false": {"model": "omori:block/abyss_rock_100"},
+    "odd_x=false,odd_y=true,odd_z=false": {"model": "omori:block/abyss_rock_010"},
+    "odd_x=true,odd_y=true,odd_z=false": {"model": "omori:block/abyss_rock_110"},
+    "odd_x=false,odd_y=false,odd_z=true": {"model": "omori:block/abyss_rock_001"},
+    "odd_x=true,odd_y=false,odd_z=true": {"model": "omori:block/abyss_rock_101"},
+    "odd_x=false,odd_y=true,odd_z=true": {"model": "omori:block/abyss_rock_011"},
+    "odd_x=true,odd_y=true,odd_z=true": {"model": "omori:block/abyss_rock_111"}
   }
 }

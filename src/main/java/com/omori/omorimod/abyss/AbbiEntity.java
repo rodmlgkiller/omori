@@ -51,7 +51,8 @@ import java.util.UUID;
 /**
  * ABBI (OMORI's), the wisest of the three great creatures, down at the bottom of THE ABYSS, in OMORI's own picture of
  * her fought (client/AbbiRenderer), her tentacles rising in front of her. Asleep, unseen in the dark of her lair, until
- * someone comes near; then the dark goes, she wakes (se_evil9, her roar) without a word, and fights (her bar over the screen as the fears', a hard fight for one OMORI of level 35: AbyssFoeKind),
+ * someone comes near; then the dark goes, she wakes (OMORI's se_evil9) without a word, and fights (her bar over the screen
+ * as the fears', a hard fight for one OMORI of level 35: AbyssFoeKind),
  * with four TENTACLES of hers (AbbiTentacle), on her own turns as OMORI's AI picks:
  * <ul>
  * <li>REVIVE TENTACLES ("focuses her HEART"): one beaten rises again (fewer than four up: seven times in ten);</li>
@@ -64,8 +65,8 @@ import java.util.UUID;
  * whoever beat her for forgiveness (its scene: "abbi_beaten:<her id>", WhiteSpaceSceneScreen), and those who fought her
  * get what she gave in OMORI. Forgiven (TheAbyss.Abbi.SPARED): she stays, thankful, her tentacles across HEADSPACE to
  * give OMORI and its friends her offerings (not yet: the tentacles are to come); talked to, she has forgotten the truth.
- * Not forgiven: she fades away, ABBI'S EYE is left (the CHARM), her lair goes silent, and THE ABYSS is closed (TheAbyss.Abbi
- * .GONE); whoever was there finds itself back at its ENTRANCE, its KEYS gone.
+ * Not forgiven (TheAbyss.Abbi.GONE): she fades away without a sound, her lair silent from then on, her EYE left where she
+ * was (AbyssFigure.Who.EYE: taken, the CHARM); her ladder leads straight back to the ENTRANCE, its KEYS gone.
  */
 public class AbbiEntity extends OmoriFoe {
 
@@ -97,7 +98,8 @@ public class AbbiEntity extends OmoriFoe {
     /** How high her eye is over her feet (on her picture: client/AbbiRenderer). */
     public static final double EYE = 4.5;
     /** Where her TENTACLES rise (x, z), in front of her. */
-    public static final double[][] SLOTS = {{124.5, 97.5}, {124.5, 105.5}, {130.5, 96.5}, {130.5, 106.5}};
+    public static final double[][] SLOTS = {{AbyssLayout.ABBI_X - 13, AbyssLayout.ABBI_Z - 4}, {AbyssLayout.ABBI_X - 13, AbyssLayout.ABBI_Z + 4},
+            {AbyssLayout.ABBI_X - 7, AbyssLayout.ABBI_Z - 5}, {AbyssLayout.ABBI_X - 7, AbyssLayout.ABBI_Z + 5}};
     /** Nobody fighting her this long (ticks): she settles again, whole. */
     private static final int RESET_AFTER = 20 * 10;
     private static final String SPEAKER = "abyss." + OmoriMod.MOD_ID + ".abbi.name";
@@ -296,6 +298,10 @@ public class AbbiEntity extends OmoriFoe {
         if (fate == TheAbyss.Abbi.SPARED && state() != State.SPARED) {
             setState(State.SPARED);
         }
+        if (fate == TheAbyss.Abbi.THERE && state() == State.SPARED) {
+            // (Back as she was before she was ever fought: /abyss abbi revive.)
+            settle();
+        }
         switch (state()) {
             case ASLEEP -> {
                 if (tickCount % 10 == 0 && near().stream().anyMatch(p -> p.getX() >= AbyssLayout.ABBI_WAKES_AT)) {
@@ -304,10 +310,7 @@ public class AbbiEntity extends OmoriFoe {
             }
             case WAKING -> {
                 if (stateTicks() >= WAKE / 2 && tentacles().size() < SLOTS.length) {
-                    // Her roar (OMORI's BA_roar, low), her TENTACLES up. (Each slot once: raise skips one already up.)
-                    if (tentacles().isEmpty()) {
-                        level.playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("abyss.ba_roar"), SoundSource.HOSTILE, 1.6F, 0.5F);
-                    }
+                    // Her TENTACLES up. (Each slot once: raise skips one already up.)
                     for (int i = 0; i < SLOTS.length; i++) {
                         raise(i);
                     }
@@ -367,8 +370,8 @@ public class AbbiEntity extends OmoriFoe {
         for (ServerPlayer p : near()) {
             fighters.add(p.getUUID());
         }
-        // (OMORI's: se_evil9, low, as the dark goes.)
-        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("abyss.se_evil9"), SoundSource.HOSTILE, 1.6F, 0.5F);
+        // (OMORI's: se_evil9, as she opens her eye; here, as the dark goes.)
+        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("abyss.se_evil9"), SoundSource.HOSTILE, 3F, 1F);
     }
 
     /** One of her TENTACLES up out of the ground at that slot (one already there: not again). */
@@ -385,6 +388,7 @@ public class AbbiEntity extends OmoriFoe {
         t.moveTo(SLOTS[slot][0], AbyssLayout.Floor.FINAL.y + 1, SLOTS[slot][1], 90, 0);
         t.setOmoriLevel(omoriLevel());
         t.setSlot(slot, getUUID());
+        t.addTag(AbyssSpawns.tag("tentacle_" + slot));
         if (angry()) {
             t.setAngry(true);
         }
@@ -640,31 +644,14 @@ public class AbbiEntity extends OmoriFoe {
             setHealth(getMaxHealth());
         } else {
             decider = player.getUUID();
+            // (As in OMORI: no sound at all, her lair silent from now on.)
             setState(State.DYING);
-            level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("blackspace.se.se_bs_glitchyoop"), SoundSource.HOSTILE, 1.2F, 0.6F);
         }
     }
 
-    /** Faded away: gone for good, ABBI'S EYE left to whoever did not forgive her; everyone in her lair back at the ENTRANCE. */
+    /** Faded away: gone, her EYE left where she was (AbyssSpawns: AbyssFigure.Who.EYE), her ladder leading back to the ENTRANCE (TheAbyss.climb). */
     private void gone(ServerLevel level) {
         TheAbyss.setAbbi(level.getServer(), TheAbyss.Abbi.GONE);
-        ServerPlayer who = decider == null ? null : level.getServer().getPlayerList().getPlayer(decider);
-        List<ServerPlayer> back = new ArrayList<>(level.getEntitiesOfClass(ServerPlayer.class, new AABB(AbyssLayout.LAIR_X0 - 2, AbyssLayout.Floor.FINAL.y - 4,
-                AbyssLayout.LAIR_Z0 - 2, AbyssLayout.LAIR_X1 + 2, AbyssLayout.Floor.LOWER_4.y, AbyssLayout.LAIR_Z1 + 2)));
-        if (who != null && Charms.get("abbis_eye") != null) {
-            CharmUtil.setAndSync(who, CharmUtil.get(who).with("abbis_eye"));
-        }
-        for (ServerPlayer p : back) {
-            TheAbyss.blackout(p, TheAbyss.BLACK_IN, TheAbyss.BLACK_HOLD, TheAbyss.BLACK_OUT);
-            SkillEffects.later(TheAbyss.BLACK_IN, () -> {
-                if (!p.isRemoved() && TheAbyss.isIn(p.level())) {
-                    p.teleportTo(level, AbyssLayout.ARRIVE_X, AbyssLayout.Floor.ENTRANCE.y + 1, AbyssLayout.ARRIVE_Z, AbyssLayout.ARRIVE_YAW, 0);
-                    if (p == who) {
-                        TheAbyss.got(p, Component.literal(Charms.get("abbis_eye").name()));
-                    }
-                }
-            });
-        }
         discard();
     }
 
