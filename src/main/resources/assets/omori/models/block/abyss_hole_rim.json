@@ -1,0 +1,33 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "floor": "omori:block/abyss_floor",
+    "dark": "omori:block/abyss_black",
+    "particle": "omori:block/abyss_floor"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 4],
+      "faces": {
+        "up": {"texture": "#floor", "uv": [0, 0, 16, 4], "tintindex": 0},
+        "south": {"texture": "#dark"},
+        "north": {"texture": "#dark", "cullface": "north"},
+        "west": {"texture": "#dark", "cullface": "west"},
+        "east": {"texture": "#dark"},
+        "down": {"texture": "#dark", "cullface": "down"}
+      }
+    },
+    {
+      "from": [0, 0, 4],
+      "to": [4, 16, 16],
+      "faces": {
+        "up": {"texture": "#floor", "uv": [0, 4, 4, 16], "tintindex": 0},
+        "east": {"texture": "#dark"},
+        "west": {"texture": "#dark", "cullface": "west"},
+        "south": {"texture": "#dark"},
+        "down": {"texture": "#dark", "cullface": "down"}
+      }
+    }
+  ]
+}

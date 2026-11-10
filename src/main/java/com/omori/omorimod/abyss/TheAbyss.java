@@ -56,9 +56,9 @@ import java.util.UUID;
 /**
  * THE ABYSS (OMORI's, under the DEEP WELL): a hole the KEYS left used (deepwell/DeepWellBlocks.HOLE), the screen goes
  * black with a low roar and OMORI is at its ENTRANCE (OMORI's own maps of it: AbyssLayout, built the first time anyone
- * goes down, AbyssBuilder), the KEYS it has floating round its first platform; from there down floor after floor, cave
- * after cave, by its ladders, each where OMORI has it and leading where OMORI's does (used, the screen goes dark and OMORI
- * is on the other floor; and LOWER 4's whirlpools), to ABBI at the bottom (AbbiEntity). Under a ray of light (where
+ * goes down, AbyssBuilder), the Z KEY at the end of its first platform; from there down floor after floor, cave
+ * after cave, by its ladders, each where OMORI has it and leading where OMORI's does (walked into up its niche, or down
+ * its hole in the floor, the screen goes dark and OMORI is on the other floor; and LOWER 4's whirlpools), to ABBI at the bottom (AbbiEntity). Under a ray of light (where
  * OMORI's HITCHHIKER waits) it is asked whether to leave: yes, back up to the hole it came down. ABBI beaten and not
  * forgiven: she is gone, her EYE left where she was; her ladder leads straight back to the ENTRANCE then, and there is no
  * HANGMAN any more (client); THE ABYSS can still be gone down into. Built another way before (an older version of the
@@ -271,8 +271,13 @@ public final class TheAbyss {
     @Nullable
     public static AbyssLayout.Transfer ladderAt(BlockPos pos, boolean up) {
         if (!up) {
-            AbyssLayout.Floor floor = AbyssLayout.Floor.top(pos.getY());
-            return floor == null ? null : AbyssLayout.transferAt(floor, pos.getX(), pos.getZ(), AbyssLayout.Transfer.Kind.HOLE);
+            // (Anywhere down its hole: from its floor's own blocks to its bottom.)
+            for (AbyssLayout.Floor floor : AbyssLayout.Floor.values()) {
+                if (pos.getY() <= floor.y && pos.getY() > floor.y - AbyssLayout.HOLE_DEEP) {
+                    return AbyssLayout.transferAt(floor, pos.getX(), pos.getZ(), AbyssLayout.Transfer.Kind.HOLE);
+                }
+            }
+            return null;
         }
         AbyssLayout.Floor floor = AbyssLayout.Floor.at(pos.getY());
         if (floor == AbyssLayout.Floor.FINAL) {
@@ -420,27 +425,32 @@ public final class TheAbyss {
         } else if (player.onGround()) {
             whirl(player, under);
         }
-        // Walked into a ladder up, or onto a ladder's hole down: up or down a floor. Under a ray of light: asked.
+        // Walked into a ladder up, or into a ladder's hole down (over it, or anywhere down it): up or down a floor. Under a
+        // ray of light: asked.
         if (!GOING.contains(id) && !settling(player)) {
             BlockPos feet = player.blockPosition();
             if (player.level().getBlockState(feet).is(AbyssBlocks.LADDER.get())) {
                 climb(player, feet, true);
-            } else if (player.onGround() && player.level().getBlockState(under).is(AbyssBlocks.LADDER_HOLE.get())) {
+            } else if (hole(player.level().getBlockState(feet))) {
+                climb(player, feet, false);
+            } else if (hole(player.level().getBlockState(under))) {
                 climb(player, under, false);
             } else if (player.tickCount % 5 == 0) {
                 underLight(player);
             }
         }
         Vec3 safe = SAFE.get(id);
-        // (Down in the dark round the ENTRANCE's platforms somehow, on its bottom: back up where it stood too.)
-        boolean inPit = player.onGround() && !player.isCreative() && AbyssLayout.Floor.at(player.getY()) == AbyssLayout.Floor.ENTRANCE
-                && player.getY() < AbyssLayout.Floor.ENTRANCE.y - 1;
-        if (!GOING.contains(id) && (inPit || player.getY() < AbyssLayout.Floor.FINAL.y - 14)) {
+        if (!GOING.contains(id) && player.getY() < AbyssLayout.Floor.FINAL.y - 14) {
             Vec3 to = safe != null ? safe : arrival();
             player.teleportTo(player.serverLevel(), to.x, to.y, to.z, player.getYRot(), player.getXRot());
             player.setDeltaMovement(Vec3.ZERO);
             player.fallDistance = 0;
         }
+    }
+
+    /** Whether that block is of a ladder's hole down (its rim at the floor's height, or what fills it under that). */
+    private static boolean hole(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(AbyssBlocks.LADDER_HOLE.get()) || state.is(AbyssBlocks.HOLE_RIM.get());
     }
 
     @SubscribeEvent

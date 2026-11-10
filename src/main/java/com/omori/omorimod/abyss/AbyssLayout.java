@@ -21,9 +21,9 @@ import java.util.Map;
  * assets/omori/abyss/maps.json by tools/abyss/AbyssMaps and read here; two blocks a tile (as the Vast Forest), every
  * floor at its own height over the same ground, the tile (0, 0) of each at the block (0, 0). The server builds them from
  * this (AbyssBuilder) and puts their creatures and figures there (AbyssSpawns); the client draws their ground, ladders,
- * rocks, whirlpools, waterfalls, rays of light and KEYS from it (client/AbyssClient).
+ * rocks, whirlpools, waterfalls and rays of light from it (client/AbyssClient).
  * <pre>
- * ENTRANCE TO ABYSS  floating platforms, dark between them, up to a ladder down; round the first, the KEYS OMORI has.
+ * ENTRANCE TO ABYSS  platforms, dark stretches between them, up to a ladder down; the Z KEY at the end of the first.
  * ABYSS HUB          its ladder up; rooms and paths, WATERMELONS, a REVERSE MERMAID; two ladders down.
  * ABYSS LOWER 1      a big cave round a hole, SHARK FINS; ladders up to the HUB (and its island), one down.
  * ABYSS LOWER 2      darker; LILIS; a ray of light; three ladders down, each to its own part of LOWER 3.
@@ -102,13 +102,10 @@ public final class AbyssLayout {
     /** How far over a floor such a hole's top is (the first block over its air). */
     public static final int SHAFT_TOP = HIGH + 1 + SHAFT;
 
-    /**
-     * What a block of a floor is: rock; floor; a ladder's niche in the wall (walked into, dark); the dark round the
-     * ENTRANCE's platforms (OMORI draws them in the black: here a pit all round them, nobody steps off into it).
-     */
-    public static final byte SOLID = 0, FLOOR = 1, NICHE = 2, VOID = 3;
-    /** How deep the dark round the ENTRANCE's platforms goes under them (blocks: its black bottom this far down). */
-    public static final int PIT = 4;
+    /** What a block of a floor is: rock; floor; a ladder's niche in the wall (walked into, dark). */
+    public static final byte SOLID = 0, FLOOR = 1, NICHE = 2;
+    /** How deep a ladder's hole goes down under its floor (blocks: dark all the way, its ladder down it). */
+    public static final int HOLE_DEEP = 5;
 
     /** A way from a tile of one floor to a tile of another (or, a whirlpool, of the same one), as OMORI's event has it. */
     public record Transfer(Floor floor, int x, int y, Kind kind, Floor to, int tx, int ty) {
@@ -160,6 +157,8 @@ public final class AbyssLayout {
         public final int w, h;
         private final byte[] cells;
         private final int[] tint;
+        /** Which of its blocks are a ladder's hole down. */
+        private final boolean[] hole;
         public final List<Transfer> transfers = new ArrayList<>();
         public final List<Melon> melons = new ArrayList<>();
         public final List<Spawn> spawns = new ArrayList<>();
@@ -176,12 +175,13 @@ public final class AbyssLayout {
             h = json.get("h").getAsInt();
             cells = new byte[w * SCALE * h * SCALE];
             tint = new int[cells.length];
+            hole = new boolean[cells.length];
             JsonArray rows = json.getAsJsonArray("cells"), tints = json.getAsJsonArray("tint"), palette = json.getAsJsonArray("palette");
             for (int bz = 0; bz < h * SCALE; bz++) {
                 String row = rows.get(bz).getAsString(), colours = tints.get(bz).getAsString();
                 for (int bx = 0; bx < w * SCALE; bx++) {
                     char c = row.charAt(bx);
-                    cells[bz * w * SCALE + bx] = c == '.' ? FLOOR : c == ':' ? NICHE : c == '_' ? VOID : SOLID;
+                    cells[bz * w * SCALE + bx] = c == '.' ? FLOOR : c == ':' ? NICHE : SOLID;
                     char t = colours.charAt(bx);
                     int at = t >= 'a' && t <= 'z' ? t - 'a' : t >= 'A' && t <= 'Z' ? t - 'A' + 26 : t - '0' + 52;
                     tint[bz * w * SCALE + bx] = Integer.parseInt(palette.get(at).getAsString(), 16);
@@ -192,6 +192,13 @@ public final class AbyssLayout {
                 transfers.add(new Transfer(floor, t.get("x").getAsInt(), t.get("y").getAsInt(),
                         Transfer.Kind.valueOf(t.get("kind").getAsString().toUpperCase(Locale.ROOT)), Floor.of(t.get("to").getAsString()),
                         t.get("tx").getAsInt(), t.get("ty").getAsInt()));
+            }
+            for (Transfer t : transfers) {
+                if (t.kind() == Transfer.Kind.HOLE) {
+                    for (int q = 0; q < SCALE * SCALE; q++) {
+                        hole[(t.y() * SCALE + q / SCALE) * w * SCALE + t.x() * SCALE + q % SCALE] = true;
+                    }
+                }
             }
             for (JsonElement e : json.getAsJsonArray("melons")) {
                 JsonObject m = e.getAsJsonObject();
@@ -228,6 +235,11 @@ public final class AbyssLayout {
             return bx < 0 || bz < 0 || bx >= w * SCALE || bz >= h * SCALE ? SOLID : cells[bz * w * SCALE + bx];
         }
 
+        /** Whether that block of it is one of a ladder's hole down (open: nothing to stand on). */
+        public boolean hole(int bx, int bz) {
+            return bx >= 0 && bz >= 0 && bx < w * SCALE && bz < h * SCALE && hole[bz * w * SCALE + bx];
+        }
+
         /** Its floor's colour at that block (what most of OMORI's ground is there; black where there is none). */
         public int tint(int bx, int bz) {
             return bx < 0 || bz < 0 || bx >= w * SCALE || bz >= h * SCALE ? 0 : tint[bz * w * SCALE + bx];
@@ -237,8 +249,6 @@ public final class AbyssLayout {
     private static final Map<Floor, FloorMap> MAPS = new EnumMap<>(Floor.class);
     /** Where each thing standing down there is in its picture (textures/entity/abyss/figures.png): x, y, how wide, how tall, how many frames. */
     public static final Map<String, int[]> SPRITES = new HashMap<>();
-    /** The ENTRANCE's KEYS: where each letter floats (x, z: blocks), as OMORI has them. */
-    private static final Map<Character, double[]> KEYS = new HashMap<>();
 
     /** Where one comes in (from the DEEP WELL's holes): the ENTRANCE's first platform, beside its ray of light, facing up it (north). */
     public static final double ARRIVE_X, ARRIVE_Z;
@@ -283,10 +293,6 @@ public final class AbyssLayout {
             SPRITES.put(e.getKey(), rect);
         }
         JsonObject entrance = floors.getAsJsonObject(Floor.ENTRANCE.key), lair = floors.getAsJsonObject(Floor.FINAL.key);
-        for (Map.Entry<String, JsonElement> e : entrance.getAsJsonObject("keys").entrySet()) {
-            JsonArray at = e.getValue().getAsJsonArray();
-            KEYS.put(e.getKey().charAt(0), new double[]{at.get(0).getAsInt() * SCALE + 1, at.get(1).getAsInt() * SCALE + 1});
-        }
         ARRIVE_X = entrance.getAsJsonArray("arrive").get(0).getAsInt() * SCALE + 1;
         ARRIVE_Z = entrance.getAsJsonArray("arrive").get(1).getAsInt() * SCALE + 1;
         Z_KEY_X = entrance.getAsJsonArray("zKey").get(0).getAsInt() * SCALE + 1;
@@ -328,7 +334,7 @@ public final class AbyssLayout {
         return c == FLOOR || c == NICHE;
     }
 
-    /** Whether the block (x, z) of that floor is open (floor, or the dark round the ENTRANCE's platforms). */
+    /** Whether the block (x, z) of that floor is open (not rock). */
     public static boolean openAt(Floor f, int x, int z) {
         return f.map().cell(x, z) != SOLID;
     }
@@ -410,13 +416,31 @@ public final class AbyssLayout {
         return new int[]{0, 1};
     }
 
-    // ---------------------------------------------------------------- what else is there
-
-    /** Where the KEY of that letter floats along the ENTRANCE (x, z: blocks), or null. */
-    @Nullable
-    public static double[] keyAt(char letter) {
-        return KEYS.get(Character.toUpperCase(letter));
+    /**
+     * Which side of its hole a ladder down stands against (dx, dz from the hole's middle): across from where one comes to
+     * it (where the ladder back up from the floor below sets one down beside it; else across from the first side with
+     * floor), so it is seen from there, going down into the dark.
+     */
+    public static int[] ladderSide(Transfer hole) {
+        for (Floor f : Floor.values()) {
+            for (Transfer t : f.map().transfers) {
+                int dx = t.tx() - hole.x(), dy = t.ty() - hole.y();
+                if (t.to() == hole.floor() && t.kind() != Transfer.Kind.POOL && Math.abs(dx) + Math.abs(dy) == 1) {
+                    return new int[]{-dx, -dy};
+                }
+            }
+        }
+        FloorMap map = hole.floor().map();
+        for (int[] d : new int[][]{{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
+            int bx = (hole.x() + d[0]) * SCALE, bz = (hole.y() + d[1]) * SCALE;
+            if (map.cell(bx, bz) == FLOOR && map.cell(bx + 1, bz + 1) == FLOOR) {
+                return new int[]{-d[0], -d[1]};
+            }
+        }
+        return new int[]{0, -1};
     }
+
+    // ---------------------------------------------------------------- what else is there
 
     /** The block a WATERMELON stands on (x, z): of its tile's four, the first that is floor. */
     public static int[] melonBlock(Melon m) {

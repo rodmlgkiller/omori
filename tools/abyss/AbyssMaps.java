@@ -13,10 +13,10 @@ import java.util.regex.*;
  * 253..258.json, the Tiled maps; project/data/Map201, 253..258.json, their events), two blocks a tile as the Vast Forest:
  * <ul>
  * <li>assets/omori/abyss/maps.json: each floor's cells, block by block ('.' floor, '#' rock, ':' a ladder's niche in
- * the wall, '_' the dark round the ENTRANCE's platforms, the KEYS floating in it round the first one), its floor's colours for the blocks
+ * the wall), its floor's colours for the blocks
  * under its picture, and what is on it where OMORI has it: its ladders down (holes) and up, LOWER 4's whirlpools, where
  * each leads; its WATERMELONS and what each holds; its creatures; where the HITCHHIKER waits (the mod's rays of light);
- * LOWER 4's skeletons and LITTLE ONES; its rocks; its waterfalls; the ENTRANCE's KEYS; ABBI, her picnic, her ladder;</li>
+ * LOWER 4's skeletons and LITTLE ONES; its rocks; its waterfalls; where the Z KEY lies; ABBI, her picnic, her ladder;</li>
  * <li>textures/abyss/ground_(floor).png: each floor's ground as OMORI draws it (its rocks, standing ladders, whirlpools,
  * chained skeletons and waterfalls left out: the mod stands those up); lair.png: the static ABBI's room is drawn on;</li>
  * <li>textures/entity/abyss/figures.png: what stands there (their places in maps.json's "sprites"): a LITTLE ONE's three
@@ -37,7 +37,7 @@ public class AbyssMaps {
     static final int[] IDS = {201, 253, 254, 255, 256, 257, 258};
     static final String[] KEYS = {"entrance", "hub", "lower_1", "lower_2", "lower_3", "lower_4", "lair"};
     static final int T = 32;
-    static final char SOLID = '#', FLOOR = '.', VOID = '_', NICHE = ':';
+    static final char SOLID = '#', FLOOR = '.', NICHE = ':';
 
     /** DW_Abyss's rocks (col, row), each stood up by the mod; its tiles left out of the ground. */
     static final int[][] ROCKS = {{15, 0}, {16, 0}, {16, 1}, {17, 1}, {14, 2}, {16, 2}, {17, 2}};
@@ -240,10 +240,6 @@ public class AbyssMaps {
                     } else {
                         c = drawn(ground, bx * 16, bz * 16) > 0.5 ? FLOOR : SOLID;
                     }
-                    // The ENTRANCE: platforms in the dark (the KEYS floating round the first one). Open all round them: dark
-                    // wherever OMORI draws black (whatever lies under its black: the walls its map keeps beside the platforms),
-                    // rock only where its purple rock is to be seen.
-                    if (id == 201 && c == SOLID && drawn(ground, bx * 16, bz * 16) <= 0.5) c = VOID;
                     cells[bz][bx] = c;
                 }
             }
@@ -256,7 +252,6 @@ public class AbyssMaps {
         out.addProperty("h", h);
         JsonArray transfers = new JsonArray(), melons = new JsonArray(), foes = new JsonArray(), lights = new JsonArray(), skeletons = new JsonArray(),
                 little = new JsonArray(), rocks = new JsonArray(), falls = new JsonArray();
-        JsonObject keys = new JsonObject();
         Pattern set = Pattern.compile("gameVariables[.]setValue[(](\\d+), *(-?\\d+)[)]"), copy = Pattern.compile("<Copy Event: *([^>]+)>");
         List<int[]> starts = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("events")) {
@@ -303,8 +298,6 @@ public class AbyssMaps {
                 lights.add(pair(x, y));
             } else if (name.equals("Lil Basil")) {
                 little.add(pair(x, y));
-            } else if (name.startsWith("Blackletter ")) {
-                keys.add(name.substring(name.length() - 1), pair(x, y));
             } else if (name.equals("BLACKLETTER_Z")) {
                 out.add("zKey", pair(x, y));
             } else if (name.equals("ABBY_1")) {
@@ -388,7 +381,6 @@ public class AbyssMaps {
         out.add("little", little);
         out.add("rocks", rocks);
         out.add("falls", falls);
-        if (keys.size() > 0) out.add("keys", keys);
         if (lair) {
             // The static it is drawn on: the wall OMORI walks along (tiles 6..69 across, 0..18 down).
             ImageIO.write(ground.getSubimage(6 * T, 0, 64 * T, 19 * T), "png", res.resolve("textures/abyss/lair.png").toFile());
@@ -402,8 +394,8 @@ public class AbyssMaps {
         for (int bz = 0; bz < h * 2; bz++) {
             for (int bx = 0; bx < w * 2; bx++) {
                 char c = cells[bz][bx];
-                sg.setColor(c == FLOOR ? new java.awt.Color(0, 255, 0, 70) : c == NICHE ? new java.awt.Color(255, 255, 0, 110) : c == VOID
-                        ? new java.awt.Color(255, 0, 255, 50) : new java.awt.Color(255, 0, 0, 40));
+                sg.setColor(c == FLOOR ? new java.awt.Color(0, 255, 0, 70) : c == NICHE ? new java.awt.Color(255, 255, 0, 110)
+                        : new java.awt.Color(255, 0, 0, 40));
                 sg.fillRect(bx * 16, bz * 16, 16, 16);
             }
         }
@@ -459,7 +451,7 @@ public class AbyssMaps {
         for (int[] s : starts) {
             for (int q = 0; q < 4; q++) {
                 int bx = s[0] * 2 + (q & 1), bz = s[1] * 2 + (q >> 1);
-                if (bz >= 0 && bz < h * 2 && bx >= 0 && bx < w * 2 && cells[bz][bx] != SOLID && cells[bz][bx] != VOID && !seen[bz][bx]) {
+                if (bz >= 0 && bz < h * 2 && bx >= 0 && bx < w * 2 && cells[bz][bx] != SOLID && !seen[bz][bx]) {
                     seen[bz][bx] = true;
                     queue.add(new int[]{bx, bz});
                 }
@@ -470,7 +462,7 @@ public class AbyssMaps {
             int[] p = queue.poll();
             for (int[] d : ways) {
                 int bx = p[0] + d[0], bz = p[1] + d[1];
-                if (bz >= 0 && bz < h * 2 && bx >= 0 && bx < w * 2 && cells[bz][bx] != SOLID && cells[bz][bx] != VOID && !seen[bz][bx]) {
+                if (bz >= 0 && bz < h * 2 && bx >= 0 && bx < w * 2 && cells[bz][bx] != SOLID && !seen[bz][bx]) {
                     seen[bz][bx] = true;
                     queue.add(new int[]{bx, bz});
                 }

@@ -50,10 +50,11 @@ import java.util.UUID;
 
 /**
  * ABBI (OMORI's), the wisest of the three great creatures, down at the bottom of THE ABYSS, in OMORI's own picture of
- * her fought (client/AbbiRenderer), her tentacles rising in front of her. Asleep, unseen in the dark of her lair, until
- * someone comes near; then the dark goes, she wakes (OMORI's se_evil9) without a word, and fights (her bar over the screen
- * as the fears', a hard fight for one OMORI of level 35: AbyssFoeKind),
- * with four TENTACLES of hers (AbbiTentacle), on her own turns as OMORI's AI picks:
+ * her fought (client/AbbiRenderer), lying across her lair from wall to wall: a wall herself, nobody gets past her (the
+ * user's; an unseen wall in front of her, AbyssBuilder.barrier), her tentacles rising in front of her. Asleep, unseen in
+ * the dark of her lair, until someone comes near; then the dark goes, she wakes (OMORI's se_evil9) without a word, and
+ * fights (her bar over the screen as the fears', a hard fight for one OMORI of level 35: AbyssFoeKind), with four
+ * TENTACLES of hers (AbbiTentacle), on her own turns as OMORI's AI picks:
  * <ul>
  * <li>REVIVE TENTACLES ("focuses her HEART"): one beaten rises again (fewer than four up: seven times in ten);</li>
  * <li>ATTACK ORDER ("stretches her tentacles", not alone: a third of the time; animation 188 over each): she and they
@@ -61,12 +62,25 @@ import java.util.UUID;
  * <li>ATTACK: OMORI's animation 144 over someone, striking on its eleventh frame (got far enough away by then:
  * missed).</li>
  * </ul>
+ * And, the user's (a fight to move about in, not OMORI's turns):
+ * <ul>
+ * <li>her body is hit where whoever hits her looks: one of its three parts across her lair. A part hit enough, she crosses
+ * two TENTACLES in front of it (a guard: AbbiTentacle.Role.GUARD); what would hit her there hits them, till they are
+ * broken (she is hurt by it, and that part of her open and tender a while: hit harder) or drawn back; no more than two
+ * parts guarded at once (a third: the oldest guard goes), so there is always somewhere else to hit her;</li>
+ * <li>SEIZE: a TENTACLE up out of the floor in front of someone (AbbiTentacle.Role.GRABBER), which grabs whoever has not
+ * got away from it, holds it there and squeezes till it is broken or lets go;</li>
+ * <li>ERUPT: the floor goes dark in a row from wall to wall where someone stands, all but a gap in it; a moment later
+ * TENTACLES burst up all along it: whoever is still on the row, not in its gap, is hit and thrown up (ANGRY or half
+ * beaten: a second row straight after, where that one is by then).</li>
+ * </ul>
  * Half beaten: "Ngh...". Someone beaten by her: "Goodbye...". Her HEART gone she doesn't die (her tentacles do): she begs
  * whoever beat her for forgiveness (its scene: "abbi_beaten:<her id>", WhiteSpaceSceneScreen), and those who fought her
  * get what she gave in OMORI. Forgiven (TheAbyss.Abbi.SPARED): she stays, thankful, her tentacles across HEADSPACE to
  * give OMORI and its friends her offerings (not yet: the tentacles are to come); talked to, she has forgotten the truth.
  * Not forgiven (TheAbyss.Abbi.GONE): she fades away without a sound, her lair silent from then on, her EYE left where she
- * was (AbyssFigure.Who.EYE: taken, the CHARM); her ladder leads straight back to the ENTRANCE, its KEYS gone.
+ * was (AbyssFigure.Who.EYE: taken, the CHARM); her ladder leads straight back to the ENTRANCE; nothing in the way any more
+ * where she lay.
  */
 public class AbbiEntity extends OmoriFoe {
 
@@ -75,7 +89,7 @@ public class AbbiEntity extends OmoriFoe {
     }
 
     public enum Act {
-        NONE, ATTACK, REVIVE, ORDER
+        NONE, ATTACK, REVIVE, ORDER, SEIZE, ERUPT
     }
 
     private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
@@ -83,7 +97,33 @@ public class AbbiEntity extends OmoriFoe {
     private static final EntityDataAccessor<Integer> ACT = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ACT_AT = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3f> AIM = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.VECTOR3);
+    /** Her ERUPT's second row (x; nothing; its gap's z), x = 0: none. */
+    private static final EntityDataAccessor<Vector3f> AIM_2 = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> ANGRY = SynchedEntityData.defineId(AbbiEntity.class, EntityDataSerializers.BOOLEAN);
+
+    /** Her picture's plane across her lair (x): she faces west, towards whoever comes down her ladder, from wall to wall. */
+    public static final double FACE_X = AbyssLayout.ABBI_X;
+    /** The unseen wall in front of her (its blocks' x): nobody gets past her. */
+    public static final int BARRIER_X = (int) Math.floor(FACE_X) - 2;
+    /** What of her is hit: so tall (blocks), from this far in front of her picture to this far behind it. */
+    public static final double BODY_TALL = 8, BODY_FRONT = 0.7, BODY_BACK = 0.4;
+    /** Her body's parts across her lair (north, middle, south): each hit, and guarded, on its own. */
+    public static final int PARTS = 3;
+    /**
+     * Her guards: a part of her that has taken this share of her HEART since it was last guarded is guarded (two TENTACLES
+     * crossed in front of it, AbbiTentacle.Role.GUARD), no more than so many parts at once. A guard broken: she takes this
+     * share of her HEART herself, that part is hit this much harder for a while and not guarded again for longer (ticks).
+     */
+    public static final float GUARD_AFTER = 0.06F, GUARD_BREAK_HURT = 0.03F, OPEN_HIT = 1.5F;
+    public static final int MOST_GUARDS = 2, OPEN = 20 * 8, NO_GUARD = 20 * 12;
+    /**
+     * Her ERUPT: the floor dark along its row this long (ticks: the time to get off it, or into its gap), then TENTACLES
+     * up all along it; a second row this long after the first; how long they stay up; how far to each side of the row
+     * they reach, how wide its gap is (blocks); its share of a level 35 OMORI's HEART.
+     */
+    public static final int ERUPT_TELL = 24, ERUPT_AGAIN = 18, ERUPT_UP = 22;
+    public static final double ERUPT_HALF = 1.2, ERUPT_GAP = 3.6;
+    static final float ERUPT_SHARE = 0.2F;
 
     /** Waking (ticks: the dark in her lair going meanwhile); her turns (each so long, give or take); her ATTACK ORDER's while. */
     public static final int WAKE = 60, TURN = 80, TURN_SPREAD = 20, ORDER = 20 * 15, DIE = 70, REVIVE_AT = 20;
@@ -112,6 +152,12 @@ public class AbbiEntity extends OmoriFoe {
     private UUID lastHit, decider, attacked;
     private int nobodySince = -1, nextTurn;
     private boolean halfSaid, rewarded;
+    /** Each part of her body: what it has taken since it was last guarded; till when it is open (hit harder), and not guarded again. */
+    private final float[] pain = new float[PARTS];
+    private final int[] openUntil = new int[PARTS], noGuardUntil = new int[PARTS];
+    /** Whom her ERUPT is after (its second row goes where that one is by then). */
+    @Nullable
+    private UUID erupted;
 
     public AbbiEntity(EntityType<? extends AbbiEntity> type, Level level) {
         super(type, level);
@@ -119,6 +165,24 @@ public class AbbiEntity extends OmoriFoe {
         setPersistenceRequired();
         bar.setVisible(false);
         xpReward = 0;
+    }
+
+    /** What of her is hit: across her lair from wall to wall, in front of her picture (not the square of her kind's size). */
+    @Override
+    protected AABB makeBoundingBox() {
+        return new AABB(FACE_X - BODY_FRONT, getY(), AbyssLayout.LAIR_Z0, FACE_X + BODY_BACK, getY() + BODY_TALL, AbyssLayout.LAIR_Z1 + 1);
+    }
+
+    /** The part of her body (0 north .. PARTS - 1 south) at that z of her lair. */
+    public static int partAt(double z) {
+        double share = (z - AbyssLayout.LAIR_Z0) / (AbyssLayout.LAIR_Z1 + 1 - AbyssLayout.LAIR_Z0);
+        return Math.max(0, Math.min(PARTS - 1, (int) Math.floor(share * PARTS)));
+    }
+
+    /** From where to where (z) that part of her body goes across her lair. */
+    public static double[] partAcross(int part) {
+        double wide = (AbyssLayout.LAIR_Z1 + 1 - AbyssLayout.LAIR_Z0) / (double) PARTS;
+        return new double[]{AbyssLayout.LAIR_Z0 + wide * part, AbyssLayout.LAIR_Z0 + wide * (part + 1)};
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -134,6 +198,7 @@ public class AbbiEntity extends OmoriFoe {
         builder.define(ACT, 0);
         builder.define(ACT_AT, 0);
         builder.define(AIM, new Vector3f());
+        builder.define(AIM_2, new Vector3f());
         builder.define(ANGRY, false);
     }
 
@@ -196,6 +261,13 @@ public class AbbiEntity extends OmoriFoe {
     public Vec3 aim() {
         Vector3f v = entityData.get(AIM);
         return new Vec3(v.x(), v.y(), v.z());
+    }
+
+    /** Her ERUPT's second row (x, nothing, its gap's z), or null. */
+    @Nullable
+    public Vec3 secondRow() {
+        Vector3f v = entityData.get(AIM_2);
+        return v.x() == 0 ? null : new Vec3(v.x(), v.y(), v.z());
     }
 
     public boolean angry() {
@@ -275,9 +347,54 @@ public class AbbiEntity extends OmoriFoe {
         fought.add(player.getUUID());
     }
 
+    /** All her TENTACLES up now (those that fight beside her, her guards, the one that grabs). */
     List<AbbiTentacle> tentacles() {
-        return level().getEntitiesOfClass(AbbiTentacle.class, getBoundingBox().inflate(30, 8, 30),
+        return level().getEntitiesOfClass(AbbiTentacle.class, new AABB(AbyssLayout.LAIR_X0, AbyssLayout.Floor.FINAL.y - 8, AbyssLayout.LAIR_Z0,
+                AbyssLayout.LAIR_X1 + 1, AbyssLayout.Floor.FINAL.y + AbyssLayout.LAIR_TALL, AbyssLayout.LAIR_Z1 + 1),
                 t -> t.isAlive() && getUUID().equals(t.owner()));
+    }
+
+    /** Those that fight beside her (OMORI's four). */
+    List<AbbiTentacle> fighters() {
+        return tentacles().stream().filter(t -> t.role() == AbbiTentacle.Role.FIGHTER).toList();
+    }
+
+    /** Her guards, the oldest first. */
+    public List<AbbiTentacle> guards() {
+        return tentacles().stream().filter(t -> t.role() == AbbiTentacle.Role.GUARD)
+                .sorted(java.util.Comparator.comparingInt((AbbiTentacle t) -> -t.tickCount)).toList();
+    }
+
+    /** The guard of that part of her body, or null. */
+    @Nullable
+    public AbbiTentacle guardOf(int part) {
+        for (AbbiTentacle t : guards()) {
+            if (t.slot() == part) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /** The one that grabs, if it is up, or null. */
+    @Nullable
+    public AbbiTentacle grabber() {
+        for (AbbiTentacle t : tentacles()) {
+            if (t.role() == AbbiTentacle.Role.GRABBER) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /** Whether one of her TENTACLES holds that one now (it can't step away: nothing else of hers goes for it meanwhile). */
+    public boolean seized(Entity who) {
+        for (AbbiTentacle t : tentacles()) {
+            if (t.holds(who)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- her turns
@@ -309,7 +426,7 @@ public class AbbiEntity extends OmoriFoe {
                 }
             }
             case WAKING -> {
-                if (stateTicks() >= WAKE / 2 && tentacles().size() < SLOTS.length) {
+                if (stateTicks() >= WAKE / 2 && fighters().size() < SLOTS.length) {
                     // Her TENTACLES up. (Each slot once: raise skips one already up.)
                     for (int i = 0; i < SLOTS.length; i++) {
                         raise(i);
@@ -376,25 +493,103 @@ public class AbbiEntity extends OmoriFoe {
 
     /** One of her TENTACLES up out of the ground at that slot (one already there: not again). */
     private void raise(int slot) {
-        for (AbbiTentacle t : tentacles()) {
+        for (AbbiTentacle t : fighters()) {
             if (t.slot() == slot) {
                 return;
             }
         }
+        up(AbbiTentacle.Role.FIGHTER, slot, new Vec3(SLOTS[slot][0], AbyssLayout.Floor.FINAL.y + 1, SLOTS[slot][1]), null, "tentacle_" + slot);
+    }
+
+    /** A TENTACLE of that kind up out of the floor there (ink, its sound), hers. */
+    @Nullable
+    private AbbiTentacle up(AbbiTentacle.Role role, int slot, Vec3 at, @Nullable UUID after, String key) {
         AbbiTentacle t = AbyssEntities.TENTACLE.get().create(level());
         if (t == null) {
-            return;
+            return null;
         }
-        t.moveTo(SLOTS[slot][0], AbyssLayout.Floor.FINAL.y + 1, SLOTS[slot][1], 90, 0);
+        t.moveTo(at.x, at.y, at.z, 90, 0);
         t.setOmoriLevel(omoriLevel());
-        t.setSlot(slot, getUUID());
-        t.addTag(AbyssSpawns.tag("tentacle_" + slot));
+        if (role == AbbiTentacle.Role.FIGHTER) {
+            t.setSlot(slot, getUUID());
+        } else {
+            t.setRole(role, slot, getUUID(), after);
+        }
+        t.addTag(AbyssSpawns.tag(key));
         if (angry()) {
             t.setAngry(true);
         }
         level().addFreshEntity(t);
-        ((ServerLevel) level()).sendParticles(ParticleTypes.SQUID_INK, t.getX(), t.getY() + 0.2, t.getZ(), 30, 0.6, 0.1, 0.6, 0.05);
-        level().playSound(null, t.getX(), t.getY(), t.getZ(), TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 0.8F, 0.7F);
+        ((ServerLevel) level()).sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 0.2, at.z, 30, 0.6, 0.1, 0.6, 0.05);
+        level().playSound(null, at.x, at.y, at.z, TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 0.8F,
+                role == AbbiTentacle.Role.FIGHTER ? 0.7F : 1.1F);
+        return t;
+    }
+
+    // ---------------------------------------------------------------- her guards
+
+    /**
+     * Which part of her body a hit lands on (0 north .. PARTS - 1 south): where whoever dealt it by hand is looking, on
+     * her; else in front of wherever it came from. -1: from nowhere.
+     */
+    private int partOf(DamageSource source) {
+        Entity by = source.getDirectEntity() != null ? source.getDirectEntity() : source.getEntity();
+        if (by == null) {
+            return -1;
+        }
+        double z = by.getZ();
+        if (by instanceof net.minecraft.world.entity.LivingEntity living) {
+            Vec3 eye = living.getEyePosition();
+            java.util.Optional<Vec3> on = getBoundingBox().clip(eye, eye.add(living.getLookAngle().scale(16)));
+            if (on.isPresent()) {
+                z = on.get().z;
+            }
+        }
+        return partAt(z);
+    }
+
+    /** Whether that part of her is open (its guard just broken): hit harder. */
+    public boolean open(int part) {
+        return part >= 0 && tickCount < openUntil[part];
+    }
+
+    /** That part of her has taken that much: enough since it was last guarded (and not open), she guards it. */
+    private void pained(int part, float took) {
+        pain[part] += took;
+        if (pain[part] >= getMaxHealth() * GUARD_AFTER && guardOf(part) == null && tickCount >= noGuardUntil[part]) {
+            guard(part);
+        }
+    }
+
+    /** Two TENTACLES crossed in front of that part of her (a third part guarded: her oldest guard drawn back). */
+    private void guard(int part) {
+        pain[part] = 0;
+        List<AbbiTentacle> up = guards();
+        if (up.size() >= MOST_GUARDS) {
+            up.get(0).withdraw();
+        }
+        double[] across = partAcross(part);
+        up(AbbiTentacle.Role.GUARD, part, new Vec3(FACE_X - AbbiTentacle.GUARD_FRONT, AbyssLayout.Floor.FINAL.y + 1, (across[0] + across[1]) / 2), null,
+                "guard_" + part);
+    }
+
+    /** Her guard of that part was broken: she is hurt by it, that part open a while and not guarded again for longer. */
+    void guardBroken(int part) {
+        if (state() != State.FIGHT || part < 0 || part >= PARTS) {
+            return;
+        }
+        openUntil[part] = tickCount + OPEN;
+        noGuardUntil[part] = tickCount + NO_GUARD;
+        pain[part] = 0;
+        double[] across = partAcross(part);
+        ((ServerLevel) level()).sendParticles(ParticleTypes.SQUID_INK, FACE_X - 1, getY() + 3, (across[0] + across[1]) / 2, 60, 0.3, 2, 1.8, 0.08);
+        ((ServerLevel) level()).sendParticles(WARNING, FACE_X - 1.2, getY() + 3, (across[0] + across[1]) / 2, 40, 0.3, 2, 1.8, 0);
+        level().playSound(null, FACE_X, getY() + 3, (across[0] + across[1]) / 2, TheAbyss.sound("something.se.se_bs_scare3"), SoundSource.HOSTILE, 1.3F, 0.8F);
+        invulnerableTime = 0;
+        super.hurt(damageSources().generic(), getMaxHealth() * GUARD_BREAK_HURT);
+        if (getHealth() <= 1 && state() == State.FIGHT) {
+            beaten();
+        }
     }
 
     private void fight(ServerLevel level) {
@@ -446,7 +641,7 @@ public class AbbiEntity extends OmoriFoe {
                 if (t == REVIVE_AT) {
                     for (int i = 0; i < SLOTS.length; i++) {
                         int slot = i;
-                        if (tentacles().stream().noneMatch(x -> x.slot() == slot)) {
+                        if (fighters().stream().noneMatch(x -> x.slot() == slot)) {
                             raise(slot);
                             break;
                         }
@@ -456,12 +651,23 @@ public class AbbiEntity extends OmoriFoe {
                     act(Act.NONE, aim());
                 }
             }
-            case ORDER -> {
+            case ORDER, SEIZE -> {
                 if (t > 30) {
                     act(Act.NONE, aim());
                 }
             }
+            case ERUPT -> erupting(level, t);
             default -> {
+            }
+        }
+        // (A part of her open: it shows.)
+        if (tickCount % 4 == 0) {
+            for (int part = 0; part < PARTS; part++) {
+                if (open(part)) {
+                    double[] across = partAcross(part);
+                    level.sendParticles(ParticleTypes.ENCHANTED_HIT, FACE_X - BODY_FRONT - 0.2, getY() + 1 + random.nextDouble() * 5,
+                            across[0] + random.nextDouble() * (across[1] - across[0]), 2, 0.1, 0.4, 0.3, 0.02);
+                }
             }
         }
         if (tickCount >= nextTurn && act() == Act.NONE) {
@@ -470,18 +676,124 @@ public class AbbiEntity extends OmoriFoe {
         }
     }
 
+    // ---------------------------------------------------------------- SEIZE, ERUPT
+
+    /**
+     * Her SEIZE: a TENTACLE up out of the floor in front of that one (between it and her; right in front of her, where there
+     * is no room for that: beside it, on the side there is more room), which grabs (AbbiTentacle).
+     */
+    private void seize(ServerPlayer target) {
+        act(Act.SEIZE, target.position());
+        double x = target.getX() + 1.6, z = target.getZ();
+        if (x > BARRIER_X - 0.7) {
+            x = Math.min(target.getX(), BARRIER_X - 0.7);
+            z += z < AbyssLayout.ABBI_Z ? 1.6 : -1.6;
+        }
+        z = Math.max(AbyssLayout.LAIR_Z0 + 0.8, Math.min(AbyssLayout.LAIR_Z1 + 0.2, z));
+        up(AbbiTentacle.Role.GRABBER, 0, new Vec3(x, AbyssLayout.Floor.FINAL.y + 1, z), target.getUUID(), "grabber");
+        ((ServerLevel) level()).sendParticles(WARNING, x, AbyssLayout.Floor.FINAL.y + 1.15, z, 14, 0.5, 0.04, 0.5, 0);
+        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.8F);
+    }
+
+    /** Her ERUPT begun: a row across her lair where that one stands, all but a gap in it (AIM: its x, its gap's z). */
+    private void erupt(ServerPlayer target) {
+        erupted = target.getUUID();
+        act(Act.ERUPT, row(target));
+        entityData.set(AIM_2, new Vector3f());
+        level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.3F, 0.5F);
+        level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 1.2F, 0.5F);
+    }
+
+    /** A row for her ERUPT where that one stands (x, the floor, its gap's z: somewhere along it, not where that one is). */
+    private Vec3 row(ServerPlayer target) {
+        double x = Math.min(target.getX(), BARRIER_X - 0.5);
+        double z0 = AbyssLayout.LAIR_Z0 + ERUPT_GAP / 2, z1 = AbyssLayout.LAIR_Z1 + 1 - ERUPT_GAP / 2;
+        double gap = z0 + random.nextDouble() * (z1 - z0);
+        // (Not right where it stands: it has to move, off the row or along it to the gap. Nor too far to get to.)
+        for (int i = 0; i < 12 && (Math.abs(gap - target.getZ()) < ERUPT_GAP / 2 + 0.5 || Math.abs(gap - target.getZ()) > 6.5); i++) {
+            gap = z0 + random.nextDouble() * (z1 - z0);
+        }
+        return new Vec3(x, AbyssLayout.Floor.FINAL.y + 1, gap);
+    }
+
+    /** Her ERUPT going on: the floor dark along its row (all but its gap), then her TENTACLES up along it; maybe a second row. */
+    private void erupting(ServerLevel level, int t) {
+        Vec3 first = aim(), second = secondRow();
+        boolean twice = angry() || getHealth() <= getMaxHealth() / 2;
+        if (t < ERUPT_TELL && t % 2 == 0) {
+            ink(level, first);
+        }
+        if (t == ERUPT_TELL) {
+            burst(level, first);
+            if (twice) {
+                ServerPlayer target = erupted == null ? null : level.getServer().getPlayerList().getPlayer(erupted);
+                if (target != null && target.level() == level && TheAbyss.there(target)) {
+                    Vec3 row = row(target);
+                    entityData.set(AIM_2, new Vector3f((float) row.x, (float) row.y, (float) row.z));
+                }
+            }
+        }
+        if (second != null && t > ERUPT_TELL && t < ERUPT_TELL + ERUPT_AGAIN && t % 2 == 0) {
+            ink(level, second);
+        }
+        if (second != null && t == ERUPT_TELL + ERUPT_AGAIN) {
+            burst(level, second);
+        }
+        if (t > ERUPT_TELL + ERUPT_UP + (second != null ? ERUPT_AGAIN : 0)) {
+            act(Act.NONE, position());
+            entityData.set(AIM_2, new Vector3f());
+        }
+    }
+
+    /** Whether (x, z) of her lair is on that row of her ERUPT, not in its gap. */
+    public static boolean onRow(Vec3 row, double x, double z) {
+        return Math.abs(x - row.x) <= ERUPT_HALF && Math.abs(z - row.z) > ERUPT_GAP / 2;
+    }
+
+    /** What marks where her TENTACLES are about to come up (her lair's floor is black: ink alone is not seen on it). */
+    private static final net.minecraft.core.particles.DustParticleOptions WARNING =
+            new net.minecraft.core.particles.DustParticleOptions(new Vector3f(0.85F, 0.06F, 0.06F), 1.5F);
+
+    /** The floor going dark along that row (ink welling up all along it but in its gap, red in it: where not to stand). */
+    private void ink(ServerLevel level, Vec3 row) {
+        for (double z = AbyssLayout.LAIR_Z0 + 0.5; z < AbyssLayout.LAIR_Z1 + 1; z += 1) {
+            if (Math.abs(z - row.z) > ERUPT_GAP / 2) {
+                level.sendParticles(ParticleTypes.SQUID_INK, row.x, row.y + 0.15, z, 2, 0.45, 0.02, 0.3, 0.004);
+                level.sendParticles(WARNING, row.x, row.y + 0.12, z, 3, 0.5, 0.03, 0.32, 0);
+            }
+        }
+    }
+
+    /** Her TENTACLES up all along that row: whoever stands on it (not in its gap) is hit and thrown up. */
+    private void burst(ServerLevel level, Vec3 row) {
+        level.playSound(null, row.x, row.y, getZ(), TheAbyss.sound("something.se.ba_basic_attack_solid"), SoundSource.HOSTILE, 1.4F, 0.7F);
+        level.playSound(null, row.x, row.y, getZ(), TheAbyss.sound("something.se.ba_something_engulf"), SoundSource.HOSTILE, 1.2F, 1.3F);
+        for (ServerPlayer p : near()) {
+            if (onRow(row, p.getX(), p.getZ()) && p.getY() < row.y + 3 && !OmoriDefeat.active(p)
+                    && p.hurt(damageSources().mobAttack(this), damageTo(p, ERUPT_SHARE * (angry() ? ANGRY_HIT : 1)))) {
+                hit(p);
+                shake(p);
+                p.setDeltaMovement(p.getDeltaMovement().x * 0.3, 0.75, p.getDeltaMovement().z * 0.3);
+                p.hurtMarked = true;
+            }
+        }
+    }
+
     private int lastOrder = -100000;
 
-    /** Her turn, as OMORI's AI tries them: REVIVE TENTACLES (not all up), ATTACK ORDER (not alone), ATTACK. */
+    /**
+     * Her turn, as OMORI's AI tries them: REVIVE TENTACLES (not all up), ATTACK ORDER (not alone), ATTACK; and, before
+     * that last one, the user's: SEIZE (no TENTACLE of hers grabbing already: three times in ten), ERUPT (a quarter).
+     */
     private void turn(List<ServerPlayer> there) {
-        List<AbbiTentacle> mine = tentacles();
+        List<AbbiTentacle> mine = fighters();
         if (mine.size() < SLOTS.length && random.nextFloat() < 0.7F) {
             act(Act.REVIVE, position());
             level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.ba_repair"), SoundSource.HOSTILE, 1, 0.6F);
             return;
         }
         if (!mine.isEmpty() && !angry() && random.nextFloat() < 0.35F) {
-            order(mine);
+            order(tentacles());
             return;
         }
         List<ServerPlayer> up = there.stream().filter(p -> !OmoriDefeat.active(p)).toList();
@@ -489,6 +801,20 @@ public class AbbiEntity extends OmoriFoe {
             return;
         }
         ServerPlayer target = up.get(random.nextInt(up.size()));
+        // (Whoever one of her TENTACLES holds can't step away: left alone by her meanwhile, her turn a moment later.)
+        if (seized(target)) {
+            nextTurn = tickCount + 20;
+            return;
+        }
+        float chance = random.nextFloat();
+        if (chance < 0.3F && grabber() == null) {
+            seize(target);
+            return;
+        }
+        if (chance < 0.55F) {
+            erupt(target);
+            return;
+        }
         act(Act.ATTACK, target.position());
         attacked = target.getUUID();
         level().playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.6F);
@@ -561,21 +887,40 @@ public class AbbiEntity extends OmoriFoe {
         setHealth(getMaxHealth());
         setState(State.ASLEEP);
         act(Act.NONE, position());
+        entityData.set(AIM_2, new Vector3f());
         fighters.clear();
         nobodySince = -1;
+        for (int part = 0; part < PARTS; part++) {
+            pain[part] = 0;
+            openUntil[part] = noGuardUntil[part] = 0;
+        }
     }
 
     // ---------------------------------------------------------------- beaten
 
+    /**
+     * Hit: on the part of her body it lands on. Guarded there, her TENTACLES take it instead (their guard up); open there
+     * (her guard just broken), harder; a part that has taken enough, she guards.
+     */
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (state() != State.FIGHT || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
             return false;
         }
-        boolean hurt = super.hurt(source, amount);
+        int part = partOf(source);
+        AbbiTentacle guard = part < 0 ? null : guardOf(part);
+        if (guard != null && !guard.rising()) {
+            guard.hurt(source, amount);
+            return false;
+        }
+        float before = getHealth();
+        boolean hurt = super.hurt(source, amount * (open(part) ? OPEN_HIT : 1));
         if (hurt && source.getEntity() instanceof ServerPlayer player) {
             lastHit = player.getUUID();
             hit(player);
+        }
+        if (hurt && part >= 0 && getHealth() > 1) {
+            pained(part, before - getHealth());
         }
         if (getHealth() <= 1 && state() == State.FIGHT) {
             beaten();
@@ -593,9 +938,10 @@ public class AbbiEntity extends OmoriFoe {
         ServerLevel level = (ServerLevel) level();
         setState(State.BEATEN);
         act(Act.NONE, position());
+        entityData.set(AIM_2, new Vector3f());
         calm();
         for (AbbiTentacle t : tentacles()) {
-            t.kill();
+            t.withdraw();
         }
         level.playSound(null, getX(), getY() + 3, getZ(), TheAbyss.sound("something.se.se_bs_creature"), SoundSource.HOSTILE, 1.2F, 0.8F);
         if (!rewarded) {
@@ -652,6 +998,8 @@ public class AbbiEntity extends OmoriFoe {
     /** Faded away: gone, her EYE left where she was (AbyssSpawns: AbyssFigure.Who.EYE), her ladder leading back to the ENTRANCE (TheAbyss.climb). */
     private void gone(ServerLevel level) {
         TheAbyss.setAbbi(level.getServer(), TheAbyss.Abbi.GONE);
+        // (Nothing in the way any more.)
+        AbyssBuilder.barrier(level, false);
         discard();
     }
 
@@ -739,23 +1087,40 @@ public class AbbiEntity extends OmoriFoe {
 
     /** For tests: that act of hers now, at that (her ATTACK: where the ground goes dark); her turns held off meanwhile. */
     public void actForTests(Act act, Vec3 at) {
-        nextTurn = tickCount + 20 * 60;
+        nextTurn = tickCount + 20 * 60 * 10;
         if (act == Act.ORDER) {
             order(tentacles());
             return;
         }
-        if (act == Act.ATTACK) {
-            ServerPlayer target = targetFor(at);
-            if (target != null) {
-                attacked = target.getUUID();
+        ServerPlayer target = targetFor(at);
+        if (act == Act.SEIZE || act == Act.ERUPT) {
+            if (target != null && act == Act.SEIZE) {
+                seize(target);
+            } else if (target != null) {
+                erupt(target);
             }
+            return;
+        }
+        if (act == Act.ATTACK && target != null) {
+            attacked = target.getUUID();
         }
         act(act, at);
+    }
+
+    /** For tests: her ERUPT's row now, with its gap at that z (instead of wherever it fell). */
+    public void eruptGapForTests(double gapZ) {
+        Vec3 row = aim();
+        entityData.set(AIM, new Vector3f((float) row.x, (float) row.y, (float) gapZ));
     }
 
     /** For tests: her turns held off (or let go again). */
     public void holdTurnsForTests(boolean hold) {
         nextTurn = hold ? tickCount + 20 * 60 * 10 : tickCount + 20;
+    }
+
+    /** For tests: her anger (her ATTACK ORDER's) over now. */
+    public void calmForTests() {
+        calm();
     }
 
     /** For tests: whether her bar is over that one's screen. */

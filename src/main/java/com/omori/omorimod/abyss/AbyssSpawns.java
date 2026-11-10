@@ -35,7 +35,8 @@ import java.util.Map;
  * (one faded away comes back a long while later), ABBI'S LAIR's picnic, her EYE once she is gone (till it is taken); its
  * creatures (a REVERSE MERMAID, SHARK FINS; LILIS, MERCIS, ANGIS: THE ABYSS's, of OMORI's level there, giving nothing;
  * one beaten comes back some minutes later; none of them wanders far from its place), the Z KEY at the end of the
- * ENTRANCE's first platform (where OMORI's is), and ABBI in her lair (unless she is gone).
+ * ENTRANCE's first platform (where OMORI's is), and ABBI in her lair (unless she is gone), with the unseen wall in front of
+ * her (AbyssBuilder.barrier).
  * Each is known by its tag ("omori_abyss:", the way THE ABYSS is built, its place's key); one of THE ABYSS as it was built
  * another way (an older version of the mod: its floors were other ones) goes as soon as it is seen.
  */
@@ -148,6 +149,10 @@ public final class AbyssSpawns {
         }
         old.forEach(Entity::discard);
         TheAbyss.Abbi fate = TheAbyss.abbi(level.getServer());
+        // ABBI lies across her lair: a wall nobody gets past while she is there (gone with her).
+        if (loaded(level, ABBI)) {
+            AbyssBuilder.barrier(level, fate != TheAbyss.Abbi.GONE);
+        }
         for (Place f : FIGURES) {
             figure(level, f, now);
         }

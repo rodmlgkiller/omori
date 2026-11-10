@@ -12,8 +12,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Server -> client: ABBI's fate (TheAbyss.Abbi's ordinal), the world's: on joining and whenever it changes. Down there it
- * says whether the KEYS still float along THE ABYSS's ENTRANCE; anywhere, whether there is a HANGMAN any more.
+ * Server -> client: ABBI's fate (TheAbyss.Abbi's ordinal), the world's: on joining and whenever it changes. It says
+ * whether there is a HANGMAN any more, and whether her lair is silent.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record AbyssStatePayload(int abbi) implements CustomPacketPayload {
@@ -44,7 +44,7 @@ public record AbyssStatePayload(int abbi) implements CustomPacketPayload {
         return TheAbyss.Abbi.values()[Math.max(0, Math.min(2, known))];
     }
 
-    /** Whether ABBI was beaten and not forgiven (no HANGMAN any more, no KEYS at THE ABYSS's ENTRANCE). */
+    /** Whether ABBI was beaten and not forgiven (no HANGMAN any more). */
     public static boolean abbiGone() {
         return known() == TheAbyss.Abbi.GONE;
     }

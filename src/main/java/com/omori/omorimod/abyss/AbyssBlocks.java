@@ -5,9 +5,7 @@ import com.omori.omorimod.deepwell.DeepWellBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -21,7 +19,6 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -33,13 +30,14 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * each floor's own ground, its ladders, whirlpools and rocks; ABBI'S LAIR's static), so most of them are only what is
  * stood on or walked into:
  * <ul>
- * <li>its floor (the colour of OMORI's ground there under the picture of it, giving light), and the same with something
- * on it: a ladder's hole down (stepped on or used: down a floor, TheAbyss.climb), a whirlpool (stepped on: away to its
- * other one);</li>
+ * <li>its floor (the colour of OMORI's ground there under the picture of it, giving light), and the same with a
+ * whirlpool on it (stepped on: away to its other one);</li>
+ * <li>what fills a ladder's hole down (unseen, nothing in the way, gone down slowly as down a ladder: whoever is in it
+ * goes down a floor, TheAbyss.climb);</li>
  * <li>its caves' rock (OMORI's dark purple spikes, the picture going on from block to block: one of its four quarters
  * on each face, by where the block is);</li>
  * <li>a ladder up (unseen, in its niche in the wall: walked into, up a floor);</li>
- * <li>black (the bottom of the dark round the ENTRANCE's platforms, ABBI'S LAIR's floor, the niches' and shafts' dark), and ABBI'S
+ * <li>black (ABBI'S LAIR's floor, the niches', shafts' and holes' dark), and ABBI'S
  * LAIR's shell (unseen, giving light: its static is drawn in front of it).</li>
  * </ul>
  * Nobody breaks them (whitespace/WhiteSpaceRules), no items.
@@ -67,9 +65,16 @@ public final class AbyssBlocks {
     /** A ladder up: unseen (its picture is drawn at the back of its niche), walked into. */
     public static final DeferredBlock<Block> LADDER = BLOCKS.register("abyss_ladder", () -> new UpLadder(dark(MapColor.COLOR_PINK, SoundType.LADDER)
             .noOcclusion().noCollission().lightLevel(s -> 7)));
-    /** A ladder down: floor with OMORI's hole and ladder drawn on it. */
-    public static final DeferredBlock<Block> LADDER_HOLE = BLOCKS.register("abyss_ladder_hole", () -> new LadderHole(dark(MapColor.COLOR_BLACK, SoundType.STONE)
-            .lightLevel(s -> s.getValue(LIGHT))));
+    /** What fills a ladder's hole down (AbyssBuilder): unseen, nothing in the way, gone down slowly as down a ladder. */
+    public static final DeferredBlock<Block> LADDER_HOLE = BLOCKS.register("abyss_ladder_hole", () -> new LadderHole(dark(MapColor.COLOR_BLACK, SoundType.LADDER)
+            .noOcclusion().noCollission()));
+    /**
+     * The floor round a ladder's hole down, at the floor's own height: of each of its tile's four blocks, the quarter of a
+     * block along its two outer sides (floor, giving light), the rest of it open: the hole itself, in the middle.
+     */
+    public static final DeferredBlock<Block> HOLE_RIM = BLOCKS.register("abyss_hole_rim", () -> new HoleRim(dark(MapColor.COLOR_BLUE, SoundType.STONE)
+            .noOcclusion().lightLevel(s -> 15).isViewBlocking((s, l, p) -> false).isSuffocating((s, l, p) -> false)
+            .isRedstoneConductor((s, l, p) -> false)));
     /** (ABBI'S LAIR's walls as they were built before: grey static. Kept for worlds built so.) */
     public static final DeferredBlock<Block> STATIC = BLOCKS.register("abyss_static", () -> new Block(dark(MapColor.COLOR_GRAY, SoundType.STONE)
             .lightLevel(s -> 15)));
@@ -143,18 +148,89 @@ public final class AbyssBlocks {
         }
     }
 
-    /** A ladder down: stepped on or used, OMORI goes down a floor (TheAbyss.climb). */
+    /**
+     * What fills a ladder's hole down: whoever is in it goes down a floor (TheAbyss, each tick). Nothing of it is seen, in
+     * the way or pointed at; one goes down through it slowly, as down a ladder. (LIGHT: as it was built before, floor.)
+     */
     public static class LadderHole extends Lit {
         public LadderHole(BlockBehaviour.Properties properties) {
             super(properties);
         }
 
         @Override
-        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-            if (!level.isClientSide && player instanceof ServerPlayer server) {
-                TheAbyss.climb(server, pos, false);
+        protected RenderShape getRenderShape(BlockState state) {
+            return RenderShape.INVISIBLE;
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return Shapes.empty();
+        }
+
+        @Override
+        protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+            return true;
+        }
+
+        @Override
+        public boolean isLadder(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.LivingEntity entity) {
+            return true;
+        }
+    }
+
+    /**
+     * The floor round a ladder's hole down: which corner of the hole's tile it is (CORNER: 1 its east half, 2 its south
+     * half), its rim along the two sides of it that are the tile's (four pixels wide), the rest open. Stood on or fallen
+     * through, OMORI goes down a floor (TheAbyss, each tick); nothing of it is pointed at.
+     */
+    public static class HoleRim extends Block {
+        public static final IntegerProperty CORNER = IntegerProperty.create("corner", 0, 3);
+        /** How wide the rim is (pixels of a block). */
+        public static final int WIDE = 4;
+        private static final VoxelShape[] SHAPES = new VoxelShape[4];
+
+        static {
+            for (int corner = 0; corner < 4; corner++) {
+                boolean east = (corner & 1) != 0, south = (corner & 2) != 0;
+                SHAPES[corner] = Shapes.or(
+                        south ? Block.box(0, 0, 16 - WIDE, 16, 16, 16) : Block.box(0, 0, 0, 16, 16, WIDE),
+                        east ? Block.box(16 - WIDE, 0, 0, 16, 16, 16) : Block.box(0, 0, 0, WIDE, 16, 16));
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
+        public HoleRim(BlockBehaviour.Properties properties) {
+            super(properties);
+            registerDefaultState(stateDefinition.any().setValue(CORNER, 0));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(CORNER);
+        }
+
+        /** As it is at that place: the corner of its tile that block is. */
+        public static BlockState at(int x, int z) {
+            return HOLE_RIM.get().defaultBlockState().setValue(CORNER, Math.floorMod(x, AbyssLayout.SCALE) + Math.floorMod(z, AbyssLayout.SCALE) * 2);
+        }
+
+        @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return Shapes.empty();
+        }
+
+        @Override
+        protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return SHAPES[state.getValue(CORNER)];
+        }
+
+        @Override
+        protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+            return true;
+        }
+
+        @Override
+        public boolean isLadder(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.LivingEntity entity) {
+            return true;
         }
     }
 

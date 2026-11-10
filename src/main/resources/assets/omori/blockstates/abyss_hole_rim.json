@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "corner=0": {"model": "omori:block/abyss_hole_rim"},
+    "corner=1": {"model": "omori:block/abyss_hole_rim", "y": 90},
+    "corner=3": {"model": "omori:block/abyss_hole_rim", "y": 180},
+    "corner=2": {"model": "omori:block/abyss_hole_rim", "y": 270}
+  }
+}

@@ -16,22 +16,21 @@ import net.minecraft.world.level.block.state.BlockState;
  * <li>each floor a cave: floor blocks wherever OMORI draws floor (giving light; their ground is drawn on them:
  * client/AbyssClient), rock under them, air over them as tall as its roof goes there (AbyssLayout.ceiling), its roof of
  * rock over that, walls of rock all round (OMORI's dark purple spikes);</li>
- * <li>the ENTRANCE, OMORI's platforms in the black (the KEYS floating round the first one): one cave open all round
- * them, a pit wherever OMORI draws black (black at its bottom), rock where its purple rock is seen; unseen walls along
- * the platforms' edges (nobody walks off them, as nobody can in OMORI); the ways over the dark from platform to platform
- * black all the way down;</li>
- * <li>its ladders: down, the hole OMORI draws in the floor; up, in its niche in the wall, a shaft up through the roof over
- * it (black inside);</li>
+ * <li>its ladders: down, a hole through the floor where OMORI draws one, dark all the way down (its ladder down it is
+ * drawn: client/AbyssClient; whoever steps into it goes down a floor); up, in its niche in the wall, a shaft up through
+ * the roof over it (black inside);</li>
  * <li>its rays of light: a hole in the roof (the light itself is drawn);</li>
  * <li>LOWER 4's whirlpools, its rocks (unseen walls where each stands), every WATERMELON (blue: a CHARM's; green: a
  * thing's);</li>
- * <li>ABBI'S LAIR: a long tall hall, its floor black, its walls and roof unseen (OMORI's static is drawn there).</li>
+ * <li>ABBI'S LAIR: a long tall hall, its floor black, its walls and roof unseen (OMORI's static is drawn there); while
+ * ABBI is there, lying across it from wall to wall, an unseen wall in front of her from floor to roof: nobody gets past her
+ * ({@link #barrier}).</li>
  * </ul>
  */
 public final class AbyssBuilder {
 
     /** The way it is built now. */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     /** How far up the walls of a cave go over its floor (over its highest roof). */
     private static final int WALL_UP = AbyssLayout.HIGH + 2;
     /** All it has ever been built in (blocks: x, z, y from and to): cleared before it is built again. */
@@ -87,55 +86,40 @@ public final class AbyssBuilder {
             AbyssLayout.FloorMap map = floor.map();
             int y = floor.y;
             BlockState top = AbyssBlocks.FLOOR.get().defaultBlockState().setValue(AbyssBlocks.LIGHT, 15);
-            // (The ENTRANCE's platforms stand in the dark: what is built there goes down to the bottom of its pit.)
-            boolean pit = floor == AbyssLayout.Floor.ENTRANCE;
-            int under = pit ? AbyssLayout.PIT + 1 : AbyssLayout.THICK - 1;
             for (int x = -1; x <= map.w * AbyssLayout.SCALE; x++) {
                 for (int z = -1; z <= map.h * AbyssLayout.SCALE; z++) {
                     byte cell = map.cell(x, z);
-                    if (cell == AbyssLayout.VOID) {
-                        // The dark round the ENTRANCE's platforms: a pit, black at its bottom, the cave's roof over it;
-                        // nobody steps off a platform into it (unseen walls along their edges).
-                        level.setBlock(p.set(x, y - AbyssLayout.PIT, z), black, 2 | 16);
-                        level.setBlock(p.set(x, y - AbyssLayout.PIT - 1, z), black, 2 | 16);
-                        for (int d = AbyssLayout.ceiling(floor, x, z) + 1; d <= WALL_UP; d++) {
-                            level.setBlock(p.set(x, y + d, z), AbyssBlocks.Rock.at(x, y + d, z), 2 | 16);
-                        }
-                        if (besideFloor(map, x, z)) {
-                            for (int d = 1; d <= 3; d++) {
-                                level.setBlock(p.set(x, y + d, z), unseen, 2 | 16);
-                            }
-                        }
-                    } else if (cell != AbyssLayout.SOLID) {
-                        // (A way over the dark from platform to platform, nothing drawn under OMORI's feet: black all the
-                        // way down, not to be seen.)
-                        boolean dark = pit && darkWay(map, x, z);
+                    if (cell != AbyssLayout.SOLID) {
                         level.setBlock(p.set(x, y, z), cell == AbyssLayout.FLOOR ? top : black, 2 | 16);
-                        for (int d = 1; d <= under; d++) {
-                            level.setBlock(p.set(x, y - d, z), dark ? black : AbyssBlocks.Rock.at(x, y - d, z), 2 | 16);
+                        for (int d = 1; d < AbyssLayout.THICK; d++) {
+                            level.setBlock(p.set(x, y - d, z), AbyssBlocks.Rock.at(x, y - d, z), 2 | 16);
                         }
                         for (int d = AbyssLayout.ceiling(floor, x, z) + 1; d <= WALL_UP; d++) {
                             level.setBlock(p.set(x, y + d, z), AbyssBlocks.Rock.at(x, y + d, z), 2 | 16);
                         }
                     } else if (AbyssLayout.wallAt(floor, x, z)) {
-                        for (int d = -under; d <= WALL_UP; d++) {
+                        for (int d = -(AbyssLayout.THICK - 1); d <= WALL_UP; d++) {
                             level.setBlock(p.set(x, y + d, z), AbyssBlocks.Rock.at(x, y + d, z), 2 | 16);
                         }
                     }
                 }
             }
-            // Its ways: a hole down, a ladder up in its niche (a shaft over it, black inside), a whirlpool.
+            // Its ways: a ladder's hole down, a ladder up in its niche (a shaft over it, black inside), a whirlpool.
             for (AbyssLayout.Transfer t : map.transfers) {
+                if (t.kind() == AbyssLayout.Transfer.Kind.HOLE) {
+                    hole(level, floor, t, black);
+                    continue;
+                }
                 java.util.List<int[]> columns = new java.util.ArrayList<>();
                 for (int q = 0; q < 4; q++) {
                     int x = t.x() * AbyssLayout.SCALE + (q & 1), z = t.y() * AbyssLayout.SCALE + (q >> 1);
                     if (!AbyssLayout.floorAt(floor, x, z)) {
                         continue;
                     }
-                    switch (t.kind()) {
-                        case HOLE -> level.setBlock(p.set(x, y, z), AbyssBlocks.LADDER_HOLE.get().defaultBlockState().setValue(AbyssBlocks.LIGHT, 15), 2 | 16);
-                        case POOL -> level.setBlock(p.set(x, y, z), AbyssBlocks.WHIRLPOOL.get().defaultBlockState(), 2 | 16);
-                        case LADDER -> columns.add(new int[]{x, z});
+                    if (t.kind() == AbyssLayout.Transfer.Kind.POOL) {
+                        level.setBlock(p.set(x, y, z), AbyssBlocks.WHIRLPOOL.get().defaultBlockState(), 2 | 16);
+                    } else {
+                        columns.add(new int[]{x, z});
                     }
                 }
                 if (!columns.isEmpty()) {
@@ -195,22 +179,44 @@ public final class AbyssBuilder {
         }
     }
 
-    /** Whether the block (x, z) of a floor is of a tile that is all floor with nothing drawn on it (black): a way over the dark. */
-    private static boolean darkWay(AbyssLayout.FloorMap map, int x, int z) {
-        int tx = Math.floorDiv(x, AbyssLayout.SCALE) * AbyssLayout.SCALE, tz = Math.floorDiv(z, AbyssLayout.SCALE) * AbyssLayout.SCALE;
-        for (int q = 0; q < 4; q++) {
-            int bx = tx + (q & 1), bz = tz + (q >> 1);
-            if (map.cell(bx, bz) != AbyssLayout.FLOOR || map.tint(bx, bz) != 0) {
-                return false;
+    /**
+     * A ladder's hole down through a floor (its tile's four blocks): at the floor's own height a rim of floor all round
+     * it (AbyssBlocks.HOLE_RIM: the hole itself in the middle, as OMORI draws one in its tile), open from there down
+     * AbyssLayout.HOLE_DEEP blocks (what fills it is unseen and gone down slowly, as down a ladder:
+     * AbyssBlocks.LADDER_HOLE; whoever is in it goes down a floor, TheAbyss), black all round it and under it.
+     */
+    private static void hole(ServerLevel level, AbyssLayout.Floor floor, AbyssLayout.Transfer t, BlockState black) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int x0 = t.x() * AbyssLayout.SCALE, z0 = t.y() * AbyssLayout.SCALE, y = floor.y;
+        BlockState inside = AbyssBlocks.LADDER_HOLE.get().defaultBlockState();
+        for (int x = x0 - 1; x <= x0 + AbyssLayout.SCALE; x++) {
+            for (int z = z0 - 1; z <= z0 + AbyssLayout.SCALE; z++) {
+                boolean in = x >= x0 && x < x0 + AbyssLayout.SCALE && z >= z0 && z < z0 + AbyssLayout.SCALE;
+                for (int d = in ? 0 : 1; d <= AbyssLayout.HOLE_DEEP; d++) {
+                    level.setBlock(p.set(x, y - d, z), !in || d == AbyssLayout.HOLE_DEEP ? black : d == 0 ? AbyssBlocks.HoleRim.at(x, z) : inside, 2 | 16);
+                }
             }
         }
-        return true;
     }
 
-    /** Whether one of the four blocks beside (x, z) of that floor is floor. */
-    private static boolean besideFloor(AbyssLayout.FloorMap map, int x, int z) {
-        return AbyssLayout.floorAt(map.floor, x + 1, z) || AbyssLayout.floorAt(map.floor, x - 1, z) || AbyssLayout.floorAt(map.floor, x, z + 1)
-                || AbyssLayout.floorAt(map.floor, x, z - 1);
+    /**
+     * The unseen wall in front of ABBI, across her lair from wall to wall and from its floor to its roof: there while she
+     * is (asleep, fought, beaten, forgiven), gone once she is (AbyssSpawns looks after it).
+     */
+    public static void barrier(ServerLevel level, boolean there) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        BlockState want = there ? DeepWellBlocks.WALL.get().defaultBlockState() : Blocks.AIR.defaultBlockState();
+        int fy = AbyssLayout.Floor.FINAL.y;
+        for (int z = AbyssLayout.LAIR_Z0; z <= AbyssLayout.LAIR_Z1; z++) {
+            if (!level.hasChunk(AbbiEntity.BARRIER_X >> 4, z >> 4)) {
+                continue;
+            }
+            for (int y = 1; y <= AbyssLayout.LAIR_TALL; y++) {
+                if (level.getBlockState(p.set(AbbiEntity.BARRIER_X, fy + y, z)) != want) {
+                    level.setBlock(p, want, 2 | 16);
+                }
+            }
+        }
     }
 
     /**
