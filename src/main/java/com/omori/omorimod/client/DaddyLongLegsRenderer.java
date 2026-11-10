@@ -138,19 +138,43 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
         pose.popPose();
     }
 
+    /** What a figure of his countdown glitches into, now and then. */
+    private static final String GLITCHED = "#$%&@?/\\|<>*+=~";
+
+    /** The countdown as it shows at that moment of the world's time: its figures, one or another glitched now and then. */
+    static String glitched(String time, int moment) {
+        StringBuilder shown = new StringBuilder();
+        for (int i = 0; i < time.length(); i++) {
+            char c = time.charAt(i);
+            // (One of them, whichever: by how many there are. There are fifteen, picked as if sixteen once: the game went
+            // down the first time the sixteenth came up, a few seconds into any countdown.)
+            shown.append(c != ':' && h(moment * 13 + i, 520) < 0.08F
+                    ? GLITCHED.charAt(Math.min(GLITCHED.length() - 1, (int) (h(moment + i, 521) * GLITCHED.length()))) : c);
+        }
+        return shown.toString();
+    }
+
+    /** For tests: the countdown's figures at every moment of that many, none of them failing (how many glitched ones came up). */
+    public static int glitchedForTests(int moments) {
+        int glitched = 0;
+        for (int moment = 0; moment < moments; moment++) {
+            String shown = glitched("12:34:56", moment);
+            for (int i = 0; i < shown.length(); i++) {
+                glitched += GLITCHED.indexOf(shown.charAt(i)) >= 0 ? 1 : 0;
+            }
+        }
+        return glitched;
+    }
+
     /** Where he stood, while he is away: how long till he is back (hours, minutes, seconds), glitching. */
     private void countdown(DaddyLongLegsEntity daddy, long now, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         long left = Math.max(0, daddy.back() - now);
         long seconds = (left + 19) / 20;
         String time = String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
         int moment = (int) (now / 3);
-        StringBuilder shown = new StringBuilder();
-        for (int i = 0; i < time.length(); i++) {
-            char c = time.charAt(i);
-            shown.append(c != ':' && h(moment * 13 + i, 520) < 0.08F ? "#$%&@?/\\|<>*+=~".charAt((int) (h(moment + i, 521) * 16) % 16) : c);
-        }
+        String shown = glitched(time, moment);
         Font font = Minecraft.getInstance().font;
-        net.minecraft.network.chat.Component text = OmoriMenuScreen.text(net.minecraft.network.chat.Component.literal(shown.toString()));
+        net.minecraft.network.chat.Component text = OmoriMenuScreen.text(net.minecraft.network.chat.Component.literal(shown));
         float x = -font.width(text) / 2F;
         pose.pushPose();
         pose.translate((h(moment, 522) - 0.5F) * 0.04, HIGH * 0.45 + Mth.sin((now + partialTick) / 30F) * 0.05, 0);

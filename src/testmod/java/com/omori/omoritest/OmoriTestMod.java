@@ -14337,6 +14337,13 @@ public final class OmoriTestMod {
                 new net.minecraft.world.phys.AABB(spot, spot).inflate(8)).stream().findFirst().orElse(null);
     }
 
+    /** Whether this client has DADDY LONGLEGS near (away or not: his countdown is drawn where he stood), still running. */
+    private static boolean daddyOnScreen() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && mc.player != null && !mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.DaddyLongLegsEntity.class,
+                mc.player.getBoundingBox().inflate(48)).isEmpty();
+    }
+
     /** Through each of these lines in turn, as they come (confirmed). */
     private void through(String... keys) {
         for (String key : keys) {
@@ -14463,8 +14470,14 @@ public final class OmoriTestMod {
         });
         serverUntil(40, "...kept as lost", player -> com.omori.omorimod.headspace.DaddyLongLegs.lostForTests(player.server,
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND)) == 5);
-        serverUntil(200, "...he is there", player -> daddyAt(player) != null
-                && daddyAt(player).doing(player.serverLevel().getGameTime()) == com.omori.omorimod.headspace.DaddyLongLegsEntity.Doing.THERE);
+        // (The world's one, come into being there: not one saved there before, in a world that has been played in, which
+        // goes as soon as it is seen.)
+        serverUntil(500, "...he is there", player -> {
+            Vec3 at = com.omori.omorimod.headspace.DaddyLongLegs.spot();
+            var all = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.DaddyLongLegsEntity.class, new AABB(at, at).inflate(8));
+            return all.size() == 1 && all.get(0).tickCount > 40
+                    && all.get(0).doing(player.serverLevel().getGameTime()) == com.omori.omorimod.headspace.DaddyLongLegsEntity.Doing.THERE;
+        });
         serverCheck(1, "(talked to)", player -> {
             daddyAt(player).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
             return com.omori.omorimod.headspace.DaddyLongLegs.ASK.equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player));
@@ -14484,7 +14497,17 @@ public final class OmoriTestMod {
         });
         step(10, () -> screenshot("omoritest_daddy_menu.png"));
         step(1, () -> {
+            LOGGER.info("[OMORITEST] ...asking: the screen is {}", mc.screen == null ? null : mc.screen.getClass().getSimpleName());
             if (mc.screen instanceof com.omori.omorimod.client.DaddyScreen d) d.ask();
+        });
+        serverCheck(10, "(asked)", player -> {
+            var daddy = daddyAt(player);
+            LOGGER.info("[OMORITEST] ...asked: finding {}, playing {}, DIAMONDS lost {}, he is {} at {} blocks, OMORI {}",
+                    com.omori.omorimod.headspace.DaddyLongLegs.findingForTests(player.server), com.omori.omorimod.headspace.ForestStory.playingForTests(player),
+                    com.omori.omorimod.headspace.DaddyLongLegs.lostForTests(player.server, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND)),
+                    daddy == null ? null : daddy.doing(player.serverLevel().getGameTime()), daddy == null ? -1 : player.distanceTo(daddy),
+                    com.omori.omorimod.juice.JuiceUtil.isOmori(player));
+            return true;
         });
         serverUntil(60, "3 of them asked for: his goodbye", player -> com.omori.omorimod.headspace.DaddyLongLegs.findingForTests(player.server)
                 && com.omori.omorimod.headspace.DaddyLongLegs.GOODBYE.equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player)));
@@ -14499,6 +14522,19 @@ public final class OmoriTestMod {
         step(1, () -> mc.options.hideGui = true);
         step(10, () -> screenshot("omoritest_daddy_countdown.png"));
         step(1, () -> mc.options.hideGui = false);
+        // The user's crash (the game went down a few seconds into a countdown: one of its glitched figures was picked past
+        // the last there is): every figure it can show, at every moment; and it stays up on screen a good while.
+        step(1, () -> {
+            int glitched = -1;
+            try {
+                glitched = com.omori.omorimod.client.DaddyLongLegsRenderer.glitchedForTests(600000);
+            } catch (RuntimeException e) {
+                LOGGER.info("[OMORITEST] ...his countdown's figures: {}", e.toString());
+            }
+            LOGGER.info("[OMORITEST] ...{} glitched figures in 600000 moments of his countdown", glitched);
+            check("his countdown's figures, glitched now and then: every one of them there to be shown, at every moment of the world's time", glitched > 10000);
+        });
+        step(240, () -> check("...his countdown on screen twelve seconds on: the game still up", daddyOnScreen()));
         serverCheck(1, "...talked to while away: nothing", player -> {
             daddyAt(player).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
             return com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null;
