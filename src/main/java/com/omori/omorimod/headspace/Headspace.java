@@ -578,6 +578,8 @@ public final class Headspace {
         }
         // Its WATERMELONS (not smashed yet).
         com.omori.omorimod.melon.ForestMelons.place(blocks, level.getServer(), id);
+        // ABBI's pools there, one of her TENTACLES in each (what it brings once she is forgiven: abyss/AbbiPools).
+        com.omori.omorimod.abyss.AbbiPools.place(blocks, id, at, map);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int ty = -1; ty <= map.height; ty++) {
             for (int tx = -1; tx <= map.width; tx++) {

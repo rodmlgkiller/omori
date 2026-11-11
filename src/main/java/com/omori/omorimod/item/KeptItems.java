@@ -62,8 +62,14 @@ public final class KeptItems {
         }
     }
 
-    /** Whether {@code stack} may go into a slot of {@code container}: LOST DATA, by an OMORI, only into its own inventory. */
+    /**
+     * Whether {@code stack} may go into a slot of {@code container}: LOST DATA, by an OMORI, only into its own inventory;
+     * one of OMORI's knives, by anyone, only into a player's (those carried besides its own, for changing it: KnifeRules).
+     */
     public static boolean mayGoInto(Container container, ItemStack stack) {
+        if (KnifeRules.isKnife(stack)) {
+            return container instanceof Inventory;
+        }
         Player player = CLICKING.get();
         return !(isLostData(stack) && player != null && KnifeRules.isOmori(player) && !(container instanceof Inventory));
     }

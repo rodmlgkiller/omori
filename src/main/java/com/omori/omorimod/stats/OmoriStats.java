@@ -15,23 +15,35 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** OMORI's stats: the table values of a level (see {@link OmoriStatsConfig}), plus a charm, changed by an emotion. */
+/**
+ * OMORI's stats: the table values of a level (see {@link OmoriStatsConfig}), plus what its knife gives besides its
+ * attack damage and a charm, changed by an emotion.
+ */
 public record OmoriStats(int heart, int juice, double attack, double defense, double speed, double luck, double hit) {
 
     /**
-     * The stats an omori player has right now: its level's table row, plus its charm (at its battle ENERGY), with its
-     * emotion applied.
+     * The stats an omori player has right now: its level's table row, plus its knife's (item/KnifeRules) and its
+     * charm's (at its battle ENERGY), with its emotion applied.
      */
     public static OmoriStats current(Player player) {
-        OmoriStats stats = of(OmoriExp.getLevel(player), CharmUtil.worn(player), EmotionUtil.get(player), OmoriBattle.energy(player));
+        OmoriStats stats = of(OmoriExp.getLevel(player), com.omori.omorimod.item.KnifeRules.kind(player), CharmUtil.worn(player),
+                EmotionUtil.get(player), OmoriBattle.energy(player));
         // SNO-CONE: LUCK +20% too (its ATTACK, DEFENSE and SPEED act in OmoriCombat and as attribute modifiers).
         return player.hasEffect(ModEffects.SNO_CONE) ? new OmoriStats(stats.heart, stats.juice, stats.attack, stats.defense,
                 stats.speed, stats.luck * (1 + ModEffects.SNO_CONE_BOOST), stats.hit) : stats;
     }
 
     /** Also used by the EQUIP menu to preview another charm. */
-    public static OmoriStats of(int level, @Nullable Charm charm, Emotion emotion, int energy) {
-        return forLevel(level).withCharm(charm, energy).withEmotion(emotion);
+    public static OmoriStats of(int level, com.omori.omorimod.item.KnifeKind knife, @Nullable Charm charm, Emotion emotion, int energy) {
+        return forLevel(level).withKnife(knife).withCharm(charm, energy).withEmotion(emotion);
+    }
+
+    /**
+     * What one of OMORI's knives gives besides its attack damage: its DEF, SPD and LUCK (OMORI's weapons' table,
+     * item/KnifeKind). Its ATK is no stat here: it is what the knife itself hits for (ShinyKnifeItem).
+     */
+    public OmoriStats withKnife(com.omori.omorimod.item.KnifeKind knife) {
+        return new OmoriStats(heart, juice, attack, defense + knife.defense(), speed + knife.speed(), luck + knife.luck(), hit);
     }
 
     public static OmoriStats forLevel(int level) {

@@ -596,7 +596,8 @@ public class OmoriMenuScreen extends Screen {
 
     private OmoriStats stats(@Nullable Charm charm) {
         LocalPlayer player = player();
-        return OmoriStats.of(OmoriExp.getLevel(player), charm, EmotionUtil.get(player), OmoriBattle.energy(player));
+        return OmoriStats.of(OmoriExp.getLevel(player), com.omori.omorimod.item.KnifeRules.kind(player), charm, EmotionUtil.get(player),
+                OmoriBattle.energy(player));
     }
 
     // ---------------------------------------------------------------- drawing
@@ -781,7 +782,10 @@ public class OmoriMenuScreen extends Screen {
         box(graphics, 10, 438, 155, 37);
         drawCentered(graphics, text(Component.translatable(KEY + "equip.weapon")), 87, 355, WHITE);
         drawCentered(graphics, text(Component.translatable(KEY + "equip.charm")), 87, 417, WHITE);
-        Component knife = text(Component.translatable(KEY + "equip.knife"));
+        // (Its knife: whichever of OMORI's it has now, item/KnifeRules. Its name as OMORI writes it, in every language.)
+        net.minecraft.world.entity.player.Player self = net.minecraft.client.Minecraft.getInstance().player;
+        com.omori.omorimod.item.KnifeKind knifeKind = self == null ? com.omori.omorimod.item.KnifeKind.SHINY : com.omori.omorimod.item.KnifeRules.kind(self);
+        Component knife = text(Component.literal(knifeKind.caps()));
         Component charmName = text(Component.literal(worn == null ? "" : worn.name()));
         // Right of the hand.
         drawFitted(graphics, knife, 102, 386, 104, inside && equipSlot == 0 ? WHITE : GREY);
@@ -808,9 +812,10 @@ public class OmoriMenuScreen extends Screen {
         } else if (inside) {
             if (equipSlot == 0) {
                 box(graphics, 166, 237, 464, 108);
-                drawText(graphics, text(Component.translatable(KEY + "equip.knife")), 178, 247, WHITE, 1.25F);
-                drawFitted(graphics, text(Component.translatable(KEY + "equip.knife_description")), 178, 277, 440, WHITE, false);
-                drawFitted(graphics, text(Component.translatable(KEY + "equip.knife_effect")), 178, 300, 440, WHITE, false);
+                drawText(graphics, knife, 178, 247, WHITE, 1.25F);
+                // (What OMORI says of it; what it gives, and that the WEAPON is never another thing than its knife.)
+                drawFitted(graphics, text(Component.translatable("knife.omori." + knifeKind.id() + ".description")), 178, 277, 440, WHITE, false);
+                drawFitted(graphics, text(Component.translatable(KEY + "equip.knife_effect", knifeKind.stats(true))), 178, 300, 440, WHITE, false);
             } else {
                 drawDescription(graphics, worn);
             }

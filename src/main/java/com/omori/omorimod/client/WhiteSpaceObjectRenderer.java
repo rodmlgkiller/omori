@@ -127,7 +127,8 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         // Moved off the block's middle (right, up, forward as it faces), in blocks.
         pose.translate(object.offsetX(), object.offsetY(), object.offsetZ());
         if (object.pose() == WhiteSpaceObject.Pose.TENTACLE) {
-            drawTentacle(buffers, pose, texture, sheet, frame);
+            // (One of ABBI's pools: its puddle and her TENTACLE of blocks in it.)
+            PoolTentacle.draw(entity, buffers, pose, drawn(texture), sheet, frame);
             pose.popPose();
             return;
         }
@@ -298,28 +299,6 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
         float l = LAMP_W / 2;
         box(consumer, pose, cx - l, POST_H, cz - l, cx + l, POST_H + LAMP_H * 0.35F, cz + l, LAMP_PURPLE);
         box(consumer, pose, cx - l * 0.9F, POST_H + LAMP_H * 0.35F, cz - l * 0.9F, cx + l * 0.9F, POST_H + LAMP_H, cz + l * 0.9F, LAMP_PINK);
-    }
-
-    /**
-     * The TENTACLE (map 88, event 20): its puddle flat on the floor and the TENTACLE standing on it, a cut-out with
-     * some thickness like MEWO, both stepping through their drawings (the puddle's row, the TENTACLE's just under it).
-     */
-    private static void drawTentacle(MultiBufferSource buffers, PoseStack pose, ResourceLocation texture, WhiteSpaceObject.Sheet sheet,
-                                     int[] frame) {
-        pose.pushPose();
-        float pixel = 1 / sheet.pixelsPerBlock;
-        pose.scale(pixel, pixel, pixel);
-        int w = sheet.frameWidth, h = sheet.frameHeight;
-        float tw = sheet.width, th = sheet.height, y = 0.002F * sheet.pixelsPerBlock;
-        Matrix4f m = pose.last().pose();
-        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(drawn(texture)));
-        vertex(consumer, pose, m, -w / 2F, y, -h / 2F, frame[0] / tw, frame[1] / th);
-        vertex(consumer, pose, m, -w / 2F, y, h / 2F, frame[0] / tw, (frame[1] + h) / th);
-        vertex(consumer, pose, m, w / 2F, y, h / 2F, (frame[0] + w) / tw, (frame[1] + h) / th);
-        vertex(consumer, pose, m, w / 2F, y, -h / 2F, (frame[0] + w) / tw, frame[1] / th);
-        pose.translate(-w / 2F, 0, 0);
-        drawCutOut(consumer, pose, texture, sheet, frame[0], frame[1] + h, w, h);
-        pose.popPose();
     }
 
     /** A box of one colour (all six faces). */

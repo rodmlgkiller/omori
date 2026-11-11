@@ -194,6 +194,26 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /**
+     * omori:knife, players only: an OMORI's knife (item/KnifeData; KnifeRules): which one it has worn it into, whether
+     * ABBI's RED KNIFE has taken its place, and how much HEART it has taken off others with it. Kept on death.
+     */
+    public static final Supplier<AttachmentType<com.omori.omorimod.item.KnifeData>> KNIFE = ATTACHMENTS.register("knife",
+            () -> AttachmentType.builder(() -> com.omori.omorimod.item.KnifeData.NEW)
+                    .serialize(com.omori.omorimod.item.KnifeData.CODEC, data -> !data.equals(com.omori.omorimod.item.KnifeData.NEW))
+                    .copyOnDeath()
+                    .build());
+
+    /**
+     * omori:abbi_pools, players only: which of ABBI's pools across HEADSPACE have given that player their offering (a bit
+     * each, abyss/AbbiPools: empty puddles for it since). Kept on death.
+     */
+    public static final Supplier<AttachmentType<Integer>> ABBI_POOLS = ATTACHMENTS.register("abbi_pools",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(Codec.INT, mask -> mask != 0)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:battle, players only, not saved: the combat the player is in and its ENERGY (see OmoriBattle). */
     public static final Supplier<AttachmentType<BattleState>> BATTLE = ATTACHMENTS.register("battle",
             () -> AttachmentType.builder(() -> BattleState.NONE).build());

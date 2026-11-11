@@ -65,14 +65,28 @@ public class WhiteSpaceObjectBlock extends Block implements EntityBlock {
         return RenderShape.INVISIBLE;
     }
 
+    /** What is left of one of ABBI's TENTACLES for whoever it has given to: its puddle, flat on the ground, walked over. */
+    private static final VoxelShape EMPTY_PUDDLE = Block.box(0, 0, 0, 16, 0.5, 16);
+
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (emptyPuddle(context, pos)) {
+            return EMPTY_PUDDLE;
+        }
         return hiddenFrom(context, pos, object) ? Shapes.empty() : object.shape(state.getValue(FACING));
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (emptyPuddle(context, pos)) {
+            return Shapes.empty();
+        }
         return object.solid() && !hiddenFrom(context, pos, object) ? object.shape(state.getValue(FACING)) : Shapes.empty();
+    }
+
+    /** One of ABBI's pools whose TENTACLE is not there for that player (abyss/AbbiPools: each has its own). */
+    private boolean emptyPuddle(CollisionContext context, BlockPos pos) {
+        return object == WhiteSpaceObject.NR_TENTACLE && com.omori.omorimod.abyss.AbbiPools.emptyFor(context, pos);
     }
 
     /** Not there for that player (BLACK SPACE: each has its own way through, see BlackSpace.hiddenFor). */

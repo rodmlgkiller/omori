@@ -1,7 +1,12 @@
 package com.omori.omorimod.item;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -11,26 +16,37 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.Unbreakable;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 
+import java.util.List;
+
 /**
- * OMORI's SHINY KNIFE: 5 attack damage (like vanilla, the tooltip counts the 1 of the bare hand), 1.2 attack speed,
- * unbreakable, single target (no sweep); it digs as an iron pickaxe, axe and shovel. Omori players always have it in
- * the first hotbar slot (see KnifeRules), attack and dig with it whatever is selected; it
- * can never be dropped.
+ * One of OMORI's knives (KnifeKind: the SHINY KNIFE, the KNIFE, the DULL KNIFE, the RUSTY KNIFE, the RED KNIFE; the class
+ * keeps the first one's name: it was the only one): as much attack damage as its ATK in OMORI (the SHINY KNIFE's 5:
+ * like vanilla, the tooltip counts the 1 of the bare hand), 1.2 attack speed, unbreakable, single target (no sweep); it
+ * digs as an iron pickaxe, axe and shovel. Omori players always have theirs in the first hotbar slot (see KnifeRules),
+ * attack and dig with it whatever is selected; it can never be dropped.
+ * <p>
+ * Any other one an OMORI holds (out of the creative tab: its own never leaves its slot) is for changing its knife (the
+ * user's): held in its main hand, used while sneaking, it is OMORI's knife from then on, and the one it had is in its
+ * hand instead (KnifeRules#swap).
  */
 public class ShinyKnifeItem extends SwordItem {
 
-    /** Added to the player's 1 base attack damage: 5 in total. */
-    public static final double ATTACK_DAMAGE_BONUS = 4;
+    /** The SHINY KNIFE's, added to the player's 1 base attack damage: 5 in total (what OMORI's enemies are measured by: OmoriFoe). */
+    public static final double ATTACK_DAMAGE_BONUS = KnifeKind.SHINY.attack() - 1;
     /** 4 - 2.8 = 1.2 attacks per second (before OMORI's SPEED). */
     public static final double ATTACK_SPEED_BONUS = -2.8;
 
-    public ShinyKnifeItem() {
+    private final KnifeKind kind;
+
+    public ShinyKnifeItem(KnifeKind kind) {
         super(Tiers.IRON, new Item.Properties()
                 .stacksTo(1)
                 .rarity(Rarity.COMMON) // white name
@@ -38,16 +54,57 @@ public class ShinyKnifeItem extends SwordItem {
                 .component(DataComponents.UNBREAKABLE, new Unbreakable(false))
                 .attributes(ItemAttributeModifiers.builder()
                         .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID,
-                                ATTACK_DAMAGE_BONUS, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                                kind.attack() - 1, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
                         .add(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID,
                                 ATTACK_SPEED_BONUS, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
                         .build()));
+        this.kind = kind;
+    }
+
+    /** Which of OMORI's knives it is. */
+    public KnifeKind kind() {
+        return kind;
+    }
+
+    /** (ABBI's RED KNIFE: its name red.) */
+    @Override
+    public Component getName(ItemStack stack) {
+        Component name = super.getName(stack);
+        return kind == KnifeKind.RED ? name.copy().withStyle(ChatFormatting.RED) : name;
     }
 
     /** Q / ctrl+Q never throw it. */
     @Override
     public boolean onDroppedByPlayer(ItemStack item, Player player) {
         return false;
+    }
+
+    /**
+     * Another knife than its own (that one is in its slot, never in its hand as something held) in an OMORI's main hand,
+     * used while it sneaks: its knife is that one from now on, the one it had in its hand instead.
+     */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && KnifeRules.isOmori(player)
+                && player.getInventory().selected != KnifeRules.KNIFE_SLOT) {
+            if (player instanceof ServerPlayer server) {
+                return InteractionResultHolder.consume(KnifeRules.swap(server, held));
+            }
+            return InteractionResultHolder.success(held);
+        }
+        return super.use(level, player, hand);
+    }
+
+    /** What OMORI says of it, what else it gives besides its attack damage, and how an OMORI makes it its knife. */
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        lines.add(Component.translatable("knife.omori." + kind.id() + ".description").withStyle(ChatFormatting.GRAY));
+        String more = kind.stats(false);
+        if (!more.isEmpty()) {
+            lines.add(Component.literal(more).withStyle(ChatFormatting.BLUE));
+        }
+        lines.add(Component.translatable("knife.omori.swap_hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     /** A knife hits one target: no sword sweep. It digs as an iron pickaxe, axe and shovel do. */

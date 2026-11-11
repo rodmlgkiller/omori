@@ -55,7 +55,8 @@ public final class NeighborsStory {
             case NR_BLENDER -> say(player, "blender");
             case NR_BEAN -> say(player, "bean");
             case NR_BASEBALL -> say(player, "baseball");
-            case NR_TENTACLE -> say(player, "tentacle");
+            // (One of ABBI's pools, here and in the Vast Forest: what it says, what it brings once she is forgiven.)
+            case NR_TENTACLE -> com.omori.omorimod.abyss.AbbiPools.use(player, pos);
             case NR_TOP_DOOR -> {
                 level.playSound(null, pos, ModSounds.NEIGHBORS_DOOR_UNLOCK.value(), SoundSource.BLOCKS, 1, 1);
                 Headspace.enterFromNeighbors(player);

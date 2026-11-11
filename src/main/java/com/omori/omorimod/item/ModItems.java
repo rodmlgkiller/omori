@@ -26,7 +26,16 @@ public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(OmoriMod.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, OmoriMod.MOD_ID);
 
-    public static final DeferredItem<ShinyKnifeItem> SHINY_KNIFE = ITEMS.register("shiny_knife", ShinyKnifeItem::new);
+    /**
+     * OMORI's knives (KnifeKind): the one an OMORI has is always in its first hotbar slot (KnifeRules), worn from one
+     * into the next as it is used, the RED KNIFE given by one of ABBI's TENTACLES (abyss/AbbiPools). Taken out of the
+     * creative tab, they are for changing it (ShinyKnifeItem#use).
+     */
+    public static final DeferredItem<ShinyKnifeItem> SHINY_KNIFE = ITEMS.register("shiny_knife", () -> new ShinyKnifeItem(KnifeKind.SHINY));
+    public static final DeferredItem<ShinyKnifeItem> KNIFE = ITEMS.register("knife", () -> new ShinyKnifeItem(KnifeKind.KNIFE));
+    public static final DeferredItem<ShinyKnifeItem> DULL_KNIFE = ITEMS.register("dull_knife", () -> new ShinyKnifeItem(KnifeKind.DULL));
+    public static final DeferredItem<ShinyKnifeItem> RUSTY_KNIFE = ITEMS.register("rusty_knife", () -> new ShinyKnifeItem(KnifeKind.RUSTY));
+    public static final DeferredItem<ShinyKnifeItem> RED_KNIFE = ITEMS.register("red_knife", () -> new ShinyKnifeItem(KnifeKind.RED));
     public static final DeferredItem<SnackItem> BREAD = ITEMS.register("bread", () -> new SnackItem(() -> PocketItem.BREAD));
     /** What the playground's RECYCLING MACHINE asks for first (recycle/RecycleMachine): glitching all over. */
     public static final DeferredItem<LostDataItem> LOST_DATA = ITEMS.register("lost_data", LostDataItem::new);

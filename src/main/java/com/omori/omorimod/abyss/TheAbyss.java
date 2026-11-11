@@ -565,8 +565,14 @@ public final class TheAbyss {
         data.setDirty();
     }
 
+    /** That player's client told ABBI's fate and its own pools of hers (AbbiPools), none of them sinking now. */
     static void sync(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new AbyssStatePayload(abbi(player.server).ordinal()));
+        sync(player, 0);
+    }
+
+    /** ...those of {@code sinking} (their bits) with their TENTACLE sinking into them now: it has just given. */
+    static void sync(ServerPlayer player, int sinking) {
+        PacketDistributor.sendToPlayer(player, new AbyssStatePayload(abbi(player.server).ordinal(), AbbiPools.mask(player), sinking));
     }
 
     /** How far THE ABYSS has been built (AbyssBuilder). */

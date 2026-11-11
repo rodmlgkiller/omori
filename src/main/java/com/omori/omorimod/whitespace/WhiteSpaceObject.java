@@ -56,10 +56,11 @@ public enum WhiteSpaceObject {
     /** Character 4: the toaster; making TOAST plays its drawings (see the renderer) and leaves the TOAST in it. */
     NR_TOASTER("nr_toaster", Sheet.NR_OBJECTS, Pose.STANDING, row(4, 1), false, 0, 0, 0, 0, 2, 0, 5, 14, 9, 11, true),
     /**
-     * Character 6: the TENTACLE: its puddle flat on the floor (2 x 2 blocks), the TENTACLE standing on it (with some
-     * thickness, as MEWO), both stepping through their drawings.
+     * Character 6: the TENTACLE, one of ABBI's (event 20; abyss/AbbiPools: this one and those in the Vast Forest, what
+     * they say and bring): its pool flat on the floor, 2 x 2 blocks, stepping through its drawings as OMORI's does (step
+     * animation at move speed 1: 400 ms), and the TENTACLE standing in it, of blocks (client/PoolTentacle).
      */
-    NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, row(8, 3), true, 300, 0, 0, 0, 4, 0, 4, 12, 16, 12, true),
+    NR_TENTACLE("nr_tentacle", Sheet.NR_DECOR, Pose.TENTACLE, row(8, 3), true, 400, 0, 0, 0, 2, 0, 4, 14, 21, 12, true),
     NR_HEAD("nr_head", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 0), false, 0, 0, 0, 0, 0, 0, 6, 16, 10, 10, true),
     NR_PRESENT("nr_present", Sheet.NR_OBJECTS, Pose.STANDING, cell(6, 1), false, 0, 0, 0, 0, 4, 0, 6, 12, 10, 10, true),
     NR_BASEBALL("nr_baseball", Sheet.NR_OBJECTS, Pose.LYING, cell(6, 2), false, 0, 0, 0, 0, 1, 0, 1, 15, 1, 15, false),

@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.abyss.AbbiPools;
 import com.omori.omorimod.abyss.AbyssBuilder;
 import com.omori.omorimod.abyss.AbyssLayout;
 import com.omori.omorimod.abyss.TheAbyss;
@@ -12,6 +13,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -33,6 +35,9 @@ import java.util.List;
  * <li>/abyss abbi revive: ABBI back in her lair, asleep, never fought (the HANGMAN back with her), however she was left
  * and as often as it is asked (she wakes as soon as anyone not just watching comes near, whatever it plays as); spare:
  * forgiven; kill: gone, her EYE left where she was;</li>
+ * <li>/abyss tentacles: her pools across HEADSPACE (abyss/AbbiPools), where each is, what it brings and how it is for
+ * whoever asks; tp (1 .. 5): set down in front of one; reset [targets]: theirs as before any gave (their knife the SHINY
+ * KNIFE again), to be given again;</li>
  * <li>/abyss regenerate: THE ABYSS built again from its maps, its creatures and figures put back (whoever is down there
  * set down at its ENTRANCE); /abyss reset: all of it as the first time (regenerated, ABBI asleep);</li>
  * <li>/abyss status: how it is.</li>
@@ -69,9 +74,58 @@ public final class AbyssCommand {
                         .then(Commands.literal("revive").executes(ctx -> abbi(ctx, TheAbyss.Abbi.THERE)))
                         .then(Commands.literal("spare").executes(ctx -> abbi(ctx, TheAbyss.Abbi.SPARED)))
                         .then(Commands.literal("kill").executes(ctx -> abbi(ctx, TheAbyss.Abbi.GONE))))
+                .then(Commands.literal("tentacles")
+                        .executes(AbyssCommand::tentacles)
+                        .then(Commands.literal("tp").then(Commands.argument("pool", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, AbbiPools.POOLS.size()))
+                                .executes(ctx -> tentacleTp(ctx, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "pool")))))
+                        .then(Commands.literal("reset")
+                                .executes(ctx -> tentaclesReset(ctx, List.of(ctx.getSource().getPlayerOrException())))
+                                .then(Commands.argument("targets", EntityArgument.players())
+                                        .executes(ctx -> tentaclesReset(ctx, EntityArgument.getPlayers(ctx, "targets"))))))
                 .then(Commands.literal("regenerate").executes(AbyssCommand::regenerate))
                 .then(Commands.literal("reset").executes(AbyssCommand::reset))
                 .then(Commands.literal("status").executes(AbyssCommand::status)));
+    }
+
+    /** ABBI's pools across HEADSPACE (abyss/AbbiPools): where each is, what it brings, and how it is for whoever asks. */
+    private static int tentacles(CommandContext<CommandSourceStack> context) {
+        ServerPlayer asking = context.getSource().getPlayer();
+        for (AbbiPools.Pool pool : AbbiPools.POOLS) {
+            BlockPos at = AbbiPools.pos(pool);
+            Component state = Component.translatable(KEY + "tentacles." + (asking != null && AbbiPools.emptyFor(asking, pool) ? "empty" : "there"));
+            context.getSource().sendSuccess(() -> Component.translatable(KEY + "tentacles.pool", pool.index() + 1,
+                    Component.translatable("abyss." + OmoriMod.MOD_ID + ".pool.at." + pool.key()), at.getX(), at.getY(), at.getZ(),
+                    AbbiPools.giftName(pool), state), false);
+        }
+        return AbbiPools.POOLS.size();
+    }
+
+    /** Whoever asks, set down in front of one of them. */
+    private static int tentacleTp(CommandContext<CommandSourceStack> context, int number) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        AbbiPools.Pool pool = AbbiPools.POOLS.get(number - 1);
+        if (pool.map() == com.omori.omorimod.headspace.Headspace.NEIGHBORS_ROOM) {
+            com.omori.omorimod.neighbors.NeighborsRoom.arrive(player);
+            BlockPos at = AbbiPools.pos(pool);
+            player.teleportTo(player.serverLevel(), at.getX() + 3.5, at.getY(), at.getZ() + 0.5, 90, 10);
+        } else {
+            if (!com.omori.omorimod.headspace.ForestSegments.open(player.server, pool.map())) {
+                throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(Component.translatable(KEY + "tentacles.closed")).create();
+            }
+            // (The tile under it, looking up at it.)
+            com.omori.omorimod.headspace.Headspace.go(player, pool.map(), pool.tx(), pool.ty() + 1, 8);
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(KEY + "tentacles.tp", number,
+                Component.translatable("abyss." + OmoriMod.MOD_ID + ".pool.at." + pool.key())), true);
+        return 1;
+    }
+
+    private static int tentaclesReset(CommandContext<CommandSourceStack> context, Collection<ServerPlayer> targets) {
+        for (ServerPlayer target : targets) {
+            AbbiPools.reset(target);
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(KEY + "tentacles.reset", targets.size()), true);
+        return targets.size();
     }
 
     private static AbyssLayout.Floor floor(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

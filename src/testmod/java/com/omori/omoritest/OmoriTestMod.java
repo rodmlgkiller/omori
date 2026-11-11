@@ -11034,6 +11034,431 @@ public final class OmoriTestMod {
         sectionsDrowning(mc);
         sectionsDeepWellRework(mc);
         sectionsAbyss(mc);
+        sectionsTentacles(mc);
+        sectionsKnives(mc);
+    }
+
+    /** Whether an OMORI's knife is that one: the one kept with it, and the item in its knife's slot. */
+    private static boolean knifeIs(ServerPlayer player, com.omori.omorimod.item.KnifeKind kind) {
+        return KnifeRules.kind(player) == kind && com.omori.omorimod.item.KnifeKind.of(player.getInventory().getItem(KnifeRules.KNIFE_SLOT)) == kind;
+    }
+
+    /** The nearest of the test's iron golems hit by the player, as its own melee hit (its attack ready). */
+    private static void knifeHit(ServerPlayer player) {
+        player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, player.getBoundingBox().inflate(8)).stream().findFirst()
+                .ifPresent(golem -> {
+                    golem.invulnerableTime = 0;
+                    golem.setHealth(golem.getMaxHealth());
+                    fullSwing(player);
+                    player.attack(golem);
+                });
+    }
+
+    /** The player's attack ready, as after waiting out its swing (the tests hit one after another). */
+    private static void fullSwing(ServerPlayer player) {
+        try {
+            var ticker = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
+            ticker.setAccessible(true);
+            ticker.setInt(player, 100);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** What a command gives back, run as the player with that permission level; Integer.MIN_VALUE: it could not be run. */
+    private static int runAs(ServerPlayer player, int permission, String command) {
+        try {
+            return player.server.getCommands().getDispatcher().execute(command, player.createCommandSourceStack().withPermission(permission));
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return Integer.MIN_VALUE;
+        }
+    }
+
+    /** One of /omoriknife info's lines' key (the last word of it), or the line itself. */
+    private static List<String> knifeInfo(ServerPlayer player) {
+        return com.omori.omorimod.commands.OmoriKnifeCommand.lines(player).stream()
+                .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
+    }
+
+    /**
+     * OMORI's knives (the user's): the knife wears into the next after so much HEART taken with it in melee (SHINY KNIFE,
+     * KNIFE, DULL KNIFE, RUSTY KNIFE), each with OMORI's own stats; the creative tab's knives change it (held in the main
+     * hand, used sneaking); /omoriknife tells of it.
+     */
+    private void sectionsKnives(Minecraft mc) {
+        var shiny = com.omori.omorimod.item.KnifeKind.SHINY;
+        var knife = com.omori.omorimod.item.KnifeKind.KNIFE;
+        var dull = com.omori.omorimod.item.KnifeKind.DULL;
+        var rusty = com.omori.omorimod.item.KnifeKind.RUSTY;
+        var red = com.omori.omorimod.item.KnifeKind.RED;
+
+        section("knives.wear");
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "omoriexp @s level 20", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "kill @e[type=iron_golem,distance=..30]",
+                "kill @e[type=silverfish,distance=..30]", "abyss tentacles reset", "omoriknife set shiny_knife",
+                "summon minecraft:iron_golem 1000.5 -60 1003.5 {NoAI:1b,PersistenceRequired:1b}");
+        serverCheck(10, "a new SHINY KNIFE in its slot, nothing dealt with it; it hits for its 5 and ATK 35 / 10", player ->
+                knifeIs(player, shiny) && KnifeRules.data(player).dealt() == 0 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 8.5)
+                        && near(OmoriStats.current(player).speed(), OmoriStats.forLevel(20).speed()));
+        float[] before = {0};
+        serverCheck(1, "a melee hit of its own: the HEART it took counted for its knife (between the least and a critical one's)", player -> {
+            double totalBefore = KnifeRules.data(player).total();
+            knifeHit(player);
+            before[0] = KnifeRules.data(player).dealt();
+            LOGGER.info("[OMORITEST] ...one hit: {} dealt", before[0]);
+            return before[0] >= 8.5 * 0.8 - 0.01 && before[0] <= 8.5 * 1.2 * 1.5 + 2.01
+                    && Math.abs(KnifeRules.data(player).total() - totalBefore - before[0]) < 0.01;
+        });
+        serverCheck(1, "...with another thing selected too (OMORI hits with its knife whatever it holds)", player -> {
+            player.getInventory().selected = 4;
+            knifeHit(player);
+            float now = KnifeRules.data(player).dealt();
+            player.getInventory().selected = 0;
+            return now > before[0] + 6;
+        });
+        serverCheck(1, "what is not its knife's hit is not counted (something else of its hurting it)", player -> {
+            float was = KnifeRules.data(player).dealt();
+            var golem = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, player.getBoundingBox().inflate(8))
+                    .stream().findFirst().orElse(null);
+            if (golem == null) {
+                return false;
+            }
+            float heartBefore = golem.getHealth();
+            golem.invulnerableTime = 0;
+            golem.hurt(player.damageSources().indirectMagic(golem, player), 6);
+            return golem.getHealth() < heartBefore && KnifeRules.data(player).dealt() == was;
+        });
+        commands(1, "kill @e[type=chicken,distance=..30]", "summon minecraft:chicken 1002.5 -60 1002.5 {NoAI:1b,Health:2f}");
+        serverCheck(5, "no more counted than the HEART its target had (a chicken with 2 left)", player -> {
+            float was = KnifeRules.data(player).dealt();
+            var chicken = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.Chicken.class, player.getBoundingBox().inflate(8))
+                    .stream().findFirst().orElse(null);
+            if (chicken == null) {
+                return false;
+            }
+            fullSwing(player);
+            player.attack(chicken);
+            float got = KnifeRules.data(player).dealt() - was;
+            LOGGER.info("[OMORITEST] ...the chicken: {} counted", got);
+            return got > 0 && got <= 2.001;
+        });
+        // The SHINY KNIFE wears into the KNIFE after 7 000.
+        commands(1, "omoriknife damage set 6999");
+        serverCheck(2, "6 999 dealt: still the SHINY KNIFE", player -> knifeIs(player, shiny) && near(KnifeRules.data(player).dealt(), 6999)
+                && knifeInfo(player).equals(List.of("knife", "description", "wear", "total")));
+        step(1, () -> withServerPlayer(OmoriTestMod::knifeHit));
+        serverCheck(2, "one more hit, 7 000 passed: its knife is the KNIFE, new (nothing dealt with it), its OMORI told", player ->
+                knifeIs(player, knife) && KnifeRules.data(player).dealt() == 0 && KnifeRules.data(player).total() > 7000);
+        step(4, () -> check("\"Your SHINY KNIFE is now a KNIFE.\"", lineIs("knife.omori.worn")));
+        step(1, () -> check("its client sees the KNIFE in its slot", com.omori.omorimod.item.KnifeKind.of(mc.player.getInventory().getItem(0)) == knife));
+        serverCheck(1, "the KNIFE: ATK +7, SPD +2 (it hits for 7 and ATK 35 / 10; SPEED 2 more)", player ->
+                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 10.5)
+                        && near(OmoriStats.current(player).speed(), OmoriStats.forLevel(20).speed() + 2)
+                        && near(OmoriStats.current(player).luck(), OmoriStats.forLevel(20).luck())
+                        && near(OmoriStats.current(player).defense(), OmoriStats.forLevel(20).defense()));
+        step(1, () -> mc.options.hideGui = false);
+        step(30, () -> screenshot("omoritest_knife_worn.png"));
+        // The KNIFE into the DULL KNIFE after 12 000 more.
+        commands(1, "omoriknife damage set 11999");
+        step(2, () -> withServerPlayer(OmoriTestMod::knifeHit));
+        serverCheck(2, "12 000 with the KNIFE: the DULL KNIFE (ATK +9, SPD +4, LUCK +2)", player -> knifeIs(player, dull)
+                && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 12.5)
+                && near(OmoriStats.current(player).speed(), OmoriStats.forLevel(20).speed() + 4)
+                && near(OmoriStats.current(player).luck(), OmoriStats.forLevel(20).luck() + 2));
+        // The DULL KNIFE into the RUSTY KNIFE after 8 000 more; that one stays.
+        commands(1, "omoriknife damage set 7999");
+        step(2, () -> withServerPlayer(OmoriTestMod::knifeHit));
+        serverCheck(2, "8 000 with the DULL KNIFE: the RUSTY KNIFE (ATK +11, DEF +2, SPD +6, LUCK +4)", player -> knifeIs(player, rusty)
+                && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 14.5)
+                && near(OmoriStats.current(player).defense(), OmoriStats.forLevel(20).defense() + 2)
+                && near(OmoriStats.current(player).speed(), OmoriStats.forLevel(20).speed() + 6)
+                && near(OmoriStats.current(player).luck(), OmoriStats.forLevel(20).luck() + 4));
+        commands(1, "omoriknife damage add 500000");
+        step(2, () -> withServerPlayer(OmoriTestMod::knifeHit));
+        serverCheck(2, "the RUSTY KNIFE wears no further, whatever is dealt with it", player -> knifeIs(player, rusty)
+                && KnifeRules.data(player).dealt() > 500000 && knifeInfo(player).equals(List.of("knife", "description", "last", "total")));
+        serverCheck(1, "the knife's slot is still locked (nothing takes it out)", player -> {
+            player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 0, ClickType.PICKUP, player);
+            return player.inventoryMenu.getCarried().isEmpty() && knifeIs(player, rusty);
+        });
+
+        section("knives.swap");
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "emotion @s neutral", "charm @s equip none", "omoriexp @s level 20",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "abyss tentacles reset", "omoriknife set shiny_knife", "clear @s");
+        step(5, () -> {
+            var tab = ModItems.TAB.get();
+            tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(mc.level.enabledFeatures(), true, mc.level.registryAccess()));
+            var shown = tab.getDisplayItems().stream().map(ItemStack::getItem).collect(java.util.stream.Collectors.toSet());
+            check("OMORI's five knives are in its creative tab", java.util.Arrays.stream(com.omori.omorimod.item.KnifeKind.values())
+                    .allMatch(kind -> shown.contains(kind.item())));
+        });
+        commands(1, "item replace entity @s hotbar.3 with omori:rusty_knife", "item replace entity @s hotbar.5 with omori:dull_knife");
+        serverCheck(10, "other knives than its own stay where they are put (its own still the SHINY KNIFE, in its slot)", player ->
+                knifeIs(player, shiny) && player.getInventory().getItem(3).is(ModItems.RUSTY_KNIFE.get()) && player.getInventory().getItem(5).is(ModItems.DULL_KNIFE.get()));
+        serverCheck(1, "one of them is moved about its inventory as anything (not into its knife's slot)", player -> {
+            player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT + 5, 0, ClickType.PICKUP, player);
+            boolean carried = player.inventoryMenu.getCarried().is(ModItems.DULL_KNIFE.get());
+            player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 0, ClickType.PICKUP, player);
+            boolean notInto = player.inventoryMenu.getCarried().is(ModItems.DULL_KNIFE.get()) && knifeIs(player, shiny);
+            player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT + 6, 0, ClickType.PICKUP, player);
+            return carried && notInto && player.inventoryMenu.getCarried().isEmpty() && player.getInventory().getItem(6).is(ModItems.DULL_KNIFE.get());
+        });
+        serverCheck(1, "nor thrown away (Q)", player -> {
+            player.getInventory().selected = 3;
+            boolean dropped = player.drop(false);
+            return !dropped && player.getInventory().getItem(3).is(ModItems.RUSTY_KNIFE.get());
+        });
+        serverCheck(1, "held in its main hand and used without sneaking: nothing changes", player -> {
+            player.getInventory().selected = 3;
+            player.setShiftKeyDown(false);
+            player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+            return knifeIs(player, shiny) && player.getInventory().getItem(3).is(ModItems.RUSTY_KNIFE.get());
+        });
+        serverCheck(1, "used sneaking: its knife is the RUSTY KNIFE, new; the SHINY KNIFE it had in its hand instead", player -> {
+            player.setShiftKeyDown(true);
+            player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+            player.setShiftKeyDown(false);
+            return knifeIs(player, rusty) && player.getInventory().getItem(3).is(ModItems.SHINY_KNIFE.get()) && KnifeRules.data(player).dealt() == 0;
+        });
+        step(4, () -> check("\"Your knife is now the RUSTY KNIFE.\"", lineIs("knife.omori.swapped")));
+        serverCheck(1, "it hits as the RUSTY KNIFE at once, with the other knife in its hand (11 and ATK 35 / 10)", player ->
+                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 14.5) && KnifeRules.isKnife(player.getWeaponItem())
+                        && com.omori.omorimod.item.KnifeKind.of(player.getWeaponItem()) == rusty);
+        // The same as a player does it: the other knife selected, sneaking, the use key.
+        step(1, () -> selectSlot(6));
+        step(3, () -> mc.options.keyShift.setDown(true));
+        step(6, () -> mc.options.keyUse.setDown(true));
+        step(3, () -> mc.options.keyUse.setDown(false));
+        step(1, () -> mc.options.keyShift.setDown(false));
+        serverCheck(6, "sneaking and the use key, the DULL KNIFE selected: its knife is the DULL KNIFE, the RUSTY KNIFE in its hand", player ->
+                knifeIs(player, dull) && player.getInventory().getItem(6).is(ModItems.RUSTY_KNIFE.get()));
+        step(1, () -> check("...its client sees both", com.omori.omorimod.item.KnifeKind.of(mc.player.getInventory().getItem(0)) == dull
+                && mc.player.getInventory().getItem(6).is(ModItems.RUSTY_KNIFE.get())));
+        step(1, () -> mc.options.hideGui = false);
+        step(20, () -> screenshot("omoritest_knife_swapped.png"));
+        commands(1, "item replace entity @s hotbar.7 with omori:dull_knife");
+        step(1, () -> selectSlot(7));
+        serverCheck(5, "the same knife as it has: nothing changes (\"Your knife is a DULL KNIFE already.\")", player -> {
+            float dealtBefore = KnifeRules.data(player).dealt();
+            player.setShiftKeyDown(true);
+            player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+            player.setShiftKeyDown(false);
+            return knifeIs(player, dull) && player.getInventory().getItem(7).is(ModItems.DULL_KNIFE.get()) && KnifeRules.data(player).dealt() == dealtBefore;
+        });
+        step(4, () -> check("...told so", lineIs("knife.omori.same")));
+        // The RED KNIFE out of the creative tab: over the one it had.
+        commands(1, "item replace entity @s hotbar.8 with omori:red_knife");
+        step(1, () -> selectSlot(8));
+        serverCheck(5, "the creative tab's RED KNIFE used sneaking: its knife is the RED KNIFE (ATK +13, DEF +6, SPD +6, LUCK +6)", player -> {
+            player.setShiftKeyDown(true);
+            player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+            player.setShiftKeyDown(false);
+            return knifeIs(player, red) && KnifeRules.data(player).kind() == dull && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 16.5)
+                    && near(OmoriStats.current(player).defense(), OmoriStats.forLevel(20).defense() + 6)
+                    && near(OmoriStats.current(player).speed(), OmoriStats.forLevel(20).speed() + 6)
+                    && near(OmoriStats.current(player).luck(), OmoriStats.forLevel(20).luck() + 6);
+        });
+        commands(1, "class @s none");
+        serverCheck(5, "no OMORI any more: no knife of OMORI's left on it", player -> player.getInventory().items.stream().noneMatch(KnifeRules::isKnife));
+        commands(1, "class @s omori");
+        serverCheck(5, "an OMORI again: the knife it had (the RED KNIFE) in its slot", player -> knifeIs(player, red));
+        step(1, () -> selectSlot(0));
+
+        section("knives.command");
+        commands(1, "class @s omori", "gamemode creative", "omoriexp @s level 20", "abyss tentacles reset", "omoriknife set knife", "omoriknife damage set 3000");
+        serverCheck(5, "/omoriknife info: its knife, what is said of it, what it has dealt with it out of what wears it, with all its knives", player -> {
+            List<Component> lines = com.omori.omorimod.commands.OmoriKnifeCommand.lines(player);
+            lines.forEach(line -> LOGGER.info("[OMORITEST] ...{}", line.getString()));
+            Object[] wear = lines.get(2).getContents() instanceof TranslatableContents t ? t.getArgs() : new Object[0];
+            return knifeInfo(player).equals(List.of("knife", "description", "wear", "total")) && wear.length == 6 && wear[0].equals("3,000") && wear[1].equals("12,000")
+                    && wear[2].equals(25) && wear[3].equals("9,000") && wear[4].equals("DULL KNIFE") && wear[5].equals("ATK +9, SPD +4, LUCK +2")
+                    && lines.get(0).getString().contains("KNIFE") && lines.get(0).getString().contains("ATK +7, SPD +2");
+        });
+        serverCheck(1, "anyone may ask for its own (it gives back what was dealt); only whoever runs the world sets it or asks for another's", player ->
+                runAs(player, 0, "omoriknife info") == 3000 && runAs(player, 0, "omoriknife set rusty_knife") == Integer.MIN_VALUE
+                        && runAs(player, 0, "omoriknife damage add 5") == Integer.MIN_VALUE && runAs(player, 0, "omoriknife info @s") == Integer.MIN_VALUE
+                        && runAs(player, 2, "omoriknife info @s") == 3000 && knifeIs(player, knife));
+        serverCheck(1, "/omoriknife damage add: counted as dealt (and it wears by it); set: just that much", player ->
+                runAs(player, 2, "omoriknife damage add 500") == 1 && near(KnifeRules.data(player).dealt(), 3500)
+                        && runAs(player, 2, "omoriknife damage add 9000") == 1 && knifeIs(player, dull) && KnifeRules.data(player).dealt() == 0
+                        && runAs(player, 2, "omoriknife damage set 10") == 1 && near(KnifeRules.data(player).dealt(), 10));
+        serverCheck(1, "/omoriknife set: each of the five; no such knife: an error", player -> {
+            boolean all = true;
+            for (var kind : com.omori.omorimod.item.KnifeKind.values()) {
+                all &= runAs(player, 2, "omoriknife set " + kind.id()) == 1 && knifeIs(player, kind);
+            }
+            return all && runAs(player, 2, "omoriknife set spoon") == Integer.MIN_VALUE;
+        });
+        serverCheck(1, "the RED KNIFE: told as ABBI's gift, over the knife it had", player ->
+                runAs(player, 2, "omoriknife set dull_knife") == 1 && runAs(player, 2, "omoriknife set red_knife") == 1
+                        && knifeInfo(player).equals(List.of("knife", "description", "red", "total")) && KnifeRules.data(player).kind() == dull);
+        commands(1, "class @s none");
+        serverCheck(5, "of whoever is no OMORI: an error", player -> runAs(player, 2, "omoriknife info") == Integer.MIN_VALUE);
+        commands(1, "class @s omori", "omoriknife set shiny_knife");
+    }
+
+    /** One of ABBI's pools: the block of its TENTACLE there, and its puddle's block entity. */
+    private static boolean poolThere(ServerPlayer player, com.omori.omorimod.abyss.AbbiPools.Pool pool) {
+        net.minecraft.server.level.ServerLevel level = player.server.getLevel(com.omori.omorimod.abyss.AbbiPools.levelOf(pool));
+        BlockPos at = com.omori.omorimod.abyss.AbbiPools.pos(pool);
+        return level != null && level.getBlockState(at).is(WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TENTACLE))
+                && level.getBlockEntity(at) != null && com.omori.omorimod.abyss.AbbiPools.at(level, at) == pool;
+    }
+
+    /** The camera before one of ABBI's pools (a little over it, from the south), nothing else on screen. */
+    private void poolView(Minecraft mc, com.omori.omorimod.abyss.AbbiPools.Pool pool, String name) {
+        step(1, () -> {
+            Vec3 at = Vec3.atBottomCenterOf(com.omori.omorimod.abyss.AbbiPools.pos(pool));
+            mc.options.hideGui = true;
+            cameraAt(at.add(-2.4, 1.7, 2.6), at.add(0, 0.6, 0));
+        });
+        step(8, () -> screenshot("omoritest_pool_" + name + ".png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+    }
+
+    /**
+     * One of ABBI's pools used by an OMORI she is forgiven for: her line, its gift, her poke, "ABBI gave you...", and its
+     * TENTACLE sinking into its pool: an empty puddle for it from then on.
+     */
+    private void poolGives(Minecraft mc, com.omori.omorimod.abyss.AbbiPools.Pool pool, String name, Predicate<ServerPlayer> has) {
+        serverCheck(2, name + ": used, ABBI forgiven: \"I am... a gift for you... OMORI.\"", player -> {
+            useAt(player, com.omori.omorimod.abyss.AbbiPools.pos(pool));
+            return com.omori.omorimod.abyss.AbbiPools.givingTo(player) && !has.test(player);
+        });
+        step(3, () -> check("...ABBI's line", lineIs("abyss.omori.pool.gift")));
+        serverCheck(1, "...used again meanwhile: nothing more", player -> {
+            useAt(player, com.omori.omorimod.abyss.AbbiPools.pos(pool));
+            return com.omori.omorimod.abyss.AbbiPools.givingTo(player) && !has.test(player);
+        });
+        serverUntil(100, name + ": its gift is its OMORI's", has);
+        until(80, "...\"ABBI gave you a ...\"", () -> lineIs("abyss.omori.pool.gave"));
+        until(80, "...its TENTACLE sinks into its pool (its client told)", () -> (com.omori.omorimod.abyss.AbyssStatePayload.knownPools() & pool.bit()) != 0
+                && com.omori.omorimod.abyss.AbyssStatePayload.sinkingFor(pool.index()) >= 0);
+        step(1, () -> {
+            Vec3 at = Vec3.atBottomCenterOf(com.omori.omorimod.abyss.AbbiPools.pos(pool));
+            mc.options.hideGui = true;
+            cameraAt(at.add(-2.4, 1.7, 2.6), at.add(0, 0.6, 0));
+        });
+        step(3, () -> screenshot("omoritest_pool_" + name + "_sinking.png"));
+        step(16, () -> screenshot("omoritest_pool_" + name + "_empty.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, name + ": an empty puddle for it now (nothing in its way, nothing more to give)", player -> {
+            BlockPos at = com.omori.omorimod.abyss.AbbiPools.pos(pool);
+            boolean walked = player.level().getBlockState(at).getCollisionShape(player.level(), at, net.minecraft.world.phys.shapes.CollisionContext.of(player)).isEmpty();
+            useAt(player, at);
+            return walked && com.omori.omorimod.abyss.AbbiPools.emptyFor(player, pool) && !com.omori.omorimod.abyss.AbbiPools.givingTo(player);
+        });
+        step(3, () -> check("...\"An empty puddle.\"", lineIs("abyss.omori.pool.empty")));
+    }
+
+    /**
+     * ABBI's TENTACLES across HEADSPACE (her pools: NEIGHBOR'S ROOM's and the Vast Forest's four), their TENTACLE of blocks,
+     * what each says and gives once she is forgiven (each OMORI its own), and /abyss tentacles.
+     */
+    private void sectionsTentacles(Minecraft mc) {
+        var pools = com.omori.omorimod.abyss.AbbiPools.POOLS;
+        var room = pools.get(0);
+
+        section("tentacles.look");
+        // NEIGHBOR'S ROOM's (map 88, event 20), from its front, its side, above and behind.
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "abyss abbi revive", "abyss tentacles reset",
+                "execute in omori:neighbors_room run tp @s -9.5 2 8.5 25 25");
+        Vec3 pool = new Vec3(-11.5, 1, 11.5);
+        step(40, () -> mc.options.hideGui = true);
+        step(1, () -> cameraAt(pool.add(0, 1.3, 3.2), pool.add(0, 0.7, 0)));
+        step(6, () -> screenshot("omoritest_tentacle_front.png"));
+        step(1, () -> cameraAt(pool.add(3.2, 1.3, 0.2), pool.add(0, 0.7, 0)));
+        step(6, () -> screenshot("omoritest_tentacle_side.png"));
+        step(1, () -> cameraAt(pool.add(2.2, 2.6, 2.4), pool.add(0, 0.5, 0)));
+        step(6, () -> screenshot("omoritest_tentacle_above.png"));
+        step(1, () -> cameraAt(pool.add(-1.2, 1.1, -2.6), pool.add(0, 0.7, 0)));
+        step(6, () -> screenshot("omoritest_tentacle_behind.png"));
+        step(1, () -> cameraAt(pool.add(0.9, 0.9, 1.6), pool.add(0.1, 0.6, 0)));
+        step(6, () -> screenshot("omoritest_tentacle_close.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "NEIGHBOR'S ROOM's TENTACLE is one of ABBI's pools: there, in the way as a thing is", player -> {
+            BlockPos at = com.omori.omorimod.abyss.AbbiPools.pos(room);
+            return poolThere(player, room) && !com.omori.omorimod.abyss.AbbiPools.emptyFor(player, room)
+                    && !player.level().getBlockState(at).getCollisionShape(player.level(), at, net.minecraft.world.phys.shapes.CollisionContext.of(player)).isEmpty();
+        });
+
+        section("tentacles.gift");
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "abyss abbi revive", "abyss tentacles reset", "charm @s equip none",
+                "charm @s take all", "execute in omori:neighbors_room run tp @s -9.5 1 13.0 150 20");
+        serverCheck(20, "ABBI not forgiven yet: it just pokes out of the ground", player -> {
+            useAt(player, com.omori.omorimod.abyss.AbbiPools.pos(room));
+            return !com.omori.omorimod.abyss.AbbiPools.givingTo(player) && !CharmUtil.get(player).has("cough_mask");
+        });
+        step(3, () -> check("...\"A tentacle is poking out of the ground.\"", lineIs("neighbors.omori.tentacle")));
+        commands(40, "abyss abbi spare");
+        poolGives(mc, room, "neighbors_room", player -> CharmUtil.get(player).has("cough_mask"));
+        commands(1, "abyss tentacles reset");
+        serverCheck(5, "/abyss tentacles reset: its TENTACLE back for it; what it gave stays its own", player ->
+                !com.omori.omorimod.abyss.AbbiPools.emptyFor(player, room) && CharmUtil.get(player).has("cough_mask"));
+        step(1, () -> check("...its client sees it stand again", (com.omori.omorimod.abyss.AbyssStatePayload.knownPools() & room.bit()) == 0));
+        serverCheck(1, "its gift had already: it only pokes out of the ground, and stays (as in OMORI)", player -> {
+            useAt(player, com.omori.omorimod.abyss.AbbiPools.pos(room));
+            return !com.omori.omorimod.abyss.AbbiPools.givingTo(player) && !com.omori.omorimod.abyss.AbbiPools.emptyFor(player, room);
+        });
+        step(3, () -> check("...\"A tentacle is poking out of the ground.\"", lineIs("neighbors.omori.tentacle")));
+        commands(40, "abyss abbi kill");
+        serverCheck(5, "ABBI not forgiven, gone: all her pools empty puddles", player ->
+                pools.stream().allMatch(p -> com.omori.omorimod.abyss.AbbiPools.emptyFor(player, p)));
+        step(1, () -> {
+            var entity = mc.level.getBlockEntity(com.omori.omorimod.abyss.AbbiPools.pos(room));
+            check("...its client draws no TENTACLE in it", entity instanceof com.omori.omorimod.whitespace.WhiteSpaceObjectBlockEntity e
+                    && com.omori.omorimod.client.PoolTentacle.sunk(e) == 1);
+        });
+        serverCheck(1, "...used: \"An empty puddle.\"", player -> {
+            useAt(player, com.omori.omorimod.abyss.AbbiPools.pos(room));
+            return true;
+        });
+        step(3, () -> check("...\"An empty puddle.\"", lineIs("abyss.omori.pool.empty")));
+        commands(1, "abyss abbi revive");
+
+        section("tentacles.forest");
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "time set noon", "vastforest unlock all", "abyss abbi spare",
+                "abyss tentacles reset", "charm @s equip none", "charm @s take all", "omoriexp @s level 20", "omoriknife set dull_knife");
+        serverCheck(5, "/abyss tentacles: her five pools told of", player -> runAs(player, 2, "abyss tentacles") == pools.size());
+        for (var forest : pools.subList(1, pools.size())) {
+            commands(1, "abyss tentacles tp " + (forest.index() + 1));
+            serverCheck(30, forest.key() + ": /abyss tentacles tp sets its OMORI down by it, in the Vast Forest; its TENTACLE's block there", player ->
+                    Headspace.isIn(player.level()) && poolThere(player, forest)
+                            && player.position().distanceTo(Vec3.atBottomCenterOf(com.omori.omorimod.abyss.AbbiPools.pos(forest))) < 6);
+            step(20, () -> { });
+            poolView(mc, forest, forest.key());
+            if (forest.bringsKnife()) {
+                poolGives(mc, forest, forest.key(), player -> knifeIs(player, com.omori.omorimod.item.KnifeKind.RED));
+                // (Whatever it feels there: its stats as they come.)
+                commands(1, "emotion @s neutral");
+                serverCheck(5, "the RED KNIFE, whichever its knife was (the DULL KNIFE kept under it): ATK +13, DEF +6, SPD +6, LUCK +6", player ->
+                        KnifeRules.data(player).kind() == com.omori.omorimod.item.KnifeKind.DULL && KnifeRules.data(player).red()
+                                && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 16.5)
+                                && near(OmoriStats.current(player).defense(), OmoriStats.forLevel(20).defense() + 6)
+                                && near(OmoriStats.current(player).luck(), OmoriStats.forLevel(20).luck() + 6)
+                                && knifeInfo(player).equals(List.of("knife", "description", "red", "total")));
+                serverCheck(1, "it wears no more, whatever is dealt with it", player -> runAs(player, 2, "omoriknife damage add 900000") == 1
+                        && knifeIs(player, com.omori.omorimod.item.KnifeKind.RED));
+            } else {
+                poolGives(mc, forest, forest.key(), player -> CharmUtil.get(player).has(forest.gift()));
+            }
+        }
+        serverCheck(1, "all four given: HEADBAND, PRETTY BOW, CHEF'S HAT and the RED KNIFE", player -> CharmUtil.get(player).has("headband")
+                && CharmUtil.get(player).has("pretty_bow") && CharmUtil.get(player).has("chefs_hat") && knifeIs(player, com.omori.omorimod.item.KnifeKind.RED)
+                && !CharmUtil.get(player).has("cough_mask"));
+        commands(1, "abyss tentacles reset");
+        serverCheck(5, "/abyss tentacles reset: her RED KNIFE taken back (its knife the DULL KNIFE again), her pools' TENTACLES back", player ->
+                knifeIs(player, com.omori.omorimod.item.KnifeKind.DULL) && pools.stream().noneMatch(p -> com.omori.omorimod.abyss.AbbiPools.emptyFor(player, p)));
+        commands(1, "abyss abbi revive", "omoriknife set shiny_knife", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
     }
 
     /** "Mari?"'s ADVICE now: the last word of each line's key (or the line). */
@@ -13354,7 +13779,7 @@ public final class OmoriTestMod {
                 && scene().choices().size() == 2);
         step(30, () -> screenshot("omoritest_abbi_beg.png"));
         step(1, () -> scene().choose(0));
-        until(200, "YES: \"Thank you... DREAMER...\"", () -> sceneLineIs("abyss.omori.abbi.thanks"));
+        until(200, "YES: \"Thank you... OMORI...\"", () -> sceneLineIs("abyss.omori.abbi.thanks"));
         advance("abyss.omori.abbi.thanks");
         until(200, "(the scene over)", () -> scene() == null);
         serverCheck(10, "forgiven, she stays (the world's: SPARED)", player -> com.omori.omorimod.abyss.TheAbyss.abbi(player.server)

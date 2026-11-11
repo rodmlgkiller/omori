@@ -33,6 +33,9 @@ public final class KnifeDisplay {
         }
         ItemStack selected = player.getMainHandItem();
         ItemStack offHand = player.getOffhandItem();
-        return offHand.isEmpty() && !KnifeRules.isKnife(selected) ? selected : offHand;
+        // (Its own knife selected: that is the one in its main hand already. Another knife it carries, as anything else:
+        // of its own player a client knows which slot is selected; of the others only what they hold.)
+        boolean ownKnife = KnifeRules.isKnife(selected) && (!player.isLocalPlayer() || player.getInventory().selected == KnifeRules.KNIFE_SLOT);
+        return offHand.isEmpty() && !ownKnife ? selected : offHand;
     }
 }

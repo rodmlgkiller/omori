@@ -622,7 +622,8 @@ public class WhiteSpaceSceneScreen extends Screen {
     /**
      * ABBI beaten (abyss/AbbiEntity), as in OMORI (sidequest_dreamworld_tentacle): OMORI's eyes on her; she is sorry, she is
      * eight small pools across HEADSPACE, she brings offerings there; she begs to be forgiven: YES or NO (no way out of it).
-     * Forgiven, she thanks the DREAMER; not, she fades away (ABBI'S EYE left: abyss/AbbiEntity).
+     * Forgiven, she thanks it ("Thank you... DREAMER..." in OMORI; here she calls it OMORI: the user's); not, she fades away
+     * (ABBI'S EYE left: abyss/AbbiEntity).
      */
     private void abbiBeaten(int id) {
         boxLow = true;
