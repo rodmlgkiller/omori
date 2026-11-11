@@ -2,199 +2,234 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayDeque;
-import java.util.Arrays;
 
 /**
- * OMORI's other knives' pictures (textures/item: knife, dull_knife, rusty_knife, red_knife, and each one's _hand), in
- * the pattern of the SHINY KNIFE's (shiny_knife.png: the user's own picture of it, drawn over OMORI's: the same knife
- * filled in, its blade white, its handle black, on nothing; shiny_knife_hand.png: that one turned half round, without
- * its sparkle).
+ * OMORI's other knives' pictures (textures/item: knife, dull_knife, rusty_knife, red_knife, and each one's _hand), each
+ * out of OMORI's own drawing of it (the user's: "cada cuchillo tiene su textura unica"; the SHINY KNIFE's picture, the
+ * user's own, is the example of what is done to them: the black every item of OMORI's has taken off it, and a knife's
+ * colours put on it).
  * <p>
  * OMORI draws each of its weapons in white lines on black (img/system/itemWeapons.png, 108 x 108 a cell, 9 across; which
- * cell is each weapon's: its note in data/Weapons.json, "IconIndex"): its four knives are one knife drawn four times
- * over, with what tells them apart:
+ * cell is each weapon's: its note in data/Weapons.json, "IconIndex"): the KNIFE's is cell 29, the DULL KNIFE's 7 (its
+ * edge chipped), the RUSTY KNIFE's 33 (chipped, scribbled over with rust); the RED KNIFE has the SHINY KNIFE's own, 0
+ * (its sparkle, lines of light in its blade). Each drawing as it is, line for line, becomes a knife on nothing:
  * <ul>
- * <li>SHINY KNIFE (cell 0): a sparkle beside it, lines of light in its blade;</li>
- * <li>KNIFE (cell 29, "It's been used a few times."): neither;</li>
- * <li>DULL KNIFE (cell 7, "Worn and harder to use."): its cutting edge chipped;</li>
- * <li>RUSTY KNIFE (cell 33, "Turning a bit brown."): chipped too, scribbled over with rust, blade and handle;</li>
- * <li>RED KNIFE: the SHINY KNIFE's own cell (0).</li>
+ * <li>what its outline holds is the knife (the black round it gone); its rim, black, as the SHINY KNIFE's;</li>
+ * <li>its blade and its bolster (up to the second of the two lines that cross it, measured along it from its tip) are
+ * filled with that knife's steel, OMORI's lines in them dark on it (the fainter, the lighter): white for the KNIFE, grey
+ * for the DULL KNIFE ("You can no longer see your reflection."), brownish for the RUSTY KNIFE with its lines rust
+ * ("Turning a bit brown."), red for the RED KNIFE;</li>
+ * <li>its handle is black, what OMORI draws on it (the RUSTY KNIFE's rust) left on it;</li>
+ * <li>the RED KNIFE's sparkle: white, a black rim round it, as the SHINY KNIFE's.</li>
  * </ul>
- * So each is the SHINY KNIFE's picture here with what OMORI's drawing of it has, taken out of that drawing:
- * <ul>
- * <li>knife: its sparkle gone;</li>
- * <li>dull_knife: that, its cutting edge chipped where OMORI's is (how far in OMORI's edge is from the KNIFE's, all
- * along the blade from its tip), its blade greyer ("You can no longer see your reflection.");</li>
- * <li>rusty_knife: chipped where OMORI's is, and rust where OMORI's scribbles are (the lines its drawing has that the
- * KNIFE's has not), its blade a little brown;</li>
- * <li>red_knife: the SHINY KNIFE as it is, sparkle and all (OMORI gives it the same picture), its blade red: here both
- * are seen side by side (a creative tab, a hotbar), and must be told apart.</li>
- * </ul>
+ * Held (the _hand one): the same turned half round, without its sparkle, moved so that its handle's middle is where the
+ * SHINY KNIFE's is in its own (where the hand takes it: client/StabKnife's HANDLE).
  * java KnifeArt.java ASSETS_DIR(src/main/resources/assets/omori) ITEM_WEAPONS(OMORI's img/system/itemWeapons.png)
  */
 public class KnifeArt {
 
     static final int N = 108, ACROSS = 9;
-    /** Each knife's cell of OMORI's sheet (Weapons.json: IconIndex). */
-    static final int PLAIN = 29, DULL = 7, RUSTY = 33;
-    /** How far in (pixels) OMORI's edge must be from the KNIFE's to be a chip, and how much deeper it is cut here (the picture's blade is wider, its edge a band). */
-    static final float CHIP_FROM = 1.2F, CHIP_DEEPER = 1.7F;
-    /** Along the blade from its tip: where chips are looked for (not at its very tip, nor at its heel, where the drawings differ anyway). */
-    static final int CHIPS_FROM = 8, CHIPS_TO = 66;
+    /** How light one of OMORI's pixels is for it to be one of its lines (they are chalk: fainter in places). */
+    static final int LINE = 60;
+    /** How light (of 255) for none of a line to show, and for all of it. */
+    static final float INK_FROM = 34, INK_ALL = 170;
+    /** Where the SHINY KNIFE's handle's middle is in its held picture (client/StabKnife). */
+    static final float HANDLE_X = 22.13F, HANDLE_Y = 86.61F;
+
+    /** A knife: its name, OMORI's cell, its steel, what its lines are on it, what is drawn on its handle. */
+    record Knife(String name, int cell, int steel, int ink, int onHandle, boolean sparkle) {
+    }
+
+    static final Knife[] KNIVES = {
+            new Knife("knife", 29, 0xECECF0, 0x000000, 0x5A5A60, false),
+            new Knife("dull_knife", 7, 0xA9A9AF, 0x000000, 0x5A5A60, false),
+            new Knife("rusty_knife", 33, 0xC9B79C, 0x6E2F0C, 0x9A4A18, false),
+            new Knife("red_knife", 0, 0xE0262B, 0x1E0000, 0x5A5A60, true)};
+    static final int HANDLE = 0x141416, RIM = 0x000000;
 
     public static void main(String[] a) throws Exception {
         File dir = new File(a[0], "textures/item");
-        BufferedImage shiny = ImageIO.read(new File(dir, "shiny_knife.png")), sheet = ImageIO.read(new File(a[1]));
-        boolean[] opaque = new boolean[N * N];
-        for (int i = 0; i < N * N; i++) {
-            opaque[i] = shiny.getRGB(i % N, i / N) >>> 24 >= 128;
+        BufferedImage sheet = ImageIO.read(new File(a[1]));
+        for (Knife knife : KNIVES) {
+            float[] handle = new float[2];
+            ImageIO.write(picture(sheet, knife, handle, true), "png", new File(dir, knife.name + ".png"));
+            ImageIO.write(held(picture(sheet, knife, handle, false), handle), "png", new File(dir, knife.name + "_hand.png"));
         }
-        boolean[] knife = biggest(opaque), blade = blade(shiny, knife);
-        float[] plainEdge = edge(silhouette(sheet, PLAIN), null);
-        int[] tip = new int[2];
-        float[] ownEdge = edge(knife, tip);
-
-        write(dir, "knife", picture(shiny, knife, blade, "knife", null, null, ownEdge, tip, sheet));
-        write(dir, "dull_knife", picture(shiny, knife, blade, "dull_knife", chips(sheet, DULL, plainEdge, "DULL KNIFE"), null, ownEdge, tip, sheet));
-        write(dir, "rusty_knife", picture(shiny, knife, blade, "rusty_knife", chips(sheet, RUSTY, plainEdge, "RUSTY KNIFE"), rust(sheet), ownEdge, tip, sheet));
-        write(dir, "red_knife", picture(shiny, opaque, blade, "red_knife", null, null, ownEdge, tip, sheet));
     }
 
-    /** A knife's two pictures: the one for menus, and the one held (that one turned half round, without its sparkle). */
-    static void write(File dir, String name, BufferedImage picture) throws Exception {
-        ImageIO.write(picture, "png", new File(dir, name + ".png"));
-        boolean[] opaque = new boolean[N * N];
+    /** The knife itself out of all that a drawing's lines hold: its sparkle, which only just touches it, left out. */
+    static boolean[] body(boolean[] all) {
+        boolean[] core = new boolean[N * N];
         for (int i = 0; i < N * N; i++) {
-            opaque[i] = picture.getRGB(i % N, i / N) >>> 24 >= 128;
+            core[i] = all[i] && deep(all, i, 1);
         }
-        boolean[] knife = biggest(opaque);
-        BufferedImage held = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        // (What is more than a pixel in: the knife's and the sparkle's do not touch. The knife's, and what is round it.)
+        boolean[] big = biggest(core), body = new boolean[N * N];
         for (int i = 0; i < N * N; i++) {
-            if (knife[i]) {
-                held.setRGB(N - 1 - i % N, N - 1 - i / N, picture.getRGB(i % N, i / N));
+            if (!all[i]) {
+                continue;
+            }
+            for (int dy = -2; dy <= 2 && !body[i]; dy++) {
+                for (int dx = -2; dx <= 2 && !body[i]; dx++) {
+                    int x = i % N + dx, y = i / N + dy;
+                    body[i] = x >= 0 && y >= 0 && x < N && y < N && big[y * N + x];
+                }
             }
         }
-        ImageIO.write(held, "png", new File(dir, name + "_hand.png"));
+        return biggest(body);
     }
 
     /**
-     * The SHINY KNIFE's picture ({@code keep}: what of it is kept: the knife, or its sparkle too) as another knife: its
-     * blade's colours, its edge chipped ({@code chips}: how deep, along the blade from its tip), rust on it ({@code rust}:
-     * where, as OMORI's cell has it).
+     * One of OMORI's knives out of its cell, as a knife on nothing (with its sparkle, if it has one and it is asked for);
+     * where its handle's middle is, kept in {@code handle}.
      */
-    static BufferedImage picture(BufferedImage shiny, boolean[] keep, boolean[] blade, String kind, float[] chips, boolean[] rust,
-                                 float[] ownEdge, int[] tip, BufferedImage sheet) {
+    static BufferedImage picture(BufferedImage sheet, Knife knife, float[] handle, boolean withSparkle) {
+        int[] light = new int[N * N];
+        for (int i = 0; i < N * N; i++) {
+            light[i] = sheet.getRGB(knife.cell % ACROSS * N + i % N, knife.cell / ACROSS * N + i / N) & 255;
+        }
+        boolean[] line = new boolean[N * N];
+        for (int i = 0; i < N * N; i++) {
+            line[i] = light[i] > LINE;
+        }
+        boolean[] all = held(line), body = body(all);
+        // Along it from its tip: where its bolster's two lines cross it.
+        int[] tip = new int[2];
+        float[] axis = axis(body, tip);
+        float[] crossed = new float[N * 2];
+        for (int i = 0; i < N * N; i++) {
+            if (body[i] && deep(body, i, 2)) {
+                int along = Math.round((i % N - tip[0]) * axis[0] + (i / N - tip[1]) * axis[1]);
+                crossed[along] += light[i];
+            }
+        }
+        int first = most(crossed, 58, 70), second = most(crossed, first + 4, first + 12);
+        System.out.println(knife.name + ": cell " + knife.cell + ", " + count(body) + " pixels, tip " + tip[0] + "," + tip[1] + ", bolster " + first + " to "
+                + second + " along it" + (knife.sparkle ? ", its sparkle " + (count(all) - count(body)) + " pixels" : ""));
         BufferedImage out = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
-        boolean[] there = new boolean[N * N], cut = new boolean[N * N];
-        float[] axis = axis(keepKnife(shiny), tip);
+        double handleX = 0, handleY = 0;
+        int handlePixels = 0;
         for (int i = 0; i < N * N; i++) {
-            int x = i % N, y = i / N, argb = shiny.getRGB(x, y);
-            if (!keep[i]) {
+            int x = i % N, y = i / N;
+            if (!body[i]) {
                 continue;
             }
-            if (chips != null && blade[i]) {
-                float dx = x - tip[0], dy = y - tip[1], t = dx * axis[0] + dy * axis[1], s = dx * axis[2] + dy * axis[3];
-                int along = Math.round(t);
-                if (along >= 0 && along < chips.length && chips[along] > 0 && s > ownEdge[along] - chips[along]) {
-                    cut[i] = true;
-                    continue;
-                }
+            float ink = Math.min(1, Math.max(0, (light[i] - INK_FROM) / (INK_ALL - INK_FROM)));
+            float along = (x - tip[0]) * axis[0] + (y - tip[1]) * axis[1];
+            boolean onHandle = along > second + 0.5F;
+            if (onHandle) {
+                handleX += x;
+                handleY += y;
+                handlePixels++;
             }
-            there[i] = true;
-            out.setRGB(x, y, blade[i] ? tint(kind, argb) : argb);
+            int colour;
+            if (!deep(body, i, 1)) {
+                colour = RIM;
+            } else if (onHandle) {
+                colour = mix(HANDLE, knife.onHandle, deep(body, i, 2) ? ink : 0);
+            } else {
+                colour = mix(knife.steel, knife.ink, ink);
+            }
+            out.setRGB(x, y, 0xFF000000 | colour);
         }
-        // Where it was chipped: its edge again (what is left next to what was cut away, black as its outline).
-        for (int i = 0; i < N * N; i++) {
-            if (!there[i] || !blade[i]) {
-                continue;
-            }
-            boolean edge = false;
-            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                int x = i % N + d[0], y = i / N + d[1];
-                edge |= x >= 0 && y >= 0 && x < N && y < N && cut[y * N + x];
-            }
-            if (edge) {
-                out.setRGB(i % N, i / N, 0xFF000000);
-            }
-        }
-        if (chips != null) {
-            // (What a chip cut loose from the knife is gone with it.)
-            boolean[] whole = biggest(there);
+        handle[0] = (float) (handleX / handlePixels);
+        handle[1] = (float) (handleY / handlePixels);
+        if (knife.sparkle && withSparkle) {
+            // What of the drawing is not the knife (its lines themselves: a star as thin as OMORI draws it): white, and a
+            // black rim round it.
+            boolean[] star = new boolean[N * N];
             for (int i = 0; i < N * N; i++) {
-                if (there[i] && !whole[i]) {
-                    there[i] = false;
-                    out.setRGB(i % N, i / N, 0);
+                star[i] = all[i] && !body[i] && line[i];
+                if (star[i]) {
+                    out.setRGB(i % N, i / N, 0xFFFFFFFF);
                 }
             }
-        }
-        if (rust != null) {
-            // OMORI's scribbles, a pixel wider (its lines are a pixel's): rust, darker on its handle.
             for (int i = 0; i < N * N; i++) {
-                if (!there[i]) {
+                if (star[i] || out.getRGB(i % N, i / N) >>> 24 != 0) {
                     continue;
                 }
-                int x = i % N, y = i / N, near = 0;
-                boolean on = false;
-                for (int dy = -1; dy <= 1; dy++) {
-                    for (int dx = -1; dx <= 1; dx++) {
-                        // (OMORI's knife's tip is two pixels right of this one's.)
-                        int rx = x + dx + 2, ry = y + dy;
-                        if (rx >= 0 && ry >= 0 && rx < N && ry < N && rust[ry * N + rx]) {
-                            near++;
-                            on |= dx == 0 && dy == 0;
-                        }
-                    }
+                boolean beside = false;
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int x = i % N + d[0], y = i / N + d[1];
+                    beside |= x >= 0 && y >= 0 && x < N && y < N && star[y * N + x];
                 }
-                int was = out.getRGB(x, y);
-                boolean outline = light(was) < 0.12F && blade[i];
-                if (near == 0 || outline) {
-                    continue;
+                if (beside) {
+                    out.setRGB(i % N, i / N, 0xFF000000);
                 }
-                out.setRGB(x, y, blade[i] ? (on ? rgb(0.55F, 0.25F, 0.08F) : rgb(0.70F, 0.38F, 0.15F)) : (on ? rgb(0.50F, 0.24F, 0.09F) : was));
             }
         }
         return out;
     }
 
-    static boolean[] keepKnife(BufferedImage shiny) {
+    /** The picture held: turned half round, its sparkle gone, its handle's middle ({@code handle}: in the picture) where the SHINY KNIFE's is. */
+    static BufferedImage held(BufferedImage picture, float[] handle) {
         boolean[] opaque = new boolean[N * N];
         for (int i = 0; i < N * N; i++) {
-            opaque[i] = shiny.getRGB(i % N, i / N) >>> 24 >= 128;
+            opaque[i] = picture.getRGB(i % N, i / N) >>> 24 >= 128;
         }
-        return biggest(opaque);
-    }
-
-    static float light(int argb) {
-        return (0.299F * (argb >> 16 & 255) + 0.587F * (argb >> 8 & 255) + 0.114F * (argb & 255)) / 255;
-    }
-
-    static int rgb(float r, float g, float b) {
-        return 0xFF000000 | Math.round(255 * Math.min(1, Math.max(0, r))) << 16 | Math.round(255 * Math.min(1, Math.max(0, g))) << 8
-                | Math.round(255 * Math.min(1, Math.max(0, b)));
-    }
-
-    /** A pixel of the blade as that knife's. */
-    static int tint(String kind, int argb) {
-        float l = light(argb);
-        switch (kind) {
-            case "dull_knife": {
-                float d = Math.min(l * 0.8F, 0.66F);
-                return rgb(d, d, d * 1.03F);
+        boolean[] knife = biggest(opaque);
+        int dx = Math.round(HANDLE_X - (N - 1 - handle[0])), dy = Math.round(HANDLE_Y - (N - 1 - handle[1]));
+        BufferedImage held = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        int lost = 0;
+        for (int i = 0; i < N * N; i++) {
+            if (!knife[i]) {
+                continue;
             }
-            case "rusty_knife":
-                return rgb(l * 0.80F, l * 0.69F, l * 0.56F);
-            case "red_knife":
-                return l > 0.93F ? rgb(1, 0.42F, 0.40F) : rgb(l * 1.04F, l * 0.17F, l * 0.17F);
-            default:
-                return argb;
+            int x = N - 1 - i % N + dx, y = N - 1 - i / N + dy;
+            if (x < 0 || y < 0 || x >= N || y >= N) {
+                lost++;
+                continue;
+            }
+            held.setRGB(x, y, picture.getRGB(i % N, i / N));
         }
+        System.out.println("    held: moved " + dx + ", " + dy + " (" + lost + " pixels off its picture)");
+        return held;
     }
 
-    // ---------------------------------------------------------------- OMORI's drawings
+    static int mix(int from, int to, float t) {
+        int r = Math.round((from >> 16 & 255) * (1 - t) + (to >> 16 & 255) * t), g = Math.round((from >> 8 & 255) * (1 - t) + (to >> 8 & 255) * t),
+                b = Math.round((from & 255) * (1 - t) + (to & 255) * t);
+        return r << 16 | g << 8 | b;
+    }
 
-    /** One of OMORI's knives as drawn in its cell: all that its outline holds (its lines, and what is inside them). */
-    static boolean[] silhouette(BufferedImage sheet, int cell) {
-        boolean[] line = lines(sheet, cell), wall = new boolean[N * N];
+    static int count(boolean[] of) {
+        int n = 0;
+        for (boolean b : of) {
+            n += b ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** Where between {@code from} and {@code to} a row of numbers is most. */
+    static int most(float[] of, int from, int to) {
+        int best = from;
+        for (int i = from; i <= to; i++) {
+            if (of[i] > of[best]) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** Whether a pixel of a shape has nothing but the shape within {@code by} pixels of it. */
+    static boolean deep(boolean[] shape, int i, int by) {
+        for (int dy = -by; dy <= by; dy++) {
+            for (int dx = -by; dx <= by; dx++) {
+                if (Math.abs(dx) + Math.abs(dy) > by) {
+                    continue;
+                }
+                int x = i % N + dx, y = i / N + dy;
+                if (x < 0 || y < 0 || x >= N || y >= N || !shape[y * N + x]) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** All that a drawing's lines hold: the lines, and what is inside them (what the black round it does not reach). */
+    static boolean[] held(boolean[] line) {
+        boolean[] wall = new boolean[N * N];
         for (int i = 0; i < N * N; i++) {
             for (int dy = -1; dy <= 1 && !wall[i]; dy++) {
                 for (int dx = -1; dx <= 1 && !wall[i]; dx++) {
@@ -233,15 +268,7 @@ public class KnifeArt {
             }
             held[i] = !outside[i] && (line[i] || !wall[i] || !touches);
         }
-        return biggest(held);
-    }
-
-    static boolean[] lines(BufferedImage sheet, int cell) {
-        boolean[] line = new boolean[N * N];
-        for (int i = 0; i < N * N; i++) {
-            line[i] = (sheet.getRGB(cell % ACROSS * N + i % N, cell / ACROSS * N + i / N) & 255) > 60;
-        }
-        return line;
+        return held;
     }
 
     /** The biggest piece of a picture (the knife: not its sparkle). */
@@ -281,7 +308,7 @@ public class KnifeArt {
         return out;
     }
 
-    /** A knife's axis from its tip (its lowest, leftmost point; kept in {@code tip}) to its handle's end: along it (x, y), and across it towards its cutting edge (x, y). */
+    /** A knife's axis from its tip (its lowest, leftmost point; kept in {@code tip}) to its handle's end: along it (x, y). */
     static float[] axis(boolean[] knife, int[] tip) {
         int from = -1, to = -1;
         for (int i = 0; i < N * N; i++) {
@@ -298,97 +325,6 @@ public class KnifeArt {
         float dx = to % N - from % N, dy = to / N - from / N, length = (float) Math.hypot(dx, dy);
         tip[0] = from % N;
         tip[1] = from / N;
-        float ux = dx / length, uy = dy / length, nx = -uy, ny = ux;
-        if (nx + ny < 0) {
-            nx = -nx;
-            ny = -ny;
-        }
-        return new float[]{ux, uy, nx, ny};
-    }
-
-    /** How far from its axis a knife's cutting edge is, a pixel along it at a time from its tip. */
-    static float[] edge(boolean[] knife, int[] keepTip) {
-        int[] tip = new int[2];
-        float[] axis = axis(knife, tip);
-        if (keepTip != null) {
-            keepTip[0] = tip[0];
-            keepTip[1] = tip[1];
-        }
-        float[] edge = new float[N * 2];
-        Arrays.fill(edge, Float.NaN);
-        for (int i = 0; i < N * N; i++) {
-            if (!knife[i]) {
-                continue;
-            }
-            float dx = i % N - tip[0], dy = i / N - tip[1], s = dx * axis[2] + dy * axis[3];
-            int along = Math.round(dx * axis[0] + dy * axis[1]);
-            if (along >= 0 && along < edge.length && (Float.isNaN(edge[along]) || s > edge[along])) {
-                edge[along] = s;
-            }
-        }
-        return edge;
-    }
-
-    /**
-     * Where one of OMORI's knives is chipped, and how deep it is cut here: along its blade from its tip, how far in its
-     * cutting edge is from the KNIFE's (the same knife, not chipped), where that is more than the two drawings differ by
-     * anyway; a chip a pixel wider each way, shallower there.
-     */
-    static float[] chips(BufferedImage sheet, int cell, float[] plainEdge, String name) {
-        float[] edge = edge(silhouette(sheet, cell), null), deep = new float[edge.length];
-        StringBuilder found = new StringBuilder();
-        for (int along = CHIPS_FROM; along <= CHIPS_TO; along++) {
-            float in = plainEdge[along] - edge[along];
-            if (in >= CHIP_FROM) {
-                float cut = Math.min(6, Math.max(2, Math.round(in * CHIP_DEEPER)));
-                deep[along] = Math.max(deep[along], cut);
-                deep[along - 1] = Math.max(deep[along - 1], cut - 1);
-                deep[along + 1] = Math.max(deep[along + 1], cut - 1);
-                found.append(' ').append(along).append(':').append(String.format(java.util.Locale.ROOT, "%.1f", in));
-            }
-        }
-        System.out.println(name + " chipped at (pixels from its tip: pixels in)" + found);
-        return deep;
-    }
-
-    /** OMORI's RUSTY KNIFE's scribbles: the lines its drawing has, inside it, where the KNIFE's has none near. */
-    static boolean[] rust(BufferedImage sheet) {
-        boolean[] line = lines(sheet, RUSTY), plain = lines(sheet, PLAIN), inside = silhouette(sheet, RUSTY), rust = new boolean[N * N];
-        int count = 0;
-        for (int i = 0; i < N * N; i++) {
-            if (!line[i]) {
-                continue;
-            }
-            boolean deep = true, plainNear = false;
-            for (int dy = -2; dy <= 2; dy++) {
-                for (int dx = -2; dx <= 2; dx++) {
-                    int x = i % N + dx, y = i / N + dy;
-                    boolean in = x >= 0 && y >= 0 && x < N && y < N;
-                    // (Two pixels in from its outline; the KNIFE's own lines, wherever they are within a pixel.)
-                    deep &= in && inside[y * N + x];
-                    plainNear |= in && Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && plain[y * N + x];
-                }
-            }
-            if (deep && !plainNear) {
-                rust[i] = true;
-                count++;
-            }
-        }
-        System.out.println("RUSTY KNIFE: " + count + " pixels of rust scribbled on it");
-        return rust;
-    }
-
-    /** How far along the knife from its tip its blade goes (its heel: where its cutting edge turns in to its handle). */
-    static final float HEEL = 72.5F;
-
-    /** The picture's blade: the knife from its tip to its heel, its outline with it. */
-    static boolean[] blade(BufferedImage image, boolean[] knife) {
-        int[] tip = new int[2];
-        float[] axis = axis(knife, tip);
-        boolean[] blade = new boolean[N * N];
-        for (int i = 0; i < N * N; i++) {
-            blade[i] = knife[i] && (i % N - tip[0]) * axis[0] + (i / N - tip[1]) * axis[1] < HEEL;
-        }
-        return blade;
+        return new float[]{dx / length, dy / length};
     }
 }

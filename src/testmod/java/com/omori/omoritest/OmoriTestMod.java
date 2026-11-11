@@ -11183,7 +11183,8 @@ public final class OmoriTestMod {
         });
 
         section("knives.swap");
-        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "emotion @s neutral", "charm @s equip none", "omoriexp @s level 20",
+        // ("Mari?" not following it: a played world has her, and whoever stands before it is talked to by the use key.)
+        commands(1, "mari reset", "class @s omori", "gamemode creative", "difficulty peaceful", "emotion @s neutral", "charm @s equip none", "omoriexp @s level 20",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "abyss tentacles reset", "omoriknife set shiny_knife", "clear @s");
         step(5, () -> {
             var tab = ModItems.TAB.get();
@@ -11224,8 +11225,15 @@ public final class OmoriTestMod {
         serverCheck(1, "it hits as the RUSTY KNIFE at once, with the other knife in its hand (11 and ATK 35 / 10)", player ->
                 near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 14.5) && KnifeRules.isKnife(player.getWeaponItem())
                         && com.omori.omorimod.item.KnifeKind.of(player.getWeaponItem()) == rusty);
-        // The same as a player does it: the other knife selected, sneaking, the use key.
-        step(1, () -> selectSlot(6));
+        // The same as a player does it: the other knife selected, sneaking, the use key (looking at the sky: at nothing
+        // that would be used instead).
+        commands(1, "tp @s 1000.5 -60 1000.5 0 -80");
+        step(5, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            selectSlot(6);
+        });
         step(3, () -> mc.options.keyShift.setDown(true));
         step(6, () -> mc.options.keyUse.setDown(true));
         step(3, () -> mc.options.keyUse.setDown(false));
@@ -11234,8 +11242,28 @@ public final class OmoriTestMod {
                 knifeIs(player, dull) && player.getInventory().getItem(6).is(ModItems.RUSTY_KNIFE.get()));
         step(1, () -> check("...its client sees both", com.omori.omorimod.item.KnifeKind.of(mc.player.getInventory().getItem(0)) == dull
                 && mc.player.getInventory().getItem(6).is(ModItems.RUSTY_KNIFE.get())));
+        commands(1, "tp @s 1000.5 -60 1000.5 0 0");
         step(1, () -> mc.options.hideGui = false);
         step(20, () -> screenshot("omoritest_knife_swapped.png"));
+        // Seen from outside: its knife (OMORI's own drawing of the DULL KNIFE) in its hand as the SHINY KNIFE is, and the
+        // knife it has selected (the RUSTY KNIFE it had) in the other. Then each of the five in its hotbar.
+        step(1, () -> {
+            mc.options.hideGui = true;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        });
+        step(12, () -> screenshot("omoritest_knife_held.png"));
+        step(1, () -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+        });
+        commands(1, "item replace entity @s hotbar.1 with omori:shiny_knife", "item replace entity @s hotbar.2 with omori:knife",
+                "item replace entity @s hotbar.3 with omori:dull_knife", "item replace entity @s hotbar.4 with omori:rusty_knife",
+                "item replace entity @s hotbar.5 with omori:red_knife");
+        step(1, () -> mc.gui.getChat().clearMessages(false));
+        step(60, () -> screenshot("omoritest_knives_hotbar.png"));
+        commands(1, "item replace entity @s hotbar.1 with minecraft:air", "item replace entity @s hotbar.2 with minecraft:air",
+                "item replace entity @s hotbar.3 with minecraft:air", "item replace entity @s hotbar.4 with minecraft:air",
+                "item replace entity @s hotbar.5 with minecraft:air");
         commands(1, "item replace entity @s hotbar.7 with omori:dull_knife");
         step(1, () -> selectSlot(7));
         serverCheck(5, "the same knife as it has: nothing changes (\"Your knife is a DULL KNIFE already.\")", player -> {
