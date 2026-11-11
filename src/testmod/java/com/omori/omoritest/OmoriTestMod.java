@@ -11323,6 +11323,40 @@ public final class OmoriTestMod {
         commands(1, "class @s none");
         serverCheck(5, "of whoever is no OMORI: an error", player -> runAs(player, 2, "omoriknife info") == Integer.MIN_VALUE);
         commands(1, "class @s omori", "omoriknife set shiny_knife");
+
+        section("knives.held");
+        // Each of OMORI's five knives in its hand: its picture held is its picture for menus (the user's own drawing of
+        // it) turned half round, without its sparkle (tools/KnifeArt). As it sees it, and from outside, near its hand.
+        commands(1, "mari reset", "class @s omori", "gamemode creative", "difficulty peaceful", "emotion @s neutral", "abyss tentacles reset", "clear @s",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        for (var kind : com.omori.omorimod.item.KnifeKind.values()) {
+            commands(1, "omoriknife set " + kind.id());
+            step(2, () -> {
+                if (mc.screen != null) {
+                    mc.setScreen(null);
+                }
+                selectSlot(KnifeRules.KNIFE_SLOT);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.hideGui = false;
+            });
+            serverCheck(6, "the " + kind.caps() + " in its hand", player ->
+                    knifeIs(player, kind) && com.omori.omorimod.item.KnifeKind.of(player.getMainHandItem()) == kind);
+            step(1, () -> {
+                check("...its client holds it too", com.omori.omorimod.item.KnifeKind.of(mc.player.getMainHandItem()) == kind);
+                mc.gui.getChat().clearMessages(false);
+            });
+            step(14, () -> screenshot("omoritest_held_" + kind.id() + ".png"));
+            step(1, () -> {
+                mc.options.hideGui = true;
+                cameraAt(sideOf(mc.player, 0.95, 1.05, 1.15), sideOf(mc.player, 0.38, 0.72, 0.25));
+            });
+            step(10, () -> screenshot("omoritest_held_" + kind.id() + "_outside.png"));
+            step(1, () -> {
+                cameraAt(null, null);
+                mc.options.hideGui = false;
+            });
+        }
+        commands(1, "omoriknife set shiny_knife");
     }
 
     /** One of ABBI's pools: the block of its TENTACLE there, and its puddle's block entity. */
