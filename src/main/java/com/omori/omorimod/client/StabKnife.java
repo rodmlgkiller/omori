@@ -38,10 +38,11 @@ public final class StabKnife {
     /** shiny_knife_hand.png's size, the middle of its handle (its dark pixels' centre) and its tip (the pixel farthest along it). */
     private static final float SIZE = 108, HANDLE_X = 22.13F, HANDLE_Y = 86.61F, TIP_X = 90.5F, TIP_Y = 14.5F;
     /**
-     * Its edge's side in the picture: square to the knife (handle to tip), towards its curved cutting edge (lower right;
-     * its straight back, a dark line along it, upper left), x right and y down.
+     * Its edge's side in the picture: square to the knife (handle to tip), towards its cutting edge (upper left: where
+     * its blade's heel drops past its handle, curved up to its tip, its bevel a band along it; its back, lower right,
+     * is straight, in line with its handle's), x right and y down.
      */
-    private static final float EDGE_X = 0.726F, EDGE_Y = 0.688F;
+    private static final float EDGE_X = -0.726F, EDGE_Y = -0.688F;
     /** A model pixel, in the model's blocks. */
     private static final float PX = 1 / 16F;
 
