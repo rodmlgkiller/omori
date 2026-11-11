@@ -10,23 +10,26 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-import java.util.function.IntConsumer;
+import java.util.function.Consumer;
 
 /**
  * Server -> client: an omori player swung its knife at entity {@code entityId}; show OMORI's slash on it (and over
- * the whole screen if it is the local player). The client registers itself in {@link #clientHandler}.
+ * the whole screen if it is the local player). {@code knife}: which of OMORI's knives it was (KnifeKind's place among
+ * them: the RED KNIFE's slash is red). The client registers itself in {@link #clientHandler}.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record SlashPayload(int entityId) implements CustomPacketPayload {
+public record SlashPayload(int entityId, int knife) implements CustomPacketPayload {
 
     public static final Type<SlashPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "slash"));
 
-    public static final StreamCodec<FriendlyByteBuf, SlashPayload> STREAM_CODEC =
-            ByteBufCodecs.VAR_INT.<FriendlyByteBuf>cast().map(SlashPayload::new, SlashPayload::entityId);
+    public static final StreamCodec<FriendlyByteBuf, SlashPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, SlashPayload::entityId,
+            ByteBufCodecs.VAR_INT, SlashPayload::knife,
+            SlashPayload::new);
 
     /** Set by the client (SlashEffects); never called on a dedicated server. */
-    public static IntConsumer clientHandler = entityId -> {
+    public static Consumer<SlashPayload> clientHandler = payload -> {
     };
 
     @Override
@@ -36,6 +39,6 @@ public record SlashPayload(int entityId) implements CustomPacketPayload {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, STREAM_CODEC, (payload, context) -> clientHandler.accept(payload.entityId()));
+        event.registrar("1").playToClient(TYPE, STREAM_CODEC, (payload, context) -> clientHandler.accept(payload));
     }
 }

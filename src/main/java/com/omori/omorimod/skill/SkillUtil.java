@@ -166,7 +166,9 @@ public final class SkillUtil {
      * and the target.
      */
     public static void showAnimation(ServerPlayer caster, LivingEntity target, String animationId, int part) {
-        SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), animationId, part);
+        // (An OMORI's: with the knife it has, for STAB's knife and the colour of its cuts.)
+        int knife = com.omori.omorimod.item.KnifeRules.isOmori(caster) ? com.omori.omorimod.item.KnifeRules.kind(caster).ordinal() : -1;
+        SkillAnimationPayload animation = new SkillAnimationPayload(caster.getId(), target.getId(), animationId, part, knife);
         Set<ServerPlayer> viewers = new HashSet<>(viewersOf(caster));
         viewers.addAll(viewersOf(target));
         viewers.forEach(viewer -> PacketDistributor.sendToPlayer(viewer, animation));

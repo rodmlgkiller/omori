@@ -16,6 +16,10 @@ import java.util.ArrayDeque;
  * <p>
  * (The pictures for menus were made by this tool before, out of OMORI's line drawings in img/system/itemWeapons.png: the
  * user has drawn them since.)
+ * <p>
+ * And the sparkles themselves (textures/effect/knife_sparkle_shiny_knife.png, knife_sparkle_red_knife.png): the star of
+ * the SHINY KNIFE's picture and of the RED KNIFE's, cut out, for what twinkles about their blade when they are held
+ * (client/KnifeSparkles).
  * java KnifeArt.java ASSETS_DIR(src/main/resources/assets/omori)
  */
 public class KnifeArt {
@@ -42,6 +46,42 @@ public class KnifeArt {
         for (String knife : KNIVES) {
             ImageIO.write(held(ImageIO.read(new File(dir, knife + ".png")), knife), "png", new File(dir, knife + "_hand.png"));
         }
+        // The sparkle left out of the held pictures: what twinkles about the blade of the knives that have one, held
+        // (client/KnifeSparkles: the SHINY KNIFE's white star, the RED KNIFE's red one).
+        for (String knife : new String[] {"shiny_knife", "red_knife"}) {
+            BufferedImage sparkle = sparkle(ImageIO.read(new File(dir, knife + ".png")));
+            ImageIO.write(sparkle, "png", new File(a[0], "textures/effect/knife_sparkle_" + knife + ".png"));
+            System.out.println(knife + "'s sparkle: " + sparkle.getWidth() + " x " + sparkle.getHeight() + " (a pixel of nothing round it)");
+        }
+    }
+
+    /** A knife's picture's sparkle: all of it that is not its biggest piece (the knife), in its own box, a pixel of nothing round it. */
+    static BufferedImage sparkle(BufferedImage picture) {
+        BufferedImage knife = held(picture, "(its sparkle)");
+        int w = picture.getWidth(), h = picture.getHeight(), x0 = w, x1 = -1, y0 = h, y1 = -1;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                // (Of the picture, not of its knife: the knife as held is the picture's turned half round.)
+                if (picture.getRGB(x, y) >>> 24 != 0 && knife.getRGB(w - 1 - x, h - 1 - y) >>> 24 == 0) {
+                    x0 = Math.min(x0, x);
+                    x1 = Math.max(x1, x);
+                    y0 = Math.min(y0, y);
+                    y1 = Math.max(y1, y);
+                }
+            }
+        }
+        if (x1 < 0) {
+            throw new IllegalStateException("no sparkle in that picture");
+        }
+        BufferedImage out = new BufferedImage(x1 - x0 + 3, y1 - y0 + 3, BufferedImage.TYPE_INT_ARGB);
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                if (picture.getRGB(x, y) >>> 24 != 0 && knife.getRGB(w - 1 - x, h - 1 - y) >>> 24 == 0) {
+                    out.setRGB(x - x0 + 1, y - y0 + 1, picture.getRGB(x, y));
+                }
+            }
+        }
+        return out;
     }
 
     /** A knife's picture held: its biggest piece (the knife: not its sparkle), turned half round. */

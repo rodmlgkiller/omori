@@ -27,7 +27,8 @@ import java.util.List;
 
 /**
  * OMORI's knife slash (the battle "Attack" animation, 4 frames of 80 ms): drawn over the entity that was struck, for
- * everyone who sees it, and over the whole screen of a player who is struck while in first person.
+ * everyone who sees it, and over the whole screen of a player who is struck while in first person. What is white in it
+ * is red when it was the RED KNIFE's (KnifeKind#slashTint).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class SlashEffects {
@@ -43,7 +44,7 @@ public final class SlashEffects {
     private static final float SCREEN_HEIGHT_SHARE = 0.6F;
 
     /** One slash on one entity. Several can play on the same entity at once (fast hits stack, they don't restart). */
-    private record Slash(int entityId, long start) {
+    private record Slash(int entityId, long start, int tint) {
 
         /** Current frame, or -1 once it is over. */
         int frame(long now) {
@@ -56,10 +57,23 @@ public final class SlashEffects {
     private static final List<Slash> ACTIVE = new ArrayList<>();
 
     static {
-        SlashPayload.clientHandler = entityId -> ACTIVE.add(new Slash(entityId, Util.getMillis()));
+        SlashPayload.clientHandler = payload -> ACTIVE.add(new Slash(payload.entityId(), Util.getMillis(),
+                com.omori.omorimod.item.KnifeKind.byOrdinal(payload.knife()).slashTint()));
     }
 
     private SlashEffects() {
+    }
+
+    /** For tests: the colours of the slashes on that one now (what their white is drawn as). */
+    public static List<Integer> tintsOn(int entityId) {
+        long now = Util.getMillis();
+        List<Integer> tints = new ArrayList<>();
+        for (Slash slash : ACTIVE) {
+            if (slash.entityId == entityId && slash.frame(now) >= 0) {
+                tints.add(slash.tint);
+            }
+        }
+        return tints;
     }
 
     /** When the last slash still on that one began (Util.getMillis), or -1: none on it now. */
@@ -80,12 +94,12 @@ public final class SlashEffects {
         for (Slash slash : ACTIVE) {
             int frame = slash.frame(now);
             if (slash.entityId == entity.getId() && frame >= 0) {
-                drawInWorld(event, entity, frame);
+                drawInWorld(event, entity, frame, slash.tint);
             }
         }
     }
 
-    private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, int frame) {
+    private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, int frame, int tint) {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         // (Over most: by its hitbox. Over ABBI: in front of what of her was struck.)
@@ -102,10 +116,10 @@ public final class SlashEffects {
         float x0 = -FRAME_W / 2F, x1 = FRAME_W / 2F, y0 = -FRAME_H / 2F, y1 = FRAME_H / 2F;
         float v0 = (float) frame / FRAMES, v1 = (float) (frame + 1) / FRAMES;
         int light = SpriteSink.FULL_BRIGHT;
-        consumer.addVertex(matrix, x0, y0, 0).setColor(0xFFFFFFFF).setUv(0, v0).setLight(light);
-        consumer.addVertex(matrix, x0, y1, 0).setColor(0xFFFFFFFF).setUv(0, v1).setLight(light);
-        consumer.addVertex(matrix, x1, y1, 0).setColor(0xFFFFFFFF).setUv(1, v1).setLight(light);
-        consumer.addVertex(matrix, x1, y0, 0).setColor(0xFFFFFFFF).setUv(1, v0).setLight(light);
+        consumer.addVertex(matrix, x0, y0, 0).setColor(tint).setUv(0, v0).setLight(light);
+        consumer.addVertex(matrix, x0, y1, 0).setColor(tint).setUv(0, v1).setLight(light);
+        consumer.addVertex(matrix, x1, y1, 0).setColor(tint).setUv(1, v1).setLight(light);
+        consumer.addVertex(matrix, x1, y0, 0).setColor(tint).setUv(1, v0).setLight(light);
         pose.popPose();
     }
 
@@ -130,7 +144,9 @@ public final class SlashEffects {
             int width = Math.round(height * (float) FRAME_W / FRAME_H);
             int x = (graphics.guiWidth() - width) / 2, y = (graphics.guiHeight() - height) / 2;
             RenderSystem.enableBlend();
+            graphics.setColor((slash.tint >> 16 & 255) / 255F, (slash.tint >> 8 & 255) / 255F, (slash.tint & 255) / 255F, 1);
             graphics.blit(TEXTURE, x, y, width, height, 0, frame * FRAME_H, FRAME_W, FRAME_H, FRAME_W, FRAME_H * FRAMES);
+            graphics.setColor(1, 1, 1, 1);
             RenderSystem.disableBlend();
         }
     }

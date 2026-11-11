@@ -26,6 +26,7 @@
     "client.GuiGraphicsMixin",
     "client.ItemInHandLayerMixin",
     "client.ItemInHandRendererMixin",
+    "client.ItemRendererMixin",
     "client.LevelRendererAccessor",
     "client.LevelRendererMixin",
     "client.LocalPlayerMixin",

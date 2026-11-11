@@ -242,8 +242,9 @@ public final class KnifeRules {
     // ---------------------------------------------------------------- always there
 
     /**
-     * OMORI digs with its knife (an iron pickaxe, axe and shovel at once: ShinyKnifeItem) whatever is selected: as fast
-     * as the knife digs that (or what it holds, if that is better).
+     * OMORI digs with its knife (a pickaxe, an axe and a shovel at once, of the material and with the Efficiency of the
+     * knife it has: ShinyKnifeItem, KnifeKind) whatever is selected: as fast as the knife digs that (or what it holds,
+     * if that is better).
      */
     @SubscribeEvent
     public static void onBreakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed event) {
@@ -252,14 +253,14 @@ public final class KnifeRules {
             return;
         }
         float held = Math.max(1, player.getMainHandItem().getDestroySpeed(event.getState()));
-        float knife = ShinyKnifeItem.digSpeed(event.getState());
+        float knife = ShinyKnifeItem.digSpeed(kind(player), event.getState());
         event.setNewSpeed(Math.max(event.getNewSpeed(), event.getOriginalSpeed() / held * knife));
     }
 
     /** ...and gets what drops with it (or with what it holds). */
     @SubscribeEvent
     public static void onHarvestCheck(net.neoforged.neoforge.event.entity.player.PlayerEvent.HarvestCheck event) {
-        if (isOmori(event.getEntity()) && ShinyKnifeItem.digsUp(event.getTargetBlock())) {
+        if (isOmori(event.getEntity()) && ShinyKnifeItem.digsUp(kind(event.getEntity()), event.getTargetBlock())) {
             event.setCanHarvest(true);
         }
     }

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.item.KnifeKind;
 import com.omori.omorimod.network.SkillAnimationPayload;
 import com.omori.omorimod.skill.Skill;
 import net.minecraft.Util;
@@ -38,6 +39,10 @@ import java.util.List;
  *     while in first person.</li>
  * </ul>
  * Several animations on the same entity play at the same time instead of restarting each other.
+ * <p>
+ * With the knife of the OMORI whose skill it is (the user's): STAB shows that knife (its own strip each:
+ * tools/StabKnives), and the cuts of the RED KNIFE (the slash, HACK AWAY's, LUCKY SLICE's, FINAL STRIKE's) have red
+ * where the others' are white (KnifeKind#slashTint).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class SkillAnimations {
@@ -119,6 +124,18 @@ public final class SkillAnimations {
      */
     private static final Animation STAB = new Animation(OmoriSprites.rl("textures/effect/stab.png"),
             257, 96, new long[]{400, 80, 80, 80, 400, 80, 160}, true, 237, 71, 1.3F, 0.5F);
+    /**
+     * STAB with each of OMORI's knives: the SHINY KNIFE's is OMORI's own strip (above); the others' are the same thrust
+     * with their own picture in its knife's place (textures/effect/stab_(id).png, made by tools/StabKnives).
+     */
+    private static final java.util.Map<KnifeKind, Animation> STABS = new java.util.EnumMap<>(KnifeKind.class);
+
+    static {
+        for (KnifeKind kind : KnifeKind.values()) {
+            STABS.put(kind, kind == KnifeKind.SHINY ? STAB : new Animation(OmoriSprites.rl("textures/effect/stab_" + kind.id() + ".png"),
+                    STAB.frameW, STAB.frameH, STAB.frameMs, true, STAB.anchorX, STAB.anchorY, STAB.worldSize, STAB.screenShare));
+        }
+    }
     /** OMORI's knife slash (the battle "Attack"), as on a melee hit (see SlashEffects). */
     private static final Animation SLASH = new Animation(OmoriSprites.rl("textures/effect/slash.png"),
             174, 294, repeat(80, 4), true, 87, 147, 0.9F * 174 / 294, 0.2F);
@@ -212,8 +229,11 @@ public final class SkillAnimations {
     private record Part(Animation animation, long delayMs) {
     }
 
-    /** An animation playing on an entity (the caster or the target, depending on the animation). */
-    private record Playing(Animation animation, int entityId, long start) {
+    /**
+     * An animation playing on an entity (the caster or the target, depending on the animation); {@code tint}: what its
+     * white is drawn as (a cut of the RED KNIFE: red).
+     */
+    private record Playing(Animation animation, int entityId, long start, int tint) {
 
         int frame(long now) {
             return animation.frameAt(now - start);
@@ -226,6 +246,22 @@ public final class SkillAnimations {
     /** For tests: how many animations are playing now. */
     public static int playingForTests() {
         return ACTIVE.size();
+    }
+
+    /** For tests: each animation playing now, as its strip's name and what its white is drawn as ("stab_red_knife ffffffff"). */
+    public static List<String> shownForTests() {
+        List<String> shown = new ArrayList<>();
+        for (Playing playing : ACTIVE) {
+            String path = playing.animation.texture.getPath();
+            shown.add(path.substring(path.lastIndexOf("/") + 1).replace(".png", "") + " " + Integer.toHexString(playing.tint));
+        }
+        return shown;
+    }
+
+    /** Whether that one is a cut of OMORI's knife: its white is red with the RED KNIFE. */
+    private static boolean isCut(Animation animation) {
+        return animation == SLASH || animation == HACK_AWAY_ALL || animation == HACK_AWAY_CUTS_1 || animation == HACK_AWAY_CUTS_2
+                || animation == HACK_AWAY_CUT_3 || animation == LUCKY_SLICE || animation == FINAL_STRIKE;
     }
 
     /** When the last of them still on that one began (Util.getMillis), or -1: none on it now (begun, not over yet). */
@@ -247,10 +283,13 @@ public final class SkillAnimations {
                 return;
             }
             long now = Util.getMillis();
-            List<Part> parts = skill != null ? partsOf(skill, payload.part()) : partsOfToy(payload.skillId());
+            // (The knife of the OMORI whose skill it is; none: not an OMORI's.)
+            KnifeKind knife = payload.knife() < 0 ? null : KnifeKind.byOrdinal(payload.knife());
+            List<Part> parts = skill != null ? partsOf(skill, payload.part(), knife) : partsOfToy(payload.skillId());
             for (Part part : parts) {
                 int on = part.animation.onTarget ? payload.targetId() : payload.casterId();
-                ACTIVE.add(new Playing(part.animation, on, now + part.delayMs));
+                int tint = knife != null && isCut(part.animation) ? knife.slashTint() : 0xFFFFFFFF;
+                ACTIVE.add(new Playing(part.animation, on, now + part.delayMs, tint));
             }
         };
     }
@@ -300,10 +339,11 @@ public final class SkillAnimations {
         }
     }
 
-    private static List<Part> partsOf(Skill skill, int part) {
+    private static List<Part> partsOf(Skill skill, int part, @javax.annotation.Nullable KnifeKind knife) {
         return switch (skill) {
             case SAD_POEM -> List.of(new Part(SAD_POEM, 0));
-            case STAB -> List.of(new Part(STAB, 0));
+            // (The thrust of the knife its OMORI has.)
+            case STAB -> List.of(new Part(STABS.get(knife == null ? KnifeKind.SHINY : knife), 0));
             // The slash; the slice of bread (part 1) only shows when the hit defeats the foe, as in OMORI.
             case BREAD_SLICE -> List.of(new Part(part == 1 ? BREAD : SLASH, 0));
             case MOCK -> List.of(new Part(MOCK, 0));
@@ -335,10 +375,12 @@ public final class SkillAnimations {
         };
     }
 
-    private static void blitFrame(GuiGraphics graphics, Animation animation, int frame, int x, int y, int width, int height) {
+    private static void blitFrame(GuiGraphics graphics, Animation animation, int frame, int x, int y, int width, int height, int tint) {
         RenderSystem.enableBlend();
+        graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, 1);
         graphics.blit(animation.texture, x, y, width, height, 0, frame * animation.frameH, animation.frameW, animation.frameH,
                 animation.frameW, animation.frameH * animation.frames());
+        graphics.setColor(1, 1, 1, 1);
     }
 
     /** The caster's animations over the omori player's own portrait, exactly as wide as the face window, at its bottom. */
@@ -350,7 +392,7 @@ public final class SkillAnimations {
                 continue;
             }
             int height = Math.round(w * (float) playing.animation.frameH / playing.animation.frameW);
-            blitFrame(graphics, playing.animation, frame, x, y + h - height, w, height);
+            blitFrame(graphics, playing.animation, frame, x, y + h - height, w, height, playing.tint);
         }
     }
 
@@ -361,13 +403,13 @@ public final class SkillAnimations {
         for (Playing playing : ACTIVE) {
             int frame = playing.frame(now);
             if (playing.entityId == entity.getId() && frame >= 0) {
-                drawInWorld(event, entity, playing.animation, frame, now - playing.start);
+                drawInWorld(event, entity, playing.animation, frame, now - playing.start, playing.tint);
             }
         }
     }
 
     private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, Animation animation, int frame,
-                                    long elapsed) {
+                                    long elapsed, int tint) {
         // (Over most: by its hitbox. Over ABBI: in front of what of her was before one's eyes as it began.)
         DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick());
         float width, anchorY, towardsCamera;
@@ -408,10 +450,10 @@ public final class SkillAnimations {
             return;
         }
         // Texture row 0 is the top of the frame.
-        consumer.addVertex(matrix, x0, top, 0).setColor(0xFFFFFFFF).setUv(0, v0).setLight(light);
-        consumer.addVertex(matrix, x0, bottom, 0).setColor(0xFFFFFFFF).setUv(0, v1).setLight(light);
-        consumer.addVertex(matrix, x1, bottom, 0).setColor(0xFFFFFFFF).setUv(1, v1).setLight(light);
-        consumer.addVertex(matrix, x1, top, 0).setColor(0xFFFFFFFF).setUv(1, v0).setLight(light);
+        consumer.addVertex(matrix, x0, top, 0).setColor(tint).setUv(0, v0).setLight(light);
+        consumer.addVertex(matrix, x0, bottom, 0).setColor(tint).setUv(0, v1).setLight(light);
+        consumer.addVertex(matrix, x1, bottom, 0).setColor(tint).setUv(1, v1).setLight(light);
+        consumer.addVertex(matrix, x1, top, 0).setColor(tint).setUv(1, v0).setLight(light);
         pose.popPose();
     }
 
@@ -437,7 +479,7 @@ public final class SkillAnimations {
             // The anchor (where the blade sinks in) on the middle of the screen, where the crosshair is.
             float scale = (float) width / playing.animation.frameW;
             blitFrame(graphics, playing.animation, frame, graphics.guiWidth() / 2 - Math.round(playing.animation.anchorX * scale),
-                    graphics.guiHeight() / 2 - Math.round(playing.animation.anchorY * scale), width, height);
+                    graphics.guiHeight() / 2 - Math.round(playing.animation.anchorY * scale), width, height, playing.tint);
         }
     }
 

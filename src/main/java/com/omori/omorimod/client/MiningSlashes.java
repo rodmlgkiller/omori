@@ -34,7 +34,7 @@ import java.util.Random;
 /**
  * OMORI digging with its knife: its basic attack's slashes (SlashEffects' drawing, 4 frames of 80 ms) cut into the face
  * of the block it digs, one after another as it goes (each turned its own way, somewhere on the face), with the knife's
- * sound; one last as it breaks.
+ * sound; one last as it breaks. What is white in them is red with the RED KNIFE (KnifeKind#slashTint).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class MiningSlashes {
@@ -46,8 +46,8 @@ public final class MiningSlashes {
     private static final int EVERY = 5;
     private static final float HEIGHT = 0.95F;
 
-    /** A slash on a block's face: where (its middle, just out of the face), which face, how turned, since when. */
-    private record Slash(Vec3 at, Direction face, float roll, long start) {
+    /** A slash on a block's face: where (its middle, just out of the face), which face, how turned, since when, what its white is. */
+    private record Slash(Vec3 at, Direction face, float roll, long start, int tint) {
         int frame(long now) {
             long frame = (now - start) / FRAME_MS;
             return frame < FRAMES ? (int) frame : -1;
@@ -58,8 +58,9 @@ public final class MiningSlashes {
     private static final Random RANDOM = new Random();
     private static int ticks;
     private static BlockPos digging;
-    /** For tests: how many slashes so far. */
+    /** For tests: how many slashes so far, and what the last one's white was drawn as. */
     public static int count;
+    public static int lastTint = 0xFFFFFFFF;
 
     private MiningSlashes() {
     }
@@ -107,7 +108,8 @@ public final class MiningSlashes {
         Vec3 across = Math.abs(normal.y) > 0.5 ? new Vec3(1, 0, 0) : new Vec3(-normal.z, 0, normal.x);
         Vec3 up = normal.cross(across);
         Vec3 at = Vec3.atCenterOf(pos).add(normal.scale(0.52)).add(across.scale(u)).add(up.scale(v));
-        ACTIVE.add(new Slash(at, face, RANDOM.nextFloat() * 360, now));
+        lastTint = KnifeRules.kind(mc.player).slashTint();
+        ACTIVE.add(new Slash(at, face, RANDOM.nextFloat() * 360, now, lastTint));
         count++;
         mc.level.playLocalSound(at.x, at.y, at.z, ModSounds.KNIFE_HIT.get(), SoundSource.PLAYERS, 0.6F, 0.85F + RANDOM.nextFloat() * 0.35F, false);
     }
@@ -135,22 +137,22 @@ public final class MiningSlashes {
             float h = HEIGHT / 2, w = h * FRAME_W / FRAME_H;
             float v0 = (float) frame / FRAMES, v1 = (float) (frame + 1) / FRAMES;
             Matrix4f m = pose.last().pose();
-            vertex(c, pose, m, -w, h, 0, v0);
-            vertex(c, pose, m, -w, -h, 0, v1);
-            vertex(c, pose, m, w, -h, 1, v1);
-            vertex(c, pose, m, w, h, 1, v0);
+            vertex(c, pose, m, -w, h, 0, v0, slash.tint);
+            vertex(c, pose, m, -w, -h, 0, v1, slash.tint);
+            vertex(c, pose, m, w, -h, 1, v1, slash.tint);
+            vertex(c, pose, m, w, h, 1, v0, slash.tint);
             // (And from behind.)
-            vertex(c, pose, m, w, h, 1, v0);
-            vertex(c, pose, m, w, -h, 1, v1);
-            vertex(c, pose, m, -w, -h, 0, v1);
-            vertex(c, pose, m, -w, h, 0, v0);
+            vertex(c, pose, m, w, h, 1, v0, slash.tint);
+            vertex(c, pose, m, w, -h, 1, v1, slash.tint);
+            vertex(c, pose, m, -w, -h, 0, v1, slash.tint);
+            vertex(c, pose, m, -w, h, 0, v0, slash.tint);
             pose.popPose();
         }
         buffers.endBatch(RenderType.entityTranslucent(TEXTURE));
     }
 
-    private static void vertex(VertexConsumer c, PoseStack pose, Matrix4f m, float x, float y, float u, float v) {
-        c.addVertex(m, x, y, 0).setColor(0xFFFFFFFF).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+    private static void vertex(VertexConsumer c, PoseStack pose, Matrix4f m, float x, float y, float u, float v, int tint) {
+        c.addVertex(m, x, y, 0).setColor(tint).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(pose.last(), 0, 0, 1);
     }
 

@@ -1,7 +1,9 @@
 package com.omori.omorimod.item;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Tiers;
 
 import javax.annotation.Nullable;
 
@@ -28,13 +30,27 @@ import javax.annotation.Nullable;
  * mod's own tables (tools/KnifeWear: the EXP each level asks, the enemies of that level, their HEART and their EXP) an
  * OMORI has taken about 7 000 HEART off its enemies by level 13, 19 000 by level 25 and 27 000 by level 38 (33 000 by
  * level 50): so the SHINY KNIFE wears after 7 000, the KNIFE after 12 000 more, the DULL KNIFE after 8 000 more.
+ * <p>
+ * What each digs as (the user's: "esa eficiencia haz que escale tambien con el tipo de cuchillo que tenga omori en el
+ * momento hasta en el caso maximo siendo este el cuchillo rojo equivalga a una herramienta de netherite con los mejores
+ * encantamientos"): a pickaxe, an axe and a shovel at once, of a material and with an Efficiency that go up with it. The
+ * SHINY KNIFE as it always was (iron, none); the RED KNIFE netherite with Efficiency V; the three between, a step each:
+ * <pre>
+ * SHINY KNIFE   iron                      6
+ * KNIFE         iron, Efficiency II      11
+ * DULL KNIFE    diamond, Efficiency III  18
+ * RUSTY KNIFE   diamond, Efficiency IV   25
+ * RED KNIFE     netherite, Efficiency V  35
+ * </pre>
+ * (How fast: its material's speed and what its Efficiency adds, its level squared and one, as the enchantment does. What
+ * drops: what its material's pickaxe digs up, so obsidian and ancient debris from the DULL KNIFE on.)
  */
 public enum KnifeKind {
-    SHINY("shiny_knife", 5, 0, 0, 0, 7000),
-    KNIFE("knife", 7, 0, 2, 0, 12000),
-    DULL("dull_knife", 9, 0, 4, 2, 8000),
-    RUSTY("rusty_knife", 11, 2, 6, 4, 0),
-    RED("red_knife", 13, 6, 6, 6, 0);
+    SHINY("shiny_knife", 5, 0, 0, 0, 7000, Tiers.IRON, 0),
+    KNIFE("knife", 7, 0, 2, 0, 12000, Tiers.IRON, 2),
+    DULL("dull_knife", 9, 0, 4, 2, 8000, Tiers.DIAMOND, 3),
+    RUSTY("rusty_knife", 11, 2, 6, 4, 0, Tiers.DIAMOND, 4),
+    RED("red_knife", 13, 6, 6, 6, 0, Tiers.NETHERITE, 5);
 
     /** By its id (an attachment saved by an older version, or anything unknown: the SHINY KNIFE). */
     public static final Codec<KnifeKind> CODEC = Codec.STRING.xmap(KnifeKind::byId, KnifeKind::id);
@@ -42,14 +58,18 @@ public enum KnifeKind {
     private final String id;
     private final int attack, defense, speed, luck;
     private final float wears;
+    private final Tiers tier;
+    private final int efficiency;
 
-    KnifeKind(String id, int attack, int defense, int speed, int luck, float wears) {
+    KnifeKind(String id, int attack, int defense, int speed, int luck, float wears, Tiers tier, int efficiency) {
         this.id = id;
         this.attack = attack;
         this.defense = defense;
         this.speed = speed;
         this.luck = luck;
         this.wears = wears;
+        this.tier = tier;
+        this.efficiency = efficiency;
     }
 
     /** Its item's id (and its texts'). */
@@ -97,6 +117,32 @@ public enum KnifeKind {
         return wears;
     }
 
+    /** The material whose pickaxe, axe and shovel it digs as (how fast before its Efficiency, and what drops). */
+    public Tiers tier() {
+        return tier;
+    }
+
+    /** The level of Efficiency it digs as with (0: none). */
+    public int efficiency() {
+        return efficiency;
+    }
+
+    /**
+     * How fast it digs what a pickaxe, an axe or a shovel digs: its material's speed, and what its Efficiency adds (its
+     * level squared and one, as the enchantment does for a tool that digs what it is used on).
+     */
+    public float digSpeed() {
+        return tier.getSpeed() + (efficiency > 0 ? efficiency * efficiency + 1 : 0);
+    }
+
+    /** What it digs as, to be read: "iron tools", "diamond tools with Efficiency III". */
+    public Component digs() {
+        Component material = Component.translatable("knife.omori.tier." + tier.name().toLowerCase(java.util.Locale.ROOT));
+        return efficiency == 0 ? Component.translatable("knife.omori.digs", material)
+                : Component.translatable("knife.omori.digs.enchanted", material, Component.translatable("enchantment.minecraft.efficiency"),
+                Component.translatable("enchantment.level." + efficiency));
+    }
+
     /** What it wears into (the RUSTY KNIFE into nothing; the RED KNIFE is ABBI's gift, not worn into nor out of). */
     @Nullable
     public KnifeKind next() {
@@ -131,5 +177,22 @@ public enum KnifeKind {
             }
         }
         return SHINY;
+    }
+
+    /** By its place among them (how clients are told which knife something was done with); anything else: the SHINY KNIFE. */
+    public static KnifeKind byOrdinal(int ordinal) {
+        return ordinal >= 0 && ordinal < values().length ? values()[ordinal] : SHINY;
+    }
+
+    /** The red of the RED KNIFE's blade in its picture (textures/item/red_knife.png). */
+    public static final int BLADE_RED = 0xFFC11414;
+
+    /**
+     * What is white in its slashes (OMORI's slash on who it hits, on the blocks it digs, its skills' cuts): red with the
+     * RED KNIFE (the user's: "al hacerse con el red knife cambia las partes blancas de los efectos de slash por rojas"),
+     * white with the others. A colour to multiply their pictures by: their white is this, their black stays black.
+     */
+    public int slashTint() {
+        return this == RED ? BLADE_RED : 0xFFFFFFFF;
     }
 }

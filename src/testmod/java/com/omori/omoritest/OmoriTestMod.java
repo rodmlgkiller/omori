@@ -266,7 +266,7 @@ public final class OmoriTestMod {
         step(2, () -> screenshot("omoritest_slash_world.png")); // OMORI's slash over the husk (100 ms in)
         step(3, () -> attackHusk(true));
         // Being struck by an omori player: the slash crosses the struck player's own screen.
-        step(10, () -> com.omori.omorimod.network.SlashPayload.clientHandler.accept(mc.player.getId()));
+        step(10, () -> com.omori.omorimod.network.SlashPayload.clientHandler.accept(new com.omori.omorimod.network.SlashPayload(mc.player.getId(), 0)));
         step(2, () -> screenshot("omoritest_slash_screen.png"));
         commands(1, "damage @s 4 minecraft:out_of_world", "juice @s add -5");
         step(8, () -> screenshot("omoritest_combat_hits.png"));
@@ -3919,9 +3919,10 @@ public final class OmoriTestMod {
         commands(1, "effect clear @s");
 
         section("knife_mining");
-        // OMORI digs with its knife, whatever is selected: as an iron pickaxe, axe and shovel (stone, logs, dirt, iron
-        // and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.
-        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "mari reset", "kill @e[type=item,distance=..30]",
+        // OMORI digs with its knife, whatever is selected: the SHINY KNIFE as an iron pickaxe, axe and shovel (stone, logs,
+        // dirt, iron and diamond ore drop; obsidian doesn't), the slashes of its attacks cutting into the block as it goes.
+        // (Its other knives dig as more: knives.dig.)
+        commands(1, "class @s omori", "omoriknife set shiny_knife", "gamemode survival", "effect clear @s", "clear @s", "mari reset", "kill @e[type=item,distance=..30]",
                 "execute in minecraft:overworld run fill 998 -60 1001 1003 -57 1004 air", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
                 "give @s minecraft:dirt 3");
         // (On the ground first: after the trip from another dimension OMORI is still falling, and digging in the air is 5 times slower.)
@@ -11145,7 +11146,7 @@ public final class OmoriTestMod {
         // The SHINY KNIFE wears into the KNIFE after 7 000.
         commands(1, "omoriknife damage set 6999");
         serverCheck(2, "6 999 dealt: still the SHINY KNIFE", player -> knifeIs(player, shiny) && near(KnifeRules.data(player).dealt(), 6999)
-                && knifeInfo(player).equals(List.of("knife", "description", "wear", "total")));
+                && knifeInfo(player).equals(List.of("knife", "description", "wear", "total", "digs")));
         step(1, () -> withServerPlayer(OmoriTestMod::knifeHit));
         serverCheck(2, "one more hit, 7 000 passed: its knife is the KNIFE, new (nothing dealt with it), its OMORI told", player ->
                 knifeIs(player, knife) && KnifeRules.data(player).dealt() == 0 && KnifeRules.data(player).total() > 7000);
@@ -11176,7 +11177,7 @@ public final class OmoriTestMod {
         commands(1, "omoriknife damage add 500000");
         step(2, () -> withServerPlayer(OmoriTestMod::knifeHit));
         serverCheck(2, "the RUSTY KNIFE wears no further, whatever is dealt with it", player -> knifeIs(player, rusty)
-                && KnifeRules.data(player).dealt() > 500000 && knifeInfo(player).equals(List.of("knife", "description", "last", "total")));
+                && KnifeRules.data(player).dealt() > 500000 && knifeInfo(player).equals(List.of("knife", "description", "last", "total", "digs")));
         serverCheck(1, "the knife's slot is still locked (nothing takes it out)", player -> {
             player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 0, ClickType.PICKUP, player);
             return player.inventoryMenu.getCarried().isEmpty() && knifeIs(player, rusty);
@@ -11298,7 +11299,7 @@ public final class OmoriTestMod {
             List<Component> lines = com.omori.omorimod.commands.OmoriKnifeCommand.lines(player);
             lines.forEach(line -> LOGGER.info("[OMORITEST] ...{}", line.getString()));
             Object[] wear = lines.get(2).getContents() instanceof TranslatableContents t ? t.getArgs() : new Object[0];
-            return knifeInfo(player).equals(List.of("knife", "description", "wear", "total")) && wear.length == 6 && wear[0].equals("3,000") && wear[1].equals("12,000")
+            return knifeInfo(player).equals(List.of("knife", "description", "wear", "total", "digs")) && wear.length == 6 && wear[0].equals("3,000") && wear[1].equals("12,000")
                     && wear[2].equals(25) && wear[3].equals("9,000") && wear[4].equals("DULL KNIFE") && wear[5].equals("ATK +9, SPD +4, LUCK +2")
                     && lines.get(0).getString().contains("KNIFE") && lines.get(0).getString().contains("ATK +7, SPD +2");
         });
@@ -11319,7 +11320,7 @@ public final class OmoriTestMod {
         });
         serverCheck(1, "the RED KNIFE: told as ABBI's gift, over the knife it had", player ->
                 runAs(player, 2, "omoriknife set dull_knife") == 1 && runAs(player, 2, "omoriknife set red_knife") == 1
-                        && knifeInfo(player).equals(List.of("knife", "description", "red", "total")) && KnifeRules.data(player).kind() == dull);
+                        && knifeInfo(player).equals(List.of("knife", "description", "red", "total", "digs")) && KnifeRules.data(player).kind() == dull);
         commands(1, "class @s none");
         serverCheck(5, "of whoever is no OMORI: an error", player -> runAs(player, 2, "omoriknife info") == Integer.MIN_VALUE);
         commands(1, "class @s omori", "omoriknife set shiny_knife");
@@ -11357,6 +11358,337 @@ public final class OmoriTestMod {
             });
         }
         commands(1, "omoriknife set shiny_knife");
+
+        section("knives.icons");
+        // The knives' pictures in menus as bright as they are drawn (the user's: "me parece que estan como oscurecidos"):
+        // their models were lit as blocks are there, half as bright; now from the front, as any flat item's.
+        commands(1, "mari reset", "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "abyss tentacles reset", "omoriknife set shiny_knife",
+                "clear @s", "time set noon", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(1, "item replace entity @s hotbar.1 with omori:shiny_knife", "item replace entity @s hotbar.2 with omori:knife",
+                "item replace entity @s hotbar.3 with omori:dull_knife", "item replace entity @s hotbar.4 with omori:rusty_knife",
+                "item replace entity @s hotbar.5 with omori:red_knife");
+        step(5, () -> {
+            for (var kind : com.omori.omorimod.item.KnifeKind.values()) {
+                check("the " + kind.caps() + "'s picture is lit from the front in menus (not as a block's sides)",
+                        !mc.getItemRenderer().getModel(new ItemStack(kind.item()), mc.level, mc.player, 0).usesBlockLight());
+            }
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            selectSlot(8);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+            mc.gui.getChat().clearMessages(false);
+        });
+        step(50, () -> screenshot("omoritest_knife_icons_hotbar.png"));
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        step(6, () -> screenshot("omoritest_knife_icons_inventory.png"));
+        step(1, () -> {
+            mc.setScreen(null);
+            selectSlot(KnifeRules.KNIFE_SLOT);
+        });
+        commands(1, "clear @s");
+
+        section("knives.dig");
+        // What each knife digs as (the user's: its efficiency goes up with the knife its OMORI has, up to the RED KNIFE as
+        // netherite tools with the best enchantments): how fast (stone, a log, dirt: a pickaxe's, an axe's, a shovel's), and
+        // whether what needs a diamond pickaxe drops; with nothing in its hand and with the knife itself in it.
+        commands(1, "mari reset", "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "clear @s", "abyss tentacles reset",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        float[] digSpeeds = {6, 11, 18, 25, 35};
+        String[] digsAs = {"iron tools", "iron tools with Efficiency II", "diamond tools with Efficiency III", "diamond tools with Efficiency IV",
+                "netherite tools with Efficiency V"};
+        for (var kind : com.omori.omorimod.item.KnifeKind.values()) {
+            float speed = digSpeeds[kind.ordinal()];
+            boolean diamondTier = kind.ordinal() >= 2;
+            commands(1, "omoriknife set " + kind.id());
+            for (int slot : new int[] {1, KnifeRules.KNIFE_SLOT}) {
+                step(2, () -> selectSlot(slot));
+                serverCheck(20, "the " + kind.caps() + (slot == 1 ? " digs as " + digsAs[kind.ordinal()] + ", nothing in its hand: " + (int) speed
+                        : "...the same with it in its hand"), player -> {
+                    BlockPos at = new BlockPos(1000, -59, 1002);
+                    float stone = player.getDigSpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), at);
+                    float log = player.getDigSpeed(net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), at);
+                    float dirt = player.getDigSpeed(net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), at);
+                    float web = player.getDigSpeed(net.minecraft.world.level.block.Blocks.COBWEB.defaultBlockState(), at);
+                    float wool = player.getDigSpeed(net.minecraft.world.level.block.Blocks.WHITE_WOOL.defaultBlockState(), at);
+                    boolean diamond = player.hasCorrectToolForDrops(net.minecraft.world.level.block.Blocks.DIAMOND_ORE.defaultBlockState(), player.level(), at);
+                    boolean obsidian = player.hasCorrectToolForDrops(net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState(), player.level(), at);
+                    boolean debris = player.hasCorrectToolForDrops(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS.defaultBlockState(), player.level(), at);
+                    LOGGER.info("[OMORITEST] ...{} (selected {}): stone {}, log {}, dirt {}, cobweb {}, wool {}; drops: diamond ore {}, obsidian {}, ancient debris {}",
+                            kind.caps(), player.getInventory().selected, stone, log, dirt, web, wool, diamond, obsidian, debris);
+                    return knifeIs(player, kind) && player.getInventory().selected == slot && player.onGround()
+                            && Math.abs(stone - speed) < 0.05F && Math.abs(log - speed) < 0.05F && Math.abs(dirt - speed) < 0.05F
+                            && Math.abs(web - 15) < 0.05F && Math.abs(wool - 1) < 0.05F && diamond && obsidian == diamondTier && debris == diamondTier;
+                });
+            }
+            step(1, () -> {
+                String digs = kind.digs().getString();
+                boolean told = new ItemStack(kind.item()).getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player,
+                        net.minecraft.world.item.TooltipFlag.NORMAL).stream().anyMatch(line -> line.getString().equals(digs));
+                LOGGER.info("[OMORITEST] ...{}: \"{}\"", kind.caps(), digs);
+                check("...its item says so (\"Digs as " + digsAs[kind.ordinal()] + "\")", told && digs.equals("Digs as " + digsAs[kind.ordinal()]));
+            });
+        }
+        serverCheck(1, "/omoriknife info tells what its knife digs as", player -> {
+            List<Component> lines = com.omori.omorimod.commands.OmoriKnifeCommand.lines(player);
+            return knifeInfo(player).equals(List.of("knife", "description", "red", "total", "digs"))
+                    && lines.get(lines.size() - 1).getString().contains("netherite tools with Efficiency V");
+        });
+        commands(1, "omoriknife set shiny_knife");
+
+        section("knives.sparkle");
+        // The SHINY KNIFE and the RED KNIFE held: small sparkles about their blade, white and red (the star of each one's
+        // own picture); none on the other three. As its OMORI sees it, from outside, and on the knife it is always seen
+        // with whatever it has selected.
+        commands(1, "mari reset", "class @s omori", "gamemode creative", "difficulty peaceful", "emotion @s neutral", "abyss tentacles reset", "clear @s",
+                "time set noon", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        int[] sparkled = {0, 0};
+        // (A moment with three of them up, and another.)
+        long[] sparkleMoments = {1500L * 4000 + 100, 1500L * 4007 + 400};
+        for (var kind : com.omori.omorimod.item.KnifeKind.values()) {
+            boolean white = kind == shiny, redOnes = kind == red;
+            commands(1, "omoriknife set " + kind.id());
+            step(2, () -> {
+                if (mc.screen != null) {
+                    mc.setScreen(null);
+                }
+                selectSlot(KnifeRules.KNIFE_SLOT);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.hideGui = false;
+                com.omori.omorimod.client.KnifeSparkles.timeForTests = -1;
+            });
+            serverCheck(6, "(its knife the " + kind.caps() + ")", player -> knifeIs(player, kind));
+            step(2, () -> {
+                mc.gui.getChat().clearMessages(false);
+                sparkled[0] = com.omori.omorimod.client.KnifeSparkles.whiteDrawn;
+                sparkled[1] = com.omori.omorimod.client.KnifeSparkles.redDrawn;
+            });
+            step(40, () -> {
+                int whites = com.omori.omorimod.client.KnifeSparkles.whiteDrawn - sparkled[0], reds = com.omori.omorimod.client.KnifeSparkles.redDrawn - sparkled[1];
+                LOGGER.info("[OMORITEST] ...the {} held for two seconds: {} white sparkles drawn, {} red", kind.caps(), whites, reds);
+                check(white ? "the SHINY KNIFE in its hand: white sparkles about its blade" : redOnes ? "the RED KNIFE in its hand: red sparkles about its blade"
+                        : "the " + kind.caps() + " in its hand: no sparkles", white ? whites > 0 && reds == 0 : redOnes ? reds > 0 && whites == 0 : whites == 0 && reds == 0);
+            });
+            if (!white && !redOnes) {
+                continue;
+            }
+            for (int m = 0; m < sparkleMoments.length; m++) {
+                long moment = sparkleMoments[m];
+                String name = "omoritest_sparkle_" + kind.id() + (m == 0 ? "" : "_" + (m + 1));
+                step(1, () -> com.omori.omorimod.client.KnifeSparkles.timeForTests = moment);
+                step(4, () -> screenshot(name + ".png"));
+                step(1, () -> {
+                    mc.options.hideGui = true;
+                    cameraAt(sideOf(mc.player, 0.95, 1.05, 1.15), sideOf(mc.player, 0.38, 0.72, 0.25));
+                });
+                step(6, () -> screenshot(name + "_outside.png"));
+                step(1, () -> {
+                    cameraAt(null, null);
+                    mc.options.hideGui = false;
+                });
+            }
+            // The knife it is always seen with, something else selected: its sparkles too (as it sees it, and from outside).
+            commands(1, "item replace entity @s hotbar.4 with minecraft:apple");
+            step(3, () -> {
+                selectSlot(4);
+                com.omori.omorimod.client.KnifeSparkles.timeForTests = -1;
+                sparkled[0] = com.omori.omorimod.client.KnifeSparkles.whiteDrawn;
+                sparkled[1] = com.omori.omorimod.client.KnifeSparkles.redDrawn;
+            });
+            step(30, () -> {
+                int drawn = white ? com.omori.omorimod.client.KnifeSparkles.whiteDrawn - sparkled[0] : com.omori.omorimod.client.KnifeSparkles.redDrawn - sparkled[1];
+                check("...and on the knife it is always seen with, something else selected (an apple)", drawn > 0
+                        && mc.player.getMainHandItem().is(net.minecraft.world.item.Items.APPLE));
+                com.omori.omorimod.client.KnifeSparkles.timeForTests = sparkleMoments[0];
+            });
+            step(4, () -> screenshot("omoritest_sparkle_" + kind.id() + "_other_selected.png"));
+            step(1, () -> {
+                sparkled[0] = com.omori.omorimod.client.KnifeSparkles.whiteDrawn;
+                sparkled[1] = com.omori.omorimod.client.KnifeSparkles.redDrawn;
+                mc.options.hideGui = true;
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            });
+            step(8, () -> {
+                int drawn = white ? com.omori.omorimod.client.KnifeSparkles.whiteDrawn - sparkled[0] : com.omori.omorimod.client.KnifeSparkles.redDrawn - sparkled[1];
+                check("...seen from outside too", drawn > 0);
+                screenshot("omoritest_sparkle_" + kind.id() + "_third_person.png");
+            });
+            step(1, () -> {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.hideGui = false;
+                com.omori.omorimod.client.KnifeSparkles.timeForTests = -1;
+                selectSlot(KnifeRules.KNIFE_SLOT);
+            });
+            commands(1, "clear @s minecraft:apple");
+        }
+        // In a menu, not held: none.
+        step(2, () -> {
+            sparkled[0] = com.omori.omorimod.client.KnifeSparkles.whiteDrawn + com.omori.omorimod.client.KnifeSparkles.redDrawn;
+            mc.options.hideGui = true;
+        });
+        step(10, () -> {
+            check("its hands not drawn (F1), its knife only in its hotbar: no sparkles (held only)",
+                    com.omori.omorimod.client.KnifeSparkles.whiteDrawn + com.omori.omorimod.client.KnifeSparkles.redDrawn == sparkled[0]);
+            mc.options.hideGui = false;
+        });
+        commands(1, "omoriknife set shiny_knife");
+
+        section("knives.red_slash");
+        // The RED KNIFE's slashes (the user's: "al hacerse con el red knife cambia las partes blancas de los efectos de
+        // slash por rojas"): into the blocks it digs, on who it hits, and its skills' cuts; the other knives' white as ever.
+        commands(1, "mari reset", "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "emotion @s neutral", "clear @s",
+                "abyss tentacles reset", "omoriexp @s level 43", "time set noon", "kill @e[type=iron_golem,distance=..40]", "kill @e[type=item,distance=..30]",
+                "execute in minecraft:overworld run fill 998 -60 1001 1003 -57 1006 air", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        int[] dugSlashes = {0};
+        commands(1, "omoriknife set shiny_knife", "execute in minecraft:overworld run setblock 1000 -59 1002 minecraft:stone");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            selectSlot(1);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+            mc.gui.getChat().clearMessages(false);
+            dugSlashes[0] = com.omori.omorimod.client.MiningSlashes.count;
+            holdAttack(true);
+        });
+        step(25, () -> {
+            holdAttack(false);
+            check("digging with the SHINY KNIFE: its slashes into the block white", com.omori.omorimod.client.MiningSlashes.count - dugSlashes[0] >= 2
+                    && com.omori.omorimod.client.MiningSlashes.lastTint == 0xFFFFFFFF);
+        });
+        commands(1, "omoriknife set red_knife", "kill @e[type=item,distance=..30]", "execute in minecraft:overworld run setblock 1000 -59 1002 minecraft:obsidian",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(8, "(its knife the RED KNIFE)", player -> knifeIs(player, red));
+        step(3, () -> {
+            dugSlashes[0] = com.omori.omorimod.client.MiningSlashes.count;
+            holdAttack(true);
+        });
+        step(7, () -> screenshot("omoritest_slash_red_digging.png"));
+        step(5, () -> screenshot("omoritest_slash_red_digging_2.png"));
+        step(60, () -> holdAttack(false));
+        serverCheck(5, "the RED KNIFE digs obsidian up (netherite's: the SHINY KNIFE's iron would leave nothing)", player -> {
+            var drops = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(4),
+                    e -> e.getItem().is(net.minecraft.world.item.Items.OBSIDIAN));
+            boolean picked = player.getInventory().countItem(net.minecraft.world.item.Items.OBSIDIAN) > 0;
+            LOGGER.info("[OMORITEST] ...obsidian: block now {}, drops {}, picked {}", player.level().getBlockState(new BlockPos(1000, -59, 1002)), drops.size(), picked);
+            return player.level().getBlockState(new BlockPos(1000, -59, 1002)).isAir() && (!drops.isEmpty() || picked);
+        });
+        step(1, () -> check("...its slashes into the block red", com.omori.omorimod.client.MiningSlashes.count - dugSlashes[0] >= 2
+                && com.omori.omorimod.client.MiningSlashes.lastTint == com.omori.omorimod.item.KnifeKind.BLADE_RED));
+        // On who it hits.
+        commands(1, "clear @s", "kill @e[type=item,distance=..30]", "summon minecraft:iron_golem 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"cut\"]}");
+        int[] cut = {0};
+        for (var kind : new com.omori.omorimod.item.KnifeKind[] {shiny, red}) {
+            int tint = kind == red ? com.omori.omorimod.item.KnifeKind.BLADE_RED : 0xFFFFFFFF;
+            commands(1, "omoriknife set " + kind.id());
+            serverCheck(20, "(a hit of the " + kind.caps() + ")", player -> {
+                var golems = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, player.getBoundingBox().inflate(8));
+                if (golems.isEmpty() || !knifeIs(player, kind)) {
+                    return false;
+                }
+                cut[0] = golems.get(0).getId();
+                knifeHit(player);
+                return true;
+            });
+            step(2, () -> {
+                List<Integer> tints = com.omori.omorimod.client.SlashEffects.tintsOn(cut[0]);
+                LOGGER.info("[OMORITEST] ...slashes on it: {}", tints.stream().map(Integer::toHexString).toList());
+                check(kind == red ? "the RED KNIFE's slash on who it hits: red" : "the SHINY KNIFE's slash on who it hits: white",
+                        tints.size() == 1 && tints.get(0) == tint);
+                screenshot("omoritest_slash_" + kind.id() + ".png");
+            });
+            step(1, () -> screenshot("omoritest_slash_" + kind.id() + "_2.png"));
+            // Its skills' cuts (their animations as its skills send them: BREAD SLICE's slash, LUCKY SLICE, HACK AWAY, FINAL STRIKE).
+            String[][] cuts = {{"bread_slice", "0", "slash"}, {"lucky_slice", "0", "lucky_slice"}, {"hack_away", "1", "hack_away_1"}, {"final_strike", "0", "final_strike"}};
+            for (String[] skill : cuts) {
+                serverCheck(12, "(" + skill[0] + "'s animation, its OMORI with the " + kind.caps() + ")", player -> {
+                    var golems = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, player.getBoundingBox().inflate(8));
+                    SkillUtil.showAnimation(player, golems.get(0), skill[0], Integer.parseInt(skill[1]));
+                    return true;
+                });
+                step(3, () -> {
+                    List<String> shown = com.omori.omorimod.client.SkillAnimations.shownForTests();
+                    LOGGER.info("[OMORITEST] ...{}", shown);
+                    check(skill[0] + " with the " + kind.caps() + ": its cuts " + (kind == red ? "red" : "white"), shown.contains(skill[2] + " " + Integer.toHexString(tint)));
+                });
+                if (kind == red) {
+                    step(skill[0].equals("final_strike") ? 28 : 1, () -> screenshot("omoritest_cut_red_" + skill[0] + ".png"));
+                }
+                step(skill[0].equals("final_strike") ? 50 : 14, () -> { });
+            }
+            // What is no cut of its knife keeps its own colours (SAD POEM's book, over its OMORI).
+            serverCheck(1, "(sad_poem's animation)", player -> {
+                SkillUtil.showAnimation(player, player, "sad_poem", 0);
+                return true;
+            });
+            step(3, () -> check("...SAD POEM's book as ever", com.omori.omorimod.client.SkillAnimations.shownForTests().contains("sad_poem ffffffff")));
+            step(60, () -> { });
+        }
+        commands(1, "kill @e[type=iron_golem,distance=..40]", "omoriknife set shiny_knife", "clear @s", "execute in minecraft:overworld run fill 998 -60 1001 1003 -57 1006 air");
+
+        section("knives.stab");
+        // STAB's thrust with the knife its OMORI has (the user's: "haz que cambie el cuchillo de la animacion segun el que
+        // tenga el jugador"): the SHINY KNIFE's is OMORI's own; the other four, their own picture thrust the same way.
+        commands(1, "mari reset", "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "emotion @s neutral", "clear @s",
+                "abyss tentacles reset", "omoriexp @s level 43", "juice @s set 150", "time set noon", "kill @e[type=iron_golem,distance=..40]",
+                "execute in minecraft:overworld run fill 998 -60 1001 1003 -57 1006 air", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
+                "summon minecraft:iron_golem 1000.5 -60 1004.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"stabbed\"]}");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            selectSlot(1);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = true;
+        });
+        for (var kind : com.omori.omorimod.item.KnifeKind.values()) {
+            String strip = kind == shiny ? "stab" : "stab_" + kind.id();
+            commands(1, "omoriknife set " + kind.id());
+            serverCheck(8, "(STAB's animation, its OMORI with the " + kind.caps() + ")", player -> {
+                var golems = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, player.getBoundingBox().inflate(8));
+                if (golems.isEmpty() || !knifeIs(player, kind)) {
+                    return false;
+                }
+                SkillUtil.showAnimation(player, golems.get(0), "stab", 0);
+                return true;
+            });
+            step(3, () -> {
+                List<String> shown = com.omori.omorimod.client.SkillAnimations.shownForTests();
+                LOGGER.info("[OMORITEST] ...{}", shown);
+                check("STAB with the " + kind.caps() + ": its thrust shows that knife (" + strip + ")", shown.equals(List.of(strip + " ffffffff")));
+            });
+            step(3, () -> screenshot("omoritest_stab_" + kind.id() + ".png"));
+            step(9, () -> screenshot("omoritest_stab_" + kind.id() + "_impact.png"));
+            step(16, () -> { });
+        }
+        // And cast for real, with the RED KNIFE: the wheel, its target ahead, the thrust, its hit.
+        serverCheck(1, "(STAB at hand, its knife the RED KNIFE)", player -> {
+            SkillUtil.equip(player, 0, "stab");
+            return SkillUtil.get(player).skill(0) == Skill.STAB && knifeIs(player, red);
+        });
+        float[] stabbedHeart = {0};
+        step(5, () -> mc.options.hideGui = false);
+        step(2, () -> mc.setScreen(new SkillWheelScreen()));
+        step(1, () -> press(GLFW.GLFW_KEY_1));
+        step(6, () -> check("(STAB chosen: the golem ahead its target)", SkillTargeting.active()
+                && SkillTargeting.target() instanceof net.minecraft.world.entity.animal.IronGolem));
+        serverCheck(1, "(its HEART before)", player -> {
+            var golems = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, player.getBoundingBox().inflate(8));
+            stabbedHeart[0] = golems.get(0).getHealth();
+            return true;
+        });
+        step(1, () -> KeyMapping.click(mc.options.keyAttack.getKey()));
+        until(20, "STAB cast with the RED KNIFE: the RED KNIFE's thrust over its target", () ->
+                com.omori.omorimod.client.SkillAnimations.shownForTests().contains("stab_red_knife ffffffff"));
+        serverCheck(Skill.STAB.effectDelayTicks() + 8, "...and it hits it", player -> {
+            var golems = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, player.getBoundingBox().inflate(8));
+            LOGGER.info("[OMORITEST] ...its HEART {} -> {}", stabbedHeart[0], golems.get(0).getHealth());
+            return golems.get(0).getHealth() < stabbedHeart[0];
+        });
+        step(30, () -> { });
+        commands(1, "kill @e[type=iron_golem,distance=..40]", "omoriknife set shiny_knife", "clear @s");
     }
 
     /** One of ABBI's pools: the block of its TENTACLE there, and its puddle's block entity. */
@@ -11507,7 +11839,7 @@ public final class OmoriTestMod {
                                 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 16.5)
                                 && near(OmoriStats.current(player).defense(), OmoriStats.forLevel(20).defense() + 6)
                                 && near(OmoriStats.current(player).luck(), OmoriStats.forLevel(20).luck() + 6)
-                                && knifeInfo(player).equals(List.of("knife", "description", "red", "total")));
+                                && knifeInfo(player).equals(List.of("knife", "description", "red", "total", "digs")));
                 serverCheck(1, "it wears no more, whatever is dealt with it", player -> runAs(player, 2, "omoriknife damage add 900000") == 1
                         && knifeIs(player, com.omori.omorimod.item.KnifeKind.RED));
             } else {
@@ -11521,6 +11853,37 @@ public final class OmoriTestMod {
         serverCheck(5, "/abyss tentacles reset: her RED KNIFE taken back (its knife the DULL KNIFE again), her pools' TENTACLES back", player ->
                 knifeIs(player, com.omori.omorimod.item.KnifeKind.DULL) && pools.stream().noneMatch(p -> com.omori.omorimod.abyss.AbbiPools.emptyFor(player, p)));
         commands(1, "abyss abbi revive", "omoriknife set shiny_knife", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("tentacles.sounds");
+        // ABBI's gift as it sounds in OMORI (its event's own sounds, in place of what stood in for them): GEN_Poke as she
+        // pokes (volume 90), then se_evil2 (10) and SE_humphrey_down (90) as her TENTACLE goes under; each at its own pitch.
+        List<String> giftSounds = new ArrayList<>();
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) -> {
+                    var sound = event.getOriginalSound();
+                    if (sound != null && sound.getLocation().getPath().startsWith("abyss.") && sound.resolve(mc.getSoundManager()) != null) {
+                        giftSounds.add(String.format(java.util.Locale.ROOT, "%s %.2f %.2f%s", sound.getLocation().getPath(), sound.getVolume(), sound.getPitch(),
+                                sound.getSound() == net.minecraft.client.sounds.SoundManager.EMPTY_SOUND ? " (no file)" : ""));
+                    }
+                }));
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "abyss abbi spare", "abyss tentacles reset", "charm @s equip none",
+                "charm @s take all", "execute in omori:neighbors_room run tp @s -9.5 1 13.0 150 20");
+        step(1, () -> check("the three are among the mod's sounds (their files there)", java.util.stream.Stream.of("gen_poke", "se_evil2", "se_humphrey_down")
+                .allMatch(name -> mc.getResourceManager().getResource(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("omori", "sounds/abyss/" + name + ".ogg")).isPresent())));
+        step(40, giftSounds::clear);
+        serverCheck(2, "(NEIGHBOR'S ROOM's pool used, ABBI forgiven)", player -> {
+            useAt(player, com.omori.omorimod.abyss.AbbiPools.pos(room));
+            return com.omori.omorimod.abyss.AbbiPools.givingTo(player);
+        });
+        until(120, "her poke: OMORI's GEN_Poke, at its volume (90) and its own pitch", () -> giftSounds.contains("abyss.gen_poke 0.90 1.00"));
+        until(120, "her TENTACLE going under: OMORI's se_evil2 (volume 10) and SE_humphrey_down (90)", () -> giftSounds.contains("abyss.se_evil2 0.10 1.00")
+                && giftSounds.contains("abyss.se_humphrey_down 0.90 1.00"));
+        step(10, () -> {
+            LOGGER.info("[OMORITEST] ...heard: {}", giftSounds);
+            check("...in that order, and nothing of what stood in for them", giftSounds.equals(List.of("abyss.gen_poke 0.90 1.00", "abyss.se_evil2 0.10 1.00",
+                    "abyss.se_humphrey_down 0.90 1.00")));
+        });
+        commands(1, "abyss tentacles reset", "abyss abbi revive", "charm @s take all", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
     }
 
     /** "Mari?"'s ADVICE now: the last word of each line's key (or the line). */

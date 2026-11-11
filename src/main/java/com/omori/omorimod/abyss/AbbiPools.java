@@ -101,11 +101,10 @@ public final class AbbiPools {
     /** How far from its pool (blocks) whoever is being given to may go before the rest happens at once. */
     private static final double STAYS_NEAR = 24;
     /**
-     * Her poke and her TENTACLE going under: OMORI's GEN_Poke (volume 90), and se_evil2 (10) with SE_humphrey_down (90).
-     * Those three are not among the mod's sounds yet: the nearest it has stand in for them (her TENTACLES' GOOP, higher
-     * and lower; her own se_evil9).
+     * Her poke and her TENTACLE going under, OMORI's own sounds as its event plays them: GEN_Poke (volume 90), and
+     * se_evil2 (10) with SE_humphrey_down (90), all three at their own pitch (100).
      */
-    private static final String POKE = "abyss.ft_gloop", UNDER = "abyss.ft_gloop", EERIE = "abyss.se_evil9";
+    private static final String POKE = "abyss.gen_poke", UNDER = "abyss.se_humphrey_down", EERIE = "abyss.se_evil2";
 
     /** Someone being given a pool's offering: which, since when (the server's ticks), how far it has got. */
     private static final class Giving {
@@ -275,7 +274,7 @@ public final class AbbiPools {
         }
         if (since >= POKE_AT && !giving.poked) {
             giving.poked = true;
-            player.playNotifySound(TheAbyss.sound(POKE), SoundSource.NEUTRAL, 0.9F, 1.7F);
+            player.playNotifySound(TheAbyss.sound(POKE), SoundSource.NEUTRAL, 0.9F, 1F);
         }
         if (since >= GAVE_AT && !giving.told) {
             giving.told = true;
@@ -286,7 +285,7 @@ public final class AbbiPools {
         if (since >= SINKS_AT) {
             GIVING.remove(player.getUUID());
             player.playNotifySound(TheAbyss.sound(EERIE), SoundSource.NEUTRAL, 0.1F, 1F);
-            player.playNotifySound(TheAbyss.sound(UNDER), SoundSource.NEUTRAL, 0.9F, 0.6F);
+            player.playNotifySound(TheAbyss.sound(UNDER), SoundSource.NEUTRAL, 0.9F, 1F);
             // (Its client sees it sink now: till then it stood there for it.)
             TheAbyss.sync(player, giving.pool.bit());
         }

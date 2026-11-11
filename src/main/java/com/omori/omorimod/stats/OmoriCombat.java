@@ -227,7 +227,9 @@ public final class OmoriCombat {
         if (attacker == null || !(event.getTarget() instanceof LivingEntity target)) {
             return;
         }
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId()));
+        // (Which knife it swings: the RED KNIFE's slash is red.)
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
+                new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(attacker).ordinal()));
         if (target.isInvulnerableTo(attacker.damageSources().playerAttack(attacker))) {
             Popups.showAround(target, Popup.MISS, 0);
             ModSounds.playAt(target, ModSounds.MISS);
