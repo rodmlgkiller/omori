@@ -26,11 +26,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -63,6 +65,12 @@ public class SkillWheelScreen extends Screen {
     /** From the center to the middle of each (FollowUp's order), and to the ENERGY there is. */
     private static final int[][] BUBBLE_OFFSETS = {{-92, -47}, {92, -47}, {92, 47}};
     private static final int[] ENERGY_OFFSET = {-92, 47};
+    /**
+     * What the follow-up pointed at does, in a box along the bottom: how wide at most, how much is left free at each
+     * side of the screen (OMORI's portrait is down on the left), a line's height, and how tall at least (the hotbar under it
+     * hidden whole).
+     */
+    private static final int DESCRIPTION_W = 300, DESCRIPTION_SIDE = 62, DESCRIPTION_LINE = 11, DESCRIPTION_MIN_H = 25;
     /** What is pointed at: 0 to 3 its skills' slots; from this on, its follow-ups. */
     public static final int FOLLOW_UPS = SkillData.SLOTS;
     private static final ResourceLocation[] BUBBLES = new ResourceLocation[FollowUp.values().length];
@@ -79,6 +87,9 @@ public class SkillWheelScreen extends Screen {
     private long warningUntil;
     /** The last refusal's message (see {@link #unusable}; a follow-up's: FollowUps.why). */
     private String warning = "message." + OmoriMod.MOD_ID + ".skill.no_juice";
+    /** The box last drawn with what a follow-up does (see {@link #describedForTests}). */
+    @Nullable
+    private int[] described;
 
     public SkillWheelScreen() {
         super(Component.translatable(KEY + "wheel"));
@@ -312,10 +323,11 @@ public class SkillWheelScreen extends Screen {
     /**
      * Its follow-ups' bubbles between its skills: each its colour by what OMORI feels, half see-through if it can't be
      * used now (its ENERGY bar hidden, or not ENERGY enough), bigger pointed at, beating if it is the one ready; by each,
-     * the ENERGY it takes (ready: that it is); the ENERGY there is, down on the left; under the wheel, what the one
-     * pointed at does.
+     * the ENERGY it takes (ready: that it is); the ENERGY there is, down on the left; along the bottom, what the one
+     * pointed at does ({@link #describe}).
      */
     private void drawFollowUps(GuiGraphics graphics, LocalPlayer player, int cx, int cy) {
+        described = null;
         boolean bar = EnergyBar.shown();
         int energy = OmoriBattle.energy(player), tint = tint(EmotionUtil.get(player));
         FollowUp ready = FollowUpStatePayload.armed();
@@ -334,13 +346,38 @@ public class SkillWheelScreen extends Screen {
             if (pointed) {
                 RenderSystem.enableBlend();
                 graphics.blit(HAND, x - w / 2 - HAND_W + 10, y - HAND_H / 2, 0, 0, HAND_W, HAND_H, HAND_W, HAND_H);
-                centered(graphics, text(followUp.description().copy()), cx, cy + 84, WHITE);
+                describe(graphics, text(followUp.description().copy()));
             }
         }
         int x = cx + ENERGY_OFFSET[0], y = cy + ENERGY_OFFSET[1];
         centered(graphics, text(Component.translatable(KEY + "followup.energy")), x, y - 10, bar ? ENERGY_COLOR : GREY);
         centered(graphics, text(Component.literal(bar ? String.format(Locale.ROOT, "%02d / %02d", energy, BattleState.MAX_ENERGY) : "-- / --")),
                 x, y + 1, bar ? WHITE : GREY);
+    }
+
+    /**
+     * What the follow-up pointed at does: in a box as its skills', along the bottom of the screen (over the hotbar, clear
+     * of OMORI's portrait), on as many lines as it takes there.
+     */
+    private void describe(GuiGraphics graphics, Component description) {
+        Font font = Minecraft.getInstance().font;
+        int w = Mth.clamp(width - 2 * DESCRIPTION_SIDE, 120, DESCRIPTION_W);
+        List<FormattedCharSequence> lines = font.split(description, w - 12);
+        int h = Math.max(DESCRIPTION_MIN_H, lines.size() * DESCRIPTION_LINE + 8), x = (width - w) / 2, y = height - h;
+        box(graphics, x, y, w, h);
+        int top = y + (h - lines.size() * DESCRIPTION_LINE) / 2 + 1, widest = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            FormattedCharSequence line = lines.get(i);
+            widest = Math.max(widest, font.width(line));
+            graphics.drawString(font, line, (width - font.width(line)) / 2, top + i * DESCRIPTION_LINE, WHITE, false);
+        }
+        described = new int[]{x, y, w, h, lines.size(), widest};
+    }
+
+    /** For tests: the box last drawn with what a follow-up does (x, y, width, height, its lines, the widest of them), or null. */
+    @Nullable
+    public int[] describedForTests() {
+        return described == null ? null : described.clone();
     }
 
     /** For tests: what is pointed at now (0 to 3 a skill's slot, FOLLOW_UPS on a follow-up; -1 nothing). */

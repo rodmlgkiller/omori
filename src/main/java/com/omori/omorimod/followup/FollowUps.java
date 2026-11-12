@@ -40,6 +40,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -101,6 +102,9 @@ public final class FollowUps {
      * it until then, nor does it do anything).
      */
     public static final int FINAL_STRIKE_AFTER = 16, HELD_AFTER = 2;
+    /** FINAL STRIKE: how near its target OMORI does it from (blocks between the two), stepping in over so many ticks as it begins. */
+    public static final double FINAL_STRIKE_NEAR = 0.9;
+    public static final int FINAL_STRIKE_STEPS_IN = 7;
     /**
      * How its last cut and TRIP's shove throw who they hit: along the ground and up (blocks a tick), to come down about
      * four blocks away (the user's).
@@ -114,7 +118,7 @@ public final class FollowUps {
 
     /**
      * A follow-up happening: on whom, until when (the server's ticks); whether its target's mind was put off by it; whether
-     * its target has been let go already (FINAL STRIKE's last cut fallen).
+     * its target has been let go already (the last cut of ATTACK AGAIN or FINAL STRIKE fallen: it can be knocked about again).
      */
     private static final class Running {
         final FollowUp what;
@@ -235,11 +239,15 @@ public final class FollowUps {
 
     /**
      * Whether a follow-up of {@code caster}'s may be done to that one: alive, not itself, not "Mari?" (the mod's other
-     * friends are no living things), not what can't be hurt at all, nor its own pets.
+     * friends are no living things), not what can't be hurt at all, nor its own pets; nor KITE KID or ABBI while they
+     * are not fighting (he stands at his playground, she sleeps: nothing hurts them then, and they are nobody's foe).
      */
     public static boolean foe(ServerPlayer caster, Entity entity) {
         if (!(entity instanceof LivingEntity living) || living == caster || !living.isAlive() || living instanceof MariEntity
                 || living instanceof ArmorStand || living.isInvulnerable()) {
+            return false;
+        }
+        if (living instanceof KiteKidEntity kid && kid.state() != KiteKidEntity.State.FIGHT || living instanceof AbbiEntity abbi && !abbi.fighting()) {
             return false;
         }
         if (living instanceof Player other && (other.isSpectator() || other.getAbilities().invulnerable)) {
@@ -355,12 +363,15 @@ public final class FollowUps {
     /**
      * Two more cuts, quickly, on whom OMORI just hit: each (ATK x 2 + LUCK) - DEF as a skill's hit (OMORI's ATTACK AGAIN at
      * its best, Skills.json 48: that, twice), OMORI's own animation of it over its target, its knife heard as each lands.
+     * Only the last of them knocks its target back ({@link #onKnockBack}): until then it stays where the cuts are seen.
      */
     private static void attackAgain(ServerPlayer caster, LivingEntity target) {
-        begin(caster, target, FollowUp.ATTACK_AGAIN, FollowUpActPayload.ATTACK_AGAIN, AGAIN_TICKS);
+        Running running = begin(caster, target, FollowUp.ATTACK_AGAIN, FollowUpActPayload.ATTACK_AGAIN, AGAIN_TICKS);
         SkillUtil.showAnimation(caster, target, "followup:attack_again", 0);
-        for (int at : AGAIN_CUTS) {
-            SkillEffects.later(at, () -> {
+        for (int i = 0; i < AGAIN_CUTS.length; i++) {
+            boolean last = i == AGAIN_CUTS.length - 1;
+            SkillEffects.later(AGAIN_CUTS[i], () -> {
+                running.letGo |= last;
                 if (both(caster, target) && caster.distanceToSqr(target) <= AGAIN_REACH * AGAIN_REACH) {
                     // (LUCK on the scale ATTACK has in the attack damage attribute: a tenth of it, as LUCKY SLICE's.)
                     float damage = (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(caster).luck() / 10);
@@ -461,6 +472,7 @@ public final class FollowUps {
             sync(other);
         }
         target.setDeltaMovement(Vec3.ZERO);
+        stepIn(caster, target);
         SkillEffects.finalStrikeOn(caster, target, FINAL_STRIKE_TIMES, () -> {
             if (RUNNING.get(caster.getUUID()) != running) {
                 return;
@@ -475,6 +487,29 @@ public final class FollowUps {
                 thrown(caster, target);
             }
         });
+    }
+
+    /**
+     * FINAL STRIKE is done from right up against its target ({@link #FINAL_STRIKE_NEAR} blocks between the two: its knife
+     * hit may have landed from three blocks off, and its cuts are seen to land): OMORI steps in to that as it begins
+     * (thrown that way, as TRIP's run: its own client moves it, over its first FINAL_STRIKE_STEPS_IN ticks), on the floor
+     * only, and never over an edge (floor under where it would end).
+     */
+    private static void stepIn(ServerPlayer caster, LivingEntity target) {
+        Vec3 to = target.position().subtract(caster.position()).multiply(1, 0, 1);
+        double far = to.length() - (caster.getBbWidth() + target.getBbWidth()) / 2 - FINAL_STRIKE_NEAR;
+        if (far < 0.15 || !caster.onGround()) {
+            return;
+        }
+        Vec3 way = to.normalize(), ends = caster.position().add(way.scale(far));
+        net.minecraft.core.BlockPos under = net.minecraft.core.BlockPos.containing(ends.x, ends.y - 0.5, ends.z);
+        if (caster.level().getBlockState(under).getCollisionShape(caster.level(), under).isEmpty()
+                && caster.level().getBlockState(under.below()).getCollisionShape(caster.level(), under.below()).isEmpty()) {
+            return;
+        }
+        // (On the ground a push of v goes v / (1 - 0.546) on.)
+        caster.setDeltaMovement(way.scale(Math.min(1.3, far * 0.454)).add(0, caster.getDeltaMovement().y, 0));
+        caster.hurtMarked = true;
     }
 
     // ---------------------------------------------------------------- held meanwhile
@@ -495,6 +530,25 @@ public final class FollowUps {
             }
         }
         return false;
+    }
+
+    /**
+     * The knife hit that sets off ATTACK AGAIN or FINAL STRIKE does not knock its target back, nor does anything else
+     * until the last cut of either (the cuts that follow are seen to land on it, there where it was hit): ATTACK AGAIN's
+     * last cut knocks it back as any hit does, FINAL STRIKE's throws it.
+     */
+    @SubscribeEvent
+    public static void onKnockBack(LivingKnockBackEvent event) {
+        LivingEntity target = event.getEntity();
+        if (target.level().isClientSide || RUNNING.isEmpty()) {
+            return;
+        }
+        for (Running running : RUNNING.values()) {
+            if (running.target == target && running.what != FollowUp.TRIP && !running.letGo) {
+                event.setCanceled(true);
+                return;
+            }
+        }
     }
 
     /** In its FINAL STRIKE nothing hurts OMORI. */

@@ -198,11 +198,14 @@ public final class FollowUpClient {
         if (payload.act() == FollowUpActPayload.HELD) {
             me.setDeltaMovement(0, Math.min(0, me.getDeltaMovement().y), 0);
         } else if (payload.act() == FollowUpActPayload.FINAL_STRIKE) {
-            me.setDeltaMovement(0, Math.min(0, me.getDeltaMovement().y), 0);
             Entity target = me.level().getEntity(payload.target());
             if (target != null && mc.screen == null) {
+                // (Where it will be: it steps in on its target as it begins, FollowUps.stepIn.)
+                Vec3 to = target.position().subtract(me.position()).multiply(1, 0, 1);
+                double far = to.length() - (me.getBbWidth() + target.getBbWidth()) / 2 - FollowUps.FINAL_STRIKE_NEAR;
+                Vec3 stands = far > 0.15 && me.onGround() ? me.position().add(to.normalize().scale(far)) : me.position();
                 // Seen from one side, the two of them: far enough for both, as near as the place lets it.
-                Vec3 chest = me.position().add(0, me.getBbHeight() * 0.65, 0), middle = target.getBoundingBox().getCenter();
+                Vec3 chest = stands.add(0, me.getBbHeight() * 0.65, 0), middle = target.getBoundingBox().getCenter();
                 double both = chest.distanceTo(middle) + target.getBbWidth() + target.getBbHeight();
                 Vec3 shot = SideShot.of(me, chest, middle, me.getEyeY() + 0.5, 0.25, Math.max(5, both * 1.4), Math.max(4, both * 1.1), 3.2, 2.5);
                 cameraLooks = chest.lerp(middle, 0.5);
@@ -295,7 +298,10 @@ public final class FollowUpClient {
                 }
             }
             case FollowUpActPayload.FINAL_STRIKE -> {
-                me.setDeltaMovement(0, Math.min(0, me.getDeltaMovement().y), 0);
+                // (Once it has stepped in on its target, the server's doing: nothing moves it.)
+                if (t > FollowUps.FINAL_STRIKE_STEPS_IN) {
+                    me.setDeltaMovement(0, Math.min(0, me.getDeltaMovement().y), 0);
+                }
                 // Each cut felt: its camera shaken a little (the last one hard).
                 while (felt < FINAL_STRIKE_CUTS.length && t >= FINAL_STRIKE_CUTS[felt]) {
                     felt++;
