@@ -3,6 +3,9 @@ package com.omori.omorimod.testplayer;
 import com.mojang.authlib.GameProfile;
 import com.omori.omorimod.mixin.ServerPlayerAccessor;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketListener;
@@ -20,7 +23,16 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.stats.Stat;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.RelativeMovement;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Unbreakable;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -49,34 +61,84 @@ import java.util.function.Consumer;
  * statistics nor advancements, picks nothing up ({@link TestPlayers}), and nothing of it is written to the world's
  * folder (mixin/PlayerListMixin).</li>
  * </ul>
- * It does nothing of its own: it stands where it was put, in survival, with a player's 20 of health (never hungry).
+ * It does nothing of its own: it stands where it was put, in survival, never hungry; with a player's 20 of health or as
+ * much as it was asked for (/testplayer hp 100), in nothing or in unbreakable netherite armor with Protection IV
+ * (/testplayer armored). Killed, nothing of it falls.
  */
 public final class TestPlayer extends ServerPlayer {
 
-    /** Which of them it is (its name: "Test" and this), where it was put (it comes back there if it is killed), turned which way. */
+    /**
+     * Which of them it is (its name: "Test" and this), where it was put (it comes back there if it is killed), turned which
+     * way; how much health it has (its most, and all of it at first: /testplayer hp), and whether it wears armor
+     * (/testplayer armored). Killed, it comes back the same.
+     */
     private final int number;
     private final ResourceKey<Level> homeLevel;
     private final Vec3 home;
     private final float homeYaw;
+    private final int hp;
+    private final boolean armored;
 
-    TestPlayer(ServerLevel level, GameProfile profile, int number, Vec3 home, float yaw) {
+    TestPlayer(ServerLevel level, GameProfile profile, int number, Vec3 home, float yaw, int hp, boolean armored) {
         super(level.getServer(), level, profile, ClientInformation.createDefault());
         this.number = number;
         this.homeLevel = level.dimension();
         this.home = home;
         this.homeYaw = yaw;
+        this.hp = hp;
+        this.armored = armored;
         new Nowhere(level.getServer(), this);
         // (Hurt from its first moment; every part of its skin shown, as a client's player has them by default.)
         ((ServerPlayerAccessor) (Object) this).omori$setSpawnInvulnerableTime(0);
         getEntityData().set(DATA_PLAYER_MODE_CUSTOMISATION, (byte) 0x7F);
+        // Its health: the most it has made that (its base: what the mod adds to an OMORI's is no business of a test
+        // player's), and all of it.
+        AttributeInstance maxHealth = getAttribute(Attributes.MAX_HEALTH);
+        if (maxHealth != null) {
+            maxHealth.setBaseValue(hp);
+        }
+        setHealth(hp);
+        if (armored) {
+            wearArmor(level);
+        }
         moveTo(home.x, home.y, home.z, yaw, 0);
         setYHeadRot(yaw);
         setYBodyRot(yaw);
         setOldPosAndRot();
     }
 
+    /**
+     * A whole set of netherite armor, unbreakable, each piece with Protection IV (the user's: "un set full netherite
+     * irrompible con prote 4"). Put on before it is anywhere (no sound of putting it on); seen by every client as any
+     * player's armor is.
+     */
+    private void wearArmor(ServerLevel level) {
+        Holder<Enchantment> protection = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.PROTECTION);
+        Item[] pieces = {Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS};
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        for (int i = 0; i < pieces.length; i++) {
+            ItemStack piece = new ItemStack(pieces[i]);
+            piece.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
+            piece.enchant(protection, 4);
+            setItemSlot(slots[i], piece);
+        }
+    }
+
     public int number() {
         return number;
+    }
+
+    public int hp() {
+        return hp;
+    }
+
+    public boolean armored() {
+        return armored;
+    }
+
+    /** Killed: nothing of it falls (its armor least of all: it is nobody's to pick up). */
+    @Override
+    protected void dropEquipment() {
     }
 
     public ResourceKey<Level> homeLevel() {

@@ -252,7 +252,7 @@ public class SkillWheelScreen extends Screen {
     @Nullable
     public static String unusable(FollowUp followUp) {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player == null || !EnergyBar.shown() ? "no_bar" : OmoriBattle.energy(player) < followUp.energy() ? "no_energy" : null;
+        return player == null || !EnergyBar.shown() ? "no_bar" : OmoriBattle.energy(player) < followUp.energy(player) ? "no_energy" : null;
     }
 
     /**
@@ -333,14 +333,14 @@ public class SkillWheelScreen extends Screen {
         FollowUp ready = FollowUpStatePayload.armed();
         for (FollowUp followUp : FollowUp.values()) {
             int i = followUp.ordinal(), x = cx + BUBBLE_OFFSETS[i][0], y = cy + BUBBLE_OFFSETS[i][1];
-            boolean enough = energy >= followUp.energy(), pointed = hovered == FOLLOW_UPS + i, isReady = followUp == ready;
+            boolean enough = energy >= followUp.energy(player), pointed = hovered == FOLLOW_UPS + i, isReady = followUp == ready;
             float size = (pointed ? 1.12F : 1) * (isReady ? 1 + 0.05F * Mth.sin(Util.getMillis() / 140F) : 1);
             int w = Math.round(BUBBLE_W * size), h = Math.round(BUBBLE_H * size);
             RenderSystem.enableBlend();
             graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, isReady || bar && enough ? 1 : 0.5F);
             graphics.blit(bubble(followUp), x - w / 2, y - h / 2, w, h, 0, 0, BUBBLE_PX_W, BUBBLE_PX_H, BUBBLE_PX_W, BUBBLE_PX_H);
             graphics.setColor(1, 1, 1, 1);
-            Component label = isReady ? Component.translatable(KEY + "followup.ready") : Component.translatable(KEY + "followup.cost", followUp.energy());
+            Component label = isReady ? Component.translatable(KEY + "followup.ready") : Component.translatable(KEY + "followup.cost", followUp.energy(player));
             centered(graphics, text(label.copy()), x, BUBBLE_OFFSETS[i][1] < 0 ? y - BUBBLE_H / 2 - 11 : y + BUBBLE_H / 2 + 3,
                     isReady ? WHITE : !bar ? GREY : enough ? ENERGY_COLOR : RED);
             if (pointed) {

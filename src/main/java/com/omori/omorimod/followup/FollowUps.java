@@ -227,7 +227,7 @@ public final class FollowUps {
         if (!barShown(player)) {
             return "no_bar";
         }
-        return OmoriBattle.energy(player) < what.energy() ? "no_energy" : null;
+        return OmoriBattle.energy(player) < what.energy(player) ? "no_energy" : null;
     }
 
     /**
@@ -340,7 +340,7 @@ public final class FollowUps {
 
     /** A follow-up begins: its ENERGY taken, no longer ready, everyone who sees its OMORI told. */
     private static Running begin(ServerPlayer caster, LivingEntity target, FollowUp what, int act, int ticks) {
-        OmoriBattle.spendEnergy(caster, what.energy());
+        OmoriBattle.spendEnergy(caster, what.energy(caster));
         ARMED.remove(caster.getUUID());
         Running running = new Running(what, target, caster.server.getTickCount() + ticks);
         RUNNING.put(caster.getUUID(), running);

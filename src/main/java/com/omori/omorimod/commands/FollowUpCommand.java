@@ -92,7 +92,7 @@ public final class FollowUpCommand {
                 Component.translatable(KEY + "stage", player.getDisplayName(), Component.translatable(KEY + "stage." + STAGES[FollowUps.stage(player)])),
                 Component.translatable(KEY + "energy", OmoriBattle.energy(player), BattleState.MAX_ENERGY,
                         Component.translatable(KEY + (FollowUps.barShown(player) ? "bar.shown" : "bar.hidden"))),
-                ready == null ? Component.translatable(KEY + "ready.none") : Component.translatable(KEY + "ready", ready.displayName(), ready.energy()));
+                ready == null ? Component.translatable(KEY + "ready.none") : Component.translatable(KEY + "ready", ready.displayName(), ready.energy(player)));
     }
 
     private static int info(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {

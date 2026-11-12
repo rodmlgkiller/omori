@@ -36,7 +36,8 @@ import java.util.UUID;
  * the server stopping: they are not kept from one time the world is opened to the next).
  * <p>
  * One that is killed is gone as any dead player's body is, and comes back a moment later where it was put, as new (a
- * player would be back from its death too): there to be hit again without asking for another.
+ * player would be back from its death too), with the health and the armor it was asked for: there to be hit again
+ * without asking for another.
  * <p>
  * Put among the server's players by hand, without a connection's coming and going: every client told of it (who it is,
  * then its body in its level, as a player that joins), nothing said in the chat, nothing of the mod's begun for it as for
@@ -51,9 +52,14 @@ public final class TestPlayers {
     /** How far before who asks for it one is put (blocks), and how long after its body is gone a killed one is back (ticks). */
     public static final double BEFORE = 2;
     public static final int BACK_AFTER = 40;
+    /** Its health, unless it is asked for more or less (a player's); at most what the game lets anyone have. */
+    public static final int HP = 20, MOST_HP = 1024;
 
-    /** A killed one's coming back: which, where (its level, the place and the way it was put), when (the server's ticks). */
-    private record Back(int number, ResourceKey<Level> level, Vec3 home, float yaw, long when) {
+    /**
+     * A killed one's coming back: which, where (its level, the place and the way it was put), as it was (its health, its
+     * armor), when (the server's ticks).
+     */
+    private record Back(int number, ResourceKey<Level> level, Vec3 home, float yaw, int hp, boolean armored, long when) {
     }
 
     /** Server thread only. By number, from 1 ({@code THERE[number - 1]}). */
@@ -104,29 +110,58 @@ public final class TestPlayers {
      * are {@link #MOST} already.
      */
     @Nullable
-    public static TestPlayer before(ServerPlayer asker) {
+    public static TestPlayer before(ServerPlayer asker, int hp, boolean armored) {
         ServerLevel level = asker.serverLevel();
-        Vec3 way = Vec3.directionFromRotation(0, asker.getYRot());
-        Vec3 there = asker.position().add(way.scale(BEFORE)), at = null;
-        for (double up : new double[]{0, 0.5, 1}) {
-            Vec3 tried = there.add(0, up, 0);
-            if (level.noCollision(EntityType.PLAYER.getDimensions().makeBoundingBox(tried))) {
-                at = tried;
+        Vec3 way = Vec3.directionFromRotation(0, asker.getYRot()), side = new Vec3(-way.z, 0, way.x);
+        Vec3 front = asker.position().add(way.scale(BEFORE)), room = null, free = null;
+        // Where another test player stands already, the next to it (one asked for after another, from where the first
+        // was: two in the very same place would stay one inside the other, nothing pushes them apart).
+        for (double along : SIDEWAYS) {
+            Vec3 spot = roomAt(level, front.add(side.scale(along)));
+            if (spot == null) {
+                continue;
+            }
+            room = room == null ? spot : room;
+            if (all().stream().noneMatch(other -> other.level() == level && other.position().distanceToSqr(spot) < APART * APART)) {
+                free = spot;
                 break;
             }
         }
-        return put(level, at == null ? asker.position() : at, asker.getYRot() + 180);
+        Vec3 at = free != null ? free : room != null ? room : asker.position();
+        return put(level, at, asker.getYRot() + 180, hp, armored);
     }
 
-    /** One more, there, turned that way. Null: there are {@link #MOST} already. */
+    /** Sideways from the place before who asks, if another stands there already (blocks), and how far apart they are kept. */
+    private static final double[] SIDEWAYS = {0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6};
+    private static final double APART = 0.9;
+
+    /** That place, or a little higher if the floor rises there (up to a block), if a player fits there; else null. */
+    @Nullable
+    private static Vec3 roomAt(ServerLevel level, Vec3 place) {
+        for (double up : new double[]{0, 0.5, 1}) {
+            Vec3 tried = place.add(0, up, 0);
+            if (level.noCollision(EntityType.PLAYER.getDimensions().makeBoundingBox(tried))) {
+                return tried;
+            }
+        }
+        return null;
+    }
+
+    /** One more, there, turned that way, with a player's health and no armor. Null: there are {@link #MOST} already. */
     @Nullable
     public static TestPlayer put(ServerLevel level, Vec3 at, float yaw) {
-        int number = free();
-        return number < 0 ? null : put(level, number, at, yaw);
+        return put(level, at, yaw, HP, false);
     }
 
-    private static TestPlayer put(ServerLevel level, int number, Vec3 at, float yaw) {
-        TestPlayer player = new TestPlayer(level, profile(number), number, at, yaw);
+    /** One more, there, turned that way, with that much health ({@link #MOST_HP} at most), in armor or not. Null: there are {@link #MOST} already. */
+    @Nullable
+    public static TestPlayer put(ServerLevel level, Vec3 at, float yaw, int hp, boolean armored) {
+        int number = free();
+        return number < 0 ? null : put(level, number, at, yaw, Math.max(1, Math.min(MOST_HP, hp)), armored);
+    }
+
+    private static TestPlayer put(ServerLevel level, int number, Vec3 at, float yaw, int hp, boolean armored) {
+        TestPlayer player = new TestPlayer(level, profile(number), number, at, yaw, hp, armored);
         MinecraftServer server = level.getServer();
         PlayerListAccessor lists = (PlayerListAccessor) server.getPlayerList();
         lists.omori$players().add(player);
@@ -178,7 +213,8 @@ public final class TestPlayers {
                 boolean killed = player.getRemovalReason() == Entity.RemovalReason.KILLED;
                 take(player);
                 if (killed) {
-                    BACK.add(new Back(player.number(), player.homeLevel(), player.home(), player.homeYaw(), server.getTickCount() + BACK_AFTER));
+                    BACK.add(new Back(player.number(), player.homeLevel(), player.home(), player.homeYaw(), player.hp(), player.armored(),
+                            server.getTickCount() + BACK_AFTER));
                 }
             }
         }
@@ -188,7 +224,7 @@ public final class TestPlayers {
                 it.remove();
                 ServerLevel level = server.getLevel(back.level);
                 if (level != null && THERE[back.number - 1] == null) {
-                    put(level, back.number, back.home, back.yaw);
+                    put(level, back.number, back.home, back.yaw, back.hp, back.armored);
                 }
             }
         }

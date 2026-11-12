@@ -1,5 +1,6 @@
 package com.omori.omorimod.commands;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.omori.omorimod.OmoriMod;
@@ -18,7 +19,11 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * players, as TRIP): for whoever runs the world.
  * <ul>
  * <li>/testplayer: one more test player (testplayer/TestPlayer: a player with nobody behind it, seen and hurt as any)
- * two blocks before who asks, facing it; "Test1", "Test2"... up to eight at once.</li>
+ * two blocks before who asks, facing it; "Test1", "Test2"... up to eight at once. With a player's 20 of health, in
+ * nothing.</li>
+ * <li>/testplayer hp (1 to 1024): with that much health instead (the user's: "/testplayer hp 100").</li>
+ * <li>... armored: in a whole set of netherite armor, unbreakable, each piece with Protection IV (the user's:
+ * "/testplayer hp 100 armored"); /testplayer armored: so, with a player's 20.</li>
  * <li>/testplayer remove: all of them taken away.</li>
  * </ul>
  * Each is a player by its name to every other command (/emotion Test1 sad, /effect give Test1 ..., /tp Test1 ...).
@@ -35,18 +40,24 @@ public final class TestPlayerCommand {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("testplayer")
                 .requires(source -> source.hasPermission(2))
-                .executes(TestPlayerCommand::put)
+                .executes(ctx -> put(ctx, TestPlayers.HP, false))
+                .then(Commands.literal("armored").executes(ctx -> put(ctx, TestPlayers.HP, true)))
+                .then(Commands.literal("hp")
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, TestPlayers.MOST_HP))
+                                .executes(ctx -> put(ctx, IntegerArgumentType.getInteger(ctx, "amount"), false))
+                                .then(Commands.literal("armored").executes(ctx -> put(ctx, IntegerArgumentType.getInteger(ctx, "amount"), true)))))
                 .then(Commands.literal("remove").executes(TestPlayerCommand::remove)));
     }
 
-    private static int put(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+    private static int put(CommandContext<CommandSourceStack> context, int hp, boolean armored) throws CommandSyntaxException {
         ServerPlayer asker = context.getSource().getPlayerOrException();
-        TestPlayer player = TestPlayers.before(asker);
+        TestPlayer player = TestPlayers.before(asker, hp, armored);
         if (player == null) {
             context.getSource().sendFailure(Component.translatable(KEY + "full", TestPlayers.MOST));
             return 0;
         }
-        context.getSource().sendSuccess(() -> Component.translatable(KEY + "put", player.getGameProfile().getName()), true);
+        Component how = Component.translatable(KEY + (armored ? "hp_armored" : "hp"), hp);
+        context.getSource().sendSuccess(() -> Component.translatable(KEY + "put", player.getGameProfile().getName(), how), true);
         return TestPlayers.count();
     }
 

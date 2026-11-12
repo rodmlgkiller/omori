@@ -12026,13 +12026,27 @@ public final class OmoriTestMod {
         step(1, () -> mc.setScreen(null));
         commands(1, "followup energy 4");
         step(8, () -> mc.setScreen(new SkillWheelScreen()));
-        step(5, () -> check("in a fight with 4 ENERGY: ATTACK AGAIN (3) can be used; TRIP (6) and FINAL STRIKE (10) can't", com.omori.omorimod.client.EnergyBar.shown()
-                && SkillWheelScreen.unusable(attackAgain) == null && "no_energy".equals(SkillWheelScreen.unusable(trip))
-                && "no_energy".equals(SkillWheelScreen.unusable(finalStrike)) && attackAgain.energy() == 3 && trip.energy() == 6 && finalStrike.energy() == 10));
+        // TRIP takes 3 while OMORI is NEUTRAL, 6 feeling anything else (the user's: "cuando omori este en neutral
+        // exclusivamente costara 3 de energia y no 6"); its bubble says so.
+        step(5, () -> check("in a fight with 4 ENERGY, NEUTRAL: ATTACK AGAIN (3) and TRIP (3 while NEUTRAL) can be used; FINAL STRIKE (10) can't",
+                com.omori.omorimod.client.EnergyBar.shown() && EmotionUtil.get(mc.player) == Emotion.NEUTRAL
+                        && SkillWheelScreen.unusable(attackAgain) == null && SkillWheelScreen.unusable(trip) == null
+                        && "no_energy".equals(SkillWheelScreen.unusable(finalStrike)) && attackAgain.energy(mc.player) == 3 && trip.energy(mc.player) == 3
+                        && finalStrike.energy(mc.player) == 10));
         step(3, () -> screenshot("omoritest_followups_wheel_energy_4.png"));
         for (String emotion : new String[]{"happy", "sad", "angry", "afraid"}) {
             commands(1, "emotion @s " + emotion);
-            step(8, () -> screenshot("omoritest_followups_wheel_" + emotion + ".png"));
+            step(8, () -> {
+                Emotion feels = EmotionUtil.get(mc.player);
+                boolean neutral = feels == Emotion.NEUTRAL;
+                LOGGER.info("[OMORITEST] wheel: told {}, OMORI feels {}, TRIP takes {}", emotion, feels, trip.energy(mc.player));
+                // (AFRAID is nothing to OMORI: it may well be NEUTRAL still, and TRIP 3 then.)
+                check("..." + emotion.toUpperCase(java.util.Locale.ROOT) + ": TRIP takes 6 (can't with 4) unless NEUTRAL; ATTACK AGAIN 3, FINAL STRIKE 10 all the same",
+                        (emotion.equals("afraid") || !neutral) && trip.energy(mc.player) == (neutral ? 3 : 6)
+                                && (neutral ? SkillWheelScreen.unusable(trip) == null : "no_energy".equals(SkillWheelScreen.unusable(trip)))
+                                && attackAgain.energy(mc.player) == 3 && finalStrike.energy(mc.player) == 10 && SkillWheelScreen.unusable(attackAgain) == null);
+                screenshot("omoritest_followups_wheel_" + emotion + ".png");
+            });
         }
         commands(1, "emotion @s neutral", "followup energy 4");
         step(5, () -> {
@@ -12061,8 +12075,9 @@ public final class OmoriTestMod {
             int[] at = SkillWheelScreen.bubbleOffsetForTests(trip);
             ((SkillWheelScreen) mc.screen).pointForTests(at[0], at[1]);
         });
-        step(1, () -> ((SkillWheelScreen) mc.screen).select(SkillWheelScreen.FOLLOW_UPS + trip.ordinal()));
-        serverCheck(5, "TRIP chosen with 4 ENERGY (it takes 6): refused", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        commands(1, "emotion @s happy");
+        step(4, () -> ((SkillWheelScreen) mc.screen).select(SkillWheelScreen.FOLLOW_UPS + trip.ordinal()));
+        serverCheck(5, "HAPPY, TRIP chosen with 4 ENERGY (it takes 6 then): refused", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null);
         step(1, () -> {
             check("...its wheel still open (\"Not enough ENERGY!\")", mc.screen instanceof SkillWheelScreen);
             screenshot("omoritest_followups_wheel_refused_energy.png");
@@ -12204,8 +12219,8 @@ public final class OmoriTestMod {
             float[] omoris = com.omori.omorimod.client.CameraShake.blowMovesForTests();
             LOGGER.info("[OMORITEST] (blows so far {}, the last one's moves {})", blowsBefore[0], java.util.Arrays.toString(omoris));
         });
-        commands(1, "followup energy 6");
-        serverCheck(5, "(TRIP ready, 6 ENERGY, a husk 3 blocks before it)", player -> {
+        commands(1, "followup energy 4");
+        serverCheck(5, "NEUTRAL with 4 ENERGY: TRIP chosen (it takes 3 while NEUTRAL), a husk 3 blocks before it", player -> {
             Husk husk = followUpHusk(player);
             if (husk == null) {
                 return false;
@@ -12213,10 +12228,13 @@ public final class OmoriTestMod {
             was[0] = husk.position();
             was[1] = player.position();
             heart[0] = husk.getHealth();
-            return com.omori.omorimod.followup.FollowUps.armForTests(player, trip) && husk.distanceTo(player) < com.omori.omorimod.followup.FollowUps.TRIP_NEAR;
+            // (Its own way, as from its wheel: refused if it can't be.)
+            com.omori.omorimod.followup.FollowUps.choose(player, trip);
+            return EmotionUtil.get(player) == Emotion.NEUTRAL && trip.energy(player) == 3
+                    && com.omori.omorimod.followup.FollowUps.armed(player) == trip && husk.distanceTo(player) < com.omori.omorimod.followup.FollowUps.TRIP_NEAR;
         });
-        serverUntil(5, "someone within 4 blocks: TRIP happens at once (its 6 ENERGY taken), OMORI running at it", player ->
-                com.omori.omorimod.followup.FollowUps.running(player) == trip && OmoriBattle.energy(player) == 0 && com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        serverUntil(5, "someone within 4 blocks: TRIP happens at once (3 of its ENERGY taken: 1 left), OMORI running at it", player ->
+                com.omori.omorimod.followup.FollowUps.running(player) == trip && OmoriBattle.energy(player) == 1 && com.omori.omorimod.followup.FollowUps.armed(player) == null);
         until(10, "its avatar running at it to shove it; OMORI's own TRIP over its target", () ->
                 com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.TRIP
                         && com.omori.omorimod.client.SkillAnimations.shownForTests().contains("trip ffffffff"));
@@ -12293,6 +12311,34 @@ public final class OmoriTestMod {
             return !com.omori.omorimod.followup.FollowUps.foe(player, wolf) && !com.omori.omorimod.followup.FollowUps.foe(player, player)
                     && (mari == null || !com.omori.omorimod.followup.FollowUps.foe(player, mari)) && com.omori.omorimod.followup.FollowUps.foe(player, zombie);
         });
+        // Feeling anything but NEUTRAL, TRIP takes 6 as it did (3 "cuando omori este en neutral exclusivamente").
+        commands(1, "emotion @s happy", "followup energy 5", "kill @e[type=husk,distance=..40]", arena);
+        serverCheck(5, "HAPPY with 5 ENERGY: TRIP can't be chosen (it takes 6 now: \"Not enough ENERGY!\")", player -> {
+            com.omori.omorimod.followup.FollowUps.choose(player, trip);
+            LOGGER.info("[OMORITEST] TRIP while {}: takes {}, why not: {}", EmotionUtil.get(player), trip.energy(player),
+                    com.omori.omorimod.followup.FollowUps.why(player, trip));
+            return EmotionUtil.get(player) == Emotion.HAPPY && trip.energy(player) == 6 && com.omori.omorimod.followup.FollowUps.armed(player) == null
+                    && "no_energy".equals(com.omori.omorimod.followup.FollowUps.why(player, trip));
+        });
+        commands(1, "followup energy 6");
+        serverCheck(5, "...with 6: chosen", player -> {
+            com.omori.omorimod.followup.FollowUps.choose(player, trip);
+            return com.omori.omorimod.followup.FollowUps.armed(player) == trip;
+        });
+        commands(1, "summon minecraft:husk 1000.5 -60 1003.7 {" + still + "}");
+        serverUntil(10, "...someone near: TRIP happens, all 6 of its ENERGY taken", player ->
+                com.omori.omorimod.followup.FollowUps.running(player) == trip && OmoriBattle.energy(player) == 0);
+        serverUntil(40, "(that TRIP over)", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
+        // The other way round: chosen NEUTRAL with 3, it can't wait on once OMORI is HAPPY (it would take 6 then).
+        commands(1, "kill @e[type=husk,distance=..40]", arena, "emotion @s neutral", "followup energy 3");
+        serverCheck(5, "(NEUTRAL with 3 ENERGY: TRIP chosen, nobody near)", player -> {
+            com.omori.omorimod.followup.FollowUps.choose(player, trip);
+            return com.omori.omorimod.followup.FollowUps.armed(player) == trip;
+        });
+        commands(1, "emotion @s happy");
+        serverUntil(5, "...HAPPY now: put away by itself, nothing taken", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null
+                && OmoriBattle.energy(player) == 3);
+        commands(1, "emotion @s neutral", "kill @e[type=husk,distance=..40]");
 
         section("followups.final_strike");
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
@@ -12705,7 +12751,108 @@ public final class OmoriTestMod {
             check("...said to who asked", testChat.stream().anyMatch(line -> line.contains("test player(s) taken away")));
             screenshot("omoritest_testplayer_removed.png");
         });
-        commands(1, "followup energy 0", "kill @e[type=item,distance=..40]");
+        // /testplayer hp 100 armored (the user's): that much health, all of it; a whole set of netherite armor, unbreakable,
+        // each piece with Protection IV.
+        commands(1, "kill @e[type=item,distance=..40]", arena);
+        step(2, testChat::clear);
+        commands(1, "testplayer hp 100 armored");
+        serverCheck(3, "/testplayer hp 100 armored: 100 of health, all of it; netherite armor, unbreakable, Protection IV on each piece (armor 20, toughness 12)", player -> {
+            var all = com.omori.omorimod.testplayer.TestPlayers.all();
+            if (all.size() != 1) {
+                return false;
+            }
+            var test = tested[0] = all.get(0);
+            LOGGER.info("[OMORITEST] armored test player: health {} / {}, armor {}, toughness {}, its pieces {}", test.getHealth(), test.getMaxHealth(),
+                    test.getArmorValue(), test.getAttributeValue(Attributes.ARMOR_TOUGHNESS), java.util.stream.StreamSupport.stream(test.getArmorSlots().spliterator(), false)
+                            .map(s -> s.getItem() + " " + s.getComponents().get(net.minecraft.core.component.DataComponents.ENCHANTMENTS)).toList());
+            return test.getMaxHealth() == 100 && test.getHealth() == 100 && inNetherite(test) && test.getArmorValue() == 20
+                    && Math.abs(test.getAttributeValue(Attributes.ARMOR_TOUGHNESS) - 12) < 0.01;
+        });
+        until(20, "...its client sees it so: 100 of health, its armor on", () -> {
+            var there = clientPlayerNamed(mc, "Test1");
+            return there != null && there.getMaxHealth() == 100 && there.getHealth() == 100 && inNetherite(there);
+        });
+        step(4, () -> {
+            LOGGER.info("[OMORITEST] armored test player: said in the chat {}", testChat);
+            check("...its coming said with its health and its armor", testChat.stream().anyMatch(line ->
+                    line.contains("Test1 is here (100 HP, unbreakable netherite armor with Protection IV)")));
+            mc.options.hideGui = true;
+            cameraAt(new Vec3(1003.9, -58.5, 1001.4), new Vec3(1000.5, -59.05, 1001.6));
+        });
+        step(8, () -> screenshot("omoritest_testplayer_armored.png"));
+        // (A cactus's harm: what armor stands against, nobody's, never scaled by the difficulty. Minecraft's "generic" goes
+        // through armor: only its Protection takes from that.)
+        serverCheck(1, "its armor does what it does: 10 of a cactus's harm takes about 1 of its 100 (armor 20, toughness 12, then Protection IV four times);"
+                + " 10 of what goes through armor (\"generic\") 3.6 (Protection alone)", player -> {
+            var test = tested[0];
+            test.invulnerableTime = 0;
+            float before = test.getHealth();
+            test.hurt(test.damageSources().cactus(), 10);
+            float cactus = before - test.getHealth();
+            test.invulnerableTime = 0;
+            before = test.getHealth();
+            test.hurt(test.damageSources().generic(), 10);
+            float generic = before - test.getHealth();
+            LOGGER.info("[OMORITEST] armored test player: 10 of a cactus's harm took {}, 10 of generic harm took {}", cactus, generic);
+            return cactus > 0.8 && cactus < 1.3 && Math.abs(generic - 3.6F) < 0.1F;
+        });
+        // Killed: nothing of it falls (its armor least of all), and it is back as it was asked for.
+        commands(1, "kill @e[type=item,distance=..40]", "kill Test1");
+        serverUntil(com.omori.omorimod.testplayer.TestPlayers.BACK_AFTER + 50, "killed: nothing of it falls (no armor about, none picked up); back where it was put as it was: 100 of health, its armor", player -> {
+            var all = com.omori.omorimod.testplayer.TestPlayers.all();
+            boolean fell = !player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(40)).isEmpty()
+                    || player.getInventory().hasAnyMatching(s -> s.is(net.minecraft.world.item.Items.NETHERITE_HELMET) || s.is(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE)
+                    || s.is(net.minecraft.world.item.Items.NETHERITE_LEGGINGS) || s.is(net.minecraft.world.item.Items.NETHERITE_BOOTS));
+            if (fell || all.size() != 1 || all.get(0) == tested[0]) {
+                return false;
+            }
+            var test = tested[1] = all.get(0);
+            return test.getGameProfile().getName().equals("Test1") && test.getMaxHealth() == 100 && test.getHealth() == 100 && inNetherite(test);
+        });
+        // Only its health (/testplayer hp 30), or only its armor (/testplayer armored: a player's 20). Asked for one after
+        // the other from the same place: the second beside the first, not inside it.
+        commands(1, "testplayer remove", "testplayer hp 30", "testplayer armored");
+        serverCheck(3, "/testplayer hp 30: 30 of health, nothing on (10 of harm takes all 10); /testplayer armored: 20 of health, its armor; the second beside the first", player -> {
+            var all = com.omori.omorimod.testplayer.TestPlayers.all();
+            if (all.size() != 2) {
+                return false;
+            }
+            var bare = all.get(0);
+            var armored = all.get(1);
+            bare.invulnerableTime = 0;
+            bare.hurt(bare.damageSources().generic(), 10);
+            LOGGER.info("[OMORITEST] test players: {} {} / {} armor {} at {}; {} {} / {} armor {} at {}", bare.getGameProfile().getName(), bare.getHealth(),
+                    bare.getMaxHealth(), bare.getArmorValue(), bare.position(), armored.getGameProfile().getName(), armored.getHealth(), armored.getMaxHealth(),
+                    armored.getArmorValue(), armored.position());
+            return bare.getMaxHealth() == 30 && Math.abs(bare.getHealth() - 20) < 0.01 && bare.getArmorValue() == 0 && !inNetherite(bare)
+                    && armored.getMaxHealth() == 20 && armored.getHealth() == 20 && inNetherite(armored) && bare.distanceTo(armored) > 1
+                    && bare.distanceTo(player) < 2.5 && armored.distanceTo(player) < 3;
+        });
+        step(2, () -> cameraAt(new Vec3(999.9, -58.3, 1006.6), new Vec3(999.9, -59.1, 1002.5)));
+        step(8, () -> screenshot("omoritest_testplayer_hp_and_armored.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        commands(1, "testplayer remove", "followup energy 0", "kill @e[type=item,distance=..40]");
+    }
+
+    /** Whether that one wears a whole set of netherite armor, each piece unbreakable with Protection IV (/testplayer armored). */
+    private static boolean inNetherite(net.minecraft.world.entity.LivingEntity who) {
+        var protection = who.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+        net.minecraft.world.item.Item[] pieces = {net.minecraft.world.item.Items.NETHERITE_HELMET, net.minecraft.world.item.Items.NETHERITE_CHESTPLATE,
+                net.minecraft.world.item.Items.NETHERITE_LEGGINGS, net.minecraft.world.item.Items.NETHERITE_BOOTS};
+        net.minecraft.world.entity.EquipmentSlot[] slots = {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET};
+        for (int i = 0; i < pieces.length; i++) {
+            ItemStack piece = who.getItemBySlot(slots[i]);
+            if (!piece.is(pieces[i]) || !piece.has(net.minecraft.core.component.DataComponents.UNBREAKABLE)
+                    || net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(protection, piece) != 4) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The player of that name as this client has it in its world, or null. */
