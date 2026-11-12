@@ -9,8 +9,11 @@
     "CreeperAccessor",
     "ExperienceOrbMixin",
     "LivingEntityMixin",
+    "PlayerListAccessor",
+    "PlayerListMixin",
     "PlayerMixin",
     "ServerGamePacketListenerAccessor",
+    "ServerPlayerAccessor",
     "SlotMixin"
   ],
   "client": [

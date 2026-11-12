@@ -32,6 +32,7 @@
   "battle.stat_down": {"subtitle": "subtitles.omori.battle.stat_down", "sounds": ["omori:battle/stat_down"]},
   "battle.stat_up": {"subtitle": "subtitles.omori.battle.stat_up", "sounds": ["omori:battle/stat_up"]},
   "battle.trip": {"sounds": ["omori:battle/trip"]},
+  "battle.stat_down_enemy": {"subtitle": "subtitles.omori.battle.stat_down", "sounds": ["omori:battle/stat_down_enemy"]},
 
   "toy.jacks": {"subtitle": "subtitles.omori.toy.jacks", "sounds": ["omori:toy/jacks"]},
   "toy.rubber_band": {"subtitle": "subtitles.omori.toy.rubber_band", "sounds": ["omori:toy/rubber_band"]},

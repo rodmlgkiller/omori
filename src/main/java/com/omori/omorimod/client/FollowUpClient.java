@@ -83,7 +83,8 @@ import static com.omori.omorimod.client.FollowUpMotion.TORSO_YAW;
  * <ul>
  * <li>ATTACK AGAIN: two more cuts, a backhand and a big one down with a stride; its legs give way to its walking, if it
  * walks.</li>
- * <li>TRIP: it runs at whom it trips and shoves it with both arms.</li>
+ * <li>TRIP: it runs at whom it trips and shoves it with both arms; its blow knocks its player's view down and back, as
+ * it does OMORI's own screen ({@link #blow}).</li>
  * <li>FINAL STRIKE: cut after cut, faster and faster, the last with all of it. Neither it nor whom it cuts does anything
  * meanwhile: their keys do nothing ({@link #locked}); its player sees it all from one side (a camera of its own,
  * client/SideShot, shaken a little by each cut), back in its head when it is over; a player it is done to shrinks back
@@ -116,7 +117,7 @@ public final class FollowUpClient {
             FollowUpMotion.attackAgain(FollowUps.AGAIN_CUTS[0], FollowUps.AGAIN_CUTS[1], FollowUps.AGAIN_TICKS),
             FollowUpMotion.trip(FollowUps.TRIP_SHOVE, FollowUps.TRIP_TICKS),
             FollowUpMotion.finalStrike(FINAL_STRIKE_CUTS, SkillEffects.finalStrikeLastCut() + FollowUps.FINAL_STRIKE_AFTER),
-            FollowUpMotion.down(FollowUps.DOWN_TICKS),
+            FollowUpMotion.down(FollowUps.DOWN_TICKS, FollowUps.DOWN_LANDS),
             FollowUpMotion.held(SkillEffects.finalStrikeLastCut() + FollowUps.HELD_AFTER),
             null,
             FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS)};
@@ -211,7 +212,10 @@ public final class FollowUpClient {
         }
         seen = 0;
         felt = 0;
-        if (payload.act() == FollowUpActPayload.HELD) {
+        if (payload.act() == FollowUpActPayload.DOWN) {
+            // (Shoved over by a TRIP: its blow, on its own screen too.)
+            blow();
+        } else if (payload.act() == FollowUpActPayload.HELD) {
             me.setDeltaMovement(0, Math.min(0, me.getDeltaMovement().y), 0);
         } else if (payload.act() == FollowUpActPayload.FINAL_STRIKE) {
             Entity target = me.level().getEntity(payload.target());
@@ -239,6 +243,16 @@ public final class FollowUpClient {
      */
     public static void absorbing(Entity entity) {
         ACTS.put(entity.getId(), new Act(ABSORB, -1, Freeze.now(), ABSORB_TICKS, true));
+    }
+
+    /**
+     * TRIP's blow as OMORI's screen has it (Animations.json 289, TRIP BIG: on its frame 6, with its solid hit, the timing
+     * "ft_doShake", its flash 255 / 100 / 255 for 5 frames: a screen shake as hard as they come, a short one): this
+     * client's view knocked down and back (client/CameraShake.blow), for the OMORI whose shove it is and for a player
+     * shoved over by it.
+     */
+    private static void blow() {
+        CameraShake.blow(255, 100, 5);
     }
 
     /** This client's player's own follow-up over: back in its head. */
@@ -318,7 +332,7 @@ public final class FollowUpClient {
                 }
                 if (felt == 0 && t >= FollowUps.TRIP_SHOVE) {
                     felt = 1;
-                    CameraShake.shake(200, 45, 1.2F, true);
+                    blow();
                 }
             }
             case FollowUpActPayload.FINAL_STRIKE -> {
@@ -386,6 +400,21 @@ public final class FollowUpClient {
     static boolean acting(Entity entity) {
         Act act = ACTS.get(entity.getId());
         return act != null && !act.over() && act.clip() != null;
+    }
+
+    /**
+     * How far over on its back that one is laid now (radians: 0 on its feet, a quarter turn flat on the floor): a player
+     * shoved over by TRIP, as its motion tips the whole of it about its feet. What is drawn over it (a skill's animation:
+     * client/SkillAnimations) is drawn over its body where it lies, not over where it stood.
+     */
+    static float laid(Entity entity) {
+        Act act = ACTS.get(entity.getId());
+        if (act == null || act.act != FollowUpActPayload.DOWN) {
+            return 0;
+        }
+        float[] v = new float[CHANNELS];
+        float w = act.sample(v);
+        return w <= 0 ? 0 : Mth.clamp(-v[ROOT_PITCH] * w, 0, Mth.HALF_PI);
     }
 
     /** How much of its motion's legs and place it keeps: all of it, but for a motion that gives way to its walking, by how fast it walks. */

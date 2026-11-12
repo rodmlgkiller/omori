@@ -30,8 +30,8 @@ import java.util.Locale;
  * /omoriknife: an OMORI's knife (item/KnifeRules: the one it has, how it wears).
  * <ul>
  * <li>/omoriknife info [player]: the knife it has and what it gives, how much HEART it has taken off others with it out of
- * how much wears it into the next one (and which that is), with all its knives ever, and what it digs as. Its own:
- * anyone; another player's: whoever runs the world.</li>
+ * how much wears it into the next one (and which that is), and with all its knives ever. Its own: anyone; another
+ * player's: whoever runs the world. (Nothing of what it digs as, nor on the knives themselves: the user's.)</li>
  * <li>/omoriknife set (shiny_knife, knife, dull_knife, rusty_knife, red_knife) [targets]: their knife made that one,
  * new; /omoriknife damage set|add (amount) [targets]: what they have dealt with the knife they have (it wears as it
  * would). Both for whoever runs the world.</li>
@@ -96,7 +96,6 @@ public final class OmoriKnifeCommand {
             lines.add(Component.translatable(KEY + "last", number(data.dealt())));
         }
         lines.add(Component.translatable(KEY + "total", number(data.total())));
-        lines.add(Component.translatable(KEY + "digs", worn.digs()));
         return lines;
     }
 

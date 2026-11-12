@@ -11082,6 +11082,12 @@ public final class OmoriTestMod {
                 .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
     }
 
+    /** Whether that line (of a knife's item, of /omoriknife info) tells what a knife digs as (there is none such any more). */
+    private static boolean ofDigging(String line) {
+        String lower = line.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("dig") || lower.contains("tools") || lower.contains("efficiency") || lower.contains("pica ") || lower.contains("herramienta");
+    }
+
     /**
      * OMORI's knives (the user's): the knife wears into the next after so much HEART taken with it in melee (SHINY KNIFE,
      * KNIFE, DULL KNIFE, RUSTY KNIFE), each with OMORI's own stats; the creative tab's knives change it (held in the main
@@ -11147,7 +11153,7 @@ public final class OmoriTestMod {
         // The SHINY KNIFE wears into the KNIFE after 7 000.
         commands(1, "omoriknife damage set 6999");
         serverCheck(2, "6 999 dealt: still the SHINY KNIFE", player -> knifeIs(player, shiny) && near(KnifeRules.data(player).dealt(), 6999)
-                && knifeInfo(player).equals(List.of("knife", "description", "wear", "total", "digs")));
+                && knifeInfo(player).equals(List.of("knife", "description", "wear", "total")));
         step(1, () -> withServerPlayer(OmoriTestMod::knifeHit));
         serverCheck(2, "one more hit, 7 000 passed: its knife is the KNIFE, new (nothing dealt with it), its OMORI told", player ->
                 knifeIs(player, knife) && KnifeRules.data(player).dealt() == 0 && KnifeRules.data(player).total() > 7000);
@@ -11178,7 +11184,7 @@ public final class OmoriTestMod {
         commands(1, "omoriknife damage add 500000");
         step(2, () -> withServerPlayer(OmoriTestMod::knifeHit));
         serverCheck(2, "the RUSTY KNIFE wears no further, whatever is dealt with it", player -> knifeIs(player, rusty)
-                && KnifeRules.data(player).dealt() > 500000 && knifeInfo(player).equals(List.of("knife", "description", "last", "total", "digs")));
+                && KnifeRules.data(player).dealt() > 500000 && knifeInfo(player).equals(List.of("knife", "description", "last", "total")));
         serverCheck(1, "the knife's slot is still locked (nothing takes it out)", player -> {
             player.inventoryMenu.clicked(HOTBAR_1_MENU_SLOT, 0, ClickType.PICKUP, player);
             return player.inventoryMenu.getCarried().isEmpty() && knifeIs(player, rusty);
@@ -11300,7 +11306,7 @@ public final class OmoriTestMod {
             List<Component> lines = com.omori.omorimod.commands.OmoriKnifeCommand.lines(player);
             lines.forEach(line -> LOGGER.info("[OMORITEST] ...{}", line.getString()));
             Object[] wear = lines.get(2).getContents() instanceof TranslatableContents t ? t.getArgs() : new Object[0];
-            return knifeInfo(player).equals(List.of("knife", "description", "wear", "total", "digs")) && wear.length == 6 && wear[0].equals("3,000") && wear[1].equals("12,000")
+            return knifeInfo(player).equals(List.of("knife", "description", "wear", "total")) && wear.length == 6 && wear[0].equals("3,000") && wear[1].equals("12,000")
                     && wear[2].equals(25) && wear[3].equals("9,000") && wear[4].equals("DULL KNIFE") && wear[5].equals("ATK +9, SPD +4, LUCK +2")
                     && lines.get(0).getString().contains("KNIFE") && lines.get(0).getString().contains("ATK +7, SPD +2");
         });
@@ -11321,7 +11327,7 @@ public final class OmoriTestMod {
         });
         serverCheck(1, "the RED KNIFE: told as ABBI's gift, over the knife it had", player ->
                 runAs(player, 2, "omoriknife set dull_knife") == 1 && runAs(player, 2, "omoriknife set red_knife") == 1
-                        && knifeInfo(player).equals(List.of("knife", "description", "red", "total", "digs")) && KnifeRules.data(player).kind() == dull);
+                        && knifeInfo(player).equals(List.of("knife", "description", "red", "total")) && KnifeRules.data(player).kind() == dull);
         commands(1, "class @s none");
         serverCheck(5, "of whoever is no OMORI: an error", player -> runAs(player, 2, "omoriknife info") == Integer.MIN_VALUE);
         commands(1, "class @s omori", "omoriknife set shiny_knife");
@@ -11423,19 +11429,52 @@ public final class OmoriTestMod {
                             && Math.abs(web - 15) < 0.05F && Math.abs(wool - 1) < 0.05F && diamond && obsidian == diamondTier && debris == diamondTier;
                 });
             }
+            // (The user's: "quita las lineas de texto de los cuchillos que dicen como pican como herramientas".)
             step(1, () -> {
-                String digs = kind.digs().getString();
-                boolean told = new ItemStack(kind.item()).getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player,
-                        net.minecraft.world.item.TooltipFlag.NORMAL).stream().anyMatch(line -> line.getString().equals(digs));
-                LOGGER.info("[OMORITEST] ...{}: \"{}\"", kind.caps(), digs);
-                check("...its item says so (\"Digs as " + digsAs[kind.ordinal()] + "\")", told && digs.equals("Digs as " + digsAs[kind.ordinal()]));
+                List<String> told = new ItemStack(kind.item()).getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player,
+                        net.minecraft.world.item.TooltipFlag.NORMAL).stream().map(Component::getString).toList();
+                LOGGER.info("[OMORITEST] ...the {}'s item says: {}", kind.caps(), told);
+                check("...its item says nothing of it: what OMORI says of it and how to make it its knife, no line of what it digs as",
+                        told.stream().noneMatch(OmoriTestMod::ofDigging)
+                                && told.contains(Component.translatable("knife.omori." + kind.id() + ".description").getString())
+                                && told.contains(Component.translatable("knife.omori.swap_hint").getString()));
             });
         }
-        serverCheck(1, "/omoriknife info tells what its knife digs as", player -> {
+        serverCheck(1, "/omoriknife info: nothing of what its knife digs as either", player -> {
             List<Component> lines = com.omori.omorimod.commands.OmoriKnifeCommand.lines(player);
-            return knifeInfo(player).equals(List.of("knife", "description", "red", "total", "digs"))
-                    && lines.get(lines.size() - 1).getString().contains("netherite tools with Efficiency V");
+            return knifeInfo(player).equals(List.of("knife", "description", "red", "total"))
+                    && lines.stream().map(Component::getString).noneMatch(OmoriTestMod::ofDigging);
         });
+        // The five of them as they are read on their items: three one under the other, two beside them (each where it is
+        // told to be: the game's own way of placing them keeps them in the screen, one over the other).
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.Screen(Component.empty()) {
+            @Override
+            public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                graphics.fill(0, 0, width, height, 0xFF1A1A22);
+                graphics.pose().pushPose();
+                graphics.pose().scale(0.6F, 0.6F, 1);
+                int x = 8, y = 10, at = 0;
+                for (var kind : com.omori.omorimod.item.KnifeKind.values()) {
+                    if (at++ == 3) {
+                        x = 356;
+                        y = 10;
+                    }
+                    List<Component> lines = new ItemStack(kind.item()).getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player,
+                            net.minecraft.world.item.TooltipFlag.NORMAL);
+                    graphics.renderTooltip(font, lines.stream().map(Component::getVisualOrderText).toList(),
+                            (screenWidth, screenHeight, mx, my, w, h) -> new org.joml.Vector2i(mx, my), x, y);
+                    y += 10 * lines.size() + 16;
+                }
+                graphics.pose().popPose();
+            }
+
+            @Override
+            public boolean isPauseScreen() {
+                return false;
+            }
+        }));
+        step(6, () -> screenshot("omoritest_knives_tooltips.png"));
+        step(1, () -> mc.setScreen(null));
         commands(1, "omoriknife set shiny_knife");
 
         section("knives.sparkle");
@@ -12133,9 +12172,25 @@ public final class OmoriTestMod {
         commands(1, "omoriknife set shiny_knife", "kill @e[type=husk,distance=..40]");
 
         section("followups.trip");
+        // TRIP as OMORI has it at its best (the user's: "asegurate usar los effectos visuales de la version mejorada de trip que se
+        // desbloque late game en el juego original": Skills.json 51, TRIP (3)): animation 289 TRIP BIG (BA_trip as it begins;
+        // on its frame 6 its solid hit and the screen's shake), 60 frames after it began animation 219 "Stat Down Enemy"
+        // (BA_stat_down3, then [BA]stat_down); and thrown three blocks further than it was (the user's): about seven.
+        List<String> tripSounds = new ArrayList<>();
+        boolean[] tripHeard = {false};
+        int[] blowsBefore = {0};
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) -> {
+                    var sound = event.getOriginalSound();
+                    String path = sound == null ? "" : sound.getLocation().getPath();
+                    if (tripHeard[0] && (path.startsWith("battle.trip") || path.startsWith("battle.stat_down") || path.equals("something.se.ba_basic_attack_solid"))
+                            && sound.resolve(mc.getSoundManager()) != null) {
+                        tripSounds.add(path + (sound.getSound() == net.minecraft.client.sounds.SoundManager.EMPTY_SOUND ? " (no file)" : ""));
+                    }
+                }));
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
                 "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", arena, "kill @e[type=husk,distance=..40]",
-                "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air", "summon minecraft:husk 1000.5 -60 1003.7 {" + still + "}");
+                "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1014 air", "summon minecraft:husk 1000.5 -60 1003.7 {" + still + "}");
         step(20, () -> {
             if (mc.screen != null) {
                 mc.setScreen(null);
@@ -12143,6 +12198,11 @@ public final class OmoriTestMod {
             mc.options.hideGui = true;
             mc.gui.getChat().clearMessages(false);
             cameraAt(new Vec3(1005.2, -58.3, 1003.2), new Vec3(1000.5, -59.0, 1003.6));
+            tripSounds.clear();
+            tripHeard[0] = true;
+            blowsBefore[0] = com.omori.omorimod.client.CameraShake.blowsForTests();
+            float[] omoris = com.omori.omorimod.client.CameraShake.blowMovesForTests();
+            LOGGER.info("[OMORITEST] (blows so far {}, the last one's moves {})", blowsBefore[0], java.util.Arrays.toString(omoris));
         });
         commands(1, "followup energy 6");
         serverCheck(5, "(TRIP ready, 6 ENERGY, a husk 3 blocks before it)", player -> {
@@ -12176,13 +12236,35 @@ public final class OmoriTestMod {
             double ran = mc.player.position().distanceTo(was[1]);
             LOGGER.info("[OMORITEST] TRIP: OMORI ran {} blocks at it", ran);
             check("...OMORI ran up to it", ran > 0.8 && ran < 3.4);
+            // Its blow on its player's own screen as on OMORI's (TRIP BIG's "ft_doShake": as hard as they come, 255; speed
+            // 100; 5 frames; OMORI's vertical shake): its picture knocked down 25, 48, 28 and 9 of its 480 pixels, and back.
+            float[] moves = com.omori.omorimod.client.CameraShake.blowMovesForTests();
+            LOGGER.info("[OMORITEST] TRIP: its blow moves OMORI's screen {} (the view was turned up to {} degrees by it)", java.util.Arrays.toString(moves),
+                    com.omori.omorimod.client.CameraShake.blowMostForTests());
+            check("...its blow knocks its view down and back as it does OMORI's screen (25, 48, 28, 9 pixels of its 480, four frames)",
+                    com.omori.omorimod.client.CameraShake.blowsForTests() == blowsBefore[0] + 1 && moves.length == 5 && Math.abs(moves[0] - 25.4F) < 0.5F
+                            && Math.abs(moves[1] - 48.3F) < 0.5F && Math.abs(moves[2] - 27.7F) < 0.5F && Math.abs(moves[3] - 9.2F) < 0.5F && moves[4] == 0);
+            // (From further off, to their side: where it is thrown to.)
+            cameraAt(new Vec3(1007.4, -57.2, 1007.3), new Vec3(1000.5, -59.3, 1007.5));
         });
-        step(6, () -> screenshot("omoritest_followups_trip_thrown.png"));
-        serverCheck(30, "...thrown about four blocks", player -> {
+        until(12, "a second after TRIP began: its SPEED's fall over whom it shoved (OMORI's \"Stat Down Enemy\": hands pointing down), where it was thrown to", () ->
+                com.omori.omorimod.client.SkillAnimations.shownForTests().contains("stat_down ffffffff"));
+        step(1, () -> screenshot("omoritest_followups_trip_thrown.png"));
+        for (int i = 1; i <= 4; i++) {
+            int shot = i;
+            step(3, () -> screenshot("omoritest_followups_trip_stat_down_" + shot + ".png"));
+        }
+        step(8, () -> {
+            LOGGER.info("[OMORITEST] TRIP: heard {}", tripSounds);
+            tripHeard[0] = false;
+            check("heard as in OMORI: BA_trip as it begins, its solid hit as it shoves; then its stat down's two (BA_stat_down3, [BA]stat_down)",
+                    tripSounds.equals(List.of("battle.trip", "something.se.ba_basic_attack_solid", "battle.stat_down", "battle.stat_down_enemy")));
+        });
+        serverCheck(10, "...thrown about seven blocks (three further than it was)", player -> {
             Husk husk = followUpHusk(player);
             double far = husk.position().subtract(was[0]).horizontalDistance();
             LOGGER.info("[OMORITEST] TRIP: thrown {} blocks", far);
-            return far > 3 && far < 5.2 && com.omori.omorimod.followup.FollowUps.running(player) == null;
+            return far > 6.4 && far < 8.2 && com.omori.omorimod.followup.FollowUps.running(player) == null;
         });
         commands(1, "kill @e[type=husk,distance=..40]", arena, "followup energy 6");
         serverCheck(5, "TRIP ready with nobody near: it waits", player -> com.omori.omorimod.followup.FollowUps.armForTests(player, trip)
@@ -12363,15 +12445,21 @@ public final class OmoriTestMod {
                     && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.HELD);
             screenshot("omoritest_followups_held.png");
         });
-        step(32, () -> check("...over: its own again", !com.omori.omorimod.client.FollowUpClient.locked()
-                && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == -1));
+        int[] blowsDown = {0};
+        step(32, () -> {
+            check("...over: its own again", !com.omori.omorimod.client.FollowUpClient.locked()
+                    && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == -1);
+            blowsDown[0] = com.omori.omorimod.client.CameraShake.blowsForTests();
+        });
         serverCheck(1, "a player shoved over by TRIP (its own end of it): down, held still", player -> {
             was[1] = player.position();
             com.omori.omorimod.followup.FollowUps.down(player, player);
             return com.omori.omorimod.followup.FollowUps.held(player);
         });
-        until(10, "its client: thrown onto its back, its keys doing nothing", () -> com.omori.omorimod.client.FollowUpClient.locked()
-                && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.DOWN);
+        until(10, "its client: thrown onto its back, its keys doing nothing; TRIP's blow on its own screen too (its view knocked)", () ->
+                com.omori.omorimod.client.FollowUpClient.locked()
+                        && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.DOWN
+                        && com.omori.omorimod.client.CameraShake.blowsForTests() == blowsDown[0] + 1);
         int[] downAt = {3, 5, 10, 14, 6, 5, 4};
         for (int i = 0; i < downAt.length; i++) {
             int shot = i + 1;
@@ -12417,6 +12505,221 @@ public final class OmoriTestMod {
             mc.options.keyUp.setDown(false);
             mc.options.hideGui = false;
         });
+
+        section("testplayer");
+        // /testplayer (the user's: "un comando que ponga un jugador falso donde estés", "me servira para probar habilidades como
+        // trip"): a player with nobody behind it, one of the server's players (seen by every client, found by its name), hurt
+        // and knocked about as a player is; TRIP done to a player from one end to the other on it; killed, it comes back.
+        com.omori.omorimod.testplayer.TestPlayer[] tested = {null, null};
+        List<String> testChat = new ArrayList<>();
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.ClientChatReceivedEvent event) -> testChat.add(event.getMessage().getString())));
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", "followup energy 0", arena,
+                "kill @e[type=husk,distance=..40]", "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1014 air");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            mc.options.hideGui = false;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            cameraAt(null, null);
+        });
+        serverCheck(1, "(no test players yet)", player -> com.omori.omorimod.testplayer.TestPlayers.removeAll() >= 0
+                && com.omori.omorimod.testplayer.TestPlayers.count() == 0);
+        step(2, () -> {
+            mc.gui.getChat().clearMessages(false);
+            testChat.clear();
+        });
+        commands(1, "testplayer");
+        serverCheck(3, "/testplayer: a player two blocks before who asks, facing it; one of the server's players (by its name, by its id), in survival, with 20 of health", player -> {
+            var all = com.omori.omorimod.testplayer.TestPlayers.all();
+            if (all.size() != 1) {
+                return false;
+            }
+            var test = tested[0] = all.get(0);
+            var list = player.server.getPlayerList();
+            Vec3 before = player.position().add(Vec3.directionFromRotation(0, player.getYRot()).scale(com.omori.omorimod.testplayer.TestPlayers.BEFORE));
+            LOGGER.info("[OMORITEST] test player {} at {} (asked from {}, looking {}), turned {}, health {}, game mode {}", test.getGameProfile().getName(),
+                    test.position(), player.position(), player.getYRot(), test.getYRot(), test.getHealth(), test.gameMode.getGameModeForPlayer());
+            return test.getGameProfile().getName().equals("Test1") && test.level() == player.level() && player.serverLevel().players().contains(test)
+                    && list.getPlayerByName("Test1") == test && list.getPlayer(test.getUUID()) == test && list.getPlayers().contains(test)
+                    && test.position().distanceTo(before) < 0.3 && Math.abs(Mth.wrapDegrees(test.getYRot() - player.getYRot() - 180)) < 1
+                    && test.getHealth() == 20 && test.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL
+                    && !test.getAbilities().invulnerable && com.omori.omorimod.followup.FollowUps.foe(player, test);
+        });
+        until(20, "every client told of it: a player in its world, in its list of players", () -> {
+            var there = clientPlayerNamed(mc, "Test1");
+            return there != null && mc.getConnection() != null && mc.getConnection().getPlayerInfo(there.getUUID()) != null
+                    && mc.getConnection().getOnlinePlayers().stream().anyMatch(info -> info.getProfile().getName().equals("Test1"));
+        });
+        step(8, () -> {
+            LOGGER.info("[OMORITEST] test player: said in the chat {}", testChat);
+            check("its coming said to who asked (nothing of a player joining)", testChat.stream().anyMatch(line -> line.contains("Test1 is here"))
+                    && testChat.stream().noneMatch(line -> line.contains("joined the game")));
+            screenshot("omoritest_testplayer_asked.png");
+        });
+        step(2, () -> {
+            mc.options.hideGui = true;
+            cameraAt(new Vec3(1003.9, -58.5, 1001.4), new Vec3(1000.5, -59.05, 1001.6));
+        });
+        step(6, () -> screenshot("omoritest_testplayer_there.png"));
+        // A player by its name to any command.
+        commands(1, "emotion Test1 happy", "effect give Test1 minecraft:slowness 20 0 true");
+        serverCheck(3, "a player by its name to any command (/emotion Test1 happy, /effect give Test1 ...)", player ->
+                EmotionUtil.get(tested[0]) == Emotion.HAPPY && tested[0].hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN));
+        step(6, () -> screenshot("omoritest_testplayer_happy.png"));
+        commands(1, "emotion Test1 neutral", "effect clear Test1");
+        // It lives from tick to tick as a player does (its level's doing, nobody's client's).
+        serverCheck(20, "it lives from tick to tick: on its feet where it was put, the mod's own doings for players done to it (its feeling gone again)", player -> {
+            var test = tested[0];
+            LOGGER.info("[OMORITEST] test player: {} ticks old, on the ground {}, at {}, feels {}", test.tickCount, test.onGround(), test.position(), EmotionUtil.get(test));
+            return test.tickCount > 20 && test.onGround() && Math.abs(test.getY() + 60) < 0.01 && EmotionUtil.get(test) == Emotion.NEUTRAL
+                    && !test.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+        });
+        // Hit by a player as a player is: hurt at once, knocked back (the server's own doing: no client to move it).
+        serverCheck(2, "hit by a player's knife: hurt at once (no three seconds' grace of one that has just come)", player -> {
+            var test = tested[0];
+            was[0] = test.position();
+            heart[0] = test.getHealth();
+            test.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(test);
+            LOGGER.info("[OMORITEST] test player: hit, health {} -> {}", heart[0], test.getHealth());
+            return test.getHealth() < heart[0] && test.isAlive();
+        });
+        step(3, () -> screenshot("omoritest_testplayer_hit.png"));
+        serverCheck(12, "...and knocked back by it (moved by the server itself)", player -> {
+            double far = tested[0].position().subtract(was[0]).horizontalDistance();
+            LOGGER.info("[OMORITEST] test player: knocked back {} blocks", far);
+            return far > 0.4 && far < 4 && tested[0].onGround();
+        });
+        // TRIP done to a player, from one end to the other (NeoForge's own fake players can't be hurt: this could not be tried before).
+        serverCheck(2, "(another test player three blocks before OMORI, the first one gone)", player -> {
+            com.omori.omorimod.testplayer.TestPlayers.removeAll();
+            var test = tested[0] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1003.7), 180);
+            if (test == null) {
+                return false;
+            }
+            was[0] = test.position();
+            heart[0] = test.getHealth();
+            return true;
+        });
+        step(10, () -> cameraAt(new Vec3(1007.9, -57.1, 1006.4), new Vec3(1000.5, -59.3, 1006.6)));
+        commands(1, "followup energy 6");
+        serverCheck(5, "(TRIP ready, 6 ENERGY)", player -> com.omori.omorimod.followup.FollowUps.armForTests(player, trip));
+        serverUntil(5, "a player within 4 blocks: TRIP happens", player -> com.omori.omorimod.followup.FollowUps.running(player) == trip);
+        until(10, "OMORI running at it, its own TRIP over the test player", () ->
+                com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.TRIP
+                        && com.omori.omorimod.client.SkillAnimations.shownForTests().contains("trip ffffffff"));
+        boolean[] seenDown = {false}, seenStatDown = {false};
+        for (int i = 1; i <= 24; i++) {
+            int shot = i;
+            step(3, () -> {
+                var there = clientPlayerNamed(mc, "Test1");
+                seenDown[0] |= there != null && com.omori.omorimod.client.FollowUpClient.actForTests(there) == com.omori.omorimod.network.FollowUpActPayload.DOWN;
+                seenStatDown[0] |= com.omori.omorimod.client.SkillAnimations.shownForTests().contains("stat_down ffffffff");
+                screenshot("omoritest_testplayer_trip_" + shot + ".png");
+            });
+            if (i == 5) {
+                serverCheck(1, "its shove landed on a player: hurt as by a skill, a stage sadder (SAD), its SPEED greatly down, shoved over (down: it does nothing)", player -> {
+                    var test = tested[0];
+                    LOGGER.info("[OMORITEST] TRIP on a test player: health {} -> {}, feels {}, SPEED down {}, held {}", heart[0], test.getHealth(), EmotionUtil.get(test),
+                            test.hasEffect(ModEffects.SPEED_DOWN), com.omori.omorimod.followup.FollowUps.held(test));
+                    return test.isAlive() && test.getHealth() < heart[0] && EmotionUtil.get(test) == Emotion.SAD && test.hasEffect(ModEffects.SPEED_DOWN)
+                            && com.omori.omorimod.followup.FollowUps.held(test);
+                });
+            }
+        }
+        step(1, () -> check("seen meanwhile: thrown onto its back, lying, getting up (a shoved-over player's motion on it); its SPEED's fall over it a second after TRIP began",
+                seenDown[0] && seenStatDown[0]));
+        serverCheck(1, "...thrown about seven blocks by it (the server's own doing), on its feet again after its 50 ticks", player -> {
+            var test = tested[0];
+            double far = test.position().subtract(was[0]).horizontalDistance();
+            LOGGER.info("[OMORITEST] TRIP on a test player: thrown {} blocks, held still {}", far, com.omori.omorimod.followup.FollowUps.held(test));
+            return far > 6.4 && far < 8.2 && !com.omori.omorimod.followup.FollowUps.held(test) && test.onGround();
+        });
+        // Killed: gone as any dead player's body is, and back where it was put a moment later, as new.
+        commands(1, "kill Test1");
+        serverUntil(40, "killed (/kill Test1): its body gone a second after, one still to come back", player ->
+                com.omori.omorimod.testplayer.TestPlayers.all().isEmpty() && com.omori.omorimod.testplayer.TestPlayers.count() == 1
+                        && player.server.getPlayerList().getPlayerByName("Test1") == null);
+        serverUntil(com.omori.omorimod.testplayer.TestPlayers.BACK_AFTER + 20, "...back where it was put, as new", player -> {
+            var all = com.omori.omorimod.testplayer.TestPlayers.all();
+            if (all.size() != 1 || all.get(0) == tested[0]) {
+                return false;
+            }
+            var test = tested[1] = all.get(0);
+            return test.getGameProfile().getName().equals("Test1") && test.position().distanceTo(was[0]) < 0.3 && test.getHealth() == 20
+                    && EmotionUtil.get(test) == Emotion.NEUTRAL && player.server.getPlayerList().getPlayerByName("Test1") == test;
+        });
+        until(20, "...seen again by its client", () -> {
+            var there = clientPlayerNamed(mc, "Test1");
+            return there != null && there.isAlive() && there.position().distanceTo(was[0]) < 0.5;
+        });
+        // Several at once (each with its name); nothing of them written to the world's folder; all of them taken away.
+        serverCheck(2, "more of them: Test2 (put in the air: it falls to the floor), Test3; never more than eight", player -> {
+            var level = player.serverLevel();
+            var second = com.omori.omorimod.testplayer.TestPlayers.put(level, new Vec3(1002.5, -58.0, 1003.7), 180);
+            var third = com.omori.omorimod.testplayer.TestPlayers.put(level, new Vec3(998.5, -60, 1003.7), 180);
+            tested[0] = second;
+            int more = 0;
+            List<com.omori.omorimod.testplayer.TestPlayer> extra = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                var one = com.omori.omorimod.testplayer.TestPlayers.put(level, new Vec3(990.5 + i, -60, 1010.5), 180);
+                if (one != null) {
+                    extra.add(one);
+                    more++;
+                }
+            }
+            boolean eight = more == 5 && com.omori.omorimod.testplayer.TestPlayers.count() == com.omori.omorimod.testplayer.TestPlayers.MOST;
+            // The world's players saved (as when it is paused or left): nothing of the eight of them in its folder.
+            player.server.getPlayerList().saveAll();
+            boolean written = false;
+            for (var one : com.omori.omorimod.testplayer.TestPlayers.all()) {
+                written |= java.nio.file.Files.exists(player.server.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(one.getStringUUID() + ".dat"));
+            }
+            boolean own = java.nio.file.Files.exists(player.server.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(player.getStringUUID() + ".dat"));
+            LOGGER.info("[OMORITEST] test players: {} more made of ten asked ({} in all); the world's players saved: theirs written {}, the real player's {}", more,
+                    com.omori.omorimod.testplayer.TestPlayers.count(), written, own);
+            return second != null && third != null && second.getGameProfile().getName().equals("Test2") && third.getGameProfile().getName().equals("Test3")
+                    && eight && !written && own;
+        });
+        serverCheck(25, "...Test2 fell to the floor", player -> tested[0].onGround() && Math.abs(tested[0].getY() + 60) < 0.01);
+        step(1, () -> cameraAt(new Vec3(1000.5, -58.2, 999.2), new Vec3(1000.5, -59.2, 1003.7)));
+        step(8, () -> screenshot("omoritest_testplayer_several.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+            mc.gui.getChat().clearMessages(false);
+        });
+        commands(1, "testplayer remove");
+        serverCheck(3, "/testplayer remove: all of them gone from the server's players and from its world", player ->
+                com.omori.omorimod.testplayer.TestPlayers.count() == 0 && player.server.getPlayerList().getPlayers().size() == 1
+                        && player.server.getPlayerList().getPlayerByName("Test1") == null
+                        && player.serverLevel().players().stream().noneMatch(p -> p instanceof com.omori.omorimod.testplayer.TestPlayer)
+                        && player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, player.getBoundingBox().inflate(64)).size() == 1);
+        until(20, "...and from every client's (its world, its list of players)", () -> clientPlayerNamed(mc, "Test1") == null && clientPlayerNamed(mc, "Test2") == null
+                && mc.getConnection() != null && mc.getConnection().getOnlinePlayers().stream().noneMatch(info -> info.getProfile().getName().startsWith("Test")));
+        step(6, () -> {
+            check("...said to who asked", testChat.stream().anyMatch(line -> line.contains("test player(s) taken away")));
+            screenshot("omoritest_testplayer_removed.png");
+        });
+        commands(1, "followup energy 0", "kill @e[type=item,distance=..40]");
+    }
+
+    /** The player of that name as this client has it in its world, or null. */
+    @Nullable
+    private static net.minecraft.world.entity.player.Player clientPlayerNamed(Minecraft mc, String name) {
+        if (mc.level == null) {
+            return null;
+        }
+        for (var player : mc.level.players()) {
+            if (player.getGameProfile().getName().equals(name)) {
+                return player;
+            }
+        }
+        return null;
     }
 
     /** One of ABBI's pools: the block of its TENTACLE there, and its puddle's block entity. */
@@ -12567,7 +12870,7 @@ public final class OmoriTestMod {
                                 && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 16.5)
                                 && near(OmoriStats.current(player).defense(), OmoriStats.forLevel(20).defense() + 6)
                                 && near(OmoriStats.current(player).luck(), OmoriStats.forLevel(20).luck() + 6)
-                                && knifeInfo(player).equals(List.of("knife", "description", "red", "total", "digs")));
+                                && knifeInfo(player).equals(List.of("knife", "description", "red", "total")));
                 serverCheck(1, "it wears no more, whatever is dealt with it", player -> runAs(player, 2, "omoriknife damage add 900000") == 1
                         && knifeIs(player, com.omori.omorimod.item.KnifeKind.RED));
             } else {

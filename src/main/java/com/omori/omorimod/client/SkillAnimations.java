@@ -219,14 +219,21 @@ public final class SkillAnimations {
             299, 223, repeat(80, 32), true, 141, 114, 2.6F, 0.9F);
 
     /**
-     * OMORI's follow-ups (followup/FollowUps), their own animations in OMORI (Animations.json 290 "OMORI ATTACK AGAIN": two
-     * cuts; 289 "TRIP BIG": the sweep and its blow), rendered by tools/SkillStrips: frames of 67 ms (15 a second, as in
-     * OMORI), 200 of OMORI's pixels a block of whom they are on, as the SOMETHINGS' are.
+     * OMORI's follow-ups (followup/FollowUps), their own animations in OMORI at their best (the ones it has late in the
+     * game: Animations.json 290 "OMORI ATTACK AGAIN": two cuts; 289 "TRIP BIG": the sweep and its blow), rendered by
+     * tools/SkillStrips: frames of 67 ms (15 a second, as in OMORI), 200 of OMORI's pixels a block of whom they are on, as
+     * the SOMETHINGS' are.
      */
     private static final Animation ATTACK_AGAIN = new Animation(OmoriSprites.rl("textures/effect/followup/attack_again.png"),
             222, 285, repeat(67, 18), true, 118, 191, 222 / 200F, 222 / 816F, true);
     private static final Animation TRIP = new Animation(OmoriSprites.rl("textures/effect/followup/trip.png"),
             505, 273, repeat(67, 10), true, 326, 116, 505 / 200F, 505 / 816F, true);
+    /**
+     * What OMORI's TRIP at its best (Skills.json 51, TRIP (3)) shows a second after it began, over whom it shoved:
+     * Animations.json 219 "Stat Down Enemy" (red hands pointing down, coming down over it), 13 frames, rendered the same.
+     */
+    private static final Animation STAT_DOWN = new Animation(OmoriSprites.rl("textures/effect/followup/stat_down.png"),
+            217, 272, repeat(67, 13), true, 110, 145, 217 / 200F, 217 / 816F, true);
 
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
@@ -318,6 +325,8 @@ public final class SkillAnimations {
             // OMORI's follow-ups (followup/FollowUps): its two more cuts; its sweep and its blow.
             case "followup:attack_again" -> List.of(new Part(ATTACK_AGAIN, 0));
             case "followup:trip" -> List.of(new Part(TRIP, 0));
+            // ...and its target's SPEED falling, a second after TRIP began (the server says when: only if its shove landed).
+            case "followup:stat_down" -> List.of(new Part(STAT_DOWN, 0));
             default -> {
                 // A SOMETHING's skill (something/SomethingMob): "something:" + its animation's id.
                 Animation something = id.startsWith("something:") ? SOMETHING.get(Integer.parseInt(id.substring(10))) : null;
@@ -441,6 +450,14 @@ public final class SkillAnimations {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         Vec3 anchor = spot.from().add(0, anchorY, 0);
+        float laid = animation.atBody ? FollowUpClient.laid(entity) : 0;
+        if (laid > 0) {
+            // A player shoved over by TRIP, on its back: over the middle of its body where it lies (behind its feet, down
+            // by the floor), not over where it stood.
+            float yaw = Mth.rotLerp(event.getPartialTick(), entity.yBodyRotO, entity.yBodyRot) * Mth.DEG_TO_RAD;
+            double half = spot.tall() / 2, back = half * Math.sin(laid);
+            anchor = spot.from().add(Mth.sin(yaw) * back, half * Math.cos(laid) + 0.2 * Math.sin(laid), -Mth.cos(yaw) * back);
+        }
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
                 .subtract(entity.getPosition(event.getPartialTick()).add(anchor));
         // Moved towards the camera along the line of sight, so on screen the anchor stays exactly on its point.

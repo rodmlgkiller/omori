@@ -92,8 +92,17 @@ public final class FollowUps {
      * 10), and is done (its avatar's shove held, and back up).
      */
     public static final int TRIP_SHOVE = 8, TRIP_TICKS = 24;
-    /** A player shoved over: thrown, lying, getting up again, this long (its client's animation: client/FollowUpClient). */
-    public static final int DOWN_TICKS = 50;
+    /**
+     * ...and what OMORI's TRIP at its best goes on with (Skills.json 51, TRIP (3): animation 289, wait 60 frames, animation
+     * 219 "Stat Down Enemy"): this long after it began, the hands pointing down over whom it shoved, heard as in OMORI
+     * (BA_stat_down3 as they begin, [BA]stat_down on their frame 2: {@link #STAT_DOWN_SECOND} ticks after).
+     */
+    public static final int TRIP_STAT_DOWN = 20, STAT_DOWN_SECOND = 3;
+    /**
+     * A player shoved over: thrown, lying, getting up again, this long (its client's animation: client/FollowUpClient);
+     * and the tick it comes down on, thrown as TRIP throws ({@link #TRIP_THROWN_ALONG}, on flat ground).
+     */
+    public static final int DOWN_TICKS = 50, DOWN_LANDS = 11;
     /** FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"). */
     static final float FINAL_STRIKE_TIMES = 1.5F;
     /**
@@ -106,10 +115,16 @@ public final class FollowUps {
     public static final double FINAL_STRIKE_NEAR = 0.9;
     public static final int FINAL_STRIKE_STEPS_IN = 7;
     /**
-     * How its last cut and TRIP's shove throw who they hit: along the ground and up (blocks a tick), to come down about
-     * four blocks away (the user's).
+     * How FINAL STRIKE's last cut throws who it hits: along the ground and up (blocks a tick), to come down about four
+     * blocks away (the user's).
      */
     static final double THROWN_ALONG = 0.85, THROWN_UP = 0.36;
+    /**
+     * TRIP's shove throws three blocks further than that (the user's: "aumenta el empuje del trip 3 bloques mas"): a
+     * little over seven in all on flat ground (4.2 + 3: the game's own motion of a thrown thing, gone through tick by
+     * tick), faster and a little higher.
+     */
+    static final double TRIP_THROWN_ALONG = 1.4, TRIP_THROWN_UP = 0.4;
     /** How near its target has to be still for ATTACK AGAIN's cuts to reach it (blocks). */
     private static final double AGAIN_REACH = 10;
 
@@ -405,8 +420,9 @@ public final class FollowUps {
 
     /**
      * The shove: (ATK + LUCK) - DEF as a skill's hit; landed, its target is a stage sadder (SAD, DEPRESSED, MISERABLE: any
-     * other feeling, SAD), its SPEED greatly down (OMORI's TRIP at its best, Skills.json 51), and thrown four blocks; a
-     * player lies there until it has got up again.
+     * other feeling, SAD), its SPEED greatly down (OMORI's TRIP at its best, Skills.json 51), and thrown seven blocks; a
+     * player lies there until it has got up again. Its SPEED's fall is shown and heard as in OMORI, a second after TRIP
+     * began ({@link #statDown}), not as it is taken.
      */
     private static void shove(ServerPlayer caster, LivingEntity target) {
         if (!both(caster, target)) {
@@ -426,11 +442,30 @@ public final class FollowUps {
         if (sadder != null && EmotionUtil.canFeel(target, sadder)) {
             EmotionUtil.setAndSync(target, sadder);
         }
-        StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster);
-        thrown(caster, target);
+        StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster, false);
+        SkillEffects.later(TRIP_STAT_DOWN - TRIP_SHOVE, () -> statDown(caster, target));
+        thrown(caster, target, TRIP_THROWN_ALONG, TRIP_THROWN_UP);
         if (target instanceof ServerPlayer down) {
             down(down, caster);
         }
+    }
+
+    /**
+     * What OMORI's TRIP at its best shows a second after it began, over whom it shoved (wherever it has been thrown to
+     * by then): OMORI's "Stat Down Enemy" (Animations.json 219: red hands pointing down, coming down over it), with its
+     * two sounds (BA_stat_down3: the mod's own stat down sound; then [BA]stat_down).
+     */
+    private static void statDown(ServerPlayer caster, LivingEntity target) {
+        if (!SkillEffects.stillThere(target)) {
+            return;
+        }
+        SkillUtil.showAnimation(caster, target, "followup:stat_down", 0);
+        ModSounds.playAt(target, ModSounds.STAT_DOWN);
+        SkillEffects.later(STAT_DOWN_SECOND, () -> {
+            if (SkillEffects.stillThere(target)) {
+                target.level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("battle.stat_down_enemy"), SoundSource.PLAYERS, 0.9F, 1);
+            }
+        });
     }
 
     /**
@@ -444,11 +479,14 @@ public final class FollowUps {
         sync(down);
     }
 
-    /** Thrown away from who did it: along the ground and up, to come down about four blocks off (players: their own client moves them). */
-    private static void thrown(LivingEntity by, LivingEntity target) {
+    /**
+     * Thrown away from who did it: that fast along the ground and up (blocks a tick), to come down some blocks off (FINAL
+     * STRIKE's last cut: about four; TRIP's shove: about seven; players: their own client moves them).
+     */
+    private static void thrown(LivingEntity by, LivingEntity target, double along, double up) {
         Vec3 away = target.position().subtract(by.position()).multiply(1, 0, 1);
         away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, by.getYRot()) : away.normalize();
-        target.setDeltaMovement(away.scale(THROWN_ALONG).add(0, THROWN_UP, 0));
+        target.setDeltaMovement(away.scale(along).add(0, up, 0));
         target.hasImpulse = true;
         target.hurtMarked = true;
     }
@@ -484,7 +522,7 @@ public final class FollowUps {
                 running.mindOff = false;
             }
             if (both(caster, target)) {
-                thrown(caster, target);
+                thrown(caster, target, THROWN_ALONG, THROWN_UP);
             }
         });
     }

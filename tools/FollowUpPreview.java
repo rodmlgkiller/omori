@@ -45,7 +45,8 @@ public class FollowUpPreview {
                 {"attack_again", FollowUpMotion.attackAgain(3, 16, 30), new int[]{3, 16}, null},
                 {"trip", FollowUpMotion.trip(8, 24), new int[]{8}, null},
                 {"final_strike", FollowUpMotion.finalStrike(FINAL_STRIKE_CUTS, 78 + 16), FINAL_STRIKE_CUTS, null},
-                {"down", FollowUpMotion.down(50), new int[0], null},
+                // (Shoved over by TRIP: it comes down on tick 11; marked.)
+                {"down", FollowUpMotion.down(50, 11), new int[]{11}, null},
                 {"held", FollowUpMotion.held(82), new int[0], FINAL_STRIKE_CUTS},
                 // (The red sphere's pieces drawn into it: it bursts at 8.6, they come from 20.6 to 39.8; marked: those three.)
                 {"absorb", FollowUpMotion.absorb(8.6F, 20.6F, 39.8F, 60), new int[]{9, 21, 40}, null}};

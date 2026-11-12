@@ -97,7 +97,11 @@ public class ShinyKnifeItem extends SwordItem {
         return super.use(level, player, hand);
     }
 
-    /** What OMORI says of it, what else it gives besides its attack damage, what it digs as, and how an OMORI makes it its knife. */
+    /**
+     * What OMORI says of it, what else it gives besides its attack damage, and how an OMORI makes it its knife. (Not what it
+     * digs as: the user's, "quita las lineas de texto de los cuchillos que dicen como pican como herramientas"; it digs
+     * the same, and /omoriknife info still says as what.)
+     */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("knife.omori." + kind.id() + ".description").withStyle(ChatFormatting.GRAY));
@@ -105,7 +109,6 @@ public class ShinyKnifeItem extends SwordItem {
         if (!more.isEmpty()) {
             lines.add(Component.literal(more).withStyle(ChatFormatting.BLUE));
         }
-        lines.add(kind.digs().copy().withStyle(ChatFormatting.BLUE));
         lines.add(Component.translatable("knife.omori.swap_hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 

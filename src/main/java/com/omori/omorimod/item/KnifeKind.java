@@ -1,7 +1,6 @@
 package com.omori.omorimod.item;
 
 import com.mojang.serialization.Codec;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tiers;
 
@@ -43,7 +42,9 @@ import javax.annotation.Nullable;
  * RED KNIFE     netherite, Efficiency V  35
  * </pre>
  * (How fast: its material's speed and what its Efficiency adds, its level squared and one, as the enchantment does. What
- * drops: what its material's pickaxe digs up, so obsidian and ancient debris from the DULL KNIFE on.)
+ * drops: what its material's pickaxe digs up, so obsidian and ancient debris from the DULL KNIFE on.) Nothing in the game
+ * says so: the lines that did, on the knives and in /omoriknife info, are gone (the user's: "quita las lineas de texto de
+ * los cuchillos que dicen como pican como herramientas").
  */
 public enum KnifeKind {
     SHINY("shiny_knife", 5, 0, 0, 0, 7000, Tiers.IRON, 0),
@@ -133,14 +134,6 @@ public enum KnifeKind {
      */
     public float digSpeed() {
         return tier.getSpeed() + (efficiency > 0 ? efficiency * efficiency + 1 : 0);
-    }
-
-    /** What it digs as, to be read: "iron tools", "diamond tools with Efficiency III". */
-    public Component digs() {
-        Component material = Component.translatable("knife.omori.tier." + tier.name().toLowerCase(java.util.Locale.ROOT));
-        return efficiency == 0 ? Component.translatable("knife.omori.digs", material)
-                : Component.translatable("knife.omori.digs.enchanted", material, Component.translatable("enchantment.minecraft.efficiency"),
-                Component.translatable("enchantment.level." + efficiency));
     }
 
     /** What it wears into (the RUSTY KNIFE into nothing; the RED KNIFE is ABBI's gift, not worn into nor out of). */

@@ -493,10 +493,11 @@ public final class FollowUpMotion {
 
     /**
      * Shoved over (a player; {@code length} ticks): knocked off its feet, its chest thrown back, its arms and legs flung up
-     * before it; onto its back, its arms out, a small bounce; lying there; then up on its elbows, sat up; its legs drawn
-     * in under it, rocked forward onto its feet, low; and up.
+     * before it; onto its back, its arms out, a small bounce (as it comes down: on tick {@code lands}, thrown as TRIP
+     * throws); lying there; then up on its elbows, sat up; its legs drawn in under it, rocked forward onto its feet, low;
+     * and up.
      */
-    public static Clip down(float length) {
+    public static Clip down(float length, float lands) {
         float flat = -(float) Math.PI / 2;
         Pose struck = pose().ground(0.6F).turned(0, -0.35F).torso(-0.45F, 0, 0).head(0.4F, 0, 0).rArm(-1.5F, 0.2F, 0.2F, 0.5F).lArm(-1.5F, -0.2F, -0.2F, 0.5F)
                 .rLeg(-0.5F, 0.1F, 0, 0.8F).lLeg(-0.3F, -0.1F, 0, 0.5F).root(0, 0.1F, 0);
@@ -518,7 +519,8 @@ public final class FollowUpMotion {
         Pose rising = pose().torso(0.38F, 0, 0).head(-0.15F, 0, 0).rArm(-0.25F, 0.05F, 0.12F, 0.45F).lArm(-0.3F, -0.05F, -0.12F, 0.5F)
                 .rLeg(-0.55F, 0.1F, 0, 1.0F).lLeg(-0.65F, -0.1F, 0, 1.15F);
         float sits = length - 16, squats = length - 10.5F;
-        return new Maker().pass(0, struck).pass(3.5F, flying).pass(7.5F, landed).pass(9.5F, bounced).rest(12.5F, lying)
+        // (Flat on its back a little before it comes down, its bounce as it does, lying out a moment after.)
+        return new Maker().pass(0, struck).pass(lands * 0.35F, flying).pass(lands - 2.5F, landed).pass(lands - 0.5F, bounced).rest(lands + 2.5F, lying)
                 .rest(length - 25, lying.copy().head(0.02F, 0.1F, 0)).pass(length - 20.5F, elbows).rest(sits, sat)
                 // (Onto its feet: the same squat said lying, then said standing: nothing seen of the change.)
                 .rest(squats, asLying(squat)).rest(squats + 0.02F, squat).pass(length - 5, rising).rest(length, pose())
