@@ -631,15 +631,19 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     /**
      * THE ABYSS's red sphere come up to (abyss/RedOrb; the user's): the camera out of OMORI's head to one side of the two
-     * of them, OMORI's eyes on it; drawn into OMORI, quickly (client/RedOrbRenderer.absorb), the cave shaking; a red flash
-     * where it went in, errors across the screen; back in OMORI's head. TV GIRL's call: a very short ring; what did OMORI
-     * do? Her computer's screen is flooded with errors; come back when there is time (her sign over her TV until then:
-     * client/TvGirlQuest; LadderStory.touchTv).
+     * of them, OMORI's eyes on it; it gathers itself, shaking, and bursts (glass breaking, the cave shaken hard), its
+     * pieces thrown about where it hung; then they are drawn into OMORI, quickly (client/RedOrbRenderer.absorb,
+     * client/OrbBurst; OMORI itself seen shrinking from it, then thrown open as they pour into it:
+     * client/FollowUpClient.absorbing); a red flash where the last of them went in, errors across the screen; back in
+     * OMORI's head. TV GIRL's call: a very short ring; what did OMORI do? Her computer's screen is flooded with errors;
+     * come back when there is time (her sign over her TV until then: client/TvGirlQuest; LadderStory.touchTv).
      */
     private void abyssOrb() {
         boxLow = true;
         net.minecraft.world.phys.Vec3 orb = com.omori.omorimod.abyss.RedOrb.middle();
-        int absorb = (int) (RedOrbRenderer.ABSORB_MS * 60 / 1000);
+        // (Frames: until it bursts; from then until its pieces begin to be drawn in; from then until the last of them is in.)
+        int gathers = OrbBurst.CHARGE_MS * 60 / 1000, hangs = OrbBurst.HANG_MS * 60 / 1000;
+        int drawn = (int) (RedOrbRenderer.ABSORB_MS * 60 / 1000) - gathers - hangs;
         then(call(() -> {
             var player = Minecraft.getInstance().player;
             if (player == null) {
@@ -653,11 +657,22 @@ public class WhiteSpaceSceneScreen extends Screen {
             var player = Minecraft.getInstance().player;
             if (player != null) {
                 RedOrbRenderer.absorb(player.position().add(0, player.getBbHeight() * 0.65, 0));
+                FollowUpClient.absorbing(player);
             }
-            CameraShake.shake((long) (RedOrbRenderer.ABSORB_MS / speed), 60, 1.4F, false);
-            named("something.se.ba_something_engulf", 0.75F, 1);
+            // It gathers itself: the cave shaking more and more.
+            CameraShake.shake((long) (OrbBurst.CHARGE_MS / speed), 45, 0.9F, false);
             play(ModSounds.WHITE_SPACE_RUMBLE, 0.5F);
-        }), wait(absorb), call(() -> {
+        }), wait(gathers), call(() -> {
+            // It bursts: white over everything for a moment, glass breaking, the cave shaken hard.
+            white.to(0.45F, 1);
+            CameraShake.shake((long) (340 / speed), 40, 3.2F, true);
+            named("blackspace.se.se_glass_break", 0.8F, 1);
+            named("blackspace.se.ba_scatter", 1, 0.9F);
+        }), wait(3), call(() -> white.to(0, 10)), wait(hangs - 3), call(() -> {
+            // Its pieces drawn into OMORI.
+            CameraShake.shake((long) ((RedOrbRenderer.ABSORB_MS - OrbBurst.CHARGE_MS - OrbBurst.HANG_MS) / speed), 60, 1.3F, false);
+            named("something.se.ba_something_engulf", 1.1F, 1);
+        }), wait(drawn), call(() -> {
             ForestStoryClient.screenErrors(900);
             CameraShake.shake((long) (400 / speed), 50, 2.6F, true);
             named("blackspace.se.se_impact2", 1, 1);

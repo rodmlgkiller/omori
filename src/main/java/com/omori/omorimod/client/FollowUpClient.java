@@ -102,21 +102,35 @@ public final class FollowUpClient {
     /** The follow-up ready, under the ENERGY bar: how big its bubble is there (the screen's units). */
     private static final int READY_W = 48, READY_H = 36;
     private static final int[] FINAL_STRIKE_CUTS = SkillEffects.finalStrikeCuts();
-    /** Each act's motion (FollowUpActPayload's order: ATTACK AGAIN, TRIP, FINAL STRIKE, shoved over, held). */
+    /**
+     * THE ABYSS's red sphere's pieces drawn into this client's player (its scene's own, client/WhiteSpaceSceneScreen: no
+     * act of the server's): what it is among the acts; when the sphere bursts, when the first and the last of its pieces
+     * reach it, and how long all of it lasts (ticks, client/OrbBurst's moments).
+     */
+    public static final int ABSORB = 6;
+    private static final float ABSORB_BURST = OrbBurst.CHARGE_MS / 50F, ABSORB_FIRST = (OrbBurst.CHARGE_MS + OrbBurst.HANG_MS + OrbBurst.TAKES_MIN) / 50F,
+            ABSORB_LAST = OrbBurst.TOTAL_MS / 50F;
+    public static final int ABSORB_TICKS = (int) Math.ceil(ABSORB_LAST) + 20;
+    /** Each act's motion (FollowUpActPayload's order: ATTACK AGAIN, TRIP, FINAL STRIKE, shoved over, held; none for its NONE; then {@link #ABSORB}). */
     private static final FollowUpMotion.Clip[] CLIPS = {
             FollowUpMotion.attackAgain(FollowUps.AGAIN_CUTS[0], FollowUps.AGAIN_CUTS[1], FollowUps.AGAIN_TICKS),
             FollowUpMotion.trip(FollowUps.TRIP_SHOVE, FollowUps.TRIP_TICKS),
             FollowUpMotion.finalStrike(FINAL_STRIKE_CUTS, SkillEffects.finalStrikeLastCut() + FollowUps.FINAL_STRIKE_AFTER),
             FollowUpMotion.down(FollowUps.DOWN_TICKS),
-            FollowUpMotion.held(SkillEffects.finalStrikeLastCut() + FollowUps.HELD_AFTER)};
+            FollowUpMotion.held(SkillEffects.finalStrikeLastCut() + FollowUps.HELD_AFTER),
+            null,
+            FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS)};
     /** How much of what its body does its own eyes go down and up with (shoved over: all of it). */
     private static final float EYES_FOLLOW = 0.6F;
 
-    /** Someone in a follow-up: what (FollowUpActPayload's), with whom (an entity's id; -1: nobody), since when (Util.getMillis), for how long (ticks). */
-    private record Act(int act, int other, long start, int ticks) {
+    /**
+     * Someone in a follow-up: what (FollowUpActPayload's), with whom (an entity's id; -1: nobody), since when, for how long
+     * (ticks); whether its time is a scene's (Freeze's clock, at the scene's pace) and not the world's (Util.getMillis).
+     */
+    private record Act(int act, int other, long start, int ticks, boolean scene) {
 
         float time() {
-            return (Util.getMillis() - start) / 50F;
+            return scene ? (Freeze.now() - start) * WhiteSpaceSceneScreen.speed / 50F : (Util.getMillis() - start) / 50F;
         }
 
         boolean over() {
@@ -138,6 +152,8 @@ public final class FollowUpClient {
             clip.sample(t, v);
             if (act == FollowUpActPayload.HELD) {
                 FollowUpMotion.jolt(v, t, FINAL_STRIKE_CUTS);
+            } else if (act == ABSORB) {
+                FollowUpMotion.tremble(v, t, ABSORB_FIRST, ABSORB_LAST);
             }
             // (Told to last less than its motion does: out of it by then all the same.)
             return clip.weight(t) * (ticks < clip.length ? FollowUpMotion.ease((ticks - t) / 3F) : 1);
@@ -189,7 +205,7 @@ public final class FollowUpClient {
             }
             return;
         }
-        ACTS.put(payload.who(), new Act(payload.act(), payload.target(), Util.getMillis(), payload.ticks()));
+        ACTS.put(payload.who(), new Act(payload.act(), payload.target(), Util.getMillis(), payload.ticks(), false));
         if (!mine) {
             return;
         }
@@ -215,6 +231,14 @@ public final class FollowUpClient {
                 camera = true;
             }
         }
+    }
+
+    /**
+     * The red sphere's scene: that one (this client's player) seen from now as the sphere bursts before it and its pieces
+     * are drawn into it ({@link #ABSORB}; at its scene's pace, as client/RedOrbRenderer.absorb begun at this same moment).
+     */
+    public static void absorbing(Entity entity) {
+        ACTS.put(entity.getId(), new Act(ABSORB, -1, Freeze.now(), ABSORB_TICKS, true));
     }
 
     /** This client's player's own follow-up over: back in its head. */

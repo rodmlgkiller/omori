@@ -11769,7 +11769,9 @@ public final class OmoriTestMod {
             husk.setTarget(player);
             return husk.getTarget() == player;
         });
-        step(5, () -> command(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f -90 0", orb.x - 5.0, orbFloor, orb.z)));
+        // (Whatever THE ABYSS's creatures have made it feel meanwhile: none of it, for its pictures.)
+        step(4, () -> command("emotion @s neutral"));
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f -90 0", orb.x - 5.0, orbFloor, orb.z)));
         serverUntil(40, "come within reach of it: its scene (beat abyss_orb)", player ->
                 com.omori.omorimod.abyss.RedOrb.BEAT.equals(com.omori.omorimod.headspace.ForestStory.playing(player)) && com.omori.omorimod.abyss.RedOrb.absorbing(player));
         until(40, "...on its screen, a camera of its own to one side of the two", () -> scene() != null && com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
@@ -11785,14 +11787,52 @@ public final class OmoriTestMod {
             return husk.getTarget() == null && !hurt && player.getHealth() == mine;
         });
         step(14, () -> screenshot("omoritest_orb_scene_before.png"));
-        until(100, "...then it is drawn into OMORI", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests > 0.02F);
-        for (int i = 1; i <= 5; i++) {
+        // (What its OMORI is seen doing meanwhile: the furthest up its left arm gets, the highest off its feet, the widest its right arm; its pieces at most.)
+        float[] seen = {0, 0, 0, 0};
+        Runnable watch = () -> {
+            float[] pose = com.omori.omorimod.client.FollowUpClient.poseForTests(mc.player);
+            if (pose != null) {
+                seen[0] = Math.min(seen[0], pose[com.omori.omorimod.client.FollowUpMotion.L_ARM_PITCH]);
+                seen[1] = Math.max(seen[1], pose[com.omori.omorimod.client.FollowUpMotion.ROOT_Y]);
+                seen[2] = Math.max(seen[2], pose[com.omori.omorimod.client.FollowUpMotion.R_ARM_ROLL]);
+            }
+            seen[3] = Math.max(seen[3], com.omori.omorimod.client.RedOrbRenderer.piecesForTests);
+        };
+        until(100, "...then it gathers itself, whole still, its OMORI wary of it", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests > 0
+                && com.omori.omorimod.client.RedOrbRenderer.drawnForTests == 48 * 24 && com.omori.omorimod.client.RedOrbRenderer.piecesForTests == 0
+                && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.client.FollowUpClient.ABSORB);
+        step(4, () -> screenshot("omoritest_orb_gathering.png"));
+        until(20, "it bursts: whole no longer, its pieces thrown about (its skin's shards, its motes, its roots' bits)", () ->
+                com.omori.omorimod.client.RedOrbRenderer.drawnForTests == 0 && com.omori.omorimod.client.RedOrbRenderer.piecesForTests > 400
+                        && com.omori.omorimod.client.RedOrbRenderer.arrivedForTests == 0);
+        step(1, () -> {
+            watch.run();
+            screenshot("omoritest_orb_absorbing_1.png");
+        });
+        for (int i = 2; i <= 18; i++) {
             int shot = i;
-            step(7, () -> screenshot("omoritest_orb_absorbing_" + shot + ".png"));
+            step(2, () -> {
+                watch.run();
+                if (shot == 10) {
+                    float in = com.omori.omorimod.client.RedOrbRenderer.arrivedForTests;
+                    LOGGER.info("[OMORITEST] orb: {} of it in OMORI, {} pieces left of {}", in, com.omori.omorimod.client.RedOrbRenderer.piecesForTests, seen[3]);
+                    check("...its pieces drawn into OMORI: some of them in already, fewer left", in > 0.03F && in < 1
+                            && com.omori.omorimod.client.RedOrbRenderer.piecesForTests < seen[3]);
+                }
+                screenshot("omoritest_orb_absorbing_" + shot + ".png");
+            });
         }
-        until(60, "...all of it, quickly", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests >= 1);
-        step(3, () -> screenshot("omoritest_orb_flash.png"));
-        step(12, () -> screenshot("omoritest_orb_gone.png"));
+        until(60, "...all of it, quickly", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests >= 1
+                && com.omori.omorimod.client.RedOrbRenderer.piecesForTests == 0);
+        step(1, () -> {
+            screenshot("omoritest_orb_flash.png");
+            LOGGER.info("[OMORITEST] orb: its OMORI's left arm up to {}, off its feet by {}, its right arm out by {}", seen[0], seen[1], seen[2]);
+            check("meanwhile its OMORI shrank from it, an arm thrown up before its face; then thrown open, lifted off its feet as they poured in",
+                    seen[0] < -1.5F && seen[1] > 0.1F && seen[2] > 0.7F);
+        });
+        step(3, () -> screenshot("omoritest_orb_flash_2.png"));
+        // (Its screen's errors over, the camera still out of its head: OMORI bent over what went into it.)
+        step(17, () -> screenshot("omoritest_orb_gone.png"));
         until(120, "...the camera back in OMORI's head", () -> !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
         until(120, "TV GIRL calls: \"What did you do? My computer's screen is flooded with errors!\"", () -> sceneLineIs(story + "orb_call.0") && tvGirlSays());
         step(15, () -> screenshot("omoritest_orb_call_0.png"));

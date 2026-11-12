@@ -31,6 +31,8 @@ public class FollowUpPreview {
     static final int[] FINAL_STRIKE_CUTS = {2, 11, 21, 29, 37, 43, 50, 54, 59, 64, 67, 70, 75, 78};
     static final int CELL_W = 330, CELL_H = 300, PER_ROW = 6;
     static final float SCALE = 6.6F;
+    /** The clip being drawn shakes between these ticks (FollowUpMotion.tremble), or null. */
+    static float[] trembles;
 
     record Face(float[] xs, float[] ys, float depth, Color colour) {
     }
@@ -44,12 +46,15 @@ public class FollowUpPreview {
                 {"trip", FollowUpMotion.trip(8, 24), new int[]{8}, null},
                 {"final_strike", FollowUpMotion.finalStrike(FINAL_STRIKE_CUTS, 78 + 16), FINAL_STRIKE_CUTS, null},
                 {"down", FollowUpMotion.down(50), new int[0], null},
-                {"held", FollowUpMotion.held(82), new int[0], FINAL_STRIKE_CUTS}};
+                {"held", FollowUpMotion.held(82), new int[0], FINAL_STRIKE_CUTS},
+                // (The red sphere's pieces drawn into it: it bursts at 8.6, they come from 20.6 to 39.8; marked: those three.)
+                {"absorb", FollowUpMotion.absorb(8.6F, 20.6F, 39.8F, 60), new int[]{9, 21, 40}, null}};
         for (Object[] c : clips) {
             String name = (String) c[0];
             if (only != null && !only.equals(name)) {
                 continue;
             }
+            trembles = name.equals("absorb") ? new float[]{20.6F, 39.8F} : null;
             FollowUpMotion.Clip clip = (FollowUpMotion.Clip) c[1];
             float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : clip.length;
             float step = a.length > 4 ? Float.parseFloat(a[4]) : 1;
@@ -77,6 +82,9 @@ public class FollowUpPreview {
             }
             if (jolts != null) {
                 FollowUpMotion.jolt(v, t, jolts);
+            }
+            if (trembles != null) {
+                FollowUpMotion.tremble(v, t, trembles[0], trembles[1]);
             }
             int ox = k % PER_ROW * CELL_W, oy = k / PER_ROW * CELL_H;
             boolean marked = false;
