@@ -80,6 +80,14 @@ public final class BentLimbs {
             pose.mulPose(Axis.XP.rotation(elbow));
             pose.translate(0, -ELBOW / 16, 0);
         }
+        // Its knife cocked in its fist (FollowUpMotion's wrist: in a follow-up's cut, out along its forearm), turned about
+        // where its fist holds it.
+        float wrist = bends == null || bends.length < 6 || arm != HumanoidArm.RIGHT ? 0 : bends[5];
+        if (wrist != 0) {
+            pose.translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, FollowUpMotion.GRIP_Z / 16);
+            pose.mulPose(Axis.XP.rotation(wrist));
+            pose.translate(-FollowUpMotion.GRIP_X / 16, -FollowUpMotion.GRIP_Y / 16, -FollowUpMotion.GRIP_Z / 16);
+        }
     }
 
     private static final class Layer<T extends LivingEntity> extends RenderLayer<T, PlayerModel<T>> {

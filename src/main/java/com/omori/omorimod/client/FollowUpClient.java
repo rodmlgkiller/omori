@@ -81,8 +81,7 @@ import static com.omori.omorimod.client.FollowUpMotion.TORSO_YAW;
  * hips let down as its legs fold, the whole of it moved, turned and tipped where the motion says; coming in from how it
  * stood and going back out to it.
  * <ul>
- * <li>ATTACK AGAIN: two more cuts, a backhand and a big one down with a stride; its legs give way to its walking, if it
- * walks.</li>
+ * <li>ATTACK AGAIN: two more cuts, a backhand and a big one down with a stride.</li>
  * <li>TRIP: it runs at whom it trips and shoves it with both arms; its blow knocks its player's view down and back, as
  * it does OMORI's own screen ({@link #blow}).</li>
  * <li>FINAL STRIKE: cut after cut, faster and faster, the last with all of it. Neither it nor whom it cuts does anything
@@ -95,6 +94,11 @@ import static com.omori.omorimod.client.FollowUpMotion.TORSO_YAW;
  * In its own eyes: its hand swings as each cut falls (ATTACK AGAIN) and as it shoves (TRIP), and its eyes go down and up
  * with its body. The follow-up it has ready is shown under its ENERGY bar (its bubble, small; TRIP's with how long it
  * still waits).
+ * <p>
+ * Whatever its player does meanwhile is nothing to its motion (the user's: "las animaciones estan conservando los
+ * imputs de movimientos del jugador lo que bugea las animaciones"): in any of them its keys do nothing, to move, jump,
+ * crouch, hit or use ({@link #locked}); and its body faces whom it is done with (its target, who shoved it, who cuts it),
+ * turned there quickly as it begins and kept so, however its player turns its head ({@link #FACE_TURN}).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class FollowUpClient {
@@ -123,12 +127,17 @@ public final class FollowUpClient {
             FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS)};
     /** How much of what its body does its own eyes go down and up with (shoved over: all of it). */
     private static final float EYES_FOLLOW = 0.6F;
+    /**
+     * Its body turned to face whom it is done with: at most this much a tick (degrees); its head, however its player turns
+     * it, no further round from its body than this (radians).
+     */
+    private static final float FACE_TURN = 45, HEAD_FREE = 1.1F;
 
     /**
      * Someone in a follow-up: what (FollowUpActPayload's), with whom (an entity's id; -1: nobody), since when, for how long
      * (ticks); whether its time is a scene's (Freeze's clock, at the scene's pace) and not the world's (Util.getMillis).
      */
-    private record Act(int act, int other, long start, int ticks, boolean scene) {
+    private record Act(int act, int other, long start, int ticks, boolean scene, float faces) {
 
         float time() {
             return scene ? (Freeze.now() - start) * WhiteSpaceSceneScreen.speed / 50F : (Util.getMillis() - start) / 50F;
@@ -183,7 +192,8 @@ public final class FollowUpClient {
      * its fist to its tip), how far back the trail goes (ticks), in how many pieces; how fast its tip has to go for any of
      * it to show (pixels a tick: from none to all of it).
      */
-    private static final Vector3f BLADE_FROM = new Vector3f(-1, 9.55F, -3.5F), BLADE_TO = new Vector3f(-1, 9.2F, -12.8F);
+    private static final Vector3f BLADE_FROM = new Vector3f(FollowUpMotion.BOLSTER[0], FollowUpMotion.BOLSTER[1], FollowUpMotion.BOLSTER[2]),
+            BLADE_TO = new Vector3f(FollowUpMotion.TIP[0], FollowUpMotion.TIP[1], FollowUpMotion.TIP[2]);
     private static final float TRAIL_TICKS = 1.7F, TRAIL_SLOW = 5, TRAIL_FAST = 14;
     private static final int TRAIL_STEPS = 12;
     /** For tests: when a trail was last drawn (Util.getMillis; 0: never). */
@@ -206,7 +216,7 @@ public final class FollowUpClient {
             }
             return;
         }
-        ACTS.put(payload.who(), new Act(payload.act(), payload.target(), Util.getMillis(), payload.ticks(), false));
+        ACTS.put(payload.who(), new Act(payload.act(), payload.target(), Util.getMillis(), payload.ticks(), false, facing(payload.who(), payload.target())));
         if (!mine) {
             return;
         }
@@ -242,7 +252,7 @@ public final class FollowUpClient {
      * are drawn into it ({@link #ABSORB}; at its scene's pace, as client/RedOrbRenderer.absorb begun at this same moment).
      */
     public static void absorbing(Entity entity) {
-        ACTS.put(entity.getId(), new Act(ABSORB, -1, Freeze.now(), ABSORB_TICKS, true));
+        ACTS.put(entity.getId(), new Act(ABSORB, -1, Freeze.now(), ABSORB_TICKS, true, Float.NaN));
     }
 
     /**
@@ -264,12 +274,35 @@ public final class FollowUpClient {
         }
     }
 
-    /** Whether this client's player can do nothing now: in FINAL STRIKE (its own, or one done to it), or shoved over by TRIP. */
+    /**
+     * Whether this client's player's keys do nothing now (to move, jump, crouch, hit or use): in any of its follow-ups'
+     * motions (ATTACK AGAIN, TRIP, FINAL STRIKE: its own; shoved over by a TRIP, held by a FINAL STRIKE; the red sphere
+     * drawn into it), its body the motion's alone.
+     */
     public static boolean locked() {
         LocalPlayer me = Minecraft.getInstance().player;
         Act mine = me == null ? null : ACTS.get(me.getId());
-        return mine != null && !mine.over() && (mine.act == FollowUpActPayload.FINAL_STRIKE || mine.act == FollowUpActPayload.HELD
-                || mine.act == FollowUpActPayload.DOWN);
+        return mine != null && !mine.over();
+    }
+
+    /**
+     * Which way {@code who} faces in what is done with {@code other} (degrees, as a body's turn): towards it; NaN: as it
+     * stands (nobody, or nobody to be seen here).
+     */
+    private static float facing(int who, int other) {
+        Minecraft mc = Minecraft.getInstance();
+        Entity one = mc.level == null ? null : mc.level.getEntity(who), two = mc.level == null || other < 0 ? null : mc.level.getEntity(other);
+        if (one == null || two == null || one == two) {
+            return Float.NaN;
+        }
+        double dx = two.getX() - one.getX(), dz = two.getZ() - one.getZ();
+        return dx * dx + dz * dz < 1e-4 ? Float.NaN : (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    /** For tests: which way that one's body faces in its follow-up (degrees), or NaN. */
+    public static float facesForTests(Entity entity) {
+        Act act = ACTS.get(entity.getId());
+        return act == null || act.over() ? Float.NaN : act.faces;
     }
 
     /** For tests: what that one is seen doing now (FollowUpActPayload's), or -1. */
@@ -306,6 +339,14 @@ public final class FollowUpClient {
             return;
         }
         ACTS.values().removeIf(Act::over);
+        // Each in one of them turned to face whom it is done with, and kept so (its body: whatever its player turns, or
+        // walked, before it began). Its turn of the last tick is where this tick began: on from there.
+        for (Map.Entry<Integer, Act> entry : ACTS.entrySet()) {
+            float faces = entry.getValue().faces;
+            if (!Float.isNaN(faces) && mc.level.getEntity(entry.getKey()) instanceof LivingEntity living) {
+                living.yBodyRot = living.yBodyRotO + Mth.clamp(Mth.wrapDegrees(faces - living.yBodyRotO), -FACE_TURN, FACE_TURN);
+            }
+        }
         Act mine = ACTS.get(me.getId());
         if (mine == null) {
             letGo();
@@ -449,7 +490,8 @@ public final class FollowUpClient {
         model.body.zRot = v[TORSO_ROLL] * w;
         model.head.setPos(neck.x, neck.y, neck.z);
         model.head.xRot += v[HEAD_PITCH] * w;
-        model.head.yRot += v[HEAD_YAW] * w;
+        // (Its body held facing whom it is done with: its head no further round from it than a head goes.)
+        model.head.yRot = Mth.clamp(model.head.yRot, -HEAD_FREE, HEAD_FREE) + v[HEAD_YAW] * w;
         model.head.zRot = v[HEAD_ROLL] * w;
         model.hat.copyFrom(model.head);
         arm(model.rightArm, torso, -5, v, R_ARM_PITCH, v[FollowUpMotion.R_ARM_SPIN], w);
@@ -461,7 +503,8 @@ public final class FollowUpClient {
         if (model instanceof PlayerModel<?> player) {
             player.rightPants.visible = player.leftPants.visible = player.rightSleeve.visible = player.leftSleeve.visible = false;
         }
-        return new float[]{v[R_KNEE] * legs, v[L_KNEE] * legs, -v[R_ELBOW] * w, -v[L_ELBOW] * w, 1};
+        // (Its knife cocked in its fist as its cuts have it: BentLimbs.toForearm.)
+        return new float[]{v[R_KNEE] * legs, v[L_KNEE] * legs, -v[R_ELBOW] * w, -v[L_ELBOW] * w, 1, v[FollowUpMotion.R_WRIST] * w};
     }
 
     /** An arm: from its shoulder, where its chest has it; turned as its chest is, and its own way in that (from how it was, {@code w} of the way). */
@@ -521,8 +564,8 @@ public final class FollowUpClient {
             Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
             Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
             Quaternionf arm = torso.mul(new Quaternionf().rotationZYX(v[R_ARM_PITCH + 2], v[R_ARM_PITCH + 1], v[R_ARM_PITCH])).rotateY(v[FollowUpMotion.R_ARM_SPIN]);
-            from[s] = onForearm(BLADE_FROM, v[R_ELBOW], arm, shoulder);
-            to[s] = onForearm(BLADE_TO, v[R_ELBOW], arm, shoulder);
+            from[s] = onForearm(BLADE_FROM, v[R_ELBOW], v[FollowUpMotion.R_WRIST], arm, shoulder);
+            to[s] = onForearm(BLADE_TO, v[R_ELBOW], v[FollowUpMotion.R_WRIST], arm, shoulder);
         }
         net.minecraft.world.item.ItemStack held = KnifeDisplay.shown(entity, InteractionHand.MAIN_HAND, entity.getMainHandItem());
         com.omori.omorimod.item.KnifeKind knife = com.omori.omorimod.item.KnifeKind.of(held);
@@ -553,10 +596,16 @@ public final class FollowUpClient {
         return 0.95F * left * Mth.sqrt(left);
     }
 
-    /** A point of its arm's own space (pixels) where its forearm, bent so at its elbow (4 pixels down its arm), has it: in its model's (blocks). */
-    private static Vector3f onForearm(Vector3f point, float elbow, Quaternionf arm, Vector3f shoulder) {
-        float dy = point.y - 4, cos = Mth.cos(-elbow), sin = Mth.sin(-elbow);
-        return arm.transform(new Vector3f(point.x, 4 + dy * cos - point.z * sin, dy * sin + point.z * cos)).add(shoulder).div(16);
+    /**
+     * A point of its knife (pixels, its arm's own space: from by its fist to its tip) where it is, its knife cocked so at
+     * its wrist (about where its fist holds it) and its forearm bent so at its elbow (4 pixels down its arm): in its
+     * model's own space (blocks).
+     */
+    private static Vector3f onForearm(Vector3f point, float elbow, float wrist, Quaternionf arm, Vector3f shoulder) {
+        float gy = point.y - FollowUpMotion.GRIP_Y, gz = point.z - FollowUpMotion.GRIP_Z, wc = Mth.cos(wrist), ws = Mth.sin(wrist);
+        float y = FollowUpMotion.GRIP_Y + gy * wc - gz * ws, z = FollowUpMotion.GRIP_Z + gy * ws + gz * wc;
+        float dy = y - 4, cos = Mth.cos(-elbow), sin = Mth.sin(-elbow);
+        return arm.transform(new Vector3f(point.x, 4 + dy * cos - z * sin, dy * sin + z * cos)).add(shoulder).div(16);
     }
 
     private static void trailPoint(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f at, Vector3f p, int colour, float alpha) {

@@ -841,16 +841,31 @@ public final class DefeatClient {
         }
     }
 
-    /** On one knee in WHITE SPACE: its player doesn't move (nor jump) meanwhile. */
+    /**
+     * Its player doesn't move, jump or crouch meanwhile, whatever of it is being seen (falling into its door, on its
+     * knees, dragged, its STAB, getting up, on one knee in WHITE SPACE): its body is the sequence's. (It was only so on
+     * one knee: on its knees or dragged, its keys still moved it a little each tick, and jumping made it hop; the user's:
+     * "las animaciones estan conservando los imputs de movimientos del jugador".)
+     */
     @SubscribeEvent
     public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
         Sequence s = of(event.getEntity());
-        if (s != null && s.stand()) {
+        if (s != null) {
             event.getInput().forwardImpulse = 0;
             event.getInput().leftImpulse = 0;
             event.getInput().up = event.getInput().down = event.getInput().left = event.getInput().right = false;
             event.getInput().jumping = false;
             event.getInput().shiftKeyDown = false;
+        }
+    }
+
+    /** Nor hits nor uses anything (its arm's swing would be over its pose, its body turned to where it looks). */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    public static void onInteraction(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && of(mc.player) != null) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
         }
     }
 

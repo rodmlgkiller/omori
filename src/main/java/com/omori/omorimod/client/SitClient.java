@@ -175,13 +175,27 @@ public final class SitClient {
         camera.omori$setEyeHeightOld(eye);
     }
 
-    /** Its own player moving (or jumping, crouching): up at once. */
+    /**
+     * Its own player moving (or jumping, crouching): up at once; and still until it is up (a moment: UP_TICKS), not off
+     * along the floor sat down or half up (the user's: "las animaciones estan conservando los imputs de movimientos del
+     * jugador lo que bugea las animaciones").
+     */
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
         Seat seat = SEATS.get(event.getEntity().getId());
         Input in = event.getInput();
-        if (seat != null && seat.down && (in.forwardImpulse != 0 || in.leftImpulse != 0 || in.jumping || in.shiftKeyDown)) {
+        if (seat == null) {
+            return;
+        }
+        if (seat.down && (in.forwardImpulse != 0 || in.leftImpulse != 0 || in.jumping || in.shiftKeyDown)) {
             seat.down = false;
+        }
+        if (seat.amount > 0 || seat.amountO > 0) {
+            in.forwardImpulse = 0;
+            in.leftImpulse = 0;
+            in.up = in.down = in.left = in.right = false;
+            in.jumping = false;
+            in.shiftKeyDown = false;
         }
     }
 

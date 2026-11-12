@@ -12325,9 +12325,16 @@ public final class OmoriTestMod {
             com.omori.omorimod.followup.FollowUps.choose(player, trip);
             return com.omori.omorimod.followup.FollowUps.armed(player) == trip;
         });
-        commands(1, "summon minecraft:husk 1000.5 -60 1003.7 {" + still + "}");
+        // (Looking away from whom it will trip, west: it comes from the south.)
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 90 0", "summon minecraft:husk 1000.5 -60 1003.7 {" + still + "}");
         serverUntil(10, "...someone near: TRIP happens, all 6 of its ENERGY taken", player ->
                 com.omori.omorimod.followup.FollowUps.running(player) == trip && OmoriBattle.energy(player) == 0);
+        until(10, "...its body turned to face whom it trips (south), though its player looks west", () -> {
+            float faces = com.omori.omorimod.client.FollowUpClient.facesForTests(mc.player);
+            LOGGER.info("[OMORITEST] TRIP: its body {} (faces {}), its player looks {}", mc.player.yBodyRot, faces, mc.player.getYRot());
+            return Math.abs(Mth.wrapDegrees(faces)) < 3 && Math.abs(Mth.wrapDegrees(mc.player.yBodyRot - faces)) < 3
+                    && Math.abs(Mth.wrapDegrees(mc.player.getYRot() - 90)) < 2;
+        });
         serverUntil(40, "(that TRIP over)", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
         // The other way round: chosen NEUTRAL with 3, it can't wait on once OMORI is HAPPY (it would take 6 then).
         commands(1, "kill @e[type=husk,distance=..40]", arena, "emotion @s neutral", "followup energy 3");
@@ -12835,6 +12842,95 @@ public final class OmoriTestMod {
             mc.options.hideGui = false;
         });
         commands(1, "testplayer remove", "followup energy 0", "kill @e[type=item,distance=..40]");
+
+        section("followups.keys");
+        // Its player's keys do nothing to its body while one of its motions is being gone through (the user's: "las
+        // animaciones estan conservando los imputs de movimientos del jugador lo que bugea las animaciones, es possible que
+        // esto ocurra en otra animaciones antiguas"): its follow-ups' (all of them now, not only FINAL STRIKE and being
+        // shoved over), its defeat's (all of it now, not only on one knee), and sitting down (still until it is up).
+        Vec3[] stood = {null};
+        commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "time set noon", "effect clear @s", "emotion @s neutral", "mari reset",
+                "followup stage unlocked", arena, "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1014 air");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+        });
+        // ATTACK AGAIN (as its client is told of it): its key to go forward held down, and jump.
+        step(2, () -> {
+            stood[0] = mc.player.position();
+            com.omori.omorimod.client.FollowUpClient.showForTests(mc.player, com.omori.omorimod.network.FollowUpActPayload.ATTACK_AGAIN,
+                    com.omori.omorimod.followup.FollowUps.AGAIN_TICKS);
+            mc.options.keyUp.setDown(true);
+            mc.options.keyJump.setDown(true);
+        });
+        step(20, () -> {
+            double moved = mc.player.position().distanceTo(stood[0]);
+            LOGGER.info("[OMORITEST] keys: in ATTACK AGAIN, forward and jump held: moved {}", moved);
+            check("in ATTACK AGAIN (its own): its keys do nothing (forward and jump held: it stays where it is)",
+                    com.omori.omorimod.client.FollowUpClient.locked() && moved < 0.05);
+        });
+        step(16, () -> check("...over: they are its own again (it goes forward)", !com.omori.omorimod.client.FollowUpClient.locked()
+                && mc.player.position().distanceTo(stood[0]) > 0.5));
+        step(1, () -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keyJump.setDown(false);
+        });
+        commands(1, arena);
+        // TRIP the same (its run is the server's: as told here, nothing).
+        step(10, () -> {
+            stood[0] = mc.player.position();
+            com.omori.omorimod.client.FollowUpClient.showForTests(mc.player, com.omori.omorimod.network.FollowUpActPayload.TRIP,
+                    com.omori.omorimod.followup.FollowUps.TRIP_TICKS);
+            mc.options.keyLeft.setDown(true);
+        });
+        step(15, () -> check("in TRIP: the same (its key to go left held: it stays where it is)", com.omori.omorimod.client.FollowUpClient.locked()
+                && mc.player.position().distanceTo(stood[0]) < 0.05));
+        step(12, () -> {
+            mc.options.keyLeft.setDown(false);
+            check("...over", !com.omori.omorimod.client.FollowUpClient.locked());
+        });
+        // Its defeat (on its knees, its STAB: no longer only on one knee in WHITE SPACE): nothing of its keys to it.
+        commands(1, arena);
+        step(10, () -> {
+            stood[0] = mc.player.position();
+            com.omori.omorimod.client.DefeatClient.timeForTests = 120F;
+            com.omori.omorimod.client.DefeatClient.showForTests(mc.player, com.omori.omorimod.battle.DefeatKind.STAB, false);
+            mc.options.keyUp.setDown(true);
+            mc.options.keyJump.setDown(true);
+        });
+        step(20, () -> {
+            double moved = mc.player.position().distanceTo(stood[0]);
+            LOGGER.info("[OMORITEST] keys: defeated (its STAB, on its knees), forward and jump held: moved {}", moved);
+            check("defeated, on its knees (its STAB): its keys do nothing (it used to creep forward and hop)", moved < 0.05);
+        });
+        step(1, () -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keyJump.setDown(false);
+            com.omori.omorimod.client.DefeatClient.timeForTests = null;
+            com.omori.omorimod.client.DefeatClient.showForTests(mc.player, null, false);
+        });
+        // Sitting: its key to go forward gets it up, and it stays where it is until it is (not off along the floor sitting).
+        commands(1, arena);
+        step(10, () -> com.omori.omorimod.network.SitPayload.clientHandler.accept(new com.omori.omorimod.network.SitPayload(mc.player.getId(), true)));
+        step(26, () -> {
+            check("(sat down)", com.omori.omorimod.client.SitClient.sitting(mc.player) && com.omori.omorimod.client.SitClient.amount(mc.player, 1) > 0.99F);
+            stood[0] = mc.player.position();
+            mc.options.keyUp.setDown(true);
+        });
+        step(3, () -> {
+            double moved = mc.player.position().distanceTo(stood[0]);
+            LOGGER.info("[OMORITEST] keys: getting up, forward held: moved {}, how sat {}", moved, com.omori.omorimod.client.SitClient.amount(mc.player, 1));
+            check("its key to go forward: up at once, and still while it gets up", !com.omori.omorimod.client.SitClient.sitting(mc.player)
+                    && com.omori.omorimod.client.SitClient.amount(mc.player, 1) > 0 && moved < 0.02);
+        });
+        step(14, () -> {
+            check("...up: on it goes", com.omori.omorimod.client.SitClient.amount(mc.player, 1) == 0 && mc.player.position().distanceTo(stood[0]) > 0.4);
+            mc.options.keyUp.setDown(false);
+        });
     }
 
     /** Whether that one wears a whole set of netherite armor, each piece unbreakable with Protection IV (/testplayer armored). */

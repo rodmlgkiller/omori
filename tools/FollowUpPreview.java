@@ -18,9 +18,10 @@ import java.util.List;
 
 /**
  * OMORI's follow-ups' motions (client/FollowUpMotion) drawn outside the game, to work on them: the player's model as
- * boxes (its limbs in two halves, bending at elbow and knee as client/BentLimbs has them; a knife in its right hand),
- * posed by a clip tick after tick as client/FollowUpClient poses it, seen from its right side and from before it, each
- * clip a sheet of frames.
+ * boxes (its limbs in two halves, bending at elbow and knee as client/BentLimbs has them; its knife in its right hand as
+ * the game holds it, cocked at its wrist as the motion says, its edge marked cyan), posed by a clip tick after tick as
+ * client/FollowUpClient poses it, seen from its right side and from before it, each clip a sheet of frames; and, for the
+ * clips that cut, how each cut is made with its knife as it lands ({@link #measure}: whether its edge goes first).
  * <p>
  * Compiled with the motions' own source (nothing of Minecraft's needed) and JOML:
  * javac -cp joml.jar -d OUT src/main/java/com/omori/omorimod/client/FollowUpMotion.java tools/FollowUpPreview.java;
@@ -57,6 +58,9 @@ public class FollowUpPreview {
             }
             trembles = name.equals("absorb") ? new float[]{20.6F, 39.8F} : null;
             FollowUpMotion.Clip clip = (FollowUpMotion.Clip) c[1];
+            if (name.equals("attack_again") || name.equals("final_strike")) {
+                measure(name, clip, (int[]) c[2]);
+            }
             float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : clip.length;
             float step = a.length > 4 ? Float.parseFloat(a[4]) : 1;
             for (float view : new float[]{90, 35}) {
@@ -140,9 +144,13 @@ public class FollowUpPreview {
             Matrix4f lower = new Matrix4f(upper).translate(0, 4, 0).rotateX(-v[arm + 3]).translate(0, -4, 0);
             box(faces, lower, x0, 4, -2, x1, 10, 2, right ? skin : legSkin);
             if (right) {
-                // Its knife: out of its fist, forward.
-                box(faces, new Matrix4f(lower), -1.4F, 8.2F, -12, -0.6F, 10.2F, -2, blade);
-                box(faces, new Matrix4f(lower), -1.5F, 8.0F, -13.5F, -0.5F, 10.4F, -12, new Color(0xE23A3A));
+                // Its knife as it holds it (FollowUpMotion.GRIP_*, TIP, BOLSTER: its pictures as the game holds them), cocked
+                // in its fist as the motion says: its handle, its blade, its point (red); its edge marked (cyan).
+                Matrix4f knife = knife(lower, v);
+                box(faces, new Matrix4f(knife), -1.3F, 9.1F, -3.0F, -0.7F, 10.1F, 1.2F, new Color(0x2A2A2E));
+                box(faces, new Matrix4f(knife), -1.4F, 8.7F, -11.6F, -0.6F, 10.9F, -3.2F, blade);
+                box(faces, new Matrix4f(knife), -1.5F, 8.25F, -11.6F, -0.5F, 8.7F, -4.4F, new Color(0x35D6E8));
+                box(faces, new Matrix4f(knife), -1.5F, 9.0F, -12.8F, -0.5F, 10.2F, -11.6F, new Color(0xE23A3A));
             }
             Matrix4f thigh = new Matrix4f(seen).translate(1.9F * side, 12, 0).rotate(new Quaternionf().rotationZYX(v[leg + 2], v[leg + 1], v[leg]));
             box(faces, thigh, -2, 0, -2, 2, 6, 2, right ? shorts : shorts.darker());
@@ -161,6 +169,61 @@ public class FollowUpPreview {
             g.setStroke(new BasicStroke(1));
             g.drawPolygon(polygon);
         }
+    }
+
+    /** Its knife's own space: its forearm's, turned at its wrist about where it holds it (FollowUpMotion.GRIP_*). */
+    static Matrix4f knife(Matrix4f forearm, float[] v) {
+        return new Matrix4f(forearm).translate(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z)
+                .rotateX(v[FollowUpMotion.R_WRIST]).translate(-FollowUpMotion.GRIP_X, -FollowUpMotion.GRIP_Y, -FollowUpMotion.GRIP_Z);
+    }
+
+    /**
+     * Its knife at that moment, where it is as a whole (the model's whole place and turn too: left, up, forward; pixels):
+     * its point, its forearm's way, its blade's way (from its bolster to its point) and its edge's way.
+     */
+    static Vector3f[] knifeAt(FollowUpMotion.Clip clip, float t) {
+        float[] v = new float[FollowUpMotion.CHANNELS];
+        clip.sample(t, v);
+        Matrix4f root = new Matrix4f()
+                .translate(v[FollowUpMotion.ROOT_X] * 16, (v[FollowUpMotion.ROOT_Y] - FollowUpMotion.drop(v)) * 16, v[FollowUpMotion.ROOT_Z] * 16)
+                .rotateY(v[FollowUpMotion.ROOT_YAW]).rotateX(v[FollowUpMotion.ROOT_PITCH]).translate(0, 24, 0).scale(1, -1, -1);
+        Quaternionf torso = new Quaternionf().rotationZYX(v[FollowUpMotion.TORSO_ROLL], v[FollowUpMotion.TORSO_YAW], v[FollowUpMotion.TORSO_PITCH]);
+        Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
+        Matrix4f upper = new Matrix4f(root).translate(shoulder).rotate(torso)
+                .rotate(new Quaternionf().rotationZYX(v[FollowUpMotion.R_ARM_ROLL], v[FollowUpMotion.R_ARM_YAW], v[FollowUpMotion.R_ARM_PITCH]))
+                .rotateY(v[FollowUpMotion.R_ARM_SPIN]);
+        Matrix4f lower = new Matrix4f(upper).translate(0, 4, 0).rotateX(-v[FollowUpMotion.R_ELBOW]).translate(0, -4, 0);
+        Matrix4f knife = knife(lower, v);
+        float[] tip = FollowUpMotion.TIP, bolster = FollowUpMotion.BOLSTER, edge = FollowUpMotion.EDGE;
+        Vector3f point = knife.transformPosition(new Vector3f(tip[0], tip[1], tip[2])), base = knife.transformPosition(new Vector3f(bolster[0], bolster[1], bolster[2]));
+        Vector3f grip = lower.transformPosition(new Vector3f(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z));
+        // (Its forearm's way: from its elbow to its fist.)
+        Vector3f elbow = upper.transformPosition(new Vector3f(-1, 4, 0));
+        return new Vector3f[]{point, new Vector3f(grip).sub(elbow).normalize(), new Vector3f(point).sub(base).normalize(),
+                knife.transformDirection(new Vector3f(edge[0], edge[1], edge[2])).normalize()};
+    }
+
+    /**
+     * How each cut of a clip is made with its knife, as it lands: how fast its point goes (pixels a tick); how much its
+     * edge goes first (1: straight into the cut; 0: its flat, or its point, goes first; below: its back); how much its
+     * blade lies along the way it goes (near 0: across it, as a cut; 1: a thrust); how much its blade points out from its
+     * forearm (out: on along it, its knife reaching further than its fist; 0: across it).
+     */
+    static void measure(String name, FollowUpMotion.Clip clip, int[] cuts) {
+        float dt = 0.1F;
+        StringBuilder all = new StringBuilder(name + ": at each cut  speed  edge-first  along  out\n");
+        float worst = 2;
+        for (int cut : cuts) {
+            Vector3f[] before = knifeAt(clip, cut - dt), at = knifeAt(clip, cut), after = knifeAt(clip, cut + dt);
+            Vector3f way = new Vector3f(after[0]).sub(before[0]).div(2 * dt);
+            float speed = way.length();
+            way.normalize();
+            float edgeFirst = at[3].dot(way), along = Math.abs(at[2].dot(way)), outward = at[2].dot(at[1]);
+            worst = Math.min(worst, edgeFirst);
+            all.append(String.format("  t %3d   %5.1f   %+.2f   %.2f   %+.2f%n", cut, speed, edgeFirst, along, outward));
+        }
+        System.out.print(all);
+        System.out.printf("  least edge-first: %+.2f%n", worst);
     }
 
     /** A box's faces that look at the viewer (towards +z), each as light as it faces up and forward. */
