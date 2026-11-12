@@ -1,0 +1,184 @@
+import com.omori.omorimod.client.FollowUpMotion;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Polygon;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * OMORI's follow-ups' motions (client/FollowUpMotion) drawn outside the game, to work on them: the player's model as
+ * boxes (its limbs in two halves, bending at elbow and knee as client/BentLimbs has them; a knife in its right hand),
+ * posed by a clip tick after tick as client/FollowUpClient poses it, seen from its right side and from before it, each
+ * clip a sheet of frames.
+ * <p>
+ * Compiled with the motions' own source (nothing of Minecraft's needed) and JOML:
+ * javac -cp joml.jar -d OUT src/main/java/com/omori/omorimod/client/FollowUpMotion.java tools/FollowUpPreview.java;
+ * java -cp OUT;joml.jar FollowUpPreview OUT_DIR [clip [first last step]]
+ */
+public class FollowUpPreview {
+
+    static final int[] FINAL_STRIKE_CUTS = {2, 11, 21, 29, 37, 43, 50, 54, 59, 64, 67, 70, 75, 78};
+    static final int CELL_W = 330, CELL_H = 300, PER_ROW = 6;
+    static final float SCALE = 6.6F;
+
+    record Face(float[] xs, float[] ys, float depth, Color colour) {
+    }
+
+    public static void main(String[] a) throws Exception {
+        File out = new File(a[0]);
+        out.mkdirs();
+        String only = a.length > 1 ? a[1] : null;
+        Object[][] clips = {
+                {"attack_again", FollowUpMotion.attackAgain(3, 16, 30), new int[]{3, 16}, null},
+                {"trip", FollowUpMotion.trip(8, 24), new int[]{8}, null},
+                {"final_strike", FollowUpMotion.finalStrike(FINAL_STRIKE_CUTS, 78 + 16), FINAL_STRIKE_CUTS, null},
+                {"down", FollowUpMotion.down(50), new int[0], null},
+                {"held", FollowUpMotion.held(82), new int[0], FINAL_STRIKE_CUTS}};
+        for (Object[] c : clips) {
+            String name = (String) c[0];
+            if (only != null && !only.equals(name)) {
+                continue;
+            }
+            FollowUpMotion.Clip clip = (FollowUpMotion.Clip) c[1];
+            float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : clip.length;
+            float step = a.length > 4 ? Float.parseFloat(a[4]) : 1;
+            for (float view : new float[]{90, 35}) {
+                sheet(new File(out, name + (view == 90 ? "_side" : "_front") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
+                        clip, (int[]) c[2], (int[]) c[3], first, last, step, view);
+            }
+            System.out.println(name + ": " + clip.length + " ticks");
+        }
+    }
+
+    static void sheet(File file, FollowUpMotion.Clip clip, int[] marks, int[] jolts, float first, float last, float step, float view) throws Exception {
+        int n = (int) Math.floor((last - first) / step) + 1, rows = (n + PER_ROW - 1) / PER_ROW;
+        BufferedImage image = new BufferedImage(PER_ROW * CELL_W, rows * CELL_H, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(new Color(0x23262E));
+        g.fillRect(0, 0, image.getWidth(), image.getHeight());
+        float[] v = new float[FollowUpMotion.CHANNELS];
+        for (int k = 0; k < n; k++) {
+            float t = first + k * step;
+            clip.sample(t, v);
+            if (System.getProperty("spin") != null) {
+                v[FollowUpMotion.R_ARM_SPIN] = Float.parseFloat(System.getProperty("spin"));
+            }
+            if (jolts != null) {
+                FollowUpMotion.jolt(v, t, jolts);
+            }
+            int ox = k % PER_ROW * CELL_W, oy = k / PER_ROW * CELL_H;
+            boolean marked = false;
+            for (int mark : marks) {
+                marked |= Math.abs(t - mark) < step / 2 + 0.01F;
+            }
+            g.setColor(marked ? new Color(0x4A2630) : new Color(0x2C303A));
+            g.fillRect(ox + 2, oy + 2, CELL_W - 4, CELL_H - 4);
+            int floor = oy + CELL_H - 34, middle = ox + CELL_W / 2;
+            g.setColor(new Color(0x596070));
+            g.setStroke(new BasicStroke(1.5F));
+            g.drawLine(ox + 8, floor, ox + CELL_W - 8, floor);
+            figure(g, v, view, middle, floor);
+            g.setColor(marked ? new Color(0xFF7A7A) : new Color(0xC8CCD8));
+            g.setFont(new Font("SansSerif", Font.BOLD, 14));
+            g.drawString(String.format("t %.1f%s", t, marked ? "  CUT" : ""), ox + 10, oy + 20);
+        }
+        g.dispose();
+        ImageIO.write(image, "png", file);
+    }
+
+    /** The model posed by {@code v}, drawn with its feet's place at (cx, floor), seen from {@code view} degrees round to its right. */
+    static void figure(Graphics2D g, float[] v, float view, int cx, int floor) {
+        List<Face> faces = new ArrayList<>();
+        Vector3f hips = new Vector3f(0, 12, 0);
+        Quaternionf torso = new Quaternionf().rotationZYX(v[FollowUpMotion.TORSO_ROLL], v[FollowUpMotion.TORSO_YAW], v[FollowUpMotion.TORSO_PITCH]);
+        Vector3f neck = torso.transform(new Vector3f(0, -12, 0)).add(hips);
+        // The whole of it: in its own place (left, up, forward; pixels), let down for its legs, turned and tipped.
+        Matrix4f root = new Matrix4f()
+                .translate(v[FollowUpMotion.ROOT_X] * 16, (v[FollowUpMotion.ROOT_Y] - FollowUpMotion.drop(v)) * 16, v[FollowUpMotion.ROOT_Z] * 16)
+                .rotateY(v[FollowUpMotion.ROOT_YAW]).rotateX(v[FollowUpMotion.ROOT_PITCH]);
+        Matrix4f seen = new Matrix4f().rotateY((float) Math.toRadians(view)).mul(root)
+                // (The model's own space, its y down and its z back, into that: left, up, forward.)
+                .translate(0, 24, 0).scale(1, -1, -1);
+        Color skin = new Color(0xE9C9A6), hair = new Color(0x22222A), shirt = new Color(0xF2F2F4), shirtDark = new Color(0xC9CAD2),
+                shorts = new Color(0x3B3F52), legSkin = new Color(0xDDBD9B), blade = new Color(0xFFFFFF);
+        box(faces, new Matrix4f(seen).translate(neck).rotate(torso), -4, 0, -2, 4, 12, 2, shirt);
+        Matrix4f head = new Matrix4f(seen).translate(neck).rotate(new Quaternionf().rotationZYX(v[FollowUpMotion.HEAD_ROLL], v[FollowUpMotion.HEAD_YAW],
+                v[FollowUpMotion.HEAD_PITCH]));
+        box(faces, head, -4, -8, -4, 4, 0, 4, skin);
+        box(faces, new Matrix4f(head), -4.2F, -8.3F, -4.2F, 4.2F, -5.5F, 4.2F, hair);
+        box(faces, new Matrix4f(head), -4.2F, -8.3F, 0, 4.2F, -1, 4.2F, hair);
+        for (int side = -1; side <= 1; side += 2) {
+            boolean right = side < 0;
+            int arm = right ? FollowUpMotion.R_ARM_PITCH : FollowUpMotion.L_ARM_PITCH, leg = right ? FollowUpMotion.R_LEG_PITCH : FollowUpMotion.L_LEG_PITCH;
+            Vector3f shoulder = torso.transform(new Vector3f(5 * side, -10, 0)).add(hips);
+            Matrix4f upper = new Matrix4f(seen).translate(shoulder).rotate(torso)
+                    .rotate(new Quaternionf().rotationZYX(v[arm + 2], v[arm + 1], v[arm]))
+                    .rotateY(v[right ? FollowUpMotion.R_ARM_SPIN : FollowUpMotion.L_ARM_SPIN]);
+            float x0 = right ? -3 : -1, x1 = right ? 1 : 3;
+            box(faces, upper, x0, -2, -2, x1, 4, 2, right ? shirt : shirtDark);
+            Matrix4f lower = new Matrix4f(upper).translate(0, 4, 0).rotateX(-v[arm + 3]).translate(0, -4, 0);
+            box(faces, lower, x0, 4, -2, x1, 10, 2, right ? skin : legSkin);
+            if (right) {
+                // Its knife: out of its fist, forward.
+                box(faces, new Matrix4f(lower), -1.4F, 8.2F, -12, -0.6F, 10.2F, -2, blade);
+                box(faces, new Matrix4f(lower), -1.5F, 8.0F, -13.5F, -0.5F, 10.4F, -12, new Color(0xE23A3A));
+            }
+            Matrix4f thigh = new Matrix4f(seen).translate(1.9F * side, 12, 0).rotate(new Quaternionf().rotationZYX(v[leg + 2], v[leg + 1], v[leg]));
+            box(faces, thigh, -2, 0, -2, 2, 6, 2, right ? shorts : shorts.darker());
+            Matrix4f shin = new Matrix4f(thigh).translate(0, 6, 0).rotateX(v[leg + 3]).translate(0, -6, 0);
+            box(faces, shin, -2, 6, -2, 2, 12, 2, right ? legSkin : legSkin.darker());
+        }
+        faces.sort(Comparator.comparingDouble(Face::depth));
+        for (Face face : faces) {
+            Polygon polygon = new Polygon();
+            for (int i = 0; i < 4; i++) {
+                polygon.addPoint(cx + Math.round(face.xs[i] * SCALE), floor - Math.round(face.ys[i] * SCALE));
+            }
+            g.setColor(face.colour);
+            g.fillPolygon(polygon);
+            g.setColor(new Color(0, 0, 0, 110));
+            g.setStroke(new BasicStroke(1));
+            g.drawPolygon(polygon);
+        }
+    }
+
+    /** A box's faces that look at the viewer (towards +z), each as light as it faces up and forward. */
+    static void box(List<Face> faces, Matrix4f at, float x0, float y0, float z0, float x1, float y1, float z1, Color colour) {
+        Vector3f[] c = new Vector3f[8];
+        for (int i = 0; i < 8; i++) {
+            c[i] = at.transformPosition(new Vector3f((i & 1) == 0 ? x0 : x1, (i & 2) == 0 ? y0 : y1, (i & 4) == 0 ? z0 : z1));
+        }
+        int[][] quads = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+        Vector3f middle = new Vector3f();
+        for (Vector3f corner : c) {
+            middle.add(corner);
+        }
+        middle.div(8);
+        for (int[] q : quads) {
+            Vector3f faceMiddle = new Vector3f(c[q[0]]).add(c[q[1]]).add(c[q[2]]).add(c[q[3]]).div(4);
+            Vector3f normal = new Vector3f(faceMiddle).sub(middle).normalize();
+            if (normal.z <= 0.02F) {
+                continue;
+            }
+            float lit = Math.max(0.42F, Math.min(1, 0.55F + 0.3F * normal.y + 0.3F * normal.z - 0.1F * normal.x));
+            float[] xs = new float[4], ys = new float[4];
+            for (int i = 0; i < 4; i++) {
+                xs[i] = c[q[i]].x;
+                ys[i] = c[q[i]].y;
+            }
+            faces.add(new Face(xs, ys, faceMiddle.z, new Color((int) (colour.getRed() * lit), (int) (colour.getGreen() * lit), (int) (colour.getBlue() * lit))));
+        }
+    }
+}

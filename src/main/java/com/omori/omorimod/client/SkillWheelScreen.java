@@ -2,9 +2,15 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.BattleState;
 import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.followup.FollowUp;
 import com.omori.omorimod.juice.Juice;
 import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.ArmFollowUpPayload;
+import com.omori.omorimod.network.FollowUpStatePayload;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillData;
 import com.omori.omorimod.skill.SkillUtil;
@@ -20,6 +26,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -29,6 +37,13 @@ import java.util.Locale;
  * The skill wheel: the 4 equipped skills around the crosshair (slot 1 up, 2 right, 3 down, 4 left). Point at one
  * with the mouse (or arrows / WASD / 1-4) and click it, press Z / Enter, or let go of the skill key; then pick the
  * target (see {@link SkillTargeting}). Esc, X or right click close it.
+ * <p>
+ * Once OMORI has its follow-ups (followup/FollowUps; the user's): their three bubbles too, as OMORI's own follow-up
+ * bubbles (textures/gui/followup, tools/FollowUpArt), between its skills: ATTACK AGAIN up on the left, TRIP up on the
+ * right, FINAL STRIKE down on the right, each with the ENERGY it takes; down on the left, the ENERGY there is. Pointed at
+ * with the mouse over them (or 5, 6, 7) and chosen as a skill is: made ready (the one ready already: put away). They can't
+ * be used while its ENERGY bar is hidden, or without ENERGY enough: drawn half see-through then. Their colour is by what
+ * OMORI feels ({@link #tint}).
  */
 public class SkillWheelScreen extends Screen {
 
@@ -40,15 +55,30 @@ public class SkillWheelScreen extends Screen {
     private static final double DEAD_ZONE = 18;
     private static final ResourceLocation HAND = OmoriSprites.rl("textures/menu/hand.png");
     private static final int HAND_W = 29, HAND_H = 14;
-    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF6F6F6F, JUICE_COLOR = 0xFF7FE0D8, RED = 0xFFE03C3C;
+    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF6F6F6F, JUICE_COLOR = 0xFF7FE0D8, RED = 0xFFE03C3C, ENERGY_COLOR = 0xFFF4D35E;
     private static final long WARNING_MS = 1500;
+    /** Its follow-ups' bubbles: their pictures' pixels; how big they are drawn; how near one the mouse points at it. */
+    static final int BUBBLE_PX_W = 128, BUBBLE_PX_H = 96;
+    private static final int BUBBLE_W = 64, BUBBLE_H = 48, BUBBLE_REACH = 6;
+    /** From the center to the middle of each (FollowUp's order), and to the ENERGY there is. */
+    private static final int[][] BUBBLE_OFFSETS = {{-92, -47}, {92, -47}, {92, 47}};
+    private static final int[] ENERGY_OFFSET = {-92, 47};
+    /** What is pointed at: 0 to 3 its skills' slots; from this on, its follow-ups. */
+    public static final int FOLLOW_UPS = SkillData.SLOTS;
+    private static final ResourceLocation[] BUBBLES = new ResourceLocation[FollowUp.values().length];
+
+    static {
+        for (FollowUp followUp : FollowUp.values()) {
+            BUBBLES[followUp.ordinal()] = OmoriSprites.rl("textures/gui/followup/" + followUp.id() + ".png");
+        }
+    }
 
     private int hovered = -1;
     /** Whether the skill key was released since the wheel opened: holding it, letting go selects. */
     private boolean keyReleased;
     private long warningUntil;
-    /** Message key suffix of the last refusal (see {@link #unusable}). */
-    private String warning = "no_juice";
+    /** The last refusal's message (see {@link #unusable}; a follow-up's: FollowUps.why). */
+    private String warning = "message." + OmoriMod.MOD_ID + ".skill.no_juice";
 
     public SkillWheelScreen() {
         super(Component.translatable(KEY + "wheel"));
@@ -68,11 +98,53 @@ public class SkillWheelScreen extends Screen {
         return SkillUtil.get(Minecraft.getInstance().player);
     }
 
+    /** Whether this OMORI has its follow-ups (their bubbles are there). */
+    private static boolean followUps() {
+        return FollowUpStatePayload.unlocked();
+    }
+
+    /** A follow-up's bubble. */
+    static ResourceLocation bubble(FollowUp followUp) {
+        return BUBBLES[followUp.ordinal()];
+    }
+
+    /**
+     * What the white of its follow-ups' bubbles is drawn as, by what OMORI feels (the user's: "el color de las skills
+     * dependera de la emocion de omori"): NEUTRAL as OMORI draws them; HAPPY yellow, SAD blue, ANGRY red, AFRAID purple,
+     * deeper the stronger it feels it.
+     */
+    static int tint(Emotion emotion) {
+        return switch (emotion) {
+            case NEUTRAL -> 0xFFFFFF;
+            case HAPPY -> 0xFFF07A;
+            case ECSTATIC -> 0xFFE552;
+            case MANIC -> 0xFFD42E;
+            case SAD -> 0x8FBCFF;
+            case DEPRESSED -> 0x6F9BFF;
+            case MISERABLE -> 0x5578F2;
+            case ANGRY -> 0xFF8A75;
+            case ENRAGED -> 0xFF6450;
+            case FURIOUS -> 0xF23D30;
+            case AFRAID -> 0xB79AD1;
+            case STRESSED_OUT -> 0x8E6FB0;
+        };
+    }
+
+    /** What the mouse points at, that far from the center: a follow-up's bubble it is on (or by); else the skill that way. */
+    private static int pointed(double dx, double dy) {
+        if (followUps()) {
+            for (int i = 0; i < BUBBLE_OFFSETS.length; i++) {
+                if (Math.abs(dx - BUBBLE_OFFSETS[i][0]) <= BUBBLE_W / 2.0 + BUBBLE_REACH && Math.abs(dy - BUBBLE_OFFSETS[i][1]) <= BUBBLE_H / 2.0 + BUBBLE_REACH) {
+                    return FOLLOW_UPS + i;
+                }
+            }
+        }
+        return Math.hypot(dx, dy) < DEAD_ZONE ? -1 : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+    }
+
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-        double dx = mouseX - width / 2.0, dy = mouseY - height / 2.0;
-        int next = Math.hypot(dx, dy) < DEAD_ZONE ? -1
-                : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+        int next = pointed(mouseX - width / 2.0, mouseY - height / 2.0);
         if (next != hovered) {
             hovered = next;
             if (next >= 0) {
@@ -100,6 +172,11 @@ public class SkillWheelScreen extends Screen {
             case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_S -> point(2);
             case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A -> point(3);
             case GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_4 -> select(key - GLFW.GLFW_KEY_1);
+            case GLFW.GLFW_KEY_5, GLFW.GLFW_KEY_6, GLFW.GLFW_KEY_7 -> {
+                if (followUps()) {
+                    select(FOLLOW_UPS + key - GLFW.GLFW_KEY_5);
+                }
+            }
             case GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> {
                 if (hovered >= 0) {
                     select(hovered);
@@ -134,16 +211,23 @@ public class SkillWheelScreen extends Screen {
 
     /**
      * A slot was chosen: on to picking the target, if the skill exists, no skill is in use, it isn't cooling down
-     * and there's JUICE for it.
+     * and there's JUICE for it. A follow-up ({@link #FOLLOW_UPS} on): made ready ({@link #selectFollowUp}).
      */
     public void select(int slot) {
+        if (slot >= FOLLOW_UPS) {
+            FollowUp followUp = followUps() ? FollowUp.byOrdinal(slot - FOLLOW_UPS) : null;
+            if (followUp != null) {
+                selectFollowUp(followUp);
+            }
+            return;
+        }
         Skill skill = slots().skill(slot);
         LocalPlayer player = Minecraft.getInstance().player;
         String problem = skill == null ? "" : unusable(skill, JuiceUtil.get(player));
         if (problem != null) {
             play(ModSounds.MENU_BUZZER.value());
             if (!problem.isEmpty()) {
-                warning = problem;
+                warning = "message." + OmoriMod.MOD_ID + ".skill." + problem;
                 warningUntil = Util.getMillis() + WARNING_MS;
             }
             return;
@@ -151,6 +235,30 @@ public class SkillWheelScreen extends Screen {
         play(ModSounds.MENU_SELECT.value());
         Minecraft.getInstance().setScreen(null);
         SkillTargeting.start(skill);
+    }
+
+    /** Why that follow-up can't be made ready now ("no_bar", "no_energy": FollowUps.why's), or null: it can. */
+    @Nullable
+    public static String unusable(FollowUp followUp) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player == null || !EnergyBar.shown() ? "no_bar" : OmoriBattle.energy(player) < followUp.energy() ? "no_energy" : null;
+    }
+
+    /**
+     * A follow-up was chosen: the server makes it ready (FollowUps.choose: it happens on its own from there), if its
+     * ENERGY bar is up with ENERGY enough for it; the one ready already: put away.
+     */
+    private void selectFollowUp(FollowUp followUp) {
+        String problem = followUp == FollowUpStatePayload.armed() ? null : unusable(followUp);
+        if (problem != null) {
+            play(ModSounds.MENU_BUZZER.value());
+            warning = "message." + OmoriMod.MOD_ID + ".followup." + problem;
+            warningUntil = Util.getMillis() + WARNING_MS;
+            return;
+        }
+        play(ModSounds.MENU_SELECT.value());
+        PacketDistributor.sendToServer(new ArmFollowUpPayload(followUp.ordinal()));
+        Minecraft.getInstance().setScreen(null);
     }
 
     private void close() {
@@ -189,13 +297,65 @@ public class SkillWheelScreen extends Screen {
                 graphics.blit(HAND, x - HAND_W + 4, y + (BOX_H - HAND_H) / 2, 0, 0, HAND_W, HAND_H, HAND_W, HAND_H);
             }
         }
+        if (followUps()) {
+            drawFollowUps(graphics, player, cx, cy);
+        }
 
         // Under the wheel: the JUICE there is to spend.
         Component juiceText = text(Component.translatable(KEY + "juice", juice.current(), juice.max()));
         centered(graphics, juiceText, cx, cy + 70, JUICE_COLOR);
         if (Util.getMillis() < warningUntil) {
-            centered(graphics, text(Component.translatable("message." + OmoriMod.MOD_ID + ".skill." + warning)), cx, cy - 82, RED);
+            centered(graphics, text(Component.translatable(warning)), cx, cy - 82, RED);
         }
+    }
+
+    /**
+     * Its follow-ups' bubbles between its skills: each its colour by what OMORI feels, half see-through if it can't be
+     * used now (its ENERGY bar hidden, or not ENERGY enough), bigger pointed at, beating if it is the one ready; by each,
+     * the ENERGY it takes (ready: that it is); the ENERGY there is, down on the left; under the wheel, what the one
+     * pointed at does.
+     */
+    private void drawFollowUps(GuiGraphics graphics, LocalPlayer player, int cx, int cy) {
+        boolean bar = EnergyBar.shown();
+        int energy = OmoriBattle.energy(player), tint = tint(EmotionUtil.get(player));
+        FollowUp ready = FollowUpStatePayload.armed();
+        for (FollowUp followUp : FollowUp.values()) {
+            int i = followUp.ordinal(), x = cx + BUBBLE_OFFSETS[i][0], y = cy + BUBBLE_OFFSETS[i][1];
+            boolean enough = energy >= followUp.energy(), pointed = hovered == FOLLOW_UPS + i, isReady = followUp == ready;
+            float size = (pointed ? 1.12F : 1) * (isReady ? 1 + 0.05F * Mth.sin(Util.getMillis() / 140F) : 1);
+            int w = Math.round(BUBBLE_W * size), h = Math.round(BUBBLE_H * size);
+            RenderSystem.enableBlend();
+            graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, isReady || bar && enough ? 1 : 0.5F);
+            graphics.blit(bubble(followUp), x - w / 2, y - h / 2, w, h, 0, 0, BUBBLE_PX_W, BUBBLE_PX_H, BUBBLE_PX_W, BUBBLE_PX_H);
+            graphics.setColor(1, 1, 1, 1);
+            Component label = isReady ? Component.translatable(KEY + "followup.ready") : Component.translatable(KEY + "followup.cost", followUp.energy());
+            centered(graphics, text(label.copy()), x, BUBBLE_OFFSETS[i][1] < 0 ? y - BUBBLE_H / 2 - 11 : y + BUBBLE_H / 2 + 3,
+                    isReady ? WHITE : !bar ? GREY : enough ? ENERGY_COLOR : RED);
+            if (pointed) {
+                RenderSystem.enableBlend();
+                graphics.blit(HAND, x - w / 2 - HAND_W + 10, y - HAND_H / 2, 0, 0, HAND_W, HAND_H, HAND_W, HAND_H);
+                centered(graphics, text(followUp.description().copy()), cx, cy + 84, WHITE);
+            }
+        }
+        int x = cx + ENERGY_OFFSET[0], y = cy + ENERGY_OFFSET[1];
+        centered(graphics, text(Component.translatable(KEY + "followup.energy")), x, y - 10, bar ? ENERGY_COLOR : GREY);
+        centered(graphics, text(Component.literal(bar ? String.format(Locale.ROOT, "%02d / %02d", energy, BattleState.MAX_ENERGY) : "-- / --")),
+                x, y + 1, bar ? WHITE : GREY);
+    }
+
+    /** For tests: what is pointed at now (0 to 3 a skill's slot, FOLLOW_UPS on a follow-up; -1 nothing). */
+    public int hoveredForTests() {
+        return hovered;
+    }
+
+    /** For tests: the mouse as if there, that far from the center. */
+    public void pointForTests(double dx, double dy) {
+        mouseMoved(width / 2.0 + dx, height / 2.0 + dy);
+    }
+
+    /** For tests: where a follow-up's bubble's middle is from the center. */
+    public static int[] bubbleOffsetForTests(FollowUp followUp) {
+        return BUBBLE_OFFSETS[followUp.ordinal()].clone();
     }
 
     /** Its JUICE cost for this player now (SALES TAG halves the first one of a combat). */

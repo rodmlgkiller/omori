@@ -437,6 +437,8 @@ public class WhiteSpaceSceneScreen extends Screen {
             case "tv_girl_executor_again" -> screen.tvGirlExecutor(true);
             case "tv_girl_cool" -> screen.tvGirlCool();
             case "tv_girl_gameplay" -> screen.tvGirlGameplay();
+            case "tv_girl_followups" -> screen.tvGirlFollowUps();
+            case com.omori.omorimod.abyss.RedOrb.BEAT -> screen.abyssOrb();
             case com.omori.omorimod.headspace.WeepingWillow.BEAT -> screen.weepingWillow();
             case com.omori.omorimod.headspace.DaddyLongLegs.BRIDGE -> screen.daddyBridge();
             case com.omori.omorimod.headspace.DaddyLongLegs.ASK -> screen.daddyLine("ask");
@@ -617,6 +619,81 @@ public class WhiteSpaceSceneScreen extends Screen {
                 now(send(WhiteSpaceActionPayload.Action.ABYSS_LEAVE));
             }
         }));
+    }
+
+    /**
+     * The red sphere's scene (frames, 60 a second): the camera's glide out to one side; held on it; after it is gone;
+     * back in OMORI's head before TV GIRL's ring; her ring before she speaks.
+     */
+    private static final int ORB_GLIDE = 75, ORB_HOLD = 50, ORB_AFTER = 75, ORB_BACK = 35, ORB_RING = 45;
+    /** TV GIRL's lines when she calls after it, and at her TV about what she made of it (LadderStory, "tv_girl_followups"). */
+    public static final int ORB_CALL_LINES = 2, FOLLOW_UPS_LINES = 5;
+
+    /**
+     * THE ABYSS's red sphere come up to (abyss/RedOrb; the user's): the camera out of OMORI's head to one side of the two
+     * of them, OMORI's eyes on it; drawn into OMORI, quickly (client/RedOrbRenderer.absorb), the cave shaking; a red flash
+     * where it went in, errors across the screen; back in OMORI's head. TV GIRL's call: a very short ring; what did OMORI
+     * do? Her computer's screen is flooded with errors; come back when there is time (her sign over her TV until then:
+     * client/TvGirlQuest; LadderStory.touchTv).
+     */
+    private void abyssOrb() {
+        boxLow = true;
+        net.minecraft.world.phys.Vec3 orb = com.omori.omorimod.abyss.RedOrb.middle();
+        int absorb = (int) (RedOrbRenderer.ABSORB_MS * 60 / 1000);
+        then(call(() -> {
+            var player = Minecraft.getInstance().player;
+            if (player == null) {
+                return;
+            }
+            net.minecraft.world.phys.Vec3 chest = player.position().add(0, player.getBbHeight() * 0.65, 0);
+            ForestStoryClient.focus(orb, 25);
+            ForestStoryClient.cinematic(player.getEyePosition(), null, orbShot(player, orb), orb, chest.lerp(orb, 0.45), ORB_GLIDE * 1000L / 60);
+            play(ModSounds.MARI_DISTORT, 0.6F);
+        }), wait(ORB_GLIDE + ORB_HOLD), call(() -> {
+            var player = Minecraft.getInstance().player;
+            if (player != null) {
+                RedOrbRenderer.absorb(player.position().add(0, player.getBbHeight() * 0.65, 0));
+            }
+            CameraShake.shake((long) (RedOrbRenderer.ABSORB_MS / speed), 60, 1.4F, false);
+            named("something.se.ba_something_engulf", 0.75F, 1);
+            play(ModSounds.WHITE_SPACE_RUMBLE, 0.5F);
+        }), wait(absorb), call(() -> {
+            ForestStoryClient.screenErrors(900);
+            CameraShake.shake((long) (400 / speed), 50, 2.6F, true);
+            named("blackspace.se.se_impact2", 1, 1);
+        }), wait(ORB_AFTER), call(ForestStoryClient::endCinematic), call(ForestStoryClient::unfocus), wait(ORB_BACK),
+                call(() -> named("headspace.tv_girl_call", 1, 1)), wait(ORB_RING));
+        for (int i = 0; i < ORB_CALL_LINES; i++) {
+            then(message(Component.literal("TV GIRL"), storyLine("tv_girl.orb_call." + i)));
+        }
+    }
+
+    /**
+     * Where the camera goes to see OMORI and the sphere from one side (client/SideShot): a little up, a little behind OMORI
+     * too (the sphere beyond it, three quarters on), as far out as the cave lets it.
+     */
+    private static net.minecraft.world.phys.Vec3 orbShot(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.Vec3 orb) {
+        return SideShot.of(player, player.position().add(0, player.getBbHeight() * 0.65, 0), orb, com.omori.omorimod.abyss.RedOrb.FLOOR.y + 3.3,
+                0.35, 6.5, 5.5, 4.5, 3.5, 2.6);
+    }
+
+    /**
+     * TV GIRL's house touched with the red sphere absorbed (LadderStory.touchTv; the user's): finally, she waited for
+     * ages; she analysed all the code OMORI recovered; that ENERGY bar that charges when it gets hit was supposed to be
+     * for strong follow-ups; their format was corrupted, so she remade them with what she had; they are used as its other
+     * skills are, with no conventional outcome. Over: OMORI has its follow-ups (LadderStory.finished), her sign gone.
+     */
+    private void tvGirlFollowUps() {
+        boxLow = true;
+        com.omori.omorimod.headspace.TvHouseEntity tv = nearestTv();
+        if (tv != null) {
+            then(call(() -> ForestStoryClient.focus(TvHouseRenderer.world(tv, TV_SCREEN), 30)));
+        }
+        girlComes();
+        for (int i = 0; i < FOLLOW_UPS_LINES; i++) {
+            then(message(Component.literal("TV GIRL"), storyLine("tv_girl.followups." + i)));
+        }
+        then(sound(ModSounds.ITEM_GET, 1), message(storyLine("tv_girl.followups.got")), call(ForestStoryClient::unfocus));
     }
 
     /**
@@ -1860,6 +1937,11 @@ public class WhiteSpaceSceneScreen extends Screen {
 
     private static void play(Holder<SoundEvent> sound, float pitch) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), pitch, 0.9F));
+    }
+
+    /** One of the mod's sounds by its name (sounds.json: most of OMORI's own are only there, not registered). */
+    private static void named(String name, float pitch, float volume) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(com.omori.omorimod.abyss.TheAbyss.sound(name), pitch, volume));
     }
 
     /** Paused while a line holds everything still. */

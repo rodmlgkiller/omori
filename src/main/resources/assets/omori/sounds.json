@@ -31,6 +31,7 @@
   "skill.suffocate": {"subtitle": "subtitles.omori.skill.suffocate", "sounds": ["omori:skill/suffocate"]},
   "battle.stat_down": {"subtitle": "subtitles.omori.battle.stat_down", "sounds": ["omori:battle/stat_down"]},
   "battle.stat_up": {"subtitle": "subtitles.omori.battle.stat_up", "sounds": ["omori:battle/stat_up"]},
+  "battle.trip": {"sounds": ["omori:battle/trip"]},
 
   "toy.jacks": {"subtitle": "subtitles.omori.toy.jacks", "sounds": ["omori:toy/jacks"]},
   "toy.rubber_band": {"subtitle": "subtitles.omori.toy.rubber_band", "sounds": ["omori:toy/rubber_band"]},
@@ -114,6 +115,7 @@
   "headspace.tv_blip": {"sounds": ["omori:headspace/se_tv_blip"]},
   "headspace.slide_whistle": {"sounds": [{"name": "omori:headspace/slide_whistle_down", "attenuation_distance": 24}]},
   "headspace.tv_girl": {"sounds": [{"name": "omori:headspace/amb_tvgirl", "stream": true}]},
+  "headspace.tv_girl_call": {"sounds": ["omori:headspace/tv_girl_call"]},
   "recycle.can": {"sounds": [{"name": "omori:recycle/se_can", "attenuation_distance": 24}]},
   "recycle.beep": {"sounds": [{"name": "omori:recycle/gen_beep", "attenuation_distance": 24}]},
   "recycle.tune": {"sounds": [{"name": "omori:recycle/se_recycling", "attenuation_distance": 32}]},

@@ -218,6 +218,16 @@ public final class SkillAnimations {
     private static final Animation DYNAMITE =new Animation(OmoriSprites.rl("textures/effect/dynamite.png"),
             299, 223, repeat(80, 32), true, 141, 114, 2.6F, 0.9F);
 
+    /**
+     * OMORI's follow-ups (followup/FollowUps), their own animations in OMORI (Animations.json 290 "OMORI ATTACK AGAIN": two
+     * cuts; 289 "TRIP BIG": the sweep and its blow), rendered by tools/SkillStrips: frames of 67 ms (15 a second, as in
+     * OMORI), 200 of OMORI's pixels a block of whom they are on, as the SOMETHINGS' are.
+     */
+    private static final Animation ATTACK_AGAIN = new Animation(OmoriSprites.rl("textures/effect/followup/attack_again.png"),
+            222, 285, repeat(67, 18), true, 118, 191, 222 / 200F, 222 / 816F, true);
+    private static final Animation TRIP = new Animation(OmoriSprites.rl("textures/effect/followup/trip.png"),
+            505, 273, repeat(67, 10), true, 326, 116, 505 / 200F, 505 / 816F, true);
+
     /** HACK AWAY's animations start this much ahead of the cast (see partsOf). */
     private static final long HACK_AWAY_LEAD_MS = 80;
 
@@ -261,7 +271,7 @@ public final class SkillAnimations {
     /** Whether that one is a cut of OMORI's knife: its white is red with the RED KNIFE. */
     private static boolean isCut(Animation animation) {
         return animation == SLASH || animation == HACK_AWAY_ALL || animation == HACK_AWAY_CUTS_1 || animation == HACK_AWAY_CUTS_2
-                || animation == HACK_AWAY_CUT_3 || animation == LUCKY_SLICE || animation == FINAL_STRIKE;
+                || animation == HACK_AWAY_CUT_3 || animation == LUCKY_SLICE || animation == FINAL_STRIKE || animation == ATTACK_AGAIN;
     }
 
     /** When the last of them still on that one began (Util.getMillis), or -1: none on it now (begun, not over yet). */
@@ -305,6 +315,9 @@ public final class SkillAnimations {
             case "toy:dynamite" -> List.of(new Part(DYNAMITE, 0));
             // "Mari?"'s cookies (MariThrown): HERO's COOK over OMORI.
             case "mari:cookies" -> List.of(new Part(COOKIES, 0));
+            // OMORI's follow-ups (followup/FollowUps): its two more cuts; its sweep and its blow.
+            case "followup:attack_again" -> List.of(new Part(ATTACK_AGAIN, 0));
+            case "followup:trip" -> List.of(new Part(TRIP, 0));
             default -> {
                 // A SOMETHING's skill (something/SomethingMob): "something:" + its animation's id.
                 Animation something = id.startsWith("something:") ? SOMETHING.get(Integer.parseInt(id.substring(10))) : null;

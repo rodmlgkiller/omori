@@ -58,13 +58,41 @@ public final class EnergyBar {
         event.registerBelow(VanillaGuiLayers.CHAT, LAYER_ID, EnergyBar::render);
     }
 
+    /**
+     * Whether its bar could be up where this client's player is: an OMORI, not in the fears' arenas, nor fighting KITE KID
+     * or ABBI (the energy goes on, unseen; their bar is up there).
+     */
+    private static boolean here(LocalPlayer player) {
+        return ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !com.omori.omorimod.fear.FearArena.isIn(player.level())
+                && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !AbyssClient.fighting();
+    }
+
+    /** Whether this client's player's ENERGY bar is up now (in a fight, where it could be): its follow-ups can be used only then. */
+    public static boolean shown() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && here(player) && OmoriBattle.get(player).inCombat();
+    }
+
+    /** Its pixels' size on this screen now (the battle portrait's, less if it would be too wide). */
+    private static int pixelScale(Minecraft mc, int guiWidth) {
+        double screenWidth = guiWidth * mc.getWindow().getGuiScale();
+        int pixelScale = OmoriClientConfig.PORTRAIT_PIXEL_SCALE.get();
+        while (pixelScale > 1 && BAR_W * pixelScale > screenWidth * MAX_WIDTH_SHARE) {
+            pixelScale--;
+        }
+        return pixelScale;
+    }
+
+    /** Where its bottom is on the screen (the screen's own units): what is shown under it (FollowUpClient: the follow-up ready). */
+    static float bottom(int guiWidth) {
+        Minecraft mc = Minecraft.getInstance();
+        return (float) ((MARGIN_PX + BAR_H * pixelScale(mc, guiWidth)) / mc.getWindow().getGuiScale());
+    }
+
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        // (Not in the fears' arenas, nor fighting KITE KID or ABBI: the energy goes on, unseen; their bar is up there.)
-        if (player == null || mc.options.hideGui || !ClassUtil.hasClass(player, OmoriClassRules.OMORI)
-                || com.omori.omorimod.fear.FearArena.isIn(player.level()) || com.omori.omorimod.client.kitekid.KiteKidClient.fightNear()
-                || AbyssClient.fighting()) {
+        if (player == null || mc.options.hideGui || !here(player)) {
             return;
         }
         BattleState battle = OmoriBattle.get(player);
@@ -76,10 +104,7 @@ public final class EnergyBar {
 
         double guiScale = mc.getWindow().getGuiScale();
         double screenWidth = graphics.guiWidth() * guiScale;
-        int pixelScale = OmoriClientConfig.PORTRAIT_PIXEL_SCALE.get();
-        while (pixelScale > 1 && BAR_W * pixelScale > screenWidth * MAX_WIDTH_SHARE) {
-            pixelScale--;
-        }
+        int pixelScale = pixelScale(mc, graphics.guiWidth());
         PoseStack pose = graphics.pose();
         pose.pushPose();
         pose.translate((screenWidth - BAR_W * pixelScale) / 2 / guiScale, MARGIN_PX / guiScale, 0);

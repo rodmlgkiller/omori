@@ -341,7 +341,7 @@ public final class LadderStory {
                 return true;
             }
             case "tv_girl", "tv_girl_mari", "tv_girl_monitors", "tv_girl_remind", "tv_girl_executor", "tv_girl_executor_again", "tv_girl_cool",
-                 "tv_girl_gameplay" -> {
+                 "tv_girl_gameplay", "tv_girl_followups" -> {
                 // She has said it: its bars again ("Mari?"'s eyes off it). With "Mari?": its cord to be plugged in (the red
                 // hand over it). Her monitors' scene over: the RECYCLING MACHINE asks for what she typed into it.
                 MariEntity mari = MariStory.find(player.server);
@@ -366,6 +366,11 @@ public final class LadderStory {
                     // She has said how cool it is: from now on, her offer of others' gameplay.
                     com.omori.omorimod.tvgirl.RemoteExecutor.set(player,
                             com.omori.omorimod.tvgirl.RemoteExecutor.data(player).atLeast(com.omori.omorimod.tvgirl.ExecutorData.BRAGGED));
+                }
+                if (beat.equals("tv_girl_followups")
+                        && com.omori.omorimod.followup.FollowUps.stage(player) == com.omori.omorimod.followup.FollowUps.ABSORBED) {
+                    // She has said what she made of THE ABYSS's red sphere: OMORI has its follow-ups (followup/FollowUps).
+                    com.omori.omorimod.followup.FollowUps.setStage(player, com.omori.omorimod.followup.FollowUps.UNLOCKED);
                 }
                 player.serverLevel().getEntitiesOfClass(TvHouseEntity.class, player.getBoundingBox().inflate(24))
                         .forEach(tv -> syncCord(player.serverLevel(), tv));
@@ -471,7 +476,10 @@ public final class LadderStory {
         // EXECUTOR, she talks it through (once: only then can it be used); after that, a word of hers until it has been used;
         // used, how cool it is (once); after that, her offer of others' gameplay (tvgirl/TvStream).
         Data data = data(player.server);
+        // (Her monitors on, and THE ABYSS's red sphere absorbed by this OMORI, her call made: before anything else of hers,
+        // what she has made of it, followup/FollowUps: her sign over her TV until then.)
         String beat = !data.cordPlugged ? mari == null ? "tv_girl" : "tv_girl_mari" : !data.monitors ? "tv_girl_monitors"
+                : com.omori.omorimod.followup.FollowUps.stage(player) == com.omori.omorimod.followup.FollowUps.ABSORBED ? "tv_girl_followups"
                 : !com.omori.omorimod.tvgirl.RemoteExecutor.has(player) ? "tv_girl_remind"
                 : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).talked() ? "tv_girl_executor"
                 : !com.omori.omorimod.tvgirl.RemoteExecutor.data(player).used() ? "tv_girl_executor_again"

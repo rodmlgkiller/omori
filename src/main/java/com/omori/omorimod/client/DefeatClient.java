@@ -345,9 +345,11 @@ public final class DefeatClient {
                 model.leftArm.x = 5;
                 model.hat.copyFrom(model.head);
             }
-            // Its own pose otherwise: in WHITE SPACE's chase (WhiteSpaceChaseClient), an OMORI sitting on the ground
-            // (SitClient), "Mari?" at her basket or throwing (MariPoses); what bends drawn by BentLimbs too.
+            // Its own pose otherwise: in one of OMORI's follow-ups (FollowUpClient: cutting, shoving, shoved over), in WHITE
+            // SPACE's chase (WhiteSpaceChaseClient), an OMORI sitting on the ground (SitClient), "Mari?" at her basket or
+            // throwing (MariPoses); what bends drawn by BentLimbs too.
             float[] bends = !(entity instanceof Player) ? MariPoses.pose(model, entity, ageInTicks)
+                    : FollowUpClient.acting(entity) ? FollowUpClient.pose(model, entity, ageInTicks)
                     : WhiteSpaceChaseClient.involved(entity) ? WhiteSpaceChaseClient.pose(model, entity, ageInTicks)
                     : SitClient.pose(model, entity, ageInTicks);
             if (bends == null) {

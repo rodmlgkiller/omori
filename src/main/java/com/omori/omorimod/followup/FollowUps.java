@@ -1,0 +1,599 @@
+package com.omori.omorimod.followup;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.abyss.AbbiEntity;
+import com.omori.omorimod.abyss.AbyssLayout;
+import com.omori.omorimod.abyss.TheAbyss;
+import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.fear.FearArena;
+import com.omori.omorimod.headspace.ForestStory;
+import com.omori.omorimod.headspace.MariEntity;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.kitekid.KiteKidEntity;
+import com.omori.omorimod.message.OmoriMessages;
+import com.omori.omorimod.network.FollowUpActPayload;
+import com.omori.omorimod.network.FollowUpStatePayload;
+import com.omori.omorimod.skill.OmoriDamageTypes;
+import com.omori.omorimod.skill.SkillEffects;
+import com.omori.omorimod.skill.SkillUtil;
+import com.omori.omorimod.sound.ModSounds;
+import com.omori.omorimod.stats.OmoriStats;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * OMORI's follow-ups ({@link FollowUp}), the server's side: who has them, which one each has ready, and what happens
+ * when it does.
+ * <p>
+ * Having them (the user's story): THE ABYSS's red sphere absorbed (abyss/RedOrb: {@link #ABSORBED}), TV GIRL calls; at
+ * her TV she says what she made of it (headspace/LadderStory, beat "tv_girl_followups"): from then on
+ * ({@link #UNLOCKED}) they are on its skill wheel.
+ * <p>
+ * Chosen there, one is ready ({@link #choose}: only while its ENERGY bar is up, with ENERGY enough for it; chosen again,
+ * it is put away). Its ENERGY is taken when it happens: ATTACK AGAIN and FINAL STRIKE on OMORI's next knife hit on
+ * someone (its own melee hit, landed; they stay ready until then, or until its fight is over), TRIP on whoever comes
+ * within {@link #TRIP_NEAR} blocks in the next {@link #TRIP_WAITS} ticks (not "Mari?", nor its own pets). What they deal
+ * is a skill's (skill/OmoriDamageTypes: its HIT, its criticals, its emotion's advantage, as any skill of its).
+ * <p>
+ * Meanwhile ({@link #held}): in FINAL STRIKE neither OMORI nor its target moves or does anything (a mob's mind is off;
+ * a player's keys do nothing, its client's doing: client/FollowUpClient), and nothing hurts OMORI; a player shoved over
+ * by TRIP is down, the same, until it has got up.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class FollowUps {
+
+    /** How far a player has come: the red sphere not found; absorbed (TV GIRL waits for it); it has its follow-ups. */
+    public static final int NONE = 0, ABSORBED = 1, UNLOCKED = 2;
+
+    /** TRIP: how long it waits for someone to come near (ticks), and how near (blocks). */
+    public static final int TRIP_WAITS = 100;
+    public static final double TRIP_NEAR = 4;
+    /**
+     * ATTACK AGAIN's two more cuts, ticks after the hit that sets it off, and how long it all takes: OMORI's animation 290
+     * (OMORI ATTACK AGAIN: 18 frames, 15 a second; its knife heard on frames 2 and 12).
+     */
+    public static final int[] AGAIN_CUTS = {3, 16};
+    /** (Its avatar's motion, client/FollowUpMotion: the second cut's follow-through held, and back up.) */
+    public static final int AGAIN_TICKS = 30;
+    /**
+     * TRIP: OMORI runs at its target, shoves it this long after (OMORI's animation 289, TRIP BIG: its blow on frame 6 of
+     * 10), and is done (its avatar's shove held, and back up).
+     */
+    public static final int TRIP_SHOVE = 8, TRIP_TICKS = 24;
+    /** A player shoved over: thrown, lying, getting up again, this long (its client's animation: client/FollowUpClient). */
+    public static final int DOWN_TICKS = 50;
+    /** FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"). */
+    static final float FINAL_STRIKE_TIMES = 1.5F;
+    /**
+     * FINAL STRIKE: its last cut is what ends it for its target (thrown, let go: a player a moment after, HELD_AFTER);
+     * OMORI itself is over this long after it (its last cut's pose held as its target flies, and back up: nothing hurts
+     * it until then, nor does it do anything).
+     */
+    public static final int FINAL_STRIKE_AFTER = 16, HELD_AFTER = 2;
+    /**
+     * How its last cut and TRIP's shove throw who they hit: along the ground and up (blocks a tick), to come down about
+     * four blocks away (the user's).
+     */
+    static final double THROWN_ALONG = 0.85, THROWN_UP = 0.36;
+    /** How near its target has to be still for ATTACK AGAIN's cuts to reach it (blocks). */
+    private static final double AGAIN_REACH = 10;
+
+    private record Armed(FollowUp what, long since) {
+    }
+
+    /**
+     * A follow-up happening: on whom, until when (the server's ticks); whether its target's mind was put off by it; whether
+     * its target has been let go already (FINAL STRIKE's last cut fallen).
+     */
+    private static final class Running {
+        final FollowUp what;
+        final LivingEntity target;
+        long until;
+        boolean mindOff, letGo;
+
+        Running(FollowUp what, LivingEntity target, long until) {
+            this.what = what;
+            this.target = target;
+            this.until = until;
+        }
+    }
+
+    /** Server thread only. */
+    private static final Map<UUID, Armed> ARMED = new HashMap<>();
+    private static final Map<UUID, Running> RUNNING = new HashMap<>();
+    /** Players shoved over by TRIP: down until then (the server's ticks). */
+    private static final Map<UUID, Long> DOWN = new HashMap<>();
+
+    private FollowUps() {
+    }
+
+    // ---------------------------------------------------------------- who has them
+
+    public static int stage(Player player) {
+        return player.getData(ModAttachments.FOLLOW_UPS);
+    }
+
+    public static boolean unlocked(Player player) {
+        return stage(player) >= UNLOCKED;
+    }
+
+    /** How far that player has come, said so (the red sphere absorbed; TV GIRL's remake; commands). */
+    public static void setStage(ServerPlayer player, int stage) {
+        player.setData(ModAttachments.FOLLOW_UPS, Math.max(NONE, Math.min(UNLOCKED, stage)));
+        if (stage < UNLOCKED) {
+            ARMED.remove(player.getUUID());
+        }
+        sync(player);
+    }
+
+    public static void sync(ServerPlayer player) {
+        Armed armed = ARMED.get(player.getUUID());
+        int ticks = armed != null && armed.what == FollowUp.TRIP ? (int) Math.max(1, TRIP_WAITS - (player.server.getTickCount() - armed.since)) : 0;
+        PacketDistributor.sendToPlayer(player, FollowUpStatePayload.of(stage(player), armed == null ? null : armed.what, ticks));
+    }
+
+    /** The follow-up that player has ready, or null. */
+    @Nullable
+    public static FollowUp armed(ServerPlayer player) {
+        Armed armed = ARMED.get(player.getUUID());
+        return armed == null ? null : armed.what;
+    }
+
+    /** The follow-up that player is in the middle of, or null. */
+    @Nullable
+    public static FollowUp running(ServerPlayer player) {
+        Running running = RUNNING.get(player.getUUID());
+        return running == null ? null : running.what;
+    }
+
+    // ---------------------------------------------------------------- whether one can be used
+
+    /**
+     * Whether that player's ENERGY bar is up (client/EnergyBar): in a fight, and not in one of those with a bar of their
+     * own there instead (a fear's arena, KITE KID's, ABBI's).
+     */
+    public static boolean barShown(ServerPlayer player) {
+        if (!OmoriBattle.get(player).inCombat() || FearArena.isIn(player.level())) {
+            return false;
+        }
+        if (!player.level().getEntitiesOfClass(KiteKidEntity.class, player.getBoundingBox().inflate(64),
+                kid -> kid.state() != KiteKidEntity.State.IDLE).isEmpty()) {
+            return false;
+        }
+        return !(TheAbyss.isIn(player.level()) && AbyssLayout.Floor.at(player.getY()) == AbyssLayout.Floor.FINAL
+                && !player.level().getEntitiesOfClass(AbbiEntity.class, player.getBoundingBox().inflate(220), AbbiEntity::fighting).isEmpty());
+    }
+
+    /** Why that follow-up can't be used by that player now (the end of its message's key), or null: it can. */
+    @Nullable
+    public static String why(ServerPlayer player, FollowUp what) {
+        if (!unlocked(player) || !JuiceUtil.isOmori(player)) {
+            return "locked";
+        }
+        if (RUNNING.containsKey(player.getUUID()) || held(player) || OmoriDefeat.active(player) || ForestStory.playing(player) != null
+                || !player.isAlive() || player.isSpectator()) {
+            return "busy";
+        }
+        if (!barShown(player)) {
+            return "no_bar";
+        }
+        return OmoriBattle.energy(player) < what.energy() ? "no_energy" : null;
+    }
+
+    /**
+     * Chosen on its skill wheel: ready (the one it had ready, if any, put away); the one it has ready chosen again: put
+     * away. Not usable now: told why.
+     */
+    public static void choose(ServerPlayer player, FollowUp what) {
+        UUID id = player.getUUID();
+        Armed now = ARMED.get(id);
+        if (now != null && now.what == what) {
+            ARMED.remove(id);
+            sync(player);
+            return;
+        }
+        String why = why(player, what);
+        if (why != null) {
+            OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".followup." + why));
+            sync(player);
+            return;
+        }
+        ARMED.put(id, new Armed(what, player.server.getTickCount()));
+        sync(player);
+    }
+
+    /**
+     * Whether a follow-up of {@code caster}'s may be done to that one: alive, not itself, not "Mari?" (the mod's other
+     * friends are no living things), not what can't be hurt at all, nor its own pets.
+     */
+    public static boolean foe(ServerPlayer caster, Entity entity) {
+        if (!(entity instanceof LivingEntity living) || living == caster || !living.isAlive() || living instanceof MariEntity
+                || living instanceof ArmorStand || living.isInvulnerable()) {
+            return false;
+        }
+        if (living instanceof Player other && (other.isSpectator() || other.getAbilities().invulnerable)) {
+            return false;
+        }
+        return !(living instanceof OwnableEntity pet && caster.getUUID().equals(pet.getOwnerUUID()));
+    }
+
+    // ---------------------------------------------------------------- when they happen
+
+    /** OMORI's own knife hit landed on someone (not a skill's, nothing thrown): ATTACK AGAIN or FINAL STRIKE, ready, happen. */
+    @SubscribeEvent
+    public static void onKnifeHit(LivingDamageEvent.Post event) {
+        LivingEntity target = event.getEntity();
+        if (target.level().isClientSide || !(event.getSource().getEntity() instanceof ServerPlayer player) || player == target
+                || event.getSource().getDirectEntity() != player || event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
+            return;
+        }
+        Armed armed = ARMED.get(player.getUUID());
+        // (Its hit ended it: nothing to follow up; it stays ready.)
+        if (armed == null || armed.what == FollowUp.TRIP || !foe(player, target) || why(player, armed.what) != null) {
+            return;
+        }
+        if (armed.what == FollowUp.ATTACK_AGAIN) {
+            attackAgain(player, target);
+        } else {
+            finalStrike(player, target);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        UUID id = player.getUUID();
+        long now = player.server.getTickCount();
+        Running running = RUNNING.get(id);
+        if (running != null && (now >= running.until || !player.isAlive() || OmoriDefeat.active(player)
+                // (Its target gone before its last cut: nothing left to cut. After it: its pose held to its end all the same.)
+                || running.what == FollowUp.FINAL_STRIKE && !running.letGo && !SkillEffects.stillThere(running.target))) {
+            end(player, running, now < running.until);
+        }
+        Long down = DOWN.get(id);
+        if (down != null && (now >= down || !player.isAlive())) {
+            DOWN.remove(id);
+        }
+        Armed armed = ARMED.get(id);
+        if (armed == null) {
+            return;
+        }
+        // Its fight over (its bar gone), or anything else in its way: put away. TRIP: its time up; someone near: now.
+        String why = why(player, armed.what);
+        if (why != null && !why.equals("busy") || armed.what == FollowUp.TRIP && now - armed.since >= TRIP_WAITS) {
+            ARMED.remove(id);
+            sync(player);
+            return;
+        }
+        if (armed.what == FollowUp.TRIP && why == null) {
+            LivingEntity near = null;
+            double nearest = TRIP_NEAR * TRIP_NEAR;
+            for (LivingEntity living : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(TRIP_NEAR, 2, TRIP_NEAR),
+                    e -> foe(player, e) && player.hasLineOfSight(e))) {
+                double far = living.distanceToSqr(player);
+                if (far <= nearest) {
+                    nearest = far;
+                    near = living;
+                }
+            }
+            if (near != null) {
+                trip(player, near);
+            }
+        }
+    }
+
+    /** A follow-up begins: its ENERGY taken, no longer ready, everyone who sees its OMORI told. */
+    private static Running begin(ServerPlayer caster, LivingEntity target, FollowUp what, int act, int ticks) {
+        OmoriBattle.spendEnergy(caster, what.energy());
+        ARMED.remove(caster.getUUID());
+        Running running = new Running(what, target, caster.server.getTickCount() + ticks);
+        RUNNING.put(caster.getUUID(), running);
+        act(caster, target, act, ticks);
+        sync(caster);
+        return running;
+    }
+
+    private static void act(Entity who, @Nullable Entity target, int act, int ticks) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(who,
+                new FollowUpActPayload(who.getId(), target == null ? -1 : target.getId(), act, who.level().getGameTime(), ticks));
+    }
+
+    /** Over (its time up, or {@code early}: its OMORI or its target gone): its target's mind back on, whoever was held let go. */
+    private static void end(ServerPlayer caster, Running running, boolean early) {
+        RUNNING.remove(caster.getUUID());
+        if (running.mindOff && running.target instanceof Mob mob) {
+            mob.setNoAi(false);
+            running.mindOff = false;
+        }
+        if (early) {
+            act(caster, null, FollowUpActPayload.NONE, 0);
+            if (running.target instanceof ServerPlayer other && !other.isRemoved()) {
+                act(other, null, FollowUpActPayload.NONE, 0);
+            }
+        }
+    }
+
+    private static boolean both(ServerPlayer caster, LivingEntity target) {
+        return SkillEffects.stillThere(target) && caster.isAlive() && !caster.isRemoved() && target.level() == caster.level();
+    }
+
+    // ---------------------------------------------------------------- ATTACK AGAIN
+
+    /**
+     * Two more cuts, quickly, on whom OMORI just hit: each (ATK x 2 + LUCK) - DEF as a skill's hit (OMORI's ATTACK AGAIN at
+     * its best, Skills.json 48: that, twice), OMORI's own animation of it over its target, its knife heard as each lands.
+     */
+    private static void attackAgain(ServerPlayer caster, LivingEntity target) {
+        begin(caster, target, FollowUp.ATTACK_AGAIN, FollowUpActPayload.ATTACK_AGAIN, AGAIN_TICKS);
+        SkillUtil.showAnimation(caster, target, "followup:attack_again", 0);
+        for (int at : AGAIN_CUTS) {
+            SkillEffects.later(at, () -> {
+                if (both(caster, target) && caster.distanceToSqr(target) <= AGAIN_REACH * AGAIN_REACH) {
+                    // (LUCK on the scale ATTACK has in the attack damage attribute: a tenth of it, as LUCKY SLICE's.)
+                    float damage = (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(caster).luck() / 10);
+                    if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage)) {
+                        ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+                    }
+                }
+            });
+        }
+    }
+
+    // ---------------------------------------------------------------- TRIP
+
+    /**
+     * Someone came near: OMORI runs at it (thrown that way: its own client moves it) and, {@link #TRIP_SHOVE} ticks on,
+     * shoves it over with both arms ({@link #shove}); OMORI's own animation of it over its target.
+     */
+    private static void trip(ServerPlayer caster, LivingEntity target) {
+        begin(caster, target, FollowUp.TRIP, FollowUpActPayload.TRIP, TRIP_TICKS);
+        Vec3 to = target.position().subtract(caster.position()).multiply(1, 0, 1);
+        double far = to.length() - (caster.getBbWidth() + target.getBbWidth()) / 2 - 0.3;
+        if (far > 0.05) {
+            // (On the ground a push of v goes v / (1 - 0.546) on: to just before its target.)
+            caster.setDeltaMovement(to.normalize().scale(Math.min(1.4, far * 0.454)).add(0, caster.getDeltaMovement().y, 0));
+            caster.hurtMarked = true;
+        }
+        SkillUtil.showAnimation(caster, target, "followup:trip", 0);
+        caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(), TheAbyss.sound("battle.trip"), SoundSource.PLAYERS, 0.9F, 1);
+        SkillEffects.later(TRIP_SHOVE, () -> shove(caster, target));
+    }
+
+    /**
+     * The shove: (ATK + LUCK) - DEF as a skill's hit; landed, its target is a stage sadder (SAD, DEPRESSED, MISERABLE: any
+     * other feeling, SAD), its SPEED greatly down (OMORI's TRIP at its best, Skills.json 51), and thrown four blocks; a
+     * player lies there until it has got up again.
+     */
+    private static void shove(ServerPlayer caster, LivingEntity target) {
+        if (!both(caster, target)) {
+            return;
+        }
+        float damage = (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(caster).luck() / 10);
+        if (!target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage)) {
+            return;
+        }
+        caster.level().playSound(null, target.getX(), target.getY(), target.getZ(), TheAbyss.sound("something.se.ba_basic_attack_solid"), SoundSource.PLAYERS, 0.9F, 1);
+        if (!SkillEffects.stillThere(target)) {
+            return;
+        }
+        Emotion feels = EmotionUtil.get(target);
+        Emotion sadder = feels.family() != Emotion.SAD ? Emotion.SAD : feels == Emotion.SAD ? Emotion.DEPRESSED
+                : feels == Emotion.DEPRESSED ? Emotion.MISERABLE : null;
+        if (sadder != null && EmotionUtil.canFeel(target, sadder)) {
+            EmotionUtil.setAndSync(target, sadder);
+        }
+        StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster);
+        thrown(caster, target);
+        if (target instanceof ServerPlayer down) {
+            down(down, caster);
+        }
+    }
+
+    /**
+     * A player shoved over by {@code by}'s TRIP: down, doing nothing until it has got up again ({@link #DOWN_TICKS}; its
+     * client's animation, client/FollowUpClient); what it had ready put away. (Its own end of the shove; also for tests.)
+     */
+    public static void down(ServerPlayer down, Entity by) {
+        DOWN.put(down.getUUID(), (long) down.server.getTickCount() + DOWN_TICKS);
+        ARMED.remove(down.getUUID());
+        act(down, by, FollowUpActPayload.DOWN, DOWN_TICKS);
+        sync(down);
+    }
+
+    /** Thrown away from who did it: along the ground and up, to come down about four blocks off (players: their own client moves them). */
+    private static void thrown(LivingEntity by, LivingEntity target) {
+        Vec3 away = target.position().subtract(by.position()).multiply(1, 0, 1);
+        away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, by.getYRot()) : away.normalize();
+        target.setDeltaMovement(away.scale(THROWN_ALONG).add(0, THROWN_UP, 0));
+        target.hasImpulse = true;
+        target.hurtMarked = true;
+    }
+
+    // ---------------------------------------------------------------- FINAL STRIKE
+
+    /**
+     * FINAL STRIKE's cuts on whom OMORI just hit, half as much again (skill/SkillEffects.finalStrikeOn), neither of them
+     * moving or doing anything meanwhile (a mob's mind off; a player's client holds it), nothing hurting OMORI; its last
+     * cut throws its target four blocks, and that is the end of it.
+     */
+    private static void finalStrike(ServerPlayer caster, LivingEntity target) {
+        int last = SkillEffects.finalStrikeLastCut();
+        Running running = begin(caster, target, FollowUp.FINAL_STRIKE, FollowUpActPayload.FINAL_STRIKE, last + FINAL_STRIKE_AFTER);
+        if (target instanceof Mob mob && !mob.isNoAi()) {
+            mob.setNoAi(true);
+            running.mindOff = true;
+        } else if (target instanceof ServerPlayer other) {
+            ARMED.remove(other.getUUID());
+            act(other, caster, FollowUpActPayload.HELD, last + HELD_AFTER);
+            sync(other);
+        }
+        target.setDeltaMovement(Vec3.ZERO);
+        SkillEffects.finalStrikeOn(caster, target, FINAL_STRIKE_TIMES, () -> {
+            if (RUNNING.get(caster.getUUID()) != running) {
+                return;
+            }
+            // Its last cut: its target let go (OMORI itself holds its pose a moment more), and thrown.
+            running.letGo = true;
+            if (running.mindOff && target instanceof Mob mob) {
+                mob.setNoAi(false);
+                running.mindOff = false;
+            }
+            if (both(caster, target)) {
+                thrown(caster, target);
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- held meanwhile
+
+    /** Whether that player can do nothing now: in FINAL STRIKE (its OMORI, or the player it is done to), or shoved over by TRIP. */
+    public static boolean held(Player player) {
+        UUID id = player.getUUID();
+        if (DOWN.containsKey(id)) {
+            return true;
+        }
+        Running own = RUNNING.get(id);
+        if (own != null && own.what == FollowUp.FINAL_STRIKE) {
+            return true;
+        }
+        for (Running running : RUNNING.values()) {
+            if (running.what == FollowUp.FINAL_STRIKE && running.target == player && !running.letGo) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** In its FINAL STRIKE nothing hurts OMORI. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Running running = RUNNING.get(player.getUUID());
+            if (running != null && running.what == FollowUp.FINAL_STRIKE) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onAttack(AttackEntityEvent event) {
+        if (!event.getEntity().level().isClientSide && held(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onUseItem(PlayerInteractEvent.RightClickItem event) {
+        if (!event.getLevel().isClientSide && held(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getLevel().isClientSide && held(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onUseEntity(PlayerInteractEvent.EntityInteract event) {
+        if (!event.getLevel().isClientSide && held(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onHitBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (!event.getLevel().isClientSide && held(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    // ---------------------------------------------------------------- coming and going
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ARMED.remove(player.getUUID());
+            sync(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        ARMED.remove(id);
+        DOWN.remove(id);
+        Running running = RUNNING.get(id);
+        if (running != null && event.getEntity() instanceof ServerPlayer player) {
+            end(player, running, true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        ARMED.clear();
+        RUNNING.clear();
+        DOWN.clear();
+    }
+
+    // ---------------------------------------------------------------- for tests and commands
+
+    /** Made ready whatever its bar says (tests, /followup arm): as chosen, if it has them. */
+    public static boolean armForTests(ServerPlayer player, FollowUp what) {
+        if (!unlocked(player)) {
+            return false;
+        }
+        ARMED.put(player.getUUID(), new Armed(what, player.server.getTickCount()));
+        sync(player);
+        return true;
+    }
+}

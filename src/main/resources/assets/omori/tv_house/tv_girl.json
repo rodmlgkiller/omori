@@ -150,6 +150,37 @@
       {"face": "down", "for": 22, "bubble": "question", "hold": 6},
       {"face": "left", "for": 26},
       {"face": "down", "for": 30, "bubble": "sweat", "bubbleAt": 4, "shake": 1}
+    ],
+    "tv_girl.followups.0": [
+      {"for": 6},
+      {"face": "down", "for": 16, "bubble": "exclamation", "hops": 1, "hop": 10},
+      {"to": [64, 60], "for": 22},
+      {"face": "down", "for": 34, "bubble": "frustrated", "hold": 10, "hops": 2, "hop": 4}
+    ],
+    "tv_girl.followups.1": [
+      {"to": [36, 60], "for": 22},
+      {"face": "up", "for": 26, "bubble": "silence", "hold": 6},
+      {"to": [64, 60], "for": 20},
+      {"face": "down", "for": 34, "bubble": "idea", "hold": 12, "hops": 1, "hop": 8}
+    ],
+    "tv_girl.followups.2": [
+      {"face": "down", "for": 30, "bubble": "question", "hold": 10, "hops": 1, "hop": 6},
+      {"for": 14},
+      {"to": [64, 63], "scale": 1.18, "for": 18},
+      {"for": 34, "bubble": "sparkle", "hold": 12}
+    ],
+    "tv_girl.followups.3": [
+      {"to": [64, 60], "scale": 1, "face": "down", "for": 14, "bubble": "sweat"},
+      {"to": [98, 60], "for": 26},
+      {"face": "up", "for": 44, "shake": 1},
+      {"to": [64, 60], "for": 24},
+      {"face": "down", "for": 30, "bubble": "pleased", "hold": 10}
+    ],
+    "tv_girl.followups.4": [
+      {"face": "down", "for": 30, "bubble": "heart", "hold": 8, "hops": 2, "hop": 6},
+      {"for": 26},
+      {"for": 40, "bubble": "sweat", "hold": 12, "shake": 1},
+      {"for": 30, "bubble": "blush", "hold": 10}
     ]
   }
 }

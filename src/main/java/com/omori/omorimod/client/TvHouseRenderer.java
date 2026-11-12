@@ -250,6 +250,8 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
         draw(pose, buffers, 1, surge, surge > 0 ? (long) (age * 7) : 0, picture, age, girl ? acting(entity, age) : null, age,
                 cord == TvHouseEntity.CORD_LYING);
         pose.popPose();
+        // She has something for this player (THE ABYSS's red sphere absorbed): her sign over it.
+        TvGirlQuest.draw(age, pose, buffers, entityRenderDispatcher.cameraOrientation());
         if (girl) {
             GirlHeard heard = HEARD.get(entity.getId());
             if (heard == null || heard.house != entity || !Minecraft.getInstance().getSoundManager().isActive(heard)) {

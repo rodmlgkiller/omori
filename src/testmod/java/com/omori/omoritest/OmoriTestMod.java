@@ -11037,6 +11037,7 @@ public final class OmoriTestMod {
         sectionsAbyss(mc);
         sectionsTentacles(mc);
         sectionsKnives(mc);
+        sectionsFollowUps(mc);
     }
 
     /** Whether an OMORI's knife is that one: the one kept with it, and the item in its knife's slot. */
@@ -11689,6 +11690,645 @@ public final class OmoriTestMod {
         });
         step(30, () -> { });
         commands(1, "kill @e[type=iron_golem,distance=..40]", "omoriknife set shiny_knife", "clear @s");
+    }
+
+    /** The follow-ups' tests' husk (tagged "fu"), the nearest, or null. */
+    @Nullable
+    private static Husk followUpHusk(ServerPlayer player) {
+        return player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(24), husk -> husk.getTags().contains("fu") && husk.isAlive())
+                .stream().min(java.util.Comparator.comparingDouble(husk -> husk.distanceToSqr(player))).orElse(null);
+    }
+
+    /**
+     * OMORI's follow-ups (the user's): THE ABYSS's red sphere, absorbed in a scene of its own (nobody's target meanwhile),
+     * TV GIRL's call; her sign over her house, what she made of it; their three bubbles on the skill wheel (by its ENERGY,
+     * by what it feels); ATTACK AGAIN, TRIP and FINAL STRIKE themselves; a player shoved over, a player held.
+     */
+    private void sectionsFollowUps(Minecraft mc) {
+        var attackAgain = com.omori.omorimod.followup.FollowUp.ATTACK_AGAIN;
+        var trip = com.omori.omorimod.followup.FollowUp.TRIP;
+        var finalStrike = com.omori.omorimod.followup.FollowUp.FINAL_STRIKE;
+        Vec3 orb = com.omori.omorimod.abyss.RedOrb.middle();
+        double orbFloor = com.omori.omorimod.abyss.RedOrb.FLOOR.y + 1;
+        String story = "headspace.omori.story.tv_girl.";
+        // A husk that stays where it is put (it can't walk) with HEART to spare; it can be thrown.
+        String still = "PersistenceRequired:1b,Rotation:[180f,0f],Tags:[\"fu\"],Health:400f,attributes:[{id:\"minecraft:generic.max_health\",base:400},"
+                + "{id:\"minecraft:generic.movement_speed\",base:0}]";
+        String arena = "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0";
+        float[] heart = {0};
+        Vec3[] was = {null, null};
+
+        section("followups.orb");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral",
+                "effect give @s minecraft:resistance 900 4 true", "followup stage none");
+        parkMari();
+        step(1, () -> {
+            var language = net.minecraft.locale.Language.getInstance();
+            boolean texts = true;
+            for (String key : List.of(story + "orb_call.0", story + "orb_call.1", story + "followups.0", story + "followups.4", story + "followups.got",
+                    "followup.omori.attack_again", "followup.omori.trip.description", "followup.omori.final_strike", "message.omori.followup.no_bar",
+                    "message.omori.followup.no_energy", "menu.omori.skills.followup.cost", "command.omori.followup.stage")) {
+                texts &= language.has(key);
+            }
+            var sounds = mc.getSoundManager().getAvailableSounds();
+            check("its texts are there; TV GIRL's short ring and TRIP's own sound too", texts
+                    && sounds.contains(ResourceLocation.fromNamespaceAndPath("omori", "headspace.tv_girl_call"))
+                    && sounds.contains(ResourceLocation.fromNamespaceAndPath("omori", "battle.trip")));
+        });
+        serverCheck(1, "the red sphere's place on LOWER 3: its floor under it, the narrow way to the only hole down beside it; not absorbed by this OMORI",
+                player -> com.omori.omorimod.abyss.RedOrb.placed() && com.omori.omorimod.abyss.RedOrb.thereFor(player));
+        commands(1, "followup orb");
+        serverUntil(300, "(down in THE ABYSS, a few steps before it)", player -> com.omori.omorimod.abyss.TheAbyss.isIn(player.level())
+                && Math.abs(player.getX() - (com.omori.omorimod.abyss.RedOrb.X - 9)) < 1.5 && player.onGround());
+        step(1, () -> {
+            mc.options.hideGui = true;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.gui.getChat().clearMessages(false);
+        });
+        until(100, "it hangs there for it (drawn: a ball of 48 x 24 faces)", () -> com.omori.omorimod.client.RedOrbRenderer.there()
+                && com.omori.omorimod.client.RedOrbRenderer.drawnForTests == 48 * 24);
+        step(10, () -> screenshot("omoritest_orb_far.png"));
+        step(1, () -> cameraAt(new Vec3(orb.x - 4.6, orbFloor + 1.7, orb.z + 2.6), orb));
+        step(8, () -> screenshot("omoritest_orb_near.png"));
+        step(1, () -> cameraAt(new Vec3(orb.x - 2.6, orbFloor + 2.6, orb.z - 0.4), orb));
+        step(8, () -> screenshot("omoritest_orb_close.png"));
+        step(1, () -> cameraAt(new Vec3(orb.x + 3.4, orbFloor + 1.6, orb.z + 0.3), orb));
+        step(8, () -> screenshot("omoritest_orb_from_the_neck.png"));
+        step(1, () -> cameraAt(null, null));
+        // Something after it: a husk beside it, coming.
+        serverCheck(1, "(a husk by it, after it)", player -> {
+            Husk husk = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            if (husk == null) {
+                return false;
+            }
+            husk.moveTo(player.getX(), player.getY(), player.getZ() + 3, 180, 0);
+            husk.addTag("fu");
+            husk.setPersistenceRequired();
+            player.serverLevel().addFreshEntity(husk);
+            husk.setTarget(player);
+            return husk.getTarget() == player;
+        });
+        step(5, () -> command(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f -90 0", orb.x - 5.0, orbFloor, orb.z)));
+        serverUntil(40, "come within reach of it: its scene (beat abyss_orb)", player ->
+                com.omori.omorimod.abyss.RedOrb.BEAT.equals(com.omori.omorimod.headspace.ForestStory.playing(player)) && com.omori.omorimod.abyss.RedOrb.absorbing(player));
+        until(40, "...on its screen, a camera of its own to one side of the two", () -> scene() != null && com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
+        serverCheck(12, "meanwhile it is nobody's target (the husk after it has forgotten it, and can't take it again) and nothing hurts it", player -> {
+            Husk husk = followUpHusk(player);
+            if (husk == null) {
+                return false;
+            }
+            husk.setTarget(player);
+            float mine = player.getHealth();
+            player.invulnerableTime = 0;
+            boolean hurt = player.hurt(player.damageSources().generic(), 4);
+            return husk.getTarget() == null && !hurt && player.getHealth() == mine;
+        });
+        step(14, () -> screenshot("omoritest_orb_scene_before.png"));
+        until(100, "...then it is drawn into OMORI", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests > 0.02F);
+        for (int i = 1; i <= 5; i++) {
+            int shot = i;
+            step(7, () -> screenshot("omoritest_orb_absorbing_" + shot + ".png"));
+        }
+        until(60, "...all of it, quickly", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests >= 1);
+        step(3, () -> screenshot("omoritest_orb_flash.png"));
+        step(12, () -> screenshot("omoritest_orb_gone.png"));
+        until(120, "...the camera back in OMORI's head", () -> !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
+        until(120, "TV GIRL calls: \"What did you do? My computer's screen is flooded with errors!\"", () -> sceneLineIs(story + "orb_call.0") && tvGirlSays());
+        step(15, () -> screenshot("omoritest_orb_call_0.png"));
+        advance(story + "orb_call.0");
+        until(60, "...\"Ugh... Come back when you have time...\"", () -> sceneLineIs(story + "orb_call.1") && tvGirlSays());
+        step(15, () -> screenshot("omoritest_orb_call_1.png"));
+        advance(story + "orb_call.1");
+        until(80, "...over", () -> scene() == null);
+        serverCheck(5, "absorbed (TV GIRL waits for it), no longer in its scene", player ->
+                com.omori.omorimod.followup.FollowUps.stage(player) == com.omori.omorimod.followup.FollowUps.ABSORBED
+                        && !com.omori.omorimod.abyss.RedOrb.absorbing(player) && !com.omori.omorimod.abyss.RedOrb.thereFor(player));
+        step(5, () -> check("its client told: no sphere for it any more", com.omori.omorimod.network.FollowUpStatePayload.knownStage() == com.omori.omorimod.followup.FollowUps.ABSORBED
+                && !com.omori.omorimod.client.RedOrbRenderer.there() && com.omori.omorimod.client.RedOrbRenderer.drawnForTests == 0));
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f -90 0", orb.x + 2.5, orbFloor, orb.z)));
+        serverCheck(30, "on through where it hung: nothing more happens, the way down is open", player ->
+                com.omori.omorimod.headspace.ForestStory.playing(player) == null && player.getX() > orb.x + 1);
+        step(1, () -> screenshot("omoritest_orb_after.png"));
+        commands(1, "kill @e[type=husk,distance=..40]");
+        step(1, () -> mc.options.hideGui = false);
+
+        section("followups.tv");
+        Vec3[] tvAt = {null};
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
+                "followup stage absorbed");
+        serverCheck(5, "(her house there, its cord plugged in, her monitors' scene been; the red sphere absorbed)", player -> {
+            com.omori.omorimod.headspace.LadderStory.readyForExecutorForTests(player);
+            tvAt[0] = com.omori.omorimod.headspace.LadderStory.tvSpot();
+            return com.omori.omorimod.followup.FollowUps.stage(player) == com.omori.omorimod.followup.FollowUps.ABSORBED;
+        });
+        serverCheck(1, "(\"Mari?\" not with it)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+                Vec3 picnic = com.omori.omorimod.headspace.MariStory.picnic();
+                mari.moveTo(picnic.x, picnic.y, picnic.z, 0, 0);
+            }
+            return mari == null || mari.owner() == null;
+        });
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -20", tvAt[0].x, tvAt[0].y, tvAt[0].z - 9)));
+        step(1, () -> {
+            mc.options.hideGui = true;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.gui.getChat().clearMessages(false);
+        });
+        until(200, "her sign over her house: OMORI's quest balloon with the black bulb (drawn)", () -> com.omori.omorimod.client.TvGirlQuest.shown()
+                && com.omori.omorimod.client.TvGirlQuest.drawnForTests());
+        step(10, () -> screenshot("omoritest_tvquest_far.png"));
+        step(1, () -> cameraAt(tvAt[0].add(-3.5, 5.2, -7), tvAt[0].add(0, 4.6, 0)));
+        step(8, () -> screenshot("omoritest_tvquest_sign.png"));
+        step(7, () -> screenshot("omoritest_tvquest_sign_2.png"));
+        step(1, () -> cameraAt(null, null));
+        step(1, () -> mc.player.getInventory().selected = 1);
+        step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8", tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "her house touched: what she made of it (beat tv_girl_followups), before anything else of hers", player ->
+                "tv_girl_followups".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
+        String[] says = {"Finally! I waited for ages.", "I analyzed all the code you recovered...", "Do you know about that ENERGY bar...?",
+                "The original format of said skills was corrupted...", "And now you should be able to use them..."};
+        String[] bubbles = {"exclamation", "silence", "question", "sweat", "heart"};
+        // (Her word on DADDY LONGLEGS first, if it is due in this world: on from it.)
+        until(200, "(her own word first, if any: on from it)", () -> {
+            if (sceneLineIs(story + "daddy")) {
+                scene().confirm();
+                return false;
+            }
+            return sceneLineIs(story + "followups.0");
+        });
+        for (int i = 0; i < says.length; i++) {
+            int n = i;
+            until(260, "TV GIRL: \"" + says[i] + "\"", () -> sceneLineIs(story + "followups." + n) && tvGirlSays());
+            until(60, "...her own moves for it, a bubble over her (" + bubbles[i] + ")", () -> girlDoes("tv_girl.followups." + n, bubbles[n]));
+            step(4, () -> screenshot("omoritest_tvquest_line_" + n + ".png"));
+            advance(story + "followups." + n);
+        }
+        until(120, "...\"OMORI can now use FOLLOW-UPS!\"", () -> sceneLineIs(story + "followups.got"));
+        step(10, () -> screenshot("omoritest_tvquest_got.png"));
+        advance(story + "followups.got");
+        until(80, "...over", () -> scene() == null);
+        serverCheck(5, "said: OMORI has its follow-ups", player -> com.omori.omorimod.followup.FollowUps.unlocked(player));
+        step(5, () -> check("its client told; her sign gone", com.omori.omorimod.network.FollowUpStatePayload.unlocked() && !com.omori.omorimod.client.TvGirlQuest.shown()));
+        step(1, () -> cameraAt(tvAt[0].add(-3.5, 5.2, -7), tvAt[0].add(0, 4.6, 0)));
+        step(14, () -> {
+            check("...not drawn any more", !com.omori.omorimod.client.TvGirlQuest.drawnForTests());
+            screenshot("omoritest_tvquest_no_sign.png");
+        });
+        step(1, () -> cameraAt(null, null));
+        serverUntil(60, "(its colour bars again)", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
+                player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
+        step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(20, "touched again: something else of hers, not that", player -> {
+            String beat = com.omori.omorimod.headspace.ForestStory.playing(player);
+            return beat != null && beat.startsWith("tv_girl") && !beat.equals("tv_girl_followups");
+        });
+        until(900, "(over)", () -> {
+            if (scene() == null) {
+                return true;
+            }
+            scene().confirm();
+            return false;
+        });
+        step(1, () -> mc.options.hideGui = false);
+
+        section("followups.wheel");
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "mari reset", "omoriexp @s level 30", "juice @s set 50", arena, "followup stage none");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+            mc.gui.getChat().clearMessages(false);
+        });
+        serverCheck(1, "(out of any fight)", player -> {
+            OmoriBattle.endCombatForTests(player);
+            return !OmoriBattle.get(player).inCombat();
+        });
+        step(5, () -> mc.setScreen(new SkillWheelScreen()));
+        step(5, () -> {
+            SkillWheelScreen wheel = (SkillWheelScreen) mc.screen;
+            int[] at = SkillWheelScreen.bubbleOffsetForTests(trip);
+            wheel.pointForTests(at[0], at[1]);
+            check("without its follow-ups: no bubbles on its wheel (the mouse there points at a skill as ever)", wheel.hoveredForTests() < SkillWheelScreen.FOLLOW_UPS);
+        });
+        step(3, () -> screenshot("omoritest_followups_wheel_locked.png"));
+        step(1, () -> mc.setScreen(null));
+        commands(1, "followup stage unlocked");
+        step(8, () -> mc.setScreen(new SkillWheelScreen()));
+        step(5, () -> check("its follow-ups on its wheel; out of a fight (its ENERGY bar hidden) none can be used: half see-through",
+                com.omori.omorimod.network.FollowUpStatePayload.unlocked() && !com.omori.omorimod.client.EnergyBar.shown()
+                        && "no_bar".equals(SkillWheelScreen.unusable(attackAgain)) && "no_bar".equals(SkillWheelScreen.unusable(finalStrike))));
+        step(3, () -> screenshot("omoritest_followups_wheel_no_bar.png"));
+        step(1, () -> ((SkillWheelScreen) mc.screen).select(SkillWheelScreen.FOLLOW_UPS));
+        serverCheck(5, "...chosen all the same: refused (nothing ready)", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        step(1, () -> {
+            check("...its wheel still open, told why", mc.screen instanceof SkillWheelScreen);
+            screenshot("omoritest_followups_wheel_refused_bar.png");
+        });
+        step(1, () -> mc.setScreen(null));
+        commands(1, "followup energy 4");
+        step(8, () -> mc.setScreen(new SkillWheelScreen()));
+        step(5, () -> check("in a fight with 4 ENERGY: ATTACK AGAIN (3) can be used; TRIP (6) and FINAL STRIKE (10) can't", com.omori.omorimod.client.EnergyBar.shown()
+                && SkillWheelScreen.unusable(attackAgain) == null && "no_energy".equals(SkillWheelScreen.unusable(trip))
+                && "no_energy".equals(SkillWheelScreen.unusable(finalStrike)) && attackAgain.energy() == 3 && trip.energy() == 6 && finalStrike.energy() == 10));
+        step(3, () -> screenshot("omoritest_followups_wheel_energy_4.png"));
+        for (String emotion : new String[]{"happy", "sad", "angry", "afraid"}) {
+            commands(1, "emotion @s " + emotion);
+            step(8, () -> screenshot("omoritest_followups_wheel_" + emotion + ".png"));
+        }
+        commands(1, "emotion @s neutral", "followup energy 4");
+        step(5, () -> {
+            SkillWheelScreen wheel = (SkillWheelScreen) mc.screen;
+            int[] at = SkillWheelScreen.bubbleOffsetForTests(trip);
+            wheel.pointForTests(at[0], at[1]);
+            check("the mouse over TRIP's bubble: pointed at", wheel.hoveredForTests() == SkillWheelScreen.FOLLOW_UPS + trip.ordinal());
+        });
+        step(3, () -> screenshot("omoritest_followups_wheel_pointed.png"));
+        step(1, () -> ((SkillWheelScreen) mc.screen).select(SkillWheelScreen.FOLLOW_UPS + trip.ordinal()));
+        serverCheck(5, "TRIP chosen with 4 ENERGY (it takes 6): refused", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        step(1, () -> {
+            check("...its wheel still open (\"Not enough ENERGY!\")", mc.screen instanceof SkillWheelScreen);
+            screenshot("omoritest_followups_wheel_refused_energy.png");
+        });
+        step(1, () -> press(GLFW.GLFW_KEY_5));
+        serverUntil(10, "ATTACK AGAIN chosen (key 5): ready; its ENERGY not taken until it happens", player ->
+                com.omori.omorimod.followup.FollowUps.armed(player) == attackAgain && OmoriBattle.energy(player) == 4);
+        step(3, () -> check("...its wheel closed, its client told", mc.screen == null && com.omori.omorimod.network.FollowUpStatePayload.armed() == attackAgain));
+        step(12, () -> screenshot("omoritest_followups_ready_hud.png"));
+        step(1, () -> mc.setScreen(new SkillWheelScreen()));
+        step(6, () -> screenshot("omoritest_followups_wheel_ready.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_5));
+        serverUntil(10, "chosen again: put away", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        step(3, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+        });
+        serverCheck(2, "(ready again)", player -> com.omori.omorimod.followup.FollowUps.armForTests(player, attackAgain));
+        serverCheck(2, "(its fight over)", player -> {
+            OmoriBattle.endCombatForTests(player);
+            return true;
+        });
+        serverUntil(10, "its fight over (its ENERGY bar gone): what it had ready is put away", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        step(3, () -> check("...its client told", com.omori.omorimod.network.FollowUpStatePayload.armed() == null));
+
+        section("followups.attack_again");
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", arena, "kill @e[type=husk,distance=..40]",
+                "kill @e[type=iron_golem,distance=..40]", "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air",
+                "summon minecraft:husk 1000.5 -60 1002.6 {" + still + "}");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+            cameraAt(new Vec3(1004.3, -58.5, 1001.2), new Vec3(1000.5, -59.0, 1001.6));
+        });
+        commands(1, "followup energy 5");
+        serverCheck(5, "(ATTACK AGAIN ready, 5 ENERGY)", player -> com.omori.omorimod.followup.FollowUps.armForTests(player, attackAgain));
+        serverCheck(5, "its knife hit lands on the husk: ATTACK AGAIN (3 of its ENERGY taken: 2 left), no longer ready", player -> {
+            Husk husk = followUpHusk(player);
+            if (husk == null) {
+                return false;
+            }
+            husk.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(husk);
+            heart[0] = husk.getHealth();
+            return com.omori.omorimod.followup.FollowUps.running(player) == attackAgain && com.omori.omorimod.followup.FollowUps.armed(player) == null
+                    && OmoriBattle.energy(player) == 2 && heart[0] < 400;
+        });
+        until(10, "its avatar cutting twice more; OMORI's own ATTACK AGAIN over its target", () ->
+                com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.ATTACK_AGAIN
+                        && com.omori.omorimod.client.SkillAnimations.shownForTests().contains("attack_again ffffffff"));
+        for (int i = 1; i <= 8; i++) {
+            int shot = i;
+            step(i == 1 ? 1 : 3, () -> screenshot("omoritest_followups_again_" + shot + ".png"));
+        }
+        serverCheck(12, "two more cuts landed, each (ATK x 2 + LUCK) as a skill's hit; over", player -> {
+            Husk husk = followUpHusk(player);
+            float took = heart[0] - husk.getHealth();
+            double one = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(player).luck() / 10;
+            LOGGER.info("[OMORITEST] ATTACK AGAIN: two cuts took {} (one, plain: {})", took, one);
+            return took > 2 * one * 0.7 && took < 2 * (one * 1.2 * 1.5 + 2) && com.omori.omorimod.followup.FollowUps.running(player) == null;
+        });
+        serverCheck(2, "another knife hit with nothing ready: just its hit", player -> {
+            Husk husk = followUpHusk(player);
+            husk.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(husk);
+            return com.omori.omorimod.followup.FollowUps.running(player) == null && OmoriBattle.energy(player) == 2;
+        });
+        serverCheck(2, "ready, but with 2 ENERGY when its hit lands: nothing happens", player -> {
+            Husk husk = followUpHusk(player);
+            com.omori.omorimod.followup.FollowUps.armForTests(player, attackAgain);
+            husk.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(husk);
+            return com.omori.omorimod.followup.FollowUps.running(player) == null && OmoriBattle.energy(player) == 2;
+        });
+        serverUntil(10, "...and it is put away (not ENERGY enough for it)", player -> com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        commands(1, "omoriknife set red_knife", "followup energy 3");
+        serverCheck(5, "(ready again, its knife the RED KNIFE)", player -> com.omori.omorimod.followup.FollowUps.armForTests(player, attackAgain));
+        serverCheck(2, "(its hit: all 3 of its ENERGY taken)", player -> {
+            Husk husk = followUpHusk(player);
+            husk.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(husk);
+            return com.omori.omorimod.followup.FollowUps.running(player) == attackAgain && OmoriBattle.energy(player) == 0;
+        });
+        until(10, "with the RED KNIFE its two cuts are red", () -> com.omori.omorimod.client.SkillAnimations.shownForTests()
+                .contains("attack_again " + Integer.toHexString(com.omori.omorimod.item.KnifeKind.RED.slashTint())));
+        step(4, () -> screenshot("omoritest_followups_again_red.png"));
+        step(26, () -> { });
+        commands(1, "omoriknife set shiny_knife", "kill @e[type=husk,distance=..40]");
+
+        section("followups.trip");
+        commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", arena, "kill @e[type=husk,distance=..40]",
+                "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air", "summon minecraft:husk 1000.5 -60 1003.7 {" + still + "}");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+            cameraAt(new Vec3(1005.2, -58.3, 1003.2), new Vec3(1000.5, -59.0, 1003.6));
+        });
+        commands(1, "followup energy 6");
+        serverCheck(5, "(TRIP ready, 6 ENERGY, a husk 3 blocks before it)", player -> {
+            Husk husk = followUpHusk(player);
+            if (husk == null) {
+                return false;
+            }
+            was[0] = husk.position();
+            was[1] = player.position();
+            heart[0] = husk.getHealth();
+            return com.omori.omorimod.followup.FollowUps.armForTests(player, trip) && husk.distanceTo(player) < com.omori.omorimod.followup.FollowUps.TRIP_NEAR;
+        });
+        serverUntil(5, "someone within 4 blocks: TRIP happens at once (its 6 ENERGY taken), OMORI running at it", player ->
+                com.omori.omorimod.followup.FollowUps.running(player) == trip && OmoriBattle.energy(player) == 0 && com.omori.omorimod.followup.FollowUps.armed(player) == null);
+        until(10, "its avatar running at it to shove it; OMORI's own TRIP over its target", () ->
+                com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.TRIP
+                        && com.omori.omorimod.client.SkillAnimations.shownForTests().contains("trip ffffffff"));
+        for (int i = 1; i <= 7; i++) {
+            int shot = i;
+            step(i == 1 ? 1 : 2, () -> screenshot("omoritest_followups_trip_" + shot + ".png"));
+        }
+        serverCheck(4, "its shove landed: (ATK + LUCK) as a skill's hit, a stage sadder (SAD), its SPEED greatly down", player -> {
+            Husk husk = followUpHusk(player);
+            float took = heart[0] - husk.getHealth();
+            double one = player.getAttributeValue(Attributes.ATTACK_DAMAGE) + OmoriStats.current(player).luck() / 10;
+            LOGGER.info("[OMORITEST] TRIP: its shove took {} (plain: {}), it feels {}", took, one, EmotionUtil.get(husk));
+            return took > one * 0.7 && took < one * 1.2 * 1.5 + 2 && EmotionUtil.get(husk) == Emotion.SAD && husk.hasEffect(ModEffects.SPEED_DOWN);
+        });
+        // (Seen on its own client: with the test's camera off it, its client tells the server nothing of where it goes.)
+        step(1, () -> {
+            double ran = mc.player.position().distanceTo(was[1]);
+            LOGGER.info("[OMORITEST] TRIP: OMORI ran {} blocks at it", ran);
+            check("...OMORI ran up to it", ran > 0.8 && ran < 3.4);
+        });
+        step(6, () -> screenshot("omoritest_followups_trip_thrown.png"));
+        serverCheck(30, "...thrown about four blocks", player -> {
+            Husk husk = followUpHusk(player);
+            double far = husk.position().subtract(was[0]).horizontalDistance();
+            LOGGER.info("[OMORITEST] TRIP: thrown {} blocks", far);
+            return far > 3 && far < 5.2 && com.omori.omorimod.followup.FollowUps.running(player) == null;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", arena, "followup energy 6");
+        serverCheck(5, "TRIP ready with nobody near: it waits", player -> com.omori.omorimod.followup.FollowUps.armForTests(player, trip)
+                && com.omori.omorimod.followup.FollowUps.running(player) == null);
+        step(3, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        step(10, () -> {
+            check("its client: TRIP ready, with how long it still waits (under its ENERGY bar)", com.omori.omorimod.network.FollowUpStatePayload.armed() == trip
+                    && com.omori.omorimod.network.FollowUpStatePayload.armedLeftMs() > 2000);
+            screenshot("omoritest_followups_trip_waiting.png");
+        });
+        serverCheck(com.omori.omorimod.followup.FollowUps.TRIP_WAITS, "five seconds and nobody came: put away, its ENERGY kept", player ->
+                com.omori.omorimod.followup.FollowUps.armed(player) == null && OmoriBattle.energy(player) == 6);
+        serverCheck(1, "not done to \"Mari?\", nor to its own pets, nor to itself (to anyone else, yes)", player -> {
+            var wolf = net.minecraft.world.entity.EntityType.WOLF.create(player.serverLevel());
+            var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(player.serverLevel());
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (wolf == null || zombie == null) {
+                return false;
+            }
+            wolf.tame(player);
+            return !com.omori.omorimod.followup.FollowUps.foe(player, wolf) && !com.omori.omorimod.followup.FollowUps.foe(player, player)
+                    && (mari == null || !com.omori.omorimod.followup.FollowUps.foe(player, mari)) && com.omori.omorimod.followup.FollowUps.foe(player, zombie);
+        });
+
+        section("followups.final_strike");
+        commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", arena, "kill @e[type=husk,distance=..40]",
+                "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air", "summon minecraft:husk 1000.5 -60 1003.6 {" + still + "}");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+        });
+        commands(1, "followup energy 10");
+        serverCheck(5, "(FINAL STRIKE ready, all 10 ENERGY; as things are, something can hurt it)", player -> {
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            boolean hurt = player.hurt(player.damageSources().generic(), 1);
+            return com.omori.omorimod.followup.FollowUps.armForTests(player, finalStrike) && hurt;
+        });
+        serverCheck(12, "its knife hit lands: FINAL STRIKE (its 10 ENERGY taken); its target's mind off, OMORI held", player -> {
+            Husk husk = followUpHusk(player);
+            if (husk == null) {
+                return false;
+            }
+            was[0] = husk.position();
+            was[1] = player.position();
+            husk.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(husk);
+            heart[0] = husk.getHealth();
+            return com.omori.omorimod.followup.FollowUps.running(player) == finalStrike && OmoriBattle.energy(player) == 0 && husk.isNoAi()
+                    && com.omori.omorimod.followup.FollowUps.held(player);
+        });
+        until(10, "its client: a camera of its own to one side of the two, its keys doing nothing; FINAL STRIKE's own cuts over its target", () ->
+                com.omori.omorimod.client.FollowUpClient.cameraForTests() && com.omori.omorimod.client.ForestStoryClient.cinematicForTests()
+                        && com.omori.omorimod.client.FollowUpClient.locked()
+                        && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.FINAL_STRIKE
+                        && com.omori.omorimod.client.SkillAnimations.shownForTests().contains("final_strike ffffffff"));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        serverCheck(6, "meanwhile nothing hurts OMORI, and it hits nothing itself", player -> {
+            Husk husk = followUpHusk(player);
+            float mine = player.getHealth(), its = husk.getHealth();
+            player.invulnerableTime = 0;
+            boolean hurt = player.hurt(player.damageSources().generic(), 4);
+            fullSwing(player);
+            player.attack(husk);
+            return !hurt && player.getHealth() == mine && husk.getHealth() == its;
+        });
+        int[] waits = {6, 10, 10, 10, 10, 8, 6, 4, 3, 3, 4, 6};
+        for (int i = 0; i < waits.length; i++) {
+            int shot = i + 1;
+            step(waits[i], () -> screenshot("omoritest_followups_final_" + shot + ".png"));
+        }
+        step(1, () -> check("...held where it was (its key to go forward down all along)", mc.player.position().distanceTo(was[1]) < 0.3));
+        serverUntil(60, "its last cut: over", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
+        serverCheck(1, "...its target's mind back on; FINAL STRIKE's cuts, half as much again", player -> {
+            Husk husk = followUpHusk(player);
+            float took = heart[0] - husk.getHealth();
+            double whole = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * 1.5 * 16 / 14;
+            LOGGER.info("[OMORITEST] FINAL STRIKE as a follow-up took {} (plain: {}; the skill's own would be {})", took, whole, whole / 1.5);
+            return !husk.isNoAi() && took > whole * 0.7 && took < whole * 1.6 && !com.omori.omorimod.followup.FollowUps.held(player);
+        });
+        until(10, "its camera back in its head, its keys its own again", () -> !com.omori.omorimod.client.FollowUpClient.cameraForTests()
+                && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests() && !com.omori.omorimod.client.FollowUpClient.locked());
+        step(8, () -> {
+            check("...it goes forward again", mc.player.position().distanceTo(was[1]) > 0.5);
+            mc.options.keyUp.setDown(false);
+            screenshot("omoritest_followups_final_after.png");
+        });
+        serverCheck(25, "...its target thrown about four blocks by its last cut", player -> {
+            Husk husk = followUpHusk(player);
+            double far = husk.position().subtract(was[0]).horizontalDistance();
+            LOGGER.info("[OMORITEST] FINAL STRIKE: thrown {} blocks", far);
+            return far > 3 && far < 5.2;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", "gamemode creative");
+
+        section("followups.poses");
+        // Each motion of theirs gone through by the real model, seen from its right side and from before it: a frame every
+        // other tick (the pictures are put side by side afterwards, to look at how it moves).
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "time set noon", "effect clear @s", "emotion @s neutral", "mari reset", "followup stage unlocked",
+                "omoriknife set shiny_knife", arena, "kill @e[type=husk,distance=..40]", "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            mc.options.keyUp.setDown(false);
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+        });
+        Object[][] motions = {{"again", com.omori.omorimod.network.FollowUpActPayload.ATTACK_AGAIN, com.omori.omorimod.followup.FollowUps.AGAIN_TICKS},
+                {"trip", com.omori.omorimod.network.FollowUpActPayload.TRIP, com.omori.omorimod.followup.FollowUps.TRIP_TICKS},
+                {"final", com.omori.omorimod.network.FollowUpActPayload.FINAL_STRIKE,
+                        com.omori.omorimod.skill.SkillEffects.finalStrikeLastCut() + com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_AFTER},
+                {"down", com.omori.omorimod.network.FollowUpActPayload.DOWN, com.omori.omorimod.followup.FollowUps.DOWN_TICKS},
+                {"held", com.omori.omorimod.network.FollowUpActPayload.HELD,
+                        com.omori.omorimod.skill.SkillEffects.finalStrikeLastCut() + com.omori.omorimod.followup.FollowUps.HELD_AFTER}};
+        for (Object[] motion : motions) {
+            String name = (String) motion[0];
+            int act = (Integer) motion[1], ticks = (Integer) motion[2];
+            for (String view : new String[]{"side", "front"}) {
+                step(8, () -> {
+                    if (view.equals("side")) {
+                        cameraAt(new Vec3(1000.5 - 3.6, -59.0, 1000.9), new Vec3(1000.5, -59.15, 1000.9));
+                    } else {
+                        cameraAt(new Vec3(1000.5 - 2.1, -58.9, 1000.5 + 3.2), new Vec3(1000.5, -59.15, 1000.75));
+                    }
+                });
+                step(6, () -> com.omori.omorimod.client.FollowUpClient.showForTests(mc.player, act, ticks));
+                // (The short ones tick by tick, the long ones every other.)
+                int every = ticks <= 30 ? 1 : 2;
+                for (int t = 1; t <= ticks; t += every) {
+                    int at = t;
+                    step(t == 1 ? 1 : every, () -> screenshot(String.format("omoritest_pose_%s_%s_%03d.png", name, view, at)));
+                }
+                step(4, () -> check("(" + name + " gone through, seen from its " + view + ")", com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == -1));
+            }
+        }
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+
+        section("followups.down");
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "time set noon", "effect clear @s", "emotion @s neutral", "mari reset", "followup stage unlocked",
+                arena, "kill @e[type=husk,distance=..40]", "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            mc.options.keyUp.setDown(false);
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+            cameraAt(new Vec3(1003.4, -58.6, 1002.6), new Vec3(1000.5, -59.2, 1000.3));
+        });
+        step(5, () -> com.omori.omorimod.network.FollowUpActPayload.clientHandler.accept(new com.omori.omorimod.network.FollowUpActPayload(
+                mc.player.getId(), -1, com.omori.omorimod.network.FollowUpActPayload.HELD, 0, 40)));
+        step(12, () -> {
+            check("FINAL STRIKE done to a player (its client told): its keys do nothing, it guards itself", com.omori.omorimod.client.FollowUpClient.locked()
+                    && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.HELD);
+            screenshot("omoritest_followups_held.png");
+        });
+        step(32, () -> check("...over: its own again", !com.omori.omorimod.client.FollowUpClient.locked()
+                && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == -1));
+        serverCheck(1, "a player shoved over by TRIP (its own end of it): down, held still", player -> {
+            was[1] = player.position();
+            com.omori.omorimod.followup.FollowUps.down(player, player);
+            return com.omori.omorimod.followup.FollowUps.held(player);
+        });
+        until(10, "its client: thrown onto its back, its keys doing nothing", () -> com.omori.omorimod.client.FollowUpClient.locked()
+                && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.DOWN);
+        int[] downAt = {3, 5, 10, 14, 6, 5, 4};
+        for (int i = 0; i < downAt.length; i++) {
+            int shot = i + 1;
+            step(downAt[i], () -> screenshot("omoritest_followups_down_" + shot + ".png"));
+        }
+        serverUntil(40, "...up again after its 50 ticks: free", player -> !com.omori.omorimod.followup.FollowUps.held(player));
+        // In its own eyes (the camera its own again: only then do its keys move it at all): down there with it, its key to
+        // go forward doing nothing until it is up.
+        step(5, () -> cameraAt(null, null));
+        serverCheck(5, "(shoved over again, its key to go forward held down)", player -> {
+            was[1] = player.position();
+            com.omori.omorimod.followup.FollowUps.down(player, player);
+            return true;
+        });
+        step(2, () -> mc.options.keyUp.setDown(true));
+        step(16, () -> {
+            double eyes = mc.gameRenderer.getMainCamera().getPosition().y - mc.player.getY();
+            LOGGER.info("[OMORITEST] down: its eyes {} over its feet", eyes);
+            check("in its own eyes: down on the floor with it", eyes < 0.8);
+            screenshot("omoritest_followups_down_first_person.png");
+        });
+        step(22, () -> check("...it has not moved, its key to go forward down all along", com.omori.omorimod.client.FollowUpClient.locked()
+                && mc.player.position().distanceTo(was[1]) < 0.3));
+        step(24, () -> {
+            double eyes = mc.gameRenderer.getMainCamera().getPosition().y - mc.player.getY();
+            check("...up again: its eyes back up, its keys its own (it goes forward)", eyes > 1.4 && !com.omori.omorimod.client.FollowUpClient.locked()
+                    && mc.player.position().distanceTo(was[1]) > 0.5);
+            mc.options.keyUp.setDown(false);
+        });
+        // The same for a player FINAL STRIKE is done to: its key does nothing meanwhile.
+        serverCheck(10, "(where it stands)", player -> {
+            was[1] = player.position();
+            return true;
+        });
+        step(1, () -> {
+            com.omori.omorimod.client.FollowUpClient.showForTests(mc.player, com.omori.omorimod.network.FollowUpActPayload.HELD, 30);
+            mc.options.keyUp.setDown(true);
+        });
+        step(22, () -> check("held by a FINAL STRIKE done to it: its key to go forward does nothing", com.omori.omorimod.client.FollowUpClient.locked()
+                && mc.player.position().distanceTo(was[1]) < 0.3));
+        step(20, () -> {
+            check("...over: it goes forward", !com.omori.omorimod.client.FollowUpClient.locked() && mc.player.position().distanceTo(was[1]) > 0.5);
+            mc.options.keyUp.setDown(false);
+            mc.options.hideGui = false;
+        });
     }
 
     /** One of ABBI's pools: the block of its TENTACLE there, and its puddle's block entity. */

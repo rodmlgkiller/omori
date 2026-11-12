@@ -77,6 +77,18 @@ public final class OmoriBattle {
         return get(player).energy();
     }
 
+    /** ENERGY spent (OMORI's follow-ups: followup/FollowUps), as much of it as there is. */
+    public static void spendEnergy(ServerPlayer player, int amount) {
+        BattleState state = get(player);
+        set(player, state.withEnergy(state.energy() - amount));
+    }
+
+    /** Its ENERGY set (tests, commands): in a fight from now, as if just hit. */
+    public static void setEnergyForTests(ServerPlayer player, int energy) {
+        LAST_HIT.put(player.getUUID(), (long) player.server.getTickCount());
+        set(player, new BattleState(true, Math.clamp(energy, 0, BattleState.MAX_ENERGY), get(player).discountReady()));
+    }
+
     /** The JUICE {@code skill} costs this player now: half (rounded down, as in OMORI) if SALES TAG's discount is there. */
     public static int skillCost(Player player, Skill skill) {
         return hasDiscount(player) ? skill.juiceCost() / 2 : skill.juiceCost();

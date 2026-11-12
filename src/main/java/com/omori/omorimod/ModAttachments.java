@@ -271,6 +271,17 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /**
+     * omori:follow_ups, players only: how far that player has come with THE ABYSS's red sphere (followup/FollowUps: 0 not
+     * found yet; 1 absorbed, TV GIRL waiting for it at her TV; 2 she has remade OMORI's follow-ups: it has them). Kept on
+     * death.
+     */
+    public static final Supplier<AttachmentType<Integer>> FOLLOW_UPS = ATTACHMENTS.register("follow_ups",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(Codec.INT, stage -> stage != 0)
+                    .copyOnDeath()
+                    .build());
+
     private ModAttachments() {
     }
 }

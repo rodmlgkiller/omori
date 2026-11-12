@@ -382,6 +382,42 @@ public final class SkillEffects {
         }
     }
 
+    /** When each of FINAL STRIKE's cuts falls (ticks after it begins): its OMORI's arm, client/FollowUpClient. */
+    public static int[] finalStrikeCuts() {
+        return FINAL_STRIKE_HIT_TICKS.clone();
+    }
+
+    /** When FINAL STRIKE's last cut, the big slash, falls (ticks after it begins). */
+    public static int finalStrikeLastCut() {
+        return FINAL_STRIKE_HIT_TICKS[FINAL_STRIKE_HIT_TICKS.length - 1];
+    }
+
+    /**
+     * FINAL STRIKE's cuts on one foe only, {@code times} as hard (OMORI's follow-up: followup/FollowUps): its animation
+     * over it, each cut as the skill's (its share of what the armor leaves of ATTACK x 3, 4, 5 or 6 by OMORI's emotion's
+     * stage, the last one three cuts' worth), its knife heard as each lands; {@code after}: once the last has fallen.
+     */
+    public static void finalStrikeOn(ServerPlayer caster, LivingEntity target, float times, Runnable after) {
+        SkillUtil.showAnimation(caster, target, Skill.FINAL_STRIKE);
+        for (int cut = 0; cut < FINAL_STRIKE_HIT_TICKS.length; cut++) {
+            boolean last = cut == FINAL_STRIKE_HIT_TICKS.length - 1;
+            float weight = last ? FINAL_STRIKE_LAST_CUT : 1;
+            later(FINAL_STRIKE_HIT_TICKS[cut], () -> {
+                if (stillThere(target) && caster.isAlive() && !caster.isRemoved()) {
+                    float total = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier()) * times;
+                    float damage = afterArmor(target, total, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL))
+                            / FINAL_STRIKE_HIT_TICKS.length * weight;
+                    if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage)) {
+                        ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+                    }
+                }
+                if (last) {
+                    after.run();
+                }
+            });
+        }
+    }
+
     /** {@code damage} after the target's armor, as a hit of {@code source} would take it (omori players: OmoriArmor). */
     private static float afterArmor(LivingEntity target, float damage, DamageSource source) {
         if (source.is(DamageTypeTags.BYPASSES_ARMOR)) {
