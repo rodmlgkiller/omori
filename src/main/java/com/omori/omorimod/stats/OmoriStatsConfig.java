@@ -34,14 +34,14 @@ public final class OmoriStatsConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEART, JUICE, ATTACK, DEFENSE, SPEED, LUCK, HIT;
     private static final ModConfigSpec.DoubleValue MAX_ARMOR_REDUCTION;
     /** Damage taken by SAD / DEPRESSED / MISERABLE and ANGRY / ENRAGED / FURIOUS (see {@link #EMOTIONS_MULTIPLY_DAMAGE}). */
-    static final List<Double> DEFAULT_SAD_TAKEN = List.of(0.9, 0.85, 0.8), DEFAULT_ANGRY_TAKEN = List.of(1.2, 1.3, 1.4);
+    static final List<Double> DEFAULT_SAD_TAKEN = List.of(0.9, 0.85, 0.8), DEFAULT_ANGRY_TAKEN = List.of(1.25, 1.35, 1.5);
     /**
      * What an emotion multiplies as a whole, once, and not through a stat (EmotionEffects): how fast an OMORI's attack
      * comes back (HAPPY / ECSTATIC / MANIC, SAD / DEPRESSED / MISERABLE) and its whole hit, its knife's part too (ANGRY /
      * ENRAGED / FURIOUS): the user's numbers.
      */
     static final List<Double> DEFAULT_HAPPY_ATTACK_SPEED = List.of(1.15, 1.3, 1.5), DEFAULT_SAD_ATTACK_SPEED = List.of(0.9, 0.8, 0.7),
-            DEFAULT_ANGRY_ATTACK = List.of(1.15, 1.3, 1.5);
+            DEFAULT_ANGRY_ATTACK = List.of(1.25, 1.5, 1.8);
     private static final ModConfigSpec.BooleanValue EMOTIONS_MULTIPLY_DAMAGE;
     private static final ModConfigSpec.ConfigValue<List<? extends Double>> SAD_TAKEN, ANGRY_TAKEN, HAPPY_ATTACK_SPEED, SAD_ATTACK_SPEED, ANGRY_ATTACK;
     /** How much of an emotion's HIT penalty a charm's HIT over 100 can make up for (OmoriStats#hitFeeling). */

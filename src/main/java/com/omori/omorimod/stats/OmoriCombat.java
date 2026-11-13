@@ -104,7 +104,7 @@ public final class OmoriCombat {
                 return;
             }
             critical = event.getSource().is(OmoriDamageTypes.ALWAYS_CRITICAL)
-                    || !event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE)
+                    || !event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE) && !event.getSource().is(OmoriDamageTypes.NEVER_CRITICAL)
                     && random.nextDouble() * 100 < OmoriStats.current(attacker).luck();
             if (critical) {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
@@ -251,7 +251,9 @@ public final class OmoriCombat {
         LivingEntity target = event.getEntity();
         ServerPlayer attacker = omoriPlayer(event.getSource().getEntity());
         if ((attacker != null && attacker != target) || omoriPlayer(target) != null) {
-            Popups.showAround(target, CRITICAL_HITS.remove(target) ? Popup.HP_CRITICAL : Popup.HP_DAMAGE, shown);
+            // (A cut of the follow-up FINAL STRIKE its player did not time: in grey.)
+            boolean critical = CRITICAL_HITS.remove(target);
+            Popups.showAround(target, event.getSource().is(OmoriDamageTypes.SKILL_MISTIMED) ? Popup.HP_WEAK : critical ? Popup.HP_CRITICAL : Popup.HP_DAMAGE, shown);
         }
         if (attacker != null && attacker != target && event.getSource().getDirectEntity() == attacker
                 && !event.getSource().is(OmoriDamageTypes.IS_SKILL)) {

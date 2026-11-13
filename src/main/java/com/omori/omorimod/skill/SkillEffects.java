@@ -392,40 +392,47 @@ public final class SkillEffects {
         return FINAL_STRIKE_HIT_TICKS[FINAL_STRIKE_HIT_TICKS.length - 1];
     }
 
-    /**
-     * FINAL STRIKE's cuts on one foe only, {@code times} as hard (OMORI's follow-up: followup/FollowUps): its animation
-     * over it, each cut as the skill's (its share of what the armor leaves of ATTACK x 3, 4, 5 or 6 by OMORI's emotion's
-     * stage, the last one three cuts' worth), its knife heard as each lands; {@code after}: once the last has fallen.
-     */
-    public static void finalStrikeOn(ServerPlayer caster, LivingEntity target, float times, Runnable after) {
+    /** FINAL STRIKE's animation over one foe only (OMORI's follow-up: followup/FollowUps, which has its cuts fall: {@link #finalStrikeCut}). */
+    public static void finalStrikeShown(ServerPlayer caster, LivingEntity target) {
         SkillUtil.showAnimation(caster, target, Skill.FINAL_STRIKE);
-        for (int cut = 0; cut < FINAL_STRIKE_HIT_TICKS.length; cut++) {
-            boolean last = cut == FINAL_STRIKE_HIT_TICKS.length - 1;
-            float weight = last ? FINAL_STRIKE_LAST_CUT : 1;
-            later(FINAL_STRIKE_HIT_TICKS[cut], () -> {
-                if (stillThere(target) && caster.isAlive() && !caster.isRemoved()) {
-                    float total = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier()) * times;
-                    float damage = afterArmor(target, total, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL))
-                            / FINAL_STRIKE_HIT_TICKS.length * weight;
-                    if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage)) {
-                        ModSounds.playAt(target, ModSounds.KNIFE_HIT);
-                    }
-                }
-                if (last) {
-                    after.run();
-                }
-            });
+    }
+
+    /**
+     * One of FINAL STRIKE's cuts on one foe only (OMORI's follow-up: followup/FollowUps), now: as the skill's (its share of
+     * what the armor leaves of ATTACK x 3, 4, 5 or 6 by OMORI's emotion's stage, {@code times} as hard; the last one three
+     * cuts' worth), and of that, {@code share}; its knife heard as it lands. {@code mistimed}: one its player did not time
+     * (followup/StrikeTiming): never critical, its damage shown in grey (OmoriDamageTypes.SKILL_MISTIMED), its knife
+     * heard dull.
+     */
+    public static void finalStrikeCut(ServerPlayer caster, LivingEntity target, int cut, float times, float share, boolean mistimed) {
+        if (!stillThere(target) || !caster.isAlive() || caster.isRemoved()) {
+            return;
+        }
+        float weight = cut == FINAL_STRIKE_HIT_TICKS.length - 1 ? FINAL_STRIKE_LAST_CUT : 1;
+        float total = (float) caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + EmotionUtil.get(caster).tier()) * times;
+        float damage = afterArmor(target, total, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL)) / FINAL_STRIKE_HIT_TICKS.length * weight * share;
+        if (target.hurt(OmoriDamageTypes.source(caster, mistimed ? OmoriDamageTypes.SKILL_MISTIMED : OmoriDamageTypes.SKILL_ARMOR_APPLIED), damage)) {
+            if (mistimed) {
+                target.level().playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.KNIFE_HIT, net.minecraft.sounds.SoundSource.PLAYERS, 0.45F, 0.7F);
+            } else {
+                ModSounds.playAt(target, ModSounds.KNIFE_HIT);
+            }
         }
     }
 
-    /** {@code damage} after the target's armor, as a hit of {@code source} would take it (omori players: OmoriArmor). */
+    /**
+     * {@code damage} after the target's armor, as a hit of {@code source} would take it (omori players: OmoriArmor), and
+     * after what its emotion makes of what it takes (SAD less, ANGRY more: EmotionEffects#damageTaken, which a hit with
+     * its armor already worked out goes by unseen, as one that has no armor in its way).
+     */
     private static float afterArmor(LivingEntity target, float damage, DamageSource source) {
         if (source.is(DamageTypeTags.BYPASSES_ARMOR)) {
             return damage;
         }
-        return OmoriArmor.applies(target) ? OmoriArmor.damageAfterAbsorb(target, damage, source)
+        float left = OmoriArmor.applies(target) ? OmoriArmor.damageAfterAbsorb(target, damage, source)
                 : CombatRules.getDamageAfterAbsorb(target, damage, source, target.getArmorValue(),
                 (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+        return (float) (left * com.omori.omorimod.stats.EmotionEffects.damageTaken(EmotionUtil.get(target)));
     }
 
     /**

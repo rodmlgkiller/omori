@@ -16,7 +16,7 @@ import com.omori.omorimod.emotion.Emotion;
  * over (through its SPEED and again by itself): a MANIC OMORI hit two and a half times as often as a NEUTRAL one, a
  * MISERABLE one less than half as often.</li>
  * <li>{@code attack}: ANGRY, ENRAGED and FURIOUS multiply an OMORI's whole hit, its knife's part too
- * (emotions.angryAttack: 1.15 / 1.3 / 1.5; OmoriStatsApplier), and its ATK as shown by as much. It was OMORI's x1.3 /
+ * (emotions.angryAttack: 1.25 / 1.5 / 1.8; OmoriStatsApplier), and its ATK as shown by as much. It was OMORI's x1.3 /
  * 1.5 / 2 on its ATK alone, a tenth of which is the smaller part of its hit: next to nothing at low levels.</li>
  * </ul>
  * (And what a charm's HIT makes up for of {@code hitPenalty}: OmoriStats#hitFeeling.)

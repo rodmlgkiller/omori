@@ -22,9 +22,11 @@ import java.util.Random;
  * <ul>
  * <li>ATTACK AGAIN's and TRIP's bubbles: as they are in the mod's textures/combat.png ("BUBBLES AND NUMBERS").</li>
  * <li>FINAL STRIKE's: RELEASE ENERGY!'s burst there (it has that one's place: the follow-up for all ten ENERGY), its
- * letters taken off (each row filled with the burst's own colour there) and FINAL STRIKE! written in their place in
- * their manner: fat letters of OMORI's own font, outlined in black, a purple shadow under them, their colours going
- * through RELEASE ENERGY!'s own (sampled from it), each a little askew.</li>
+ * letters taken off (each row filled with the burst's own colour there), the whole of it turned black and white (the
+ * user's: "que el color de la skill follow up final strike este en color blanco y negro": its inside the clouds' own
+ * white, its outline black, as the other two are; so an emotion colours all three alike) and FINAL STRIKE! written in
+ * RELEASE ENERGY!'s letters' place in the clouds' letters' manner: fat letters of OMORI's own font, light grey, outlined
+ * in black, a black shadow under them, each a little askew.</li>
  * <li>TV GIRL's sign: the second row of OMORI's img/system/quest.png (the white balloon with the black bulb, four
  * frames), as it is.</li>
  * </ul>
@@ -37,18 +39,22 @@ public class FollowUpArt {
     /** RELEASE ENERGY!'s burst in combat.png, and its letters in it (the burst's own pixels). */
     static final int BURST_X = 743, BURST_Y = 935, BURST_W = 124, BURST_H = 94;
     static final int LETTERS_X0 = 19, LETTERS_Y0 = 22, LETTERS_X1 = 110, LETTERS_Y1 = 75;
-    /** The lines written in their place: where each one's middle is (the burst's pixels), and its letters' colours. */
+    /** The lines written in their place: where each one's middle is (the burst's pixels), and its letters' grey (the clouds' letters'). */
     static final String[] LINES = {"FINAL", "STRIKE!"};
     static final double[] LINE_Y = {36.5, 60.5};
     static final double LINE_X = 64.5;
-    static final int[][] COLOURS = {
-            {0xFC9F80, 0xF7D090, 0xF8F795, 0xC1F28D, 0x82F5A9},
-            {0x8CFBF8, 0x88D4F0, 0x8CB8F6, 0xA9B4FA, 0xCECFFF, 0xD6C3FF, 0xF4ADFC}};
+    static final int LETTER = 0xD4D4D4;
     /** How tall a letter is (the burst's pixels), how much fatter than the font's, its black outline, its shadow's way. */
     static final double TALL = 15, FAT = 2.5, OUTLINE = 2.4, SHADOW = 1.3, GAP = -0.4;
     /** How wide its longest line may be (RELEASE ENERGY!'s were): the font's letters squeezed to that (all alike). */
     static final double FIT = 85;
-    static final int INK = 0x050318, SHADE = 0x4A1070;
+    static final int INK = 0x000000, SHADE = 0x000000;
+    /**
+     * Black and white: how light a pixel of the burst has to be to be all its inside's white (the clouds' own), and how
+     * dark to be all black (its outline); between the two, between them.
+     */
+    static final int WHITE = 0xF4;
+    static final double DARK = 0.34, LIGHT = 0.74;
     /** Drawn this many times as big, then brought down: soft edges, as the others' are. */
     static final int FINE = 8;
 
@@ -62,6 +68,7 @@ public class FollowUpArt {
         BufferedImage burst = new BufferedImage(BURST_W, BURST_H, BufferedImage.TYPE_INT_ARGB);
         burst.getGraphics().drawImage(combat.getSubimage(BURST_X, BURST_Y, BURST_W, BURST_H), 0, 0, null);
         unletter(burst);
+        monochrome(burst);
         letter(burst, Font.createFont(Font.TRUETYPE_FONT, new File(assets, "font/omori_game.ttf")));
         ImageIO.write(canvas(burst), "png", new File(out, "final_strike.png"));
         System.out.println("bubbles: attack_again, trip, final_strike (" + W + "x" + H + ")");
@@ -70,6 +77,22 @@ public class FollowUpArt {
             File sign = new File(assets, "textures/entity/tv_house/quest.png");
             ImageIO.write(quest.getSubimage(0, 24, 128, 24), "png", sign);
             System.out.println("sign: " + sign.getName() + " (4 frames of 32x24)");
+        }
+    }
+
+    /**
+     * The burst in black and white: each pixel by how light it is, its pale inside all the clouds' white, its dark outline
+     * all black (the coloured fringe between them: greys), as see-through as it was.
+     */
+    static void monochrome(BufferedImage burst) {
+        for (int y = 0; y < burst.getHeight(); y++) {
+            for (int x = 0; x < burst.getWidth(); x++) {
+                int p = burst.getRGB(x, y);
+                double light = (0.299 * (p >> 16 & 255) + 0.587 * (p >> 8 & 255) + 0.114 * (p & 255)) / 255;
+                double t = Math.max(0, Math.min(1, (light - DARK) / (LIGHT - DARK)));
+                int grey = (int) Math.round(WHITE * t * t * (3 - 2 * t));
+                burst.setRGB(x, y, p & 0xFF000000 | grey << 16 | grey << 8 | grey);
+            }
         }
     }
 
@@ -209,7 +232,7 @@ public class FollowUpArt {
                 g.fill(ink);
             }
             for (int i = 0; i < placed.size(); i++) {
-                g.setColor(new Color(COLOURS[line][Math.min(i, COLOURS[line].length - 1)]));
+                g.setColor(new Color(LETTER));
                 g.fill(placed.get(i));
             }
         }

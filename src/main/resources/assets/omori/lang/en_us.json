@@ -38,7 +38,7 @@
   "followup.omori.trip": "TRIP",
   "followup.omori.trip.description": "For 5 seconds, whoever comes within 4 blocks is shoved over.",
   "followup.omori.final_strike": "FINAL STRIKE",
-  "followup.omori.final_strike.description": "Your next knife hit unleashes FINAL STRIKE, 50% stronger.",
+  "followup.omori.final_strike.description": "Your next knife hit unleashes FINAL STRIKE. Click each mark as it crosses the middle!",
   "menu.omori.skills.followup.cost": "%s ENERGY",
   "menu.omori.skills.followup.ready": "READY",
   "menu.omori.skills.followup.energy": "ENERGY",

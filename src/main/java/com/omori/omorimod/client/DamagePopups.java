@@ -33,6 +33,8 @@ public final class DamagePopups {
 
     /** Only touched on the client main thread (payload handlers, ticks and rendering all run there). */
     private static final List<Active> ACTIVE = new ArrayList<>();
+    /** For tests: how many props of each kind have come since they were last forgotten. */
+    private static final int[] SEEN = new int[Popup.values().length];
 
     static {
         PopupPayload.clientHandler = DamagePopups::add;
@@ -43,6 +45,7 @@ public final class DamagePopups {
 
     private static void add(PopupPayload payload) {
         ACTIVE.add(new Active(payload.entityId(), payload.popup(), payload.amount(), Util.getMillis()));
+        SEEN[payload.popup().ordinal()]++;
     }
 
     static boolean hasPopups(int entityId) {
@@ -129,5 +132,14 @@ public final class DamagePopups {
     public static void onClone(ClientPlayerNetworkEvent.Clone event) {
         ACTIVE.clear();
         InvulnerablePayload.CLIENT_INVULNERABLE.clear();
+    }
+
+    /** For tests: how many props of that kind have come since {@link #forgetSeenForTests}. */
+    public static int seenForTests(Popup popup) {
+        return SEEN[popup.ordinal()];
+    }
+
+    public static void forgetSeenForTests() {
+        java.util.Arrays.fill(SEEN, 0);
     }
 }

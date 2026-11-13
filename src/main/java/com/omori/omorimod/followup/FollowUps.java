@@ -65,7 +65,8 @@ import java.util.UUID;
  * it is put away). Its ENERGY is taken when it happens: ATTACK AGAIN and FINAL STRIKE on OMORI's next knife hit on
  * someone (its own melee hit, landed; they stay ready until then, or until its fight is over), TRIP on whoever comes
  * within {@link #TRIP_NEAR} blocks in the next {@link #TRIP_WAITS} ticks (not "Mari?", nor its own pets). What they deal
- * is a skill's (skill/OmoriDamageTypes: its HIT, its criticals, its emotion's advantage, as any skill of its).
+ * is a skill's (skill/OmoriDamageTypes: its HIT, its criticals, its emotion's advantage, as any skill of its). FINAL
+ * STRIKE's cuts are its player's to time, each a quarter more or a fifth of what it would be ({@link StrikeTiming}).
  * <p>
  * Meanwhile ({@link #held}): in FINAL STRIKE neither OMORI nor its target moves or does anything (a mob's mind is off;
  * a player's keys do nothing, its client's doing: client/FollowUpClient), and nothing hurts OMORI; a player shoved over
@@ -103,7 +104,10 @@ public final class FollowUps {
      * and the tick it comes down on, thrown as TRIP throws ({@link #TRIP_THROWN_ALONG}, on flat ground).
      */
     public static final int DOWN_TICKS = 50, DOWN_LANDS = 11;
-    /** FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"). */
+    /**
+     * FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"); and each
+     * of them, timed by its player or not, a quarter more or a fifth of that ({@link StrikeTiming}).
+     */
     static final float FINAL_STRIKE_TIMES = 1.5F;
     /**
      * FINAL STRIKE: its last cut is what ends it for its target (thrown, let go);
@@ -154,6 +158,10 @@ public final class FollowUps {
         final LivingEntity target;
         long until;
         boolean mindOff, letGo;
+        /** FINAL STRIKE: its cuts as its player times them; and whether its last is falling right now on a target it has thrown already. */
+        @Nullable
+        Timed timed;
+        boolean late;
 
         Running(FollowUp what, LivingEntity target, long until) {
             this.what = what;
@@ -162,11 +170,24 @@ public final class FollowUps {
         }
     }
 
+    /**
+     * A FINAL STRIKE's cuts as its player times them ({@link StrikeTiming}): what its client has said of each so far
+     * (StrikeTiming.PENDING: nothing yet; HIT: timed; anything else: mistimed), which have come due (their tick here: the
+     * server's own count of them) and which have fallen ({@link #dealt}: 0 not yet, 1 timed, 2 mistimed).
+     */
+    private static final class Timed {
+        final int[] cuts = SkillEffects.finalStrikeCuts();
+        final int[] said = new int[cuts.length], dealt = new int[cuts.length];
+        final boolean[] due = new boolean[cuts.length];
+    }
+
     /** Server thread only. */
     private static final Map<UUID, Armed> ARMED = new HashMap<>();
     private static final Map<UUID, Running> RUNNING = new HashMap<>();
     /** Players shoved over by TRIP: down until then (the server's ticks). */
     private static final Map<UUID, Long> DOWN = new HashMap<>();
+    /** For tests: how each cut of that player's last FINAL STRIKE fell ({@link Timed#dealt}). */
+    private static final Map<UUID, int[]> LAST_STRIKE = new HashMap<>();
 
     private FollowUps() {
     }
@@ -517,13 +538,20 @@ public final class FollowUps {
     // ---------------------------------------------------------------- FINAL STRIKE
 
     /**
-     * FINAL STRIKE's cuts on whom OMORI just hit, half as much again (skill/SkillEffects.finalStrikeOn), neither of them
+     * FINAL STRIKE's cuts on whom OMORI just hit, half as much again (skill/SkillEffects.finalStrikeCut), neither of them
      * moving or doing anything meanwhile (a mob's mind off; a player's client holds it), nothing hurting OMORI; its last
      * cut throws its target four blocks, and that is the end of it.
+     * <p>
+     * Each cut is its player's to time ({@link StrikeTiming}; the user's): timed, a quarter more; mistimed, a fifth, never
+     * critical, shown in grey. Its client says how each went ({@link #timed}); a cut falls on its own tick if that is
+     * known by then (a click a little before its moment, or a mistimed one), else as soon as it is (a click a little
+     * after it), and mistimed if nothing has been said a moment after its window is over ({@link StrikeTiming#waits}).
      */
     private static void finalStrike(ServerPlayer caster, LivingEntity target) {
         int last = SkillEffects.finalStrikeLastCut();
         Running running = begin(caster, target, FollowUp.FINAL_STRIKE, FollowUpActPayload.FINAL_STRIKE, last + FINAL_STRIKE_AFTER);
+        Timed timed = running.timed = new Timed();
+        LAST_STRIKE.put(caster.getUUID(), timed.dealt);
         if (target instanceof Mob mob && !mob.isNoAi()) {
             mob.setNoAi(true);
             running.mindOff = true;
@@ -533,11 +561,35 @@ public final class FollowUps {
             sync(other);
         }
         target.setDeltaMovement(Vec3.ZERO);
-        SkillEffects.finalStrikeOn(caster, target, FINAL_STRIKE_TIMES, () -> {
-            if (RUNNING.get(caster.getUUID()) != running) {
-                return;
+        SkillEffects.finalStrikeShown(caster, target);
+        int ping = caster.connection == null ? 0 : caster.connection.latency();
+        for (int i = 0; i < timed.cuts.length; i++) {
+            int cut = i;
+            SkillEffects.later(timed.cuts[cut], () -> cutDue(caster, running, cut, false));
+            if (cut >= StrikeTiming.FREE) {
+                SkillEffects.later(timed.cuts[cut] + StrikeTiming.waits(timed.cuts, cut, ping), () -> cutDue(caster, running, cut, true));
             }
-            // Its last cut: its target let go (OMORI itself holds its pose a moment more), and thrown.
+        }
+    }
+
+    /**
+     * One of its FINAL STRIKE's cuts has come due ({@code overdue}: its player's word of it has been waited for long
+     * enough). Its last one's own tick is when its target is let go (OMORI itself holds its pose a moment more) and thrown,
+     * whether what that cut deals is known yet or not: what is seen of it all keeps its time, whatever is clicked.
+     */
+    private static void cutDue(ServerPlayer caster, Running running, int cut, boolean overdue) {
+        Timed timed = running.timed;
+        if (timed == null || RUNNING.get(caster.getUUID()) != running) {
+            return;
+        }
+        boolean moment = !timed.due[cut];
+        timed.due[cut] = true;
+        // (Nothing said of it yet: its click may still come, a little after its moment.)
+        if (timed.dealt[cut] == 0 && (overdue || cut < StrikeTiming.FREE || timed.said[cut] != StrikeTiming.PENDING)) {
+            cutFalls(caster, running, cut);
+        }
+        if (moment && cut == timed.cuts.length - 1 && RUNNING.get(caster.getUUID()) == running) {
+            LivingEntity target = running.target;
             running.letGo = true;
             if (running.mindOff && target instanceof Mob mob) {
                 mob.setNoAi(false);
@@ -546,7 +598,48 @@ public final class FollowUps {
             if (both(caster, target)) {
                 thrown(caster, target, THROWN_ALONG, THROWN_UP, null);
             }
-        });
+        }
+    }
+
+    /**
+     * Its player's client on how it timed one of its FINAL STRIKE's cuts (network/StrikeTimingPayload): kept, and if that
+     * cut was waiting for it, it falls now. (Only what it is still waited for: a cut once, and none of the free ones.)
+     */
+    public static void timed(ServerPlayer player, int cut, boolean hit) {
+        Running running = RUNNING.get(player.getUUID());
+        Timed timed = running == null ? null : running.timed;
+        if (timed == null || cut < StrikeTiming.FREE || cut >= timed.cuts.length || timed.dealt[cut] != 0 || timed.said[cut] != StrikeTiming.PENDING) {
+            return;
+        }
+        timed.said[cut] = hit ? StrikeTiming.HIT : StrikeTiming.LATE;
+        if (timed.due[cut]) {
+            cutFalls(player, running, cut);
+        }
+    }
+
+    /**
+     * That cut of its FINAL STRIKE falls, as it was timed (nothing said of it: mistimed); and any before it that has not
+     * yet, first (never out of turn).
+     */
+    private static void cutFalls(ServerPlayer caster, Running running, int cut) {
+        Timed timed = running.timed;
+        LivingEntity target = running.target;
+        for (int i = 0; i <= cut; i++) {
+            if (timed.dealt[i] == 0) {
+                boolean hit = i < StrikeTiming.FREE || timed.said[i] == StrikeTiming.HIT;
+                timed.dealt[i] = hit ? 1 : 2;
+                // (Its last, falling on one thrown by it already, its click a little after its moment or waited for: that throw
+                // is all that moves it. This hit does not knock it on (onKnockBack), so there is nothing new to tell anyone of
+                // how it moves either: a player in the air, moved by its own client, is not set back to what is reckoned here.)
+                boolean told = target.hurtMarked;
+                running.late = running.letGo;
+                SkillEffects.finalStrikeCut(caster, target, i, FINAL_STRIKE_TIMES, hit ? StrikeTiming.TIMED : StrikeTiming.MISTIMED, !hit);
+                if (running.late) {
+                    target.hurtMarked = told;
+                    running.late = false;
+                }
+            }
+        }
     }
 
     // (FINAL STRIKE is done from right up against its target, FINAL_STRIKE_NEAR blocks between the two: OMORI is brought to
@@ -587,7 +680,8 @@ public final class FollowUps {
             return;
         }
         for (Running running : RUNNING.values()) {
-            if (running.target == target && running.what != FollowUp.TRIP && !running.letGo) {
+            // (FINAL STRIKE's last cut, falling on it a moment after it was thrown: that throw is all that moves it.)
+            if (running.target == target && running.what != FollowUp.TRIP && (!running.letGo || running.late)) {
                 event.setCanceled(true);
                 return;
             }
@@ -680,6 +774,7 @@ public final class FollowUps {
         ARMED.clear();
         RUNNING.clear();
         DOWN.clear();
+        LAST_STRIKE.clear();
     }
 
     // ---------------------------------------------------------------- for tests and commands
@@ -692,5 +787,12 @@ public final class FollowUps {
         ARMED.put(player.getUUID(), new Armed(what, player.server.getTickCount()));
         sync(player);
         return true;
+    }
+
+    /** For tests: how each cut of that player's last FINAL STRIKE fell (0: not yet, or never; 1: timed; 2: mistimed), or null. */
+    @Nullable
+    public static int[] lastStrikeForTests(ServerPlayer player) {
+        int[] dealt = LAST_STRIKE.get(player.getUUID());
+        return dealt == null ? null : dealt.clone();
     }
 }

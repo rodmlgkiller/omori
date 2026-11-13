@@ -214,8 +214,8 @@ public final class OmoriTestMod {
         serverCheck(5, "SAD: DEF as it was (11), its SPD x0.8 as a stat; its attack comes back x0.9: 1.2 x1.075 x0.9", player ->
                 near(defense(player), 11) && near(OmoriStats.current(player).speed(), 12) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.161));
         commands(1, "emotion @s angry");
-        serverCheck(5, "ANGRY: its whole hit x1.15 (its knife's 5 and its ATK's 1.3): 7.245; its ATK shown as 13 x1.15; DEF as it was", player ->
-                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 7.245) && near(OmoriStats.current(player).attack(), 14.95) && near(defense(player), 11));
+        serverCheck(5, "ANGRY: its whole hit x1.25 (its knife's 5 and its ATK's 1.3): 7.875; its ATK shown as 13 x1.25; DEF as it was", player ->
+                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 7.875) && near(OmoriStats.current(player).attack(), 16.25) && near(defense(player), 11));
         commands(1, "emotion @s happy");
         serverCheck(5, "HAPPY: its SPD x1.25 as a stat; its attack comes back x1.15: 1.2 x1.075 x1.15; LUCK x2, HIT -10", player -> {
             OmoriStats stats = OmoriStats.current(player);
@@ -11745,6 +11745,63 @@ public final class OmoriTestMod {
     }
 
     /**
+     * FINAL STRIKE's cuts clicked for as a player would (client/StrikeBar: its attack key, pressed as its marks come), by a
+     * plan of a letter a cut: 'H' on its moment, 'h' a tick after it, 'b' a tick before it, 'e' too soon (before its window),
+     * anything else: not at all. Every tick while it lasts ({@link #alongside}); {@code at}: the cut it has got to.
+     */
+    private static void strikeClicks(String plan, int[] at) {
+        var timing = com.omori.omorimod.client.StrikeBar.timingForTests();
+        if (timing == null) {
+            return;
+        }
+        float t = com.omori.omorimod.client.StrikeBar.timeForTests();
+        int[] cuts = com.omori.omorimod.skill.SkillEffects.finalStrikeCuts();
+        while (at[0] < cuts.length) {
+            int cut = at[0];
+            float before = com.omori.omorimod.followup.StrikeTiming.before(cuts, cut), after = com.omori.omorimod.followup.StrikeTiming.after(cuts, cut);
+            float when = switch (cut < plan.length() && cut >= com.omori.omorimod.followup.StrikeTiming.FREE ? plan.charAt(cut) : ' ') {
+                case 'H' -> cuts[cut];
+                case 'h' -> cuts[cut] + 1;
+                case 'b' -> cuts[cut] - 1;
+                case 'e' -> cuts[cut] - before - 1.5F;
+                default -> Float.NaN;
+            };
+            if (Float.isNaN(when)) {
+                // (Nothing to click for: on to the next once its window is over.)
+                if (t <= cuts[cut] + after) {
+                    return;
+                }
+                at[0]++;
+            } else if (t >= when - 0.5F) {
+                com.omori.omorimod.client.StrikeBar.clickForTests();
+                LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] (click for cut %d '%c' at %.2f: %d)", cut, plan.charAt(cut), t, timing.verdict(cut)));
+                at[0]++;
+                return;
+            } else {
+                return;
+            }
+        }
+    }
+
+    /** What the follow-ups' tests' husk took of each hit since {@link #strikeListen} last forgot: how much, and whether it was a mistimed cut's. */
+    private static final java.util.List<float[]> STRIKE_HITS = new java.util.ArrayList<>();
+    private static boolean strikeListening;
+
+    private static void strikeListen() {
+        STRIKE_HITS.clear();
+        if (strikeListening) {
+            return;
+        }
+        strikeListening = true;
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) -> {
+            if (!event.getEntity().level().isClientSide && event.getEntity() instanceof Husk husk && husk.getTags().contains("fu")
+                    && event.getSource().is(com.omori.omorimod.skill.OmoriDamageTypes.IS_SKILL)) {
+                STRIKE_HITS.add(new float[]{event.getNewDamage(), event.getSource().is(com.omori.omorimod.skill.OmoriDamageTypes.SKILL_MISTIMED) ? 1 : 0});
+            }
+        });
+    }
+
+    /**
      * OMORI's follow-ups (the user's): THE ABYSS's red sphere, absorbed in a scene of its own (nobody's target meanwhile),
      * TV GIRL's call; her sign over her house, what she made of it; their three bubbles on the skill wheel (by its ENERGY,
      * by what it feels); ATTACK AGAIN, TRIP and FINAL STRIKE themselves; a player shoved over, a player held.
@@ -12384,6 +12441,12 @@ public final class OmoriTestMod {
             boolean hurt = player.hurt(player.damageSources().generic(), 1);
             return com.omori.omorimod.followup.FollowUps.armForTests(player, finalStrike) && hurt;
         });
+        // (Each of its cuts clicked for as its mark is in the middle of its bar, all through: followups.timing is about that.)
+        int[] clicking = {0};
+        step(1, () -> {
+            clicking[0] = 0;
+            alongside = () -> strikeClicks("HHHHHHHHHHHHHH", clicking);
+        });
         serverCheck(12, "its knife hit lands: FINAL STRIKE (its 10 ENERGY taken); its target's mind off, OMORI held", player -> {
             Husk husk = followUpHusk(player);
             if (husk == null) {
@@ -12428,12 +12491,16 @@ public final class OmoriTestMod {
         }
         step(1, () -> check("...held where it was since (its key to go forward down all along)", mc.player.position().distanceTo(was[1]) < 0.3));
         serverUntil(60, "its last cut: over", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
-        serverCheck(1, "...its target's mind back on; FINAL STRIKE's cuts, half as much again", player -> {
+        step(1, () -> alongside = null);
+        serverCheck(1, "...its target's mind back on; FINAL STRIKE's cuts, half as much again, and every one timed: a quarter more", player -> {
             Husk husk = followUpHusk(player);
             float took = heart[0] - husk.getHealth();
-            double whole = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * 1.5 * 16 / 14;
-            LOGGER.info("[OMORITEST] FINAL STRIKE as a follow-up took {} (plain: {}; the skill's own would be {})", took, whole, whole / 1.5);
-            return !husk.isNoAi() && took > whole * 0.7 && took < whole * 1.6 && !com.omori.omorimod.followup.FollowUps.held(player);
+            double whole = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * 1.5 * 16 / 14 * 1.25;
+            int[] fell = com.omori.omorimod.followup.FollowUps.lastStrikeForTests(player);
+            LOGGER.info("[OMORITEST] FINAL STRIKE as a follow-up took {} (plain, all timed: {}; the skill's own would be {}); its cuts fell {}", took, whole,
+                    whole / 1.5 / 1.25, java.util.Arrays.toString(fell));
+            return !husk.isNoAi() && took > whole * 0.7 && took < whole * 1.6 && !com.omori.omorimod.followup.FollowUps.held(player)
+                    && fell != null && java.util.Arrays.stream(fell).allMatch(how -> how == 1);
         });
         until(10, "its camera back in its head, its keys its own again", () -> !com.omori.omorimod.client.FollowUpClient.cameraForTests()
                 && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests() && !com.omori.omorimod.client.FollowUpClient.locked());
@@ -12449,6 +12516,236 @@ public final class OmoriTestMod {
             return far > 3 && far < 5.2;
         });
         commands(1, "kill @e[type=husk,distance=..40]", "gamemode creative");
+
+        // FINAL STRIKE's cuts timed by its player (the user's: "mientras dure habra una barra central que no tape la animacion
+        // en la que vendran deslizandose de izquierda a derecha marcas en el que el jugador debera timear los clicks cuando
+        // estas pasen por el centro para acertar cada corte ... si se hace click antes de tiempo el proximo corte fallara ...
+        // si no se hace click cuando esta pasa del medio tambien se indica, los golpes fallados solamente haran un 20% del
+        // daño original y no podran ser criticos y su damage prop sera gris y ... cada corte del follow up hara un 25% mas daño").
+        section("followups.timing");
+        int[] strikeCuts = com.omori.omorimod.skill.SkillEffects.finalStrikeCuts();
+        final int pending = com.omori.omorimod.followup.StrikeTiming.PENDING, timedHit = com.omori.omorimod.followup.StrikeTiming.HIT,
+                tooSoon = com.omori.omorimod.followup.StrikeTiming.EARLY, tooLate = com.omori.omorimod.followup.StrikeTiming.LATE;
+        // The count itself first (followup/StrikeTiming: no game in it).
+        step(1, () -> {
+            var count = new com.omori.omorimod.followup.StrikeTiming(strikeCuts);
+            check("its first cut (a tenth of a second after the hit that sets it off) needs no click: timed from the start; the next to judge is the second",
+                    count.verdict(0) == timedHit && count.next() == 1 && count.verdict(1) == pending);
+            check("a click before that first cut has fallen is nobody's (whoever was hitting away as it began)", count.click(1) == -1 && count.click(3.5F) == -1
+                    && count.next() == 1);
+            check("a click too soon (before its mark is in the middle): the cut coming is mistimed", count.click(5) == 1 && count.verdict(1) == tooSoon && count.next() == 2);
+            var again = new com.omori.omorimod.followup.StrikeTiming(strikeCuts);
+            check("a click on its moment: timed (and by how much it was off)", again.click(11.4F) == 1 && again.verdict(1) == timedHit && Math.abs(again.off(1) - 0.4F) < 1e-4);
+            check("...the same click twice (a worn mouse) is one", again.click(11.6F) == -1 && again.next() == 2);
+            check("...2.5 ticks either side of a cut are its own: 18.5 to 23.5 of the one at 21", !again.open(18.4F) && again.open(18.6F) && again.open(23.4F) && !again.open(23.6F));
+            check("...nobody clicks: mistimed once its window is over, and the next is the one after", again.pass(23.4F) == -1 && again.pass(23.6F) == 2
+                    && again.verdict(2) == tooLate && again.next() == 3);
+            check("...several gone by with no click: all of them mistimed at once", again.pass(46) == 3 && again.next() == 6 && again.verdict(3) == tooLate
+                    && again.verdict(4) == tooLate && again.verdict(5) == tooLate);
+            check("where its cuts come fast (three ticks apart) a cut's own time is half the way to its neighbours: 1.5 ticks",
+                    com.omori.omorimod.followup.StrikeTiming.before(strikeCuts, 10) == 1.5F && com.omori.omorimod.followup.StrikeTiming.after(strikeCuts, 9) == 1.5F
+                            && com.omori.omorimod.followup.StrikeTiming.before(strikeCuts, 1) == 2.5F && com.omori.omorimod.followup.StrikeTiming.after(strikeCuts, 13) == 2.5F);
+            var soon = new com.omori.omorimod.followup.StrikeTiming(strikeCuts);
+            soon.pass(62);
+            check("...a second click right after a timed one, before the next cut's time has begun: that next one is mistimed", soon.click(64.2F) == 9
+                    && soon.verdict(9) == timedHit && soon.click(65.2F) == 10 && soon.verdict(10) == tooSoon);
+            var fast = new com.omori.omorimod.followup.StrikeTiming(strikeCuts);
+            fast.pass(62);
+            check("...three clicks a tenth and a half of a second apart: the three fast cuts, timed", fast.click(64) == 9 && fast.click(67.2F) == 10 && fast.click(69.8F) == 11
+                    && fast.verdict(9) == timedHit && fast.verdict(10) == timedHit && fast.verdict(11) == timedHit && fast.hits() == 4);
+            check("the server waits for word of a cut its window and a little more (6 ticks; 5 for a fast one; more for a far player)",
+                    com.omori.omorimod.followup.StrikeTiming.waits(strikeCuts, 1, 0) == 6 && com.omori.omorimod.followup.StrikeTiming.waits(strikeCuts, 9, 0) == 5
+                            && com.omori.omorimod.followup.StrikeTiming.waits(strikeCuts, 1, 100) == 8 && com.omori.omorimod.followup.StrikeTiming.waits(strikeCuts, 1, 5000) == 12);
+        });
+        // What its bubble tells it does, in both languages: no more than two lines of its box on the wheel (288 of the screen's
+        // units across, OMORI's menu letters): a third would run over its own bubble on a small screen.
+        step(1, () -> {
+            for (String language : new String[]{"en_us", "es_es"}) {
+                try (var in = mc.getResourceManager().open(ResourceLocation.fromNamespaceAndPath("omori", "lang/" + language + ".json"));
+                     var reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
+                    String tells = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().get("followup.omori.final_strike.description").getAsString();
+                    var lines = mc.font.split(Component.literal(tells).withStyle(style -> style.withFont(com.omori.omorimod.client.OmoriFont.MENU_ID)), 288);
+                    LOGGER.info("[OMORITEST] FINAL STRIKE's bubble tells ({}): {} lines, the widest {}: {}", language, lines.size(),
+                            lines.stream().mapToInt(mc.font::width).max().orElse(0), tells);
+                    check("what FINAL STRIKE's bubble tells it does (" + language + ") tells of the clicks and fits two lines of its box",
+                            lines.size() <= 2 && tells.toLowerCase(java.util.Locale.ROOT).contains("clic"));
+                } catch (java.io.IOException e) {
+                    check("(reading " + language + ")", false);
+                }
+            }
+        });
+        // A husk with no armor (what each cut deals is the plain sum), OMORI at level 30 feeling nothing: its attack damage 9.9.
+        String unarmored = still.substring(0, still.length() - 1) + ",{id:\"minecraft:generic.armor\",base:0}]";
+        commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", arena, "kill @e[type=husk,distance=..40]",
+                "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air", "summon minecraft:husk 1000.5 -60 1003.6 {" + unarmored + "}");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+            mc.gui.getChat().clearMessages(false);
+            noChat = true;
+            com.omori.omorimod.client.DamagePopups.forgetSeenForTests();
+        });
+        // One FINAL STRIKE played as a player might: its second cut on its moment, the third clicked for too soon, the fourth
+        // not at all, the fifth late in its window, the sixth early in it, and so on; one of its three fastest let go by.
+        String plan = " HelhbHlHHHlHH";
+        int[] fall = {1, 1, 2, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1};
+        int[] verdicts = {timedHit, timedHit, tooSoon, tooLate, timedHit, timedHit, timedHit, tooLate, timedHit, timedHit, timedHit, tooLate, timedHit, timedHit};
+        int[] played = {0};
+        commands(1, "followup energy 10");
+        serverCheck(5, "(FINAL STRIKE ready; a husk with no armor before OMORI)", player -> {
+            Husk husk = followUpHusk(player);
+            strikeListen();
+            return husk != null && husk.getAttributeValue(Attributes.ARMOR) == 0 && com.omori.omorimod.followup.FollowUps.armForTests(player, finalStrike);
+        });
+        step(1, () -> {
+            played[0] = 0;
+            alongside = () -> strikeClicks(plan, played);
+        });
+        serverCheck(2, "its knife hit lands: FINAL STRIKE", player -> {
+            Husk husk = followUpHusk(player);
+            husk.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(husk);
+            STRIKE_HITS.clear();
+            heart[0] = husk.getHealth();
+            was[0] = husk.position();
+            return com.omori.omorimod.followup.FollowUps.running(player) == finalStrike;
+        });
+        until(10, "its bar is up: across the lower part of the screen, in the middle of it, clear of the two of them (they are about the screen's middle)", () -> {
+            int[] bar = com.omori.omorimod.client.StrikeBar.drawnForTests();
+            int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+            if (bar != null) {
+                LOGGER.info("[OMORITEST] FINAL STRIKE's bar: {} x {} at {}, {} of a {} x {} screen", bar[2], bar[3], bar[0], bar[1], w, h);
+            }
+            return bar != null && Math.abs(bar[0] + bar[2] / 2.0 - w / 2.0) <= 1 && bar[1] - 21 > h * 0.7 && bar[1] + bar[3] <= h - 22 && bar[0] > 0
+                    && com.omori.omorimod.client.FollowUpClient.cameraForTests();
+        });
+        // (Pictures of it: its first marks coming; one crossed out, clicked for too soon; one gone by with no click; one
+        // caught; its three fastest; its last, the big slash's.)
+        // (Each a moment after a click, never right before one: taking a picture holds the game up for a tick or so, and what
+        // is clicked meanwhile is clicked late.)
+        float[] shotsAt = {6, 11.7F, 17.7F, 22, 31.8F, 38.7F, 50.7F, 57, 67.6F, 78.6F, 84};
+        for (float at : shotsAt) {
+            until(40, "(" + at + " ticks in)", () -> com.omori.omorimod.client.StrikeBar.timeForTests() >= at
+                    || com.omori.omorimod.client.StrikeBar.timingForTests() == null);
+            step(1, () -> screenshot("omoritest_timing_" + String.format(java.util.Locale.ROOT, "%04.1f", at).replace('.', '_') + ".png"));
+        }
+        step(1, () -> {
+            var count = com.omori.omorimod.client.StrikeBar.timingForTests();
+            int[] got = new int[strikeCuts.length];
+            for (int i = 0; count != null && i < got.length; i++) {
+                got[i] = count.verdict(i);
+            }
+            LOGGER.info("[OMORITEST] FINAL STRIKE's cuts as its client timed them: {}", java.util.Arrays.toString(got));
+            check("each cut as it was clicked for: timed, too soon (the third), not at all (the fourth, the eighth, the twelfth)", java.util.Arrays.equals(got, verdicts));
+        });
+        serverUntil(60, "its last cut: over", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
+        step(1, () -> alongside = null);
+        serverCheck(1, "the server dealt each cut as it was timed, in turn: a timed one a quarter more than a cut dealt, a mistimed one a fifth of it and never"
+                + " critical; its last, three cuts' worth", player -> {
+            int[] fell = com.omori.omorimod.followup.FollowUps.lastStrikeForTests(player);
+            double cut = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * 1.5 / 14;
+            boolean ok = java.util.Arrays.equals(fell, fall) && STRIKE_HITS.size() == strikeCuts.length;
+            StringBuilder said = new StringBuilder();
+            double total = 0;
+            for (int i = 0; i < STRIKE_HITS.size() && i < fall.length; i++) {
+                float[] hit = STRIKE_HITS.get(i);
+                double plain = cut * (i == fall.length - 1 ? 3 : 1) * (fall[i] == 1 ? 1.25 : 0.2);
+                boolean varied = hit[0] >= plain * 0.8 - 1e-3 && hit[0] <= plain * 1.2 + 1e-3;
+                boolean critical = hit[0] >= plain * 0.8 * 1.5 + 2 - 1e-3 && hit[0] <= plain * 1.2 * 1.5 + 2 + 1e-3;
+                ok &= hit[1] == (fall[i] == 2 ? 1 : 0) && (varied || fall[i] == 1 && critical);
+                total += hit[0];
+                said.append(String.format(java.util.Locale.ROOT, " %.2f%s(%.2f)", hit[0], hit[1] == 1 ? "g" : critical && !varied ? "!" : "", plain));
+            }
+            Husk husk = followUpHusk(player);
+            LOGGER.info("[OMORITEST] FINAL STRIKE's cuts fell {}: took{} = {} (its HEART: {}; a cut: {}; all timed would be {})", java.util.Arrays.toString(fell), said,
+                    total, heart[0] - (husk == null ? 0 : husk.getHealth()), cut, cut * 16 * 1.25);
+            return ok && husk != null && Math.abs(heart[0] - husk.getHealth() - total) < 0.01;
+        });
+        step(1, () -> {
+            int grey = com.omori.omorimod.client.DamagePopups.seenForTests(com.omori.omorimod.popup.Popup.HP_WEAK);
+            int red = com.omori.omorimod.client.DamagePopups.seenForTests(com.omori.omorimod.popup.Popup.HP_DAMAGE)
+                    + com.omori.omorimod.client.DamagePopups.seenForTests(com.omori.omorimod.popup.Popup.HP_CRITICAL);
+            LOGGER.info("[OMORITEST] damage shown: {} in grey, {} in red", grey, red);
+            check("its client: what the four mistimed cuts dealt shown in grey, the ten timed ones in red (and the knife hit that set it off)", grey == 4 && red == 11);
+        });
+        until(30, "its bar gone with it", () -> com.omori.omorimod.client.StrikeBar.timingForTests() == null && com.omori.omorimod.client.StrikeBar.drawnForTests() == null);
+        serverCheck(20, "...its target thrown about four blocks by its last cut, as ever (clicked for a moment after it, it fell on it already thrown)", player -> {
+            Husk husk = followUpHusk(player);
+            double far = husk == null ? -1 : husk.position().subtract(was[0]).horizontalDistance();
+            LOGGER.info("[OMORITEST] FINAL STRIKE, its cuts timed: thrown {} blocks", far);
+            return far > 3 && far < 5.2;
+        });
+        // Never critical: a MANIC OMORI with the GLADIOLUS HAIRBAND (LUCK 60: three hits in five critical) that clicks for none.
+        commands(1, "kill @e[type=husk,distance=..40]", arena, "summon minecraft:husk 1000.5 -60 1003.6 {" + unarmored + "}", "emotion @s manic",
+                "charm @s equip gladiolus_hairband", "followup energy 10");
+        step(10, com.omori.omorimod.client.DamagePopups::forgetSeenForTests);
+        serverCheck(5, "(MANIC, LUCK 60, HIT 85; FINAL STRIKE ready)", player -> {
+            strikeListen();
+            LOGGER.info("[OMORITEST] (MANIC with the GLADIOLUS HAIRBAND: LUCK {}, HIT {})", OmoriStats.current(player).luck(), OmoriStats.current(player).hit());
+            return followUpHusk(player) != null && near(OmoriStats.current(player).luck(), 60) && near(OmoriStats.current(player).hit(), 85)
+                    && com.omori.omorimod.followup.FollowUps.armForTests(player, finalStrike);
+        });
+        serverUntil(40, "its knife hit lands (it may MISS: again): FINAL STRIKE, and nothing clicked for", player -> {
+            Husk husk = followUpHusk(player);
+            if (com.omori.omorimod.followup.FollowUps.running(player) != finalStrike) {
+                husk.invulnerableTime = 0;
+                fullSwing(player);
+                player.attack(husk);
+                STRIKE_HITS.clear();
+                heart[0] = husk.getHealth();
+                was[0] = husk.position();
+            }
+            return com.omori.omorimod.followup.FollowUps.running(player) == finalStrike;
+        });
+        until(110, "(its fastest marks going by, nobody clicking)", () -> com.omori.omorimod.client.StrikeBar.timeForTests() >= 71
+                || com.omori.omorimod.client.StrikeBar.timingForTests() == null);
+        step(1, () -> screenshot("omoritest_timing_none.png"));
+        serverUntil(80, "its last cut: over", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
+        serverCheck(1, "every cut but its first mistimed: a fifth of a cut each, not one of them critical for all its LUCK (the ones that MISS: nothing)", player -> {
+            int[] fell = com.omori.omorimod.followup.FollowUps.lastStrikeForTests(player);
+            double cut = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + 3) * 1.5 / 14;
+            boolean ok = fell != null && fell[0] == 1;
+            for (int i = 1; fell != null && i < fell.length; i++) {
+                ok &= fell[i] == 2;
+            }
+            int grey = 0;
+            StringBuilder said = new StringBuilder();
+            for (int i = 0; i < STRIKE_HITS.size(); i++) {
+                float[] hit = STRIKE_HITS.get(i);
+                said.append(String.format(java.util.Locale.ROOT, " %.2f%s", hit[0], hit[1] == 1 ? "g" : ""));
+                if (hit[1] == 1) {
+                    grey++;
+                    // (A fifth of a cut, a fifth more or less; only the last to land may be the last cut, three cuts' worth. A
+                    // critical one would be half as much again and 2 more: over what any plain one can be.)
+                    boolean plain = hit[0] >= cut * 0.2 * 0.8 - 1e-3 && hit[0] <= cut * 0.2 * 1.2 + 1e-3;
+                    boolean big = i == STRIKE_HITS.size() - 1 && hit[0] >= cut * 0.2 * 3 * 0.8 - 1e-3 && hit[0] <= cut * 0.2 * 3 * 1.2 + 1e-3;
+                    ok &= plain || big;
+                }
+            }
+            LOGGER.info("[OMORITEST] FINAL STRIKE with nothing clicked: fell {}; took{} (a cut: {}; a mistimed one {} to {}, its last up to {})",
+                    java.util.Arrays.toString(fell), said, cut, cut * 0.2 * 0.8, cut * 0.2 * 1.2, cut * 0.2 * 3 * 1.2);
+            return ok && grey >= 6;
+        });
+        step(1, () -> {
+            int grey = com.omori.omorimod.client.DamagePopups.seenForTests(com.omori.omorimod.popup.Popup.HP_WEAK);
+            int missed = com.omori.omorimod.client.DamagePopups.seenForTests(com.omori.omorimod.popup.Popup.MISS);
+            LOGGER.info("[OMORITEST] damage shown: {} in grey, {} MISS", grey, missed);
+            check("its client: every mistimed cut that landed shown in grey", grey >= 6 && grey <= 13);
+        });
+        serverCheck(20, "...its target thrown about four blocks all the same, on its last cut's own tick (what that cut dealt came after, mistimed)", player -> {
+            Husk husk = followUpHusk(player);
+            double far = husk == null ? -1 : husk.position().subtract(was[0]).horizontalDistance();
+            LOGGER.info("[OMORITEST] FINAL STRIKE with nothing clicked: thrown {} blocks", far);
+            return far > 3 && far < 5.2;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral", "charm @s equip none", "gamemode creative");
+        step(5, () -> noChat = false);
 
         section("followups.poses");
         // Each motion of theirs gone through by the real model, seen from its right side and from before it: a frame every
@@ -13606,14 +13903,19 @@ public final class OmoriTestMod {
      * each, what the mod's own rules say it should be (its attack's rate, its HIT, its LUCK, its attack damage).
      * <p>
      * How long and how fast ({@link #setting}): omoritest.dps.ticks (5000 ticks each), omoritest.dps.click (1200 each of
-     * the two clicked ones), omoritest.dps.rate (300 ticks a second).
+     * the two clicked ones), omoritest.dps.rate (300 ticks a second); omoritest.dps.levels and omoritest.dps.emotions: only
+     * those measured ("25", "neutral,angry,enraged,furious").
+     * <p>
+     * Its parts, each of which runs by itself too: dps.rules (the rules themselves, a moment's work), dps.measure (its
+     * hits: minutes), dps.taken (what it takes).
      */
     private void sectionsDps(Minecraft mc) {
         String[] emotions = {"neutral", "happy", "ecstatic", "manic", "angry", "enraged", "furious", "sad", "depressed", "miserable"};
+        java.util.List<String> measured = java.util.Arrays.stream(setting("omoritest.dps.emotions", String.join(",", emotions)).split(",")).map(String::trim).toList();
         int[] levels = java.util.Arrays.stream(setting("omoritest.dps.levels", "1,25,50").split(",")).mapToInt(level -> Integer.parseInt(level.trim())).toArray();
         int rate = setting("omoritest.dps.rate", 300), ticks = setting("omoritest.dps.ticks", 5000), clicked = setting("omoritest.dps.click", 1200);
 
-        section("dps");
+        section("dps.setup");
         step(1, OmoriTestMod::dpsListen);
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "gamerule doDaylightCycle false", "gamerule doMobSpawning false",
                 "effect clear @s", "emotion @s neutral", "charm @s equip none", "mari reset", "omoriknife set shiny_knife", "followup energy 0",
@@ -13638,27 +13940,32 @@ public final class OmoriTestMod {
                     && husk.distanceTo(player) < 2.5F;
         });
         // The rules themselves first (the user's, after the first of these measurements: "aplica los cambios pero que angry
-        // enraged y furius multiplique 1.15 1.3 1.5"), at three levels: what an emotion makes of OMORI's hit and of how fast
-        // its attack comes back, each counted once. ANGRY, ENRAGED, FURIOUS: its whole hit (its knife's 5 and a tenth of its
-        // ATK) x1.15 / 1.3 / 1.5; HAPPY, ECSTATIC, MANIC: its attack back x1.15 / 1.3 / 1.5; SAD, DEPRESSED, MISERABLE:
-        // x0.9 / 0.8 / 0.7; its SPEED counting for it as it is feeling nothing (1.2 x (1 + SPD / 200)).
-        double[] up = {1.15, 1.3, 1.5}, down = {0.9, 0.8, 0.7};
+        // enraged y furius multiplique 1.15 1.3 1.5"; then: "ahora que angry enraged y furious multipliquen el daño 1.25
+        // 1.50 1.80 y el daño recibido ahora sea 1.25 1.35 1.50"), at three levels: what an emotion makes of OMORI's hit, of
+        // how fast its attack comes back and of what it takes, each counted once. ANGRY, ENRAGED, FURIOUS: its whole hit
+        // (its knife's 5 and a tenth of its ATK) x1.25 / 1.5 / 1.8, and what it takes x1.25 / 1.35 / 1.5; HAPPY, ECSTATIC,
+        // MANIC: its attack back x1.15 / 1.3 / 1.5; SAD, DEPRESSED, MISERABLE: x0.9 / 0.8 / 0.7, and what it takes x0.9 /
+        // 0.85 / 0.8; its SPEED counting for its attack as it is feeling nothing (1.2 x (1 + SPD / 200)).
+        section("dps.rules");
+        double[] quick = {1.15, 1.3, 1.5}, slow = {0.9, 0.8, 0.7}, hard = {1.25, 1.5, 1.8}, more = {1.25, 1.35, 1.5}, less = {0.9, 0.85, 0.8};
         for (int level : new int[]{1, 25, 50}) {
             for (String emotion : emotions) {
                 commands(1, "omoriexp @s level " + level, "charm @s equip none", "emotion @s " + emotion);
-                serverCheck(3, "level " + level + " " + emotion.toUpperCase(java.util.Locale.ROOT) + ": its hit and its attack's speed by the rules, each emotion counted once", player -> {
+                serverCheck(3, "level " + level + " " + emotion.toUpperCase(java.util.Locale.ROOT) + ": its hit, its attack's speed and what it takes by the rules, each emotion counted once", player -> {
                     OmoriStats plain = OmoriStats.forLevel(level), stats = OmoriStats.current(player);
                     Emotion feels = EmotionUtil.get(player);
                     int tier = Math.max(1, feels.tier());
-                    double hits = feels.family() == Emotion.ANGRY ? up[tier - 1] : 1;
-                    double fast = feels.family() == Emotion.HAPPY ? up[tier - 1] : feels.family() == Emotion.SAD ? down[tier - 1] : 1;
+                    double hits = feels.family() == Emotion.ANGRY ? hard[tier - 1] : 1;
+                    double fast = feels.family() == Emotion.HAPPY ? quick[tier - 1] : feels.family() == Emotion.SAD ? slow[tier - 1] : 1;
+                    double takes = feels.family() == Emotion.ANGRY ? more[tier - 1] : feels.family() == Emotion.SAD ? less[tier - 1] : 1;
                     double damage = (5 + plain.attack() / 10) * hits, speed = 1.2 * (1 + plain.speed() / 200) * fast;
                     double hit = 100 - (feels.family() == Emotion.HAPPY ? 10 * tier : 0);
-                    LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] RULES;%d;%s;%.4f;%.4f;%.4f;%.4f;%.1f", level, feels.id(),
-                            player.getAttributeValue(Attributes.ATTACK_DAMAGE), damage, player.getAttributeValue(Attributes.ATTACK_SPEED), speed, stats.hit()));
+                    LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] RULES;%d;%s;%.4f;%.4f;%.4f;%.4f;%.1f;%.3f", level, feels.id(),
+                            player.getAttributeValue(Attributes.ATTACK_DAMAGE), damage, player.getAttributeValue(Attributes.ATTACK_SPEED), speed, stats.hit(),
+                            com.omori.omorimod.stats.EmotionEffects.damageTaken(feels)));
                     return feels.id().equals(emotion) && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), damage)
                             && near(player.getAttributeValue(Attributes.ATTACK_SPEED), speed) && near(stats.hit(), hit)
-                            && near(stats.attack(), plain.attack() * hits);
+                            && near(stats.attack(), plain.attack() * hits) && near(com.omori.omorimod.stats.EmotionEffects.damageTaken(feels), takes);
                 });
             }
         }
@@ -13671,29 +13978,44 @@ public final class OmoriTestMod {
                     EmotionUtil.get(player).id().equals(one[0]) && near(OmoriStats.current(player).hit(), (Double) one[2]));
         }
         commands(1, "charm @s equip none", "emotion @s neutral");
+        section("dps.measure");
         // At the game's own pace, the real click: NEUTRAL and MANIC, a minute each.
-        dpsCase(mc, 25, "neutral", "none", clicked, true);
-        step(2, () -> screenshot("omoritest_dps_click_neutral.png"));
-        dpsCase(mc, 25, "manic", "none", clicked, true);
-        step(2, () -> screenshot("omoritest_dps_click_manic.png"));
+        if (clicked > 0) {
+            dpsCase(mc, 25, "neutral", "none", clicked, true);
+            step(2, () -> screenshot("omoritest_dps_click_neutral.png"));
+            dpsCase(mc, 25, "manic", "none", clicked, true);
+            step(2, () -> screenshot("omoritest_dps_click_manic.png"));
+        }
         // The server's own hits, the game's ticks many times faster.
         commands(1, "tick rate " + rate);
         for (int level : levels) {
             for (String emotion : emotions) {
-                dpsCase(mc, level, emotion, "none", ticks, false);
+                if (measured.contains(emotion)) {
+                    dpsCase(mc, level, emotion, "none", ticks, false);
+                }
             }
             for (String emotion : new String[]{"happy", "ecstatic", "manic"}) {
-                dpsCase(mc, level, emotion, "binoculars", ticks, false);
+                if (measured.contains(emotion)) {
+                    dpsCase(mc, level, emotion, "binoculars", ticks, false);
+                }
             }
             // (And the two strongest with a CHARM that gives ATK, LUCK and HIT at once: what the rules make of all three.)
-            dpsCase(mc, level, "manic", "gladiolus_hairband", ticks, false);
-            dpsCase(mc, level, "furious", "gladiolus_hairband", ticks, false);
+            if (measured.contains("manic")) {
+                dpsCase(mc, level, "manic", "gladiolus_hairband", ticks, false);
+            }
+            if (measured.contains("furious")) {
+                dpsCase(mc, level, "furious", "gladiolus_hairband", ticks, false);
+            }
         }
         commands(1, "tick rate 20", "charm @s equip none", "emotion @s neutral");
+        section("dps.taken");
         // What OMORI itself takes of a hit, by what it feels: the same blow (a husk's, 40 of damage) two thousand times each
         // (four hundred a tick: each varies by a fifth either way, and its armor makes more than that of it).
         commands(1, "omoriexp @s level 25", "gamemode survival");
         for (String emotion : emotions) {
+            if (!measured.contains(emotion)) {
+                continue;
+            }
             double[] lost = new double[2];
             int rounds = 5, hits = 400;
             commands(1, "emotion @s " + emotion);
@@ -13726,7 +14048,8 @@ public final class OmoriTestMod {
                 });
             }
         }
-        commands(1, "emotion @s neutral", "gamemode creative", "kill @e[type=husk,tag=dps]", "gamerule doDaylightCycle true", "gamerule doMobSpawning true",
+        section("dps.end");
+        commands(1, "tick rate 20", "emotion @s neutral", "gamemode creative", "kill @e[type=husk,tag=dps]", "gamerule doDaylightCycle true", "gamerule doMobSpawning true",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         step(5, () -> noChat = false);
     }
@@ -22316,6 +22639,9 @@ public final class OmoriTestMod {
 
     /** While set, the chat is emptied every tick (the commands' own lines kept out of a section's screenshots). */
     private static boolean noChat;
+    /** Done every tick beside the steps, whatever they wait for (a player's hand at something that goes on meanwhile); null: nothing. */
+    @Nullable
+    private static Runnable alongside;
 
     private void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -22324,6 +22650,9 @@ public final class OmoriTestMod {
         }
         if (noChat) {
             mc.gui.getChat().clearMessages(false);
+        }
+        if (alongside != null) {
+            alongside.run();
         }
         if (--countdown > 0) {
             return;

@@ -38,7 +38,7 @@
   "followup.omori.trip": "TRIP",
   "followup.omori.trip.description": "Durante 5 segundos, derriba a quien se acerque a 4 bloques.",
   "followup.omori.final_strike": "FINAL STRIKE",
-  "followup.omori.final_strike.description": "Tu próximo golpe de cuchillo desata FINAL STRIKE, un 50% más fuerte.",
+  "followup.omori.final_strike.description": "Tu próximo golpe de cuchillo desata FINAL STRIKE. ¡Haz clic con cada marca en el centro!",
   "menu.omori.skills.followup.cost": "%s ENERGY",
   "menu.omori.skills.followup.ready": "LISTO",
   "menu.omori.skills.followup.energy": "ENERGY",

@@ -86,7 +86,8 @@ import static com.omori.omorimod.client.FollowUpMotion.TORSO_YAW;
  * it does OMORI's own screen ({@link #blow}).</li>
  * <li>FINAL STRIKE: cut after cut, faster and faster, the last with all of it. Neither it nor whom it cuts does anything
  * meanwhile: their keys do nothing ({@link #locked}); its player sees it all from one side (a camera of its own,
- * client/SideShot, shaken a little by each cut), back in its head when it is over; a player it is done to shrinks back
+ * client/SideShot, shaken a little by each cut), back in its head when it is over, and times each of its cuts on a bar
+ * under the two of them (client/StrikeBar, begun here as it begins); a player it is done to shrinks back
  * behind its arms, knocked by each cut.</li>
  * <li>A player shoved over by TRIP: thrown onto its back, lying there, sitting up, onto its feet again; its keys do
  * nothing until it has.</li>
@@ -241,15 +242,23 @@ public final class FollowUpClient {
                 }
                 if (mine) {
                     letGo();
+                    StrikeBar.end();
                 }
             }
             return;
         }
-        ACTS.put(payload.who(), new Act(payload.act(), payload.target(), Util.getMillis(), payload.ticks(), false, facing(payload.who(), payload.target())));
+        Act begun = new Act(payload.act(), payload.target(), Util.getMillis(), payload.ticks(), false, facing(payload.who(), payload.target()));
+        ACTS.put(payload.who(), begun);
         if (!mine) {
             return;
         }
         seen = 0;
+        // (Its own FINAL STRIKE: its cuts are its player's to time, on a bar. Anything else: no bar.)
+        if (payload.act() == FollowUpActPayload.FINAL_STRIKE) {
+            StrikeBar.begin(begun.start);
+        } else {
+            StrikeBar.end();
+        }
         felt = 0;
         if (payload.act() != FollowUpActPayload.DOWN) {
             // (Whatever was carrying it up as it began, a leap: no further up. It comes down from where it is; where it goes
@@ -849,6 +858,7 @@ public final class FollowUpClient {
         ACTS.clear();
         MOVED.clear();
         letGo();
+        StrikeBar.end();
         seen = 0;
     }
 }

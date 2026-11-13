@@ -18,6 +18,8 @@ import net.minecraft.world.entity.Entity;
  *     (STAB while SAD);</li>
  *     <li>{@link #SKILL_CERTAIN} never misses (OMORI's "certain hit" skills: TRICK, PAINFUL TRUTH);</li>
  *     <li>{@link #SKILL_ARMOR_APPLIED} skips armor, already worked out (FINAL STRIKE's cuts);</li>
+ *     <li>{@link #SKILL_MISTIMED} is that, never critical, and its damage is shown in grey (a cut of the follow-up FINAL
+ *     STRIKE its player did not time: followup/StrikeTiming);</li>
  *     <li>{@link #SKILL_FIXED} ignores armor, is never critical and doesn't vary (SUFFOCATE's fixed damage).</li>
  * </ul>
  */
@@ -28,6 +30,8 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> SKILL_PIERCING = key("skill_piercing");
     /** A skill hit whose armor reduction was already worked out (FINAL STRIKE's cuts share one). */
     public static final ResourceKey<DamageType> SKILL_ARMOR_APPLIED = key("skill_armor_applied");
+    /** A cut of the follow-up FINAL STRIKE its player did not time: its armor worked out too, never critical ({@link #NEVER_CRITICAL}). */
+    public static final ResourceKey<DamageType> SKILL_MISTIMED = key("skill_mistimed");
     public static final ResourceKey<DamageType> SKILL_CERTAIN = key("skill_certain");
     public static final ResourceKey<DamageType> SKILL_FIXED = key("skill_fixed");
     /** Fixed damage that never misses either (the TOYS JACKS, RUBBER BAND, BIG RUBBER BAND). */
@@ -37,6 +41,8 @@ public final class OmoriDamageTypes {
     public static final TagKey<DamageType> IS_SKILL = tag("skill");
     /** Skill hits that are always critical ({@link #SKILL_CRITICAL}, {@link #SKILL_PIERCING}: STAB). */
     public static final TagKey<DamageType> ALWAYS_CRITICAL = tag("always_critical");
+    /** Skill hits that are never critical, whatever their OMORI's LUCK ({@link #SKILL_MISTIMED}). */
+    public static final TagKey<DamageType> NEVER_CRITICAL = tag("never_critical");
     /** Skill hits that never miss. */
     public static final TagKey<DamageType> CERTAIN_HIT = tag("certain_hit");
     /** Skill hits of a fixed amount: never critical, no variance. */

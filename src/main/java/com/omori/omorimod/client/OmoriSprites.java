@@ -39,6 +39,8 @@ final class OmoriSprites {
     /** textures/crit_digits.png: the red digits row, more saturated, starting at combat.png u = 970. */
     static final ResourceLocation CRIT_DIGITS = rl("textures/crit_digits.png");
     private static final int CRIT_DIGITS_U0 = 970, CRIT_DIGITS_W = 325;
+    /** textures/grey_digits.png: the same strip in grey (a mistimed cut's damage, Popup.HP_WEAK; tools/GreyDigits). */
+    static final ResourceLocation GREY_DIGITS = rl("textures/grey_digits.png");
 
     enum Bar {
         // Outline = the fill's average colour at half brightness: what OMORI's 50% black text outline looks like on it.
@@ -120,12 +122,13 @@ final class OmoriSprites {
             width += DIGIT_W[c - '0'];
         }
         int x = centerX - width / 2;
-        boolean critical = popup == Popup.HP_CRITICAL;
-        int v = critical ? 0 : DIGIT_ROW_V[popup.ordinal()];
+        // (A critical hit's and a mistimed cut's: strips of their own, the red row's digits where it has them.)
+        ResourceLocation own = popup == Popup.HP_CRITICAL ? CRIT_DIGITS : popup == Popup.HP_WEAK ? GREY_DIGITS : null;
+        int v = own != null ? 0 : DIGIT_ROW_V[popup.ordinal()];
         for (char c : digits.toCharArray()) {
             int digit = c - '0';
-            if (critical) {
-                sink.sprite(CRIT_DIGITS, CRIT_DIGITS_W, DIGIT_H, x, bottomY - DIGIT_H, DIGIT_U[digit] - CRIT_DIGITS_U0, v,
+            if (own != null) {
+                sink.sprite(own, CRIT_DIGITS_W, DIGIT_H, x, bottomY - DIGIT_H, DIGIT_U[digit] - CRIT_DIGITS_U0, v,
                         DIGIT_W[digit], DIGIT_H);
             } else {
                 sink.sprite(x, bottomY - DIGIT_H, DIGIT_U[digit], v, DIGIT_W[digit], DIGIT_H);
