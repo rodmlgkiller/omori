@@ -150,7 +150,8 @@ public class DpsReport {
         String[] emotions = {"neutral", "happy", "ecstatic", "manic", "angry", "enraged", "furious", "sad", "depressed", "miserable"};
         int panels = byLevel.size(), scale = 2;
         int labelW = 112, plotW = 300, tipW = 62, panelW = labelW + plotW + tipW, gap = 26, left = 28, top = 132, band = 36, bar = 12;
-        int w = left * 2 + panels * panelW + (panels - 1) * gap, h = top + emotions.length * band + 3 * 14 + 78;
+        // (No narrower than its title and its notes are long.)
+        int w = Math.max(1180, left * 2 + panels * panelW + (panels - 1) * gap), h = top + emotions.length * band + 3 * 14 + 78;
         BufferedImage image = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         g.scale(scale, scale);
@@ -175,7 +176,7 @@ public class DpsReport {
         g.setColor(BAR_LIGHT);
         g.fillRect(lx, ly - 10, 14, 10);
         g.setColor(SECOND);
-        g.drawString("con BINOCULARS (no falla golpes)", lx + 20, ly);
+        g.drawString("con BINOCULARS", lx + 20, ly);
         double most = 0;
         for (Map<String, Run> level : byLevel.values()) {
             Run neutral = level.get("neutral");

@@ -35,8 +35,17 @@ public final class OmoriStatsConfig {
     private static final ModConfigSpec.DoubleValue MAX_ARMOR_REDUCTION;
     /** Damage taken by SAD / DEPRESSED / MISERABLE and ANGRY / ENRAGED / FURIOUS (see {@link #EMOTIONS_MULTIPLY_DAMAGE}). */
     static final List<Double> DEFAULT_SAD_TAKEN = List.of(0.9, 0.85, 0.8), DEFAULT_ANGRY_TAKEN = List.of(1.2, 1.3, 1.4);
+    /**
+     * What an emotion multiplies as a whole, once, and not through a stat (EmotionEffects): how fast an OMORI's attack
+     * comes back (HAPPY / ECSTATIC / MANIC, SAD / DEPRESSED / MISERABLE) and its whole hit, its knife's part too (ANGRY /
+     * ENRAGED / FURIOUS): the user's numbers.
+     */
+    static final List<Double> DEFAULT_HAPPY_ATTACK_SPEED = List.of(1.15, 1.3, 1.5), DEFAULT_SAD_ATTACK_SPEED = List.of(0.9, 0.8, 0.7),
+            DEFAULT_ANGRY_ATTACK = List.of(1.15, 1.3, 1.5);
     private static final ModConfigSpec.BooleanValue EMOTIONS_MULTIPLY_DAMAGE;
-    private static final ModConfigSpec.ConfigValue<List<? extends Double>> SAD_TAKEN, ANGRY_TAKEN;
+    private static final ModConfigSpec.ConfigValue<List<? extends Double>> SAD_TAKEN, ANGRY_TAKEN, HAPPY_ATTACK_SPEED, SAD_ATTACK_SPEED, ANGRY_ATTACK;
+    /** How much of an emotion's HIT penalty a charm's HIT over 100 can make up for (OmoriStats#hitFeeling). */
+    private static final ModConfigSpec.DoubleValue HIT_CHARM_CANCELS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -46,7 +55,7 @@ public final class OmoriStatsConfig {
         JUICE = list(builder, "juice", "Max juice.", DEFAULT_JUICE);
         ATTACK = list(builder, "attack", "Adds attack / 10 to the attack damage.", DEFAULT_ATTACK);
         DEFENSE = list(builder, "defense", "Adds this much armor (for omori the armor value has no cap).", DEFAULT_DEFENSE);
-        SPEED = list(builder, "speed", "Attack speed x (1 + speed / 100), movement speed x (1 + speed / 1000).", DEFAULT_SPEED);
+        SPEED = list(builder, "speed", "Attack speed x (1 + speed / 200), movement speed x (1 + speed / 1000).", DEFAULT_SPEED);
         LUCK = list(builder, "luck", "Critical hit chance in % (critical: damage x 1.5 + 2).", DEFAULT_LUCK);
         HIT = list(builder, "hit", "Chance in % that an attack hits; otherwise it is a MISS.", DEFAULT_HIT);
         builder.pop();
@@ -54,7 +63,7 @@ public final class OmoriStatsConfig {
                 .comment("Highest damage reduction armor can give an omori player (vanilla: 0.8 for everyone).",
                         "Reached with (this x 25) effective armor points; strong hits still pierce armor as in vanilla.")
                 .defineInRange("armor.maxReduction", 0.95, 0.0, 1.0);
-        builder.comment("SAD and ANGRY (and their stronger tiers).").push("emotions");
+        builder.comment("What OMORI's emotions do here that is not OMORI's own (each list: its three tiers).").push("emotions");
         EMOTIONS_MULTIPLY_DAMAGE = builder
                 .comment("true: SAD and ANGRY don't change DEFENSE (OMORI's +25%..+50% / -50%..-85%); instead they multiply the",
                         "damage taken (what armor would take from: not falls, fire, drowning...) by the lists below, the same for",
@@ -62,6 +71,16 @@ public final class OmoriStatsConfig {
                 .define("multiplyDamageTaken", true);
         SAD_TAKEN = taken(builder, "sadDamageTaken", "Damage taken when SAD, DEPRESSED, MISERABLE.", DEFAULT_SAD_TAKEN);
         ANGRY_TAKEN = taken(builder, "angryDamageTaken", "Damage taken when ANGRY, ENRAGED, FURIOUS.", DEFAULT_ANGRY_TAKEN);
+        HAPPY_ATTACK_SPEED = taken(builder, "happyAttackSpeed", "How fast an omori's attack comes back when HAPPY, ECSTATIC, MANIC: x this, once"
+                + " (its SPEED as a stat stays OMORI's x1.25 / x1.5 / x2, which no longer counts for its attack).", DEFAULT_HAPPY_ATTACK_SPEED);
+        SAD_ATTACK_SPEED = taken(builder, "sadAttackSpeed", "How fast an omori's attack comes back when SAD, DEPRESSED, MISERABLE: x this, once.",
+                DEFAULT_SAD_ATTACK_SPEED);
+        ANGRY_ATTACK = taken(builder, "angryAttack", "What an omori's whole hit (its knife's part too) and its ATK are multiplied by when ANGRY, ENRAGED,"
+                + " FURIOUS.", DEFAULT_ANGRY_ATTACK);
+        HIT_CHARM_CANCELS = builder
+                .comment("How much of an emotion's HIT penalty (HAPPY -10, ECSTATIC -20, MANIC -30) a charm's HIT over 100 can make up for.",
+                        "0.5: half of it (a MANIC omori with BINOCULARS still misses 15 hits in 100). 1.0: all of it, as in OMORI.")
+                .defineInRange("hitCharmCancels", 0.5, 0.0, 1.0);
         builder.pop();
         SPEC = builder.build();
     }
@@ -85,8 +104,27 @@ public final class OmoriStatsConfig {
 
     /** The damage taken by a SAD (else ANGRY) family emotion of tier {@code tier} (1 to 3) when they multiply it. */
     static double damageTaken(boolean sad, int tier) {
-        List<Double> defaults = sad ? DEFAULT_SAD_TAKEN : DEFAULT_ANGRY_TAKEN;
-        List<? extends Double> values = SPEC.isLoaded() ? (sad ? SAD_TAKEN : ANGRY_TAKEN).get() : defaults;
+        return tiered(sad ? SAD_TAKEN : ANGRY_TAKEN, sad ? DEFAULT_SAD_TAKEN : DEFAULT_ANGRY_TAKEN, tier);
+    }
+
+    /** How fast an omori's attack comes back, x, feeling a HAPPY (else SAD) family emotion of tier {@code tier} (1 to 3). */
+    static double attackSpeed(boolean happy, int tier) {
+        return tiered(happy ? HAPPY_ATTACK_SPEED : SAD_ATTACK_SPEED, happy ? DEFAULT_HAPPY_ATTACK_SPEED : DEFAULT_SAD_ATTACK_SPEED, tier);
+    }
+
+    /** What an omori's whole hit (and its ATK) is multiplied by, feeling an ANGRY family emotion of tier {@code tier} (1 to 3). */
+    static double angryAttack(int tier) {
+        return tiered(ANGRY_ATTACK, DEFAULT_ANGRY_ATTACK, tier);
+    }
+
+    /** How much of an emotion's HIT penalty a charm's HIT over 100 can make up for (0: none of it; 1: all of it). */
+    static double hitCharmCancels() {
+        return SPEC.isLoaded() ? HIT_CHARM_CANCELS.get() : HIT_CHARM_CANCELS.getDefault();
+    }
+
+    /** A tier's value (1 to 3) of one of the lists of three; its default one's if the config isn't loaded or its list is not three long. */
+    private static double tiered(ModConfigSpec.ConfigValue<List<? extends Double>> config, List<Double> defaults, int tier) {
+        List<? extends Double> values = SPEC.isLoaded() ? config.get() : defaults;
         if (values.size() != 3) {
             values = defaults;
         }

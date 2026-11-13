@@ -33,8 +33,13 @@ public final class OmoriStatsApplier {
     private static final ResourceLocation DEFENSE = id("defense");
     private static final ResourceLocation ATTACK_SPEED = id("speed_attack");
     private static final ResourceLocation MOVEMENT_SPEED = id("speed_movement");
-    /** The emotion multiplies attack speed directly too, on top of its effect through SPEED, so it is felt. */
+    /**
+     * What it feels multiplies how fast its attack comes back by itself, once (EmotionEffects#attackSpeed): its SPEED
+     * counts for it as it is feeling nothing. (Both used to count, its SPEED as its emotion has it and this on top.)
+     */
     private static final ResourceLocation EMOTION_ATTACK_SPEED = id("emotion_attack_speed");
+    /** ...and its whole hit, its knife's part too (ANGRY, ENRAGED, FURIOUS: EmotionEffects#attack), its ATK as it is feeling nothing. */
+    private static final ResourceLocation EMOTION_ATTACK = id("emotion_attack");
     /** Movement: +-10% per tier of emotion (happy faster, sad slower), as SPEED/1000 alone is barely noticeable. */
     private static final ResourceLocation EMOTION_MOVEMENT_SPEED = id("emotion_movement_speed");
 
@@ -42,7 +47,7 @@ public final class OmoriStatsApplier {
     }
 
     private static final List<Modifier> MODIFIERS = List.of(new Modifier(Attributes.MAX_HEALTH, HEART),
-            new Modifier(Attributes.ATTACK_DAMAGE, ATTACK), new Modifier(Attributes.ARMOR, DEFENSE),
+            new Modifier(Attributes.ATTACK_DAMAGE, ATTACK), new Modifier(Attributes.ATTACK_DAMAGE, EMOTION_ATTACK), new Modifier(Attributes.ARMOR, DEFENSE),
             new Modifier(Attributes.ATTACK_SPEED, ATTACK_SPEED), new Modifier(Attributes.ATTACK_SPEED, EMOTION_ATTACK_SPEED),
             new Modifier(Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED), new Modifier(Attributes.MOVEMENT_SPEED, EMOTION_MOVEMENT_SPEED));
 
@@ -62,16 +67,19 @@ public final class OmoriStatsApplier {
             remove(player);
             return;
         }
-        OmoriStats stats = OmoriStats.current(player);
+        OmoriStats stats = OmoriStats.current(player), unfelt = OmoriStats.unfelt(player);
+        EmotionEffects feels = EmotionEffects.of(EmotionUtil.get(player));
         float maxHealthBefore = player.getMaxHealth();
 
         set(player, Attributes.MAX_HEALTH, HEART, stats.heart() - BASE_MAX_HEALTH, AttributeModifier.Operation.ADD_VALUE);
-        set(player, Attributes.ATTACK_DAMAGE, ATTACK, stats.attack() / 10.0, AttributeModifier.Operation.ADD_VALUE);
+        // Its hit: its knife's and a tenth of its ATK (as it is feeling nothing), all of it x what it feels (ANGRY...).
+        set(player, Attributes.ATTACK_DAMAGE, ATTACK, unfelt.attack() / 10.0, AttributeModifier.Operation.ADD_VALUE);
+        set(player, Attributes.ATTACK_DAMAGE, EMOTION_ATTACK, feels.attack() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(player, Attributes.ARMOR, DEFENSE, stats.defense(), AttributeModifier.Operation.ADD_VALUE);
-        // SPEED counts half towards attack speed: x(1 + SPD/200).
-        set(player, Attributes.ATTACK_SPEED, ATTACK_SPEED, stats.speed() / 200.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-        set(player, Attributes.ATTACK_SPEED, EMOTION_ATTACK_SPEED,
-                EmotionEffects.of(EmotionUtil.get(player)).speed() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        // SPEED counts half towards attack speed: x(1 + SPD/200), its SPEED as it is feeling nothing; x what it feels
+        // (HAPPY..., SAD...), once.
+        set(player, Attributes.ATTACK_SPEED, ATTACK_SPEED, unfelt.speed() / 200.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        set(player, Attributes.ATTACK_SPEED, EMOTION_ATTACK_SPEED, feels.attackSpeed() - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(player, Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED, stats.speed() / 1000.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(player, Attributes.MOVEMENT_SPEED, EMOTION_MOVEMENT_SPEED,
                 EmotionEffects.movementBonus(EmotionUtil.get(player)), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);

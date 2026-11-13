@@ -26,8 +26,21 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
      * charm's (at its battle ENERGY), with its emotion applied.
      */
     public static OmoriStats current(Player player) {
+        return current(player, EmotionUtil.get(player));
+    }
+
+    /**
+     * The same, were it feeling nothing. What an emotion multiplies as a whole (an OMORI's whole hit, how fast its attack
+     * comes back: OmoriStatsApplier) is counted on these: on its ATK and its SPEED as its emotion has them, it would
+     * count twice.
+     */
+    public static OmoriStats unfelt(Player player) {
+        return current(player, Emotion.NEUTRAL);
+    }
+
+    private static OmoriStats current(Player player, Emotion emotion) {
         OmoriStats stats = of(OmoriExp.getLevel(player), com.omori.omorimod.item.KnifeRules.kind(player), CharmUtil.worn(player),
-                EmotionUtil.get(player), OmoriBattle.energy(player));
+                emotion, OmoriBattle.energy(player));
         // SNO-CONE: LUCK +20% too (its ATTACK, DEFENSE and SPEED act in OmoriCombat and as attribute modifiers).
         return player.hasEffect(ModEffects.SNO_CONE) ? new OmoriStats(stats.heart, stats.juice, stats.attack, stats.defense,
                 stats.speed, stats.luck * (1 + ModEffects.SNO_CONE_BOOST), stats.hit) : stats;
@@ -75,11 +88,27 @@ public record OmoriStats(int heart, int juice, double attack, double defense, do
                 Math.max(0, hit + charm.hit()));
     }
 
-    /** HEART and JUICE are never changed by emotions; the rest is multiplied, and HIT loses the emotion's penalty. */
+    /** HEART and JUICE are never changed by emotions; the rest is multiplied, and HIT loses the emotion's penalty ({@link #hitFeeling}). */
     public OmoriStats withEmotion(Emotion emotion) {
         EmotionEffects effects = EmotionEffects.of(emotion);
         return new OmoriStats(heart, juice, attack * effects.attack(), defense * effects.defense(),
-                speed * effects.speed(), luck * effects.luck(), Math.max(0, hit - effects.hitPenalty()));
+                speed * effects.speed(), luck * effects.luck(), hitFeeling(hit, effects.hitPenalty()));
+    }
+
+    /**
+     * HIT with an emotion's penalty off it (HAPPY 10, ECSTATIC 20, MANIC 30). What a charm gives over the hundred
+     * (BINOCULARS' +200, the GLADIOLUS HAIRBAND's +100...) makes up for only a share of that penalty
+     * (emotions.hitCharmCancels: half of it): 100 - 30 + 15 for a MANIC OMORI with BINOCULARS, which still misses 15 hits
+     * in 100. As in OMORI all of it made up for all of it (300 - 30: never a MISS), and the one thing against the HAPPY
+     * emotions was gone for a charm (the user's: "la desventaja de manic de fallar mas golpes puede ser nullificada con
+     * los binoculars"). With no penalty to take off, it is left as it is (what the menu shows of a charm's HIT).
+     */
+    static double hitFeeling(double hit, double penalty) {
+        if (penalty <= 0) {
+            return hit;
+        }
+        double over = Math.max(0, hit - 100);
+        return Math.max(0, Math.min(hit, 100) - penalty + Math.min(over, penalty * OmoriStatsConfig.hitCharmCancels()));
     }
 
     /** A level's row of the table as it comes (OmoriStatsConfig's defaults), whatever the config says. */

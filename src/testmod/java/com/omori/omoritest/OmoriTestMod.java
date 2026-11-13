@@ -162,6 +162,8 @@ public final class OmoriTestMod {
         });
 
         section("stats");
+        // (Its knife the SHINY KNIFE, as these numbers have it: the world's own OMORI may carry another by now, ABBI's RED KNIFE.)
+        commands(1, "omoriknife set shiny_knife");
         // Damage to omori varies by +-20% (armor 6 lowers it a bit more).
         step(1, () -> command("damage @s 6 minecraft:out_of_world"));
         serverCheck(10, "damage 6 -> between 0 and 7.2 taken", player -> {
@@ -205,20 +207,23 @@ public final class OmoriTestMod {
         serverCheck(1, "level 7 iframes: 80% of the 15.5 tick cooldown > vanilla's 10 -> vanilla 20",
                 player -> com.omori.omorimod.stats.OmoriCombat.postAttackInvulnerability(player) == 20);
 
-        // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15).
+        // Emotions change the stats (level 7: ATK 13, DEF 11, SPD 15). SAD and ANGRY leave DEFENSE alone (the damage they
+        // take changes instead: emotions.multiplyDamageTaken); how fast an attack comes back is multiplied once, its SPEED
+        // as it is feeling nothing; ANGRY multiplies the whole hit, its knife's part too (the user's numbers: the "dps" section).
         commands(1, "emotion @s sad");
-        serverCheck(5, "SAD: DEF x1.25 = 13.75, SPD x0.8 -> attack speed 1.2 x1.06 x0.8", player ->
-                near(defense(player), 13.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.0176));
+        serverCheck(5, "SAD: DEF as it was (11), its SPD x0.8 as a stat; its attack comes back x0.9: 1.2 x1.075 x0.9", player ->
+                near(defense(player), 11) && near(OmoriStats.current(player).speed(), 12) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.161));
         commands(1, "emotion @s angry");
-        serverCheck(5, "ANGRY: ATK x1.3 -> 5 + 1.69, DEF x0.5 = 5.5", player ->
-                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 6.69) && near(defense(player), 5.5));
+        serverCheck(5, "ANGRY: its whole hit x1.15 (its knife's 5 and its ATK's 1.3): 7.245; its ATK shown as 13 x1.15; DEF as it was", player ->
+                near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), 7.245) && near(OmoriStats.current(player).attack(), 14.95) && near(defense(player), 11));
         commands(1, "emotion @s happy");
-        serverCheck(5, "HAPPY: SPD x1.25 -> attack speed 1.2 x1.09375 x1.25, LUCK x2, HIT -10", player -> {
+        serverCheck(5, "HAPPY: its SPD x1.25 as a stat; its attack comes back x1.15: 1.2 x1.075 x1.15; LUCK x2, HIT -10", player -> {
             OmoriStats stats = OmoriStats.current(player);
-            return near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.640625) && near(stats.luck(), 10) && near(stats.hit(), 90);
+            return near(stats.speed(), 18.75) && near(player.getAttributeValue(Attributes.ATTACK_SPEED), 1.4835) && near(stats.luck(), 10)
+                    && near(stats.hit(), 90);
         });
         step(5, () -> check("the client gets HAPPY's attack speed too (attack cooldown)",
-                near(mc.player.getAttributeValue(Attributes.ATTACK_SPEED), 1.640625)));
+                near(mc.player.getAttributeValue(Attributes.ATTACK_SPEED), 1.4835)));
         // MISERABLE: all HP damage goes to JUICE while there is some.
         commands(1, "emotion @s miserable", "juice @s set 41", "effect give @s minecraft:instant_health 1 20 true");
         recordHealth(10);
@@ -13605,7 +13610,7 @@ public final class OmoriTestMod {
      */
     private void sectionsDps(Minecraft mc) {
         String[] emotions = {"neutral", "happy", "ecstatic", "manic", "angry", "enraged", "furious", "sad", "depressed", "miserable"};
-        int[] levels = {1, 25, 50};
+        int[] levels = java.util.Arrays.stream(setting("omoritest.dps.levels", "1,25,50").split(",")).mapToInt(level -> Integer.parseInt(level.trim())).toArray();
         int rate = setting("omoritest.dps.rate", 300), ticks = setting("omoritest.dps.ticks", 5000), clicked = setting("omoritest.dps.click", 1200);
 
         section("dps");
@@ -13632,6 +13637,40 @@ public final class OmoriTestMod {
             return husk != null && husk.getAttributeValue(Attributes.ARMOR) == 0 && husk.getMaxHealth() == 1024 && EmotionUtil.get(husk) == Emotion.NEUTRAL
                     && husk.distanceTo(player) < 2.5F;
         });
+        // The rules themselves first (the user's, after the first of these measurements: "aplica los cambios pero que angry
+        // enraged y furius multiplique 1.15 1.3 1.5"), at three levels: what an emotion makes of OMORI's hit and of how fast
+        // its attack comes back, each counted once. ANGRY, ENRAGED, FURIOUS: its whole hit (its knife's 5 and a tenth of its
+        // ATK) x1.15 / 1.3 / 1.5; HAPPY, ECSTATIC, MANIC: its attack back x1.15 / 1.3 / 1.5; SAD, DEPRESSED, MISERABLE:
+        // x0.9 / 0.8 / 0.7; its SPEED counting for it as it is feeling nothing (1.2 x (1 + SPD / 200)).
+        double[] up = {1.15, 1.3, 1.5}, down = {0.9, 0.8, 0.7};
+        for (int level : new int[]{1, 25, 50}) {
+            for (String emotion : emotions) {
+                commands(1, "omoriexp @s level " + level, "charm @s equip none", "emotion @s " + emotion);
+                serverCheck(3, "level " + level + " " + emotion.toUpperCase(java.util.Locale.ROOT) + ": its hit and its attack's speed by the rules, each emotion counted once", player -> {
+                    OmoriStats plain = OmoriStats.forLevel(level), stats = OmoriStats.current(player);
+                    Emotion feels = EmotionUtil.get(player);
+                    int tier = Math.max(1, feels.tier());
+                    double hits = feels.family() == Emotion.ANGRY ? up[tier - 1] : 1;
+                    double fast = feels.family() == Emotion.HAPPY ? up[tier - 1] : feels.family() == Emotion.SAD ? down[tier - 1] : 1;
+                    double damage = (5 + plain.attack() / 10) * hits, speed = 1.2 * (1 + plain.speed() / 200) * fast;
+                    double hit = 100 - (feels.family() == Emotion.HAPPY ? 10 * tier : 0);
+                    LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] RULES;%d;%s;%.4f;%.4f;%.4f;%.4f;%.1f", level, feels.id(),
+                            player.getAttributeValue(Attributes.ATTACK_DAMAGE), damage, player.getAttributeValue(Attributes.ATTACK_SPEED), speed, stats.hit()));
+                    return feels.id().equals(emotion) && near(player.getAttributeValue(Attributes.ATTACK_DAMAGE), damage)
+                            && near(player.getAttributeValue(Attributes.ATTACK_SPEED), speed) && near(stats.hit(), hit)
+                            && near(stats.attack(), plain.attack() * hits);
+                });
+            }
+        }
+        // ...and what a charm's HIT makes up for of an emotion's misses: half of them (it was all of them).
+        Object[][] worn = {{"neutral", "binoculars", 300.0}, {"happy", "binoculars", 95.0}, {"ecstatic", "binoculars", 90.0}, {"manic", "binoculars", 85.0},
+                {"manic", "gladiolus_hairband", 85.0}, {"manic", "eye_patch", 45.0}, {"manic", "none", 70.0}};
+        for (Object[] one : worn) {
+            commands(1, "omoriexp @s level 25", "charm @s equip " + one[1], "emotion @s " + one[0]);
+            serverCheck(3, ((String) one[0]).toUpperCase(java.util.Locale.ROOT) + " wearing " + one[1] + ": HIT " + one[2], player ->
+                    EmotionUtil.get(player).id().equals(one[0]) && near(OmoriStats.current(player).hit(), (Double) one[2]));
+        }
+        commands(1, "charm @s equip none", "emotion @s neutral");
         // At the game's own pace, the real click: NEUTRAL and MANIC, a minute each.
         dpsCase(mc, 25, "neutral", "none", clicked, true);
         step(2, () -> screenshot("omoritest_dps_click_neutral.png"));
@@ -13699,6 +13738,12 @@ public final class OmoriTestMod {
     private static int setting(String name, int or) {
         String given = System.getenv(name.toUpperCase(java.util.Locale.ROOT).replace('.', '_'));
         return Integer.getInteger(name, given != null && given.matches("\\d+") ? Integer.parseInt(given) : or);
+    }
+
+    /** The same for a text (omoritest.dps.levels: "1,25,50"). */
+    private static String setting(String name, String or) {
+        String given = System.getenv(name.toUpperCase(java.util.Locale.ROOT).replace('.', '_'));
+        return System.getProperty(name, given != null && !given.isBlank() ? given : or);
     }
 
     /**

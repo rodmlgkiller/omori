@@ -2,8 +2,9 @@ import java.util.Locale;
 
 /**
  * DpsModel.java: what the mod's own rules make of OMORI's plain knife hits a second (SHINY KNIFE, a hit the tick its
- * attack is whole again, a target with no armor and no emotion), by level, emotion and charm; as they are, and as some
- * other rules would have them. (The "dps" test section measures the first in the game: this is checked against it.)
+ * attack is whole again, a target with no armor and no emotion), by level, emotion and charm: as they are now, as they
+ * were before the user's rebalance of 2026-11-13, and as any other rules would have them ({@link Rules}: to try numbers
+ * before they go in omori-server.toml). The "dps" test section measures the first in the game: this is checked against it.
  */
 public class DpsModel {
 
@@ -13,14 +14,18 @@ public class DpsModel {
             51, 53, 54, 57, 58, 60, 62, 64, 65, 66, 68, 70, 71, 74, 77, 79, 82, 85, 88, 90, 92, 94, 96, 98, 100};
     static final double LUCK = 5, HIT = 100, KNIFE = 5, KNIFE_SPEED = 1.2;
 
-    /** An emotion: what it multiplies ATK, SPD and LUCK by, what it takes off HIT, what it multiplies the damage taken by. */
-    record Emotion(String name, double attack, double speed, double luck, double hitPenalty, double taken) {
+    /**
+     * An emotion as OMORI has it: what it multiplies ATK, SPD and LUCK by, what it takes off HIT; and what it multiplies
+     * the damage taken by here (emotions.sadDamageTaken / angryDamageTaken).
+     */
+    record Emotion(String name, int family, int tier, double attack, double speed, double luck, double hitPenalty, double taken) {
     }
 
-    static final Emotion[] EMOTIONS = {new Emotion("NEUTRAL", 1, 1, 1, 0, 1), new Emotion("HAPPY", 1, 1.25, 2, 10, 1), new Emotion("ECSTATIC", 1, 1.5, 3, 20, 1),
-            new Emotion("MANIC", 1, 2, 4, 30, 1), new Emotion("ANGRY", 1.3, 1, 1, 0, 1.2), new Emotion("ENRAGED", 1.5, 1, 1, 0, 1.3),
-            new Emotion("FURIOUS", 2, 1, 1, 0, 1.4), new Emotion("SAD", 1, 0.8, 1, 0, 0.9), new Emotion("DEPRESSED", 1, 0.65, 1, 0, 0.85),
-            new Emotion("MISERABLE", 1, 0.5, 1, 0, 0.8)};
+    static final int NONE_FAMILY = 0, HAPPY = 1, ANGRY = 2, SAD = 3;
+    static final Emotion[] EMOTIONS = {new Emotion("NEUTRAL", NONE_FAMILY, 0, 1, 1, 1, 0, 1), new Emotion("HAPPY", HAPPY, 1, 1, 1.25, 2, 10, 1),
+            new Emotion("ECSTATIC", HAPPY, 2, 1, 1.5, 3, 20, 1), new Emotion("MANIC", HAPPY, 3, 1, 2, 4, 30, 1), new Emotion("ANGRY", ANGRY, 1, 1.3, 1, 1, 0, 1.2),
+            new Emotion("ENRAGED", ANGRY, 2, 1.5, 1, 1, 0, 1.3), new Emotion("FURIOUS", ANGRY, 3, 2, 1, 1, 0, 1.4), new Emotion("SAD", SAD, 1, 1, 0.8, 1, 0, 0.9),
+            new Emotion("DEPRESSED", SAD, 2, 1, 0.65, 1, 0, 0.85), new Emotion("MISERABLE", SAD, 3, 1, 0.5, 1, 0, 0.8)};
 
     /** A charm: what it adds to ATK, SPD, LUCK and HIT. */
     record Charm(String name, double attack, double speed, double luck, double hit) {
@@ -30,78 +35,84 @@ public class DpsModel {
             GLADIOLUS = new Charm("GLADIOLUS HAIRBAND", 10, 0, 10, 100), HIGH_HEELS = new Charm("HIGH HEELS", 10, -10, 0, 0), MUSTACHE = new Charm("MUSTACHE", 5, 0, 10, 0);
 
     /**
-     * Other rules to try. {@code speedOnce}: an emotion's speed multiplies its attack's speed once (not its SPD too);
-     * {@code happySpeed}, {@code sadSpeed}: what the three tiers multiply it by (null: as they are); {@code wholeHit}: ANGRY
-     * multiplies the whole hit, its knife's too; {@code hitCharm}: how much of an emotion's HIT penalty a charm's HIT can
-     * cancel (1: all of it, as it is).
+     * The rules. {@code attackSpeed}: what the three tiers of HAPPY and of SAD multiply how fast an attack comes back by,
+     * once, its SPEED counting as it is feeling nothing (null: OMORI's own multipliers of SPEED, counted for its SPEED
+     * and again by themselves, as it was); {@code wholeHit}: what the three tiers of ANGRY multiply the whole hit by, its
+     * knife's part too (null: OMORI's own on its ATK alone, as it was); {@code hitCharm}: how much of an emotion's HIT
+     * penalty a charm's HIT over 100 can make up for (1: all of it, as it was).
      */
-    record Rules(String name, boolean speedOnce, double[] happySpeed, double[] sadSpeed, boolean wholeHit, double hitCharm) {
+    record Rules(String name, double[] happySpeed, double[] sadSpeed, double[] wholeHit, double hitCharm) {
     }
 
-    static final Rules NOW = new Rules("como está ahora", false, null, null, false, 1);
+    static final Rules BEFORE = new Rules("antes (hasta el commit 06b9f7d)", null, null, null, 1);
+    static final Rules NOW = new Rules("ahora", new double[]{1.15, 1.3, 1.5}, new double[]{0.9, 0.8, 0.7}, new double[]{1.15, 1.3, 1.5}, 0.5);
 
-    static double dps(int level, Emotion emotion, Charm charm, Rules rules, boolean whole) {
-        int tier = emotion.name.equals("HAPPY") || emotion.name.equals("SAD") || emotion.name.equals("ANGRY") ? 1
-                : emotion.name.equals("ECSTATIC") || emotion.name.equals("DEPRESSED") || emotion.name.equals("ENRAGED") ? 2 : emotion.name.equals("NEUTRAL") ? 0 : 3;
-        boolean happy = emotion.luck > 1, sad = emotion.speed < 1;
-        double emotionSpeed = happy && rules.happySpeed != null ? rules.happySpeed[tier - 1] : sad && rules.sadSpeed != null ? rules.sadSpeed[tier - 1] : emotion.speed;
-        double attack = (ATTACK[level - 1] + charm.attack) * (rules.wholeHit ? 1 : emotion.attack);
-        double speedStat = Math.max(0, SPEED[level - 1] + charm.speed) * (rules.speedOnce ? 1 : emotionSpeed);
-        double luck = (LUCK + charm.luck) * emotion.luck;
-        // (A charm's HIT over the hundred is what can cancel an emotion's penalty: all of it, or only so much of it.)
-        double spare = Math.max(0, HIT + charm.hit - 100), kept = Math.min(HIT + charm.hit, 100);
-        double hit = Math.max(0, kept - emotion.hitPenalty + Math.min(spare, emotion.hitPenalty * rules.hitCharm));
-        double damage = (KNIFE + attack / 10) * (rules.wholeHit ? emotion.attack : 1);
-        double perSecond = KNIFE_SPEED * (1 + speedStat / 200) * emotionSpeed;
-        double rate = whole ? 20 / Math.ceil(20 / perSecond - 1e-9) : perSecond;
-        double critical = Math.min(1, luck / 100);
+    static double dps(int level, Emotion emotion, Charm charm, Rules rules) {
+        double attack = ATTACK[level - 1] + charm.attack, speedStat = Math.max(0, SPEED[level - 1] + charm.speed), luck = (LUCK + charm.luck) * emotion.luck;
+        double hits = 1, fast = 1;
+        if (emotion.family == ANGRY) {
+            if (rules.wholeHit == null) {
+                attack *= emotion.attack;
+            } else {
+                hits = rules.wholeHit[emotion.tier - 1];
+            }
+        }
+        if (emotion.family == HAPPY || emotion.family == SAD) {
+            double[] once = emotion.family == HAPPY ? rules.happySpeed : rules.sadSpeed;
+            if (once == null) {
+                speedStat *= emotion.speed;
+                fast = emotion.speed;
+            } else {
+                fast = once[emotion.tier - 1];
+            }
+        }
+        // (A charm's HIT over the hundred is what can make up for an emotion's penalty: so much of it.)
+        double all = HIT + charm.hit, over = Math.max(0, all - 100);
+        double hit = emotion.hitPenalty <= 0 ? all : Math.max(0, Math.min(all, 100) - emotion.hitPenalty + Math.min(over, emotion.hitPenalty * rules.hitCharm));
+        double damage = (KNIFE + attack / 10) * hits, perSecond = KNIFE_SPEED * (1 + speedStat / 200) * fast;
+        // (An attack is whole again on a tick: every whole number of them.)
+        double rate = 20 / Math.ceil(20 / perSecond - 1e-9), critical = Math.min(1, luck / 100);
         return rate * Math.min(1, hit / 100) * (damage * (1 + 0.5 * critical) + 2 * critical);
     }
 
     public static void main(String[] a) {
         int[] levels = {1, 10, 20, 25, 30, 40, 50};
-        System.out.println("### Por las reglas del mod, como está ahora: DPS de cada emoción respecto a NEUTRAL sin charm (x), por nivel");
-        table(levels, NOW, new Charm[]{NONE, BINOCULARS});
-        System.out.println();
-        System.out.println("### NEUTRAL sin charm: vida por segundo, por nivel");
+        for (Rules rules : new Rules[]{NOW, BEFORE}) {
+            System.out.println("### Por las reglas, " + rules.name + ": DPS de cada emoción respecto a NEUTRAL sin charm (x), por nivel");
+            table(levels, rules, new Charm[]{NONE, BINOCULARS});
+            System.out.println();
+        }
+        System.out.println("### NEUTRAL sin charm: vida por segundo, por nivel (no cambia)");
         StringBuilder line = new StringBuilder("|");
         for (int level : levels) {
-            line.append(String.format(Locale.ROOT, " nivel %d: %.1f |", level, dps(level, EMOTIONS[0], NONE, NOW, true)));
+            line.append(String.format(Locale.ROOT, " nivel %d: %.1f |", level, dps(level, EMOTIONS[0], NONE, NOW)));
         }
         System.out.println(line);
         System.out.println();
-        System.out.println("### Con otros charms (nivel 25 y 50), respecto a NEUTRAL sin charm");
-        System.out.println("| Emoción + charm | Nivel 25 | Nivel 50 |");
+        System.out.println("### Nivel 25: vida por segundo y x NEUTRAL, antes y ahora (con y sin charm)");
+        System.out.println("| Emoción + charm | Antes | Ahora |");
         System.out.println("|---|---|---|");
-        Object[][] combos = {{"NEUTRAL", NONE}, {"MANIC", NONE}, {"MANIC", BINOCULARS}, {"MANIC", RABBIT_FOOT}, {"MANIC", GLADIOLUS}, {"FURIOUS", NONE},
-                {"FURIOUS", HIGH_HEELS}, {"FURIOUS", MUSTACHE}, {"FURIOUS", GLADIOLUS}, {"MISERABLE", NONE}, {"MISERABLE", GLADIOLUS}};
+        Object[][] combos = {{"NEUTRAL", NONE}, {"HAPPY", NONE}, {"HAPPY", BINOCULARS}, {"ECSTATIC", NONE}, {"ECSTATIC", BINOCULARS}, {"MANIC", NONE},
+                {"MANIC", BINOCULARS}, {"MANIC", RABBIT_FOOT}, {"MANIC", GLADIOLUS}, {"ANGRY", NONE}, {"ENRAGED", NONE}, {"FURIOUS", NONE}, {"FURIOUS", HIGH_HEELS},
+                {"FURIOUS", MUSTACHE}, {"FURIOUS", GLADIOLUS}, {"SAD", NONE}, {"DEPRESSED", NONE}, {"MISERABLE", NONE}};
         for (Object[] combo : combos) {
             Emotion emotion = emotion((String) combo[0]);
             Charm charm = (Charm) combo[1];
-            System.out.printf(Locale.ROOT, "| %s%s | x%.2f | x%.2f |%n", emotion.name, charm == NONE ? "" : " + " + charm.name,
-                    dps(25, emotion, charm, NOW, true) / dps(25, EMOTIONS[0], NONE, NOW, true), dps(50, emotion, charm, NOW, true) / dps(50, EMOTIONS[0], NONE, NOW, true));
-        }
-        Rules[] others = {
-                new Rules("A: la velocidad de la emoción cuenta una sola vez", true, null, null, false, 1),
-                new Rules("B: A + ANGRY multiplica el golpe entero", true, null, null, true, 1),
-                new Rules("C: B + velocidad HAPPY x1,15/1,3/1,5 y SAD x0,9/0,8/0,7 + un charm de HIT solo anula la mitad del fallo", true,
-                        new double[]{1.15, 1.3, 1.5}, new double[]{0.9, 0.8, 0.7}, true, 0.5)};
-        for (Rules rules : others) {
-            System.out.println();
-            System.out.println("### Alternativa " + rules.name + ": x NEUTRAL, por nivel");
-            table(new int[]{1, 25, 50}, rules, new Charm[]{NONE, BINOCULARS});
+            double before = dps(25, emotion, charm, BEFORE), now = dps(25, emotion, charm, NOW), neutral = dps(25, EMOTIONS[0], NONE, NOW);
+            System.out.printf(Locale.ROOT, "| %s%s | %.1f (x%.2f) | %.1f (x%.2f) |%n", emotion.name, charm == NONE ? "" : " + " + charm.name, before, before / neutral,
+                    now, now / neutral);
         }
         System.out.println();
-        System.out.println("### Valor de intercambio a nivel 25 (DPS x / daño recibido x): ahora y con cada alternativa");
-        System.out.println("| Emoción | Ahora | A | B | C |");
-        System.out.println("|---|---|---|---|---|");
+        System.out.println("### Valor de intercambio a nivel 25 (DPS x / daño recibido x), antes y ahora");
+        System.out.println("| Emoción | Antes | Ahora |");
+        System.out.println("|---|---|---|");
         for (Object[] row : new Object[][]{{"HAPPY", NONE}, {"ECSTATIC", NONE}, {"MANIC", NONE}, {"MANIC", BINOCULARS}, {"ANGRY", NONE}, {"ENRAGED", NONE},
                 {"FURIOUS", NONE}, {"SAD", NONE}, {"DEPRESSED", NONE}, {"MISERABLE", NONE}}) {
             Emotion emotion = emotion((String) row[0]);
             Charm charm = (Charm) row[1];
             StringBuilder out = new StringBuilder("| " + emotion.name + (charm == NONE ? "" : " + " + charm.name) + " |");
-            for (Rules rules : new Rules[]{NOW, others[0], others[1], others[2]}) {
-                double times = dps(25, emotion, charm, rules, true) / dps(25, EMOTIONS[0], NONE, rules, true);
+            for (Rules rules : new Rules[]{BEFORE, NOW}) {
+                double times = dps(25, emotion, charm, rules) / dps(25, EMOTIONS[0], NONE, rules);
                 out.append(String.format(Locale.ROOT, " x%.2f / x%.2f = **%.2f** |", times, emotion.taken, times / emotion.taken));
             }
             System.out.println(out);
@@ -132,7 +143,7 @@ public class DpsModel {
                 }
                 StringBuilder line = new StringBuilder("| " + emotion.name + (charm == NONE ? "" : " + " + charm.name) + " |");
                 for (int level : levels) {
-                    line.append(String.format(Locale.ROOT, " x%.2f |", dps(level, emotion, charm, rules, true) / dps(level, EMOTIONS[0], NONE, rules, true)));
+                    line.append(String.format(Locale.ROOT, " x%.2f |", dps(level, emotion, charm, rules) / dps(level, EMOTIONS[0], NONE, rules)));
                 }
                 System.out.println(line);
             }
