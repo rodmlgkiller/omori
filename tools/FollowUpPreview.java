@@ -48,7 +48,8 @@ public class FollowUpPreview {
                 {"final_strike", FollowUpMotion.finalStrike(FINAL_STRIKE_CUTS, 78 + 16), FINAL_STRIKE_CUTS, null},
                 // (Shoved over by TRIP: it comes down on tick 11; marked.)
                 {"down", FollowUpMotion.down(50, 11), new int[]{11}, null},
-                {"held", FollowUpMotion.held(82), new int[0], FINAL_STRIKE_CUTS},
+                // (Held by a FINAL STRIKE done to it: thrown by its last cut, 78; down on its feet ten ticks on; marked.)
+                {"held", FollowUpMotion.held(78, 10, 78 + 18), new int[]{78, 88}, FINAL_STRIKE_CUTS},
                 // (The red sphere's pieces drawn into it: it bursts at 8.6, they come from 20.6 to 39.8; marked: those three.)
                 {"absorb", FollowUpMotion.absorb(8.6F, 20.6F, 39.8F, 60), new int[]{9, 21, 40}, null}};
         for (Object[] c : clips) {
@@ -145,11 +146,11 @@ public class FollowUpPreview {
             box(faces, lower, x0, 4, -2, x1, 10, 2, right ? skin : legSkin);
             if (right) {
                 // Its knife as it holds it (FollowUpMotion.GRIP_*, TIP, BOLSTER: its pictures as the game holds them), cocked
-                // in its fist as the motion says: its handle, its blade, its point (red); its edge marked (cyan).
+                // in its fist as the motion says: its handle, its blade (out past its handle on its edge's side, down its arm), its point (red); its edge marked (cyan).
                 Matrix4f knife = knife(lower, v);
                 box(faces, new Matrix4f(knife), -1.3F, 9.1F, -3.0F, -0.7F, 10.1F, 1.2F, new Color(0x2A2A2E));
-                box(faces, new Matrix4f(knife), -1.4F, 8.7F, -11.6F, -0.6F, 10.9F, -3.2F, blade);
-                box(faces, new Matrix4f(knife), -1.5F, 8.25F, -11.6F, -0.5F, 8.7F, -4.4F, new Color(0x35D6E8));
+                box(faces, new Matrix4f(knife), -1.4F, 9.0F, -11.6F, -0.6F, 11.6F, -3.2F, blade);
+                box(faces, new Matrix4f(knife), -1.5F, 11.6F, -11.6F, -0.5F, 12.05F, -4.4F, new Color(0x35D6E8));
                 box(faces, new Matrix4f(knife), -1.5F, 9.0F, -12.8F, -0.5F, 10.2F, -11.6F, new Color(0xE23A3A));
             }
             Matrix4f thigh = new Matrix4f(seen).translate(1.9F * side, 12, 0).rotate(new Quaternionf().rotationZYX(v[leg + 2], v[leg + 1], v[leg]));

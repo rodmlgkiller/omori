@@ -12106,6 +12106,14 @@ public final class OmoriTestMod {
         step(1, () -> noChat = false);
 
         section("followups.attack_again");
+        // (What each of its cuts is dealt as, before anything is made of it: a skill's hit on the husk, as asked of the game.)
+        List<Float> againDealt = java.util.Collections.synchronizedList(new ArrayList<>());
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, false,
+                net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent.class, event -> {
+                    if (event.getEntity() instanceof Husk && event.getSource().is(com.omori.omorimod.skill.OmoriDamageTypes.SKILL)) {
+                        againDealt.add(event.getOriginalAmount());
+                    }
+                }));
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
                 "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", arena, "kill @e[type=husk,distance=..40]",
                 "kill @e[type=iron_golem,distance=..40]", "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air",
@@ -12131,6 +12139,7 @@ public final class OmoriTestMod {
             fullSwing(player);
             player.attack(husk);
             heart[0] = husk.getHealth();
+            againDealt.clear();
             // (Where it is just before the last of the two cuts: only that one knocks it back.)
             com.omori.omorimod.skill.SkillEffects.later(com.omori.omorimod.followup.FollowUps.AGAIN_CUTS[1] - 2, () -> was[1] = husk.position());
             return com.omori.omorimod.followup.FollowUps.running(player) == attackAgain && com.omori.omorimod.followup.FollowUps.armed(player) == null
@@ -12143,16 +12152,18 @@ public final class OmoriTestMod {
             int shot = i;
             step(i == 1 ? 1 : 3, () -> screenshot("omoritest_followups_again_" + shot + ".png"));
         }
-        serverCheck(12, "two more cuts landed, each (ATK x 2 + LUCK) as a skill's hit; its target where it was hit until the last of them, which knocks"
-                + " it back as any hit does; over", player -> {
+        serverCheck(12, "two more cuts landed, each (ATK x 2 + LUCK) less 30% (the user's) as a skill's hit; its target where it was hit until the last of"
+                + " them, which knocks it back as any hit does; over", player -> {
             Husk husk = followUpHusk(player);
             float took = heart[0] - husk.getHealth();
-            double one = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(player).luck() / 10;
-            LOGGER.info("[OMORITEST] ATTACK AGAIN: two cuts took {} (one, plain: {})", took, one);
+            // (OMORI's own ATTACK AGAIN's, and what is left of it: "puedes reducir un 30% el daño del attack again".)
+            double whole = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(player).luck() / 10, one = whole * 0.7;
+            LOGGER.info("[OMORITEST] ATTACK AGAIN: two cuts took {} (one, plain: {}; it was {}); each dealt as {}", took, one, whole, againDealt);
             double before = was[1] == null ? -1 : was[1].subtract(was[0]).horizontalDistance();
             double moved = husk.position().subtract(was[0]).horizontalDistance();
             LOGGER.info("[OMORITEST] ATTACK AGAIN: its target moved {} blocks before the last cut, {} in all", before, moved);
             return took > 2 * one * 0.7 && took < 2 * (one * 1.2 * 1.5 + 2) && com.omori.omorimod.followup.FollowUps.running(player) == null
+                    && againDealt.size() == 2 && Math.abs(againDealt.get(0) - one) < 0.01 && Math.abs(againDealt.get(1) - one) < 0.01
                     && before >= 0 && before < 0.3 && moved > 0.8 && moved < 2.8;
         });
         serverCheck(2, "another knife hit with nothing ready: just its hit", player -> {
@@ -12452,7 +12463,7 @@ public final class OmoriTestMod {
                         com.omori.omorimod.skill.SkillEffects.finalStrikeLastCut() + com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_AFTER},
                 {"down", com.omori.omorimod.network.FollowUpActPayload.DOWN, com.omori.omorimod.followup.FollowUps.DOWN_TICKS},
                 {"held", com.omori.omorimod.network.FollowUpActPayload.HELD,
-                        com.omori.omorimod.skill.SkillEffects.finalStrikeLastCut() + com.omori.omorimod.followup.FollowUps.HELD_AFTER}};
+                        com.omori.omorimod.skill.SkillEffects.finalStrikeLastCut() + com.omori.omorimod.followup.FollowUps.HELD_LANDS}};
         for (Object[] motion : motions) {
             String name = (String) motion[0];
             int act = (Integer) motion[1], ticks = (Integer) motion[2];
@@ -12880,7 +12891,7 @@ public final class OmoriTestMod {
             mc.options.keyJump.setDown(false);
         });
         commands(1, arena);
-        // TRIP the same (its run is the server's: as told here, nothing).
+        // TRIP the same (its run is at its target, its own client's doing: with none, as told here, nowhere).
         step(10, () -> {
             stood[0] = mc.player.position();
             com.omori.omorimod.client.FollowUpClient.showForTests(mc.player, com.omori.omorimod.network.FollowUpActPayload.TRIP,
@@ -12930,6 +12941,558 @@ public final class OmoriTestMod {
         step(14, () -> {
             check("...up: on it goes", com.omori.omorimod.client.SitClient.amount(mc.player, 1) == 0 && mc.player.position().distanceTo(stood[0]) > 0.4);
             mc.options.keyUp.setDown(false);
+        });
+
+        sectionsFollowUpsMoving(mc, still, arena);
+    }
+
+    /** How many times one followed tick by tick ({x, y, z, on the floor}) left the floor again after it had come down on it. */
+    private static int hops(List<double[]> track) {
+        int hops = 0;
+        boolean landed = false;
+        for (int i = 1; i < track.size(); i++) {
+            boolean on = track.get(i)[3] > 0, was = track.get(i - 1)[3] > 0;
+            landed |= was;
+            if (landed && was && !on) {
+                hops++;
+            }
+        }
+        return hops;
+    }
+
+    /** The furthest along the ground one followed tick by tick got from {@code from}, from its tick {@code since} on. */
+    private static double strayed(List<double[]> track, Vec3 from, int since) {
+        double most = 0;
+        for (int i = since; i < track.size(); i++) {
+            most = Math.max(most, Math.hypot(track.get(i)[0] - from.x, track.get(i)[2] - from.z));
+        }
+        return most;
+    }
+
+    /**
+     * OMORI's follow-ups begun while its player is moving, and what was wrong with them (the user's: "cuando el jugador se
+     * esta moviendo antes de hacer una animacion conserva cierta inercia en bucle que hace que se mueva durante esta y se
+     * buge, por ejemplo al estar en el aire y moverse a la izquierda al iniciar una animacion el jugador hara como saltos
+     * repetidos y se deslizara a la izquierda al mismo tiempo, este problema seguramente este presente en otras animaciones
+     * antiguas"; "en la animacion de final strike si la inercia empuja a omori demasiado pegado a su objetivo su cabeza
+     * empieza a mirar al suelo"; "si el jugador corre hacia el objetivo haciendo bunny hop el dash previo al empujon tiene mas
+     * potencia y coloca a omori detras del objetivo"; "al terminar final strike se bugea durante unos frames el jugador que
+     * fue atacado y se le descoloca el brazo y la cabeza"); and its knife's cutting edge in each cut, as it is really drawn.
+     */
+    private void sectionsFollowUpsMoving(Minecraft mc, String still, String arena) {
+        var trip = com.omori.omorimod.followup.FollowUp.TRIP;
+        var finalStrike = com.omori.omorimod.followup.FollowUp.FINAL_STRIKE;
+        int lastCut = com.omori.omorimod.skill.SkillEffects.finalStrikeLastCut();
+        Vec3[] stood = {null}, was = {null};
+        float[] heart = {0};
+        int[] count = {0};
+        // This client's player tick by tick: where it is, whether it is on the floor.
+        List<double[]> track = new ArrayList<>();
+        Runnable tracked = () -> track.add(new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.onGround() ? 1 : 0});
+
+        section("followups.inertia");
+        commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", "testplayer remove",
+                "kill @e[type=husk,distance=..60]", "execute in minecraft:overworld run fill 994 -60 996 1010 -56 1014 air",
+                "execute in minecraft:overworld run fill 996 -60 980 1004 -56 995 air");
+        // 1. What it was. With the camera off its player (any scene's own camera: client/ForestStoryClient's, FINAL STRIKE's side
+        // shot, WHITE SPACE's, BLACK SPACE's, the TV's) the game no longer reads its keys into what its body does, and what it
+        // was doing as the camera left is kept: going on to its side, leaping again every time it comes down. As it was
+        // (client/KeysOff off), then as it is.
+        for (boolean fixed : new boolean[]{false, true}) {
+            commands(1, arena);
+            step(10, () -> {
+                if (mc.screen != null) {
+                    mc.setScreen(null);
+                }
+                cameraAt(null, null);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.hideGui = true;
+                mc.gui.getChat().clearMessages(false);
+                com.omori.omorimod.client.KeysOff.offForTests = !fixed;
+                track.clear();
+                // Going to its left in a leap...
+                mc.options.keyLeft.setDown(true);
+                mc.options.keyJump.setDown(true);
+            });
+            step(5, () -> {
+                // ...as a scene's camera leaves it; and its player lets go of its keys.
+                stood[0] = mc.player.position();
+                count[0] = com.omori.omorimod.client.KeysOff.stilledForTests();
+                LOGGER.info("[OMORITEST] inertia: the camera leaves it {} over the floor, going {} a tick", mc.player.getY() + 60, mc.player.getDeltaMovement());
+                cameraAt(new Vec3(1003.5, -57.6, 1007.0), new Vec3(1003.5, -59.2, 1000.5));
+                mc.options.keyLeft.setDown(false);
+                mc.options.keyJump.setDown(false);
+            });
+            for (int i = 0; i < 40; i++) {
+                int at = i;
+                step(1, () -> {
+                    tracked.run();
+                    if (at == 12 || at == 26) {
+                        screenshot("omoritest_inertia_camera_off_" + (fixed ? "now" : "before") + "_" + at + ".png");
+                    }
+                });
+            }
+            step(1, () -> {
+                double slid = strayed(track, stood[0], 0);
+                int hops = hops(track), stilled = com.omori.omorimod.client.KeysOff.stilledForTests() - count[0];
+                LOGGER.info("[OMORITEST] inertia: the camera off it, {}: it went {} blocks along the ground and left the floor again {} times in 40 ticks"
+                        + " (stilled for {} of them)", fixed ? "as it is now" : "as it was", slid, hops, stilled);
+                if (fixed) {
+                    check("the camera off its player as it goes to its left in a leap: it comes straight down and stays there (nothing kept of what it was doing)",
+                            slid < 0.1 && hops == 0 && stilled >= 38 && mc.player.onGround());
+                } else {
+                    check("(as it was: with the camera off it, it went on to its left and leapt again every time it came down, its keys let go of)",
+                            slid > 2 && hops >= 2 && stilled == 0);
+                }
+                cameraAt(null, null);
+            });
+        }
+        step(1, () -> com.omori.omorimod.client.KeysOff.offForTests = false);
+        // ...and an old scene that walks its player itself with its camera away (the TV's cord: client/TvCordClient.walk) still
+        // walks it: begun as it leaps to its left, it goes where the scene takes it, with no leap of its own on the way.
+        Vec3 walksTo = new Vec3(1000.5, -60, 1004.5);
+        commands(1, arena);
+        step(10, () -> {
+            track.clear();
+            mc.options.keyLeft.setDown(true);
+            mc.options.keyJump.setDown(true);
+        });
+        step(5, () -> {
+            cameraAt(new Vec3(1004.5, -57.6, 1008.0), new Vec3(1001.0, -59.2, 1002.0));
+            mc.options.keyLeft.setDown(false);
+            mc.options.keyJump.setDown(false);
+            com.omori.omorimod.client.TvCordClient.walk(walksTo, walksTo.add(0, 0, 4));
+        });
+        until(120, "a scene that walks its player itself with its camera away (the TV's cord's) still walks it where it means to", () -> {
+            tracked.run();
+            return com.omori.omorimod.client.TvCordClient.arrived();
+        });
+        step(3, () -> {
+            double off = Math.hypot(mc.player.getX() - walksTo.x, mc.player.getZ() - walksTo.z);
+            int hops = hops(track);
+            LOGGER.info("[OMORITEST] inertia: walked by a scene with its camera away, begun in a leap to its left: {} ticks, {} blocks from where it was"
+                    + " taken, left the floor again {} times", track.size(), off, hops);
+            check("...with no leap of its own on the way (it leapt again and again, the scene walking it meanwhile)", off < 0.2 && hops == 0);
+            com.omori.omorimod.client.TvCordClient.stop();
+            cameraAt(null, null);
+        });
+
+        // 2. A follow-up of its own with the camera its own (ATTACK AGAIN, as its client is told of it), begun as it goes to its
+        // left in a leap, its keys held all through: what was carrying it is gone as it begins.
+        commands(1, arena);
+        step(10, () -> {
+            track.clear();
+            mc.options.keyLeft.setDown(true);
+            mc.options.keyJump.setDown(true);
+        });
+        step(5, () -> {
+            stood[0] = mc.player.position();
+            LOGGER.info("[OMORITEST] inertia: ATTACK AGAIN begins {} over the floor, going {} a tick", mc.player.getY() + 60, mc.player.getDeltaMovement());
+            com.omori.omorimod.client.FollowUpClient.showForTests(mc.player, com.omori.omorimod.network.FollowUpActPayload.ATTACK_AGAIN,
+                    com.omori.omorimod.followup.FollowUps.AGAIN_TICKS);
+        });
+        for (int i = 0; i < com.omori.omorimod.followup.FollowUps.AGAIN_TICKS - 3; i++) {
+            step(1, tracked);
+        }
+        step(1, () -> {
+            double slid = strayed(track, stood[0], 0), rose = track.stream().mapToDouble(p -> p[1]).max().orElse(0) - stood[0].y;
+            int hops = hops(track);
+            LOGGER.info("[OMORITEST] inertia: in ATTACK AGAIN begun in a leap to its left: it went {} blocks along the ground, {} further up, left the floor"
+                    + " again {} times", slid, rose, hops);
+            check("ATTACK AGAIN begun as it goes to its left in a leap, its keys held all through: no further along nor up; straight down, and there it stays",
+                    com.omori.omorimod.client.FollowUpClient.locked() && slid < 0.1 && rose < 0.02 && hops == 0 && mc.player.onGround());
+        });
+        step(14, () -> {
+            check("...over: its keys its own again (off it goes)", !com.omori.omorimod.client.FollowUpClient.locked()
+                    && mc.player.position().distanceTo(stood[0]) > 0.5);
+            mc.options.keyLeft.setDown(false);
+            mc.options.keyJump.setDown(false);
+        });
+
+        // 3. TRIP as OMORI runs at whom it trips in leaps (the user's "bunny hop"): from two distances, to be caught at different
+        // moments of a leap. It used to be thrown at its target by as much as gets one standing on the ground there: in the air
+        // that carried it past its target, and its shove threw it back the way OMORI had come.
+        double[] fromZ = {986.5, 988.3};
+        boolean[] leaping = {false, false};
+        for (int run = 0; run < fromZ.length; run++) {
+            int n = run;
+            // {its motion's time, OMORI's z and x, its target's z, on the floor}
+            List<double[]> ran = new ArrayList<>();
+            commands(1, "gamemode survival", "gamemode creative", "kill @e[type=husk,distance=..60]", "emotion @s neutral", "followup energy 10",
+                    "execute in minecraft:overworld run tp @s 1000.5 -60 " + fromZ[run] + " 0 0", "summon minecraft:husk 1000.5 -60 1003.7 {" + still + "}");
+            step(20, () -> {
+                cameraAt(null, null);
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                mc.options.hideGui = true;
+            });
+            serverCheck(5, "(TRIP ready, a husk " + (1003.7 - fromZ[run]) + " blocks ahead)", player -> {
+                Husk husk = followUpHusk(player);
+                if (husk == null) {
+                    return false;
+                }
+                was[0] = husk.position();
+                return com.omori.omorimod.followup.FollowUps.armForTests(player, trip);
+            });
+            step(2, () -> {
+                mc.options.keyUp.setDown(true);
+                mc.options.keySprint.setDown(true);
+                mc.options.keyJump.setDown(true);
+            });
+            until(90, "OMORI runs at it in leaps: TRIP as it comes within 4 blocks of it", () -> {
+                if (com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) != com.omori.omorimod.network.FollowUpActPayload.TRIP) {
+                    return false;
+                }
+                leaping[n] = !mc.player.onGround();
+                LOGGER.info("[OMORITEST] inertia: TRIP begins with OMORI {} blocks from its target, {} over the floor, going {} a tick", 1003.7 - mc.player.getZ(),
+                        mc.player.getY() + 60, mc.player.getDeltaMovement());
+                return true;
+            });
+            for (int i = 0; i < com.omori.omorimod.followup.FollowUps.TRIP_TICKS + 8; i++) {
+                int at = i;
+                step(1, () -> {
+                    Husk husk = mc.level.getEntitiesOfClass(Husk.class, mc.player.getBoundingBox().inflate(30)).stream().findFirst().orElse(null);
+                    ran.add(new double[]{com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player), mc.player.getZ(), mc.player.getX(),
+                            husk == null ? Double.NaN : husk.getZ(), mc.player.onGround() ? 1 : 0});
+                    if (at < 14 && at % 2 == 0) {
+                        screenshot("omoritest_inertia_trip_" + (n + 1) + "_" + (at / 2 + 1) + ".png");
+                    }
+                    if (at == com.omori.omorimod.followup.FollowUps.TRIP_TICKS + 2) {
+                        // (Its keys held all through it, and a moment more: let go of.)
+                        mc.options.keyUp.setDown(false);
+                        mc.options.keySprint.setDown(false);
+                        mc.options.keyJump.setDown(false);
+                    }
+                });
+            }
+            step(1, () -> {
+                // How near its target's middle its own got along its run (never past it: more than nothing), where it shoved
+                // from, and how far it went from there until it was over.
+                double nearest = ran.stream().filter(r -> r[0] >= 0).mapToDouble(r -> 1003.7 - r[1]).min().orElse(-9);
+                double[] shove = ran.stream().filter(r -> r[0] >= com.omori.omorimod.followup.FollowUps.TRIP_SHOVE).findFirst().orElse(null);
+                double gap = shove == null ? -9 : 1003.7 - shove[1], aside = shove == null ? 9 : Math.abs(shove[2] - 1000.5);
+                double after = shove == null ? 9 : ran.stream().filter(r -> r[0] >= com.omori.omorimod.followup.FollowUps.TRIP_SHOVE)
+                        .mapToDouble(r -> Math.hypot(r[1] - shove[1], r[2] - shove[2])).max().orElse(9);
+                LOGGER.info("[OMORITEST] inertia: TRIP in leaps (run {}): its middle got within {} blocks of its target's; it shoved from {} before it ({} to"
+                        + " its side), and went {} from there until it was over", n + 1, nearest, gap, aside, after);
+                check("TRIP begun as OMORI runs at its target in leaps: brought right before it for its shove, never past it; and there it stays, its keys"
+                        + " held all through", nearest > 0.7 && gap > 0.75 && gap < 1.1 && aside < 0.2 && after < 0.1);
+            });
+            serverCheck(12, "...its target thrown the way OMORI ran at it (south), about seven blocks", player -> {
+                Husk husk = followUpHusk(player);
+                if (husk == null) {
+                    return false;
+                }
+                Vec3 thrown = husk.position().subtract(was[0]);
+                LOGGER.info("[OMORITEST] inertia: TRIP in leaps: its target thrown {} (OMORI at {} as the server has it)", thrown, player.position());
+                return thrown.z > 6 && thrown.z < 8.6 && Math.abs(thrown.x) < 1 && com.omori.omorimod.followup.FollowUps.running(player) == null;
+            });
+            step(1, () -> {
+                mc.options.keyUp.setDown(false);
+                mc.options.keySprint.setDown(false);
+                mc.options.keyJump.setDown(false);
+            });
+        }
+        step(1, () -> check("(at least one of those TRIPs began with OMORI off the floor, in a leap)", leaping[0] || leaping[1]));
+
+        // 4. FINAL STRIKE as its knife hit lands while it goes to its left in a leap, its keys held all through: its camera leaves
+        // it as it begins (what kept it leaping and sliding to its left, into its target).
+        List<float[]> looks = new ArrayList<>();
+        commands(1, "kill @e[type=husk,distance=..60]", "gamemode survival", "gamemode creative", "followup energy 10", arena,
+                "summon minecraft:husk 1000.5 -60 1003.6 {" + still + "}");
+        step(20, () -> {
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = true;
+            track.clear();
+            looks.clear();
+        });
+        serverCheck(5, "(FINAL STRIKE ready)", player -> com.omori.omorimod.followup.FollowUps.armForTests(player, finalStrike));
+        step(2, () -> {
+            mc.options.keyLeft.setDown(true);
+            mc.options.keyJump.setDown(true);
+        });
+        serverCheck(5, "its knife hit lands as it goes to its left in a leap: FINAL STRIKE", player -> {
+            Husk husk = followUpHusk(player);
+            if (husk == null) {
+                return false;
+            }
+            husk.invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(husk);
+            return com.omori.omorimod.followup.FollowUps.running(player) == finalStrike;
+        });
+        until(10, "its client: FINAL STRIKE, its camera off to one side of the two", () -> {
+            if (com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) != com.omori.omorimod.network.FollowUpActPayload.FINAL_STRIKE
+                    || !com.omori.omorimod.client.FollowUpClient.cameraForTests()) {
+                return false;
+            }
+            LOGGER.info("[OMORITEST] inertia: FINAL STRIKE begins with OMORI at {} ({} over the floor), going {} a tick", mc.player.position(),
+                    mc.player.getY() + 60, mc.player.getDeltaMovement());
+            return true;
+        });
+        for (int i = 0; i < 44; i++) {
+            int at = i;
+            step(1, () -> {
+                tracked.run();
+                looks.add(new float[]{mc.player.getXRot(), Mth.wrapDegrees(mc.player.getYRot() - mc.player.yBodyRot)});
+                if (at == 3 || at == 8 || at == 15 || at == 24 || at == 36) {
+                    screenshot("omoritest_inertia_final_" + at + ".png");
+                }
+            });
+        }
+        step(1, () -> {
+            // Once it has been brought up to its target: where it is, and what becomes of it from then on.
+            int from = com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_STEPS_IN + 5;
+            double[] there = track.get(from);
+            double apart = Math.hypot(there[0] - 1000.5, there[2] - 1003.6), strays = strayed(track.subList(from, track.size()), new Vec3(there[0], there[1], there[2]), 0);
+            int hops = hops(track);
+            float down = -90, up = 90;
+            for (float[] look : looks.subList(from, looks.size())) {
+                down = Math.max(down, look[0]);
+                up = Math.min(up, look[0]);
+            }
+            LOGGER.info("[OMORITEST] inertia: FINAL STRIKE begun in a leap to its left: brought to {} blocks from its target's middle ({} over the floor there);"
+                    + " from then on it went {} along the ground and left the floor {} times; its eyes between {} and {} degrees down", apart, there[1] + 60,
+                    strays, hops, up, down);
+            check("FINAL STRIKE begun as it goes to its left in a leap, its keys held all through: brought right up against its target (0.9 blocks between"
+                    + " the two), down on the floor, and there it stays: no leaping, no sliding into it", apart > 1.3 && apart < 1.7 && strays < 0.05 && hops == 0
+                    && there[3] > 0 && Math.abs(there[1] + 60) < 0.01);
+            check("...its eyes on whom it cuts, hardly down at all (never at the floor)", down < 20 && up > -20);
+        });
+        serverUntil(80, "(that FINAL STRIKE over)", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
+        step(2, () -> {
+            mc.options.keyLeft.setDown(false);
+            mc.options.keyJump.setDown(false);
+            cameraAt(null, null);
+        });
+        commands(1, "kill @e[type=husk,distance=..60]");
+
+        section("followups.thrown");
+        // A player FINAL STRIKE is done to, at its end (the user's: "al terminar final strike se bugea durante unos frames el jugador
+        // que fue atacado y se le descoloca el brazo y la cabeza momentaneamente"). It was let go of two ticks after the last cut,
+        // as that cut threw it: out of its guard, its body let round from facing who cut it to where it looked, its head with it,
+        // all at once and in the air. Now its motion goes on with it (thrown back, carried, down on its feet, up), its body let
+        // round over its last ticks: followed tick by tick here, a player that looks away to its side (the worst of it).
+        com.omori.omorimod.testplayer.TestPlayer[] hit = {null};
+        // {its motion's time (-1: none), how far its body turned that tick, how far round from its body its head is, its pose as shown...}
+        List<float[]> shown = new ArrayList<>();
+        Vec3 fromSide = new Vec3(1006.2, -58.4, 1005.4), atThem = new Vec3(1000.5, -59.1, 1005.4);
+        // (Seen from their side all through: FINAL STRIKE's own camera goes back into OMORI's head as its motion ends; put back
+        // here before the next frame is drawn.)
+        boolean[] fromTheirSide = {false};
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) -> {
+            if (fromTheirSide[0] && mc.player != null) {
+                if (mc.getCameraEntity() == mc.player) {
+                    cameraAt(fromSide, atThem);
+                }
+                // (A camera that has been in a head, even for a tick, comes down from its eyes' height over the next ones.)
+                var eyes = (com.omori.omorimod.mixin.client.CameraAccessor) mc.gameRenderer.getMainCamera();
+                eyes.omori$setEyeHeight(0);
+                eyes.omori$setEyeHeightOld(0);
+            }
+        }));
+        commands(1, "class @s omori", "gamemode survival", "gamemode creative", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral",
+                "charm @s equip none", "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", "testplayer remove",
+                "kill @e[type=husk,distance=..60]", "execute in minecraft:overworld run fill 994 -60 996 1010 -56 1014 air", "followup energy 10", arena);
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+            shown.clear();
+        });
+        serverCheck(2, "(a player three blocks before it, looking away to its side; FINAL STRIKE ready)", player -> {
+            hit[0] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1003.4), 90, 1024, false);
+            return hit[0] != null && com.omori.omorimod.followup.FollowUps.armForTests(player, finalStrike);
+        });
+        serverCheck(20, "its knife hit lands on that player: FINAL STRIKE done to it", player -> {
+            was[0] = hit[0].position();
+            heart[0] = hit[0].getHealth();
+            hit[0].invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(hit[0]);
+            return com.omori.omorimod.followup.FollowUps.running(player) == finalStrike && com.omori.omorimod.followup.FollowUps.held(hit[0]);
+        });
+        until(10, "every client sees it held: guarding itself, its body turned to who cuts it", () -> {
+            var there = clientPlayerNamed(mc, hit[0].getGameProfile().getName());
+            return there != null && com.omori.omorimod.client.FollowUpClient.actForTests(there) == com.omori.omorimod.network.FollowUpActPayload.HELD
+                    && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.FINAL_STRIKE;
+        });
+        until(120, "(on to its last cut, seen from their side)", () -> {
+            var there = clientPlayerNamed(mc, hit[0].getGameProfile().getName());
+            if (there == null || com.omori.omorimod.client.FollowUpClient.timeForTests(there) < lastCut - 4) {
+                return false;
+            }
+            cameraAt(fromSide, atThem);
+            fromTheirSide[0] = true;
+            return true;
+        });
+        for (int i = 0; i < 32; i++) {
+            int at = i;
+            step(1, () -> {
+                var there = clientPlayerNamed(mc, hit[0].getGameProfile().getName());
+                if (there == null) {
+                    return;
+                }
+                float[] pose = com.omori.omorimod.client.FollowUpClient.shownForTests(there);
+                float[] row = new float[3 + com.omori.omorimod.client.FollowUpMotion.CHANNELS];
+                row[0] = com.omori.omorimod.client.FollowUpClient.timeForTests(there);
+                row[1] = Mth.wrapDegrees(there.yBodyRot - there.yBodyRotO);
+                row[2] = Mth.wrapDegrees(there.yHeadRot - there.yBodyRot);
+                if (pose != null) {
+                    System.arraycopy(pose, 0, row, 3, pose.length);
+                }
+                shown.add(row);
+                screenshot(String.format("omoritest_thrown_%02d.png", at));
+            });
+        }
+        step(1, () -> {
+            fromTheirSide[0] = false;
+            int landed = lastCut + com.omori.omorimod.followup.FollowUps.HELD_LANDS;
+            float until = -1, mostLate = 0, mostEnd = 0, leftAtEnd = 0, turnAfter = 0, headAfter = 0;
+            int gone = -1;
+            for (int i = 0; i < shown.size(); i++) {
+                float[] row = shown.get(i);
+                if (row[0] < 0) {
+                    if (gone < 0) {
+                        gone = i;
+                    }
+                    // (Let go of: how its body turns and where its head is over the next ticks.)
+                    if (i - gone < 4) {
+                        turnAfter = Math.max(turnAfter, Math.abs(row[1]));
+                        headAfter = Math.max(headAfter, Math.abs(row[2]));
+                    }
+                    continue;
+                }
+                until = Math.max(until, row[0]);
+                float[] before = i > 0 && shown.get(i - 1)[0] >= 0 ? shown.get(i - 1) : null;
+                // (Followed once a tick of the game, its motion goes by the clock: a tick of it, more or less, from one to the next.)
+                float took = before == null ? 1 : Math.max(0.5F, row[0] - before[0]);
+                for (int c = 3; c < row.length; c++) {
+                    // (How much its hips are let down for its legs is no part of how it is seen posed: 1 as it stands.)
+                    if (c - 3 == com.omori.omorimod.client.FollowUpMotion.GROUND) {
+                        continue;
+                    }
+                    if (before != null && row[0] > lastCut + 3) {
+                        mostLate = Math.max(mostLate, Math.abs(row[c] - before[c]) / took);
+                    }
+                    if (before != null && row[0] > landed - 3) {
+                        mostEnd = Math.max(mostEnd, Math.abs(row[c] - before[c]) / took);
+                    }
+                    if (row[0] > landed - 1.2F) {
+                        leftAtEnd = Math.max(leftAtEnd, Math.abs(row[c]));
+                    }
+                }
+            }
+            LOGGER.info("[OMORITEST] thrown: its motion shown until {} (its last cut {}, over at {}); the most any of its pose changed a tick once thrown: {};"
+                    + " over its last 3 ticks: {}; what was left of it in its last tick: {}; let go of, its body turned at most {} degrees a tick and its head"
+                    + " was at most {} degrees round from it", until, lastCut, landed, mostLate, mostEnd, leftAtEnd, turnAfter, headAfter);
+            check("a player FINAL STRIKE is done to: its motion goes on past the last cut (thrown, carried, down, up: " + com.omori.omorimod.followup.FollowUps.HELD_LANDS
+                    + " ticks), not let go of in the air", gone > 0 && until > landed - 1.5F && until < landed + 0.1F);
+            check("...nothing of it left to snap as it is let go of: back on its feet as it stands by itself, its body let round to where it looks, its head"
+                    + " where a head goes", leftAtEnd < 0.2F && mostEnd < 0.4F && mostLate < 0.75F && turnAfter < 20 && headAfter < 76);
+        });
+        serverCheck(6, "...thrown about four blocks by its last cut, on its feet again; its own again", player -> {
+            Vec3 thrown = hit[0].position().subtract(was[0]);
+            LOGGER.info("[OMORITEST] thrown: {} ({} blocks), on the floor {}, took {}", thrown, thrown.horizontalDistance(), hit[0].onGround(), heart[0] - hit[0].getHealth());
+            return thrown.horizontalDistance() > 3 && thrown.horizontalDistance() < 5.4 && thrown.z > 3 && hit[0].onGround()
+                    && !com.omori.omorimod.followup.FollowUps.held(hit[0]) && com.omori.omorimod.followup.FollowUps.running(player) == null;
+        });
+        step(1, () -> cameraAt(null, null));
+        commands(1, "testplayer remove", "followup energy 0");
+
+        section("followups.edge");
+        // The user's: "revisar las animaciones de las skills de followup para asegurarte que el cuchillo golpee con la parte del filo".
+        // Its knife as it is really drawn in its hand (client/KnifeSparkles: its picture's own handle, tip and cutting edge, where
+        // the game puts them each frame), through each cut of the two follow-ups that cut: which way its blade is going as the
+        // cut lands, and how much of that is its cutting edge's own way (1: edge first; 0: its flat; -1: its back first).
+        // {its motion's time, its handle's middle (3), its tip (3), its cutting edge's way (3)}
+        List<double[]> knife = java.util.Collections.synchronizedList(new ArrayList<>());
+        boolean[] watching = {false};
+        int[] drawn = {0};
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) -> {
+            int now = com.omori.omorimod.client.KnifeSparkles.heldDrawn;
+            if (!watching[0] || now == drawn[0] || mc.player == null) {
+                return;
+            }
+            drawn[0] = now;
+            float t = com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player);
+            if (t < 0) {
+                return;
+            }
+            // (Its motion's time as its knife was drawn, a moment before this.)
+            t -= (net.minecraft.Util.getMillis() - com.omori.omorimod.client.KnifeSparkles.heldAt) / 50F;
+            Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+            var handle = com.omori.omorimod.client.KnifeSparkles.heldHandle;
+            var tip = com.omori.omorimod.client.KnifeSparkles.heldTip;
+            var edge = com.omori.omorimod.client.KnifeSparkles.heldEdge;
+            knife.add(new double[]{t, eye.x + handle.x, eye.y + handle.y, eye.z + handle.z, eye.x + tip.x, eye.y + tip.y, eye.z + tip.z, edge.x, edge.y, edge.z});
+        }));
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "time set noon", "effect clear @s", "emotion @s neutral", "mari reset",
+                "followup stage unlocked", "omoriknife set shiny_knife", arena, "kill @e[type=husk,distance=..60]", "testplayer remove",
+                "execute in minecraft:overworld run fill 994 -60 996 1007 -56 1012 air");
+        step(20, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            mc.options.hideGui = true;
+            mc.gui.getChat().clearMessages(false);
+            cameraAt(new Vec3(1000.5 - 3.6, -59.0, 1000.9), new Vec3(1000.5, -59.15, 1000.9));
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = true;
+        });
+        Object[][] cutting = {{"ATTACK AGAIN", com.omori.omorimod.network.FollowUpActPayload.ATTACK_AGAIN, com.omori.omorimod.followup.FollowUps.AGAIN_TICKS,
+                com.omori.omorimod.followup.FollowUps.AGAIN_CUTS},
+                {"FINAL STRIKE", com.omori.omorimod.network.FollowUpActPayload.FINAL_STRIKE, lastCut + com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_AFTER,
+                        com.omori.omorimod.skill.SkillEffects.finalStrikeCuts()}};
+        for (Object[] one : cutting) {
+            String name = (String) one[0];
+            int act = (Integer) one[1], ticks = (Integer) one[2];
+            int[] cuts = (int[]) one[3];
+            step(8, () -> {
+                knife.clear();
+                watching[0] = true;
+                com.omori.omorimod.client.FollowUpClient.showForTests(mc.player, act, ticks);
+            });
+            step(ticks + 3, () -> {
+                watching[0] = false;
+                double least = 2;
+                StringBuilder all = new StringBuilder();
+                for (int cut : cuts) {
+                    // The last frame a little before the cut lands and the first one just after: its blade's middle from one
+                    // to the other, and its edge's way at the two.
+                    double[] a = null, b = null;
+                    for (double[] k : knife) {
+                        if (k[0] >= cut - 1.2 && k[0] <= cut - 0.15) {
+                            a = k;
+                        } else if (b == null && k[0] >= cut + 0.05 && k[0] <= cut + 0.9) {
+                            b = k;
+                        }
+                    }
+                    if (a == null || b == null) {
+                        least = -2;
+                        all.append(String.format(java.util.Locale.ROOT, "  t %d: not seen", cut));
+                        continue;
+                    }
+                    double wx = (b[1] + b[4] - a[1] - a[4]) / 2, wy = (b[2] + b[5] - a[2] - a[5]) / 2, wz = (b[3] + b[6] - a[3] - a[6]) / 2;
+                    double went = Math.sqrt(wx * wx + wy * wy + wz * wz);
+                    double ex = a[7] + b[7], ey = a[8] + b[8], ez = a[9] + b[9], el = Math.sqrt(ex * ex + ey * ey + ez * ez);
+                    double edgeFirst = went < 1e-6 || el < 1e-6 ? 0 : (wx * ex + wy * ey + wz * ez) / went / el;
+                    least = Math.min(least, edgeFirst);
+                    all.append(String.format(java.util.Locale.ROOT, "  t %d: %+.2f (%.2f blocks a tick, frames at %.2f and %.2f)", cut, edgeFirst, went / (b[0] - a[0]), a[0], b[0]));
+                }
+                LOGGER.info("[OMORITEST] edge: {} as drawn ({} frames): its edge's share of its blade's way at each cut:{}", name, knife.size(), all);
+                check(name + ": each of its cuts lands with its knife's cutting edge leading, as its knife is really drawn in its hand (least: "
+                        + String.format(java.util.Locale.ROOT, "%+.2f", least) + ")", least > 0.6);
+            });
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
+            cameraAt(null, null);
+            mc.options.hideGui = false;
         });
     }
 

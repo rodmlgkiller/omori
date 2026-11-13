@@ -150,7 +150,7 @@ public final class FollowUpMotion {
 
         /**
          * Its knife turned in its fist ({@link #edgeAlong}), about where it holds it, from across its arm (none) towards
-         * its arm's own length (a quarter turn: straight out along it, its edge to the front of its forearm).
+         * its arm's own length (a quarter turn: straight out along it, its edge to the back of its forearm).
          */
         Pose wrist(float cocked) {
             v[R_WRIST] = cocked;
@@ -371,17 +371,24 @@ public final class FollowUpMotion {
     /**
      * Its knife as it holds it (its knives' own pictures, as the game holds them; pixels, its knife arm's own space: y down
      * the arm, z back): its handle in its fist about {@link #GRIP_X}, {@link #GRIP_Y}, {@link #GRIP_Z} (where its wrist
-     * turns it), its blade out across its arm to its point ({@link #TIP}), its edge towards its shoulder (-y) and its back
-     * towards its hand. So no turn of its arm alone makes it cut with its edge: what goes first as its arm swings is its
-     * fist, or the flat of its blade, or its point (the user's: "no es acorde con la direccion del filo y la posicion del
-     * cuchillo y hace parecer que esta golpeando con la mano y el cuchillo esta por casualidad"). Cocked in its fist
-     * ({@link Pose#wrist}: about x, where it holds it), it comes out along its forearm, an arm's length further, its edge
-     * to the front of its forearm; its arm turned about itself ({@link #edgeAlong}), that front is the way it cuts.
+     * turns it), its blade out across its arm to its point ({@link #TIP}), its cutting edge down its arm, away from its
+     * shoulder (+y), and its back towards its shoulder. So no swing of its arm alone makes it cut with its edge: what goes
+     * first is its fist, or the flat of its blade, or its point (the user's: "no es acorde con la direccion del filo y la
+     * posicion del cuchillo y hace parecer que esta golpeando con la mano y el cuchillo esta por casualidad"). Cocked in
+     * its fist ({@link Pose#wrist}: about x, where it holds it), it comes out along its forearm, an arm's length further,
+     * its edge to the BACK of its forearm (the side of its little finger: the side a fist comes down on, the one that goes
+     * first as an elbow is straightened); its arm turned about itself ({@link #edgeAlong}), that is the way it cuts.
+     * <p>
+     * Which side of its blade its edge is: the one its blade stands out past its handle on (its heel), with the line of
+     * its bevel along it; the one the RUSTY KNIFE's picture has eaten away. In the held pictures (handle at the bottom left,
+     * point at the top right) that is the upper left side; held, an arm hanging, it is the under side. (It was taken for
+     * the other side once, and every cut led with its back: client/KnifeSparkles now says where the game really draws it,
+     * and the test "followups.edge" goes by that.)
      */
     public static final float GRIP_X = -1, GRIP_Y = 9.6F, GRIP_Z = -1;
     public static final float[] TIP = {-1, 9.46F, -12.61F}, BOLSTER = {-1, 9.66F, -4.23F};
     /** Its edge's way as it holds it (its knife arm's own space). */
-    public static final float[] EDGE = {0, -1, 0};
+    public static final float[] EDGE = {0, 1, 0};
     /** How far its knife is cocked in its fist: drawn back for a cut, as it cuts, after (radians: a quarter turn, straight out). */
     private static final float WRIST_DRAWN = 1.05F, WRIST_CUT = 1.35F, WRIST_AFTER = 1.2F, WRIST_HELD = 0.85F;
 
@@ -402,22 +409,53 @@ public final class FollowUpMotion {
 
     /**
      * That pose's knife cocked so much in its fist, and its arm turned about itself so that its edge goes first along
-     * {@code way} (the model's own space): what its knife points along as it holds it (its forearm's front) turned that
-     * way; of the turns that do it, the nearest to {@code near} (its arm is never turned round more than it has to).
+     * {@code way} (the model's own space): its edge's own way, as its knife is cocked (from down its arm, as it holds it,
+     * round to its forearm's back), turned that way as nearly as a turn of its arm can; of the turns that do it, the
+     * nearest to {@code near} (its arm is never turned round more than it has to).
      */
     private static void edgeAlong(Pose at, Vector3f way, float near, float cocked) {
+        // (Its knife turns in its fist about x: what was down its arm goes round towards its back.)
+        float cos = (float) Math.cos(cocked), sin = (float) Math.sin(cocked);
+        Vector3f edge = new Vector3f(EDGE[0], EDGE[1] * cos - EDGE[2] * sin, EDGE[1] * sin + EDGE[2] * cos);
         float best = 0, most = -2;
         for (int i = 0; i < 360; i++) {
             float spin = (float) (-Math.PI + i * Math.PI / 180);
-            Vector3f front = armWay(at.v, spin).rotateX(-at.v[R_ELBOW]).transform(new Vector3f(0, 0, -1));
-            float along = front.dot(way);
+            Vector3f leads = armWay(at.v, spin).rotateX(-at.v[R_ELBOW]).transform(new Vector3f(edge));
+            float along = leads.dot(way);
             if (along > most) {
                 most = along;
                 best = spin;
             }
         }
-        float round = (float) (2 * Math.PI);
-        at.spin(best + round * Math.round((near - best) / round)).wrist(cocked);
+        // (The nearest to where it was; but never wound round further than an arm turns: between cuts that go opposite ways
+        // it turns back the way it came, over and over, it does not keep on turning the same way.)
+        float round = (float) (2 * Math.PI), spin = best + round * Math.round((near - best) / round);
+        at.spin(Math.abs(spin) > MOST_TURNED ? best : spin).wrist(cocked);
+    }
+
+    /** How far round about itself its knife arm is ever turned, either way (radians: a little over half a turn). */
+    private static final float MOST_TURNED = 3.6F;
+    /** A cut that ends low ends with its knife's point this far over the floor at the least (pixels): over the ground, not in it. */
+    private static final float POINT_OVER_FLOOR = 1.5F;
+
+    /** How high over the floor its knife's point is in that pose (pixels): its arm, its elbow, its knife cocked, its hips let down for its legs. */
+    private static float pointOverFloor(float[] v) {
+        Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
+        Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
+        // (As client/FollowUpClient.onForearm: turned at its wrist about where it holds it, then at its elbow.)
+        float gy = TIP[1] - GRIP_Y, gz = TIP[2] - GRIP_Z, wc = (float) Math.cos(v[R_WRIST]), ws = (float) Math.sin(v[R_WRIST]);
+        float y = GRIP_Y + gy * wc - gz * ws, z = GRIP_Z + gy * ws + gz * wc;
+        float dy = y - 4, c = (float) Math.cos(-v[R_ELBOW]), s = (float) Math.sin(-v[R_ELBOW]);
+        Vector3f point = armWay(v, v[R_ARM_SPIN]).transform(new Vector3f(TIP[0], 4 + dy * c - z * s, dy * s + z * c)).add(shoulder);
+        return 24 - point.y - (drop(v) - v[ROOT_Y]) * 16;
+    }
+
+    /** That pose with its knife arm swung forward a little more, if need be, until its knife's point is off the floor. */
+    private static Pose offFloor(Pose pose) {
+        for (int i = 0; i < 60 && pointOverFloor(pose.v) < POINT_OVER_FLOOR; i++) {
+            pose.v[R_ARM_PITCH] -= 0.02F;
+        }
+        return pose;
     }
 
     /**
@@ -438,17 +476,38 @@ public final class FollowUpMotion {
     }
 
     /**
-     * Its cuts' knife turned again for the way its hand really goes as each lands ({@code throughs} at {@code cuts}): not
-     * the straight way from where it was drawn to where it ends, but its arc, its chest's turn and its body's lunge as
-     * they are at that moment (what the clip so far does; twice, the second time with the first's turns in it).
+     * A cut's key poses: the one it lands in, and the others of it (drawn back, on its way, after). Its arm is turned about
+     * itself the same through all of them: an arm is turned over for a cut as it is drawn back, and stays so until it is
+     * through (turned over in the middle of one, its forearm would be seen spinning as it cuts, and its hand thrown off its
+     * way with it). Drawn back so, its edge trails behind its blade along the way it will come, as a blade does.
      */
-    private static void edgeAsItLands(Maker maker, List<Pose> throughs, int[] cuts, float length) {
-        for (int pass = 0; pass < 2; pass++) {
-            Clip clip = maker.clip(length, 0, 0, true, false);
-            for (int i = 0; i < throughs.size(); i++) {
-                Pose through = throughs.get(i);
-                edgeAlong(through, handWay(clip, cuts[i]), through.v[R_ARM_SPIN], through.v[R_WRIST]);
+    private record Stroke(Pose through, Pose... others) {
+
+        /** Turned for the whole of it so that its edge goes first along {@code way} as it lands; of the turns that do it, the nearest to {@code near}. */
+        float turn(Vector3f way, float near) {
+            edgeAlong(through, way, near, through.v[R_WRIST]);
+            float spin = through.v[R_ARM_SPIN];
+            for (Pose other : others) {
+                other.spin(spin);
             }
+            return spin;
+        }
+    }
+
+    /**
+     * Its cuts' knife turned again for the way its hand really goes as each lands ({@code strokes} at {@code cuts}): not
+     * the straight way from where it was drawn to where it ends, but its arc, its chest's turn and its body's lunge as
+     * they are at that moment (what the clip so far does; again and again, each time with the last's turns in it: its
+     * hand's way depends on them, its elbow bent). {@code between}: what else follows from those turns, done after each.
+     */
+    private static void edgeAsItLands(Maker maker, List<Stroke> strokes, int[] cuts, float length, Runnable between) {
+        for (int pass = 0; pass < 3; pass++) {
+            Clip clip = maker.clip(length, 0, 0, true, false);
+            for (int i = 0; i < strokes.size(); i++) {
+                Stroke stroke = strokes.get(i);
+                stroke.turn(handWay(clip, cuts[i]), stroke.through().v[R_ARM_SPIN]);
+            }
+            between.run();
         }
     }
 
@@ -472,26 +531,42 @@ public final class FollowUpMotion {
         Pose low = cutting(LOW_ACROSS, -1.0F, 0.52F, 0.8F).head(0.1F, 0.32F, 0);
         Pose settled = cutting(LOW_ACROSS, -0.88F, 0.45F, 0.72F).rArm(-0.5F, -0.9F, 0, 0.5F).head(0.05F, 0.28F, 0);
         Pose up = cutting(LOW_BEFORE, -0.2F, 0.12F, 0.1F).rArm(-0.7F, -0.2F, 0.05F, 0.9F);
-        // Its edge first in both cuts (its knife cocked out along its forearm, its arm turned about itself): the backhand
-        // out to its side; up over its shoulder (turning on the way); down through it, low across itself.
-        Vector3f a = hand(drawn.v), b = hand(through.v), c = hand(out.v), d = hand(raised.v), e = hand(driven.v), f = hand(down.v), g = hand(low.v);
-        edgeAlong(drawn, new Vector3f(b).sub(a), 0, WRIST_DRAWN);
-        edgeAlong(through, new Vector3f(c).sub(a), drawn.v[R_ARM_SPIN], WRIST_CUT);
-        edgeAlong(out, new Vector3f(c).sub(b), through.v[R_ARM_SPIN], WRIST_AFTER);
-        edgeAlong(raised, new Vector3f(f).sub(d), out.v[R_ARM_SPIN], WRIST_DRAWN);
-        drift.spin((out.v[R_ARM_SPIN] + raised.v[R_ARM_SPIN]) / 2).wrist(WRIST_AFTER);
-        edgeAlong(driven, new Vector3f(f).sub(d), raised.v[R_ARM_SPIN], WRIST_CUT);
-        edgeAlong(down, new Vector3f(g).sub(e), driven.v[R_ARM_SPIN], WRIST_CUT + 0.05F);
-        edgeAlong(low, new Vector3f(g).sub(f), down.v[R_ARM_SPIN], WRIST_AFTER);
-        float spin = low.v[R_ARM_SPIN], round = (float) (2 * Math.PI);
-        settled.spin(spin).wrist(WRIST_HELD);
-        up.spin(round * Math.round(spin / round));
+        // Its edge first in both cuts (its knife cocked out along its forearm, its arm turned about itself, once for each):
+        // the backhand out to its side; turned over on its way up over its shoulder; down through it, low across itself.
+        drawn.wrist(WRIST_DRAWN);
+        through.wrist(WRIST_CUT);
+        out.wrist(WRIST_AFTER);
+        drift.wrist(WRIST_AFTER);
+        raised.wrist(WRIST_DRAWN);
+        driven.wrist(WRIST_CUT);
+        down.wrist(WRIST_CUT + 0.05F);
+        low.wrist(WRIST_AFTER);
+        settled.wrist(WRIST_HELD);
+        Stroke backhand = new Stroke(through, drawn, out), chop = new Stroke(down, raised, driven, low, settled);
+        float round = (float) (2 * Math.PI);
+        // (Between its cuts: turned half way as its first hit ends, and from one cut's turn to the other's as it drifts up;
+        // back as it holds its knife by the end.)
+        Runnable between = () -> {
+            float one = through.v[R_ARM_SPIN], two = down.v[R_ARM_SPIN];
+            hit.spin(one / 2);
+            drift.spin((one + two) / 2);
+            up.spin(round * Math.round(two / round));
+            // (It ends low, its knife out: over the ground.)
+            offFloor(low);
+            offFloor(settled);
+        };
+        // (The way its hand goes, from drawn back to after: as its arm stands, then as it is turned.)
+        for (int pass = 0; pass < 2; pass++) {
+            float one = backhand.turn(hand(out.v).sub(hand(drawn.v)), 0);
+            chop.turn(hand(low.v).sub(hand(raised.v)), one);
+        }
+        between.run();
         float wind = Math.max(second - 4.2F, first + 4.5F);
         // (Nothing of its walking in it: its keys do nothing meanwhile, client/FollowUpClient.)
         Maker maker = new Maker().rest(0, hit).rest(first - 1.4F, drawn).pass(first, through).rest(first + 1.7F, out)
                 .pass((first + 1.7F + wind) / 2, drift).rest(wind, raised).pass(second - 1.5F, driven).pass(second, down)
                 .rest(second + 1.7F, low).rest(second + 6, settled).rest(length, up);
-        edgeAsItLands(maker, List.of(through, down), new int[]{Math.round(first), Math.round(second)}, length);
+        edgeAsItLands(maker, List.of(backhand, chop), new int[]{Math.round(first), Math.round(second)}, length, between);
         return maker.clip(length, 1.4F, 6, true, false).blows(new float[]{first, second}, 0.7F, 1.2F);
     }
 
@@ -551,7 +626,7 @@ public final class FollowUpMotion {
         int n = cuts.length;
         Pose ready = cutting(LOW_ACROSS, -0.4F, 0.2F, 0.1F).rArm(-0.95F, -0.7F, 0, 0.45F);
         maker.rest(0, ready);
-        List<Pose> throughs = new ArrayList<>();
+        List<Stroke> strokes = new ArrayList<>();
         float last = 0, spin = 0;
         for (int i = 0; i < n; i++) {
             Cut cut = FLURRY[i % FLURRY.length];
@@ -571,26 +646,46 @@ public final class FollowUpMotion {
             } else if (coil) {
                 to.root(0, 0.1F, -0.1F).torso(-0.15F, 0.95F, -0.1F);
             }
-            // Its edge first, the whole way: its knife cocked out along its forearm, and its arm turned about itself, drawn
-            // back (the way it is to go), through its target (the way it goes), and after (the way it went).
-            Vector3f drawn = hand(from.v), cutsAt = hand(through.v), ends = hand(to.v);
-            edgeAlong(from, new Vector3f(cutsAt).sub(drawn), spin, WRIST_DRAWN);
-            edgeAlong(through, new Vector3f(ends).sub(drawn), from.v[R_ARM_SPIN], big ? WRIST_CUT + 0.1F : WRIST_CUT);
-            edgeAlong(to, new Vector3f(ends).sub(cutsAt), through.v[R_ARM_SPIN], WRIST_AFTER);
-            spin = to.v[R_ARM_SPIN];
+            // Its edge first: its knife cocked out along its forearm, and its arm turned about itself for the whole of the cut
+            // (drawn back, through its target, after) so that its edge leads as it lands; turned over for the next one
+            // between the two, as its arm is drawn back again.
+            from.wrist(WRIST_DRAWN);
+            through.wrist(big ? WRIST_CUT + 0.1F : WRIST_CUT);
+            to.wrist(WRIST_AFTER);
+            Stroke stroke = new Stroke(through, from, to);
+            // (The way its hand goes, from drawn back to after: as its arm stands, then as it is turned.)
+            float near = spin;
+            for (int pass = 0; pass < 2; pass++) {
+                spin = stroke.turn(hand(to.v).sub(hand(from.v)), near);
+            }
             if (wind > last + 0.01F) {
                 maker.rest(wind, from);
             }
             maker.pass(cuts[i], through).rest(follow, to);
-            throughs.add(through);
+            strokes.add(stroke);
             last = follow;
         }
         // Held low after the last (its knife still out, as it cut), then up, its knife back in its fist as it holds it.
-        Pose held = cutting(LOW_ACROSS, -1.0F, 0.52F, 0.92F).head(0.16F, 0.3F, 0).rArm(-0.38F, -0.98F, 0, 0.35F).spin(spin).wrist(WRIST_HELD);
+        Pose held = cutting(LOW_ACROSS, -1.0F, 0.52F, 0.92F).head(0.16F, 0.3F, 0).rArm(-0.38F, -0.98F, 0, 0.35F).wrist(WRIST_HELD);
+        Pose up = cutting(LOW_BEFORE, -0.15F, 0.1F, 0.05F).rArm(-0.7F, -0.2F, 0.05F, 0.9F);
         float round = (float) (2 * Math.PI);
-        maker.rest(last + 5.5F, held).rest(length, cutting(LOW_BEFORE, -0.15F, 0.1F, 0.05F).rArm(-0.7F, -0.2F, 0.05F, 0.9F)
-                .spin(round * Math.round(spin / round)));
-        edgeAsItLands(maker, throughs, cuts, length);
+        // (As it begins: half way to its first cut's turn; after its last: as that one, then back as it holds its knife.)
+        Runnable between = () -> {
+            float lastTurn = strokes.get(n - 1).through().v[R_ARM_SPIN];
+            ready.spin(strokes.get(0).through().v[R_ARM_SPIN] / 2);
+            held.spin(lastTurn);
+            up.spin(round * Math.round(lastTurn / round));
+            // (Where a cut ends low, its knife out: over the ground.)
+            for (Stroke stroke : strokes) {
+                for (Pose other : stroke.others()) {
+                    offFloor(other);
+                }
+            }
+            offFloor(held);
+        };
+        between.run();
+        maker.rest(last + 5.5F, held).rest(length, up);
+        edgeAsItLands(maker, strokes, cuts, length, between);
         float[] blows = new float[n];
         for (int i = 0; i < n; i++) {
             blows[i] = cuts[i];
@@ -660,13 +755,33 @@ public final class FollowUpMotion {
 
     /**
      * FINAL STRIKE done to it (a player): shrunk back behind its arms, crossed up before its face, its knees giving; and
-     * ({@link #jolt}) knocked by each cut.
+     * ({@link #jolt}) knocked by each cut. By the last of them (tick {@code last}) it is thrown: its guard broken open, its
+     * chest and its head thrown back, its arms flung up and out, off its feet; carried so, its legs before it; down onto
+     * its feet {@code flies} ticks on (as FINAL STRIKE's last cut throws, on flat ground), its knees taking it, its arms
+     * out for its balance; and up.
+     * <p>
+     * (It used to be let go of as that cut landed, back to how it stood in four ticks: its arms from before its face to
+     * its sides, its head up, all the while flying back with the game's own swing of its limbs showing through; the
+     * user's: "al terminar final strike se bugea durante unos frames el jugador que fue atacado y se le descoloca el brazo
+     * y la cabeza momentaneamente".)
      */
-    public static Clip held(float length) {
+    public static Clip held(float last, float flies, float length) {
         // (Its knife arm lower, its forearm up before its chest: its knife standing up before its face, not out to its side.)
         Pose guard = pose().torso(-0.12F, 0.1F, 0).head(0.32F, 0, 0).rArm(-0.5F, -0.6F, 0, 1.7F).lArm(-1.1F, 0.6F, 0, 1.85F)
                 .rLeg(0.3F, 0.15F, 0, 0.55F).lLeg(-0.2F, -0.15F, 0, 0.6F).root(0, 0, -0.06F);
-        return new Maker().rest(0, guard).rest(length, guard).clip(length, 2.5F, 4, false, false);
+        Pose broken = pose().ground(0.4F).torso(-0.48F, 0.12F, 0).head(-0.4F, 0, 0).rArm(-1.75F, 0.45F, 0.55F, 0.7F).lArm(-2.0F, -0.45F, -0.55F, 0.6F)
+                .rLeg(-0.5F, 0.1F, 0, 0.75F).lLeg(-0.25F, -0.1F, 0, 0.45F).root(0, 0.05F, 0);
+        Pose carried = pose().ground(0).torso(-0.3F, 0.08F, 0).head(-0.18F, 0, 0).rArm(-1.05F, 0.3F, 0.95F, 0.35F).lArm(-0.9F, -0.3F, -0.95F, 0.4F)
+                .rLeg(-0.8F, 0.1F, 0, 0.95F).lLeg(-0.5F, -0.1F, 0, 0.65F).root(0, 0.05F, 0);
+        Pose landing = pose().torso(0.42F, 0, 0).head(-0.28F, 0, 0).rArm(-0.45F, 0.2F, 0.75F, 0.65F).lArm(-0.6F, -0.2F, -0.75F, 0.6F)
+                .rLeg(-0.85F, 0.15F, 0, 1.45F).lLeg(0.4F, -0.15F, 0, 0.95F).root(0, 0, -0.05F);
+        // (Up out of it in one go, slowly: half way up a little over half way through, nothing of it stopped at.)
+        Pose rising = landing.towards(pose(), 0.5F);
+        float lands = last + flies;
+        return new Maker().rest(0, guard).rest(last - 0.4F, guard).pass(last + 1.4F, broken).rest(last + flies * 0.55F, carried)
+                .pass(lands + 0.6F, landing).pass(lands + 4.4F, rising).rest(length, pose())
+                // (Back as it stands by its own motion's end: let go of over its last tick and a half only, nothing left by then.)
+                .clip(length, 2.5F, 1.5F, false, false);
     }
 
     // ---------------------------------------------------------------- the red sphere's pieces drawn into it

@@ -60,6 +60,15 @@ public final class KnifeSparkles {
     /** For tests: the time to draw them at (ms; less than 0: the real one), and how many were drawn so far, white and red. */
     public static long timeForTests = -1;
     public static int whiteDrawn, redDrawn;
+    /**
+     * For tests ({@link #watchHeld} on): the knife last drawn in a right hand seen from outside, where it really is as
+     * drawn: its handle's middle, its tip, and which way its cutting edge faces (the world's own ways, from where the
+     * camera is); how many such were drawn so far, and when the last one was (Util.getMillis).
+     */
+    public static boolean watchHeld;
+    public static final Vector3f heldHandle = new Vector3f(), heldTip = new Vector3f(), heldEdge = new Vector3f();
+    public static int heldDrawn;
+    public static long heldAt;
 
     private KnifeSparkles() {
     }
@@ -70,6 +79,17 @@ public final class KnifeSparkles {
      */
     public static void draw(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers) {
         KnifeKind kind = KnifeKind.of(stack);
+        if (watchHeld && kind != null && context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
+            Matrix4f placed = pose.last().pose();
+            float alongX = TIP_X - HANDLE_X, alongY = TIP_Y - HANDLE_Y, length = (float) Math.sqrt(alongX * alongX + alongY * alongY);
+            placed.transformPosition(heldHandle.set(HANDLE_X / PICTURE, 1 - HANDLE_Y / PICTURE, 0.5F));
+            placed.transformPosition(heldTip.set(TIP_X / PICTURE, 1 - TIP_Y / PICTURE, 0.5F));
+            // (Its cutting edge: square to its blade in its picture, away from its back. The picture's rows go down, its
+            // space's go up.)
+            placed.transformDirection(heldEdge.set(alongY / length, alongX / length, 0)).normalize();
+            heldDrawn++;
+            heldAt = Util.getMillis();
+        }
         if (kind != KnifeKind.SHINY && kind != KnifeKind.RED) {
             return;
         }

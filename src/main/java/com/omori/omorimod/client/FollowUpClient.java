@@ -122,7 +122,7 @@ public final class FollowUpClient {
             FollowUpMotion.trip(FollowUps.TRIP_SHOVE, FollowUps.TRIP_TICKS),
             FollowUpMotion.finalStrike(FINAL_STRIKE_CUTS, SkillEffects.finalStrikeLastCut() + FollowUps.FINAL_STRIKE_AFTER),
             FollowUpMotion.down(FollowUps.DOWN_TICKS, FollowUps.DOWN_LANDS),
-            FollowUpMotion.held(SkillEffects.finalStrikeLastCut() + FollowUps.HELD_AFTER),
+            FollowUpMotion.held(SkillEffects.finalStrikeLastCut(), FollowUps.HELD_FLIES, SkillEffects.finalStrikeLastCut() + FollowUps.HELD_LANDS),
             null,
             FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS)};
     /** How much of what its body does its own eyes go down and up with (shoved over: all of it). */
@@ -132,6 +132,27 @@ public final class FollowUpClient {
      * it, no further round from its body than this (radians).
      */
     private static final float FACE_TURN = 45, HEAD_FREE = 1.1F;
+    /**
+     * ...its head no further up or down than this either (radians: a scene may have its player look at whom it cuts, and
+     * right up against it that is at its feet); and over its motion's last ticks its body is let back round to where it
+     * looks itself (nothing to snap as it is let go of).
+     */
+    private static final float HEAD_UP = 0.6F, HEAD_DOWN = 0.75F, FACE_BACK = 6;
+    /** A motion cut short (its target gone): out of it over this many ticks. */
+    private static final int CUT_SHORT = 3;
+    /**
+     * TRIP's run: there this long before its shove (ticks: gathered before whom it shoves); FINAL STRIKE's step right up
+     * against its target: no faster than this (blocks a tick).
+     */
+    private static final float TRIP_THERE = 1.5F;
+    private static final double STEP_FASTEST = 1.3;
+    /** FINAL STRIKE: how far up its target OMORI's own eyes are turned to (of its height). */
+    private static final double LOOKS_AT = 0.72;
+    /**
+     * A player held by a FINAL STRIKE is let go of this long before its last cut (ticks): that cut throws it, the server's
+     * doing, told to this client a moment sooner or later than its own count of the cuts has it.
+     */
+    private static final float THROWN_SOON = 4;
 
     /**
      * Someone in a follow-up: what (FollowUpActPayload's), with whom (an entity's id; -1: nobody), since when, for how long
@@ -211,8 +232,16 @@ public final class FollowUpClient {
         LocalPlayer me = mc.player;
         boolean mine = me != null && payload.who() == me.getId();
         if (payload.act() == FollowUpActPayload.NONE) {
-            if (ACTS.remove(payload.who()) != null && mine) {
-                letGo();
+            // Cut short (its target gone, its OMORI gone): out of its motion over a few ticks, not all at once.
+            Act was = ACTS.get(payload.who());
+            if (was != null) {
+                int soon = Mth.ceil(was.time()) + CUT_SHORT;
+                if (soon < was.ticks) {
+                    ACTS.put(payload.who(), new Act(was.act, was.other, was.start, soon, was.scene, was.faces));
+                }
+                if (mine) {
+                    letGo();
+                }
             }
             return;
         }
@@ -222,25 +251,35 @@ public final class FollowUpClient {
         }
         seen = 0;
         felt = 0;
+        if (payload.act() != FollowUpActPayload.DOWN) {
+            // (Whatever was carrying it up as it began, a leap: no further up. It comes down from where it is; where it goes
+            // along the ground meanwhile: onPlayerTick.)
+            Vec3 motion = me.getDeltaMovement();
+            if (motion.y > 0) {
+                me.setDeltaMovement(motion.x, 0, motion.z);
+            }
+        }
         if (payload.act() == FollowUpActPayload.DOWN) {
             // (Shoved over by a TRIP: its blow, on its own screen too.)
             blow();
-        } else if (payload.act() == FollowUpActPayload.HELD) {
-            me.setDeltaMovement(0, Math.min(0, me.getDeltaMovement().y), 0);
         } else if (payload.act() == FollowUpActPayload.FINAL_STRIKE) {
             Entity target = me.level().getEntity(payload.target());
             if (target != null && mc.screen == null) {
-                // (Where it will be: it steps in on its target as it begins, FollowUps.stepIn.)
-                Vec3 to = target.position().subtract(me.position()).multiply(1, 0, 1);
-                double far = to.length() - (me.getBbWidth() + target.getBbWidth()) / 2 - FollowUps.FINAL_STRIKE_NEAR;
-                Vec3 stands = far > 0.15 && me.onGround() ? me.position().add(to.normalize().scale(far)) : me.position();
+                // (Where it will be: brought right up against its target as it begins, onPlayerTick.)
+                Vec3 stands = before(me, target, FollowUps.FINAL_STRIKE_NEAR, true);
+                // (Begun off the floor, a knife hit as it comes down from a leap: where it will have come down, about.)
+                if (!me.onGround() && !me.getAbilities().flying) {
+                    stands = new Vec3(stands.x, Math.min(me.getY(), Math.max(target.getY(), me.getY() - 2)), stands.z);
+                }
                 // Seen from one side, the two of them: far enough for both, as near as the place lets it.
                 Vec3 chest = stands.add(0, me.getBbHeight() * 0.65, 0), middle = target.getBoundingBox().getCenter();
                 double both = chest.distanceTo(middle) + target.getBbWidth() + target.getBbHeight();
                 Vec3 shot = SideShot.of(me, chest, middle, me.getEyeY() + 0.5, 0.25, Math.max(5, both * 1.4), Math.max(4, both * 1.1), 3.2, 2.5);
                 cameraLooks = chest.lerp(middle, 0.5);
                 cameraRound = false;
-                ForestStoryClient.focus(middle, 6);
+                // (Its own eyes on whom it cuts: about its chest, not its middle. From right by it that is hardly down at
+                // all; its middle had its head bowed at it all through.)
+                ForestStoryClient.focus(target.position().add(0, target.getBbHeight() * LOOKS_AT, 0), 6);
                 ForestStoryClient.cinematic(me.getEyePosition(), null, shot, middle, cameraLooks, 350);
                 camera = true;
             }
@@ -311,6 +350,12 @@ public final class FollowUpClient {
         return act == null || act.over() ? -1 : act.act;
     }
 
+    /** For tests: how far into its follow-up's motion that one is (ticks), or -1. */
+    public static float timeForTests(Entity entity) {
+        Act act = ACTS.get(entity.getId());
+        return act == null || act.over() ? -1 : act.time();
+    }
+
     /** For tests: whether the camera is off this client's player for its FINAL STRIKE. */
     public static boolean cameraForTests() {
         return camera;
@@ -322,6 +367,21 @@ public final class FollowUpClient {
         Act act = ACTS.get(entity.getId());
         float[] v = new float[CHANNELS];
         return act == null || act.sample(v) <= 0 ? null : v;
+    }
+
+    /** For tests: that one's pose now as it is shown (its motion's things, each by how much of its motion shows), or null. */
+    @Nullable
+    public static float[] shownForTests(Entity entity) {
+        Act act = ACTS.get(entity.getId());
+        float[] v = new float[CHANNELS];
+        float w = act == null ? 0 : act.sample(v);
+        if (w <= 0) {
+            return null;
+        }
+        for (int i = 0; i < v.length; i++) {
+            v[i] *= w;
+        }
+        return v;
     }
 
     /** For tests: that one as if told to be seen doing that, from now, for that long. */
@@ -342,8 +402,11 @@ public final class FollowUpClient {
         // Each in one of them turned to face whom it is done with, and kept so (its body: whatever its player turns, or
         // walked, before it began). Its turn of the last tick is where this tick began: on from there.
         for (Map.Entry<Integer, Act> entry : ACTS.entrySet()) {
-            float faces = entry.getValue().faces;
-            if (!Float.isNaN(faces) && mc.level.getEntity(entry.getKey()) instanceof LivingEntity living) {
+            Act act = entry.getValue();
+            if (!Float.isNaN(act.faces) && mc.level.getEntity(entry.getKey()) instanceof LivingEntity living) {
+                // (Over its last ticks, back round to where it looks itself: nothing left to snap as its motion lets go of it.)
+                float back = FollowUpMotion.ease(1 - (act.ticks - act.time()) / FACE_BACK);
+                float faces = act.faces + Mth.wrapDegrees(living.getYRot() - act.faces) * back;
                 living.yBodyRot = living.yBodyRotO + Mth.clamp(Mth.wrapDegrees(faces - living.yBodyRotO), -FACE_TURN, FACE_TURN);
             }
         }
@@ -377,10 +440,6 @@ public final class FollowUpClient {
                 }
             }
             case FollowUpActPayload.FINAL_STRIKE -> {
-                // (Once it has stepped in on its target, the server's doing: nothing moves it.)
-                if (t > FollowUps.FINAL_STRIKE_STEPS_IN) {
-                    me.setDeltaMovement(0, Math.min(0, me.getDeltaMovement().y), 0);
-                }
                 // Each cut felt: its camera shaken a little (the last one hard).
                 while (felt < FINAL_STRIKE_CUTS.length && t >= FINAL_STRIKE_CUTS[felt]) {
                     felt++;
@@ -424,6 +483,95 @@ public final class FollowUpClient {
             event.getInput().jumping = false;
             event.getInput().shiftKeyDown = false;
         }
+    }
+
+    // ---------------------------------------------------------------- where its body goes meanwhile
+
+    /**
+     * This client's player in one of these motions, each tick before it moves: where its body goes along the ground is the
+     * motion's alone, nothing left of how it was moving as it began (the user's: "cuando el jugador se esta moviendo antes
+     * de hacer una animacion conserva cierta inercia ... que hace que se mueva durante esta y se buge"): running or
+     * leaping as its knife hit landed, it would go on for as long as it was in the air, into its target or past it.
+     * <ul>
+     * <li>ATTACK AGAIN, held by a FINAL STRIKE (until its last cut throws it), the red sphere drawn into it: it stays where
+     * it is (coming straight down if it was off the floor).</li>
+     * <li>TRIP: brought to right before whom it trips ({@link FollowUps#TRIP_GAP} blocks between the two), tick by tick, in
+     * time for its shove, however far it was and however it was moving: never past it. Then where it is.</li>
+     * <li>FINAL STRIKE: brought right up against its target ({@link FollowUps#FINAL_STRIKE_NEAR} blocks between the two),
+     * nearer or back, over its first ticks; never over an edge. Then where it is.</li>
+     * <li>Shoved over by a TRIP: thrown by it (the server's doing): as it is thrown.</li>
+     * </ul>
+     * (Its motion is set here each tick, before the game moves it by it: on the floor or in the air it goes just that far.)
+     */
+    @SubscribeEvent
+    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LocalPlayer me) || me != Minecraft.getInstance().player) {
+            return;
+        }
+        Act mine = ACTS.get(me.getId());
+        if (mine == null || mine.over()) {
+            return;
+        }
+        float t = mine.time();
+        Vec3 goes = Vec3.ZERO;
+        switch (mine.act) {
+            case FollowUpActPayload.DOWN -> {
+                return;
+            }
+            case FollowUpActPayload.HELD -> {
+                // (Thrown by its last cut: the server's doing from then on.)
+                if (t >= FINAL_STRIKE_CUTS[FINAL_STRIKE_CUTS.length - 1] - THROWN_SOON) {
+                    return;
+                }
+            }
+            case FollowUpActPayload.TRIP -> {
+                float left = FollowUps.TRIP_SHOVE - TRIP_THERE - t;
+                Entity target = left > -TRIP_THERE ? me.level().getEntity(mine.other) : null;
+                if (target != null) {
+                    goes = towards(me, before(me, target, FollowUps.TRIP_GAP, false), left, FollowUps.TRIP_FASTEST);
+                }
+            }
+            case FollowUpActPayload.FINAL_STRIKE -> {
+                float left = FollowUps.FINAL_STRIKE_STEPS_IN - t;
+                Entity target = left > -1 ? me.level().getEntity(mine.other) : null;
+                if (target != null) {
+                    goes = towards(me, before(me, target, FollowUps.FINAL_STRIKE_NEAR, true), left, STEP_FASTEST);
+                }
+            }
+            default -> {
+            }
+        }
+        me.setDeltaMovement(goes.x, me.getDeltaMovement().y, goes.z);
+        me.setSprinting(false);
+    }
+
+    /**
+     * Where {@code me} stands to have {@code gap} blocks between it and {@code target} (their sides, not their middles),
+     * on the line between the two as they are now, on its own side of it (never past it); where it is, if it is right on
+     * it (nowhere to tell its side by) or, {@code floor} asked for, there is no floor there to stand on (an edge).
+     */
+    private static Vec3 before(LivingEntity me, Entity target, double gap, boolean floor) {
+        Vec3 to = target.position().subtract(me.position()).multiply(1, 0, 1);
+        double apart = to.length();
+        if (apart < 1e-3) {
+            return me.position();
+        }
+        Vec3 stands = me.position().add(to.scale((apart - (me.getBbWidth() + target.getBbWidth()) / 2 - gap) / apart));
+        if (floor) {
+            net.minecraft.core.BlockPos under = net.minecraft.core.BlockPos.containing(stands.x, me.getY() - 0.5, stands.z);
+            if (me.level().getBlockState(under).getCollisionShape(me.level(), under).isEmpty()
+                    && me.level().getBlockState(under.below()).getCollisionShape(me.level(), under.below()).isEmpty()) {
+                return me.position();
+            }
+        }
+        return stands;
+    }
+
+    /** Its motion along the ground for this tick, to be at {@code there} in {@code ticks} more (at once, if none are left), no faster than {@code fastest}. */
+    private static Vec3 towards(LivingEntity me, Vec3 there, float ticks, double fastest) {
+        Vec3 to = there.subtract(me.position()).multiply(1, 0, 1).scale(1 / Math.max(1, ticks));
+        double fast = to.length();
+        return fast > fastest ? to.scale(fastest / fast) : to;
     }
 
     /** Held still: nothing hit, used or picked either. */
@@ -489,9 +637,10 @@ public final class FollowUpClient {
         model.body.yRot = v[TORSO_YAW] * w;
         model.body.zRot = v[TORSO_ROLL] * w;
         model.head.setPos(neck.x, neck.y, neck.z);
-        model.head.xRot += v[HEAD_PITCH] * w;
-        // (Its body held facing whom it is done with: its head no further round from it than a head goes.)
-        model.head.yRot = Mth.clamp(model.head.yRot, -HEAD_FREE, HEAD_FREE) + v[HEAD_YAW] * w;
+        // (Its body held facing whom it is done with: its head no further round from it than a head goes, nor further up or
+        // down; as much so as its motion shows.)
+        model.head.xRot = Mth.lerp(w, model.head.xRot, Mth.clamp(model.head.xRot, -HEAD_UP, HEAD_DOWN)) + v[HEAD_PITCH] * w;
+        model.head.yRot = Mth.lerp(w, model.head.yRot, Mth.clamp(model.head.yRot, -HEAD_FREE, HEAD_FREE)) + v[HEAD_YAW] * w;
         model.head.zRot = v[HEAD_ROLL] * w;
         model.hat.copyFrom(model.head);
         arm(model.rightArm, torso, -5, v, R_ARM_PITCH, v[FollowUpMotion.R_ARM_SPIN], w);

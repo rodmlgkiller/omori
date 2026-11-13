@@ -106,11 +106,16 @@ public final class FollowUps {
     /** FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"). */
     static final float FINAL_STRIKE_TIMES = 1.5F;
     /**
-     * FINAL STRIKE: its last cut is what ends it for its target (thrown, let go: a player a moment after, HELD_AFTER);
+     * FINAL STRIKE: its last cut is what ends it for its target (thrown, let go);
      * OMORI itself is over this long after it (its last cut's pose held as its target flies, and back up: nothing hurts
      * it until then, nor does it do anything).
      */
-    public static final int FINAL_STRIKE_AFTER = 16, HELD_AFTER = 2;
+    public static final int FINAL_STRIKE_AFTER = 16;
+    /**
+     * A player FINAL STRIKE is done to, thrown by its last cut: how long it is carried before it is down on its feet (on
+     * flat ground), and how long after that cut its motion lasts (thrown back, carried, down, up again: client/FollowUpMotion.held).
+     */
+    public static final int HELD_FLIES = 10, HELD_LANDS = 18;
     /** FINAL STRIKE: how near its target OMORI does it from (blocks between the two), stepping in over so many ticks as it begins. */
     public static final double FINAL_STRIKE_NEAR = 0.9;
     public static final int FINAL_STRIKE_STEPS_IN = 7;
@@ -127,6 +132,15 @@ public final class FollowUps {
     static final double TRIP_THROWN_ALONG = 1.4, TRIP_THROWN_UP = 0.4;
     /** How near its target has to be still for ATTACK AGAIN's cuts to reach it (blocks). */
     private static final double AGAIN_REACH = 10;
+    /** ATTACK AGAIN's cuts: this much less than OMORI's own ATTACK AGAIN deals (the user's: "puedes reducir un 30% el daño del attack again"). */
+    public static final float AGAIN_LESS = 0.3F;
+    /**
+     * TRIP's shove throws the way OMORI ran at its target unless OMORI is still before it that way by then: this much of
+     * the way from it to its target along its run, at least (1: straight before it; 0: beside it; less: past it).
+     */
+    private static final double THROWN_ASIDE = 0.35;
+    /** TRIP's run (its own client's doing): how near its target it ends (blocks between the two), and how fast it goes at most (blocks a tick). */
+    public static final double TRIP_GAP = 0.3, TRIP_FASTEST = 1.4;
 
     private record Armed(FollowUp what, long since) {
     }
@@ -377,8 +391,9 @@ public final class FollowUps {
 
     /**
      * Two more cuts, quickly, on whom OMORI just hit: each (ATK x 2 + LUCK) - DEF as a skill's hit (OMORI's ATTACK AGAIN at
-     * its best, Skills.json 48: that, twice), OMORI's own animation of it over its target, its knife heard as each lands.
-     * Only the last of them knocks its target back ({@link #onKnockBack}): until then it stays where the cuts are seen.
+     * its best, Skills.json 48: that, twice), less {@link #AGAIN_LESS} (the user's); OMORI's own animation of it over its
+     * target, its knife heard as each lands. Only the last of them knocks its target back ({@link #onKnockBack}): until
+     * then it stays where the cuts are seen.
      */
     private static void attackAgain(ServerPlayer caster, LivingEntity target) {
         Running running = begin(caster, target, FollowUp.ATTACK_AGAIN, FollowUpActPayload.ATTACK_AGAIN, AGAIN_TICKS);
@@ -389,7 +404,7 @@ public final class FollowUps {
                 running.letGo |= last;
                 if (both(caster, target) && caster.distanceToSqr(target) <= AGAIN_REACH * AGAIN_REACH) {
                     // (LUCK on the scale ATTACK has in the attack damage attribute: a tenth of it, as LUCKY SLICE's.)
-                    float damage = (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(caster).luck() / 10);
+                    float damage = (float) (caster.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2 + OmoriStats.current(caster).luck() / 10) * (1 - AGAIN_LESS);
                     if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage)) {
                         ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                     }
@@ -401,21 +416,23 @@ public final class FollowUps {
     // ---------------------------------------------------------------- TRIP
 
     /**
-     * Someone came near: OMORI runs at it (thrown that way: its own client moves it) and, {@link #TRIP_SHOVE} ticks on,
-     * shoves it over with both arms ({@link #shove}); OMORI's own animation of it over its target.
+     * Someone came near: OMORI runs at it and, {@link #TRIP_SHOVE} ticks on, shoves it over with both arms
+     * ({@link #shove}); OMORI's own animation of it over its target.
+     * <p>
+     * Its run is its own client's doing (client/FollowUpClient: steered tick by tick to right before its target, however
+     * it was moving as it began). It used to be thrown that way from here, by as much as gets one standing on the ground
+     * there: one in the air (running at it in leaps) was carried on with hardly anything to slow it, past its target, and
+     * shoved it back the way it had come (the user's: "si el jugador corre hacia el objetivo haciendo bunny hop el dash
+     * previo al empujon tiene mas potencia y coloca a omori detras del objetivo haciendo que le empuje hacia la direccion
+     * opuesta a la intencional"). And whatever comes of its run, its shove throws the way it ran ({@code way}).
      */
     private static void trip(ServerPlayer caster, LivingEntity target) {
         begin(caster, target, FollowUp.TRIP, FollowUpActPayload.TRIP, TRIP_TICKS);
         Vec3 to = target.position().subtract(caster.position()).multiply(1, 0, 1);
-        double far = to.length() - (caster.getBbWidth() + target.getBbWidth()) / 2 - 0.3;
-        if (far > 0.05) {
-            // (On the ground a push of v goes v / (1 - 0.546) on: to just before its target.)
-            caster.setDeltaMovement(to.normalize().scale(Math.min(1.4, far * 0.454)).add(0, caster.getDeltaMovement().y, 0));
-            caster.hurtMarked = true;
-        }
+        Vec3 way = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, caster.getYRot()) : to.normalize();
         SkillUtil.showAnimation(caster, target, "followup:trip", 0);
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(), TheAbyss.sound("battle.trip"), SoundSource.PLAYERS, 0.9F, 1);
-        SkillEffects.later(TRIP_SHOVE, () -> shove(caster, target));
+        SkillEffects.later(TRIP_SHOVE, () -> shove(caster, target, way));
     }
 
     /**
@@ -424,7 +441,7 @@ public final class FollowUps {
      * player lies there until it has got up again. Its SPEED's fall is shown and heard as in OMORI, a second after TRIP
      * began ({@link #statDown}), not as it is taken.
      */
-    private static void shove(ServerPlayer caster, LivingEntity target) {
+    private static void shove(ServerPlayer caster, LivingEntity target, Vec3 way) {
         if (!both(caster, target)) {
             return;
         }
@@ -444,7 +461,7 @@ public final class FollowUps {
         }
         StatDowns.lower(target, ModEffects.SPEED_DOWN, StatDowns.GREATLY, caster, false);
         SkillEffects.later(TRIP_STAT_DOWN - TRIP_SHOVE, () -> statDown(caster, target));
-        thrown(caster, target, TRIP_THROWN_ALONG, TRIP_THROWN_UP);
+        thrown(caster, target, TRIP_THROWN_ALONG, TRIP_THROWN_UP, way);
         if (target instanceof ServerPlayer down) {
             down(down, caster);
         }
@@ -481,11 +498,17 @@ public final class FollowUps {
 
     /**
      * Thrown away from who did it: that fast along the ground and up (blocks a tick), to come down some blocks off (FINAL
-     * STRIKE's last cut: about four; TRIP's shove: about seven; players: their own client moves them).
+     * STRIKE's last cut: about four; TRIP's shove: about seven; players: their own client moves them). {@code meant}: the
+     * way it is meant to go, if any (TRIP's), kept to unless who did it is still before it that way.
      */
-    private static void thrown(LivingEntity by, LivingEntity target, double along, double up) {
+    private static void thrown(LivingEntity by, LivingEntity target, double along, double up, @Nullable Vec3 meant) {
         Vec3 away = target.position().subtract(by.position()).multiply(1, 0, 1);
         away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, by.getYRot()) : away.normalize();
+        // (TRIP: the way OMORI ran at it. If it is no longer before it by then, beside it or past it, that way all the same:
+        // never back the way OMORI came.)
+        if (meant != null && away.dot(meant) < THROWN_ASIDE) {
+            away = meant;
+        }
         target.setDeltaMovement(away.scale(along).add(0, up, 0));
         target.hasImpulse = true;
         target.hurtMarked = true;
@@ -506,11 +529,10 @@ public final class FollowUps {
             running.mindOff = true;
         } else if (target instanceof ServerPlayer other) {
             ARMED.remove(other.getUUID());
-            act(other, caster, FollowUpActPayload.HELD, last + HELD_AFTER);
+            act(other, caster, FollowUpActPayload.HELD, last + HELD_LANDS);
             sync(other);
         }
         target.setDeltaMovement(Vec3.ZERO);
-        stepIn(caster, target);
         SkillEffects.finalStrikeOn(caster, target, FINAL_STRIKE_TIMES, () -> {
             if (RUNNING.get(caster.getUUID()) != running) {
                 return;
@@ -522,33 +544,16 @@ public final class FollowUps {
                 running.mindOff = false;
             }
             if (both(caster, target)) {
-                thrown(caster, target, THROWN_ALONG, THROWN_UP);
+                thrown(caster, target, THROWN_ALONG, THROWN_UP, null);
             }
         });
     }
 
-    /**
-     * FINAL STRIKE is done from right up against its target ({@link #FINAL_STRIKE_NEAR} blocks between the two: its knife
-     * hit may have landed from three blocks off, and its cuts are seen to land): OMORI steps in to that as it begins
-     * (thrown that way, as TRIP's run: its own client moves it, over its first FINAL_STRIKE_STEPS_IN ticks), on the floor
-     * only, and never over an edge (floor under where it would end).
-     */
-    private static void stepIn(ServerPlayer caster, LivingEntity target) {
-        Vec3 to = target.position().subtract(caster.position()).multiply(1, 0, 1);
-        double far = to.length() - (caster.getBbWidth() + target.getBbWidth()) / 2 - FINAL_STRIKE_NEAR;
-        if (far < 0.15 || !caster.onGround()) {
-            return;
-        }
-        Vec3 way = to.normalize(), ends = caster.position().add(way.scale(far));
-        net.minecraft.core.BlockPos under = net.minecraft.core.BlockPos.containing(ends.x, ends.y - 0.5, ends.z);
-        if (caster.level().getBlockState(under).getCollisionShape(caster.level(), under).isEmpty()
-                && caster.level().getBlockState(under.below()).getCollisionShape(caster.level(), under.below()).isEmpty()) {
-            return;
-        }
-        // (On the ground a push of v goes v / (1 - 0.546) on.)
-        caster.setDeltaMovement(way.scale(Math.min(1.3, far * 0.454)).add(0, caster.getDeltaMovement().y, 0));
-        caster.hurtMarked = true;
-    }
+    // (FINAL STRIKE is done from right up against its target, FINAL_STRIKE_NEAR blocks between the two: OMORI is brought to
+    // that as it begins, nearer or further, by its own client (client/FollowUpClient: steered there tick by tick over its
+    // first FINAL_STRIKE_STEPS_IN ticks, whatever was carrying it as it began; never over an edge). It used to be thrown
+    // that way from here, only from the ground: begun in the air (a knife hit as it comes down from a leap), whatever was
+    // carrying it carried it on, into its target.)
 
     // ---------------------------------------------------------------- held meanwhile
 
