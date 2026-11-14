@@ -202,6 +202,12 @@ public final class FollowUpClient {
     private static int seen, felt;
     private static boolean camera;
     /**
+     * This tick's way along the ground for this client's player's body in one of these motions ({@link #onPlayerTick});
+     * null: in none of them, or in one that leaves it to itself (thrown).
+     */
+    @Nullable
+    private static Vec3 steers;
+    /**
      * Its FINAL STRIKE's camera: what it looks at (between the two of them), and whether it has begun to go slowly round
      * them (once it is there: ROUND_AT ticks in; ROUND degrees round by its last cut, a little nearer).
      */
@@ -491,6 +497,23 @@ public final class FollowUpClient {
             event.getInput().up = event.getInput().down = event.getInput().left = event.getInput().right = false;
             event.getInput().jumping = false;
             event.getInput().shiftKeyDown = false;
+            // (Its body's way for this tick once more, right before the game moves it: what the water it stands in has
+            // made of it since its tick began is nothing to it either.)
+            hold(event.getEntity());
+        }
+    }
+
+    /**
+     * This tick's way for this client's player's body, as its motion has it ({@link #onPlayerTick}: null: left to itself),
+     * put on it: along the ground just that, and never up (nothing of its own takes it up in any of these; what would is
+     * from outside: an explosion, what throws it, a column of bubbles).
+     */
+    private static void hold(net.minecraft.world.entity.player.Player me) {
+        if (steers != null) {
+            // (Standing on the floor: as the game's own pull leaves one that stands there, not nothing at all: with nothing
+            // to take it down onto it, it is taken for off the floor for a tick.)
+            double up = me.getDeltaMovement().y;
+            me.setDeltaMovement(steers.x, up >= 0 ? (me.onGround() ? -0.0784 : 0) : up, steers.z);
         }
     }
 
@@ -511,12 +534,19 @@ public final class FollowUpClient {
      * <li>Shoved over by a TRIP: thrown by it (the server's doing): as it is thrown.</li>
      * </ul>
      * (Its motion is set here each tick, before the game moves it by it: on the floor or in the air it goes just that far.)
+     * <p>
+     * Nor does anything from outside move it meanwhile (the user's: "su objetivo puede ser movido por una fuerza externa"):
+     * whatever has been put on it since its last tick (thrown by a Warden's sonic boom, an explosion, a blow) is gone as
+     * this one begins, what the water it stands in adds after that is gone before it is moved ({@link #onMovementInput}),
+     * and it never goes up. What moves it without asking (a piston) the server puts right (followup/FollowUps#hold: for
+     * the one FINAL STRIKE is done to).
      */
     @SubscribeEvent
     public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre event) {
         if (!(event.getEntity() instanceof LocalPlayer me) || me != Minecraft.getInstance().player) {
             return;
         }
+        steers = null;
         Act mine = ACTS.get(me.getId());
         if (mine == null || mine.over()) {
             return;
@@ -550,7 +580,10 @@ public final class FollowUpClient {
             default -> {
             }
         }
-        me.setDeltaMovement(goes.x, me.getDeltaMovement().y, goes.z);
+        // (And nothing from outside moves it either, the user's: thrown by a Warden's sonic boom, an explosion, a stream it
+        // stands in: whatever has been put on it since its last tick is gone, and it never goes up. See onMovementInput.)
+        steers = goes;
+        hold(me);
         me.setSprinting(false);
     }
 

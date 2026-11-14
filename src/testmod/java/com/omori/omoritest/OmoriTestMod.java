@@ -11802,6 +11802,126 @@ public final class OmoriTestMod {
     }
 
     /**
+     * followups.held: the two of a FINAL STRIKE (whom it is done to, who does it) followed tick by tick of the server's:
+     * what comes at each of them from outside as each tick begins ({@link #heldForce}), and where each is once that tick
+     * is all done ({its tick since the strike began, x, y, z}).
+     */
+    private static final List<double[]> HELD_TARGET = java.util.Collections.synchronizedList(new ArrayList<>()),
+            HELD_CASTER = java.util.Collections.synchronizedList(new ArrayList<>());
+    @Nullable
+    private static volatile net.minecraft.world.entity.LivingEntity heldTarget, heldCaster;
+    private static volatile int heldTick = -1;
+    private static volatile boolean heldForces;
+    private static boolean heldListening;
+
+    private static void heldListen() {
+        if (heldListening) {
+            return;
+        }
+        heldListening = true;
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre event) -> {
+            if (heldTick < 0) {
+                return;
+            }
+            int tick = ++heldTick;
+            var target = heldTarget;
+            var caster = heldCaster;
+            if (heldForces && target != null && target.isAlive()) {
+                heldForce(tick, target, true);
+            }
+            if (heldForces && caster != null && caster.isAlive()) {
+                heldForce(tick, caster, false);
+            }
+        });
+        // A piston's shove, when pistons shove: as its level's own tick ends (its blocks' things done), after everyone was
+        // told where things were for this tick.
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.LevelTickEvent.Post event) -> {
+            var target = heldTarget;
+            if (heldForces && heldTick == 48 && target != null && target.isAlive() && event.getLevel() == target.level()
+                    && !(target instanceof ServerPlayer player && !player.isFakePlayer())) {
+                target.move(net.minecraft.world.entity.MoverType.PISTON, new Vec3(0.6, 0, 0.2));
+            }
+        });
+        // (After everything else of the tick, the mod's own things too.)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, event -> {
+            var target = heldTarget;
+            var caster = heldCaster;
+            if (heldTick >= 0 && target != null) {
+                HELD_TARGET.add(new double[]{heldTick, target.getX(), target.getY(), target.getZ()});
+            }
+            if (heldTick >= 0 && caster != null) {
+                HELD_CASTER.add(new double[]{heldTick, caster.getX(), caster.getY(), caster.getZ()});
+            }
+        });
+    }
+
+    /**
+     * What comes at one of the two from outside on that tick of their FINAL STRIKE: thrown as a Warden's sonic boom throws
+     * (2.5 along, half a block up); an explosion by the feet of whom it is done to (both of them in it); thrown again, the
+     * other way and higher; then pushed a little, tick after tick (a stream, someone walking into it). And, for one the
+     * server itself moves (a mob, a test player: a client's own player is moved by its client, and these come to it from
+     * there): a blow that knocks back as a Warden's does, a piston's shove.
+     */
+    private static void heldForce(int tick, net.minecraft.world.entity.LivingEntity who, boolean target) {
+        boolean own = who instanceof ServerPlayer player && !player.isFakePlayer();
+        switch (tick) {
+            case 12 -> heldPush(who, 2.5, 0.5, 0.4);
+            case 24 -> {
+                if (target) {
+                    who.level().explode(null, who.getX() + 0.6, who.getY() + 0.2, who.getZ() + 0.3, 2.5F, Level.ExplosionInteraction.NONE);
+                }
+            }
+            case 36 -> {
+                if (!own) {
+                    who.knockback(1.5, -1, 0.3);
+                }
+            }
+            // (48: a piston's shove, in heldListen: at the end of its level's tick.)
+            case 58 -> heldPush(who, -1.2, 0.9, 1.4);
+            default -> {
+                if (tick >= 62 && tick <= 72) {
+                    heldPush(who, 0.06, 0, -0.04);
+                }
+            }
+        }
+    }
+
+    /** Pushed that hard; a client's own player told of it as the game tells it of a push that comes with a blow. */
+    private static void heldPush(net.minecraft.world.entity.LivingEntity who, double x, double y, double z) {
+        who.push(x, y, z);
+        if (who instanceof ServerPlayer player && !player.isFakePlayer()) {
+            player.hurtMarked = true;
+        }
+    }
+
+    /** {The furthest along the ground, the highest over it} that one followed tick by tick got from {@code from}, over its ticks {@code since} to {@code until}. */
+    private static double[] heldStrayed(List<double[]> track, Vec3 from, int since, int until) {
+        double along = 0, up = -99;
+        synchronized (track) {
+            for (double[] at : track) {
+                if (at[0] >= since && at[0] <= until) {
+                    along = Math.max(along, Math.hypot(at[1] - from.x, at[3] - from.z));
+                    up = Math.max(up, at[2] - from.y);
+                }
+            }
+        }
+        return new double[]{along, up};
+    }
+
+    /** Where that one followed tick by tick was at its tick {@code at} (the first it has from then on), or null. */
+    @Nullable
+    private static Vec3 heldWas(List<double[]> track, int at) {
+        synchronized (track) {
+            for (double[] one : track) {
+                if (one[0] >= at) {
+                    return new Vec3(one[1], one[2], one[3]);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * OMORI's follow-ups (the user's): THE ABYSS's red sphere, absorbed in a scene of its own (nobody's target meanwhile),
      * TV GIRL's call; her sign over her house, what she made of it; their three bubbles on the skill wheel (by its ENERGY,
      * by what it feels); ATTACK AGAIN, TRIP and FINAL STRIKE themselves; a player shoved over, a player held.
@@ -12745,6 +12865,205 @@ public final class OmoriTestMod {
             return far > 3 && far < 5.2;
         });
         commands(1, "kill @e[type=husk,distance=..40]", "emotion @s neutral", "charm @s equip none", "gamemode creative");
+        step(5, () -> noChat = false);
+
+        // FINAL STRIKE's target held where it is, whatever comes at it from outside (the user's, after playing it on a test
+        // player with Wardens about: "aunque omori no se mueve del sitio si que su objetivo puede ser movido por una fuerza
+        // externa y no he podido probar si el glitch de las animaciones le afecta a el o no"): a test player (which the server
+        // itself moves: nothing held it), a mob, and a client's own player (this one: held by its own client, and whatever it
+        // was doing as it began is nothing to it either).
+        section("followups.held");
+        int strikeLast = com.omori.omorimod.skill.SkillEffects.finalStrikeLastCut();
+        net.minecraft.world.entity.LivingEntity[] done = {null};
+        // {its motion's time on this client, this client's own player x, y, z, on the floor, whom it is done to as seen here x, y, z}
+        List<double[]> watched = new ArrayList<>();
+        for (boolean mob : new boolean[]{false, true}) {
+            String whom = mob ? "a husk" : "a test player";
+            commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral", "charm @s equip none",
+                    "mari reset", "omoriexp @s level 30", "omoriknife set shiny_knife", "followup stage unlocked", "testplayer remove", "kill @e[type=husk,distance=..60]",
+                    "execute in minecraft:overworld run fill 990 -60 992 1012 -54 1014 air", "followup energy 10", arena);
+            if (mob) {
+                commands(1, "summon minecraft:husk 1000.5 -60 1003.6 {" + still + "}");
+            }
+            step(20, () -> {
+                if (mc.screen != null) {
+                    mc.setScreen(null);
+                }
+                cameraAt(null, null);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.hideGui = true;
+                mc.gui.getChat().clearMessages(false);
+                noChat = true;
+                watched.clear();
+            });
+            serverCheck(4, "(" + whom + " before OMORI; FINAL STRIKE ready)", player -> {
+                done[0] = mob ? followUpHusk(player) : com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1003.6), 180, 1024, false);
+                heldListen();
+                heldTick = -1;
+                return done[0] != null && com.omori.omorimod.followup.FollowUps.armForTests(player, finalStrike);
+            });
+            serverCheck(20, "its knife hit lands on " + whom + ": FINAL STRIKE done to it", player -> {
+                was[0] = done[0].position();
+                done[0].invulnerableTime = 0;
+                fullSwing(player);
+                player.attack(done[0]);
+                HELD_TARGET.clear();
+                HELD_CASTER.clear();
+                heldTarget = done[0];
+                heldCaster = player;
+                heldForces = true;
+                heldTick = 0;
+                return com.omori.omorimod.followup.FollowUps.running(player) == finalStrike;
+            });
+            step(1, () -> alongside = () -> {
+                var there = mob ? mc.level.getEntitiesOfClass(Husk.class, mc.player.getBoundingBox().inflate(30)).stream().findFirst().orElse(null)
+                        : clientPlayerNamed(mc, "Test1");
+                float time = com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player);
+                if (there != null && time >= 0) {
+                    watched.add(new double[]{time, mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.onGround() ? 1 : 0, there.getX(), there.getY(), there.getZ()});
+                }
+            });
+            // (Pictures of it as things come at it.)
+            for (int at : new int[]{14, 26, 50, 60}) {
+                until(60, "(" + at + " ticks in)", () -> com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player) >= at
+                        || com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player) < 0);
+                step(1, () -> screenshot("omoritest_held_" + (mob ? "husk" : "test") + "_" + at + ".png"));
+            }
+            serverUntil(140, "its last cut: over", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
+            step(1, () -> {
+                alongside = null;
+                heldForces = false;
+            });
+            serverCheck(25, whom + ": thrown as a sonic boom throws, in an explosion, knocked back, shoved as by a piston, pushed on and on: it is where it was"
+                    + " through all of FINAL STRIKE's cuts; then its last cut throws it its four blocks", player -> {
+                double[] target = heldStrayed(HELD_TARGET, was[0], 1, strikeLast - 2);
+                // (OMORI itself: where it has stepped in to, from then on.)
+                Vec3 stepped = heldWas(HELD_CASTER, com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_STEPS_IN + 4);
+                double[] caster = stepped == null ? new double[]{99, 99}
+                        : heldStrayed(HELD_CASTER, stepped, com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_STEPS_IN + 4, strikeLast + 10);
+                double thrown = done[0].position().subtract(was[0]).horizontalDistance();
+                LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] held, %s (the server's own count): the furthest it got from where it was through its cuts:"
+                        + " %.3f along the ground, %.3f up; OMORI itself, once stepped in: %.3f along, %.3f up; thrown by its last cut: %.2f blocks", whom,
+                        target[0], target[1], caster[0], caster[1], thrown));
+                heldTick = -1;
+                return target[0] < 0.01 && target[1] < 0.01 && caster[0] < 0.1 && caster[1] < 0.05 && thrown > 3 && thrown < 5.2;
+            });
+            step(1, () -> {
+                double along = 0, up = -99, own = 0, ownUp = -99;
+                double[] first = null, mine = null;
+                for (double[] at : watched) {
+                    if (at[0] >= 1 && at[0] <= strikeLast - 3) {
+                        first = first == null ? at : first;
+                        along = Math.max(along, Math.hypot(at[5] - first[5], at[7] - first[7]));
+                        up = Math.max(up, at[6] - first[6]);
+                    }
+                    if (at[0] >= com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_STEPS_IN + 4 && at[0] <= strikeLast + 10) {
+                        mine = mine == null ? at : mine;
+                        own = Math.max(own, Math.hypot(at[1] - mine[1], at[3] - mine[3]));
+                        ownUp = Math.max(ownUp, at[2] - mine[2]);
+                    }
+                }
+                LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] held, %s (as this client sees it): the furthest it was seen from where it was: %.3f along,"
+                        + " %.3f up; its own player once stepped in: %.3f along, %.3f up (%d ticks watched)", whom, along, up, own, ownUp, watched.size()));
+                check("...and that is what its client sees: " + whom + " still through its cuts, its own OMORI too",
+                        first != null && mine != null && along < 0.05 && up < 0.05 && own < 0.05 && ownUp < 0.05);
+            });
+        }
+        // A client's own player it is done to (a test player does it): going to its left in a leap as it begins, its keys held
+        // all through (the user's "glitch de las animaciones": what it was doing kept, going on and leaping again), and the
+        // same things coming at it from outside.
+        List<double[]> ownTrack = new ArrayList<>();
+        commands(1, "testplayer remove", "kill @e[type=husk,distance=..60]", "gamemode survival", "effect clear @s", "emotion @s neutral", arena);
+        step(20, () -> {
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            ownTrack.clear();
+        });
+        serverCheck(4, "(a test player before it, to do FINAL STRIKE to it)", player -> {
+            done[0] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1003.6), 180, 1024, false);
+            player.setHealth(player.getMaxHealth());
+            heldTick = -1;
+            return done[0] != null;
+        });
+        step(5, () -> {
+            mc.options.keyLeft.setDown(true);
+            mc.options.keyJump.setDown(true);
+        });
+        serverCheck(5, "FINAL STRIKE done to this client's own player as it goes to its left in a leap: held, nothing of its own to do", player -> {
+            com.omori.omorimod.followup.FollowUps.finalStrikeForTests((ServerPlayer) done[0], player);
+            HELD_TARGET.clear();
+            HELD_CASTER.clear();
+            heldTarget = player;
+            heldCaster = null;
+            heldForces = true;
+            heldTick = 0;
+            return com.omori.omorimod.followup.FollowUps.running((ServerPlayer) done[0]) == finalStrike && com.omori.omorimod.followup.FollowUps.held(player);
+        });
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] held, this client's own player: FINAL STRIKE begins on it {} over the floor, going {} a tick", mc.player.getY() + 60,
+                    mc.player.getDeltaMovement());
+            alongside = () -> ownTrack.add(new double[]{com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player), mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                    mc.player.onGround() ? 1 : 0});
+        });
+        until(10, "its client: held (guarding itself), its keys doing nothing, its camera its own", () ->
+                com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.network.FollowUpActPayload.HELD
+                        && com.omori.omorimod.client.FollowUpClient.locked() && mc.getCameraEntity() == mc.player
+                        && !com.omori.omorimod.client.FollowUpClient.cameraForTests() && com.omori.omorimod.client.StrikeBar.timingForTests() == null);
+        for (int at : new int[]{14, 26, 60}) {
+            until(60, "(" + at + " ticks in)", () -> com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player) >= at
+                    || com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player) < 0);
+            step(1, () -> screenshot("omoritest_held_own_" + at + ".png"));
+        }
+        until(120, "(to just before its last cut)", () -> com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player) >= strikeLast - 5
+                || com.omori.omorimod.client.FollowUpClient.timeForTests(mc.player) < 0);
+        step(1, () -> {
+            // (From a few ticks in: its client is told a moment after it began, and it comes down from its leap where it is.)
+            double[] from = null;
+            double along = 0, up = -99;
+            List<double[]> held = new ArrayList<>();
+            for (double[] at : ownTrack) {
+                if (at[0] >= 3 && at[0] <= strikeLast - 6) {
+                    from = from == null ? at : from;
+                    along = Math.max(along, Math.hypot(at[1] - from[1], at[3] - from[3]));
+                    up = Math.max(up, at[2] - from[2]);
+                    held.add(new double[]{at[1], at[2], at[3], at[4]});
+                }
+            }
+            int hops = hops(held);
+            LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] held, this client's own player (its keys to go left and to leap held all through): the furthest"
+                    + " it got from where it was held: %.3f along the ground, %.3f up; left the floor again %d times (%d ticks watched)", along, up, hops, held.size()));
+            check("a player FINAL STRIKE is done to as it goes to its left in a leap, its keys held, things coming at it from outside: it comes straight down"
+                    + " and stays there through all its cuts (nothing kept of what it was doing, nothing moves it)",
+                    from != null && held.size() > 50 && along < 0.3 && up < 0.05 && hops == 0 && com.omori.omorimod.client.FollowUpClient.locked());
+        });
+        serverCheck(1, "...and the server has it there too", player -> {
+            Vec3 from = heldWas(HELD_TARGET, 8);
+            double[] strayed = from == null ? new double[]{99, 99} : heldStrayed(HELD_TARGET, from, 8, strikeLast - 6);
+            LOGGER.info(String.format(java.util.Locale.ROOT, "[OMORITEST] held, this client's own player (the server's own count): %.3f along, %.3f up", strayed[0], strayed[1]));
+            was[0] = player.position();
+            return strayed[0] < 0.35 && strayed[1] < 0.05 && com.omori.omorimod.followup.FollowUps.held(player);
+        });
+        serverUntil(60, "its last cut: let go, thrown", player -> !com.omori.omorimod.followup.FollowUps.held(player));
+        step(1, () -> {
+            heldForces = false;
+            mc.options.keyLeft.setDown(false);
+            mc.options.keyJump.setDown(false);
+        });
+        until(60, "its motion over (thrown back, carried, down on its feet, up): its keys its own again", () -> !com.omori.omorimod.client.FollowUpClient.locked());
+        step(2, () -> {
+            double thrown = mc.player.position().subtract(was[0]).horizontalDistance();
+            LOGGER.info("[OMORITEST] held, this client's own player: thrown {} blocks by its last cut, on the floor {}", thrown, mc.player.onGround());
+            check("...thrown about four blocks by its last cut, down on its feet", thrown > 3 && thrown < 5.4 && mc.player.onGround());
+            alongside = null;
+            was[1] = mc.player.position();
+            mc.options.keyLeft.setDown(true);
+        });
+        step(10, () -> {
+            check("...and off it goes when its key says so", mc.player.position().distanceTo(was[1]) > 0.8);
+            mc.options.keyLeft.setDown(false);
+            heldTick = -1;
+        });
+        commands(1, "testplayer remove", "kill @e[type=husk,distance=..60]", "gamemode creative", arena);
         step(5, () -> noChat = false);
 
         section("followups.poses");

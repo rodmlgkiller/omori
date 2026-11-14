@@ -46,6 +46,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
@@ -145,6 +146,14 @@ public final class FollowUps {
     private static final double THROWN_ASIDE = 0.35;
     /** TRIP's run (its own client's doing): how near its target it ends (blocks between the two), and how fast it goes at most (blocks a tick). */
     public static final double TRIP_GAP = 0.3, TRIP_FASTEST = 1.4;
+    /**
+     * FINAL STRIKE's target is held where it is until its last cut, whatever comes at it from outside ({@link #hold}). One
+     * with a client of its own is moved by that client, which holds it itself from the moment it is told
+     * (client/FollowUpClient): where it is this many ticks in is where it is held, and it is put back there (its client
+     * told so) only once it is this far from it (blocks): what little a client and its server differ by is left alone.
+     */
+    private static final int HELD_SETTLES = 5;
+    private static final double HELD_SLACK = 0.3;
 
     private record Armed(FollowUp what, long since) {
     }
@@ -162,6 +171,11 @@ public final class FollowUps {
         @Nullable
         Timed timed;
         boolean late;
+        /** FINAL STRIKE: where its target is held until its last cut (null: not yet), on the floor or off it, from which of the server's ticks on. */
+        @Nullable
+        Vec3 holds;
+        boolean holdsOnFloor;
+        long holdsFrom;
 
         Running(FollowUp what, LivingEntity target, long until) {
             this.what = what;
@@ -561,6 +575,7 @@ public final class FollowUps {
             sync(other);
         }
         target.setDeltaMovement(Vec3.ZERO);
+        running.holdsFrom = caster.server.getTickCount() + (ownClient(target) ? HELD_SETTLES : 0);
         SkillEffects.finalStrikeShown(caster, target);
         int ping = caster.connection == null ? 0 : caster.connection.latency();
         for (int i = 0; i < timed.cuts.length; i++) {
@@ -640,6 +655,83 @@ public final class FollowUps {
                 }
             }
         }
+    }
+
+    /** Whether that one is a player moved by a client of its own (not a mob, nor a test player: those the server itself moves). */
+    private static boolean ownClient(Entity entity) {
+        return entity instanceof ServerPlayer player && !player.isFakePlayer();
+    }
+
+    /**
+     * Each tick, once all of it is done: whoever a FINAL STRIKE is being done to is where it was, until its last cut
+     * throws it (the user's: "aunque omori no se mueve del sitio si que su objetivo puede ser movido por una fuerza
+     * externa"). Its mind is off and no blow knocks it back, but that is not all that moves a thing: a Warden's sonic boom
+     * throws whom it hits, an explosion, a piston, a stream, whoever walks into it; and a test player, which the server
+     * itself moves, had nothing holding it at all. (And as each tick begins, before anyone is told where things are: what
+     * moved it between two ticks, a command, is put right before it is seen.)
+     */
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        holdAll(event.getServer().getTickCount());
+    }
+
+    @SubscribeEvent
+    public static void onServerTickBegins(ServerTickEvent.Pre event) {
+        holdAll(event.getServer().getTickCount());
+    }
+
+    private static void holdAll(long now) {
+        if (RUNNING.isEmpty()) {
+            return;
+        }
+        for (Running running : RUNNING.values()) {
+            if (running.what == FollowUp.FINAL_STRIKE && !running.letGo) {
+                hold(running, now);
+            }
+        }
+    }
+
+    /**
+     * Its FINAL STRIKE's target kept where it is held: put back there if anything has moved it along the ground or up
+     * (hit in the air it comes down, and is held where it has got down to), and nothing of what was pushing it left to it.
+     * A player with a client of its own: put back only once it is well away ({@link #HELD_SLACK}), its client told so.
+     */
+    private static void hold(Running running, long now) {
+        LivingEntity target = running.target;
+        if (now < running.holdsFrom || !SkillEffects.stillThere(target)) {
+            return;
+        }
+        Vec3 at = target.position();
+        if (running.holds == null) {
+            running.holds = at;
+            running.holdsOnFloor = target.onGround();
+        }
+        Vec3 was = running.holds;
+        Vec3 there = running.holds = new Vec3(was.x, Math.min(was.y, at.y), was.z);
+        double away = Math.max(Math.hypot(at.x - there.x, at.z - there.z), at.y - there.y);
+        if (target instanceof ServerPlayer player && ownClient(player)) {
+            if (away > HELD_SLACK) {
+                player.teleportTo(there.x, there.y, there.z);
+            }
+            return;
+        }
+        if (away > 1e-6) {
+            // (And on the floor or off it as it was: a thing shoved along, as a piston shoves, is taken for off the floor,
+            // and one whose mind is off stays so until its last cut throws it: half as far again, with no floor to drag on.)
+            target.setPos(there.x, there.y, there.z);
+            target.setOnGround(running.holdsOnFloor);
+        } else {
+            running.holdsOnFloor = target.onGround();
+        }
+        Vec3 motion = target.getDeltaMovement();
+        if (motion.x != 0 || motion.z != 0 || motion.y > 0 || motion.y == 0 && target.onGround()) {
+            target.setDeltaMovement(0, motion.y >= 0 ? rests(target) : motion.y, 0);
+        }
+    }
+
+    /** How a thing held still goes up and down: as it stands on the floor (what the game's own pull leaves it each tick), or not at all yet (in the air: it begins to come down). */
+    private static double rests(Entity entity) {
+        return entity.onGround() ? -0.0784 : 0;
     }
 
     // (FINAL STRIKE is done from right up against its target, FINAL_STRIKE_NEAR blocks between the two: OMORI is brought to
@@ -787,6 +879,14 @@ public final class FollowUps {
         ARMED.put(player.getUUID(), new Armed(what, player.server.getTickCount()));
         sync(player);
         return true;
+    }
+
+    /**
+     * For tests: FINAL STRIKE done by that one to that one now, whatever it has ready or has ENERGY for (a test player's, to
+     * a client's own player: what being held is like for the one it is done to).
+     */
+    public static void finalStrikeForTests(ServerPlayer caster, LivingEntity target) {
+        finalStrike(caster, target);
     }
 
     /** For tests: how each cut of that player's last FINAL STRIKE fell (0: not yet, or never; 1: timed; 2: mistimed), or null. */
