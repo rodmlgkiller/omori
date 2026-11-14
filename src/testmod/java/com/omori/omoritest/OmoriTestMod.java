@@ -14311,7 +14311,8 @@ public final class OmoriTestMod {
      * and what its client makes of it (where its player's body goes, what is seen, its camera, its bars).
      * <p>
      * Its parts, each of which runs by itself too: happy.wheel (its wheel's bubbles by what it feels), happy.sprint,
-     * happy.trickshot, happy.frenzy, happy.motion (what a motion leaves of its body as it ends, its neck, its trails).
+     * happy.trickshot, happy.frenzy, happy.motion (what a motion leaves of its body as it ends, its neck, its trails),
+     * happy.cuts (FRENZY's cuts: each another way, each seen over whom it lands on).
      */
     private void sectionsHappy(Minecraft mc) {
         var attackAgain = com.omori.omorimod.followup.FollowUp.ATTACK_AGAIN;
@@ -14514,36 +14515,54 @@ public final class OmoriTestMod {
                         && near(player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE), 3));
         step(1, () -> {
             track.clear();
+            count[2] = 0;
             happyRun(mc, true);
-            alongside = () -> track.add(new double[]{mc.player.getZ(), com.omori.omorimod.client.HappyClient.chargeForTests(mc.player)});
+            alongside = () -> {
+                count[2]++;
+                track.add(new double[]{mc.player.getZ(), com.omori.omorimod.client.HappyClient.chargeForTests(mc.player)});
+            };
         });
-        serverCheck(11, "ten ticks of running forward: some of its speed already, not all (it comes little by little)", player -> {
-            float charge = com.omori.omorimod.followup.HappyFollowUps.sprintForTests(player);
-            LOGGER.info("[OMORITEST] SPRINT, ten ticks of running: at {} of its fastest", charge);
-            return charge >= 0.25F && charge <= 0.65F;
-        });
-        serverUntil(20, "a second of it: at its fastest: 40% faster, its knife reaching twice as far (6 blocks)", player -> {
+        // (The user's, having played it: "que sprint llege a su velocidad maxima instantaneamente al correr". It came little
+        // by little over a second of running at first.)
+        serverUntil(8, "the moment it runs forward: at its fastest at once: 40% faster, its knife reaching twice as far (6 blocks)", player -> {
             var faster = happyModifier(player, Attributes.MOVEMENT_SPEED, "sprint_followup");
-            return com.omori.omorimod.followup.HappyFollowUps.sprintForTests(player) >= 1 && faster != null && Math.abs(faster.amount() - 0.4) < 1e-6
+            boolean fastest = com.omori.omorimod.followup.HappyFollowUps.sprintForTests(player) >= 1 && faster != null && Math.abs(faster.amount() - 0.4) < 1e-6
                     && near(player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE), 6);
+            if (fastest) {
+                count[1] = count[2];
+            }
+            return fastest;
         });
-        step(3, () -> was[0] = mc.player.position());
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] SPRINT: at its fastest for the server {} ticks after its keys to run were pressed", count[1]);
+            check("...within four ticks of its keys being pressed (no second of running first)", count[1] <= 4);
+        });
+        step(9, () -> was[0] = mc.player.position());
         step(10, () -> {
             speeds[1] = (mc.player.getZ() - was[0].z) / 10;
             float[] shown = com.omori.omorimod.client.HappyClient.shownForTests(mc.player);
+            // (How long its body took to get up to that speed: the ticks until it covered nine tenths of it in one.)
             StringBuilder went = new StringBuilder();
-            for (int i = 0; i < track.size(); i += 2) {
-                went.append(String.format(java.util.Locale.ROOT, " %.2f", track.get(i)[1]));
+            int upTo = -1;
+            for (int i = 1; i < track.size(); i++) {
+                double covered = track.get(i)[0] - track.get(i - 1)[0];
+                if (i <= 12) {
+                    went.append(String.format(java.util.Locale.ROOT, " %.3f", covered));
+                }
+                if (upTo < 0 && covered >= 0.9 * speeds[1]) {
+                    upTo = i;
+                }
             }
-            LOGGER.info("[OMORITEST] SPRINT at its fastest: {} blocks a tick ({} times as fast as it ran); its client's count of it, every other tick:{}", speeds[1],
-                    speeds[1] / speeds[0], went);
+            LOGGER.info("[OMORITEST] SPRINT at its fastest: {} blocks a tick ({} times as fast as it ran); what it covered each of its first ticks:{}; nine tenths"
+                    + " of its speed from its tick {}", speeds[1], speeds[1] / speeds[0], went, upTo);
             check("...and so it goes: 1.4 times as fast as it ran", speeds[1] / speeds[0] > 1.33 && speeds[1] / speeds[0] < 1.47);
+            check("...its body up to that speed in a few ticks (as any run sets off in the game: it took a second and more)", upTo > 0 && upTo <= 5);
             check("...its client counts the same (at its fastest); its avatar in its run's motion: leaning well forward",
                     com.omori.omorimod.client.HappyClient.chargeForTests(mc.player) >= 1 && shown != null
                             && shown[com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH] > 0.5F);
         });
         step(1, () -> happyRun(mc, false));
-        serverUntil(14, "it stops running: its speed is lost again, sooner than it came (within half a second)", player ->
+        serverUntil(14, "it stops running: its speed is lost again (within half a second)", player ->
                 com.omori.omorimod.followup.HappyFollowUps.sprintForTests(player) == 0 && happyModifier(player, Attributes.MOVEMENT_SPEED, "sprint_followup") == null
                         && near(player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE), 3));
         step(3, () -> {
@@ -14571,7 +14590,7 @@ public final class OmoriTestMod {
                 mc.player.setSprinting(true);
             };
         });
-        until(60, "(by the first camera: some of its speed)", () -> mc.player.getZ() >= 1003.3);
+        until(60, "(by the first camera: a few ticks after it set off)", () -> mc.player.getZ() >= 1003.3);
         step(1, () -> {
             LOGGER.info("[OMORITEST] SPRINT, first picture: at {} of its fastest", com.omori.omorimod.client.HappyClient.chargeForTests(mc.player));
             screenshot("omoritest_happy_sprint_side_1.png");
@@ -15173,6 +15192,7 @@ public final class OmoriTestMod {
                 track.clear();
                 count[0] = 0;
                 count[1] = com.omori.omorimod.client.ImpactFrame.drawnForTests();
+                count[2] = com.omori.omorimod.client.HappyClient.lastCutsForTests();
             });
             serverCheck(3, "(" + whom + " 22 blocks before a HAPPY OMORI; FRENZY)", player -> {
                 done[0] = which == 0 ? com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1022.5), 180, 1024, false) : happyHusk(player);
@@ -15278,6 +15298,8 @@ public final class OmoriTestMod {
                             com.omori.omorimod.client.ImpactFrame.drawnForTests() - count[1]);
                     check("...driven on at one and a half times its running speed at first, faster a little later; its last cut's impact frames seen",
                             early / speeds[0] > 1.4 && early / speeds[0] < 1.62 && lateOn > early && com.omori.omorimod.client.ImpactFrame.drawnForTests() > count[1]);
+                    check("...and that last cut itself seen over whom it throws: the biggest of them all, level",
+                            com.omori.omorimod.client.HappyClient.lastCutsForTests() == count[2] + 1);
                 });
                 until(10, "whom it cut its last: a player: seen down on its back (thrown harder than a TRIP throws)", () -> {
                     var there = clientPlayerNamed(mc, "Test1");
@@ -15483,16 +15505,17 @@ public final class OmoriTestMod {
                     && com.omori.omorimod.client.HappyClient.trailsForTests() == 0 && com.omori.omorimod.client.SpeedLines.drawnForTests() == count[2]);
             happyRun(mc, true);
         });
-        step(9, () -> {
+        // (At its fastest the tick it runs, now: its trail comes as its body gets up to that speed, over its first ticks.)
+        step(3, () -> {
             speeds[3] = com.omori.omorimod.client.HappyClient.trailForTests(mc.player);
-            LOGGER.info("[OMORITEST] SPRINT, nine ticks of running (at {} of its fastest): {} of a trail", com.omori.omorimod.client.HappyClient.chargeForTests(mc.player), speeds[3]);
+            LOGGER.info("[OMORITEST] SPRINT, three ticks of running (at {} of its fastest): {} of a trail", com.omori.omorimod.client.HappyClient.chargeForTests(mc.player), speeds[3]);
             screenshot("omoritest_happy_motion_trail_1.png");
         });
         until(40, "(at its fastest)", () -> com.omori.omorimod.client.HappyClient.chargeForTests(mc.player) >= 1);
-        step(5, () -> {
+        step(9, () -> {
             float trail = com.omori.omorimod.client.HappyClient.trailForTests(mc.player);
             LOGGER.info("[OMORITEST] SPRINT at its fastest: {} of a trail, {} drawn", trail, com.omori.omorimod.client.HappyClient.trailsForTests());
-            check("its trail: little of it as it gathers speed, more at its fastest; drawn behind it in the world", speeds[3] > 0.02 && speeds[3] < trail && trail > 0.4
+            check("its trail: little of it as it sets off, more up to its speed; drawn behind it in the world", speeds[3] < trail && trail > 0.4
                     && com.omori.omorimod.client.HappyClient.trailsForTests() == 1);
             screenshot("omoritest_happy_motion_trail_2.png");
         });
@@ -15556,6 +15579,222 @@ public final class OmoriTestMod {
         serverCheck(1, "(put an end to)", player -> {
             com.omori.omorimod.followup.HappyFollowUps.chargeForTests(player, 0);
             return true;
+        });
+
+        // The third round's, the user having played them again ("en frenzy faltan los slashes visuales cortando rapidamente al
+        // objetivo desde diferentes direcciones ademas de que haya viariaciones en la animacion de los cortes para que no sea
+        // todo el rato la misma animacion de corte"): FRENZY's cuts, each another way, each seen over whom it lands on.
+        section("happy.cuts");
+        // (Run after another of these parts: whatever that one left going on is over first.)
+        serverUntil(130, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
+        var cutMarks = com.omori.omorimod.followup.FrenzyChart.marks();
+        int cutsChord = com.omori.omorimod.followup.FrenzyChart.chord();
+        int pushAct = com.omori.omorimod.network.HappyActPayload.PUSH, failAct = com.omori.omorimod.network.HappyActPayload.FAIL;
+        // Its arm's cuts as its marks have them: the rules by themselves.
+        step(1, () -> {
+            int[] used = new int[8];
+            int spins = 0, same = 0, backAgain = 0, last = -1, before = -2, arm = 0;
+            float lastAt = -1;
+            StringBuilder said = new StringBuilder();
+            for (int i = 0; i < cutsChord; i++) {
+                if (cutMarks.get(i).at() - lastAt < 0.01F) {
+                    // (The second of two marks at once: its arm's one cut.)
+                    continue;
+                }
+                int kind = com.omori.omorimod.client.HappyClient.cutKindForTests(i);
+                boolean spin = kind >= 100;
+                kind %= 100;
+                used[kind]++;
+                arm++;
+                spins += spin ? 1 : 0;
+                same += kind == last ? 1 : 0;
+                backAgain += !spin && kind == before ? 1 : 0;
+                said.append(' ').append(kind).append(spin ? "*" : "");
+                before = last;
+                last = kind;
+                lastAt = cutMarks.get(i).at();
+            }
+            int least = java.util.Arrays.stream(used).min().orElse(0), mostUsed = java.util.Arrays.stream(used).max().orElse(0);
+            LOGGER.info("[OMORITEST] FRENZY's arm's cuts, one for each mark ({} of them; * spun into):{}; each way's count: {}", arm, said, java.util.Arrays.toString(used));
+            check("its arm's cuts: every way a knife cuts (eight of them: level both ways, down and up along both diagonals, straight down, straight up), each as"
+                    + " often as any other; no two running the same, nor one way, another, and the first again; a few of them spun right round into, while they"
+                    + " still come slowly", least >= 6 && mostUsed - least <= 3 && same == 0 && backAgain == 0 && spins >= 3 && spins <= 8
+                    && com.omori.omorimod.client.HappyClient.cutKindForTests(0) == 1);
+        });
+        // In the game, as its player sees it (the game's own camera, from behind it): a test player driven on, every mark hit
+        // for its first five seconds.
+        commands(1, "emotion @s happy", clear, "testplayer remove", arena, "followup energy 10");
+        step(10, () -> {
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+            mc.player.setYRot(0);
+            mc.player.setXRot(0);
+            track.clear();
+            count[0] = 0;
+            count[1] = (int) com.omori.omorimod.client.HappyClient.cutForTests()[5];
+            count[2] = com.omori.omorimod.client.SlashEffects.cutsDrawnForTests()[0];
+        });
+        serverCheck(3, "(a test player ten blocks before a HAPPY OMORI; FRENZY)", player -> {
+            done[0] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1010.5), 180, 1024, false);
+            HAPPY_DEALT.clear();
+            player.setHealth(player.getMaxHealth());
+            return done[0] != null && EmotionUtil.get(player) == Emotion.HAPPY && com.omori.omorimod.followup.HappyFollowUps.beginForTests(player, frenzy);
+        });
+        serverUntil(60, "(its run: its knife hit lands on that one from six blocks off)", player -> {
+            if (com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) != 11 || player.distanceTo(done[0]) > 6.5) {
+                return false;
+            }
+            done[0].invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(done[0]);
+            return com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == 13;
+        });
+        until(10, "(its client: driving it on, its marks' lanes up)", () -> com.omori.omorimod.client.HappyClient.actForTests(mc.player) == pushAct
+                && com.omori.omorimod.client.FrenzyBar.judgeForTests() != null);
+        step(1, () -> alongside = () -> {
+            float t = com.omori.omorimod.client.FrenzyBar.timeForTests();
+            // (Every mark hit for five seconds, none after: it slips.)
+            happyPlay(count, index -> cutMarks.get(index).at() > 100, 4);
+            float[] seen = com.omori.omorimod.client.HappyClient.cutForTests();
+            if (seen[5] > count[1] + track.size()) {
+                track.add(new double[]{seen[0], seen[1], seen[2], seen[3], seen[4], t});
+            }
+            // (Turned with the mouse all the while, as its player might: round and round, not off the place.)
+            if (t >= 8 && com.omori.omorimod.client.HappyClient.actForTests(mc.player) == pushAct) {
+                mc.player.setYRot(mc.player.getYRot() - 3);
+            }
+        });
+        for (int cut = 1; cut <= 3; cut++) {
+            int which = cut;
+            until(40, "(its cut number " + which + " seen)", () -> com.omori.omorimod.client.HappyClient.cutForTests()[0] >= which);
+            // (Two ticks on: its picture's second and third frames, the whole of it.)
+            step(2, () -> screenshot("omoritest_happy_cuts_0" + which + ".png"));
+        }
+        // (Its fourth it spins right round into: all of the gap before it, a tick at a time, and its landing.)
+        until(20, "(the gap before its fourth cut)", () -> com.omori.omorimod.client.FrenzyBar.timeForTests() >= cutMarks.get(3).at() + 1.2F);
+        for (int shot = 1; shot <= 8; shot++) {
+            int which = shot;
+            step(1, () -> screenshot("omoritest_happy_cuts_spin_" + which + ".png"));
+        }
+        for (int cut = 5; cut <= 12; cut++) {
+            int which = cut;
+            until(60, "(its cut number " + which + " seen)", () -> com.omori.omorimod.client.HappyClient.cutForTests()[0] >= which);
+            step(2, () -> screenshot("omoritest_happy_cuts_" + (which < 10 ? "0" : "") + which + ".png"));
+        }
+        until(160, "no key from five seconds on: a tenth of its marks missed, it slips", () -> com.omori.omorimod.client.HappyClient.actForTests(mc.player) == failAct);
+        until(70, "...over: back in its head", () -> com.omori.omorimod.client.HappyClient.actForTests(mc.player) == -1 && !com.omori.omorimod.client.HappyClient.cameraForTests());
+        step(1, () -> {
+            alongside = null;
+            int n = track.size();
+            java.util.Set<Integer> ways = new java.util.HashSet<>(), kinds = new java.util.HashSet<>();
+            double least = 360;
+            boolean inTurn = true;
+            StringBuilder said = new StringBuilder();
+            for (int i = 0; i < n; i++) {
+                double[] one = track.get(i);
+                kinds.add((int) one[1]);
+                ways.add((int) Math.floor((Mth.wrapDegrees((float) one[4]) + 180) / 30.0));
+                if (i > 0) {
+                    least = Math.min(least, Math.abs(Mth.wrapDegrees((float) (one[4] - track.get(i - 1)[4]))));
+                    inTurn &= one[0] == track.get(i - 1)[0] + 1;
+                }
+                said.append(String.format(java.util.Locale.ROOT, " %d:way %d %.0f%s", (int) one[0], (int) one[1], one[4], one[3] == 1 ? "'" : ""));
+            }
+            int drawn = com.omori.omorimod.client.SlashEffects.cutsDrawnForTests()[0] - count[2];
+            LOGGER.info("[OMORITEST] FRENZY's cuts seen over whom it drove on (mark: which of its arm's eight ways, the way it went on the screen in degrees, ': drawn"
+                    + " the other way round):{}; {} of them, {} of the eight ways, {} twelfths of a turn used, the least between two running: {} degrees; drawn"
+                    + " {} times", said, n, kinds.size(), ways.size(), least, drawn);
+            check("each mark hit: a cut seen over whom it drives on, going across it the way its arm's cut goes, drawn in the world: one for every mark, in turn",
+                    n >= 16 && inTurn && drawn > n);
+            check("...each from another way (the user's \"desde diferentes direcciones\"): never two running the same way (an eighth of a turn between them at the"
+                    + " least), six ways and more in its first five seconds, its arm cutting seven ways and more", least >= 45 && ways.size() >= 6 && kinds.size() >= 7);
+        });
+        serverCheck(4, "...and each of them a cut dealt: as many as were seen (then none: it slipped)", player -> {
+            int[] ended = com.omori.omorimod.followup.HappyFollowUps.lastFrenzyForTests(player);
+            LOGGER.info("[OMORITEST] FRENZY, its marks hit for five seconds: {} cuts dealt (ended {}), {} seen", ended == null ? -1 : ended[0], ended == null ? -1 : ended[1],
+                    track.size());
+            return ended != null && ended[1] == 2 && ended[0] == track.size() && HAPPY_DEALT.size() == ended[0];
+        });
+        // The same seen from before it and to its right (a camera of the test's own that goes along with it, there from
+        // before its knife hit lands: the game's own, from behind it, never begins): its arm's cuts, each another, and its spin.
+        commands(1, "emotion @s happy", clear, "testplayer remove", arena, "followup energy 10");
+        step(10, () -> {
+            mc.player.setYRot(0);
+            mc.player.setXRot(0);
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.KeysOff.offForTests = true;
+            count[0] = 0;
+            speeds[3] = 0;
+            alongside = () -> {
+                Vec3 at = mc.player.position();
+                cameraAt(at.add(-2.5, 1.5, 4.6), at.add(0, 1.0, 0.7));
+                // (Its first cuts' marks hit, then none: it slips.)
+                happyPlay(count, index -> cutMarks.get(index).at() > 34, 4);
+                float[] shown = com.omori.omorimod.client.HappyClient.shownForTests(mc.player);
+                if (shown != null && com.omori.omorimod.client.HappyClient.actForTests(mc.player) == pushAct) {
+                    speeds[3] = Math.min(speeds[3], shown[com.omori.omorimod.client.FollowUpMotion.ROOT_YAW]);
+                }
+            };
+        });
+        serverCheck(3, "(a test player ten blocks before a HAPPY OMORI; FRENZY)", player -> {
+            done[0] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1010.5), 180, 1024, false);
+            return done[0] != null && com.omori.omorimod.followup.HappyFollowUps.beginForTests(player, frenzy);
+        });
+        serverUntil(60, "(its run: its knife hit lands on that one)", player -> {
+            if (com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) != 11 || player.distanceTo(done[0]) > 6.5) {
+                return false;
+            }
+            done[0].invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(done[0]);
+            return com.omori.omorimod.followup.HappyFollowUps.phaseForTests(player) == 13;
+        });
+        until(10, "(its client: driving it on)", () -> com.omori.omorimod.client.HappyClient.actForTests(mc.player) == pushAct
+                && com.omori.omorimod.client.FrenzyBar.judgeForTests() != null);
+        until(20, "(a little before its second cut)", () -> com.omori.omorimod.client.FrenzyBar.timeForTests() >= cutMarks.get(1).at() - 2.5F);
+        for (int shot = 1; shot <= 26; shot++) {
+            int which = shot;
+            step(1, () -> screenshot("omoritest_happy_cuts_side_" + (which < 10 ? "0" : "") + which + ".png"));
+        }
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] FRENZY, into its fourth cut: all of it turned up to {} radians round to its right", -speeds[3]);
+            check("its fourth cut it spins right round into: all of it turned about itself, through its back to whom it drives on, and round to it again",
+                    speeds[3] < -4.5 && speeds[3] > -6.4);
+        });
+        until(160, "(no key after that: it slips)", () -> com.omori.omorimod.client.HappyClient.actForTests(mc.player) == failAct);
+        until(70, "(over)", () -> com.omori.omorimod.client.HappyClient.actForTests(mc.player) == -1);
+        step(1, () -> {
+            alongside = null;
+            cameraAt(null, null);
+            com.omori.omorimod.client.KeysOff.offForTests = false;
+            float[] shown = com.omori.omorimod.client.HappyClient.shownForTests(mc.player);
+            check("...nothing of that turn left on it after", shown == null);
+        });
+        // One of them landing on this client's own player, in its own eyes: across its whole screen, each its own way.
+        commands(1, clear, "testplayer remove", arena, "summon minecraft:husk 1000.5 -60 1003.0 {" + still + "}");
+        step(12, () -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+            mc.player.setYRot(0);
+            mc.player.setXRot(0);
+            count[2] = com.omori.omorimod.client.SlashEffects.cutsDrawnForTests()[1];
+        });
+        int[] own = {1, 2, 3, 6, 9};
+        for (int i = 0; i < own.length; i++) {
+            int mark = own[i], shot = i + 1;
+            step(5, () -> {
+                Husk husk = huskAhead(mc);
+                if (husk != null) {
+                    com.omori.omorimod.client.HappyClient.showForTests(husk, mc.player.getId(), com.omori.omorimod.network.HappyActPayload.CUT, 0, mark);
+                }
+            });
+            step(2, () -> screenshot("omoritest_happy_cuts_own_" + shot + ".png"));
+        }
+        step(5, () -> {
+            int drawn = com.omori.omorimod.client.SlashEffects.cutsDrawnForTests()[1] - count[2];
+            LOGGER.info("[OMORITEST] FRENZY's cuts on this client's own player, in its own eyes: drawn over its screen {} times", drawn);
+            check("one of them landing on this client's own player, in its own eyes: across its screen", drawn >= own.length);
         });
 
         section("happy.end");

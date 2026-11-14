@@ -41,7 +41,7 @@
   "followup.omori.final_strike": "FINAL STRIKE",
   "followup.omori.final_strike.description": "Your next knife hit unleashes FINAL STRIKE. Click each mark as it crosses the middle!",
   "followup.omori.sprint": "SPRINT",
-  "followup.omori.sprint.description": "For 5 seconds, running speeds you up. At top speed, a knife hit dashes past and cuts.",
+  "followup.omori.sprint.description": "For 5 seconds you run 40% faster. On the run, a knife hit dashes past and cuts.",
   "followup.omori.trickshot": "TRICKSHOT",
   "followup.omori.trickshot.description": "Throw your knife at a target 10 to 50 blocks away, then run it down with a drop kick.",
   "followup.omori.frenzy": "FRENZY",

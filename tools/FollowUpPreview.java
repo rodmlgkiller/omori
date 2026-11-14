@@ -25,7 +25,8 @@ import java.util.List;
  * clips that cut, how each cut is made with its knife as it lands ({@link #measure}: whether its edge goes first).
  * <p>
  * Compiled with the motions' own source (nothing of Minecraft's needed) and JOML:
- * javac -cp joml.jar -d OUT src/main/java/com/omori/omorimod/client/FollowUpMotion.java tools/FollowUpPreview.java;
+ * javac -cp joml.jar -d OUT src/main/java/com/omori/omorimod/client/FollowUpMotion.java
+ * src/main/java/com/omori/omorimod/client/HappyMotion.java tools/FollowUpPreview.java;
  * java -cp OUT;joml.jar FollowUpPreview OUT_DIR [clip [first last step]]
  */
 public class FollowUpPreview {
@@ -37,6 +38,24 @@ public class FollowUpPreview {
     static float[] trembles;
 
     record Face(float[] xs, float[] ys, float depth, Color colour) {
+    }
+
+    /** A motion: its pose at a time (ticks), into {@code v}. */
+    interface Motion {
+        void sample(float t, float[] v);
+    }
+
+    /** What is drawn of FRENZY's drive: its first cuts, as its marks have them (followup/FrenzyChart's own count of them). */
+    static final int FLURRY_CUTS = 30;
+
+    static float[] flurryTimes() {
+        float[] times = new float[72];
+        float t = 0;
+        for (int i = 1; i < times.length; i++) {
+            t += 6.5F + (3F - 6.5F) * (float) Math.pow(Math.min(1, t / 300F), 0.9);
+            times[i] = t;
+        }
+        return times;
     }
 
     public static void main(String[] a) throws Exception {
@@ -55,7 +74,7 @@ public class FollowUpPreview {
                 {"absorb", FollowUpMotion.absorb(8.6F, 20.6F, 39.8F, 60), new int[]{9, 21, 40}, null},
                 // A HAPPY OMORI's (client/HappyMotion): a stride's cycle of its run, with its arms going and flat out; SPRINT's
                 // dash (its cut on tick 4); TRICKSHOT's throw (its knife gone on 5) and drop kick (landing on 7); FRENZY's
-                // start, its stop, its four cuts (through on 2), its last cut (on 7), and coming to nothing.
+                // start, its stop, the eight cuts of its drive (through on 2), its last cut (on 7), and coming to nothing.
                 {"run", HappyMotion.runClip(false), new int[0], null},
                 {"run_flat", HappyMotion.runClip(true), new int[0], null},
                 {"dash", HappyMotion.dash(4, 9), new int[]{4}, null},
@@ -67,6 +86,10 @@ public class FollowUpPreview {
                 {"cut1", HappyMotion.cutClip(1), new int[]{2}, null},
                 {"cut2", HappyMotion.cutClip(2), new int[]{2}, null},
                 {"cut3", HappyMotion.cutClip(3), new int[]{2}, null},
+                {"cut4", HappyMotion.cutClip(4), new int[]{2}, null},
+                {"cut5", HappyMotion.cutClip(5), new int[]{2}, null},
+                {"cut6", HappyMotion.cutClip(6), new int[]{2}, null},
+                {"cut7", HappyMotion.cutClip(7), new int[]{2}, null},
                 {"finish", HappyMotion.finish(7, 24), new int[]{7}, null},
                 {"fail", HappyMotion.fail(40), new int[0], null}};
         for (Object[] c : clips) {
@@ -76,20 +99,50 @@ public class FollowUpPreview {
             }
             trembles = name.equals("absorb") ? new float[]{20.6F, 39.8F} : null;
             FollowUpMotion.Clip clip = (FollowUpMotion.Clip) c[1];
-            if (name.equals("attack_again") || name.equals("final_strike")) {
+            if (name.equals("attack_again") || name.equals("final_strike") || name.startsWith("cut")) {
                 measure(name, clip, (int[]) c[2]);
             }
             float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : clip.length;
             float step = a.length > 4 ? Float.parseFloat(a[4]) : 1;
             for (float view : new float[]{90, 35}) {
                 sheet(new File(out, name + (view == 90 ? "_side" : "_front") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
-                        clip, (int[]) c[2], (int[]) c[3], first, last, step, view);
+                        clip::sample, (int[]) c[2], (int[]) c[3], first, last, step, view);
             }
             System.out.println(name + ": " + clip.length + " ticks");
         }
+        if (only == null || only.equals("flurry")) {
+            // FRENZY's drive itself: its run's legs under its cuts, as client/HappyClient has them (a stride every six ticks).
+            float[] times = flurryTimes();
+            HappyMotion.Flurry flurry = new HappyMotion.Flurry(times);
+            int[] marks = new int[FLURRY_CUTS];
+            StringBuilder said = new StringBuilder("flurry:");
+            int[] used = new int[HappyMotion.KINDS];
+            for (int i = 0; i < times.length; i++) {
+                used[flurry.kind(i)]++;
+                said.append(String.format(" %d%s", flurry.kind(i), flurry.spins(i) ? "*" : ""));
+            }
+            System.out.println(said);
+            System.out.println("  each way's count: " + java.util.Arrays.toString(used));
+            for (int i = 0; i < FLURRY_CUTS; i++) {
+                marks[i] = Math.round(times[i]);
+                float[] way = flurry.way(i);
+                System.out.println(String.format("  cut %2d at %5.1f: kind %d%s, its knife goes %+.2f to its right, %+.2f up, %+.2f forward", i, times[i], flurry.kind(i),
+                        flurry.spins(i) ? " (spun into)" : "", way[0], way[1], way[2]));
+            }
+            Motion drive = (t, v) -> {
+                HappyMotion.run(t * 8 / 6F, 0.3F, v);
+                flurry.upper(t, v);
+            };
+            float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : times[FLURRY_CUTS - 1];
+            float step = a.length > 4 ? Float.parseFloat(a[4]) : 1;
+            for (float view : new float[]{90, 35, 180}) {
+                sheet(new File(out, "flurry" + (view == 90 ? "_side" : view == 35 ? "_front" : "_behind") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
+                        drive, marks, null, first, last, step, view);
+            }
+        }
     }
 
-    static void sheet(File file, FollowUpMotion.Clip clip, int[] marks, int[] jolts, float first, float last, float step, float view) throws Exception {
+    static void sheet(File file, Motion clip, int[] marks, int[] jolts, float first, float last, float step, float view) throws Exception {
         int n = (int) Math.floor((last - first) / step) + 1, rows = (n + PER_ROW - 1) / PER_ROW;
         BufferedImage image = new BufferedImage(PER_ROW * CELL_W, rows * CELL_H, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();

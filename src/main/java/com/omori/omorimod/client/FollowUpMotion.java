@@ -482,7 +482,7 @@ public final class FollowUpMotion {
      * The way its knife hand really goes {@code t} ticks into {@code clip} (pixels a tick, the model's own space): its arm,
      * its chest, and the whole of it moving (its lunge, its rising and coming down).
      */
-    private static Vector3f handWay(Clip clip, float t) {
+    static Vector3f handWay(Clip clip, float t) {
         float[] a = new float[CHANNELS], b = new float[CHANNELS];
         float dt = 0.1F;
         clip.sample(t - dt, a);

@@ -3,15 +3,18 @@ package com.omori.omorimod.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.SlashPayload;
 import net.minecraft.Util;
+import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,6 +24,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +33,9 @@ import java.util.List;
  * OMORI's knife slash (the battle "Attack" animation, 4 frames of 80 ms): drawn over the entity that was struck, for
  * everyone who sees it, and over the whole screen of a player who is struck while in first person. What is white in it
  * is red when it was the RED KNIFE's (KnifeKind#slashTint).
+ * <p>
+ * A HAPPY OMORI's FRENZY's cuts are that same slash, each going its own way ({@link #cut}: turned on the screen to go the
+ * way its knife goes as it is seen from there, quicker, and with its emotion's two colours beside it, a frame behind).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class SlashEffects {
@@ -42,19 +49,65 @@ public final class SlashEffects {
     private static final float HEIGHT_PER_ENTITY_HEIGHT = 0.9F;
     /** On the struck player's screen: this share of the screen height. */
     private static final float SCREEN_HEIGHT_SHARE = 0.6F;
+    /**
+     * The way the picture's slash goes (from its first frame's corner to its last's: down and to the right), as an angle on
+     * the screen (radians, anticlockwise from its right); and drawn the other way round (down and to the left). As the
+     * picture has it, it curves round something on its left as it goes; the other way round, on its right.
+     */
+    private static final float GOES = (float) Math.atan2(-280, 165), GOES_FLIPPED = (float) Math.atan2(-280, -165);
+    /** The fainter ones beside a cut: this far to either side of it (the picture's pixels), and this much of them showing. */
+    private static final float ECHO_ASIDE = 10;
+    private static final int ECHO_ALPHA = 0xD2;
+    /**
+     * A cut is seen from further off than a slash as ever (its OMORI's camera is well behind the two of them): its line
+     * drawn again this far to either side of itself (the picture's pixels: twice as thick), and its frame before left
+     * under it, this much of it showing (where it has just been: its whole way lit for a moment).
+     */
+    private static final float BOLD_ASIDE = 2.2F;
+    private static final int BEFORE_ALPHA = 0x8C;
+    /**
+     * The middle of the picture's slash, all its frames together, from the middle of its frame (the picture's pixels: it
+     * bows down and to its left of the line from corner to corner): a cut is put with that on whom it lands on, not
+     * with its frame's middle (turned level, and as big as it is, it went by under whom it cut).
+     */
+    private static final float MIDDLE_X = -27, MIDDLE_Y = 28;
+    /** On the struck player's own screen a cut is no bigger than this (of a slash as ever: it is the whole of what it sees). */
+    private static final float MOST_ON_SCREEN = 1.3F;
 
-    /** One slash on one entity. Several can play on the same entity at once (fast hits stack, they don't restart). */
-    private record Slash(int entityId, long start, int tint) {
+    /**
+     * One slash on one entity. Several can play on the same entity at once (fast hits stack, they don't restart).
+     * {@code frameMs}: how long each of its frames lasts; {@code turn}: how far round it is turned on the screen (radians,
+     * anticlockwise), {@code flipped}: drawn the other way round; {@code size}: how big, of a slash as ever; {@code aside},
+     * {@code up}: where its middle is from the middle of whom it is on (of that one's height: to the screen's right, up);
+     * {@code echoA}, {@code echoB}: the colours of the two fainter ones beside it, a frame behind it (0: none).
+     */
+    private record Slash(int entityId, long start, int tint, long frameMs, float turn, boolean flipped, float size, float aside, float up, int echoA, int echoB) {
+
+        Slash(int entityId, long start, int tint) {
+            this(entityId, start, tint, FRAME_MS, 0, false, 1, 0, 0, 0, 0);
+        }
 
         /** Current frame, or -1 once it is over. */
         int frame(long now) {
-            long frame = (now - start) / FRAME_MS;
+            long frame = (now - start) / frameMs;
             return frame < FRAMES ? (int) frame : -1;
+        }
+
+        /** The frame of the fainter ones beside it, or -1 (none; not yet; over). */
+        int echoFrame(long now) {
+            long frame = (now - start) / frameMs - 1;
+            return echoA != 0 && frame >= 0 && frame < FRAMES ? (int) frame : -1;
+        }
+
+        boolean over(long now) {
+            return frame(now) < 0 && echoFrame(now) < 0;
         }
     }
 
     /** Only touched on the client main thread. */
     private static final List<Slash> ACTIVE = new ArrayList<>();
+    /** For tests: how many cuts that go their own way have been drawn over someone in the world, and over the screen. */
+    private static int cutsDrawn, cutsOnScreen;
 
     static {
         SlashPayload.clientHandler = payload -> ACTIVE.add(new Slash(payload.entityId(), Util.getMillis(),
@@ -62,6 +115,43 @@ public final class SlashEffects {
     }
 
     private SlashEffects() {
+    }
+
+    /**
+     * A cut seen over whom it lands on that goes a way of its own (a HAPPY OMORI's FRENZY, client/HappyClient: the user's
+     * "slashes visuales cortando rapidamente al objetivo desde diferentes direcciones"): the slash turned to go the way that
+     * knife goes ({@code goes}, in the world) as it is seen from where this client looks now; a way straight at its eyes or
+     * away from them (seen edge on): along the way from who cuts to whom. Its curve bows away from who cuts ({@code from}:
+     * that one's shoulder, in the world), as a blade swung round a shoulder does. {@code tint}: its knife's colour;
+     * {@code echoA}, {@code echoB}: its emotion's two, beside it; {@code which}: its number (each a little off the middle of
+     * whom it is on, its own way).
+     *
+     * @return {how far round the picture is turned on the screen (degrees), 1 if it is drawn the other way round, the way it
+     * goes on the screen (degrees, anticlockwise from its right)}
+     */
+    static float[] cut(LivingEntity on, Vec3 from, Vec3 goes, int tint, int echoA, int echoB, float size, long frameMs, int which) {
+        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
+        Vec3 middle = on.position().add(0, on.getBbHeight() * 0.55, 0), back = from.subtract(middle);
+        float x = -dot(goes, left), y = dot(goes, up), bx = -dot(back, left), by = dot(back, up);
+        if (x * x + y * y < 0.09F * goes.lengthSqr()) {
+            x = -bx;
+            y = -by;
+        }
+        if (x * x + y * y < 1e-4F) {
+            x = 1;
+            y = 0;
+        }
+        float cross = x * by - y * bx;
+        boolean flipped = Math.abs(cross) < 0.05F * Math.sqrt(x * x + y * y) ? (which & 1) == 1 : cross < 0;
+        float turn = (float) Math.atan2(y, x) - (flipped ? GOES_FLIPPED : GOES);
+        float aside = (which * 37 % 11 / 10F - 0.5F) * 0.16F, upBy = (which * 53 % 13 / 12F - 0.5F) * 0.22F;
+        ACTIVE.add(new Slash(on.getId(), Util.getMillis(), tint, frameMs, turn, flipped, size, aside, upBy, echoA | 0xFF000000, echoB | 0xFF000000));
+        return new float[]{(float) Math.toDegrees(turn), flipped ? 1 : 0, (float) Math.toDegrees(Math.atan2(y, x))};
+    }
+
+    private static float dot(Vec3 a, Vector3f b) {
+        return (float) (a.x * b.x() + a.y * b.y() + a.z * b.z());
     }
 
     /** For tests: the colours of the slashes on that one now (what their white is drawn as). */
@@ -74,6 +164,11 @@ public final class SlashEffects {
             }
         }
         return tints;
+    }
+
+    /** For tests: how many cuts that go their own way have been drawn so far: over someone in the world, and over this client's own screen. */
+    public static int[] cutsDrawnForTests() {
+        return new int[]{cutsDrawn, cutsOnScreen};
     }
 
     /** When the last slash still on that one began (Util.getMillis), or -1: none on it now. */
@@ -92,34 +187,60 @@ public final class SlashEffects {
         LivingEntity entity = event.getEntity();
         long now = Util.getMillis();
         for (Slash slash : ACTIVE) {
-            int frame = slash.frame(now);
-            if (slash.entityId == entity.getId() && frame >= 0) {
-                drawInWorld(event, entity, frame, slash.tint);
+            if (slash.entityId != entity.getId()) {
+                continue;
+            }
+            // (The fainter ones first, a little behind it: it is drawn over them.)
+            int frame = slash.frame(now), echo = slash.echoFrame(now);
+            if (echo >= 0) {
+                drawInWorld(event, entity, slash, echo, slash.echoA & 0xFFFFFF | ECHO_ALPHA << 24, ECHO_ASIDE, -0.02F);
+                drawInWorld(event, entity, slash, echo, slash.echoB & 0xFFFFFF | ECHO_ALPHA << 24, -ECHO_ASIDE, -0.01F);
+            }
+            if (frame >= 0 && slash.echoA != 0) {
+                if (frame > 0) {
+                    drawInWorld(event, entity, slash, frame - 1, slash.tint & 0xFFFFFF | BEFORE_ALPHA << 24, 0, -0.005F);
+                }
+                drawInWorld(event, entity, slash, frame, slash.tint, BOLD_ASIDE, 0);
+                drawInWorld(event, entity, slash, frame, slash.tint, -BOLD_ASIDE, 0);
+                cutsDrawn++;
+            }
+            if (frame >= 0) {
+                drawInWorld(event, entity, slash, frame, slash.tint, 0, 0);
             }
         }
     }
 
-    private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, int frame, int tint) {
+    /**
+     * That frame of it over that one, in that colour; {@code beside}: this far to one side of where it is (the picture's
+     * pixels, across the way it goes); {@code nearer}: this much nearer the eyes than it is (blocks; less than nothing: further).
+     */
+    private static void drawInWorld(RenderLivingEvent.Post<?, ?> event, LivingEntity entity, Slash slash, int frame, int tint, float beside, float nearer) {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         // (Over most: by its hitbox. Over ABBI: in front of what of her was struck.)
         DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick());
+        float tall = Math.max(1, spot.tall());
         pose.translate(spot.from().x, spot.from().y + spot.tall() * 0.55, spot.from().z);
         pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         // Slightly in front of the entity, towards the camera, so the body doesn't hide it.
-        pose.translate(0, 0, spot.wide() * 0.7);
-        float scale = Math.max(1, spot.tall()) * HEIGHT_PER_ENTITY_HEIGHT / FRAME_H;
+        pose.translate(slash.aside * tall, slash.up * tall, spot.wide() * 0.7 + nearer);
+        pose.mulPose(Axis.ZP.rotation(slash.turn));
+        float scale = tall * HEIGHT_PER_ENTITY_HEIGHT * slash.size / FRAME_H;
         pose.scale(scale, -scale, scale);
+        // (Across the way the picture's slash goes: down and to its right, or to its left the other way round. A cut:
+        // its slash's own middle where its frame's would be.)
+        float side = slash.flipped ? -1 : 1, own = slash.echoA != 0 ? 1 : 0;
+        pose.translate((beside * 0.862F - MIDDLE_X * own) * side, -beside * 0.508F - MIDDLE_Y * own, 0);
 
         Matrix4f matrix = pose.last().pose();
         VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(TEXTURE));
         float x0 = -FRAME_W / 2F, x1 = FRAME_W / 2F, y0 = -FRAME_H / 2F, y1 = FRAME_H / 2F;
-        float v0 = (float) frame / FRAMES, v1 = (float) (frame + 1) / FRAMES;
+        float v0 = (float) frame / FRAMES, v1 = (float) (frame + 1) / FRAMES, u0 = slash.flipped ? 1 : 0, u1 = 1 - u0;
         int light = SpriteSink.FULL_BRIGHT;
-        consumer.addVertex(matrix, x0, y0, 0).setColor(tint).setUv(0, v0).setLight(light);
-        consumer.addVertex(matrix, x0, y1, 0).setColor(tint).setUv(0, v1).setLight(light);
-        consumer.addVertex(matrix, x1, y1, 0).setColor(tint).setUv(1, v1).setLight(light);
-        consumer.addVertex(matrix, x1, y0, 0).setColor(tint).setUv(1, v0).setLight(light);
+        consumer.addVertex(matrix, x0, y0, 0).setColor(tint).setUv(u0, v0).setLight(light);
+        consumer.addVertex(matrix, x0, y1, 0).setColor(tint).setUv(u0, v1).setLight(light);
+        consumer.addVertex(matrix, x1, y1, 0).setColor(tint).setUv(u1, v1).setLight(light);
+        consumer.addVertex(matrix, x1, y0, 0).setColor(tint).setUv(u1, v0).setLight(light);
         pose.popPose();
     }
 
@@ -136,25 +257,48 @@ public final class SlashEffects {
         }
         long now = Util.getMillis();
         for (Slash slash : ACTIVE) {
-            int frame = slash.frame(now);
-            if (slash.entityId != mc.player.getId() || frame < 0) {
+            if (slash.entityId != mc.player.getId()) {
                 continue;
             }
-            int height = Math.round(graphics.guiHeight() * SCREEN_HEIGHT_SHARE);
-            int width = Math.round(height * (float) FRAME_W / FRAME_H);
-            int x = (graphics.guiWidth() - width) / 2, y = (graphics.guiHeight() - height) / 2;
-            RenderSystem.enableBlend();
-            graphics.setColor((slash.tint >> 16 & 255) / 255F, (slash.tint >> 8 & 255) / 255F, (slash.tint & 255) / 255F, 1);
-            graphics.blit(TEXTURE, x, y, width, height, 0, frame * FRAME_H, FRAME_W, FRAME_H, FRAME_W, FRAME_H * FRAMES);
-            graphics.setColor(1, 1, 1, 1);
-            RenderSystem.disableBlend();
+            int frame = slash.frame(now), echo = slash.echoFrame(now);
+            if (echo >= 0) {
+                drawOnScreen(graphics, slash, echo, slash.echoA & 0xFFFFFF | ECHO_ALPHA << 24, ECHO_ASIDE);
+                drawOnScreen(graphics, slash, echo, slash.echoB & 0xFFFFFF | ECHO_ALPHA << 24, -ECHO_ASIDE);
+            }
+            if (frame >= 0 && slash.echoA != 0) {
+                if (frame > 0) {
+                    drawOnScreen(graphics, slash, frame - 1, slash.tint & 0xFFFFFF | BEFORE_ALPHA << 24, 0);
+                }
+                cutsOnScreen++;
+            }
+            if (frame >= 0) {
+                drawOnScreen(graphics, slash, frame, slash.tint, 0);
+            }
         }
+    }
+
+    private static void drawOnScreen(GuiGraphics graphics, Slash slash, int frame, int tint, float beside) {
+        float height = graphics.guiHeight() * SCREEN_HEIGHT_SHARE * Math.min(slash.size, MOST_ON_SCREEN), scale = height / FRAME_H;
+        PoseStack pose = graphics.pose();
+        pose.pushPose();
+        // (The screen's own way: down is more. Turned the same way round as it is seen over anyone else.)
+        pose.translate(graphics.guiWidth() / 2F + slash.aside * height, graphics.guiHeight() / 2F - slash.up * height, 0);
+        pose.mulPose(Axis.ZP.rotation(-slash.turn));
+        pose.scale(scale, scale, 1);
+        float side = slash.flipped ? -1 : 1, own = slash.echoA != 0 ? 1 : 0;
+        pose.translate((beside * 0.862F - MIDDLE_X * own) * side - FRAME_W / 2F, -beside * 0.508F - MIDDLE_Y * own - FRAME_H / 2F, 0);
+        RenderSystem.enableBlend();
+        graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, (tint >>> 24) / 255F);
+        graphics.blit(TEXTURE, 0, 0, FRAME_W, FRAME_H, slash.flipped ? FRAME_W : 0, frame * FRAME_H, slash.flipped ? -FRAME_W : FRAME_W, FRAME_H, FRAME_W, FRAME_H * FRAMES);
+        graphics.setColor(1, 1, 1, 1);
+        RenderSystem.disableBlend();
+        pose.popPose();
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         long now = Util.getMillis();
-        ACTIVE.removeIf(slash -> slash.frame(now) < 0);
+        ACTIVE.removeIf(slash -> slash.over(now));
     }
 
     @SubscribeEvent

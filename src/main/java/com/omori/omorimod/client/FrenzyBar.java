@@ -185,6 +185,9 @@ public final class FrenzyBar {
             int mark = now.press(lane, t);
             if (mark >= 0 && now.verdict(mark) != FrenzyChart.HIT) {
                 SkillWheelScreen.play(ModSounds.MENU_BUZZER.value());
+            } else if (mark >= 0) {
+                // (Its cut seen the moment its key meets its mark: the server's word of it comes a tick or two later.)
+                HappyClient.cutNow(mark);
             }
         }
         tell(now);

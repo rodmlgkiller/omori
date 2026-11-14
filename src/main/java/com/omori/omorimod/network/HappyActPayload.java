@@ -37,7 +37,8 @@ public record HappyActPayload(int who, int target, int act, int ticks, int data)
     public static final int THROW = 3, CHARGE = 4, DROPKICK = 5, GLITCH = 6, PINNED = 7;
     /**
      * FRENZY: set to take off; its run ({@code data}: 1 once it is slowing down to stop, nobody hit); driving whom it hit
-     * on before it, cut after cut; one of those cuts ({@code data}: which lane's, 0 to 3; no time of its own: now); its
+     * on before it, cut after cut; one of those cuts ({@code data}: which of its marks', followup/FrenzyChart's own
+     * number: which way it goes is that mark's own; no time of its own: now); its
      * last cut, the one that throws; slipping, rolling, its knife in the ground; and whom it drives on before it.
      */
     public static final int WINDUP = 8, RUN = 9, PUSH = 10, CUT = 11, FINISH = 12, FAIL = 13, PUSHED = 14;

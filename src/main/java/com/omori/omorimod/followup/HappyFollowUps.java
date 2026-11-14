@@ -63,10 +63,11 @@ import java.util.UUID;
  * (client/HappyClient: told what is happening here, {@link HappyActPayload}, it moves its own player and says what it
  * has come to, {@link HappyStepPayload}); what is dealt, to whom, whether it happens at all, is settled here.
  * <ul>
- * <li>SPRINT ({@link #begin}): for {@link #SPRINT_TICKS} ticks, running forward, it goes faster and faster
- * ({@link #SPRINT_FASTER} more by {@link #SPRINT_RAMP} ticks of it; slowed down again by stopping); at its fastest its
- * knife reaches twice as far, and a knife hit then (its attack whole) is a dash past its target's side, cutting it as it
- * goes by ({@link #DASH_HARD} knife hits' worth, a skill's hit), nothing hurting it meanwhile.</li>
+ * <li>SPRINT ({@link #begin}): for {@link #SPRINT_TICKS} ticks, running forward, it goes {@link #SPRINT_FASTER} faster,
+ * at once (the user's, having played it: "que sprint llege a su velocidad maxima instantaneamente al correr"; it came
+ * little by little over a second of running at first); lost again by stopping; running so, its knife reaches twice as
+ * far, and a knife hit then (its attack whole) is a dash past its target's side, cutting it as it goes by
+ * ({@link #DASH_HARD} knife hits' worth, a skill's hit), nothing hurting it meanwhile.</li>
  * <li>TRICKSHOT ({@link #use}): on one {@link #TRICKSHOT_NEAREST} to {@link #TRICKSHOT_FURTHEST} blocks away, in
  * sight. Its knife thrown: {@link #KNIFE_HARD} knife hits' worth, never a MISS, knocking it back a few blocks, where it
  * is then kept ({@link Pin}); it killed by that: no more of it, its knife back in its hand with a glitch. Else OMORI
@@ -87,9 +88,9 @@ public final class HappyFollowUps {
 
     // ---------------------------------------------------------------- SPRINT
 
-    /** How long it lasts; how long it has to run to be at its fastest; how long it takes to lose that, not running (ticks). */
-    public static final int SPRINT_TICKS = 100, SPRINT_RAMP = 20, SPRINT_BRAKES = 8;
-    /** How much faster it goes at its fastest (of its own speed). */
+    /** How long it lasts; how long it takes to lose its speed, not running (ticks: it has all of it the tick it runs). */
+    public static final int SPRINT_TICKS = 100, SPRINT_BRAKES = 8;
+    /** How much faster it goes, running (of its own speed). */
     public static final double SPRINT_FASTER = 0.4;
     /** Its dash past its target: how long, and when its cut falls (ticks); how hard (knife hits' worth). */
     public static final int DASH_TICKS = 9, DASH_CUTS = 4;
@@ -492,13 +493,13 @@ public final class HappyFollowUps {
             end(player, going, false);
             return;
         }
-        // Running forward: faster and faster; not: it is lost again, sooner than it came. (In its dash, and for a moment
-        // after it, its own client still in it: as it was.)
+        // Running forward: at its fastest, at once; not: that is lost again over a few ticks. (In its dash, and for a
+        // moment after it, its own client still in it: as it was.)
         if (!dashing) {
             Vec3 goes = player.getKnownMovement();
             boolean runs = player.isSprinting() && goes.x * goes.x + goes.z * goes.z > RUNS * RUNS;
             if (runs) {
-                going.charge = Math.min(1, going.charge + 1F / SPRINT_RAMP);
+                going.charge = 1;
             } else if (going.dashUntil == 0 || now >= going.dashUntil + DASH_GRACE) {
                 going.charge = Math.max(0, going.charge - 1F / SPRINT_BRAKES);
             }
@@ -874,7 +875,10 @@ public final class HappyFollowUps {
         }
     }
 
-    /** One of its cuts: its share of all of them (never a MISS; critical or not as any hit), seen by everyone as its arm's cut. */
+    /**
+     * One of its cuts: its share of all of them (never a MISS; critical or not as any hit), seen by everyone as its knife's cut
+     * over whom it lands on (which of its marks' it is says which way it goes: client/HappyClient).
+     */
     private static void cuts(ServerPlayer player, Going going, int index) {
         LivingEntity target = going.target;
         if (target == null || !SkillEffects.stillThere(target)) {
@@ -884,8 +888,7 @@ public final class HappyFollowUps {
         if (last != null) {
             last[0]++;
         }
-        int lane = Math.max(0, FrenzyChart.marks().get(index).lane());
-        act(player, target, HappyActPayload.CUT, 0, lane);
+        act(player, target, HappyActPayload.CUT, 0, index);
         if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), going.cut)) {
             float through = Math.min(1, FrenzyChart.marks().get(index).at() / FrenzyChart.TICKS);
             target.level().playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.KNIFE_HIT, SoundSource.PLAYERS, 0.75F, 0.9F + 0.5F * through);

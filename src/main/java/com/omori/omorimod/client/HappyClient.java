@@ -19,10 +19,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -47,14 +50,11 @@ import java.util.Map;
 import java.util.Set;
 
 import static com.omori.omorimod.client.FollowUpMotion.CHANNELS;
-import static com.omori.omorimod.client.FollowUpMotion.L_ELBOW;
 import static com.omori.omorimod.client.FollowUpMotion.ROOT_PITCH;
 import static com.omori.omorimod.client.FollowUpMotion.ROOT_X;
 import static com.omori.omorimod.client.FollowUpMotion.ROOT_Y;
 import static com.omori.omorimod.client.FollowUpMotion.ROOT_YAW;
 import static com.omori.omorimod.client.FollowUpMotion.ROOT_Z;
-import static com.omori.omorimod.client.FollowUpMotion.R_ARM_SPIN;
-import static com.omori.omorimod.client.FollowUpMotion.R_WRIST;
 import static com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH;
 import static com.omori.omorimod.client.FollowUpMotion.ease;
 
@@ -65,9 +65,10 @@ import static com.omori.omorimod.client.FollowUpMotion.ease;
  * <ul>
  * <li>everyone in one of them is posed by its motion (client/HappyMotion, put on the model as client/FollowUpClient
  * does its own): its run, a stride's cycle gone round by the ground it really covers, more and more of it the faster it
- * goes; its dash, its throw, its drop kick, its start, its cuts as their marks come ({@link #upper}), its last cut, its
- * slip; and those it is done to, its knife in them or driven on before it, shown right before it wherever word of them
- * has got to ({@link #onRenderLivingPre});</li>
+ * goes; its dash, its throw, its drop kick, its start, its cuts as their marks come (client/HappyMotion.Flurry: each
+ * another way, and each seen over whom it lands on, {@link #cut}), its last cut, its slip; and those it is done to, its
+ * knife in them or driven on before it, shown right before it wherever word of them has got to
+ * ({@link #onRenderLivingPre});</li>
  * <li>this client's player's body is the motion's, not its keys' ({@link #onPlayerTick}): its dash past its target's
  * side; its run at whom its knife is in, faster and faster, and its leap, said to the server as it is near enough
  * (network/HappyStepPayload); FRENZY's run, straight on the way it looks, and its drive, turned with the mouse alone;</li>
@@ -88,6 +89,8 @@ public final class HappyClient {
     private static final float STRIDE = 3.0F, QUICKEST = 3.4F;
     /** From one moment of a skill to the next, and out of one cut short: over this many ticks. */
     private static final float CROSS = 2.5F, CUT_SHORT = 3;
+    /** SPRINT's run's motion: all of it this many ticks after it begins to run (about what its body takes to get up to its speed, which it has at once). */
+    private static final float GAIT_COMES = 4;
     /** Its body turned to face what its motion has it face: at most this much a tick (degrees). */
     private static final float FACE_TURN = 45;
     /** SPRINT's dash: no faster than this (blocks a tick). */
@@ -118,24 +121,34 @@ public final class HappyClient {
         };
     }
 
-    /** FRENZY's cuts as their marks have them: when (two marks at once: one cut), and which lane's. */
+    /**
+     * FRENZY's cuts as their marks have them: when (two marks at once: one cut of its arm), which of them each mark's is,
+     * and whether a mark is the second of two at once (its cut seen over whom it lands on crosses the first's); and its
+     * arm's cuts themselves, all of them in turn (client/HappyMotion.Flurry: every way a knife cuts, none twice running).
+     */
     private static final float[] CUT_TIMES;
-    private static final int[] CUT_LANES;
+    private static final int[] MARK_CUT;
+    private static final boolean[] MARK_SECOND;
+    private static final HappyMotion.Flurry FLURRY;
 
     static {
         List<FrenzyChart.Mark> marks = FrenzyChart.marks();
         float[] times = new float[marks.size()];
-        int[] lanes = new int[marks.size()];
+        MARK_CUT = new int[marks.size()];
+        MARK_SECOND = new boolean[marks.size()];
         int n = 0;
         for (int i = 0; i < FrenzyChart.chord(); i++) {
             if (n > 0 && marks.get(i).at() - times[n - 1] < 0.01F) {
+                MARK_CUT[i] = n - 1;
+                MARK_SECOND[i] = true;
                 continue;
             }
-            times[n] = marks.get(i).at();
-            lanes[n++] = marks.get(i).lane();
+            MARK_CUT[i] = n;
+            times[n++] = marks.get(i).at();
         }
+        MARK_CUT[FrenzyChart.chord()] = n - 1;
         CUT_TIMES = java.util.Arrays.copyOf(times, n);
-        CUT_LANES = java.util.Arrays.copyOf(lanes, n);
+        FLURRY = new HappyMotion.Flurry(CUT_TIMES);
         HappyActPayload.clientHandler = HappyClient::handle;
     }
 
@@ -152,19 +165,26 @@ public final class HappyClient {
         float fromW;
         /** Its run: where in a stride's cycle it is, this tick and the last; how fast it goes along the ground (blocks a tick, as seen). */
         float phase, phaseO, speed;
-        /** SPRINT: how much of its fastest it is at, this tick and the last; its dash: since when (0: none), past whom. */
-        float charge, chargeO;
+        /**
+         * SPRINT: how much of its fastest it is at (as the server counts it: all of it the tick it runs); how much of its
+         * run's motion it is in, this tick and the last (its body takes a few ticks to get up to that speed: so does what
+         * is seen of it); its dash: since when (0: none), past whom.
+         */
+        float charge, gait, gaitO;
         long dashAt;
         int dashOther = -1;
         /** TRICKSHOT's run: since when its throw (its arm still going through it); 0: none. */
         long tossAt;
         /** Which way its body faces meanwhile (degrees); NaN: as it goes. */
         float faces = Float.NaN;
-        /** One driven on: when the last cuts landed on it (Util.getMillis). */
+        /** One driven on: when the last cuts landed on it (Util.getMillis), and which way each went across it (to its own left: 1; right: -1) and up it. */
         final long[] cuts = new long[4];
+        final float[] cutsAside = new float[4], cutsUp = new float[4];
         int cutsIn;
         /** This client's player's own: what of it has been done already (its hand swung; its blow felt). */
         boolean seen, felt;
+        /** FRENZY's last cut: whether it has been seen over whom it lands on. */
+        boolean slashed;
         /** Where it has been, a tick at a time, the last first (its trail: {@link #onRenderLevel}); how much of a trail it leaves (0 to 1), this tick and the last. */
         final java.util.ArrayDeque<Vec3> path = new java.util.ArrayDeque<>();
         float trail, trailO;
@@ -294,7 +314,7 @@ public final class HappyClient {
                 // (Begun in its SPRINT's last moments: all of its dash all the same, as the server has it. It used to end
                 // with its SPRINT's own time, in the middle of its cut: its body left as that cut had it.)
                 sprint.ends = Math.max(sprint.ends, now + HappyFollowUps.DASH_TICKS * 50L);
-                sprint.charge = sprint.chargeO = 1;
+                sprint.charge = sprint.gait = sprint.gaitO = 1;
                 sprint.faces = facing(payload.who(), payload.target());
                 sprint.seen = sprint.felt = false;
                 if (mine) {
@@ -306,20 +326,11 @@ public final class HappyClient {
                 return;
             }
             case HappyActPayload.CUT -> {
-                // One of FRENZY's cuts landing: felt by whom it lands on, seen on it.
-                Act driven = ACTS.get(payload.target());
-                if (driven != null && driven.act == HappyActPayload.PUSHED) {
-                    driven.cuts[driven.cutsIn++ % driven.cuts.length] = now;
-                }
-                Entity target = mc.level.getEntity(payload.target());
-                if (target != null) {
-                    for (int i = 0; i < 3; i++) {
-                        mc.level.addParticle(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
-                                (mc.level.random.nextFloat() - 0.5) * 0.9, 0.2 + mc.level.random.nextFloat() * 0.4, (mc.level.random.nextFloat() - 0.5) * 0.9);
-                    }
-                }
-                if (mine) {
-                    CameraShake.shake(90, 40, 0.4F, true);
+                // One of FRENZY's cuts landing (which of its marks' it is): seen over whom it lands on, felt by it. (This
+                // client's own player's: seen already, the moment its key met that mark.)
+                int index = payload.data();
+                if (!mine || index < 0 || index >= cutSeen.length || !cutSeen[index]) {
+                    cut(payload.who(), payload.target(), index, now);
                 }
                 return;
             }
@@ -351,6 +362,126 @@ public final class HappyClient {
         if (mine) {
             mine(me, begun, was);
         }
+    }
+
+    // ---------------------------------------------------------------- FRENZY's cuts, as they are seen
+
+    /** A cut of FRENZY's over whom it lands on: how long each of its picture's frames lasts (ms: over well before the next, even at its fastest). */
+    private static final long CUT_FRAME = 45, LAST_CUT_FRAME = 70;
+    /**
+     * ...and how big (of a knife's slash as ever: its OMORI's camera is well behind the two of them, and a slash that size
+     * is a thin thing from there): any of them, right across whom it lands on and out to both sides; one it spins into;
+     * its last.
+     */
+    private static final float CUT_SIZE = 1.7F, SPUN_CUT_SIZE = 1.95F, LAST_CUT_SIZE = 3.0F;
+    /** This client's own player's FRENZY: which of its marks' cuts have been seen already (as their keys met them, before the server's word of them). */
+    private static boolean[] cutSeen = new boolean[0];
+    /**
+     * For tests: the last cut seen over anyone: {which mark's, which of the eight ways its arm cut, how far round its picture
+     * was turned on the screen (degrees), whether it was the other way round, the way it went on the screen (degrees)}; how
+     * many so far; and how many last cuts.
+     */
+    private static final float[] LAST_CUT = new float[5];
+    private static int cutsSeen, lastCutsSeen;
+
+    /** client/FrenzyBar: this client's own player's key has met that mark: its cut is seen at once, not when the server's word of it comes back. */
+    static void cutNow(int index) {
+        LocalPlayer me = Minecraft.getInstance().player;
+        Act mine = me == null ? null : ACTS.get(me.getId());
+        if (mine == null || mine.over() || mine.act != HappyActPayload.PUSH || index < 0 || index >= FrenzyChart.chord() || index >= cutSeen.length || cutSeen[index]) {
+            return;
+        }
+        cutSeen[index] = true;
+        cut(me.getId(), mine.other, index, Util.getMillis());
+    }
+
+    /**
+     * One of FRENZY's cuts landing (the user's, having played it: "en frenzy faltan los slashes visuales cortando
+     * rapidamente al objetivo desde diferentes direcciones"): OMORI's slash over whom it lands on, going across it the way
+     * its arm's cut goes (each mark's another way: {@link #FLURRY}; the second of two marks at once: across the first), in
+     * its knife's colour with its emotion's own beside it; sparks thrown that way; whom it lands on knocked that way; and
+     * felt by this client's player, if it is its own.
+     */
+    private static void cut(int who, int whom, int index, long now) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || index < 0 || index >= MARK_CUT.length) {
+            return;
+        }
+        int number = MARK_CUT[index];
+        float[] way = FLURRY.way(number);
+        float right = way[0], up = way[1], forward = way[2];
+        if (MARK_SECOND[index]) {
+            // (Across the first of the two: a level one, straight down; one straight up or down, level; any other, its mirror.)
+            if (Math.abs(up) < 0.3F) {
+                right = 0.15F;
+                up = -1;
+            } else if (Math.abs(right) < 0.3F) {
+                right = 1;
+                up = 0.1F;
+            } else {
+                right = -right;
+            }
+            forward = 0;
+        }
+        Act driven = ACTS.get(whom);
+        if (driven != null && driven.act == HappyActPayload.PUSHED) {
+            // (It faces who drives it on: that one's right is its own left.)
+            int slot = driven.cutsIn++ % driven.cuts.length;
+            driven.cuts[slot] = now;
+            driven.cutsAside[slot] = Mth.clamp(right * 1.5F, -1, 1);
+            driven.cutsUp[slot] = up;
+        }
+        Entity by = mc.level.getEntity(who);
+        if (by != null && mc.level.getEntity(whom) instanceof LivingEntity target) {
+            Vec3 ahead = Vec3.directionFromRotation(0, by instanceof LivingEntity living ? living.yBodyRot : by.getYRot()), aside = new Vec3(-ahead.z, 0, ahead.x);
+            Vec3 goes = aside.scale(right).add(0, up, 0).add(ahead.scale(forward));
+            int[] colours = trailColours(com.omori.omorimod.emotion.EmotionUtil.get(by));
+            boolean spun = !MARK_SECOND[index] && FLURRY.spins(number);
+            float[] seen = SlashEffects.cut(target, by.position().add(0, by.getBbHeight() * 0.75, 0), goes, knifeTint(by), colours[0], colours[1],
+                    spun ? SPUN_CUT_SIZE : CUT_SIZE, CUT_FRAME, index);
+            LAST_CUT[0] = index;
+            LAST_CUT[1] = FLURRY.kind(number);
+            LAST_CUT[2] = seen[0];
+            LAST_CUT[3] = seen[1];
+            LAST_CUT[4] = seen[2];
+            cutsSeen++;
+            // Sparks off it, the way its knife goes.
+            net.minecraft.util.RandomSource random = mc.level.random;
+            for (int i = 0; i < (spun ? 6 : 3); i++) {
+                mc.level.addParticle(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
+                        goes.x * 0.55 + (random.nextFloat() - 0.5) * 0.6, goes.y * 0.45 + 0.15 + random.nextFloat() * 0.3, goes.z * 0.55 + (random.nextFloat() - 0.5) * 0.6);
+            }
+        }
+        if (mc.player != null && who == mc.player.getId()) {
+            CameraShake.shake(90, 40, 0.4F, true);
+        }
+    }
+
+    /** What that one's knife's cuts are drawn in (white; the RED KNIFE's: red), as its knife is shown. */
+    private static int knifeTint(Entity by) {
+        if (!(by instanceof LivingEntity living)) {
+            return 0xFFFFFFFF;
+        }
+        com.omori.omorimod.item.KnifeKind knife = com.omori.omorimod.item.KnifeKind.of(KnifeDisplay.shown(living, InteractionHand.MAIN_HAND, living.getMainHandItem()));
+        return knife == null ? 0xFFFFFFFF : knife.slashTint();
+    }
+
+    /**
+     * For tests: {which mark's cut was last seen over anyone, which of the eight ways its arm went, how far round its picture
+     * was turned (degrees), 1 if the other way round, the way it went on the screen (degrees), how many seen so far}.
+     */
+    public static float[] cutForTests() {
+        return new float[]{LAST_CUT[0], LAST_CUT[1], LAST_CUT[2], LAST_CUT[3], LAST_CUT[4], cutsSeen};
+    }
+
+    /** For tests: how many of FRENZY's last cuts have been seen over whom they threw. */
+    public static int lastCutsForTests() {
+        return lastCutsSeen;
+    }
+
+    /** For tests: which of the eight ways FRENZY's arm cuts for that mark, and whether it spins into it. */
+    public static int cutKindForTests(int mark) {
+        return FLURRY.kind(MARK_CUT[mark]) + (FLURRY.spins(MARK_CUT[mark]) && !MARK_SECOND[mark] ? 100 : 0);
     }
 
     /** That one seen in that from now (what it showed until now gone from smoothly: its stride kept). */
@@ -410,6 +541,7 @@ public final class HappyClient {
             }
             case HappyActPayload.PUSH -> {
                 FrenzyBar.begin(begun.start);
+                cutSeen = new boolean[FrenzyChart.count()];
                 chaseYaw = me.getYRot();
             }
             case HappyActPayload.RUN, HappyActPayload.FINISH, HappyActPayload.FAIL -> {
@@ -523,10 +655,10 @@ public final class HappyClient {
         float phase = Mth.lerp(partial, act.phaseO, act.phase);
         switch (act.act) {
             case HappyActPayload.SPRINT -> {
-                // Its run: more of it, and flatter out, the more of its fastest it is at; gone as its time is up.
-                float charge = Mth.lerp(partial, act.chargeO, act.charge);
-                HappyMotion.run(phase, ease((charge - 0.35F) / 0.65F), v);
-                float w = ease(charge / 0.45F) * ease((act.ticks - t) / 4F);
+                // Its run: more of it, and flatter out, as its body gets up to its speed; gone as its time is up.
+                float gait = Mth.lerp(partial, act.gaitO, act.gait);
+                HappyMotion.run(phase, ease((gait - 0.35F) / 0.65F), v);
+                float w = ease(gait / 0.45F) * ease((act.ticks - t) / 4F);
                 float dash = act.dash();
                 if (dash >= 0) {
                     float[] d = new float[CHANNELS];
@@ -572,7 +704,7 @@ public final class HappyClient {
             }
             case HappyActPayload.PUSH -> {
                 HappyMotion.run(phase, 0.3F, v);
-                upper(t, v);
+                FLURRY.upper(t, v);
                 return 1;
             }
             case HappyActPayload.FINISH -> {
@@ -585,17 +717,18 @@ public final class HappyClient {
             }
             case HappyActPayload.PUSHED -> {
                 HappyMotion.driven(phase, v);
-                // (Knocked by each cut, to one side then the other, each dying away in a few ticks: as FINAL STRIKE's.)
+                // (Knocked by each cut the way that cut goes across it: over to that side, its chest turned after it; thrown
+                // back more by one that comes up it, less by one that comes down; each dying away in a few ticks.)
                 for (int i = 0; i < act.cuts.length; i++) {
                     float since = act.cuts[i] == 0 ? -1 : (now - act.cuts[i]) / 50F;
                     if (since < 0 || since > 9) {
                         continue;
                     }
-                    float k = (float) (Math.exp(-since / 2.2) * Math.min(1, since / 0.6)), side = (i & 1) == 0 ? 1 : -1;
-                    v[TORSO_PITCH] -= 0.22F * k;
-                    v[FollowUpMotion.TORSO_ROLL] += 0.12F * k * side;
-                    v[FollowUpMotion.TORSO_YAW] += 0.18F * k * side;
-                    v[FollowUpMotion.HEAD_PITCH] -= 0.2F * k;
+                    float k = (float) (Math.exp(-since / 2.2) * Math.min(1, since / 0.6)), side = act.cutsAside[i], up = act.cutsUp[i];
+                    v[TORSO_PITCH] -= (0.2F + 0.12F * up) * k;
+                    v[FollowUpMotion.TORSO_ROLL] += 0.14F * k * side;
+                    v[FollowUpMotion.TORSO_YAW] -= 0.2F * k * side;
+                    v[FollowUpMotion.HEAD_PITCH] -= (0.18F + 0.12F * up) * k;
                     v[FollowUpMotion.HEAD_ROLL] += 0.1F * k * side;
                     v[ROOT_Z] -= 0.05F * k;
                 }
@@ -605,39 +738,6 @@ public final class HappyClient {
                 return 0;
             }
         }
-    }
-
-    /**
-     * FRENZY's cuts, {@code t} ticks into its drive: its chest, its head and its arms into {@code v} (its legs are its
-     * run's). A cut for each mark, through its target as that mark is due (a mark missed: a cut that meets nothing); from
-     * one cut into the next over what there is between the two; none left: its knife up before it, ready.
-     */
-    private static void upper(float t, float[] v) {
-        int n = CUT_TIMES.length, j = 0;
-        while (j + 1 < n && CUT_TIMES[j + 1] <= t) {
-            j++;
-        }
-        float[] a = new float[CHANNELS], b = new float[CHANNELS];
-        float since = t - CUT_TIMES[j];
-        if (j + 1 >= n) {
-            HappyMotion.cut(CUT_LANES[j], since, 3, 3, a);
-            HappyMotion.ready(b);
-            blend(a, b, ease((since - 2) / 3F), v);
-            return;
-        }
-        float gap = CUT_TIMES[j + 1] - CUT_TIMES[j], part = gap * 2 / 3;
-        HappyMotion.cut(CUT_LANES[j], since, part, part, a);
-        HappyMotion.cut(CUT_LANES[j + 1], t - CUT_TIMES[j + 1], part, part, b);
-        blend(a, b, ease(since / gap * 3 - 1), v);
-    }
-
-    /** Its upper half from {@code a} to {@code b}, {@code k} of the way, into {@code v}. */
-    private static void blend(float[] a, float[] b, float k, float[] v) {
-        for (int c = TORSO_PITCH; c <= L_ELBOW; c++) {
-            v[c] = a[c] + (b[c] - a[c]) * k;
-        }
-        v[R_ARM_SPIN] = a[R_ARM_SPIN] + (b[R_ARM_SPIN] - a[R_ARM_SPIN]) * k;
-        v[R_WRIST] = a[R_WRIST] + (b[R_WRIST] - a[R_WRIST]) * k;
     }
 
     /** Its knife's trail in its cuts (client/KnifeTrail's layer): its dash's, FRENZY's, its last. */
@@ -653,7 +753,11 @@ public final class HappyClient {
                     FollowUpClient.trail(pose, buffers, entity, dash, DASH::sample);
                 }
             }
-            case HappyActPayload.PUSH -> FollowUpClient.trail(pose, buffers, entity, act.time(), HappyClient::upper);
+            case HappyActPayload.PUSH -> FollowUpClient.trail(pose, buffers, entity, act.time(), (t, v) -> {
+                // (Its cuts alone: what turns the whole of it, a spin, from none.)
+                v[ROOT_YAW] = 0;
+                FLURRY.upper(t, v);
+            });
             case HappyActPayload.FINISH -> FollowUpClient.trail(pose, buffers, entity, act.time(), FINISH::sample);
             default -> {
             }
@@ -781,12 +885,25 @@ public final class HappyClient {
         }
         float dash = act.dash();
         if (act.act == HappyActPayload.SPRINT) {
-            act.chargeO = act.charge;
+            act.gaitO = act.gait;
             if (dash < 0) {
-                // (As the server counts it: followup/HappyFollowUps#sprints.)
+                // (As the server counts it, followup/HappyFollowUps#sprints: at its fastest the tick it runs. What is seen
+                // of it comes over the few ticks its body takes to get up to that speed.)
                 boolean runs = entity.isSprinting() && went > 0.1F;
-                act.charge = runs ? Math.min(1, act.charge + 1F / HappyFollowUps.SPRINT_RAMP) : Math.max(0, act.charge - 1F / HappyFollowUps.SPRINT_BRAKES);
+                act.charge = runs ? 1 : Math.max(0, act.charge - 1F / HappyFollowUps.SPRINT_BRAKES);
+                act.gait = runs ? Math.min(1, act.gait + 1F / GAIT_COMES) : Math.max(0, act.gait - 1F / HappyFollowUps.SPRINT_BRAKES);
                 act.faces = Float.NaN;
+            }
+        }
+        // FRENZY's last cut, as it lands: seen over whom it throws, the biggest of them all, level, the way its arm goes.
+        if (act.act == HappyActPayload.FINISH && !act.slashed && act.time() >= HappyFollowUps.FINISH_CUTS) {
+            act.slashed = true;
+            if (entity.level().getEntity(act.other) instanceof LivingEntity target) {
+                Vec3 ahead = Vec3.directionFromRotation(0, entity.yBodyRot), aside = new Vec3(-ahead.z, 0, ahead.x);
+                int[] colours = trailColours(com.omori.omorimod.emotion.EmotionUtil.get(entity));
+                SlashEffects.cut(target, entity.position().add(0, entity.getBbHeight() * 0.75, 0), aside.add(0, -0.06, 0), knifeTint(entity), colours[0], colours[1],
+                        LAST_CUT_SIZE, LAST_CUT_FRAME, 0);
+                lastCutsSeen++;
             }
         }
         if (act.act == HappyActPayload.PINNED || act.act == HappyActPayload.PUSHED) {
@@ -797,9 +914,9 @@ public final class HappyClient {
         }
         // Its trail (the user's: "añade trails y effectos segun la velocidad a la que corra omori"): where it has been, and
         // how much of a trail it leaves: none at a run as any other, more the faster it goes (SPRINT: by how much of its
-        // fastest it is at, too: seen coming as it gathers speed).
+        // run's motion it is in, too: seen coming over the few ticks its body takes to get up to its speed).
         boolean runs = act.act == HappyActPayload.CHARGE || act.act == HappyActPayload.PUSH || act.act == HappyActPayload.RUN && act.data != 1 || dash >= 0;
-        boolean sprints = act.act == HappyActPayload.SPRINT && act.charge > 0 && went > 0.1F;
+        boolean sprints = act.act == HappyActPayload.SPRINT && act.gait > 0 && went > 0.1F;
         act.path.addFirst(entity.position());
         while (act.path.size() > TRAIL_TICKS + 3) {
             act.path.removeLast();
@@ -807,14 +924,14 @@ public final class HappyClient {
         // (Seen soon: half of it already at a third of the way from the one speed to the other.)
         float fast = (float) Math.sqrt(Mth.clamp((went - TRAIL_FROM) / (TRAIL_FULL - TRAIL_FROM), 0, 1));
         if (sprints) {
-            fast = Math.max(fast, 0.6F * act.charge * act.charge);
+            fast = Math.max(fast, 0.6F * act.gait * act.gait);
         }
         act.trailO = act.trail;
         act.trail += ((runs || sprints || act.act == HappyActPayload.DROPKICK ? fast : 0) - act.trail) * 0.45F;
         net.minecraft.util.RandomSource random = entity.getRandom();
-        // SPRINT at its fastest, that very tick: a ring of dust thrown out from under it, heard (its knife reaches twice
-        // as far from now: its player knows it by that).
-        if (act.act == HappyActPayload.SPRINT && act.chargeO < 1 && act.charge >= 1 && dash < 0) {
+        // SPRINT up to its speed, that very tick: a ring of dust thrown out from under it, heard (its knife reaches twice
+        // as far, running: its player knows it by that).
+        if (act.act == HappyActPayload.SPRINT && act.gaitO < 1 && act.gait >= 1 && dash < 0) {
             for (int i = 0; i < 14; i++) {
                 double turn = Math.PI * 2 * i / 14;
                 // (Puffs that rise: one that comes to lie on the ground is drawn black, lit as the block under it.)
@@ -1108,6 +1225,14 @@ public final class HappyClient {
         }
         steers = null;
         Act mine = ACTS.isEmpty() ? null : ACTS.get(me.getId());
+        if (speedGiven && (mine == null || mine.over() || mine.act != HappyActPayload.SPRINT)) {
+            // (Its SPRINT over: what was given it here of its speed, if the server's own word has not taken its place.)
+            speedGiven = false;
+            AttributeInstance speed = me.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null) {
+                speed.removeModifier(SPEED_ID);
+            }
+        }
         if (mine == null || mine.over()) {
             return;
         }
@@ -1117,6 +1242,7 @@ public final class HappyClient {
             case HappyActPayload.SPRINT -> {
                 float dash = mine.dash();
                 if (dash < 0) {
+                    fastAtOnce(me);
                     return;
                 }
                 Entity target = me.level().getEntity(mine.dashOther);
@@ -1176,6 +1302,23 @@ public final class HappyClient {
         }
         put(me);
         me.setSprinting(runs(mine));
+    }
+
+    /**
+     * SPRINT's speed is this client's own player's the tick it runs (the user's, having played it: "que sprint llege a su
+     * velocidad maxima instantaneamente al correr"), not when the server's word of it has come back (two or three ticks: its
+     * client says it runs, the server gives it its speed, that is said back): the very thing the server gives it, by the
+     * same name (followup/HappyFollowUps), so that whatever the server says of its speed takes its place as it comes.
+     */
+    private static final ResourceLocation SPEED_ID = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "sprint_followup");
+    private static boolean speedGiven;
+
+    private static void fastAtOnce(LocalPlayer me) {
+        AttributeInstance speed = me.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null && me.isSprinting() && speed.getModifier(SPEED_ID) == null) {
+            speed.addOrUpdateTransientModifier(new AttributeModifier(SPEED_ID, HappyFollowUps.SPRINT_FASTER, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            speedGiven = true;
+        }
     }
 
     /** This tick's way put on its body: along the ground just that; up, as that moment of it has it. */
@@ -1342,10 +1485,10 @@ public final class HappyClient {
             default -> 0;
         };
         rush += (wide - rush) * (1 - (float) Math.exp(-dt * 6));
-        // How fast it goes, on its own screen (client/SpeedLines: streaks in from its edges): SPRINT as it gathers speed, its
+        // How fast it goes, on its own screen (client/SpeedLines: streaks in from its edges): SPRINT as it gets up to its speed, its
         // dash, TRICKSHOT's run and its leap, FRENZY's run and its drive.
         float fast = mine == null ? 0 : switch (mine.act) {
-            case HappyActPayload.SPRINT -> mine.dash() >= 0 ? 0.9F : mine.speed > 0.2F ? 0.6F * mine.charge * mine.charge : 0;
+            case HappyActPayload.SPRINT -> mine.dash() >= 0 ? 0.9F : mine.speed > 0.2F ? 0.6F * mine.gait * mine.gait : 0;
             case HappyActPayload.CHARGE -> 0.3F + 0.7F * ease((mine.speed - 0.3F) / 1.2F);
             case HappyActPayload.DROPKICK -> mine.time() < HappyFollowUps.KICK_AT ? 0.8F : 0;
             case HappyActPayload.RUN -> mine.data == 1 ? 0 : 0.75F;
@@ -1452,6 +1595,7 @@ public final class HappyClient {
         ACTS.clear();
         CARRIED.clear();
         steers = null;
+        speedGiven = false;
         rush = 0;
         streaks = 0;
         SpeedLines.show(0, 0xFFFFFF);

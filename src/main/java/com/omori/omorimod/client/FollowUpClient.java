@@ -788,13 +788,21 @@ public final class FollowUpClient {
     static void trail(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, LivingEntity entity, float t, PoseAt motion) {
         Vector3f[] from = new Vector3f[TRAIL_STEPS + 1], to = new Vector3f[TRAIL_STEPS + 1];
         float[] v = new float[CHANNELS];
+        float turned = 0;
         for (int s = 0; s <= TRAIL_STEPS; s++) {
             motion.sample(Math.max(0, t - s * TRAIL_TICKS / TRAIL_STEPS), v);
+            turned = s == 0 ? v[ROOT_YAW] : turned;
             Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
             Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
             Quaternionf arm = torso.mul(new Quaternionf().rotationZYX(v[R_ARM_PITCH + 2], v[R_ARM_PITCH + 1], v[R_ARM_PITCH])).rotateY(v[FollowUpMotion.R_ARM_SPIN]);
             from[s] = onForearm(BLADE_FROM, v[R_ELBOW], v[FollowUpMotion.R_WRIST], arm, shoulder);
             to[s] = onForearm(BLADE_TO, v[R_ELBOW], v[FollowUpMotion.R_WRIST], arm, shoulder);
+            // (All of it turned about itself since then, a spin: where its blade was is that much round from where the
+            // model is now. The model's own space is the other way up: the other way round.)
+            if (v[ROOT_YAW] != turned) {
+                from[s].rotateY(turned - v[ROOT_YAW]);
+                to[s].rotateY(turned - v[ROOT_YAW]);
+            }
         }
         net.minecraft.world.item.ItemStack held = KnifeDisplay.shown(entity, InteractionHand.MAIN_HAND, entity.getMainHandItem());
         com.omori.omorimod.item.KnifeKind knife = com.omori.omorimod.item.KnifeKind.of(held);

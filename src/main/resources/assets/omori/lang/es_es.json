@@ -41,7 +41,7 @@
   "followup.omori.final_strike": "FINAL STRIKE",
   "followup.omori.final_strike.description": "Tu próximo golpe de cuchillo desata FINAL STRIKE. ¡Haz clic con cada marca en el centro!",
   "followup.omori.sprint": "SPRINT",
-  "followup.omori.sprint.description": "Durante 5 segundos, correr te acelera. A tope, tu golpe es un dash que corta al pasar.",
+  "followup.omori.sprint.description": "Durante 5 segundos corres un 40% más rápido. A la carrera, tu golpe es un dash que corta.",
   "followup.omori.trickshot": "TRICKSHOT",
   "followup.omori.trickshot.description": "Lanza tu cuchillo a un objetivo a 10-50 bloques y remátalo con una patada voladora.",
   "followup.omori.frenzy": "FRENZY",
