@@ -36,6 +36,22 @@ public final class FollowUpMotion {
             L_LEG_PITCH = 23, L_LEG_YAW = 24, L_LEG_ROLL = 25, L_KNEE = 26, GROUND = 27, R_ARM_SPIN = 28, L_ARM_SPIN = 29, R_WRIST = 30,
             CHANNELS = 31;
     /**
+     * How far a head goes from the chest it stands on (radians): back (its face up), forward (its chin down), round to
+     * either side, tilted to either shoulder. About what a neck does: half of a right angle at most, a little more round.
+     * client/FollowUpClient#posed keeps a posed model's head within them, wherever its player looks (the user's: "limita
+     * como se mueve la cabeza de omori ya que por el angulo mirar hacia en frente hace que incline la cabeza por encima
+     * de lo que es fisicamente possible").
+     */
+    public static final float NECK_BACK = 0.55F, NECK_FORWARD = 0.8F, NECK_ROUND = 1.3F, NECK_TILT = 0.4F;
+
+    /** A pose's own head kept within that of its chest: as the game shows it, its player looking straight on (tools/FollowUpPreview). */
+    public static void neck(float[] v) {
+        v[HEAD_PITCH] = Math.max(v[TORSO_PITCH] - NECK_BACK, Math.min(v[TORSO_PITCH] + NECK_FORWARD, v[HEAD_PITCH]));
+        v[HEAD_YAW] = Math.max(v[TORSO_YAW] - NECK_ROUND, Math.min(v[TORSO_YAW] + NECK_ROUND, v[HEAD_YAW]));
+        v[HEAD_ROLL] = Math.max(v[TORSO_ROLL] - NECK_TILT, Math.min(v[TORSO_ROLL] + NECK_TILT, v[HEAD_ROLL]));
+    }
+
+    /**
      * How far ahead of the clip's own time each thing is (ticks), in a clip that overlaps: the chest and the legs first,
      * the knife arm as said, the head and the other arm dragging after.
      */
@@ -96,7 +112,11 @@ public final class FollowUpMotion {
             return this;
         }
 
-        /** Its head, more than where it looks. */
+        /**
+         * Its head, more than where it looks: turned from how the game has it, not from its chest (a chest leaning forward
+         * and a head up by as much is a head folded back onto its shoulders); client/FollowUpClient#posed keeps it within
+         * what a neck does from its chest all the same.
+         */
         Pose head(float pitch, float yaw, float roll) {
             v[HEAD_PITCH] = pitch;
             v[HEAD_YAW] = yaw;

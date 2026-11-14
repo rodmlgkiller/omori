@@ -701,6 +701,17 @@ public final class FollowUpClient {
         model.head.xRot = Mth.lerp(w, model.head.xRot, Mth.clamp(model.head.xRot, -HEAD_UP, HEAD_DOWN)) + v[HEAD_PITCH] * w;
         model.head.yRot = Mth.lerp(w, model.head.yRot, Mth.clamp(model.head.yRot, -HEAD_FREE, HEAD_FREE)) + v[HEAD_YAW] * w;
         model.head.zRot = v[HEAD_ROLL] * w;
+        // A neck bends only so far from the chest it stands on (the user's: "limita como se mueve la cabeza de omori ya que
+        // por el angulo mirar hacia en frente hace que incline la cabeza por encima de lo que es fisicamente possible"):
+        // however far its chest leans or turns in its motion and wherever its player looks, its head is no further back,
+        // forward, round or to its side from its chest than that. (Flat out in its run, its chest far forward: its eyes
+        // on the ground before it, as a runner's, not its head folded back onto its shoulders.)
+        float held = Math.min(1, w * 1.5F);
+        model.head.xRot = Mth.lerp(held, model.head.xRot,
+                Mth.clamp(model.head.xRot, model.body.xRot - FollowUpMotion.NECK_BACK, model.body.xRot + FollowUpMotion.NECK_FORWARD));
+        model.head.yRot = Mth.lerp(held, model.head.yRot,
+                Mth.clamp(model.head.yRot, model.body.yRot - FollowUpMotion.NECK_ROUND, model.body.yRot + FollowUpMotion.NECK_ROUND));
+        model.head.zRot = Mth.clamp(model.head.zRot, model.body.zRot - FollowUpMotion.NECK_TILT, model.body.zRot + FollowUpMotion.NECK_TILT);
         model.hat.copyFrom(model.head);
         arm(model.rightArm, torso, -5, v, R_ARM_PITCH, v[FollowUpMotion.R_ARM_SPIN], w);
         arm(model.leftArm, torso, 5, v, L_ARM_PITCH, v[FollowUpMotion.L_ARM_SPIN], w);

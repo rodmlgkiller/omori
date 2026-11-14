@@ -37,7 +37,7 @@ public final class FrenzyChart {
     /** How long either side of a mark a key is that mark's (ticks). */
     public static final float WINDOW = 2F;
     /**
-     * How long before a mark it is on its player's bar (ticks: client/FrenzyBar's, from its left end to its middle): a key
+     * How long before a mark it is on its player's lane (ticks: client/FrenzyBar's, from its top down to its socket): a key
      * pressed for a mark that is on it and not yet due is that mark missed; for one not on it yet, nothing.
      */
     public static final float AHEAD = 20F;

@@ -102,6 +102,21 @@ public final class HappyClient {
     private static final double LEAP_ARC = 0.3, LEAP_ARC_MORE = 0.8;
     /** Whose motion never takes it up; whose is left to the game (its falls, its steps, its leaps); whose is said. */
     private static final int ON_FLOOR = 0, FREE = 1, SET = 2;
+    /**
+     * A moment of a skill that another always follows (its start, then its run; its run, then its stopping: the server's
+     * word of the next comes a tick or two after this one's own time is up, its ticks never shorter than a client's) is
+     * kept up this long past its time (ms) for that word to come: no gap between the two, its body its motion's all through.
+     */
+    private static final long WAITS = 500, WAITS_WHOLE = 200;
+
+    /** Whether that moment of one of them is always followed by another. */
+    private static boolean waits(int act, int data) {
+        return switch (act) {
+            case HappyActPayload.WINDUP, HappyActPayload.THROW, HappyActPayload.CHARGE, HappyActPayload.PUSH -> true;
+            case HappyActPayload.RUN -> data != 1;
+            default -> false;
+        };
+    }
 
     /** FRENZY's cuts as their marks have them: when (two marks at once: one cut), and which lane's. */
     private static final float[] CUT_TIMES;
@@ -150,6 +165,9 @@ public final class HappyClient {
         int cutsIn;
         /** This client's player's own: what of it has been done already (its hand swung; its blow felt). */
         boolean seen, felt;
+        /** Where it has been, a tick at a time, the last first (its trail: {@link #onRenderLevel}); how much of a trail it leaves (0 to 1), this tick and the last. */
+        final java.util.ArrayDeque<Vec3> path = new java.util.ArrayDeque<>();
+        float trail, trailO;
 
         Act(int act, int other, long start, int ticks, int data) {
             this.act = act;
@@ -157,7 +175,8 @@ public final class HappyClient {
             this.start = start;
             this.ticks = ticks;
             this.data = data;
-            this.ends = start + ticks * 50L;
+            // (A moment of a skill that another always follows is kept up until that one comes: see WAITS.)
+            this.ends = start + ticks * 50L + (waits(act, data) ? WAITS : 0);
         }
 
         float time() {
@@ -166,6 +185,16 @@ public final class HappyClient {
 
         boolean over() {
             return Util.getMillis() >= ends;
+        }
+
+        /**
+         * How much of it still shows, its own time over and what follows it not come yet: all of it for as long as that
+         * ever takes ({@link #WAITS_WHOLE}); going after that, the longer it waits (what follows never came: out of its
+         * motion little by little, not all at once).
+         */
+        float waited() {
+            long late = Util.getMillis() - (start + ticks * 50L) - WAITS_WHOLE;
+            return late <= 0 || cutShort || !waits(act, data) ? 1 : ease(1 - late / (float) (WAITS - WAITS_WHOLE));
         }
 
         /** How far into its dash it is (ticks), or -1 (in none). */
@@ -224,6 +253,8 @@ public final class HappyClient {
     private static long frameAt;
     /** How much wider it sees for how fast it goes (0 to 1), as shown now. */
     private static float rush;
+    /** ...and how much of the streaks of its going fast are on its screen (0 to 1), as shown now. */
+    private static float streaks;
 
     private HappyClient() {
     }
@@ -260,6 +291,9 @@ public final class HappyClient {
                 Act sprint = was != null && was.act == HappyActPayload.SPRINT ? was : begin(payload.who(), HappyActPayload.SPRINT, -1, payload.ticks(), 0, was, now);
                 sprint.dashAt = now;
                 sprint.dashOther = payload.target();
+                // (Begun in its SPRINT's last moments: all of its dash all the same, as the server has it. It used to end
+                // with its SPRINT's own time, in the middle of its cut: its body left as that cut had it.)
+                sprint.ends = Math.max(sprint.ends, now + HappyFollowUps.DASH_TICKS * 50L);
                 sprint.charge = sprint.chargeO = 1;
                 sprint.faces = facing(payload.who(), payload.target());
                 sprint.seen = sprint.felt = false;
@@ -333,6 +367,10 @@ public final class HappyClient {
             begun.phase = was.phase;
             begun.phaseO = was.phaseO;
             begun.speed = was.speed;
+            // (Its trail goes on from one moment of it to the next.)
+            begun.path.addAll(was.path);
+            begun.trail = was.trail;
+            begun.trailO = was.trailO;
         }
         ACTS.put(who, begun);
         return begun;
@@ -477,7 +515,7 @@ public final class HappyClient {
                 w = mix(act.from, act.fromW, v, w, k, v);
             }
         }
-        return act.cutShort ? w * ease((act.ends - now) / 50F / CUT_SHORT) : w;
+        return act.cutShort ? w * ease((act.ends - now) / 50F / CUT_SHORT) : w * act.waited();
     }
 
     /** The pose of that moment of it itself, {@code t} ticks in. */
@@ -757,24 +795,188 @@ public final class HappyClient {
         if (!Float.isNaN(act.faces)) {
             entity.yBodyRot = entity.yBodyRotO + Mth.clamp(Mth.wrapDegrees(act.faces - entity.yBodyRotO), -FACE_TURN, FACE_TURN);
         }
-        // What its feet raise, the faster the more; flat out, sparks off them.
-        boolean runs = act.act == HappyActPayload.CHARGE || act.act == HappyActPayload.PUSH || act.act == HappyActPayload.RUN || dash >= 0;
-        if (runs && went > 0.25F && entity.onGround()) {
+        // Its trail (the user's: "añade trails y effectos segun la velocidad a la que corra omori"): where it has been, and
+        // how much of a trail it leaves: none at a run as any other, more the faster it goes (SPRINT: by how much of its
+        // fastest it is at, too: seen coming as it gathers speed).
+        boolean runs = act.act == HappyActPayload.CHARGE || act.act == HappyActPayload.PUSH || act.act == HappyActPayload.RUN && act.data != 1 || dash >= 0;
+        boolean sprints = act.act == HappyActPayload.SPRINT && act.charge > 0 && went > 0.1F;
+        act.path.addFirst(entity.position());
+        while (act.path.size() > TRAIL_TICKS + 3) {
+            act.path.removeLast();
+        }
+        // (Seen soon: half of it already at a third of the way from the one speed to the other.)
+        float fast = (float) Math.sqrt(Mth.clamp((went - TRAIL_FROM) / (TRAIL_FULL - TRAIL_FROM), 0, 1));
+        if (sprints) {
+            fast = Math.max(fast, 0.6F * act.charge * act.charge);
+        }
+        act.trailO = act.trail;
+        act.trail += ((runs || sprints || act.act == HappyActPayload.DROPKICK ? fast : 0) - act.trail) * 0.45F;
+        net.minecraft.util.RandomSource random = entity.getRandom();
+        // SPRINT at its fastest, that very tick: a ring of dust thrown out from under it, heard (its knife reaches twice
+        // as far from now: its player knows it by that).
+        if (act.act == HappyActPayload.SPRINT && act.chargeO < 1 && act.charge >= 1 && dash < 0) {
+            for (int i = 0; i < 14; i++) {
+                double turn = Math.PI * 2 * i / 14;
+                // (Puffs that rise: one that comes to lie on the ground is drawn black, lit as the block under it.)
+                entity.level().addParticle(ParticleTypes.POOF, entity.getX(), entity.getY() + 0.3, entity.getZ(), Math.cos(turn) * 0.24, 0.07, Math.sin(turn) * 0.24);
+            }
+            entity.level().playLocalSound(entity.getX(), entity.getY(), entity.getZ(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.45F, 1.8F, false);
+        }
+        // What its feet raise, the faster the more; faster still, sparks off them and puffs left hanging behind it; flat
+        // out, white streaks after it.
+        if ((runs || sprints) && went > 0.25F && entity.onGround()) {
             BlockPos under = BlockPos.containing(entity.getX(), entity.getY() - 0.2, entity.getZ());
             BlockState ground = entity.level().getBlockState(under);
-            int count = ground.isAir() ? 0 : Math.min(5, 1 + (int) (went * 3));
+            int count = ground.isAir() ? 0 : Math.min(6, (sprints && !runs ? 0 : 1) + Math.round(act.trail * 4) + (int) (went * 2));
             for (int i = 0; i < count; i++) {
                 entity.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground),
-                        entity.getX() + (entity.getRandom().nextFloat() - 0.5) * 0.5, entity.getY() + 0.05, entity.getZ() + (entity.getRandom().nextFloat() - 0.5) * 0.5,
+                        entity.getX() + (random.nextFloat() - 0.5) * 0.5, entity.getY() + 0.05, entity.getZ() + (random.nextFloat() - 0.5) * 0.5,
                         -dx * 2, 0.6 + went, -dz * 2);
             }
-            if (went > 0.9F) {
-                entity.level().addParticle(ParticleTypes.CRIT, entity.getX(), entity.getY() + 0.15, entity.getZ(), -dx * 0.4, 0.15, -dz * 0.4);
+            if (act.trail > 0.3F && random.nextFloat() < act.trail) {
+                entity.level().addParticle(ParticleTypes.CRIT, entity.getX() + (random.nextFloat() - 0.5) * 0.4, entity.getY() + 0.15,
+                        entity.getZ() + (random.nextFloat() - 0.5) * 0.4, -dx * 0.4, 0.15, -dz * 0.4);
             }
+            if (act.trail > 0.5F && entity.tickCount % 2 == 0) {
+                entity.level().addParticle(ParticleTypes.POOF, entity.getX() - dx * 0.4, entity.getY() + 0.35, entity.getZ() - dz * 0.4, -dx * 0.05, 0.07, -dz * 0.05);
+            }
+        }
+        if (act.trail > 0.75F) {
+            entity.level().addParticle(ParticleTypes.FIREWORK, entity.getX() + (random.nextFloat() - 0.5) * 0.6, entity.getY() + 0.3 + random.nextFloat() * 1.2,
+                    entity.getZ() + (random.nextFloat() - 0.5) * 0.6, -dx * 0.25, 0, -dz * 0.25);
         }
         if (dash >= 0 || act.act == HappyActPayload.CHARGE && went > 1.1F) {
             entity.level().addParticle(ParticleTypes.CLOUD, entity.getX() - dx * 0.5, entity.getY() + entity.getBbHeight() * 0.5, entity.getZ() - dz * 0.5, 0, 0.01, 0);
         }
+    }
+
+    // ---------------------------------------------------------------- its trail
+
+    /**
+     * Its trail: how far back it goes at its longest (ticks); how fast it has to go for any of it and for all of it (blocks
+     * a tick: a run as any other leaves none); its lines' places on its body (to its side, up: its shoulders and its
+     * knees; blocks), how thick they are, how far behind it they begin and how long they are at most (blocks);
+     * further than that last in one tick is no run: it was put elsewhere.
+     */
+    private static final int TRAIL_TICKS = 12;
+    private static final float TRAIL_FROM = 0.34F, TRAIL_FULL = 0.8F, TRAIL_THICK = 0.06F, TRAIL_BEHIND = 0.3F, TRAIL_LONGEST = 9, TRAIL_JUMP = 5;
+    private static final float[][] TRAIL_LINES = {{-0.3F, 1.2F}, {0.3F, 1.2F}, {-0.2F, 0.5F}, {0.2F, 0.5F}};
+    /** For tests: how many trails were drawn in the last frame that had any, and when. */
+    private static int trailsDrawn;
+    private static long trailsAt;
+
+    /** A trail's colours, by what who leaves it feels: at its body, and at its end (its emotion's own: HAPPY's yellow going to its pink). */
+    private static int[] trailColours(com.omori.omorimod.emotion.Emotion feels) {
+        return switch (feels) {
+            case HAPPY -> new int[]{0xFFF27A, 0xFF8AE2};
+            case ECSTATIC -> new int[]{0xFFE552, 0xFF4FD0};
+            case MANIC -> new int[]{0xFFD42E, 0xFF2A6E};
+            default -> new int[]{0xFFFFFF, 0xC8C8C8};
+        };
+    }
+
+    /**
+     * The trails of those that go fast in one of these (in the world itself: lines left along where its shoulders and its
+     * knees have been over its last ticks, each two flat strips crossed so it is seen from any side, bright by its body
+     * and gone at its end; the faster, the longer and the brighter). Not its own in its own eyes: it is behind it.
+     */
+    @SubscribeEvent
+    public static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (ACTS.isEmpty() || event.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES || mc.level == null) {
+            return;
+        }
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 camera = event.getCamera().getPosition();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        com.mojang.blaze3d.vertex.VertexConsumer out = null;
+        org.joml.Matrix4f m = event.getPoseStack().last().pose();
+        int drawn = 0;
+        for (Map.Entry<Integer, Act> entry : ACTS.entrySet()) {
+            Act act = entry.getValue();
+            float strength = Mth.lerp(partial, act.trailO, act.trail);
+            if (strength < 0.04F || act.path.size() < 4 || !(mc.level.getEntity(entry.getKey()) instanceof LivingEntity entity)) {
+                continue;
+            }
+            if (entity == mc.player && mc.getCameraEntity() == entity && mc.options.getCameraType().isFirstPerson()) {
+                continue;
+            }
+            Vec3[] was = act.path.toArray(new Vec3[0]);
+            // (As many ticks back as it is fast, and no further than so many blocks: at its very fastest it covers them in a few.)
+            double step = Math.max(0.05, was[1].lerp(was[0], partial).distanceTo(was[2].lerp(was[1], partial)));
+            // (Nor past where it was put somewhere else all at once: no line across the world to where it was before.)
+            int unbroken = 0;
+            while (unbroken + 1 < was.length && was[unbroken].distanceToSqr(was[unbroken + 1]) <= TRAIL_JUMP * TRAIL_JUMP) {
+                unbroken++;
+            }
+            int n = Math.min(Math.min(unbroken - 2, Math.round(3 + (TRAIL_TICKS - 3) * strength)), Math.max(3, (int) Math.ceil(TRAIL_LONGEST / step)));
+            if (n < 1) {
+                continue;
+            }
+            // Where it was each tick back from now, as it is drawn (between its ticks), and which way it was going there.
+            // From a little behind where it is: off its back, not through its body.
+            Vec3[] at = new Vec3[n + 1], side = new Vec3[n + 1];
+            double behind = Mth.clamp(TRAIL_BEHIND / step, 0, 1);
+            for (int k = 0; k <= n; k++) {
+                at[k] = was[k + 1].lerp(was[k], partial).lerp(was[k + 2].lerp(was[k + 1], partial), behind);
+            }
+            for (int k = 0; k <= n; k++) {
+                Vec3 way = at[Math.max(0, k - 1)].subtract(at[Math.min(n, k + 1)]).multiply(1, 0, 1);
+                side[k] = way.lengthSqr() < 1e-8 ? (k > 0 ? side[k - 1] : Vec3.ZERO) : new Vec3(-way.z, 0, way.x).normalize();
+            }
+            int[] colours = trailColours(com.omori.omorimod.emotion.EmotionUtil.get(entity));
+            if (out == null) {
+                out = buffers.getBuffer(net.minecraft.client.renderer.RenderType.debugQuads());
+            }
+            for (float[] line : TRAIL_LINES) {
+                for (int k = 0; k < n; k++) {
+                    float near = (float) k / n, far = (float) (k + 1) / n;
+                    Vec3 a = at[k].add(side[k].scale(line[0])).add(0, line[1], 0).subtract(camera);
+                    Vec3 b = at[k + 1].add(side[k + 1].scale(line[0])).add(0, line[1], 0).subtract(camera);
+                    // (A piece for each tick back, each all of one colour and one thickness: thinner, fainter and nearer
+                    // its end's colour, a step at a time. Blocks, not a beam.)
+                    float wa = TRAIL_THICK * (0.7F + 0.6F * strength) * (1 - 0.75F * near), wb = wa;
+                    float alphaA = 0.9F * Math.min(1, 0.35F + 0.75F * strength) * (float) Math.pow(1 - near, 1.2), alphaB = alphaA;
+                    int colourA = between(colours[0], colours[1], near), colourB = colourA;
+                    // (Upright, and flat: whichever way it is looked at from.)
+                    trailPoint(out, m, a.x, a.y + wa, a.z, colourA, alphaA);
+                    trailPoint(out, m, a.x, a.y - wa, a.z, colourA, alphaA);
+                    trailPoint(out, m, b.x, b.y - wb, b.z, colourB, alphaB);
+                    trailPoint(out, m, b.x, b.y + wb, b.z, colourB, alphaB);
+                    trailPoint(out, m, a.x + side[k].x * wa, a.y, a.z + side[k].z * wa, colourA, alphaA);
+                    trailPoint(out, m, a.x - side[k].x * wa, a.y, a.z - side[k].z * wa, colourA, alphaA);
+                    trailPoint(out, m, b.x - side[k + 1].x * wb, b.y, b.z - side[k + 1].z * wb, colourB, alphaB);
+                    trailPoint(out, m, b.x + side[k + 1].x * wb, b.y, b.z + side[k + 1].z * wb, colourB, alphaB);
+                }
+            }
+            drawn++;
+        }
+        if (out != null) {
+            buffers.endBatch(net.minecraft.client.renderer.RenderType.debugQuads());
+            trailsDrawn = drawn;
+            trailsAt = Util.getMillis();
+        }
+    }
+
+    private static int between(int from, int to, float k) {
+        return Math.round(Mth.lerp(k, from >> 16 & 255, to >> 16 & 255)) << 16 | Math.round(Mth.lerp(k, from >> 8 & 255, to >> 8 & 255)) << 8
+                | Math.round(Mth.lerp(k, from & 255, to & 255));
+    }
+
+    private static void trailPoint(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f m, double x, double y, double z, int colour, float alpha) {
+        out.addVertex(m, (float) x, (float) y, (float) z).setColor(colour >> 16 & 255, colour >> 8 & 255, colour & 255, (int) (255 * Mth.clamp(alpha, 0, 1)));
+    }
+
+    /** For tests: how many trails were drawn in the last moments. */
+    public static int trailsForTests() {
+        return trailsAt > 0 && Util.getMillis() - trailsAt < 300 ? trailsDrawn : 0;
+    }
+
+    /** For tests: how much of a trail that one leaves now (0 to 1), or -1. */
+    public static float trailForTests(Entity entity) {
+        Act act = ACTS.get(entity.getId());
+        return act == null || act.over() ? -1 : act.trail;
     }
 
     /** This client's own player's, each tick once it has moved: what it sees and feels of it, what it says of it, its place said while the camera is off it. */
@@ -1116,10 +1318,11 @@ public final class HappyClient {
      * <ul>
      * <li>TRICKSHOT: over its right shoulder as it throws and runs, further back the faster it goes; its drop kick from
      * one side, whom it kicks in the middle, and after it as it is thrown.</li>
-     * <li>FRENZY's drive: from behind and well above, looking down before it: the two of them in the upper part of the
-     * screen, its marks' bars under them; turned after it as its player turns it; its last cut a little from its right,
-     * its slip from nearer.</li>
+     * <li>FRENZY's drive: from behind it, well round to its right and above, looking past the two of them to their right:
+     * they are in the left of the screen and its middle, its marks' lanes down its right side (client/FrenzyBar); turned
+     * after it as its player turns it; its last cut a little from its right, its slip from nearer.</li>
      * </ul>
+     * And how fast it goes, on its own screen: seen wider, and streaks in from its edges (client/SpeedLines).
      */
     @SubscribeEvent
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
@@ -1139,6 +1342,18 @@ public final class HappyClient {
             default -> 0;
         };
         rush += (wide - rush) * (1 - (float) Math.exp(-dt * 6));
+        // How fast it goes, on its own screen (client/SpeedLines: streaks in from its edges): SPRINT as it gathers speed, its
+        // dash, TRICKSHOT's run and its leap, FRENZY's run and its drive.
+        float fast = mine == null ? 0 : switch (mine.act) {
+            case HappyActPayload.SPRINT -> mine.dash() >= 0 ? 0.9F : mine.speed > 0.2F ? 0.6F * mine.charge * mine.charge : 0;
+            case HappyActPayload.CHARGE -> 0.3F + 0.7F * ease((mine.speed - 0.3F) / 1.2F);
+            case HappyActPayload.DROPKICK -> mine.time() < HappyFollowUps.KICK_AT ? 0.8F : 0;
+            case HappyActPayload.RUN -> mine.data == 1 ? 0 : 0.75F;
+            case HappyActPayload.PUSH -> 0.5F;
+            default -> 0;
+        };
+        streaks += (fast - streaks) * (1 - (float) Math.exp(-dt * 7));
+        SpeedLines.show(streaks, me == null ? 0xFFFFFF : between(0xFFFFFF, trailColours(com.omori.omorimod.emotion.EmotionUtil.get(me))[0], 0.45F));
         if (mine == null || !chased(mine) || me.isSpectator()) {
             ChaseCamera.end();
             return;
@@ -1157,8 +1372,8 @@ public final class HappyClient {
         Vec3 eye, looks;
         switch (mine.act) {
             case HappyActPayload.THROW, HappyActPayload.CHARGE -> {
-                float fast = mine.act == HappyActPayload.CHARGE ? ease((mine.speed - 0.3F) / 1.2F) : 0;
-                eye = feet.add(0, 2.15 + 0.3 * fast, 0).subtract(ahead.scale(3.3 + 1.7 * fast)).add(right.scale(0.95));
+                float quick = mine.act == HappyActPayload.CHARGE ? ease((mine.speed - 0.3F) / 1.2F) : 0;
+                eye = feet.add(0, 2.15 + 0.3 * quick, 0).subtract(ahead.scale(3.3 + 1.7 * quick)).add(right.scale(0.95));
                 looks = feet.add(0, 1.25, 0).add(ahead.scale(5));
             }
             case HappyActPayload.DROPKICK -> {
@@ -1168,16 +1383,17 @@ public final class HappyClient {
             }
             case HappyActPayload.PUSH -> {
                 // (From behind it and well round to its right, above: whom it drives on is seen beside it, clear of OMORI and
-                // of its aura, not hidden before it.)
+                // of its aura, not hidden before it. Looking past the two of them to their right: they are in the left of
+                // the screen and its middle, its marks' lanes down its right side.)
                 eye = feet.add(0, 2.7, 0).subtract(ahead.scale(3.1)).add(right.scale(3.9));
-                looks = feet.add(0, -0.3, 0).add(ahead.scale(1.9)).add(right.scale(0.4));
+                looks = feet.add(0, 0.3, 0).add(ahead.scale(1.9)).add(right.scale(1.9));
                 // (Its eyes level meanwhile: its player turns it, no more.)
                 me.setXRot(me.getXRot() * 0.7F);
             }
             case HappyActPayload.FINISH -> {
                 eye = feet.add(0, 2.6, 0).subtract(ahead.scale(2.9)).add(right.scale(4.1));
                 Vec3 whom = target == null || t < HappyFollowUps.FINISH_CUTS ? feet.add(ahead.scale(1.6)) : target.getPosition(partial);
-                looks = feet.add(0, 0.2, 0).add(ahead.scale(1.6)).lerp(whom.add(0, 0.6, 0), 0.45);
+                looks = feet.add(0, 0.2, 0).add(ahead.scale(1.6)).add(right.scale(1.3)).lerp(whom.add(0, 0.6, 0), 0.45);
             }
             default -> {
                 // (Its slip: from one side of where it slides, if the place lets it; all of its roll and its knife in the ground.)
@@ -1209,10 +1425,15 @@ public final class HappyClient {
         }
     }
 
-    /** Nor is there anything to aim at with the camera out of its head: no crosshair. */
+    /**
+     * Nor is there anything to aim at with the camera out of its head: no crosshair. And while its FRENZY's lanes are up
+     * (client/FrenzyBar: down the right side of its screen), none of the game's own pictures of what is on it (its
+     * effects: they are in that corner, under its last lane's top, where its marks come in).
+     */
     @SubscribeEvent
     public static void onRenderLayer(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
-        if (ChaseCamera.on() && event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR)) {
+        if (ChaseCamera.on() && event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR)
+                || FrenzyBar.up() && event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.EFFECTS)) {
             event.setCanceled(true);
         }
     }
@@ -1232,6 +1453,8 @@ public final class HappyClient {
         CARRIED.clear();
         steers = null;
         rush = 0;
+        streaks = 0;
+        SpeedLines.show(0, 0xFFFFFF);
         ChaseCamera.end();
         FrenzyBar.end();
     }
@@ -1291,6 +1514,17 @@ public final class HappyClient {
     public static boolean carriedForTests(Entity entity) {
         Carry carry = CARRIED.get(entity.getId());
         return carry != null && carry.letGo == 0;
+    }
+
+    /** For tests: that one's moment's own number (HappyActPayload's data), or -1. */
+    public static int dataForTests(Entity entity) {
+        Act act = ACTS.get(entity.getId());
+        return act == null || act.over() ? -1 : act.data;
+    }
+
+    /** For tests: that one's motion gone all at once, in the middle of it (what a motion cut off leaves of its body: nothing). */
+    public static void dropForTests(Entity entity) {
+        ACTS.remove(entity.getId());
     }
 
     /** For tests: that one as if told to be seen doing that, from now, for that long. */

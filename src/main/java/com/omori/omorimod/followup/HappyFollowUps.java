@@ -95,7 +95,7 @@ public final class HappyFollowUps {
     public static final int DASH_TICKS = 9, DASH_CUTS = 4;
     public static final float DASH_HARD = 2;
     /** ...how far beside its target it goes by (blocks between the two), and how far past it it ends up. */
-    public static final double DASH_BESIDE = 0.45, DASH_PAST = 2.6;
+    public static final double DASH_BESIDE = 0.45, DASH_PAST = 3.0;
     /** Going at least this fast along the ground (blocks a tick), sprinting: running. */
     private static final double RUNS = 0.1;
 

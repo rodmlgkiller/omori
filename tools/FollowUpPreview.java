@@ -130,7 +130,10 @@ public class FollowUpPreview {
     }
 
     /** The model posed by {@code v}, drawn with its feet's place at (cx, floor), seen from {@code view} degrees round to its right. */
-    static void figure(Graphics2D g, float[] v, float view, int cx, int floor) {
+    static void figure(Graphics2D g, float[] pose, float view, int cx, int floor) {
+        // (Its head as the game shows it: no further from its chest than a neck goes.)
+        float[] v = pose.clone();
+        FollowUpMotion.neck(v);
         List<Face> faces = new ArrayList<>();
         Vector3f hips = new Vector3f(0, 12, 0);
         Quaternionf torso = new Quaternionf().rotationZYX(v[FollowUpMotion.TORSO_ROLL], v[FollowUpMotion.TORSO_YAW], v[FollowUpMotion.TORSO_PITCH]);

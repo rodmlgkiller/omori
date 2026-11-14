@@ -89,18 +89,18 @@ public final class HappyMotion {
 
     static {
         // (Its right foot down before it: its left arm forward, its right shoulder back.)
-        Pose down = pose().ground(0.55F).torso(0.4F, 0.2F, 0.03F).head(-0.34F, -0.12F, 0)
+        Pose down = pose().ground(0.55F).torso(0.4F, 0.2F, 0.03F).head(0.04F, -0.12F, 0)
                 .rArm(0.85F, 0.1F, 0.2F, 1.45F).lArm(-1.05F, -0.1F, -0.2F, 1.7F)
                 .rLeg(-1.0F, 0.02F, 0, 0.32F).lLeg(0.75F, 0, 0, 0.55F).root(0, 0.06F, 0).wrist(FollowUpMotion.WRIST_HELD * 0.5F);
         // (Over it: its left leg coming through, folded up behind it.)
-        Pose over = pose().ground(1).torso(0.46F, 0.02F, 0).head(-0.4F, 0, 0)
+        Pose over = pose().ground(1).torso(0.46F, 0.02F, 0).head(-0.03F, 0, 0)
                 .rArm(0.1F, 0.05F, 0.15F, 1.6F).lArm(-0.2F, -0.05F, -0.15F, 1.6F)
                 .rLeg(-0.05F, 0.02F, 0, 0.3F).lLeg(-0.25F, 0, 0, 1.95F).root(0, -0.03F, 0).wrist(FollowUpMotion.WRIST_HELD * 0.5F);
         PUMPING = loop(down, over, mirrored(down), mirrored(over));
-        Pose flatDown = pose().ground(0.5F).torso(0.72F, 0.1F, 0.02F).head(-0.62F, -0.06F, 0)
+        Pose flatDown = pose().ground(0.5F).torso(0.72F, 0.1F, 0.02F).head(0.05F, -0.06F, 0)
                 .rArm(1.2F, 0.15F, 0.42F, 0.22F).lArm(1.15F, -0.15F, -0.45F, 0.2F)
                 .rLeg(-1.15F, 0.02F, 0, 0.3F).lLeg(0.9F, 0, 0, 0.5F).root(0, 0.07F, 0).wrist(FollowUpMotion.WRIST_HELD);
-        Pose flatOver = pose().ground(1).torso(0.78F, 0, 0).head(-0.68F, 0, 0)
+        Pose flatOver = pose().ground(1).torso(0.78F, 0, 0).head(0, 0, 0)
                 .rArm(1.28F, 0.12F, 0.38F, 0.3F).lArm(1.25F, -0.12F, -0.4F, 0.3F)
                 .rLeg(-0.1F, 0.02F, 0, 0.35F).lLeg(-0.35F, 0, 0, 2.05F).root(0, -0.04F, 0).wrist(FollowUpMotion.WRIST_HELD);
         FLAT_OUT = loop(flatDown, flatOver, mirrored(flatDown), mirrored(flatOver));

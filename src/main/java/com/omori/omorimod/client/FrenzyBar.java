@@ -33,18 +33,20 @@ import java.util.List;
  * a pero despues ... saldran los carriles de la tecla s d y finalmente f ... aparecera al final todas las teclas haciendo
  * una barra que requiere presionarlas todas al mismo tiempo").
  * <p>
- * FINAL STRIKE's bar (client/StrikeBar), one for each key, one over the other, in ECSTATIC's colours (its yellow going to
- * its pink from the first to the last): the first, alone at first, is its click's and its A key's (the mouse with its
- * left button lit and an A before it); S's, D's and F's come in under it as their first marks do. A mark comes along its
- * bar from the left and is in its socket, in the middle, as its cut is due:
+ * FINAL STRIKE's bar (client/StrikeBar) stood on end, one for each key, side by side down the right side of the screen
+ * (the user's, having played it: "en vez de que sea de izquierda a derecha las marcas sean de arriva a bajo y este el
+ * carril en un lateral de la pantalla"), in ECSTATIC's colours (its yellow going to its pink from the first to the last):
+ * the first, alone at first, is its click's and its A key's (an A under it, the mouse with its left button lit beside
+ * that); S's, D's and F's come in on its right as their first marks do. A mark comes down its lane from the top and is in
+ * its socket, well down it, as its cut is due:
  * <ul>
  * <li>its key pressed then: caught, a burst there; a cut;</li>
- * <li>its key pressed with it on the bar and not yet there: crossed out, grey, it goes on by (missed, whatever is pressed
- * after); OMORI's buzzer;</li>
- * <li>no key: grey and hollow as it leaves the middle (missed).</li>
+ * <li>its key pressed with it on the lane and not yet there: crossed out, grey, it goes on down (missed, whatever is
+ * pressed after); OMORI's buzzer;</li>
+ * <li>no key: grey and hollow as it leaves its socket (missed).</li>
  * </ul>
- * Over them, a pip for each mark that may still be missed (a tenth of them all: the last one gone, it is over). The last
- * mark is all four at once: a bar down all of them, each key's part lit as it is pressed.
+ * Down their left side, a pip for each mark that may still be missed (a tenth of them all: the last one gone, it is
+ * over). The last mark is all four at once: a bar across all of them, each key's part lit as it is pressed.
  * <p>
  * Its keys are taken as they are pressed, to the millisecond (the keys themselves: whatever the game has on them does
  * nothing meanwhile); how each mark went is told to the server as it is known (network/HappyStepPayload).
@@ -56,12 +58,13 @@ public final class FrenzyBar {
     /** textures/gui/mouse.png (client/SkillTargeting's): the mouse with its left button lit, 11 x 15, the first of two. */
     private static final ResourceLocation MOUSE = OmoriSprites.rl("textures/gui/mouse.png");
     private static final int MOUSE_W = 11, MOUSE_H = 15, MOUSE_TEX_W = 23;
-    /** A bar (the screen's units); how far down the screen the lowest one's foot is (of its height, and that much more). */
-    private static final int WIDTH = 208, LANE_H = 16;
-    private static final float DOWN = 0.8F;
-    private static final int FOOT = 36;
-    /** How fast its marks go (the screen's units a tick): from a bar's left end to its middle in {@link FrenzyChart#AHEAD} ticks. */
-    private static final float SPEED = WIDTH / 2F / FrenzyChart.AHEAD;
+    /**
+     * A lane (the screen's units): how wide, how long at most (no longer than the screen lets it: {@link #EDGE} clear at
+     * its top and under its keys), how far down it its socket is (its marks take {@link FrenzyChart#AHEAD} ticks from its
+     * top to there), how high its key's box under it is, and how far the last lane is from the screen's right edge.
+     */
+    private static final int LANE_W = 18, LENGTH = 200, EDGE = 22, TAB_H = 19, SIDE = 14;
+    private static final float SOCKET_DOWN = 0.78F;
     /** A mark's lozenge, the last one's and the socket's: from their middle to their points. */
     private static final int MARK = 4, LAST_MARK = 6, SOCKET = 6;
     /** How long a caught mark's burst lasts, how long a missed one shakes, how long a bar takes to come in, and how long they stay and take to go once it is over (ticks). */
@@ -109,6 +112,11 @@ public final class FrenzyBar {
     /** Whether its keys are its marks' now. */
     static boolean playing() {
         return judge != null && over == 0;
+    }
+
+    /** Whether its lanes are on the screen (a moment more than its keys are its marks': they stay, then go). */
+    static boolean up() {
+        return judge != null;
     }
 
     private static float time() {
@@ -211,14 +219,14 @@ public final class FrenzyBar {
         }
     }
 
-    // ---------------------------------------------------------------- the bars
+    // ---------------------------------------------------------------- the lanes
 
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
         event.registerBelow(VanillaGuiLayers.CHAT, LAYER_ID, FrenzyBar::render);
     }
 
-    /** How much of that bar is there {@code t} ticks in: coming in a little before its first mark comes onto it. */
+    /** How much of that lane is there {@code t} ticks in: coming in a little before its first mark comes onto it. */
     private static float there(int lane, float t) {
         return lane == 0 ? 1 : FollowUpMotion.ease((t - (FrenzyChart.LANE_FROM[lane] - FrenzyChart.AHEAD - COMES - 2)) / COMES);
     }
@@ -240,19 +248,22 @@ public final class FrenzyBar {
             return;
         }
         List<FrenzyChart.Mark> marks = FrenzyChart.marks();
-        // Its bars, the first on top: each as high as it is there.
-        float[] high = new float[FrenzyChart.LANES];
+        // Its lanes side by side down the screen's right side, the first on its left: each as wide as it is there. As long
+        // as the screen lets them be; their marks come down them to their sockets, well down them.
+        int length = Mth.clamp(graphics.guiHeight() - 2 * EDGE - TAB_H, 100, LENGTH), top = Math.max(EDGE, (graphics.guiHeight() - length - TAB_H) / 2);
+        int foot = top + length, socket = top + Math.round(length * SOCKET_DOWN);
+        float speed = (socket - top) / FrenzyChart.AHEAD;
+        float[] wide = new float[FrenzyChart.LANES];
         float all = 0;
         for (int lane = 0; lane < FrenzyChart.LANES; lane++) {
-            high[lane] = there(lane, t) * LANE_H;
-            all += high[lane];
+            wide[lane] = there(lane, t) * LANE_W;
+            all += wide[lane];
         }
-        int x = (graphics.guiWidth() - WIDTH) / 2, cx = graphics.guiWidth() / 2;
-        int foot = Math.min(graphics.guiHeight() - 4, Math.round(graphics.guiHeight() * DOWN) + FOOT), top = foot - Math.round(all);
-        DRAWN[0] = x;
+        int x0 = graphics.guiWidth() - SIDE - FrenzyChart.LANES * LANE_W;
+        DRAWN[0] = x0;
         DRAWN[1] = top;
-        DRAWN[2] = WIDTH;
-        DRAWN[3] = foot - top;
+        DRAWN[2] = Math.round(all);
+        DRAWN[3] = length + TAB_H;
         drawnAt = Util.getMillis();
         RenderSystem.enableBlend();
         // (It slipped: all of it shaken a moment, and grey.)
@@ -260,83 +271,87 @@ public final class FrenzyBar {
         int shake = lost && over != 0 && since < 6 ? Math.round(Mth.sin(since * 3.1F) * 2 * (1 - since / 6)) : 0;
         graphics.pose().pushPose();
         graphics.pose().translate(shake, 0, 0);
-        // How many marks may still be missed: a pip each, over its bars' right end.
+        // How many marks may still be missed: a pip each, down its lanes' left side.
         int most = FrenzyChart.mostMissed(), missed = Math.min(most, now.missed());
         for (int i = 0; i < most; i++) {
-            int px = x + WIDTH - 4 - i * 7, py = top - 6;
+            int px = x0 - 6, py = top + 4 + i * 8;
             diamond(graphics, px, py, 3, argb(0, shown));
             diamond(graphics, px, py, 2, argb(i < most - missed ? (lost ? GREY : YELLOW) : 0x3C3C3C, shown));
         }
-        float y = top;
+        float x = x0;
         int[] middle = new int[FrenzyChart.LANES];
+        int right = x0;
         for (int lane = 0; lane < FrenzyChart.LANES; lane++) {
-            int y0 = Math.round(y), y1 = Math.round(y + high[lane]);
-            y += high[lane];
-            middle[lane] = (y0 + y1) / 2;
-            if (y1 - y0 < 4) {
+            int xa = Math.round(x), xb = Math.round(x + wide[lane]);
+            x += wide[lane];
+            middle[lane] = (xa + xb) / 2;
+            if (xb - xa < 4) {
                 continue;
             }
-            float in = shown * Mth.clamp(high[lane] / LANE_H, 0, 1);
-            int colour = lost ? GREY : LANE[lane], cy = middle[lane];
-            boolean open = over == 0 && now.open(lane, t);
-            float lit = open ? 1 : 0.55F;
+            right = xb;
+            float in = shown * Mth.clamp(wide[lane] / LANE_W, 0, 1);
+            int colour = lost ? GREY : LANE[lane], cx = middle[lane];
+            boolean open = over == 0 && now.open(lane, t), whole = xb - xa >= LANE_W - 1;
             boolean pressed = Util.getMillis() - pressedAt[lane] < 90;
-            // Its key before it: the mouse with its left button lit and an A (the first), or its letter; bright while a
-            // press would be a mark's, pressed in a moment as its player presses it.
-            int tab = (lane == 0 ? MOUSE_W + 5 : 0) + 14;
-            box(graphics, x - tab + 1, y0, tab, y1 - y0 + (lane < FrenzyChart.LANES - 1 && high[lane + 1] >= 4 ? 1 : 0), colour, in);
-            if (y1 - y0 >= LANE_H - 1) {
+            // (The next lane's line is this one's too: no line twice between two of them.)
+            int joined = lane < FrenzyChart.LANES - 1 && wide[lane + 1] >= 4 ? 1 : 0;
+            // The lane; where a key is a mark's, about its socket, lighter; the socket its marks are caught in.
+            box(graphics, xa, top, xb - xa + joined, length, colour, in);
+            int half = Math.round(FrenzyChart.WINDOW * speed);
+            graphics.fill(xa + 1, socket - half, xb, socket + half + 1, argb(lost ? 0x242424 : MIDDLE, in));
+            graphics.fill(xa + 1, socket, xb, socket + 1, argb(lost ? 0x4A4A4A : LINE, in));
+            // Its key under it: its letter (the first: the mouse with its left button lit beside it, on its left); bright
+            // while a press would be a mark's, pressed in a moment as its player presses it.
+            box(graphics, xa, foot - 1, xb - xa + joined, TAB_H, colour, in);
+            if (whole) {
                 int push = pressed ? 1 : 0;
+                int letter = argb(open ? WHITE : colour, in * (open ? 1 : 0.8F));
+                graphics.drawString(mc.font, KEYS[lane], cx - mc.font.width(KEYS[lane]) / 2 + 1, foot - 1 + (TAB_H - 8) / 2 + push, letter, false);
                 if (lane == 0) {
+                    int tab = MOUSE_W + 6;
+                    box(graphics, xa - tab + 1, foot - 1, tab, TAB_H, colour, in);
+                    float lit = open ? 1 : 0.55F;
                     graphics.setColor(lit, lit, lit, in);
-                    graphics.blit(MOUSE, x - tab + 4, cy - MOUSE_H / 2 + push, 0, 0, MOUSE_W, MOUSE_H, MOUSE_TEX_W, MOUSE_H);
+                    graphics.blit(MOUSE, xa - tab + 4, foot - 1 + (TAB_H - MOUSE_H) / 2 + push, 0, 0, MOUSE_W, MOUSE_H, MOUSE_TEX_W, MOUSE_H);
                     graphics.setColor(1, 1, 1, 1);
                 }
-                int letter = argb(open ? WHITE : colour, in * (open ? 1 : 0.8F));
-                graphics.drawString(mc.font, KEYS[lane], x - 10 + (6 - mc.font.width(KEYS[lane])) / 2, cy - 4 + push, letter, false);
-            }
-            // The bar; its middle, where a press is a mark's, lighter; the socket its marks are caught in.
-            box(graphics, x, y0, WIDTH, y1 - y0 + (lane < FrenzyChart.LANES - 1 && high[lane + 1] >= 4 ? 1 : 0), colour, in);
-            int half = Math.round(FrenzyChart.WINDOW * SPEED);
-            graphics.fill(cx - half, y0 + 1, cx + half + 1, y1, argb(lost ? 0x242424 : MIDDLE, in));
-            graphics.fill(cx, y0 + 1, cx + 1, y1, argb(lost ? 0x4A4A4A : LINE, in));
-            if (y1 - y0 < LANE_H - 1) {
+            } else {
                 continue;
             }
-            hollow(graphics, cx, cy, SOCKET, argb(colour, in), argb(pressed ? colour : lost ? 0x242424 : MIDDLE, in));
-            graphics.enableScissor(x + 1 + shake, y0 + 1, x + WIDTH - 1 + shake, y1);
+            hollow(graphics, cx, socket, SOCKET, argb(colour, in), argb(pressed ? colour : lost ? 0x242424 : MIDDLE, in));
+            graphics.enableScissor(xa + 1 + shake, top + 1, xb + shake, foot - 1);
             // Its marks, the later ones under the sooner.
             for (int i = marks.size() - 1; i >= 0; i--) {
                 if (marks.get(i).lane() == lane) {
-                    mark(graphics, now, i, t, cx, cy, colour, in);
+                    mark(graphics, now, i, t, cx, socket, speed, length, colour, in);
                 }
             }
             graphics.disableScissor();
         }
-        // The last of them, all at once: a bar down all its bars, each key's part lit as it is pressed.
+        // The last of them, all at once: a bar across all its lanes, each key's part lit as it is pressed.
         int last = FrenzyChart.chord();
-        float at = (t - marks.get(last).at()) * SPEED;
-        if (Math.abs(at) <= WIDTH / 2F + LAST_MARK + 2 && all >= LANE_H * FrenzyChart.LANES - 2) {
-            chord(graphics, now, last, t, at, cx, x + shake, top, foot, middle, shown, lost);
+        float at = (t - marks.get(last).at()) * speed;
+        if (Math.abs(at) <= length && all >= LANE_W * FrenzyChart.LANES - 2) {
+            chord(graphics, now, last, t, at, socket, speed, x0 + shake, right + shake, top, foot, middle, shown, lost);
         }
         graphics.pose().popPose();
         RenderSystem.disableBlend();
     }
 
-    /** One mark as it is now, on its bar. */
-    private static void mark(GuiGraphics graphics, FrenzyChart.Judge now, int index, float t, int cx, int cy, int colour, float shown) {
+    /** One mark as it is now, on its lane (its socket at {@code cx}, {@code socket}). */
+    private static void mark(GuiGraphics graphics, FrenzyChart.Judge now, int index, float t, int cx, int socket, float speed, int length, int colour, float shown) {
         FrenzyChart.Mark mark = FrenzyChart.marks().get(index);
         int verdict = now.verdict(index);
-        float at = (t - mark.at()) * SPEED;
+        float at = (t - mark.at()) * speed;
         if (verdict == FrenzyChart.HIT && t >= now.judged(index)) {
             // Caught where it was as its key came: a burst there, growing and going.
             float burst = (t - now.judged(index)) / BURST;
             if (burst >= 1) {
                 return;
             }
-            float where = (now.judged(index) - mark.at()) * SPEED, alpha = shown * (1 - burst) * (1 - burst);
+            float where = (now.judged(index) - mark.at()) * speed, alpha = shown * (1 - burst) * (1 - burst);
             graphics.pose().pushPose();
-            graphics.pose().translate(cx + where, cy, 0);
+            graphics.pose().translate(cx, socket + where, 0);
             ring(graphics, MARK + 1 + Math.round(burst * 6), argb(burst < 0.5F ? WHITE : PINK, alpha));
             if (burst < 0.4F) {
                 diamond(graphics, 0, 0, MARK, argb(WHITE, alpha));
@@ -344,7 +359,7 @@ public final class FrenzyBar {
             graphics.pose().popPose();
             return;
         }
-        if (Math.abs(at) > WIDTH / 2F + LAST_MARK + 2) {
+        if (Math.abs(at) > length) {
             return;
         }
         float shake = 0;
@@ -353,7 +368,7 @@ public final class FrenzyBar {
             shake = since < SHAKES ? Mth.sin(since * 4.2F) * 1.5F * (1 - since / SHAKES) : 0;
         }
         graphics.pose().pushPose();
-        graphics.pose().translate(cx + at, cy + shake, 0);
+        graphics.pose().translate(cx + shake, socket + at, 0);
         switch (verdict) {
             case FrenzyChart.EARLY -> {
                 // Its key pressed too soon: grey, crossed out.
@@ -375,9 +390,9 @@ public final class FrenzyBar {
         graphics.pose().popPose();
     }
 
-    /** The last mark: a bar down all its bars, a lozenge on each. */
-    private static void chord(GuiGraphics graphics, FrenzyChart.Judge now, int index, float t, float at, int cx, int x, int top, int foot, int[] middle,
-                              float shown, boolean lost) {
+    /** The last mark: a bar across all its lanes, a lozenge on each. */
+    private static void chord(GuiGraphics graphics, FrenzyChart.Judge now, int index, float t, float at, int socket, float speed, int left, int right, int top,
+                              int foot, int[] middle, float shown, boolean lost) {
         int verdict = now.verdict(index);
         float alpha = shown;
         if (verdict == FrenzyChart.HIT) {
@@ -385,20 +400,20 @@ public final class FrenzyBar {
             if (burst >= 1) {
                 return;
             }
-            at = (now.judged(index) - FrenzyChart.marks().get(index).at()) * SPEED;
+            at = (now.judged(index) - FrenzyChart.marks().get(index).at()) * speed;
             alpha *= (1 - burst) * (1 - burst);
         }
         boolean missed = verdict == FrenzyChart.EARLY || verdict == FrenzyChart.LATE;
-        graphics.enableScissor(x + 1, top + 1, x + WIDTH - 1, foot);
-        int bx = cx + Math.round(at);
-        graphics.fill(bx - 2, top + 2, bx + 3, foot - 1, argb(0, alpha));
-        graphics.fill(bx - 1, top + 2, bx + 2, foot - 1, argb(missed || lost ? GREY : WHITE, alpha));
+        graphics.enableScissor(left + 1, top + 1, right, foot - 1);
+        int by = socket + Math.round(at);
+        graphics.fill(left + 2, by - 2, right - 1, by + 3, argb(0, alpha));
+        graphics.fill(left + 2, by - 1, right - 1, by + 2, argb(missed || lost ? GREY : WHITE, alpha));
         for (int lane = 0; lane < FrenzyChart.LANES; lane++) {
             boolean pressed = verdict == FrenzyChart.HIT || now.chordPressed(lane);
-            diamond(graphics, bx, middle[lane], LAST_MARK + 1, argb(0, alpha));
-            diamond(graphics, bx, middle[lane], LAST_MARK, argb(missed || lost ? GREY : pressed ? WHITE : LANE[lane], alpha));
+            diamond(graphics, middle[lane], by, LAST_MARK + 1, argb(0, alpha));
+            diamond(graphics, middle[lane], by, LAST_MARK, argb(missed || lost ? GREY : pressed ? WHITE : LANE[lane], alpha));
             if (!pressed && !missed) {
-                hollow(graphics, bx, middle[lane], LAST_MARK - 2, argb(0, alpha), argb(WHITE, alpha));
+                hollow(graphics, middle[lane], by, LAST_MARK - 2, argb(0, alpha), argb(WHITE, alpha));
             }
         }
         graphics.disableScissor();

@@ -331,20 +331,43 @@ public final class DefeatClient {
         return BENDS.get(entity.getId());
     }
 
+    /**
+     * What a pose of the mod's may have moved of a model and the game never puts back by itself (HumanoidModel.setupAnim
+     * sets how high its head and its chest are, its chest's turn about itself, its arms' and legs' places and turns:
+     * nothing of these): its chest and its head back where they stand, forward and to its sides, and upright; its
+     * shoulders where they are.
+     */
+    static void unposed(HumanoidModel<?> model) {
+        if (model.body.z != 0 || model.head.z != 0 || model.body.x != 0 || model.head.x != 0 || model.body.zRot != 0 || model.head.zRot != 0
+                || model.rightArm.x != -5 || model.leftArm.x != 5 || model.rightArm.z != 0 || model.leftArm.z != 0) {
+            model.body.z = 0;
+            model.head.z = 0;
+            model.body.x = 0;
+            model.head.x = 0;
+            model.body.zRot = 0;
+            model.head.zRot = 0;
+            model.rightArm.z = 0;
+            model.leftArm.z = 0;
+            model.rightArm.x = -5;
+            model.leftArm.x = 5;
+            model.hat.copyFrom(model.head);
+        }
+    }
+
+    /** For tests: how far from where the game has them that model's head and chest are left (pixels to their side, radians tilted): the most of them. */
+    public static float leftoverForTests(HumanoidModel<?> model) {
+        return Math.max(Math.max(Math.abs(model.head.x), Math.abs(model.body.x)), Math.max(Math.abs(model.body.zRot), Math.abs(model.head.zRot)));
+    }
+
     /** HumanoidModelMixin: its pose at this moment. */
     public static void pose(HumanoidModel<?> model, LivingEntity entity, float ageInTicks) {
         Sequence s = entity instanceof Player ? of(entity) : null;
         if (s == null) {
-            // (The model is shared: no bending left over from someone else's.)
-            if (model.body.z != 0 || model.head.z != 0 || model.rightArm.x != -5 || model.leftArm.x != 5) {
-                model.body.z = 0;
-                model.head.z = 0;
-                model.rightArm.z = 0;
-                model.leftArm.z = 0;
-                model.rightArm.x = -5;
-                model.leftArm.x = 5;
-                model.hat.copyFrom(model.head);
-            }
+            // (The model is shared, and the game itself never puts these back: nothing left over from someone else's pose,
+            // nor from one of its own that ended all at once. Its head and its chest to one side, its chest tilted: a
+            // chest leaning and turned at once has its neck off to its side, and that stayed for good; the user's: "algunas
+            // veces al terminar la animacion omori se queda bugeado".)
+            unposed(model);
             // Its own pose otherwise: in one of OMORI's follow-ups (FollowUpClient: cutting, shoving, shoved over), in WHITE
             // SPACE's chase (WhiteSpaceChaseClient), an OMORI sitting on the ground (SitClient), "Mari?" at her basket or
             // throwing (MariPoses); what bends drawn by BentLimbs too.
@@ -364,12 +387,7 @@ public final class DefeatClient {
         float partial = ageInTicks - entity.tickCount;
         float t = s.time(partial);
         // (Nothing left over from another pose of the shared model: bent at the waist or not, each puts its own.)
-        model.body.z = 0;
-        model.head.z = 0;
-        model.rightArm.z = 0;
-        model.leftArm.z = 0;
-        model.rightArm.x = -5;
-        model.leftArm.x = 5;
+        unposed(model);
         float[] legs = legs(s, t), elbows = new float[2];
         if (s.fall()) {
             fallPose(model, s, t, elbows);
