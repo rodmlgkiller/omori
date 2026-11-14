@@ -344,18 +344,18 @@ public final class FollowUpMotion {
     // ---------------------------------------------------------------- the knife arm's places, the body's ways
 
     /** Where the knife arm is, by where its hand is: up on its side, up across, down across, down on its side... */
-    private static final float[] HIGH_SIDE = {-2.65F, 0.5F, 0.25F, 1.4F}, HIGH_ACROSS = {-2.3F, -0.95F, 0, 1.45F}, LOW_ACROSS = {-0.42F, -1.0F, 0, 0.4F},
+    static final float[] HIGH_SIDE = {-2.65F, 0.5F, 0.25F, 1.4F}, HIGH_ACROSS = {-2.3F, -0.95F, 0, 1.45F}, LOW_ACROSS = {-0.42F, -1.0F, 0, 0.4F},
             LOW_SIDE = {-0.4F, 0.8F, 0.3F, 0.3F}, OUT_SIDE = {-1.45F, 1.05F, 0.2F, 0.35F}, OUT_ACROSS = {-1.4F, -1.2F, 0, 1.2F},
             OVERHEAD = {-3.0F, 0.05F, 0.1F, 1.0F}, LOW_BEFORE = {-0.75F, -0.2F, 0, 0.3F};
     /** ...and as it goes through whom it cuts: out before it, high, level and low. */
-    private static final float[] THROUGH_HIGH = {-1.85F, 0.0F, 0.05F, 0.2F}, THROUGH = {-1.5F, -0.08F, 0.05F, 0.15F}, THROUGH_LOW = {-1.15F, -0.1F, 0, 0.15F};
+    static final float[] THROUGH_HIGH = {-1.85F, 0.0F, 0.05F, 0.2F}, THROUGH = {-1.5F, -0.08F, 0.05F, 0.15F}, THROUGH_LOW = {-1.15F, -0.1F, 0, 0.15F};
 
     /**
      * A pose of a cut: its knife arm there; its chest turned {@code twist} (its right shoulder back) and leaning; its other
      * arm the other way, for its balance; its weight on its back leg (turned back) or over its front one, {@code lunge}
      * deep; its head a little with its chest.
      */
-    private static Pose cutting(float[] arm, float twist, float lean, float lunge) {
+    static Pose cutting(float[] arm, float twist, float lean, float lunge) {
         float back = Math.max(0, twist), front = Math.max(0, -twist);
         return pose().torso(lean, twist, -0.12F * twist)
                 .head(-0.35F * lean, -0.3F * twist, 0)
@@ -390,7 +390,7 @@ public final class FollowUpMotion {
     /** Its edge's way as it holds it (its knife arm's own space). */
     public static final float[] EDGE = {0, 1, 0};
     /** How far its knife is cocked in its fist: drawn back for a cut, as it cuts, after (radians: a quarter turn, straight out). */
-    private static final float WRIST_DRAWN = 1.05F, WRIST_CUT = 1.35F, WRIST_AFTER = 1.2F, WRIST_HELD = 0.85F;
+    static final float WRIST_DRAWN = 1.05F, WRIST_CUT = 1.35F, WRIST_AFTER = 1.2F, WRIST_HELD = 0.85F;
 
     /** Its knife arm's way in that pose (the model's own space), before it is turned about itself, and its elbow. */
     private static Quaternionf armWay(float[] v, float spin) {
@@ -451,7 +451,7 @@ public final class FollowUpMotion {
     }
 
     /** That pose with its knife arm swung forward a little more, if need be, until its knife's point is off the floor. */
-    private static Pose offFloor(Pose pose) {
+    static Pose offFloor(Pose pose) {
         for (int i = 0; i < 60 && pointOverFloor(pose.v) < POINT_OVER_FLOOR; i++) {
             pose.v[R_ARM_PITCH] -= 0.02F;
         }
@@ -481,7 +481,7 @@ public final class FollowUpMotion {
      * through (turned over in the middle of one, its forearm would be seen spinning as it cuts, and its hand thrown off its
      * way with it). Drawn back so, its edge trails behind its blade along the way it will come, as a blade does.
      */
-    private record Stroke(Pose through, Pose... others) {
+    record Stroke(Pose through, Pose... others) {
 
         /** Turned for the whole of it so that its edge goes first along {@code way} as it lands; of the turns that do it, the nearest to {@code near}. */
         float turn(Vector3f way, float near) {
@@ -500,7 +500,7 @@ public final class FollowUpMotion {
      * they are at that moment (what the clip so far does; again and again, each time with the last's turns in it: its
      * hand's way depends on them, its elbow bent). {@code between}: what else follows from those turns, done after each.
      */
-    private static void edgeAsItLands(Maker maker, List<Stroke> strokes, int[] cuts, float length, Runnable between) {
+    static void edgeAsItLands(Maker maker, List<Stroke> strokes, int[] cuts, float length, Runnable between) {
         for (int pass = 0; pass < 3; pass++) {
             Clip clip = maker.clip(length, 0, 0, true, false);
             for (int i = 0; i < strokes.size(); i++) {
@@ -602,10 +602,10 @@ public final class FollowUpMotion {
      * A cut of FINAL STRIKE's: its knife arm drawn, through its target, and after; how its chest is turned drawn and after;
      * its lean. (Its knife's edge goes first: {@link #edgeAlong}.)
      */
-    private record Cut(float[] from, float[] through, float[] to, float twistFrom, float twistTo, float lean) {
+    record Cut(float[] from, float[] through, float[] to, float twistFrom, float twistTo, float lean) {
     }
 
-    private static final Cut DOWN_ACROSS = new Cut(HIGH_SIDE, THROUGH, LOW_ACROSS, 0.8F, -0.85F, 0.3F),
+    static final Cut DOWN_ACROSS = new Cut(HIGH_SIDE, THROUGH, LOW_ACROSS, 0.8F, -0.85F, 0.3F),
             UP_BACK = new Cut(LOW_ACROSS, THROUGH, HIGH_SIDE, -0.8F, 0.75F, 0.05F),
             ACROSS = new Cut(OUT_SIDE, THROUGH, OUT_ACROSS, 0.85F, -0.8F, 0.18F),
             BACK = new Cut(OUT_ACROSS, THROUGH, OUT_SIDE, -0.85F, 0.8F, 0.12F),
@@ -696,14 +696,14 @@ public final class FollowUpMotion {
     // ---------------------------------------------------------------- shoved over, and held
 
     /** Lying: this much off the floor (its back on it, not in it). */
-    private static final float LYING = 0.16F;
+    static final float LYING = 0.16F;
 
     /**
      * A pose on its feet said the other way: all of it tipped back flat, as it lies, and what stands on that turned up
      * again by as much, its hips where they were. The same to the eye; and what its lying poses can go to smoothly (each
      * thing by its own curve: what tips the whole of it stays flat all the way).
      */
-    private static Pose asLying(Pose standing) {
+    static Pose asLying(Pose standing) {
         float quarter = (float) Math.PI / 2;
         Pose p = standing.copy();
         p.v[ROOT_PITCH] = standing.v[ROOT_PITCH] - quarter;

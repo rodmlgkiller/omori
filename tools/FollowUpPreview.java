@@ -1,4 +1,5 @@
 import com.omori.omorimod.client.FollowUpMotion;
+import com.omori.omorimod.client.HappyMotion;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -51,7 +52,23 @@ public class FollowUpPreview {
                 // (Held by a FINAL STRIKE done to it: thrown by its last cut, 78; down on its feet ten ticks on; marked.)
                 {"held", FollowUpMotion.held(78, 10, 78 + 18), new int[]{78, 88}, FINAL_STRIKE_CUTS},
                 // (The red sphere's pieces drawn into it: it bursts at 8.6, they come from 20.6 to 39.8; marked: those three.)
-                {"absorb", FollowUpMotion.absorb(8.6F, 20.6F, 39.8F, 60), new int[]{9, 21, 40}, null}};
+                {"absorb", FollowUpMotion.absorb(8.6F, 20.6F, 39.8F, 60), new int[]{9, 21, 40}, null},
+                // A HAPPY OMORI's (client/HappyMotion): a stride's cycle of its run, with its arms going and flat out; SPRINT's
+                // dash (its cut on tick 4); TRICKSHOT's throw (its knife gone on 5) and drop kick (landing on 7); FRENZY's
+                // start, its stop, its four cuts (through on 2), its last cut (on 7), and coming to nothing.
+                {"run", HappyMotion.runClip(false), new int[0], null},
+                {"run_flat", HappyMotion.runClip(true), new int[0], null},
+                {"dash", HappyMotion.dash(4, 9), new int[]{4}, null},
+                {"toss", HappyMotion.toss(5, 10), new int[]{5}, null},
+                {"dropkick", HappyMotion.dropkick(7, 26), new int[]{7}, null},
+                {"windup", HappyMotion.windup(12), new int[0], null},
+                {"brake", HappyMotion.brake(14), new int[0], null},
+                {"cut0", HappyMotion.cutClip(0), new int[]{2}, null},
+                {"cut1", HappyMotion.cutClip(1), new int[]{2}, null},
+                {"cut2", HappyMotion.cutClip(2), new int[]{2}, null},
+                {"cut3", HappyMotion.cutClip(3), new int[]{2}, null},
+                {"finish", HappyMotion.finish(7, 24), new int[]{7}, null},
+                {"fail", HappyMotion.fail(40), new int[0], null}};
         for (Object[] c : clips) {
             String name = (String) c[0];
             if (only != null && !only.equals(name)) {

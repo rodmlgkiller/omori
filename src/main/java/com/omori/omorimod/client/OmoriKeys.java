@@ -46,7 +46,7 @@ public final class OmoriKeys {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         // (Held still in a follow-up, FollowUpClient: none of its menus either.)
-        boolean omori = mc.player != null && ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI) && !FollowUpClient.locked();
+        boolean omori = mc.player != null && ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI) && !FollowUpClient.locked() && !HappyClient.busy();
         while (SKILLS.consumeClick()) {
             if (mc.screen == null && omori) {
                 if (SkillTargeting.active()) {

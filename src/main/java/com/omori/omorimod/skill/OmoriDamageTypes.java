@@ -32,6 +32,11 @@ public final class OmoriDamageTypes {
     public static final ResourceKey<DamageType> SKILL_ARMOR_APPLIED = key("skill_armor_applied");
     /** A cut of the follow-up FINAL STRIKE its player did not time: its armor worked out too, never critical ({@link #NEVER_CRITICAL}). */
     public static final ResourceKey<DamageType> SKILL_MISTIMED = key("skill_mistimed");
+    /**
+     * A cut of FRENZY's (followup/HappyFollowUps): its armor worked out too (the whole of its cuts' once, as FINAL STRIKE's),
+     * and it never misses ({@link #CERTAIN_HIT}: its player hit its mark for it); critical or not as any hit.
+     */
+    public static final ResourceKey<DamageType> SKILL_FRENZY = key("skill_frenzy");
     public static final ResourceKey<DamageType> SKILL_CERTAIN = key("skill_certain");
     public static final ResourceKey<DamageType> SKILL_FIXED = key("skill_fixed");
     /** Fixed damage that never misses either (the TOYS JACKS, RUBBER BAND, BIG RUBBER BAND). */

@@ -23,9 +23,10 @@ public record FollowUpActPayload(int who, int target, int act, long start, int t
     /**
      * What is seen: OMORI's two more cuts; its run and shove; its FINAL STRIKE (it and its target held still); someone
      * shoved over (down, then up again, held still); someone held still while FINAL STRIKE's cuts fall on it; nothing any
-     * more (over early).
+     * more (over early); someone thrown down harder than a TRIP throws ({@link #DOWN_HARD}: 6 is the client's own, the red
+     * sphere drawn into its player).
      */
-    public static final int ATTACK_AGAIN = 0, TRIP = 1, FINAL_STRIKE = 2, DOWN = 3, HELD = 4, NONE = 5;
+    public static final int ATTACK_AGAIN = 0, TRIP = 1, FINAL_STRIKE = 2, DOWN = 3, HELD = 4, NONE = 5, DOWN_HARD = 7;
 
     public static final Type<FollowUpActPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "follow_up_act"));
     public static final StreamCodec<FriendlyByteBuf, FollowUpActPayload> STREAM_CODEC = StreamCodec.composite(

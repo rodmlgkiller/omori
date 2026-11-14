@@ -106,6 +106,11 @@ public final class FollowUps {
      */
     public static final int DOWN_TICKS = 50, DOWN_LANDS = 11;
     /**
+     * ...and one thrown down harder (HAPPY's: TRICKSHOT's drop kick, FRENZY's last cut; thrown half a block a tick up, not
+     * two fifths: {@link HappyFollowUps#THROWN_UP}): it comes down on this tick, and is that much longer about it all.
+     */
+    public static final int DOWN_HARD_TICKS = 54, DOWN_HARD_LANDS = 14;
+    /**
      * FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"); and each
      * of them, timed by its player or not, a quarter more or a fifth of that ({@link StrikeTiming}).
      */
@@ -146,14 +151,6 @@ public final class FollowUps {
     private static final double THROWN_ASIDE = 0.35;
     /** TRIP's run (its own client's doing): how near its target it ends (blocks between the two), and how fast it goes at most (blocks a tick). */
     public static final double TRIP_GAP = 0.3, TRIP_FASTEST = 1.4;
-    /**
-     * FINAL STRIKE's target is held where it is until its last cut, whatever comes at it from outside ({@link #hold}). One
-     * with a client of its own is moved by that client, which holds it itself from the moment it is told
-     * (client/FollowUpClient): where it is this many ticks in is where it is held, and it is put back there (its client
-     * told so) only once it is this far from it (blocks): what little a client and its server differ by is left alone.
-     */
-    private static final int HELD_SETTLES = 5;
-    private static final double HELD_SLACK = 0.3;
 
     private record Armed(FollowUp what, long since) {
     }
@@ -171,11 +168,9 @@ public final class FollowUps {
         @Nullable
         Timed timed;
         boolean late;
-        /** FINAL STRIKE: where its target is held until its last cut (null: not yet), on the floor or off it, from which of the server's ticks on. */
+        /** FINAL STRIKE: its target kept where it is until its last cut, whatever comes at it from outside. */
         @Nullable
-        Vec3 holds;
-        boolean holdsOnFloor;
-        long holdsFrom;
+        Pin pin;
 
         Running(FollowUp what, LivingEntity target, long until) {
             this.what = what;
@@ -228,7 +223,9 @@ public final class FollowUps {
     public static void sync(ServerPlayer player) {
         Armed armed = ARMED.get(player.getUUID());
         int ticks = armed != null && armed.what == FollowUp.TRIP ? (int) Math.max(1, TRIP_WAITS - (player.server.getTickCount() - armed.since)) : 0;
-        PacketDistributor.sendToPlayer(player, FollowUpStatePayload.of(stage(player), armed == null ? null : armed.what, ticks));
+        // (One of HAPPY's that goes on for a while, SPRINT, FRENZY's run: shown as the one ready, with how long it has left.)
+        FollowUp shown = armed != null ? armed.what : HappyFollowUps.shown(player);
+        PacketDistributor.sendToPlayer(player, FollowUpStatePayload.of(stage(player), shown, armed != null ? ticks : HappyFollowUps.shownLeft(player)));
     }
 
     /** The follow-up that player has ready, or null. */
@@ -269,8 +266,8 @@ public final class FollowUps {
         if (!unlocked(player) || !JuiceUtil.isOmori(player)) {
             return "locked";
         }
-        if (RUNNING.containsKey(player.getUUID()) || held(player) || OmoriDefeat.active(player) || ForestStory.playing(player) != null
-                || !player.isAlive() || player.isSpectator()) {
+        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || held(player) || OmoriDefeat.active(player)
+                || ForestStory.playing(player) != null || !player.isAlive() || player.isSpectator()) {
             return "busy";
         }
         if (!barShown(player)) {
@@ -291,10 +288,26 @@ public final class FollowUps {
             sync(player);
             return;
         }
+        // (Only one of the three there are for what it feels now: its wheel has no other.)
+        if (!what.fits(EmotionUtil.get(player))) {
+            sync(player);
+            return;
+        }
+        // (TRICKSHOT is done to someone picked: HappyFollowUps#use, not chosen so.)
+        if (what == FollowUp.TRICKSHOT) {
+            sync(player);
+            return;
+        }
         String why = why(player, what);
         if (why != null) {
             OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".followup." + why));
             sync(player);
+            return;
+        }
+        // HAPPY's begin as they are chosen (SPRINT, FRENZY; TRICKSHOT is done to someone picked: HappyFollowUps#use).
+        if (what == FollowUp.SPRINT || what == FollowUp.FRENZY) {
+            ARMED.remove(id);
+            HappyFollowUps.begin(player, what);
             return;
         }
         ARMED.put(id, new Armed(what, player.server.getTickCount()));
@@ -365,7 +378,9 @@ public final class FollowUps {
         }
         // Its fight over (its bar gone), or anything else in its way: put away. TRIP: its time up; someone near: now.
         String why = why(player, armed.what);
-        if (why != null && !why.equals("busy") || armed.what == FollowUp.TRIP && now - armed.since >= TRIP_WAITS) {
+        if (why != null && !why.equals("busy") || armed.what == FollowUp.TRIP && now - armed.since >= TRIP_WAITS
+                // (No longer one of the three there are for what it feels: put away too.)
+                || !armed.what.fits(EmotionUtil.get(player))) {
             ARMED.remove(id);
             sync(player);
             return;
@@ -525,9 +540,18 @@ public final class FollowUps {
      * client's animation, client/FollowUpClient); what it had ready put away. (Its own end of the shove; also for tests.)
      */
     public static void down(ServerPlayer down, Entity by) {
-        DOWN.put(down.getUUID(), (long) down.server.getTickCount() + DOWN_TICKS);
+        down(down, by, false);
+    }
+
+    /**
+     * ...or thrown down harder than a TRIP throws ({@code hard}: TRICKSHOT's drop kick, FRENZY's last cut): it is longer in
+     * the air before it comes down ({@link #DOWN_HARD_LANDS}), and as much longer down.
+     */
+    public static void down(ServerPlayer down, Entity by, boolean hard) {
+        int ticks = hard ? DOWN_HARD_TICKS : DOWN_TICKS;
+        DOWN.put(down.getUUID(), (long) down.server.getTickCount() + ticks);
         ARMED.remove(down.getUUID());
-        act(down, by, FollowUpActPayload.DOWN, DOWN_TICKS);
+        act(down, by, hard ? FollowUpActPayload.DOWN_HARD : FollowUpActPayload.DOWN, ticks);
         sync(down);
     }
 
@@ -536,7 +560,7 @@ public final class FollowUps {
      * STRIKE's last cut: about four; TRIP's shove: about seven; players: their own client moves them). {@code meant}: the
      * way it is meant to go, if any (TRIP's), kept to unless who did it is still before it that way.
      */
-    private static void thrown(LivingEntity by, LivingEntity target, double along, double up, @Nullable Vec3 meant) {
+    static void thrown(LivingEntity by, LivingEntity target, double along, double up, @Nullable Vec3 meant) {
         Vec3 away = target.position().subtract(by.position()).multiply(1, 0, 1);
         away = away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, by.getYRot()) : away.normalize();
         // (TRIP: the way OMORI ran at it. If it is no longer before it by then, beside it or past it, that way all the same:
@@ -575,7 +599,7 @@ public final class FollowUps {
             sync(other);
         }
         target.setDeltaMovement(Vec3.ZERO);
-        running.holdsFrom = caster.server.getTickCount() + (ownClient(target) ? HELD_SETTLES : 0);
+        running.pin = new Pin(target, caster.server.getTickCount());
         SkillEffects.finalStrikeShown(caster, target);
         int ping = caster.connection == null ? 0 : caster.connection.latency();
         for (int i = 0; i < timed.cuts.length; i++) {
@@ -657,18 +681,10 @@ public final class FollowUps {
         }
     }
 
-    /** Whether that one is a player moved by a client of its own (not a mob, nor a test player: those the server itself moves). */
-    private static boolean ownClient(Entity entity) {
-        return entity instanceof ServerPlayer player && !player.isFakePlayer();
-    }
-
     /**
-     * Each tick, once all of it is done: whoever a FINAL STRIKE is being done to is where it was, until its last cut
-     * throws it (the user's: "aunque omori no se mueve del sitio si que su objetivo puede ser movido por una fuerza
-     * externa"). Its mind is off and no blow knocks it back, but that is not all that moves a thing: a Warden's sonic boom
-     * throws whom it hits, an explosion, a piston, a stream, whoever walks into it; and a test player, which the server
-     * itself moves, had nothing holding it at all. (And as each tick begins, before anyone is told where things are: what
-     * moved it between two ticks, a command, is put right before it is seen.)
+     * Each tick, as it begins (before anyone is told where things are) and once all of it is done: whoever a FINAL STRIKE
+     * is being done to is where it was, until its last cut throws it ({@link Pin}; the user's: "aunque omori no se mueve
+     * del sitio si que su objetivo puede ser movido por una fuerza externa").
      */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -685,53 +701,10 @@ public final class FollowUps {
             return;
         }
         for (Running running : RUNNING.values()) {
-            if (running.what == FollowUp.FINAL_STRIKE && !running.letGo) {
-                hold(running, now);
+            if (running.pin != null && !running.letGo) {
+                running.pin.keep(now);
             }
         }
-    }
-
-    /**
-     * Its FINAL STRIKE's target kept where it is held: put back there if anything has moved it along the ground or up
-     * (hit in the air it comes down, and is held where it has got down to), and nothing of what was pushing it left to it.
-     * A player with a client of its own: put back only once it is well away ({@link #HELD_SLACK}), its client told so.
-     */
-    private static void hold(Running running, long now) {
-        LivingEntity target = running.target;
-        if (now < running.holdsFrom || !SkillEffects.stillThere(target)) {
-            return;
-        }
-        Vec3 at = target.position();
-        if (running.holds == null) {
-            running.holds = at;
-            running.holdsOnFloor = target.onGround();
-        }
-        Vec3 was = running.holds;
-        Vec3 there = running.holds = new Vec3(was.x, Math.min(was.y, at.y), was.z);
-        double away = Math.max(Math.hypot(at.x - there.x, at.z - there.z), at.y - there.y);
-        if (target instanceof ServerPlayer player && ownClient(player)) {
-            if (away > HELD_SLACK) {
-                player.teleportTo(there.x, there.y, there.z);
-            }
-            return;
-        }
-        if (away > 1e-6) {
-            // (And on the floor or off it as it was: a thing shoved along, as a piston shoves, is taken for off the floor,
-            // and one whose mind is off stays so until its last cut throws it: half as far again, with no floor to drag on.)
-            target.setPos(there.x, there.y, there.z);
-            target.setOnGround(running.holdsOnFloor);
-        } else {
-            running.holdsOnFloor = target.onGround();
-        }
-        Vec3 motion = target.getDeltaMovement();
-        if (motion.x != 0 || motion.z != 0 || motion.y > 0 || motion.y == 0 && target.onGround()) {
-            target.setDeltaMovement(0, motion.y >= 0 ? rests(target) : motion.y, 0);
-        }
-    }
-
-    /** How a thing held still goes up and down: as it stands on the floor (what the game's own pull leaves it each tick), or not at all yet (in the air: it begins to come down). */
-    private static double rests(Entity entity) {
-        return entity.onGround() ? -0.0784 : 0;
     }
 
     // (FINAL STRIKE is done from right up against its target, FINAL_STRIKE_NEAR blocks between the two: OMORI is brought to
@@ -745,7 +718,7 @@ public final class FollowUps {
     /** Whether that player can do nothing now: in FINAL STRIKE (its OMORI, or the player it is done to), or shoved over by TRIP. */
     public static boolean held(Player player) {
         UUID id = player.getUUID();
-        if (DOWN.containsKey(id)) {
+        if (DOWN.containsKey(id) || HappyFollowUps.held(player)) {
             return true;
         }
         Running own = RUNNING.get(id);
@@ -871,10 +844,16 @@ public final class FollowUps {
 
     // ---------------------------------------------------------------- for tests and commands
 
-    /** Made ready whatever its bar says (tests, /followup arm): as chosen, if it has them. */
+    /**
+     * Made ready whatever its bar says (tests, /followup ready): as chosen, if it has them. A HAPPY OMORI's own begin at
+     * once (followup/HappyFollowUps: SPRINT, FRENZY; TRICKSHOT needs whom to throw at: its wheel's alone).
+     */
     public static boolean armForTests(ServerPlayer player, FollowUp what) {
         if (!unlocked(player)) {
             return false;
+        }
+        if (what == FollowUp.SPRINT || what == FollowUp.TRICKSHOT || what == FollowUp.FRENZY) {
+            return what != FollowUp.TRICKSHOT && HappyFollowUps.beginForTests(player, what);
         }
         ARMED.put(player.getUUID(), new Armed(what, player.server.getTickCount()));
         sync(player);

@@ -25,7 +25,8 @@ public final class KnifeDisplay {
             return real;
         }
         if (hand == InteractionHand.MAIN_HAND) {
-            return KnifeRules.knifeOf(player);
+            // (TRICKSHOT: its knife thrown, not back in its hand yet.)
+            return ThrownKnife.away(player) ? ItemStack.EMPTY : KnifeRules.knifeOf(player);
         }
         if (DefeatClient.stabbing(player)) {
             // (Its STAB: both hands on its knife.)

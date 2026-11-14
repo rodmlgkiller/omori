@@ -117,7 +117,10 @@ public final class FollowUpClient {
     private static final float ABSORB_BURST = OrbBurst.CHARGE_MS / 50F, ABSORB_FIRST = (OrbBurst.CHARGE_MS + OrbBurst.HANG_MS + OrbBurst.TAKES_MIN) / 50F,
             ABSORB_LAST = OrbBurst.TOTAL_MS / 50F;
     public static final int ABSORB_TICKS = (int) Math.ceil(ABSORB_LAST) + 20;
-    /** Each act's motion (FollowUpActPayload's order: ATTACK AGAIN, TRIP, FINAL STRIKE, shoved over, held; none for its NONE; then {@link #ABSORB}). */
+    /**
+     * Each act's motion (FollowUpActPayload's order: ATTACK AGAIN, TRIP, FINAL STRIKE, shoved over, held; none for its NONE;
+     * then {@link #ABSORB}; then thrown down hard: longer in the air, a drop kick's or a FRENZY's last cut's).
+     */
     private static final FollowUpMotion.Clip[] CLIPS = {
             FollowUpMotion.attackAgain(FollowUps.AGAIN_CUTS[0], FollowUps.AGAIN_CUTS[1], FollowUps.AGAIN_TICKS),
             FollowUpMotion.trip(FollowUps.TRIP_SHOVE, FollowUps.TRIP_TICKS),
@@ -125,7 +128,13 @@ public final class FollowUpClient {
             FollowUpMotion.down(FollowUps.DOWN_TICKS, FollowUps.DOWN_LANDS),
             FollowUpMotion.held(SkillEffects.finalStrikeLastCut(), FollowUps.HELD_FLIES, SkillEffects.finalStrikeLastCut() + FollowUps.HELD_LANDS),
             null,
-            FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS)};
+            FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS),
+            FollowUpMotion.down(FollowUps.DOWN_HARD_TICKS, FollowUps.DOWN_HARD_LANDS)};
+
+    /** Whether that is someone thrown down (by a TRIP's shove, or harder). */
+    private static boolean down(int act) {
+        return act == FollowUpActPayload.DOWN || act == FollowUpActPayload.DOWN_HARD;
+    }
     /** How much of what its body does its own eyes go down and up with (shoved over: all of it). */
     private static final float EYES_FOLLOW = 0.6F;
     /**
@@ -266,7 +275,7 @@ public final class FollowUpClient {
             StrikeBar.end();
         }
         felt = 0;
-        if (payload.act() != FollowUpActPayload.DOWN) {
+        if (!down(payload.act())) {
             // (Whatever was carrying it up as it began, a leap: no further up. It comes down from where it is; where it goes
             // along the ground meanwhile: onPlayerTick.)
             Vec3 motion = me.getDeltaMovement();
@@ -274,7 +283,7 @@ public final class FollowUpClient {
                 me.setDeltaMovement(motion.x, 0, motion.z);
             }
         }
-        if (payload.act() == FollowUpActPayload.DOWN) {
+        if (down(payload.act())) {
             // (Shoved over by a TRIP: its blow, on its own screen too.)
             blow();
         } else if (payload.act() == FollowUpActPayload.FINAL_STRIKE) {
@@ -336,7 +345,8 @@ public final class FollowUpClient {
     public static boolean locked() {
         LocalPlayer me = Minecraft.getInstance().player;
         Act mine = me == null ? null : ACTS.get(me.getId());
-        return mine != null && !mine.over();
+        // (And a HAPPY OMORI's: client/HappyClient.)
+        return mine != null && !mine.over() || HappyClient.locked();
     }
 
     /**
@@ -554,7 +564,7 @@ public final class FollowUpClient {
         float t = mine.time();
         Vec3 goes = Vec3.ZERO;
         switch (mine.act) {
-            case FollowUpActPayload.DOWN -> {
+            case FollowUpActPayload.DOWN, FollowUpActPayload.DOWN_HARD -> {
                 return;
             }
             case FollowUpActPayload.HELD -> {
@@ -640,7 +650,7 @@ public final class FollowUpClient {
      */
     static float laid(Entity entity) {
         Act act = ACTS.get(entity.getId());
-        if (act == null || act.act != FollowUpActPayload.DOWN) {
+        if (act == null || !down(act.act)) {
             return 0;
         }
         float[] v = new float[CHANNELS];
@@ -670,7 +680,14 @@ public final class FollowUpClient {
         if (w <= 0) {
             return null;
         }
-        float legs = w * standing(act, entity, ageInTicks - entity.tickCount);
+        return posed(model, v, w, w * standing(act, entity, ageInTicks - entity.tickCount));
+    }
+
+    /**
+     * The model posed as {@code v} says (FollowUpMotion's things), {@code w} of the way from how it was; its legs,
+     * {@code legs} of the way. What of it bends, for client/BentLimbs to draw. (A HAPPY OMORI's motions too: client/HappyClient.)
+     */
+    static float[] posed(HumanoidModel<?> model, float[] v, float w, float legs) {
         // Its chest about its hips (12 pixels under its neck): its neck, its head and its shoulders go with it.
         Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL] * w, v[TORSO_YAW] * w, v[TORSO_PITCH] * w);
         Vector3f neck = torso.transform(new Vector3f(0, -12, 0)).add(0, 12, 0);
@@ -748,10 +765,20 @@ public final class FollowUpClient {
         if (clip == null || t >= act.ticks || clip.weight(t) < 0.98F) {
             return;
         }
+        trail(pose, buffers, entity, t, clip::sample);
+    }
+
+    /** A motion: its pose at a time (ticks), into {@code v}. */
+    interface PoseAt {
+        void sample(float t, float[] v);
+    }
+
+    /** ...its knife's trail, {@code t} ticks into that motion (a HAPPY OMORI's cuts too: client/HappyClient). */
+    static void trail(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, LivingEntity entity, float t, PoseAt motion) {
         Vector3f[] from = new Vector3f[TRAIL_STEPS + 1], to = new Vector3f[TRAIL_STEPS + 1];
         float[] v = new float[CHANNELS];
         for (int s = 0; s <= TRAIL_STEPS; s++) {
-            clip.sample(Math.max(0, t - s * TRAIL_TICKS / TRAIL_STEPS), v);
+            motion.sample(Math.max(0, t - s * TRAIL_TICKS / TRAIL_STEPS), v);
             Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
             Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
             Quaternionf arm = torso.mul(new Quaternionf().rotationZYX(v[R_ARM_PITCH + 2], v[R_ARM_PITCH + 1], v[R_ARM_PITCH])).rotateY(v[FollowUpMotion.R_ARM_SPIN]);
@@ -849,7 +876,7 @@ public final class FollowUpClient {
             return;
         }
         float stands = standing(mine, mc.player, event.getPartialTick().getGameTimeDeltaPartialTick(false));
-        float follows = mine.act == FollowUpActPayload.DOWN ? 1 : EYES_FOLLOW * stands;
+        float follows = down(mine.act) ? 1 : EYES_FOLLOW * stands;
         float eye = mc.player.getEyeHeight() * Mth.lerp(w * follows, 1, Mth.clamp(FollowUpMotion.eyes(v) / 1.75F, 0.22F, 1.1F));
         CameraAccessor eyes = (CameraAccessor) mc.gameRenderer.getMainCamera();
         eyes.omori$setEyeHeight(eye);
@@ -873,10 +900,10 @@ public final class FollowUpClient {
         float beat = 1 + 0.06F * Mth.sin(Util.getMillis() / 140F);
         int w = Math.round(READY_W * beat), h = Math.round(READY_H * beat);
         int x = (graphics.guiWidth() - w) / 2, y = Math.round(EnergyBar.bottom(graphics.guiWidth())) + 2 + (READY_H - h) / 2;
-        int tint = SkillWheelScreen.tint(EmotionUtil.get(mc.player));
+        int tint = SkillWheelScreen.tint(ready, EmotionUtil.get(mc.player));
         RenderSystem.enableBlend();
         graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, 1);
-        graphics.blit(SkillWheelScreen.bubble(ready), x, y, w, h, 0, 0, SkillWheelScreen.BUBBLE_PX_W, SkillWheelScreen.BUBBLE_PX_H,
+        graphics.blit(SkillWheelScreen.bubble(ready, EmotionUtil.get(mc.player)), x, y, w, h, 0, 0, SkillWheelScreen.BUBBLE_PX_W, SkillWheelScreen.BUBBLE_PX_H,
                 SkillWheelScreen.BUBBLE_PX_W, SkillWheelScreen.BUBBLE_PX_H);
         graphics.setColor(1, 1, 1, 1);
         long left = FollowUpStatePayload.armedLeftMs();

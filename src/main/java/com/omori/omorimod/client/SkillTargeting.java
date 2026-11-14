@@ -7,6 +7,9 @@ import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.classes.ClassUtil;
 import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.followup.FollowUp;
+import com.omori.omorimod.followup.HappyFollowUps;
+import com.omori.omorimod.network.UseFollowUpPayload;
 import com.omori.omorimod.network.UseSkillPayload;
 import com.omori.omorimod.network.UseToyPayload;
 import com.omori.omorimod.item.ToyItem;
@@ -81,6 +84,12 @@ public final class SkillTargeting {
     @Nullable
     private static Toy toy;
     private static boolean toyFromPocket;
+    /**
+     * Or the follow-up that is done to someone picked (TRICKSHOT: one {@link HappyFollowUps#TRICKSHOT_NEAREST} to
+     * {@link HappyFollowUps#TRICKSHOT_FURTHEST} blocks away, in sight).
+     */
+    @Nullable
+    private static FollowUp followUp;
     /** The target (the entity nearest to the middle of the view), or for HACK AWAY every foe on screen. */
     private static List<LivingEntity> targets = List.of();
 
@@ -94,6 +103,15 @@ public final class SkillTargeting {
     public static void start(Skill chosen) {
         skill = chosen;
         toy = null;
+        followUp = null;
+        targets = List.of();
+    }
+
+    /** Picking whom a follow-up is done to (TRICKSHOT), as a skill's target is picked. */
+    public static void start(FollowUp chosen) {
+        skill = null;
+        toy = null;
+        followUp = chosen;
         targets = List.of();
     }
 
@@ -112,13 +130,14 @@ public final class SkillTargeting {
         }
         Minecraft.getInstance().setScreen(null);
         skill = null;
+        followUp = null;
         toy = chosen;
         toyFromPocket = fromPocket;
         targets = List.of();
     }
 
     public static boolean active() {
-        return skill != null || toy != null;
+        return skill != null || toy != null || followUp != null;
     }
 
     /** Hits several foes at once: HACK AWAY, FINAL STRIKE..., JACKS, DYNAMITE. */
@@ -143,6 +162,7 @@ public final class SkillTargeting {
     private static void stop() {
         skill = null;
         toy = null;
+        followUp = null;
         targets = List.of();
     }
 
@@ -165,22 +185,25 @@ public final class SkillTargeting {
         }
         // A reviving snack: only "Mari?" when she is TOAST; anything else: anyone but her.
         boolean toast = toy != null && toy.target() == Toy.Target.TOAST;
+        // (TRICKSHOT: someone a way off, not right by.)
+        double nearest = followUp == null ? 0 : HappyFollowUps.TRICKSHOT_NEAREST, furthest = followUp == null ? SkillUtil.RANGE : HappyFollowUps.TRICKSHOT_FURTHEST;
         targets = findTargets(player, multiTarget(), e -> toast == (e instanceof com.omori.omorimod.headspace.MariEntity m && m.isToast())
-                && (toast || !(e instanceof com.omori.omorimod.headspace.MariEntity)));
+                && (toast || !(e instanceof com.omori.omorimod.headspace.MariEntity)), nearest, furthest);
     }
 
     /**
-     * Living entities in range and in sight: the one nearest to the middle of the view, or with {@code all} every
-     * one on screen (nearest first).
+     * Living entities in range (from {@code nearest} to {@code furthest} blocks away) and in sight: the one nearest to the
+     * middle of the view, or with {@code all} every one on screen (nearest first).
      */
-    private static List<LivingEntity> findTargets(LocalPlayer player, boolean all, java.util.function.Predicate<LivingEntity> allowed) {
+    private static List<LivingEntity> findTargets(LocalPlayer player, boolean all, java.util.function.Predicate<LivingEntity> allowed, double nearest,
+                                                  double furthest) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1);
         double minCos = Math.cos(Math.toRadians(all ? ON_SCREEN_ANGLE : MAX_ANGLE));
         List<LivingEntity> found = new ArrayList<>();
         LivingEntity best = null;
         double bestCos = minCos;
-        for (Entity entity : player.level().getEntities(player, player.getBoundingBox().inflate(SkillUtil.RANGE))) {
+        for (Entity entity : player.level().getEntities(player, player.getBoundingBox().inflate(furthest))) {
             if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
                     || living.isInvisibleTo(player) || !allowed.test(living)) {
                 continue;
@@ -188,7 +211,7 @@ public final class SkillTargeting {
             // (Its middle; ABBI, lying across her lair: whatever of her is before one's eyes. Seen: as the server will see it.)
             Vec3 toEntity = SkillUtil.aimedAt(living, eye, look).subtract(eye);
             double distance = toEntity.length();
-            if (distance > SkillUtil.RANGE || distance < 1e-4) {
+            if (distance > furthest || distance < 1e-4 || living.distanceTo(player) < nearest) {
                 continue;
             }
             double cos = toEntity.scale(1 / distance).dot(look);
@@ -221,8 +244,8 @@ public final class SkillTargeting {
             return;
         }
         List<Integer> ids = chosen.stream().map(Entity::getId).toList();
-        PacketDistributor.sendToServer(skill != null ? new UseSkillPayload(skill.id(), ids)
-                : new UseToyPayload(toy.id(), toyFromPocket, ids));
+        PacketDistributor.sendToServer(followUp != null ? new UseFollowUpPayload(followUp.ordinal(), ids.get(0))
+                : skill != null ? new UseSkillPayload(skill.id(), ids) : new UseToyPayload(toy.id(), toyFromPocket, ids));
         SkillWheelScreen.play(ModSounds.MENU_SELECT.value());
         stop();
     }
@@ -235,7 +258,7 @@ public final class SkillTargeting {
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
         if (active() && event.getNewScreen() instanceof PauseScreen) {
-            boolean wasSkill = skill != null;
+            boolean wasSkill = skill != null || followUp != null;
             stop();
             SkillWheelScreen.play(ModSounds.MENU_CANCEL.value());
             if (wasSkill) {
@@ -265,15 +288,18 @@ public final class SkillTargeting {
         if (!active() || !targets.contains(entity)) {
             return;
         }
-        float bob = (Mth.sin((Util.getMillis() % BOB_PERIOD_MS) / (float) BOB_PERIOD_MS * Mth.TWO_PI) + 1) / 2 * BOB;
-        float width = HAND_W * HAND_SCALE, height = HAND_H * HAND_SCALE;
+        // (One a long way off, a follow-up's: its hand as much bigger, to be seen from here.)
+        Minecraft game = Minecraft.getInstance();
+        float far = followUp == null || game.player == null ? 1 : Math.max(1, entity.distanceTo(game.player) / 9F);
+        float bob = (Mth.sin((Util.getMillis() % BOB_PERIOD_MS) / (float) BOB_PERIOD_MS * Mth.TWO_PI) + 1) / 2 * BOB * far;
+        float width = HAND_W * HAND_SCALE * far, height = HAND_H * HAND_SCALE * far;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         // (Over ABBI: over what of her is before one's eyes now.)
         DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick(), true);
         // (Over a TOAST "Mari?": over the toast, not where her head would be.)
         float top = entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast() ? 1.45F : spot.top();
-        pose.translate(spot.from().x, spot.from().y + top + HAND_GAP + bob, spot.from().z);
+        pose.translate(spot.from().x, spot.from().y + top + HAND_GAP * far + bob, spot.from().z);
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
                 .subtract(entity.getPosition(event.getPartialTick()).add(spot.from()));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
@@ -304,10 +330,12 @@ public final class SkillTargeting {
         if (!active() || mc.options.hideGui) {
             return;
         }
-        Component title = SkillWheelScreen.text(skill != null
-                ? Component.translatable(KEY + "casting", skill.displayName(), SkillWheelScreen.cost(skill))
+        Component title = SkillWheelScreen.text(followUp != null
+                ? Component.translatable(KEY + "following", followUp.displayName(), followUp.energy(mc.player))
+                : skill != null ? Component.translatable(KEY + "casting", skill.displayName(), SkillWheelScreen.cost(skill))
                 : Component.translatable(KEY + "using", toy.pocketItem().displayName()));
-        String leftKey = targets.isEmpty() ? "no_target"
+        String leftKey = targets.isEmpty() ? (followUp != null ? "no_target_far" : "no_target")
+                : followUp != null ? "target"
                 : skill == null ? (multiTarget() ? "target_all" : "target")
                 : skill.hitsAll() ? "target_all" : skill.multiTarget() ? "target_random" : "target";
         Component left = SkillWheelScreen.text(Component.translatable(KEY + leftKey));

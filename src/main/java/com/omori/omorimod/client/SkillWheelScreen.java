@@ -74,10 +74,21 @@ public class SkillWheelScreen extends Screen {
     /** What is pointed at: 0 to 3 its skills' slots; from this on, its follow-ups. */
     public static final int FOLLOW_UPS = SkillData.SLOTS;
     private static final ResourceLocation[] BUBBLES = new ResourceLocation[FollowUp.values().length];
+    /**
+     * A HAPPY OMORI's own follow-ups' bubbles (SPRINT, TRICKSHOT, FRENZY) in each of its emotions' own colours, HAPPY's,
+     * ECSTATIC's, MANIC's (the user's: "los iconos como en este caso son de la emocion happy ecstatic y manic deben ser
+     * de esos colores"; tools/FollowUpArt): by follow-up, then by how strongly it feels it.
+     */
+    private static final Emotion[] HAPPY_ONES = {Emotion.HAPPY, Emotion.ECSTATIC, Emotion.MANIC};
+    private static final ResourceLocation[][] COLOURED = new ResourceLocation[FollowUp.values().length][HAPPY_ONES.length];
 
     static {
         for (FollowUp followUp : FollowUp.values()) {
             BUBBLES[followUp.ordinal()] = OmoriSprites.rl("textures/gui/followup/" + followUp.id() + ".png");
+            for (int i = 0; i < HAPPY_ONES.length; i++) {
+                COLOURED[followUp.ordinal()][i] = followUp.fits(Emotion.HAPPY)
+                        ? OmoriSprites.rl("textures/gui/followup/" + followUp.id() + "_" + HAPPY_ONES[i].id() + ".png") : null;
+            }
         }
     }
 
@@ -114,9 +125,30 @@ public class SkillWheelScreen extends Screen {
         return FollowUpStatePayload.unlocked();
     }
 
-    /** A follow-up's bubble. */
+    /** A follow-up's bubble, as OMORI draws its own: white. */
     static ResourceLocation bubble(FollowUp followUp) {
         return BUBBLES[followUp.ordinal()];
+    }
+
+    /** Which of a HAPPY OMORI's own bubbles' colours that emotion's are (0 HAPPY's, 1 ECSTATIC's, 2 MANIC's), or -1 (none: that bubble is white). */
+    private static int coloured(FollowUp followUp, Emotion emotion) {
+        for (int i = 0; i < HAPPY_ONES.length; i++) {
+            if (HAPPY_ONES[i] == emotion && COLOURED[followUp.ordinal()][i] != null) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** A follow-up's bubble as it is shown to one that feels that: a HAPPY OMORI's own in that emotion's own colours; the others white ({@link #tint}). */
+    static ResourceLocation bubble(FollowUp followUp, Emotion emotion) {
+        int own = coloured(followUp, emotion);
+        return own < 0 ? BUBBLES[followUp.ordinal()] : COLOURED[followUp.ordinal()][own];
+    }
+
+    /** ...and what its white is drawn as: as its emotion has the others' ({@link #tint(Emotion)}); one in its own colours already: as it is. */
+    static int tint(FollowUp followUp, Emotion emotion) {
+        return coloured(followUp, emotion) < 0 ? tint(emotion) : 0xFFFFFF;
     }
 
     /**
@@ -226,7 +258,9 @@ public class SkillWheelScreen extends Screen {
      */
     public void select(int slot) {
         if (slot >= FOLLOW_UPS) {
-            FollowUp followUp = followUps() ? FollowUp.byOrdinal(slot - FOLLOW_UPS) : null;
+            // (Which three there are: by what its OMORI feels now.)
+            LocalPlayer me = Minecraft.getInstance().player;
+            FollowUp followUp = followUps() && me != null ? FollowUp.of(EmotionUtil.get(me), slot - FOLLOW_UPS) : null;
             if (followUp != null) {
                 selectFollowUp(followUp);
             }
@@ -268,8 +302,13 @@ public class SkillWheelScreen extends Screen {
             return;
         }
         play(ModSounds.MENU_SELECT.value());
-        PacketDistributor.sendToServer(new ArmFollowUpPayload(followUp.ordinal()));
         Minecraft.getInstance().setScreen(null);
+        if (followUp == FollowUp.TRICKSHOT) {
+            // (On someone: picked as a skill's target is; it is used once one is.)
+            SkillTargeting.start(followUp);
+            return;
+        }
+        PacketDistributor.sendToServer(new ArmFollowUpPayload(followUp.ordinal()));
     }
 
     private void close() {
@@ -329,16 +368,17 @@ public class SkillWheelScreen extends Screen {
     private void drawFollowUps(GuiGraphics graphics, LocalPlayer player, int cx, int cy) {
         described = null;
         boolean bar = EnergyBar.shown();
-        int energy = OmoriBattle.energy(player), tint = tint(EmotionUtil.get(player));
+        int energy = OmoriBattle.energy(player);
         FollowUp ready = FollowUpStatePayload.armed();
-        for (FollowUp followUp : FollowUp.values()) {
-            int i = followUp.ordinal(), x = cx + BUBBLE_OFFSETS[i][0], y = cy + BUBBLE_OFFSETS[i][1];
+        for (FollowUp followUp : FollowUp.of(EmotionUtil.get(player))) {
+            int i = followUp.slot(), x = cx + BUBBLE_OFFSETS[i][0], y = cy + BUBBLE_OFFSETS[i][1];
             boolean enough = energy >= followUp.energy(player), pointed = hovered == FOLLOW_UPS + i, isReady = followUp == ready;
             float size = (pointed ? 1.12F : 1) * (isReady ? 1 + 0.05F * Mth.sin(Util.getMillis() / 140F) : 1);
             int w = Math.round(BUBBLE_W * size), h = Math.round(BUBBLE_H * size);
             RenderSystem.enableBlend();
-            graphics.setColor((tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, isReady || bar && enough ? 1 : 0.5F);
-            graphics.blit(bubble(followUp), x - w / 2, y - h / 2, w, h, 0, 0, BUBBLE_PX_W, BUBBLE_PX_H, BUBBLE_PX_W, BUBBLE_PX_H);
+            int white = tint(followUp, EmotionUtil.get(player));
+            graphics.setColor((white >> 16 & 255) / 255F, (white >> 8 & 255) / 255F, (white & 255) / 255F, isReady || bar && enough ? 1 : 0.5F);
+            graphics.blit(bubble(followUp, EmotionUtil.get(player)), x - w / 2, y - h / 2, w, h, 0, 0, BUBBLE_PX_W, BUBBLE_PX_H, BUBBLE_PX_W, BUBBLE_PX_H);
             graphics.setColor(1, 1, 1, 1);
             Component label = isReady ? Component.translatable(KEY + "followup.ready") : Component.translatable(KEY + "followup.cost", followUp.energy(player));
             centered(graphics, text(label.copy()), x, BUBBLE_OFFSETS[i][1] < 0 ? y - BUBBLE_H / 2 - 11 : y + BUBBLE_H / 2 + 3,
@@ -392,7 +432,7 @@ public class SkillWheelScreen extends Screen {
 
     /** For tests: where a follow-up's bubble's middle is from the center. */
     public static int[] bubbleOffsetForTests(FollowUp followUp) {
-        return BUBBLE_OFFSETS[followUp.ordinal()].clone();
+        return BUBBLE_OFFSETS[followUp.slot()].clone();
     }
 
     /** Its JUICE cost for this player now (SALES TAG halves the first one of a combat). */

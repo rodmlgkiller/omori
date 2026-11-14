@@ -87,7 +87,7 @@ public final class FollowUpCommand {
 
     /** What is told of a player's follow-ups (each line by itself: the tests read them too). */
     public static List<Component> lines(ServerPlayer player) {
-        FollowUp ready = FollowUps.armed(player);
+        FollowUp ready = FollowUps.armed(player) != null ? FollowUps.armed(player) : com.omori.omorimod.followup.HappyFollowUps.goingForTests(player);
         return List.of(
                 Component.translatable(KEY + "stage", player.getDisplayName(), Component.translatable(KEY + "stage." + STAGES[FollowUps.stage(player)])),
                 Component.translatable(KEY + "energy", OmoriBattle.energy(player), BattleState.MAX_ENERGY,
@@ -127,6 +127,10 @@ public final class FollowUpCommand {
         FollowUp what = FollowUp.byId(StringArgumentType.getString(ctx, "followup"));
         if (what == null) {
             throw new SimpleCommandExceptionType(Component.translatable(KEY + "no_followup")).create();
+        }
+        if (what == FollowUp.TRICKSHOT) {
+            // (It needs whom to throw at: picked on its wheel.)
+            throw new SimpleCommandExceptionType(Component.translatable(KEY + "needs_target", what.displayName())).create();
         }
         int done = 0;
         for (ServerPlayer player : targets) {

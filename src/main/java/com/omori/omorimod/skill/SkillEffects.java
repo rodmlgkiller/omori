@@ -436,6 +436,14 @@ public final class SkillEffects {
     }
 
     /**
+     * What is left of {@code damage} of a skill of {@code caster}'s once {@code target}'s armor and what it feels have had
+     * their say (followup/HappyFollowUps: FRENZY's cuts, all of them reckoned at once, as FINAL STRIKE's are).
+     */
+    public static float afterArmorOf(ServerPlayer caster, LivingEntity target, float damage) {
+        return afterArmor(target, damage, OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL));
+    }
+
+    /**
      * RED HANDS: 4 hits of ATTACK x 3 against DEFENSE (armor) on one foe, while the red hands hold it (OMORI: 4
      * "action effect"s of "a.atk * 3 - b.def").
      */

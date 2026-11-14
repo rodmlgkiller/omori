@@ -43,6 +43,7 @@ public final class KnifeTrail {
         public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing, float limbSwingAmount,
                            float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
             FollowUpClient.trail(pose, buffers, player);
+            HappyClient.trail(pose, buffers, player);
         }
     }
 }
