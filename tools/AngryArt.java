@@ -16,6 +16,8 @@ import java.io.File;
  * its third, then thinner, and broken up dot by dot as OMORI's own pictures fade.</li>
  * <li>BLEEDING's heart over those that bleed (textures/effect/bleeding_heart.png; client/BleedingMarkers): OMORI's own
  * heart cut open, blood falling from it, eight pictures of it; and that heart all white.</li>
+ * <li>VULNERABLE's heart over those whose guard is down (textures/effect/vulnerable_heart.png; client/VulnerableMarkers):
+ * that heart broken in two, each half its own picture; and both all white.</li>
  * </ul>
  * args: the mod's assets/omori directory
  */
@@ -39,6 +41,38 @@ public class AngryArt {
         square(new File(particles, "blood_2.png"), 0, 2, 8, 4);
         slash(new File(assets, "textures/effect/laceration.png"));
         heart(new File(assets, "textures/effect/bleeding_heart.png"));
+        broken(new File(assets, "textures/effect/vulnerable_heart.png"));
+    }
+
+    /** Where that heart breaks in two: in each of its rows, the first pixel of its right half (a crack down it, from side to side as it goes). */
+    static final int[] BREAKS = {4, 4, 5, 4, 5, 4, 5, 4};
+
+    /**
+     * VULNERABLE's heart over those whose guard is down (client/VulnerableMarkers; the user's: "otro que indique que la
+     * entidad tiene el efecto vulnerable"): that same heart broken in two, as its effect's own picture is. Four pictures of
+     * 9 x 8 side by side: its left half, its right half (each where it is in the whole heart, the pixels along its crack
+     * its dark red: an edge of its own), and those two all white within their outline (what they go for a moment as the hit
+     * it was waiting for lands).
+     */
+    static void broken(File file) throws Exception {
+        int w = 9, h = HEART.length, outline = 0xFF000000, dark = 0xFF8E1414, red = 0xFFE0312E, glint = 0xFFFF9A8C;
+        BufferedImage out = new BufferedImage(w * 4, h, BufferedImage.TYPE_INT_ARGB);
+        for (int f = 0; f < 4; f++) {
+            boolean right = f % 2 == 1, white = f >= 2;
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    char c = HEART[y].charAt(x);
+                    if (c == '.' || x >= BREAKS[y] != right) {
+                        continue;
+                    }
+                    // (Along its crack: the last pixel of its left half, the first of its right one.)
+                    boolean crack = x == (right ? BREAKS[y] : BREAKS[y] - 1);
+                    out.setRGB(f * w + x, y, c == 'O' ? outline : white ? 0xFFFFFFFF : crack || c == 'd' ? dark : c == 'L' ? glint : red);
+                }
+            }
+        }
+        ImageIO.write(out, "png", file);
+        System.out.println(file.getName() + ": " + out.getWidth() + "x" + out.getHeight() + " (4 of " + w + "x" + h + ")");
     }
 
     /**

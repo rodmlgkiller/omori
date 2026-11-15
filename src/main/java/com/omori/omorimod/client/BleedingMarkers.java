@@ -43,9 +43,12 @@ public final class BleedingMarkers {
     private static final int FRAME_W = 9, FRAME_H = 16, DRIPS = 8, FRAMES = DRIPS + 1;
     private static final long DRIP_MS = 95;
     /** Blocks a pixel of it (its heart: 0.36 blocks wide); how high over its head its heart's own middle is, and with OBSERVE's eye there too. */
-    private static final float PIXEL = 0.04F, OVER_HEAD = 1.0F, OVER_EYE = 1.45F;
+    static final float PIXEL = 0.04F;
+    private static final float OVER_HEAD = 1.0F, OVER_EYE = 1.45F;
     /** ...and how far towards whoever looks it is drawn from there (blocks): before the numbers of what that one loses, which go up through there. */
     private static final float BEFORE = 0.3F;
+    /** With VULNERABLE's heart over it too (client/VulnerableMarkers): each this far to its own side of there (blocks), this one to the left. */
+    static final float ASIDE = 0.24F;
     /** As it loses HEART: how much bigger it jumps, for how long (ticks); and beating meanwhile, a little. */
     private static final float JUMP = 0.35F, JUMP_TICKS = 5;
 
@@ -101,13 +104,7 @@ public final class BleedingMarkers {
         int frame = (int) (Math.floorMod(now + entity.getId() * 137L, DRIP_MS * DRIPS) / DRIP_MS);
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        // (Over most: over its head. Over ABBI: over what of her is before one's eyes.)
-        DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick(), true);
-        float middle = ObservedMarkers.isObserved(entity.getId()) ? OVER_EYE : OVER_HEAD;
-        pose.translate(spot.from().x, spot.from().y + spot.top() + middle, spot.from().z);
-        Vec3 toCamera = mc.gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(event.getPartialTick()).add(spot.from()));
-        pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
-        pose.translate(0, 0, (float) Math.min(BEFORE, Math.hypot(toCamera.x, toCamera.z) * 0.4));
+        place(pose, entity, event.getPartialTick(), VulnerableMarkers.there(entity) ? -ASIDE : 0);
         pose.scale(size, size, size);
         Matrix4f matrix = pose.last().pose();
         VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.text(HEART));
@@ -120,6 +117,21 @@ public final class BleedingMarkers {
         }
         pose.popPose();
         drawn++;
+    }
+
+    /**
+     * Where a heart over that one goes ({@code pose} at its feet, as it is drawn): over its head, clear of its HEART bar
+     * (over OBSERVE's eye, where that is there too), turned to whoever looks, a little towards them, {@code aside} blocks
+     * to their right of its middle. This one's, and VULNERABLE's (client/VulnerableMarkers).
+     */
+    static void place(PoseStack pose, LivingEntity entity, float partialTick, float aside) {
+        // (Over most: over its head. Over ABBI: over what of her is before one's eyes.)
+        DrawnOver.Spot spot = DrawnOver.of(entity, partialTick, true);
+        float middle = ObservedMarkers.isObserved(entity.getId()) ? OVER_EYE : OVER_HEAD;
+        pose.translate(spot.from().x, spot.from().y + spot.top() + middle, spot.from().z);
+        Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(partialTick).add(spot.from()));
+        pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
+        pose.translate(aside, 0, (float) Math.min(BEFORE, Math.hypot(toCamera.x, toCamera.z) * 0.4));
     }
 
     private static void quad(VertexConsumer out, Matrix4f matrix, float half, float top, float bottom, int frame, int colour, float before) {

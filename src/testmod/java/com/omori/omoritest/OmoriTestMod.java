@@ -16050,7 +16050,38 @@ public final class OmoriTestMod {
         });
         step(2, () -> check("as this client saw it: blood thrown out of whom it stabbed",
                 com.omori.omorimod.client.AngryClient.sprayedForTests() > count[0] && com.omori.omorimod.client.BloodParticle.madeForTests() > 0));
-        serverCheck(12, "its next knife hit on it lands half as much again, and VULNERABLE is used up", player -> {
+        // VULNERABLE's heart over it, for an omori player (the user's: "a demas del corazon que has puesto para el sangrado otro
+        // que indique que la entidad tiene el efecto vulnerable como el que aplica crippling stab"): broken in two; beside
+        // BLEEDING's, where it bleeds too; and seen to break as the hit it was waiting for lands.
+        step(1, () -> {
+            if (mc.level.getEntity(done[0].getId()) instanceof net.minecraft.world.entity.LivingEntity living) {
+                cameraAt(living.position().add(2.0, 2.5, -2.0), living.position().add(0, 2.7, 0));
+            }
+            count[6] = com.omori.omorimod.client.VulnerableMarkers.drawnForTests();
+        });
+        step(5, () -> {
+            int left = com.omori.omorimod.client.VulnerableMarkers.leftForTests(done[0].getId());
+            LOGGER.info("[OMORITEST] VULNERABLE's heart: drawn {} times in 5 ticks; the husk known to be VULNERABLE for {} ticks more",
+                    com.omori.omorimod.client.VulnerableMarkers.drawnForTests() - count[6], left);
+            check("an omori player sees VULNERABLE's heart over whom its stab left so (this client knows for how long), and no BLEEDING's: it does not bleed",
+                    left > 1100 && left <= 1200 && mc.level.getEntity(done[0].getId()) instanceof net.minecraft.world.entity.LivingEntity living
+                            && com.omori.omorimod.client.VulnerableMarkers.shown(living) && !com.omori.omorimod.client.BleedingMarkers.shown(living)
+                            && com.omori.omorimod.client.VulnerableMarkers.drawnForTests() > count[6]);
+            screenshot("omoritest_angry_vulnerable_heart_1.png");
+        });
+        step(5, () -> screenshot("omoritest_angry_vulnerable_heart_2.png"));
+        commands(1, "effect give @e[type=husk,distance=..40] omori:bleeding 30");
+        step(6, () -> {
+            check("...bleeding too: both hearts over it, BLEEDING's and VULNERABLE's, side by side",
+                    mc.level.getEntity(done[0].getId()) instanceof net.minecraft.world.entity.LivingEntity living
+                            && com.omori.omorimod.client.VulnerableMarkers.shown(living) && com.omori.omorimod.client.BleedingMarkers.shown(living));
+            screenshot("omoritest_angry_vulnerable_heart_both_1.png");
+        });
+        step(5, () -> {
+            screenshot("omoritest_angry_vulnerable_heart_both_2.png");
+            count[7] = com.omori.omorimod.client.VulnerableMarkers.brokeForTests();
+        });
+        serverCheck(8, "its next knife hit on it lands half as much again, and VULNERABLE is used up", player -> {
             ANGRY_TAKEN.clear();
             done[0].invulnerableTime = 0;
             fullSwing(player);
@@ -16059,6 +16090,14 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] VULNERABLE: a knife hit of {} landed as {}", took == null ? "none" : took[0], took == null ? "none" : took[1]);
             return took != null && Math.abs(took[1] / took[0] - 1.5F) < 0.001 && !done[0].hasEffect(com.omori.omorimod.effect.ModEffects.VULNERABLE);
         });
+        step(2, () -> {
+            check("...and its heart is seen to break: gone from over it (BLEEDING's is still there)",
+                    com.omori.omorimod.client.VulnerableMarkers.brokeForTests() == count[7] + 1 && !com.omori.omorimod.client.VulnerableMarkers.vulnerable(done[0].getId())
+                            && com.omori.omorimod.client.BleedingMarkers.bleeds(done[0].getId()));
+            screenshot("omoritest_angry_vulnerable_heart_breaks_1.png");
+        });
+        step(3, () -> screenshot("omoritest_angry_vulnerable_heart_breaks_2.png"));
+        step(8, () -> screenshot("omoritest_angry_vulnerable_heart_gone.png"));
         serverCheck(14, "...and the one after that as ever", player -> {
             ANGRY_TAKEN.clear();
             done[0].invulnerableTime = 0;

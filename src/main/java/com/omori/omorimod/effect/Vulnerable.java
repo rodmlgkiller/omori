@@ -41,6 +41,8 @@ public final class Vulnerable {
             return;
         }
         event.setNewDamage(event.getNewDamage() * ModEffects.VULNERABLE_HIT);
+        // (Seen to break, by those that see its heart over it: client/VulnerableMarkers.)
+        VulnerableSync.struck(hurt);
         hurt.removeEffect(ModEffects.VULNERABLE);
         hurt.level().playSound(null, hurt.getX(), hurt.getY(), hurt.getZ(), ModSounds.CRITICAL_HIT.get(),
                 hurt instanceof Player ? SoundSource.HOSTILE : SoundSource.PLAYERS, 1, 1);
