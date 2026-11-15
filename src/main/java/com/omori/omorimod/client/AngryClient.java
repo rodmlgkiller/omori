@@ -64,7 +64,8 @@ import static com.omori.omorimod.client.FollowUpMotion.ease;
  * ({@link #spray}), LACERATION's cut seen before it (client/LacerationSlash), an impact frame and its screen knocked as
  * its last cut tears out;</li>
  * <li>this client's player's body is the motion's, not its keys', in its stab, its LACERATION and what its TERMINATE ends
- * in ({@link #onPlayerTick}); behind its arms it walks as it will, its attack and use keys its charge's alone
+ * in ({@link #onPlayerTick}); its stab and its LACERATION it sees itself make: its knife arm before its own eyes
+ * ({@link #ownHand}, as client/AngryOwnEyes has it); behind its arms it walks as it will, its attack and use keys its charge's alone
  * (client/WrathGame), both its arms up before its own eyes ({@link #onRenderHand}), its view shaken with its wrath, those
  * near it outlined in red ({@link #glows});</li>
  * <li>what its TERMINATE ends in is seen from out of its head (client/ChaseCamera): over its shoulder as it comes in, from
@@ -80,6 +81,9 @@ public final class AngryClient {
     private static final Clip STAB = AngryMotion.stab(AngryFollowUps.STAB_AT, AngryFollowUps.STAB_TICKS),
             LACERATE = AngryMotion.lacerate(AngryFollowUps.LACERATION_CUTS, AngryFollowUps.LACERATION_TICKS), UNGUARD = AngryMotion.unguard(UNGUARD_TICKS),
             EXECUTED = AngryMotion.executed(AngryFollowUps.EXEC_STAB, AngryFollowUps.EXEC_TWIST, AngryFollowUps.EXEC_RIP, AngryFollowUps.EXEC_RIP + 3);
+    /** Its stab and its LACERATION as its own player sees them: its knife arm before its own eyes ({@link #ownHand}). */
+    private static final AngryOwnEyes.Take OWN_STAB = AngryOwnEyes.stab(AngryFollowUps.STAB_AT, AngryFollowUps.STAB_TICKS),
+            OWN_LACERATE = AngryOwnEyes.lacerate(AngryFollowUps.LACERATION_CUTS, AngryFollowUps.LACERATION_TICKS);
     /** What its TERMINATE ends in, for a target whose chest is low, as high as its own, and high. */
     private static final Clip[] EXECUTE = new Clip[3];
     /** How high over OMORI's feet a target's chest is for each of those (blocks). */
@@ -124,6 +128,8 @@ public final class AngryClient {
         int shown;
         /** This client's player's own: what of it has been felt (its blows: so many of them). */
         int felt;
+        /** ...and whether its knife has been set to come up again as the game holds it (its own arm before its eyes about to go: {@link #ownHand}). */
+        boolean handBack;
 
         Act(int act, int other, long start, int ticks) {
             this.act = act;
@@ -154,6 +160,12 @@ public final class AngryClient {
     private static Vec3 sideEye;
     /** For tests: how many drops of blood these have thrown so far. */
     private static int sprayed;
+    /** For tests: how many times its own knife arm has been drawn before its own eyes, and the last time: {what it was in, how far into it, where its fist was (right, up, ahead), 1 with its knife in it}. */
+    private static int ownDrawn;
+    @Nullable
+    private static float[] ownLast;
+    /** For tests: its own knife arm drawn as it is this far into it (ticks), whatever the time; NaN: as it goes. */
+    private static float ownAt = Float.NaN;
 
     private AngryClient() {
     }
@@ -579,22 +591,22 @@ public final class AngryClient {
                 }
                 if (mine && act.felt == 0 && t >= AngryFollowUps.STAB_AT - 1) {
                     act.felt = 1;
-                    mc.player.swing(InteractionHand.MAIN_HAND, false);
                     CameraShake.shake(160, 40, 0.9F, true);
                 }
+                handBack(mc, act, mine, t);
             }
             case AngryActPayload.LACERATE -> {
                 // (Its body turns as its player does, until its cut: it goes the way it faces then.)
                 if (t < AngryFollowUps.LACERATION_CUTS) {
                     act.faces = entity.getYRot();
-                } else if (act.shown == 0) {
+                } else if (act.shown == 0 && (!mine || Float.isNaN(ownAt))) {
                     act.shown = 1;
                     LacerationSlash.show(entity, act.faces);
                     if (mine) {
-                        mc.player.swing(InteractionHand.MAIN_HAND, false);
                         CameraShake.shake(260, 45, 1.6F, true);
                     }
                 }
+                handBack(mc, act, mine, t);
             }
             case AngryActPayload.GUARD -> act.faces = entity.getYRot();
             case AngryActPayload.EXECUTE -> {
@@ -659,6 +671,17 @@ public final class AngryClient {
         }
         if (!Float.isNaN(act.faces)) {
             entity.yBodyRot = entity.yBodyRotO + Mth.clamp(Mth.wrapDegrees(act.faces - entity.yBodyRotO), -FACE_TURN, FACE_TURN);
+        }
+    }
+
+    /**
+     * This client's player's stab or LACERATION about to end: its knife as the game holds it out is set to come up from
+     * under its view again (as one just taken in hand), where its own arm has just gone down out of sight ({@link #ownHand}).
+     */
+    private static void handBack(Minecraft mc, Act act, boolean mine, float t) {
+        if (mine && !act.handBack && t >= act.ticks - 1) {
+            act.handBack = true;
+            mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
         }
     }
 
@@ -813,6 +836,10 @@ public final class AngryClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer me = mc.player;
         Act mine = mine();
+        if (me != null && mine != null && (mine.act == AngryActPayload.STAB || mine.act == AngryActPayload.LACERATE)) {
+            ownHand(event, mc, me, mine);
+            return;
+        }
         if (me == null || mine == null || mine.act != AngryActPayload.GUARD && (mine.act != AngryActPayload.PRIMED || mine.time() >= 5)) {
             return;
         }
@@ -845,6 +872,58 @@ public final class AngryClient {
             }
             pose.popPose();
         }
+    }
+
+    /**
+     * Its stab and its LACERATION, in its own eyes (the user's: "al hacer un golpe con la skill 1 se vera en primera persona
+     * el movimiento de apuñalada con el brazo y el cuchillo y igual con laceration"): not its knife held out as the game
+     * holds it, but its knife arm itself as client/AngryOwnEyes has it at this moment: its skin's own arm, bending at its
+     * elbow, its knife in its fist as it is held for all to see; trembling as its stab is pressed in. Its other hand as ever.
+     */
+    private static void ownHand(RenderHandEvent event, Minecraft mc, LocalPlayer me, Act mine) {
+        boolean main = event.getHand() == InteractionHand.MAIN_HAND;
+        // (One whose knife hand is its left: its knife arm is drawn on its right all the same, as all see it; nothing else there.)
+        if (!main && me.getMainArm() != net.minecraft.world.entity.HumanoidArm.LEFT) {
+            return;
+        }
+        event.setCanceled(true);
+        if (!main) {
+            return;
+        }
+        float t = Float.isNaN(ownAt) ? mine.time() : ownAt;
+        float[] v = new float[AngryOwnEyes.CHANNELS];
+        boolean stab = mine.act == AngryActPayload.STAB;
+        (stab ? OWN_STAB : OWN_LACERATE).sample(t, v);
+        if (stab && Float.isNaN(ownAt)) {
+            // Pressed in: its fist shaking with it, less and less.
+            float since = t - AngryFollowUps.STAB_AT;
+            if (since > 0 && since < 6) {
+                float much = 0.012F * (1 - since / 6);
+                long now = Util.getMillis();
+                v[AngryOwnEyes.RIGHT] += much * (float) Math.sin(now / 13.0);
+                v[AngryOwnEyes.UP] += much * (float) Math.sin(now / 17.0 + 1.1);
+                v[AngryOwnEyes.ROLL] += much * 6 * (float) Math.sin(now / 15.0 + 0.5);
+            }
+        }
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.mulPose(AngryOwnEyes.arm(v));
+        BentLimbs.ownArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
+        pose.popPose();
+        net.minecraft.world.item.ItemStack held = KnifeDisplay.shown(me, InteractionHand.MAIN_HAND, me.getMainHandItem());
+        if (!held.isEmpty()) {
+            pose.pushPose();
+            pose.mulPose(AngryOwnEyes.knife(v));
+            // (From its arm's own space to what is in its fist: as the game's own layer of held things puts it there.)
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            pose.mulPose(Axis.YP.rotationDegrees(180));
+            pose.translate(1 / 16F, 0.125F, -0.625F);
+            mc.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(me, held, net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose,
+                    event.getMultiBufferSource(), event.getPackedLight());
+            pose.popPose();
+        }
+        ownDrawn++;
+        ownLast = new float[]{mine.act, t, v[AngryOwnEyes.RIGHT], v[AngryOwnEyes.UP], v[AngryOwnEyes.AHEAD], held.isEmpty() ? 0 : 1};
     }
 
     /** Its view shaken with its wrath (the user's: "empezaran a vibrar y tambalearse mas los textos y pantalla"): a fine tremble, and a slow sway; a little of it left while its wrath is kept. */
@@ -990,6 +1069,22 @@ public final class AngryClient {
     /** For tests: how many drops of blood these have thrown so far. */
     public static int sprayedForTests() {
         return sprayed;
+    }
+
+    /** For tests: how many times this client's player's own knife arm has been drawn before its own eyes (its stab, its LACERATION). */
+    public static int ownDrawnForTests() {
+        return ownDrawn;
+    }
+
+    /** For tests: the last time it was: {what it was in (AngryActPayload's), how far into it (ticks), where its fist was (right, up, ahead: blocks from its eyes), 1 with its knife in it}, or null. */
+    @Nullable
+    public static float[] ownLastForTests() {
+        return ownLast == null ? null : ownLast.clone();
+    }
+
+    /** For tests: its own knife arm drawn before its eyes as it is {@code t} ticks into its stab or its LACERATION, whatever the time (NaN: as it goes again). */
+    public static void ownAtForTests(float t) {
+        ownAt = t;
     }
 
     /** For tests: that one as if told to be seen doing that, from now, for that long. */

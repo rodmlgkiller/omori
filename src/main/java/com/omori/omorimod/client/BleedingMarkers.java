@@ -1,0 +1,155 @@
+package com.omori.omorimod.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.classes.ClassUtil;
+import com.omori.omorimod.classes.OmoriClassRules;
+import com.omori.omorimod.effect.Bleeding;
+import com.omori.omorimod.network.BleedingPayload;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import org.joml.Matrix4f;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * BLEEDING's heart over those that bleed, for omori players (the user's: "ahora los jugadores omori podran ver el corazon
+ * del effecto de laceration en las entidades que tengan el efecto"), as OBSERVE's eye is over those OBSERVED
+ * (client/ObservedMarkers): OMORI's own heart (the one beside its portrait: textures/gui/plot_armor.png's), cut open,
+ * blood falling from it drop after drop (textures/effect/bleeding_heart.png: tools/AngryArt), upright over its head,
+ * clear of its HEART bar (over OBSERVE's eye, where that is there too), until it bleeds no more. Each time it loses HEART
+ * to it (effect/Bleeding: every two seconds, told by how long it has left) its heart jumps and goes white for a moment.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
+public final class BleedingMarkers {
+
+    /** Its pictures side by side: the heart with its drops falling, {@link #DRIPS} of them; then the heart all white. Each 9 x 16: the heart is its upper half. */
+    private static final ResourceLocation HEART = OmoriSprites.rl("textures/effect/bleeding_heart.png");
+    private static final int FRAME_W = 9, FRAME_H = 16, DRIPS = 8, FRAMES = DRIPS + 1;
+    private static final long DRIP_MS = 95;
+    /** Blocks a pixel of it (its heart: 0.36 blocks wide); how high over its head its heart's own middle is, and with OBSERVE's eye there too. */
+    private static final float PIXEL = 0.04F, OVER_HEAD = 1.0F, OVER_EYE = 1.45F;
+    /** ...and how far towards whoever looks it is drawn from there (blocks): before the numbers of what that one loses, which go up through there. */
+    private static final float BEFORE = 0.3F;
+    /** As it loses HEART: how much bigger it jumps, for how long (ticks); and beating meanwhile, a little. */
+    private static final float JUMP = 0.35F, JUMP_TICKS = 5;
+
+    /** Entity id -> when it stops bleeding (client clock). Only touched on the client main thread. */
+    private static final Map<Integer, Long> BLEEDS_UNTIL = new HashMap<>();
+    /** For tests: how many hearts have been drawn so far. */
+    private static int drawn;
+
+    static {
+        BleedingPayload.clientHandler = payload -> {
+            if (payload.ticks() <= 0) {
+                BLEEDS_UNTIL.remove(payload.entityId());
+            } else {
+                BLEEDS_UNTIL.put(payload.entityId(), Util.getMillis() + payload.ticks() * 50L);
+            }
+        };
+    }
+
+    private BleedingMarkers() {
+    }
+
+    /** Loads this class at startup, so the payload handler above is set before anything bleeds. */
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+    }
+
+    /** Whether that one is known to bleed now. */
+    public static boolean bleeds(int entityId) {
+        Long until = BLEEDS_UNTIL.get(entityId);
+        return until != null && until > Util.getMillis();
+    }
+
+    /** Whether this client's player sees its heart over that one now: an omori player, of another that bleeds. */
+    public static boolean shown(LivingEntity entity) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && entity != mc.player && bleeds(entity.getId()) && ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI);
+    }
+
+    @SubscribeEvent
+    public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
+        Minecraft mc = Minecraft.getInstance();
+        LivingEntity entity = event.getEntity();
+        if (!shown(entity) || entity.isInvisible()) {
+            return;
+        }
+        long now = Util.getMillis();
+        // How long since it last lost HEART to it (ticks): it does when what it has left of it is one over a whole two seconds.
+        float left = (BLEEDS_UNTIL.get(entity.getId()) - now) / 50F, since = Mth.positiveModulo(Bleeding.EVERY + 1 - left, Bleeding.EVERY);
+        float jump = since < JUMP_TICKS ? (1 - since / JUMP_TICKS) : 0;
+        // (Beating meanwhile: two small beats a second, each entity's on its own time.)
+        float beat = (float) Math.pow(Math.max(0, Math.sin((now + entity.getId() * 211L) / 1000.0 * Math.PI * 2)), 6);
+        float size = 1 + JUMP * jump * jump + 0.06F * beat;
+        int frame = (int) (Math.floorMod(now + entity.getId() * 137L, DRIP_MS * DRIPS) / DRIP_MS);
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        // (Over most: over its head. Over ABBI: over what of her is before one's eyes.)
+        DrawnOver.Spot spot = DrawnOver.of(entity, event.getPartialTick(), true);
+        float middle = ObservedMarkers.isObserved(entity.getId()) ? OVER_EYE : OVER_HEAD;
+        pose.translate(spot.from().x, spot.from().y + spot.top() + middle, spot.from().z);
+        Vec3 toCamera = mc.gameRenderer.getMainCamera().getPosition().subtract(entity.getPosition(event.getPartialTick()).add(spot.from()));
+        pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
+        pose.translate(0, 0, (float) Math.min(BEFORE, Math.hypot(toCamera.x, toCamera.z) * 0.4));
+        pose.scale(size, size, size);
+        Matrix4f matrix = pose.last().pose();
+        VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.text(HEART));
+        // (Its heart's own middle: four pixels down its picture, of sixteen.)
+        float half = FRAME_W * PIXEL / 2, top = 4 * PIXEL, bottom = top - FRAME_H * PIXEL;
+        quad(out, matrix, half, top, bottom, frame, 0xFFFFFFFF, 0);
+        if (jump > 0) {
+            // (Gone white as it loses HEART: its white one just before it.)
+            quad(out, matrix, half, top, bottom, DRIPS, (int) (255 * jump) << 24 | 0xFFFFFF, 0.002F);
+        }
+        pose.popPose();
+        drawn++;
+    }
+
+    private static void quad(VertexConsumer out, Matrix4f matrix, float half, float top, float bottom, int frame, int colour, float before) {
+        float u0 = frame / (float) FRAMES, u1 = (frame + 1) / (float) FRAMES;
+        int light = SpriteSink.FULL_BRIGHT;
+        out.addVertex(matrix, -half, top, before).setColor(colour).setUv(u0, 0).setLight(light);
+        out.addVertex(matrix, -half, bottom, before).setColor(colour).setUv(u0, 1).setLight(light);
+        out.addVertex(matrix, half, bottom, before).setColor(colour).setUv(u1, 1).setLight(light);
+        out.addVertex(matrix, half, top, before).setColor(colour).setUv(u1, 0).setLight(light);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        long now = Util.getMillis();
+        BLEEDS_UNTIL.values().removeIf(until -> until <= now);
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        BLEEDS_UNTIL.clear();
+    }
+
+    /** For tests: how many hearts have been drawn so far. */
+    public static int drawnForTests() {
+        return drawn;
+    }
+
+    /** For tests: how long that one is known to bleed for still (ticks), or 0. */
+    public static int leftForTests(int entityId) {
+        Long until = BLEEDS_UNTIL.get(entityId);
+        return until == null ? 0 : (int) Math.max(0, (until - Util.getMillis()) / 50);
+    }
+}

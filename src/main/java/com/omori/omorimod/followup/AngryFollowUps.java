@@ -6,6 +6,8 @@ import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.ModParticles;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.network.AngryActPayload;
 import com.omori.omorimod.network.AngryStepPayload;
 import com.omori.omorimod.network.ShakePayload;
@@ -63,15 +65,16 @@ import java.util.UUID;
  * {@link #LACERATION_DEEP} before it, the way it faces then: {@link #LACERATION_HARD} knife hits' worth each (a skill's
  * hit), and BLEEDING for half a minute (effect/Bleeding).</li>
  * <li>TERMINATE ({@link #begin}): behind its arms for up to {@link #GUARD_TICKS} ticks (ended sooner by its use key), what
- * hurts it {@link #GUARD_TAKES} of what it would be, hitting nothing itself; its wrath, 1 at first, grows meanwhile: by
- * each line its player stops on its heart (its own client's count, client/WrathGame: {@link #LINE_LEAST} to
+ * hurts it {@link #GUARD_TAKES} of what it would be, hitting nothing itself, a stage angrier every two seconds of it (as
+ * far as FURIOUS; heard, not said); its wrath, 1 at first, grows meanwhile: by each line its player stops on its heart
+ * (its own client's count, client/WrathGame: one line at a time, the next as that one is stopped; {@link #LINE_LEAST} to
  * {@link #LINE_MOST} by how near its middle; {@link #step}), and by what it takes ({@link #HURT_PER} hundredths of its
  * HEART for a whole point). Then, for {@link #PRIMED_TICKS} ticks, whom its knife hits first it runs through
- * ({@link #execute}): its knife into it ({@link #FIRST_SHARE} of all it deals), turned in it ({@link #TWISTS} times
- * {@link #TWIST_SHARE}), and up out of it (the rest), which throws it up; all of it {@link #TERMINATE_HARD} knife hits'
- * worth times its wrath; none of those can MISS, each critical or not as any hit. Neither of them does anything meanwhile,
- * nothing hurts OMORI, and whom it is done to does not die of it before its last cut (what a blow could not take from it
- * is that cut's).</li>
+ * ({@link #execute}): its knife into it ({@link #FIRST_SHARE} of all it deals; it bleeds from then, ten seconds for each
+ * point of its wrath), turned in it ({@link #TWISTS} times {@link #TWIST_SHARE}), and up out of it (the rest), which
+ * throws it up; all of it {@link #TERMINATE_HARD} knife hits' worth times its wrath; none of those can MISS, each critical
+ * or not as any hit. Neither of them does anything meanwhile, nothing hurts OMORI, and whom it is done to does not die of
+ * it before its last cut (what a blow could not take from it is that cut's).</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
@@ -104,10 +107,20 @@ public final class AngryFollowUps {
     public static final int GUARD_TICKS = 200, PRIMED_TICKS = 800;
     /** Behind its arms, what hurts it is this much of what it would be. */
     public static final float GUARD_TAKES = 0.7F;
-    /** Its lines: the first this long after it begins, one more this often (ticks: three tenths of a second), this many in all. */
-    public static final int LINE_FIRST = 12, LINE_EVERY = 6, LINES = 30;
+    /**
+     * Its lines: the first this long after it begins (ticks); then one at a time, the next as the one before it is stopped,
+     * with nothing between them (the user's: "en vez de acomularse solo saldra una cuando la anterior sea fijada sin
+     * cooldown entre si"); no more of them told of than this many a tick (more than a hand stops).
+     */
+    public static final int LINE_FIRST = 12;
+    private static final int LINES_A_TICK = 2;
     /** What a line stopped on its heart adds to its wrath: right through its middle; by its very edge. */
-    public static final float LINE_MOST = 0.2F, LINE_LEAST = 0.05F;
+    public static final float LINE_MOST = 0.4F, LINE_LEAST = 0.05F;
+    /**
+     * Behind its arms it is a stage angrier this often (ticks: every two seconds), as far as FURIOUS: heard, not said (the
+     * user's: "subira un nivel de emocion de rabia sin texto pero con el sonido como con frenzy").
+     */
+    public static final int ANGRIER_EVERY = 40;
     /** What it takes behind its arms adds to its wrath: a whole point for this many hundredths of all its HEART. */
     public static final float HURT_PER = 20;
     /** A line stopped as its charge ended is still taken this long after (ticks: its client's word on its way). */
@@ -117,6 +130,8 @@ public final class AngryFollowUps {
     /** ...its first stab's share of that; each turn of its knife's, and how many of them; its last cut's: the rest. */
     public static final float FIRST_SHARE = 0.2F, TWIST_SHARE = 0.01F;
     public static final int TWISTS = 10;
+    /** Its stab leaves whom it is done to BLEEDING: this long for each point of its wrath (ticks: the user's ten seconds times its multiplier). */
+    public static final int EXEC_BLEEDS = 20 * 10;
     /** When each falls (ticks after its knife hit): its stab; the first turn of its knife (one a tick from then); its last cut; and how long all of it lasts. */
     public static final int EXEC_STAB = 9, EXEC_TWIST = 22, EXEC_RIP = 38, EXEC_TICKS = 72;
     /**
@@ -141,10 +156,9 @@ public final class AngryFollowUps {
         boolean mindOff, letGo;
         @Nullable
         Pin pin;
-        /** TERMINATE: its wrath; what of it came from what it took; which of its lines have been said of, and the next one to be. */
+        /** TERMINATE: its wrath; what of it came from what it took; the next of its lines to be said of; how many times it has got angrier behind its arms. */
         float wrath = 1, hurt;
-        boolean[] lines = new boolean[0];
-        int nextLine;
+        int nextLine, angrier;
         /** ...all it deals, its target's armor had its say; what its blows so far could not take from one not to die yet; whether its last cut is falling now. */
         float total, carry;
         boolean ripping;
@@ -267,7 +281,6 @@ public final class AngryFollowUps {
             SkillEffects.later(LACERATION_CUTS, () -> lacerate(player, going));
         } else {
             Going going = new Going(what, GUARDING, now, now + GUARD_TICKS);
-            going.lines = new boolean[LINES];
             GOING.put(player.getUUID(), going);
             LAST_END.put(player.getUUID(), new float[]{1, 0, 0, 0});
             act(player, null, AngryActPayload.GUARD, GUARD_TICKS, 100);
@@ -330,6 +343,14 @@ public final class AngryFollowUps {
             case GUARDING -> {
                 if (now >= going.until) {
                     primed(player, going);
+                } else if ((now - going.phaseAt) / ANGRIER_EVERY > going.angrier) {
+                    // One stage angrier every two seconds of it, heard, not said (as a FRENZY makes it happier).
+                    going.angrier = (int) ((now - going.phaseAt) / ANGRIER_EVERY);
+                    Emotion feels = EmotionUtil.get(player);
+                    Emotion next = feels == Emotion.ANGRY ? Emotion.ENRAGED : feels == Emotion.ENRAGED ? Emotion.FURIOUS : null;
+                    if (next != null) {
+                        EmotionUtil.setAndSync(player, next);
+                    }
                 }
             }
             case PRIMED -> {
@@ -497,10 +518,10 @@ public final class AngryFollowUps {
         } else if (step == AngryStepPayload.LINE) {
             boolean charging = going.phase == GUARDING || going.phase == PRIMED && now - going.phaseAt <= LINE_GRACE;
             long charged = going.phase == GUARDING ? now - going.phaseAt : GUARD_TICKS;
-            if (!charging || data < going.nextLine || data >= going.lines.length || going.lines[data] || charged < LINE_FIRST + (long) data * LINE_EVERY - 3) {
+            // (Each line once, in turn; none before the first is there; no more of them than a hand could have stopped by now.)
+            if (!charging || data < going.nextLine || charged < LINE_FIRST - 3 || data > (charged - LINE_FIRST + 4) * LINES_A_TICK) {
                 return;
             }
-            going.lines[data] = true;
             going.nextLine = data + 1;
             float adds = Math.min(LINE_MOST, more / 1000F);
             if (adds > 0) {
@@ -596,6 +617,11 @@ public final class AngryFollowUps {
             sound(target, "angry.wound", 0.9F, 0.8F);
             ModSounds.playAt(target, ModSounds.KNIFE_HIT);
             blood(target, 22, 0.18);
+            // Run through, it bleeds: ten seconds for each point of its wrath (the user's: "despues de la apuñalada aplicara el
+            // effecto de bleeding por 10 segudos x multiplicador de daño final").
+            if (SkillEffects.stillThere(target)) {
+                target.addEffect(new MobEffectInstance(ModEffects.BLEEDING, Math.round(EXEC_BLEEDS * going.wrath), 0), player);
+            }
         } else {
             if (which == 1) {
                 sound(target, "angry.twist", 1, 1);

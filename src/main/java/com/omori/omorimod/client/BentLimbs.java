@@ -147,7 +147,28 @@ public final class BentLimbs {
                              float top, float joint, float grow, float bend) {
         pose.pushPose();
         part.translateAndRotate(pose);
-        PoseStack.Pose at = pose.last();
+        box(pose.last(), out, light, overlay, u, v, x, w, top, joint, grow, bend);
+        pose.popPose();
+    }
+
+    /**
+     * A player's own right arm drawn where {@code pose} is (its arm's own space: its shoulder's joint at none, y down it,
+     * a model's pixel a sixteenth), bent {@code elbow} radians at its elbow (forward), its sleeve over it if it shows one:
+     * before its own eyes (client/AngryClient: its stab and its LACERATION, as client/AngryOwnEyes has them).
+     */
+    public static void ownArm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float elbow) {
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(player.getSkin().texture()));
+        int w = player.getSkin().model() == PlayerSkin.Model.SLIM ? 3 : 4;
+        int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        box(pose.last(), out, light, overlay, 40, 16, 1 - w, w, -2, ELBOW, 0, -elbow);
+        if (player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE)) {
+            box(pose.last(), out, light, overlay, 40, 32, 1 - w, w, -2, ELBOW, 0.25F, -elbow);
+        }
+    }
+
+    /** That limb's two halves where {@code at} is (its own space, from its hip or shoulder). */
+    private static void box(PoseStack.Pose at, VertexConsumer out, int light, int overlay, int u, int v, float x, int w, float top, float joint,
+                            float grow, float bend) {
         float x0 = x - grow, x1 = x + w + grow, z0 = -2 - grow, z1 = 2 + grow, y0 = top - grow, y1 = top + 12 + grow;
         float cut = (float) Math.tan(bend / 2), cos = Mth.cos(bend), sin = Mth.sin(bend);
         // The corners as the player model numbers them: 0-3 at the front (z0), 4-7 at the back (z1); 0, 1, 4, 5 at the
@@ -177,7 +198,6 @@ public final class BentLimbs {
         face(out, at, lower, 1, 0, 3, 2, a, sJoint, b, s1, 0, sin, -cos, light, overlay);
         face(out, at, lower, 5, 1, 2, 6, b, sJoint, c, s1, 1, 0, 0, light, overlay);
         face(out, at, lower, 4, 5, 6, 7, c, sJoint, d, s1, 0, -sin, cos, light, overlay);
-        pose.popPose();
     }
 
     /**

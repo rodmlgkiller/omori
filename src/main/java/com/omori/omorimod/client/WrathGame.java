@@ -39,8 +39,10 @@ import java.util.Random;
  * window's own pixels, by its height: {@link #unit}); at its top, in bright red, its "Wrath Damage multiplier", x1.0 at
  * first.
  * <p>
- * Every three tenths of a second a red line comes, turning about its own middle, until its player clicks: its attack
- * key stops the oldest line still turning, with a flash and a sound, and leaves it there in dark maroon. Stopped where
+ * A red line comes, turning about its own middle, long enough to go off its screen both ways, until its player clicks:
+ * its attack key stops it, with a flash and a sound, and leaves it there in dark maroon; and the next one comes at once,
+ * one at a time, with nothing between them (the user's: "tendran rango hasta salirse de la pantalla por ambas direcciones
+ * y en vez de acomularse solo saldra una cuando la anterior sea fijada sin cooldown entre si"). Stopped where
  * any of it is on the heart, it adds to its wrath: {@link AngryFollowUps#LINE_MOST} right through the heart's middle,
  * down to {@link AngryFollowUps#LINE_LEAST} by its very edge; clear of it, nothing. What its OMORI takes meanwhile adds to
  * it too (the server's count: {@link #hurt}). Each thing added shows under its total for a moment. The more wrath, the
@@ -59,10 +61,12 @@ public final class WrathGame {
     private static final float DARK = 0.7F;
     private static final long DARKENS = 380, GOES = 320;
     /**
-     * Its lines (in the heart's own pixels): how long each is to either side of its middle; how far from the heart's middle
-     * theirs are; how fast they turn (turns a second), the first of them and the last.
+     * Its lines (in the heart's own pixels): how far from the heart's middle theirs are; how fast they turn (turns a
+     * second), as its charge begins and as it ends. (Each as long as it takes to go off the screen both ways.)
      */
-    private static final float HALF = 26, NEAREST = 8, FURTHEST = 19, SLOWEST = 0.42F, FASTEST = 0.78F;
+    private static final float NEAREST = 8, FURTHEST = 19, SLOWEST = 0.42F, FASTEST = 0.78F;
+    /** Those stopped that are still drawn: the last this many (each fainter the more have been stopped since). */
+    private static final int KEPT = 70;
     /** A line stopped: how long its flash lasts, how long what it added shows under the total (ms). */
     private static final long FLASH = 110, SHOWS = 1300;
     private static final int RED = 0xFF2A2A, HOT = 0xFFD2B4, MAROON = 0x6A0D18, DULL = 0x3A1218, VALUE = 0xFF1E1E;
@@ -211,7 +215,8 @@ public final class WrathGame {
             finish();
             return;
         }
-        while (spawned < AngryFollowUps.LINES && t >= AngryFollowUps.LINE_FIRST + spawned * AngryFollowUps.LINE_EVERY) {
+        // (Its first line; each one after it comes as the one before it is stopped: stop.)
+        if (spawned == 0 && t >= AngryFollowUps.LINE_FIRST) {
             spawn(now);
         }
         // Its heart, heard: the faster and the louder the more wrath.
@@ -223,10 +228,10 @@ public final class WrathGame {
         }
     }
 
-    /** One more line: its middle somewhere about the heart, turning one way or the other, not on the heart as it comes. */
+    /** One more line: its middle somewhere about the heart, turning one way or the other (faster the further into its charge), not on the heart as it comes. */
     private static void spawn(long now) {
         int index = spawned++;
-        float through = index / (float) Math.max(1, AngryFollowUps.LINES - 1);
+        float through = Mth.clamp(time() / AngryFollowUps.GUARD_TICKS, 0, 1);
         float where = random.nextFloat() * Mth.TWO_PI, far = Mth.lerp(random.nextFloat(), NEAREST, FURTHEST);
         float x = Mth.cos(where) * far, y = Mth.sin(where) * far * 0.8F;
         float speed = Mth.lerp(through, SLOWEST, FASTEST) * (0.85F + 0.3F * random.nextFloat()) * (random.nextBoolean() ? 1 : -1);
@@ -235,17 +240,16 @@ public final class WrathGame {
         LINES.add(new Line(index, now, x, y, from, speed));
     }
 
-    /** How far from the heart's middle a line through {@code x}, {@code y} at that angle passes at its nearest (the heart's pixels): no further along it than it is long. */
+    /** How far from the heart's middle a line through {@code x}, {@code y} at that angle passes at its nearest (the heart's pixels): it has no ends. */
     static float passes(float x, float y, float angle) {
-        float dx = Mth.cos(angle), dy = Mth.sin(angle);
-        float along = Mth.clamp(-(x * dx + y * dy), -HALF, HALF);
-        return (float) Math.hypot(x + dx * along, y + dy * along);
+        return Math.abs(x * Mth.sin(angle) - y * Mth.cos(angle));
     }
 
     /** Whether any of that line is on the heart's picture. */
     static boolean touches(float x, float y, float angle) {
-        float dx = Mth.cos(angle), dy = Mth.sin(angle);
-        for (float along = -HALF; along <= HALF; along += 0.2F) {
+        float dx = Mth.cos(angle), dy = Mth.sin(angle), nearest = -(x * dx + y * dy);
+        // (Where it passes nearest the heart's middle, and as far to either side of that as the heart reaches.)
+        for (float along = nearest - 7; along <= nearest + 7; along += 0.2F) {
             int px = Mth.floor(x + dx * along + MIDDLE_X), py = Mth.floor(y + dy * along + MIDDLE_Y);
             if (py >= 0 && py < HEART_ROWS.length && px >= 0 && px < 9 && (HEART_ROWS[py] >> (8 - px) & 1) != 0) {
                 return true;
@@ -263,7 +267,7 @@ public final class WrathGame {
         return AngryFollowUps.LINE_LEAST + (AngryFollowUps.LINE_MOST - AngryFollowUps.LINE_LEAST) * near;
     }
 
-    /** Its attack key pressed now: the oldest line still turning is stopped as it is. */
+    /** Its attack key pressed now: the line that is turning is stopped as it is (and the next one comes). */
     private static void click() {
         if (!on) {
             return;
@@ -287,12 +291,19 @@ public final class WrathGame {
         PacketDistributor.sendToServer(new AngryStepPayload(AngryStepPayload.LINE, line.index, Math.round(line.added * 1000)));
         if (line.touched) {
             ADDED.add(new Added(String.format(Locale.ROOT, "+%.2f", line.added), now, false));
-            play("angry.line_hit", 0.9F, 0.8F + 2.2F * line.added);
+            play("angry.line_hit", 0.9F, 0.8F + 0.44F * line.added / AngryFollowUps.LINE_MOST);
             if (line.added >= AngryFollowUps.LINE_MOST * 0.9F) {
                 play("angry.shine", 0.5F, 1.5F);
             }
         } else {
             play("angry.line_miss", 0.8F, 0.75F);
+        }
+        // The next one at once: one at a time, nothing between them. (Those stopped long ago: no longer kept.)
+        while (LINES.size() > KEPT) {
+            LINES.remove(0);
+        }
+        if (on) {
+            spawn(now);
         }
     }
 
@@ -416,10 +427,14 @@ public final class WrathGame {
         // Its heart and its lines: all of it shaken together, the more wrath the more.
         float cx = width / 2F + jitter(now, 1, shake * 0.5F), cy = height / 2F + jitter(now, 2, shake * 0.5F);
         float beat = on ? Mth.clamp(1 - (now - lastBeat) / 220F, 0, 1) : 0, swell = 1 + (0.06F + 0.12F * fury) * beat * beat;
-        // (Those stopped first, under the heart's own picture's edge; those turning, over it.)
+        // (Those stopped first, under the heart's own picture: each fainter the more have been stopped since; the one turning, over it.)
+        int reach = (int) Math.ceil(Math.hypot(width, height)), stopped = 0;
+        for (Line line : LINES) {
+            stopped += line.stopped != 0 ? 1 : 0;
+        }
         for (Line line : LINES) {
             if (line.stopped != 0) {
-                line(graphics, line, cx, cy, u, now, shown, false);
+                line(graphics, line, cx, cy, u, reach, now, shown * Math.max(0.3F, 1 - 0.045F * --stopped));
             }
         }
         graphics.pose().pushPose();
@@ -438,11 +453,9 @@ public final class WrathGame {
         }
         graphics.setColor(1, 1, 1, 1);
         graphics.pose().popPose();
-        boolean oldest = true;
         for (Line line : LINES) {
             if (line.stopped == 0) {
-                line(graphics, line, cx, cy, u, now, shown, oldest);
-                oldest = false;
+                line(graphics, line, cx, cy, u, reach, now, shown);
             }
         }
         // At its top: its wrath, and under it what has just been added to it.
@@ -492,21 +505,21 @@ public final class WrathGame {
         graphics.pose().popPose();
     }
 
-    /** One of its lines: turning (the oldest: the one a click stops, bolder, its middle marked), or stopped (a flash, then dark maroon; dull, clear of the heart). */
-    private static void line(GuiGraphics graphics, Line line, float cx, float cy, int u, long now, float shown, boolean oldest) {
-        float angle = line.angle(now), grown = Mth.clamp((now - line.born) / 120F, 0, 1);
-        int half = Math.round(HALF * u * grown), thick = Math.max(1, Math.round(u * (oldest ? 0.5F : 0.36F)));
+    /**
+     * One of its lines, {@code reach} of the window's pixels to either side of its middle (off the screen both ways):
+     * turning (the one a click stops: its middle marked), or stopped (a flash, then dark maroon; dull, clear of the heart).
+     */
+    private static void line(GuiGraphics graphics, Line line, float cx, float cy, int u, int reach, long now, float shown) {
+        float angle = line.angle(now), grown = Mth.clamp((now - line.born) / 130F, 0, 1);
+        int half = Math.round(reach * grown * grown), thick = Math.max(1, Math.round(u * (line.stopped == 0 ? 0.5F : 0.36F)));
         graphics.pose().pushPose();
         graphics.pose().translate(cx + line.x * u, cy + line.y * u, 0);
         graphics.pose().mulPose(Axis.ZP.rotation(angle));
         if (line.stopped == 0) {
-            float alpha = shown * (oldest ? 1 : 0.6F);
-            graphics.fill(-half, -thick, half, thick, argb(RED, alpha));
-            graphics.fill(-half, -Math.max(1, thick / 3), half, Math.max(1, thick / 3), argb(HOT, alpha * (oldest ? 1 : 0.5F)));
-            if (oldest) {
-                int knot = Math.max(2, Math.round(u * 0.8F));
-                graphics.fill(-knot, -knot, knot, knot, argb(HOT, alpha));
-            }
+            graphics.fill(-half, -thick, half, thick, argb(RED, shown));
+            graphics.fill(-half, -Math.max(1, thick / 3), half, Math.max(1, thick / 3), argb(HOT, shown));
+            int knot = Math.max(2, Math.round(u * 0.8F));
+            graphics.fill(-knot, -knot, knot, knot, argb(HOT, shown));
         } else {
             float flash = 1 - Mth.clamp((now - line.stopped) / (float) FLASH, 0, 1);
             int colour = line.touched ? MAROON : DULL;
@@ -521,7 +534,7 @@ public final class WrathGame {
             // (Where it went through the heart: a ring out from there, gone in a moment.)
             float burst = (now - line.stopped) / 260F;
             if (burst < 1) {
-                float dx = Mth.cos(line.angle), dy = Mth.sin(line.angle), along = Mth.clamp(-(line.x * dx + line.y * dy), -HALF, HALF);
+                float dx = Mth.cos(line.angle), dy = Mth.sin(line.angle), along = -(line.x * dx + line.y * dy);
                 float px = cx + (line.x + dx * along) * u, py = cy + (line.y + dy * along) * u;
                 int out = Math.round(u * (1 + 4 * burst)), wide = Math.max(1, Math.round(u * 0.3F * (1 - burst)));
                 int colour = argb(0xFFE0D0, shown * (1 - burst));
@@ -560,7 +573,7 @@ public final class WrathGame {
     }
 
     /**
-     * For tests: the oldest line still turning stopped where it passes {@code off} of the heart's edge's distance from its
+     * For tests: the line that is turning stopped where it passes {@code off} of the heart's edge's distance from its
      * middle (0: right through it; 1: by its edge; 2: well clear of it). What it added (-1: none turning).
      */
     public static float stopForTests(float off) {
@@ -594,7 +607,7 @@ public final class WrathGame {
         return drawnAt > 0 && Util.getMillis() - drawnAt < 300 ? drawnUnit : 0;
     }
 
-    /** For tests: how far from the heart's middle the oldest line still turning passes right now (the heart's pixels), or -1. */
+    /** For tests: how far from the heart's middle the line that is turning passes right now (the heart's pixels), or -1. */
     public static float passesForTests() {
         long now = Util.getMillis();
         for (Line line : LINES) {

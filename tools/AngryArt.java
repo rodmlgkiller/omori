@@ -14,6 +14,8 @@ import java.io.File;
  * a crescent, its front edge and its back edge toothed as a saw's (the user's: "un slash con bordes ligeramente
  * serrados"), white within, red along its edges; drawn from its left end to its right over its first two pictures, whole in
  * its third, then thinner, and broken up dot by dot as OMORI's own pictures fade.</li>
+ * <li>BLEEDING's heart over those that bleed (textures/effect/bleeding_heart.png; client/BleedingMarkers): OMORI's own
+ * heart cut open, blood falling from it, eight pictures of it; and that heart all white.</li>
  * </ul>
  * args: the mod's assets/omori directory
  */
@@ -36,6 +38,74 @@ public class AngryArt {
         square(new File(particles, "blood_1.png"), 1, 1, 6, 6);
         square(new File(particles, "blood_2.png"), 0, 2, 8, 4);
         slash(new File(assets, "textures/effect/laceration.png"));
+        heart(new File(assets, "textures/effect/bleeding_heart.png"));
+    }
+
+    /**
+     * OMORI's own heart (the one beside its portrait: textures/gui/plot_armor.png's first, tools/DefeatAssets'), row by
+     * row: its outline, its dark red, its red, its glint.
+     */
+    static final String[] HEART = {
+            "..OO.OO..",
+            ".OddOddO.",
+            "OdLrdrrdO",
+            "OdrrrrrdO",
+            ".OdrrrdO.",
+            "..OdrdO..",
+            "...OdO...",
+            "....O...."};
+    /** ...and where it is cut open: across it, from high on its right to low on its left ({x, y}); the cut itself, and its lip under it. */
+    static final int[][] CUT = {{6, 2}, {5, 3}, {4, 4}, {3, 5}}, LIP = {{7, 2}, {6, 3}, {5, 4}};
+    static final int HEART_FRAMES = 8;
+
+    /**
+     * BLEEDING's heart over those that bleed (client/BleedingMarkers; the user's: "podran ver el corazon del effecto de
+     * laceration en las entidades que tengan el efecto"): nine pictures of 9 x 16 side by side. Eight of that heart cut
+     * open, blood falling from it: a drop gathered at its point, let go of, falling faster and faster down the eight
+     * pixels under it; another, half that loop later, out of its cut's low end and down its left side. The ninth: the
+     * heart alone, all white within its outline (what it goes for a moment as it loses HEART).
+     */
+    static void heart(File file) throws Exception {
+        int w = 9, h = 16, outline = 0xFF000000, dark = 0xFF8E1414, red = 0xFFE0312E, glint = 0xFFFF9A8C, cut = 0xFF2A0006, lip = 0xFFFF6A5A,
+                blood = 0xFFE0312E, trail = 0xFF8E1414;
+        BufferedImage out = new BufferedImage(w * (HEART_FRAMES + 1), h, BufferedImage.TYPE_INT_ARGB);
+        for (int f = 0; f <= HEART_FRAMES; f++) {
+            boolean white = f == HEART_FRAMES;
+            for (int y = 0; y < HEART.length; y++) {
+                for (int x = 0; x < w; x++) {
+                    char c = HEART[y].charAt(x);
+                    if (c != '.') {
+                        out.setRGB(f * w + x, y, c == 'O' ? outline : white ? 0xFFFFFFFF : c == 'd' ? dark : c == 'L' ? glint : red);
+                    }
+                }
+            }
+            if (white) {
+                continue;
+            }
+            for (int[] p : LIP) {
+                out.setRGB(f * w + p[0], p[1], lip);
+            }
+            for (int[] p : CUT) {
+                out.setRGB(f * w + p[0], p[1], cut);
+            }
+            // The drop from its point: gathered there for two pictures, then falling, a darker one after it once it is fast.
+            double fell = Math.max(0, f - 1) / 6.0;
+            int y = 8 + (int) Math.round(7 * fell * fell);
+            out.setRGB(f * w + 4, y, blood);
+            if (f >= 4) {
+                out.setRGB(f * w + 4, y - 1, trail);
+            }
+            // The one out of its cut, half a loop later: down its left side from under its low end, and off it.
+            int g = (f + HEART_FRAMES / 2) % HEART_FRAMES;
+            double ran = g / 7.0;
+            int gy = 6 + (int) Math.round(9 * ran * ran);
+            out.setRGB(f * w + 2, gy, blood);
+            if (g >= 4) {
+                out.setRGB(f * w + 2, gy - 1, trail);
+            }
+        }
+        ImageIO.write(out, "png", file);
+        System.out.println(file.getName() + ": " + out.getWidth() + "x" + out.getHeight() + " (" + (HEART_FRAMES + 1) + " of " + w + "x" + h + ")");
     }
 
     static void square(File file, int x0, int y0, int w, int h) throws Exception {

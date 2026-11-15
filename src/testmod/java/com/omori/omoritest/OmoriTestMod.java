@@ -16067,6 +16067,64 @@ public final class OmoriTestMod {
             float[] took = ANGRY_TAKEN.isEmpty() ? null : ANGRY_TAKEN.get(ANGRY_TAKEN.size() - 1);
             return took != null && Math.abs(took[1] / took[0] - 1) < 0.001;
         });
+        // Through its own eyes (the user's: "al hacer un golpe con la skill 1 se vera en primera persona el movimiento de apuñalada
+        // con el brazo y el cuchillo"): its knife arm before them, from its hit until its knife is back in its hand.
+        commands(1, clear, arena, "followup energy 10", "summon minecraft:husk 1000.5 -60 1002.6 {" + still + "}");
+        step(10, own);
+        serverCheck(4, "(CRIPPLING STAB ready again, a husk before it)", player -> {
+            done[0] = angryHusk(player, 1000.5, 1002.6);
+            com.omori.omorimod.followup.FollowUps.choose(player, cripplingStab);
+            return done[0] != null && com.omori.omorimod.followup.FollowUps.armed(player) == cripplingStab;
+        });
+        step(3, () -> {
+            count[6] = com.omori.omorimod.client.AngryClient.ownDrawnForTests();
+            screenshot("omoritest_angry_stab_own_0.png");
+            // (How far out before it its fist gets, and with its knife in it: every tick of it.)
+            heart[8] = heart[9] = 0;
+            alongside = () -> {
+                float[] last = com.omori.omorimod.client.AngryClient.ownLastForTests();
+                if (last != null && last[0] == com.omori.omorimod.network.AngryActPayload.STAB && com.omori.omorimod.client.AngryClient.ownDrawnForTests() > count[6]) {
+                    heart[8] = Math.max(heart[8], last[4]);
+                    heart[9] = Math.max(heart[9], last[5]);
+                }
+            };
+        });
+        serverCheck(2, "(its knife hit lands on it)", player -> {
+            done[0].invulnerableTime = 0;
+            fullSwing(player);
+            player.attack(done[0]);
+            return com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == cripplingStab;
+        });
+        for (int at : new int[]{1, 3, 6, 10}) {
+            until(40, "(" + at + " ticks into its stab, through its own eyes)", () -> com.omori.omorimod.client.AngryClient.timeForTests(mc.player) >= at
+                    || com.omori.omorimod.client.AngryClient.timeForTests(mc.player) < 0);
+            step(1, () -> screenshot("omoritest_angry_stab_own_" + at + ".png"));
+        }
+        serverUntil(60, "(over)", player -> com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null);
+        step(1, () -> {
+            alongside = null;
+            LOGGER.info("[OMORITEST] CRIPPLING STAB, through its own eyes: its arm drawn {} times; its fist as far as {} blocks out before it",
+                    com.omori.omorimod.client.AngryClient.ownDrawnForTests() - count[6], heart[8]);
+            check("through its own eyes: its knife arm before them, its knife in its fist, driven out at arm's length",
+                    com.omori.omorimod.client.AngryClient.ownDrawnForTests() > count[6] + 5 && heart[9] == 1 && heart[8] > 0.8F);
+            count[7] = com.omori.omorimod.client.AngryClient.ownDrawnForTests();
+        });
+        step(8, () -> {
+            check("...its stab over: its own arm no longer drawn there (its knife held out as ever)", com.omori.omorimod.client.AngryClient.ownDrawnForTests() == count[7]);
+            screenshot("omoritest_angry_stab_own_after.png");
+        });
+        // (Each moment of it, held still to be looked at: as if it were stabbing all that time.)
+        step(1, () -> com.omori.omorimod.client.AngryClient.showForTests(mc.player, done[0].getId(), com.omori.omorimod.network.AngryActPayload.STAB, 900, 0));
+        for (float at : new float[]{0, 0.9F, 1.4F, 1.7F, 2.1F, 2.4F, 2.7F, 3, 4.5F, 6.5F, 8.5F, 10.5F, 12.5F, 13.5F, 14.5F}) {
+            step(2, () -> com.omori.omorimod.client.AngryClient.ownAtForTests(at));
+            step(2, () -> screenshot("omoritest_angry_stab_frame_" + String.format(java.util.Locale.ROOT, "%04.1f", at) + ".png"));
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.AngryClient.ownAtForTests(Float.NaN);
+            com.omori.omorimod.client.AngryClient.showForTests(mc.player, -1, com.omori.omorimod.network.AngryActPayload.NONE, 0, 0);
+        });
+        step(8, () -> {
+        });
 
         // LACERATION (the user's: "al usarse durante 0.5 segundo omori contrae su brazo hacia el lado izquierdo para hacer un potente
         // y rapido corte horizontal de izquierda a derecha con el x4 del daño de un ataque normal en un area de 4x4 bloques delante de
@@ -16137,8 +16195,26 @@ public final class OmoriTestMod {
             done[5].addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 400, 4));
             return last != null && last[0] == 3 && fours == 3 && bleeds;
         });
-        step(1, () -> check("as this client saw it: its cut drawn before it, and blood out of those it cut",
-                com.omori.omorimod.client.LacerationSlash.shownForTests()[0] == count[1] + 1 && com.omori.omorimod.client.BloodParticle.madeForTests() > 0));
+        step(1, () -> {
+            check("as this client saw it: its cut drawn before it, and blood out of those it cut",
+                    com.omori.omorimod.client.LacerationSlash.shownForTests()[0] == count[1] + 1 && com.omori.omorimod.client.BloodParticle.madeForTests() > 0);
+            count[6] = com.omori.omorimod.client.BleedingMarkers.drawnForTests();
+        });
+        // BLEEDING's heart over those that bleed, for an omori player (the user's: "los jugadores omori podran ver el corazon del
+        // effecto de laceration en las entidades que tengan el efecto").
+        step(4, () -> {
+            boolean hearts = true;
+            for (int i = 0; i < 6; i++) {
+                boolean within = i < 2 || i == 5;
+                int left = com.omori.omorimod.client.BleedingMarkers.leftForTests(done[i].getId());
+                hearts &= within ? left > 540 && left <= 600 && mc.level.getEntity(done[i].getId()) instanceof net.minecraft.world.entity.LivingEntity living
+                        && com.omori.omorimod.client.BleedingMarkers.shown(living) : left == 0;
+            }
+            LOGGER.info("[OMORITEST] BLEEDING's heart: drawn {} times in 4 ticks; the first husk known to bleed for {} ticks more",
+                    com.omori.omorimod.client.BleedingMarkers.drawnForTests() - count[6], com.omori.omorimod.client.BleedingMarkers.leftForTests(done[0].getId()));
+            check("an omori player sees BLEEDING's heart over the three that bleed (this client knows for how long), over none of the others",
+                    hearts && com.omori.omorimod.client.BleedingMarkers.drawnForTests() > count[6]);
+        });
         serverUntil(50, "two seconds on: each has lost 15% of the HEART it had left, the one in netherite with Protection IV and Resistance V the same", player -> {
             float[] husk = com.omori.omorimod.effect.Bleeding.bledForTests(done[0]), test = com.omori.omorimod.effect.Bleeding.bledForTests(done[5]);
             if (husk[0] < 1 || test[0] < 1) {
@@ -16173,17 +16249,69 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] BLEEDING: with 0.2 HEART left, {} times on: {}", times, done[1].getHealth());
             return done[1].isAlive() && times >= 1 && Math.abs(done[1].getHealth() - 0.2F * (float) Math.pow(0.85, times)) < 0.001;
         });
-        // Seen through its own eyes: its cut before it.
-        commands(1, "effect clear @e[type=husk,distance=..40]", "testplayer remove", "followup energy 10");
-        step(4, own);
+        // BLEEDING's heart, near: a husk that bleeds, one that does not; and one that is no omori player sees none.
+        step(1, () -> cameraAt(new Vec3(1001.7, -57.9, 1000.6), new Vec3(1000.6, -57.6, 1002.5)));
+        step(5, () -> screenshot("omoritest_angry_bleeding_heart_1.png"));
+        step(4, () -> screenshot("omoritest_angry_bleeding_heart_2.png"));
+        step(4, () -> screenshot("omoritest_angry_bleeding_heart_3.png"));
+        commands(1, "class @s none");
+        until(40, "one that is no omori player sees no heart over those that bleed (they bleed all the same)", () ->
+                mc.level.getEntity(done[0].getId()) instanceof net.minecraft.world.entity.LivingEntity living && com.omori.omorimod.client.BleedingMarkers.bleeds(living.getId())
+                        && !com.omori.omorimod.client.BleedingMarkers.shown(living));
+        step(3, () -> screenshot("omoritest_angry_bleeding_heart_none.png"));
+        commands(1, "class @s omori", "gamemode survival", "emotion @s angry", "charm @s equip none", "omoriexp @s level 30", "omoriknife set shiny_knife",
+                "followup stage unlocked", "followup energy 10");
+        until(40, "...an omori player again: it does", () -> mc.level.getEntity(done[0].getId()) instanceof net.minecraft.world.entity.LivingEntity living
+                && com.omori.omorimod.client.BleedingMarkers.shown(living));
+        commands(1, "effect clear @e[type=husk,distance=..40]");
+        until(40, "bleeding no more (its effect taken off it): no heart over it", () -> !com.omori.omorimod.client.BleedingMarkers.bleeds(done[0].getId()));
+        // Seen through its own eyes (the user's: "se vera en primera persona el movimiento ... con el brazo y el cuchillo y igual con
+        // laceration"): its knife arm brought across before them to its left, and its cut from there to its right.
+        commands(1, "testplayer remove", "followup energy 10", arena);
+        step(6, own);
+        serverCheck(2, "(an omori player with its follow-ups still, ANGRY, its ENERGY whole)", player -> EmotionUtil.get(player) == Emotion.ANGRY
+                && com.omori.omorimod.followup.FollowUps.unlocked(player) && OmoriBattle.energy(player) == 10);
         step(4, () -> mc.setScreen(new SkillWheelScreen()));
-        step(4, () -> ((SkillWheelScreen) mc.screen).select(SkillWheelScreen.FOLLOW_UPS + laceration.slot()));
-        for (int at : new int[]{8, 11, 12, 14}) {
+        step(4, () -> {
+            count[6] = com.omori.omorimod.client.AngryClient.ownDrawnForTests();
+            // (How far to its left its fist gets, and how far to its right after: every tick of it.)
+            heart[8] = heart[9] = 0;
+            alongside = () -> {
+                float[] last = com.omori.omorimod.client.AngryClient.ownLastForTests();
+                if (last != null && last[0] == com.omori.omorimod.network.AngryActPayload.LACERATE && last[5] == 1
+                        && com.omori.omorimod.client.AngryClient.ownDrawnForTests() > count[6]) {
+                    heart[8] = Math.min(heart[8], last[2]);
+                    heart[9] = last[1] > com.omori.omorimod.followup.AngryFollowUps.LACERATION_CUTS ? Math.max(heart[9], last[2]) : heart[9];
+                }
+            };
+            ((SkillWheelScreen) mc.screen).select(SkillWheelScreen.FOLLOW_UPS + laceration.slot());
+        });
+        for (int at : new int[]{3, 8, 11, 14, 20}) {
             until(40, "(" + at + " ticks into its LACERATION, through its own eyes)", () -> com.omori.omorimod.client.AngryClient.timeForTests(mc.player) >= at
                     || com.omori.omorimod.client.AngryClient.timeForTests(mc.player) < 0);
             step(1, () -> screenshot("omoritest_angry_laceration_own_" + at + ".png"));
         }
         serverUntil(60, "(over)", player -> com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null);
+        step(1, () -> {
+            alongside = null;
+            LOGGER.info("[OMORITEST] LACERATION, through its own eyes: its arm drawn {} times; its fist from {} blocks to its left to {} to its right",
+                    com.omori.omorimod.client.AngryClient.ownDrawnForTests() - count[6], -heart[8], heart[9]);
+            check("through its own eyes: its knife arm before them, its knife in its fist, drawn across to its left and cut out to its right",
+                    com.omori.omorimod.client.AngryClient.ownDrawnForTests() > count[6] + 8 && heart[8] < -0.3F && heart[9] > 0.3F);
+        });
+        step(8, () -> screenshot("omoritest_angry_laceration_own_after.png"));
+        // (Each moment of it, held still to be looked at.)
+        step(1, () -> com.omori.omorimod.client.AngryClient.showForTests(mc.player, -1, com.omori.omorimod.network.AngryActPayload.LACERATE, 900, 0));
+        for (float at : new float[]{0, 1.2F, 2.2F, 3.5F, 5, 8.7F, 9.2F, 9.5F, 9.8F, 10, 10.2F, 10.5F, 10.8F, 11.1F, 11.4F, 12, 14, 16, 18, 21, 23, 25}) {
+            step(2, () -> com.omori.omorimod.client.AngryClient.ownAtForTests(at));
+            step(2, () -> screenshot("omoritest_angry_laceration_frame_" + String.format(java.util.Locale.ROOT, "%04.1f", at) + ".png"));
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.AngryClient.ownAtForTests(Float.NaN);
+            com.omori.omorimod.client.AngryClient.showForTests(mc.player, -1, com.omori.omorimod.network.AngryActPayload.NONE, 0, 0);
+        });
+        step(8, () -> {
+        });
 
         // TERMINATE (the user's: its charge behind its arms, its heart and its lines, its "Wrath Damage multiplier"; its wrath
         // kept forty seconds; what it ends in on whom its knife hits first).
@@ -16206,6 +16334,18 @@ public final class OmoriTestMod {
         until(20, "...its own screen: its charge's (its heart, its wrath x1), its attack and use keys its lines' and its end's", () ->
                 com.omori.omorimod.client.WrathGame.charging() && com.omori.omorimod.client.WrathGame.wrath() == 1
                         && com.omori.omorimod.client.AngryClient.actForTests(mc.player) == com.omori.omorimod.network.AngryActPayload.GUARD);
+        step(1, () -> {
+            // (When it is first seen ENRAGED, and FURIOUS, behind its arms: ticks into its charge.)
+            heart[8] = heart[9] = -1;
+            alongside = () -> {
+                if (com.omori.omorimod.client.AngryClient.actForTests(mc.player) == com.omori.omorimod.network.AngryActPayload.GUARD) {
+                    Emotion feels = EmotionUtil.get(mc.player);
+                    float t = com.omori.omorimod.client.AngryClient.timeForTests(mc.player);
+                    heart[8] = feels == Emotion.ENRAGED && heart[8] < 0 ? t : heart[8];
+                    heart[9] = feels == Emotion.FURIOUS && heart[9] < 0 ? t : heart[9];
+                }
+            };
+        });
         step(9, () -> {
             int unit = com.omori.omorimod.client.WrathGame.unitForTests();
             count[3] = unit;
@@ -16224,33 +16364,50 @@ public final class OmoriTestMod {
             mc.options.guiScale().set((int) was[0].x);
             mc.resizeDisplay();
         });
-        // Its lines: stopped right through its heart's middle, half way to its edge, well clear of it; and by a click as it comes.
+        // Its lines (the user's: "tendran rango hasta salirse de la pantalla por ambas direcciones y en vez de acomularse solo saldra
+        // una cuando la anterior sea fijada sin cooldown entre si ... la precision dara de entre 0.05 minimo a 0.4 maximo"): one at
+        // a time; stopped right through its heart's middle, half way to its edge, well clear of it; and by a click as it comes.
         until(40, "a line has come, turning", () -> com.omori.omorimod.client.WrathGame.stateForTests()[2] >= 1);
+        step(4, () -> {
+            float[] state = com.omori.omorimod.client.WrathGame.stateForTests();
+            check("one line, and no other while it turns (" + state[1] + " come, " + state[2] + " turning)", state[1] == 1 && state[2] == 1);
+            screenshot("omoritest_angry_terminate_line_turning.png");
+        });
         step(1, () -> {
             float added = com.omori.omorimod.client.WrathGame.stopForTests(0);
-            check("stopped right through its heart's middle: +0.2 (" + added + ")", Math.abs(added - 0.2F) < 0.002);
+            float[] state = com.omori.omorimod.client.WrathGame.stateForTests();
+            check("stopped right through its heart's middle: +0.4 (" + added + ")", Math.abs(added - 0.4F) < 0.002);
+            check("...and the next one comes at once: one turning again (" + state[1] + " come, " + state[2] + " turning)", state[1] == 2 && state[2] == 1);
         });
         step(3, () -> screenshot("omoritest_angry_terminate_line_hit.png"));
-        until(40, "another", () -> com.omori.omorimod.client.WrathGame.stateForTests()[2] >= 1);
         step(1, () -> {
             float added = com.omori.omorimod.client.WrathGame.stopForTests(0.5F);
-            check("stopped half way from its middle to its edge: between the two (" + added + ")", Math.abs(added - 0.125F) < 0.01);
+            check("stopped half way from its middle to its edge: between the two (" + added + ")", Math.abs(added - 0.225F) < 0.015);
         });
-        until(40, "another", () -> com.omori.omorimod.client.WrathGame.stateForTests()[2] >= 1);
         step(1, () -> {
             float added = com.omori.omorimod.client.WrathGame.stopForTests(2.2F);
             check("stopped well clear of its heart: nothing (" + added + ")", added == 0);
         });
         step(3, () -> screenshot("omoritest_angry_terminate_line_miss.png"));
-        until(60, "two more turning at once", () -> com.omori.omorimod.client.WrathGame.stateForTests()[2] >= 2);
         step(1, () -> {
             float[] before = com.omori.omorimod.client.WrathGame.stateForTests();
             com.omori.omorimod.client.WrathGame.clickForTests();
             float[] after = com.omori.omorimod.client.WrathGame.stateForTests();
             LOGGER.info("[OMORITEST] TERMINATE: a click as it came added {}", after[6]);
-            check("a click stops one line, the oldest, as it is: nothing, or 0.05 to 0.2", after[2] == before[2] - 1 && (after[6] == 0 || after[6] >= 0.05F && after[6] <= 0.2F));
-            heart[3] = after[3];
+            check("a click stops the line that is turning, as it is: nothing, or 0.05 to 0.4; and the next one is there",
+                    after[1] == before[1] + 1 && after[2] == 1 && (after[6] == 0 || after[6] >= 0.05F && after[6] <= 0.4F));
         });
+        // (As many as its player stops: thirty more, clear of its heart, one after the other with nothing between them.)
+        step(1, () -> {
+            for (int i = 0; i < 30; i++) {
+                com.omori.omorimod.client.WrathGame.stopForTests(2.2F);
+            }
+            float[] state = com.omori.omorimod.client.WrathGame.stateForTests();
+            check("as many lines as its player stops, with nothing between them: thirty more at once (" + state[1] + " come by now), still one turning",
+                    state[1] == 35 && state[2] == 1);
+            heart[3] = state[3];
+        });
+        step(3, () -> screenshot("omoritest_angry_terminate_lines_many.png"));
         serverUntil(20, "the server's count of its wrath: what its lines added", player ->
                 Math.abs(com.omori.omorimod.followup.AngryFollowUps.wrathForTests(player) - (1 + heart[3])) < 0.002);
         // What it takes: less by three tenths, and its wrath grows by how much of its HEART that was.
@@ -16300,6 +16457,17 @@ public final class OmoriTestMod {
             screenshot("omoritest_angry_terminate_guard_seen.png");
         });
         step(4, () -> screenshot("omoritest_angry_terminate_guard_seen_2.png"));
+        // Behind its arms it gets angrier (the user's: "al estar cargando con terminate cada 2 segundos si omori no esta en su
+        // emocion maxima de rabia subira un nivel de emocion de rabia sin texto pero con el sonido como con frenzy").
+        until(140, "behind its arms it gets angrier: seen ENRAGED, then FURIOUS", () -> heart[9] >= 0);
+        step(1, () -> {
+            alongside = null;
+            LOGGER.info("[OMORITEST] TERMINATE: behind its arms, ENRAGED {} ticks in, FURIOUS {} ticks in", heart[8], heart[9]);
+            check("...a stage every two seconds: ENRAGED two seconds in, FURIOUS four (" + heart[8] + ", " + heart[9] + " ticks)",
+                    Math.abs(heart[8] - 40) <= 5 && Math.abs(heart[9] - 80) <= 5);
+        });
+        serverCheck(2, "...FURIOUS on the server too, and still behind its arms", player -> EmotionUtil.get(player) == Emotion.FURIOUS
+                && com.omori.omorimod.followup.AngryFollowUps.phaseForTests(player) == 2);
         // Its use key: its charge over; its wrath kept, its eye lit.
         step(1, () -> com.omori.omorimod.client.WrathGame.releaseForTests());
         serverUntil(20, "its use key: its charge over, its wrath kept for forty seconds (shown as ready, with how long)", player ->
@@ -16373,6 +16541,14 @@ public final class OmoriTestMod {
                 }
                 screenshot("omoritest_angry_terminate_end_" + at + ".png");
             });
+            if (at == 13) {
+                // (The user's: "despues de la apuñalada aplicara el effecto de bleeding por 10 segudos x multiplicador de daño final".)
+                serverCheck(1, "run through, it bleeds: ten seconds for each point of its wrath (x4.5: forty-five seconds)", player -> {
+                    var bleeds = done[0].getEffect(com.omori.omorimod.effect.ModEffects.BLEEDING);
+                    LOGGER.info("[OMORITEST] TERMINATE: its stab left the husk BLEEDING for {} ticks more", bleeds == null ? -1 : bleeds.getDuration());
+                    return bleeds != null && bleeds.getDuration() > 880 && bleeds.getDuration() <= 900;
+                });
+            }
         }
         serverUntil(80, "it is over", player -> com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null);
         serverCheck(2, "what it dealt: 5 knife hits' worth times its wrath in all: a fifth of it as it went in, ten hundredths as it was turned, the rest as it was torn out;"

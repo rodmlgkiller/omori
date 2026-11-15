@@ -87,8 +87,10 @@ public final class ModEffects {
     public static final float VULNERABLE_HIT = 1.5F;
 
     /**
-     * BLEEDING (an ANGRY OMORI's LACERATION, half a minute: followup/AngryFollowUps): every two seconds it loses a share of
-     * the HEART it has left, whatever it wears or has on it, heard and seen ({@link Bleeding}). Icon: a drop of blood.
+     * BLEEDING (an ANGRY OMORI's LACERATION, half a minute, and its TERMINATE's stab, ten seconds for each point of its
+     * wrath: followup/AngryFollowUps): every two seconds it loses a share of the HEART it has left, whatever it wears or has
+     * on it, heard and seen ({@link Bleeding}). Omori players see its heart over whoever has it ({@link BleedingSync},
+     * client/BleedingMarkers). Icon: a drop of blood.
      */
     public static final DeferredHolder<MobEffect, MobEffect> BLEEDING = EFFECTS.register("bleeding", BleedingEffect::new);
 

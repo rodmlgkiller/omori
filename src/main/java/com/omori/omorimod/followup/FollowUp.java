@@ -49,9 +49,10 @@ import javax.annotation.Nullable;
  * leaves it VULNERABLE for a minute.</li>
  * <li>LACERATION: half a second with its arm drawn back across itself, then one cut from its left to its right through
  * all that is in the four blocks by four before it: four knife hits' worth each, and BLEEDING for half a minute.</li>
- * <li>TERMINATE: behind its arms for up to ten seconds, taking three tenths less, its wrath growing (client/WrathGame:
- * the lines its player stops on its heart; what it takes meanwhile); then, for forty seconds, whom its knife hits first
- * it runs through, twists its knife in and cuts open upwards: five knife hits' worth times its wrath.</li>
+ * <li>TERMINATE: behind its arms for up to ten seconds, taking three tenths less, a stage angrier every two seconds, its
+ * wrath growing (client/WrathGame: the lines its player stops on its heart, one at a time; what it takes meanwhile);
+ * then, for forty seconds, whom its knife hits first it runs through (BLEEDING from then, ten seconds for each point of
+ * its wrath), twists its knife in and cuts open upwards: five knife hits' worth times its wrath.</li>
  * </ul>
  */
 public enum FollowUp {
