@@ -57,8 +57,18 @@ public final class ImpactFrame {
     private ImpactFrame() {
     }
 
-    /** A blow lands now. */
+    /** The two colours its frames are in: its dark and its light (MANIC's own, unless a blow says otherwise). */
+    private static int dark = PINK, light = YELLOW;
+
+    /** A blow lands now (in MANIC's colours: FRENZY's last cut). */
     static void strike() {
+        strike(PINK, YELLOW);
+    }
+
+    /** A blow lands now, its frames in those two colours (no part of {@code inLight} less than {@code inDark}'s: an ANGRY OMORI's TERMINATE: FURIOUS's). */
+    static void strike(int inDark, int inLight) {
+        dark = inDark;
+        light = inLight;
         at = Util.getMillis();
         seed = at;
     }
@@ -100,24 +110,24 @@ public final class ImpactFrame {
             case 0 -> cover(m, w, h, 0xFFFFFF, 1);
             case 1 -> {
                 harder(m, w, h, 2);
-                twoColours(m, w, h, PINK, YELLOW);
+                twoColours(m, w, h, dark, light);
                 lines(m, w, h, 0x000000, 0x000000, 1, 30);
             }
             case 2 -> {
                 cover(m, w, h, 0x000000, 0.94F);
-                lines(m, w, h, YELLOW, PINK, 1, 36);
+                lines(m, w, h, light, dark, 1, 36);
                 slash(m, w, h, 0xFFFFFF, 1);
             }
             case 3 -> {
                 negative(m, w, h);
                 harder(m, w, h, 2);
-                twoColours(m, w, h, PINK, YELLOW);
+                twoColours(m, w, h, dark, light);
                 lines(m, w, h, 0xFFFFFF, 0xFFFFFF, 0.9F, 22);
                 slash(m, w, h, 0x000000, 0.9F);
             }
             case 4 -> {
                 harder(m, w, h, 1);
-                twoColours(m, w, h, PINK, YELLOW);
+                twoColours(m, w, h, dark, light);
                 cover(m, w, h, 0xFFFFFF, 0.25F);
             }
             default -> cover(m, w, h, 0xFFFFFF, frame == 5 ? 0.4F : 0.16F);

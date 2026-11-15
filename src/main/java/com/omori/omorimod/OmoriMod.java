@@ -44,6 +44,7 @@ public class OmoriMod {
         com.omori.omorimod.kitekid.KiteKidEntities.ENTITY_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModEffects.EFFECTS.register(modBus);
+        com.omori.omorimod.effect.ModParticles.PARTICLES.register(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, OmoriClientConfig.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, OmoriStatsConfig.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.headspace.MariConfig.SPEC, "omori-mari-server.toml");

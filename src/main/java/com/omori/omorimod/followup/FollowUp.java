@@ -15,7 +15,8 @@ import javax.annotation.Nullable;
  * other skills (client/SkillWheelScreen, their bubbles), for 3, 6 and 10 ENERGY, which they take when they happen; TRIP
  * for 3 while OMORI is NEUTRAL, and only then (the user's: "la habilidad trip cuando omori este en neutral
  * exclusivamente costara 3 de energia y no 6"). Which three depends on what OMORI feels ({@link #of}): a set for one that
- * feels nothing, a set for one that is HAPPY, ECSTATIC or MANIC (the others': the user's, later; until then, NEUTRAL's).
+ * feels nothing, a set for one that is HAPPY, ECSTATIC or MANIC, a set for one that is ANGRY, ENRAGED or FURIOUS (the
+ * others': the user's, later; until then, NEUTRAL's).
  * <p>
  * NEUTRAL's:
  * <ul>
@@ -42,28 +43,43 @@ import javax.annotation.Nullable;
  * whom it hits it drives on before it, cut after cut, for fifteen seconds, its player hitting the keys as their marks
  * come (client/FrenzyBar, {@link FrenzyChart}); kept up to the end, a last cut that throws it six blocks.</li>
  * </ul>
+ * ANGRY's (the user's: "las habilidades follow up de la emocion angry enraged furious"; {@link AngryFollowUps}):
+ * <ul>
+ * <li>CRIPPLING STAB: OMORI's next knife hit on someone is followed, at once, by a stab three knife hits' worth, which
+ * leaves it VULNERABLE for a minute.</li>
+ * <li>LACERATION: half a second with its arm drawn back across itself, then one cut from its left to its right through
+ * all that is in the four blocks by four before it: four knife hits' worth each, and BLEEDING for half a minute.</li>
+ * <li>TERMINATE: behind its arms for up to ten seconds, taking three tenths less, its wrath growing (client/WrathGame:
+ * the lines its player stops on its heart; what it takes meanwhile); then, for forty seconds, whom its knife hits first
+ * it runs through, twists its knife in and cuts open upwards: five knife hits' worth times its wrath.</li>
+ * </ul>
  */
 public enum FollowUp {
-    ATTACK_AGAIN("attack_again", 0, false, 3, 3),
-    TRIP("trip", 1, false, 6, 3),
-    FINAL_STRIKE("final_strike", 2, false, 10, 10),
-    SPRINT("sprint", 0, true, 3, 3),
-    TRICKSHOT("trickshot", 1, true, 6, 6),
-    FRENZY("frenzy", 2, true, 10, 10);
+    ATTACK_AGAIN("attack_again", 0, Emotion.NEUTRAL, 3, 3),
+    TRIP("trip", 1, Emotion.NEUTRAL, 6, 3),
+    FINAL_STRIKE("final_strike", 2, Emotion.NEUTRAL, 10, 10),
+    SPRINT("sprint", 0, Emotion.HAPPY, 3, 3),
+    TRICKSHOT("trickshot", 1, Emotion.HAPPY, 6, 6),
+    FRENZY("frenzy", 2, Emotion.HAPPY, 10, 10),
+    CRIPPLING_STAB("crippling_stab", 0, Emotion.ANGRY, 3, 3),
+    LACERATION("laceration", 1, Emotion.ANGRY, 6, 6),
+    TERMINATE("terminate", 2, Emotion.ANGRY, 10, 10);
 
     /** How many there are to choose from at a time (the wheel's three bubbles). */
     public static final int SLOTS = 3;
-    private static final FollowUp[] NEUTRAL_SET = {ATTACK_AGAIN, TRIP, FINAL_STRIKE}, HAPPY_SET = {SPRINT, TRICKSHOT, FRENZY};
+    private static final FollowUp[] NEUTRAL_SET = {ATTACK_AGAIN, TRIP, FINAL_STRIKE}, HAPPY_SET = {SPRINT, TRICKSHOT, FRENZY},
+            ANGRY_SET = {CRIPPLING_STAB, LACERATION, TERMINATE};
 
     private final String id;
     private final int slot;
-    private final boolean happy;
+    /** Whose set it is one of: HAPPY's (ECSTATIC's, MANIC's), ANGRY's (ENRAGED's, FURIOUS's), or NEUTRAL's: everyone else's. */
+    private final Emotion set;
     private final int energy, neutralEnergy;
 
-    FollowUp(String id, int slot, boolean happy, int energy, int neutralEnergy) {
+    FollowUp(String id, int slot, Emotion set, int energy, int neutralEnergy) {
         this.id = id;
         this.slot = slot;
-        this.happy = happy;
+        this.set = set;
         this.energy = energy;
         this.neutralEnergy = neutralEnergy;
     }
@@ -77,20 +93,36 @@ public enum FollowUp {
         return slot;
     }
 
+    /** Whose set one that feels that has: HAPPY's, ANGRY's, or NEUTRAL's (anything else). */
+    private static Emotion setFor(Emotion feels) {
+        Emotion family = feels.family();
+        return family == Emotion.HAPPY || family == Emotion.ANGRY ? family : Emotion.NEUTRAL;
+    }
+
+    private static FollowUp[] setOf(Emotion feels) {
+        Emotion set = setFor(feels);
+        return set == Emotion.HAPPY ? HAPPY_SET : set == Emotion.ANGRY ? ANGRY_SET : NEUTRAL_SET;
+    }
+
+    /** Whose set it is one of (HAPPY, ANGRY, or NEUTRAL: everyone else's). */
+    public Emotion set() {
+        return set;
+    }
+
     /** The three there are for one that feels that, in their bubbles' order. */
     public static FollowUp[] of(Emotion feels) {
-        return (feels.family() == Emotion.HAPPY ? HAPPY_SET : NEUTRAL_SET).clone();
+        return setOf(feels).clone();
     }
 
     /** The one in that bubble for one that feels that, or null (no such bubble). */
     @Nullable
     public static FollowUp of(Emotion feels, int slot) {
-        return slot >= 0 && slot < SLOTS ? (feels.family() == Emotion.HAPPY ? HAPPY_SET : NEUTRAL_SET)[slot] : null;
+        return slot >= 0 && slot < SLOTS ? setOf(feels)[slot] : null;
     }
 
     /** Whether it is one of those there are for one that feels that. */
     public boolean fits(Emotion feels) {
-        return happy == (feels.family() == Emotion.HAPPY);
+        return set == setFor(feels);
     }
 
     /** The ENERGY it takes from one who feels that (TRIP: 3 while NEUTRAL, 6 feeling anything else). */

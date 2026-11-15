@@ -111,6 +111,11 @@ public final class FollowUps {
      */
     public static final int DOWN_HARD_TICKS = 54, DOWN_HARD_LANDS = 14;
     /**
+     * ...and one thrown straight up (ANGRY's: TERMINATE's last cut, {@link AngryFollowUps#LIFT_UP}: some three and a half
+     * blocks up): it comes down on this tick, and is that much longer about it all.
+     */
+    public static final int DOWN_HIGH_TICKS = 62, DOWN_HIGH_LANDS = 20;
+    /**
      * FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"); and each
      * of them, timed by its player or not, a quarter more or a fifth of that ({@link StrikeTiming}).
      */
@@ -224,8 +229,10 @@ public final class FollowUps {
         Armed armed = ARMED.get(player.getUUID());
         int ticks = armed != null && armed.what == FollowUp.TRIP ? (int) Math.max(1, TRIP_WAITS - (player.server.getTickCount() - armed.since)) : 0;
         // (One of HAPPY's that goes on for a while, SPRINT, FRENZY's run: shown as the one ready, with how long it has left.)
-        FollowUp shown = armed != null ? armed.what : HappyFollowUps.shown(player);
-        PacketDistributor.sendToPlayer(player, FollowUpStatePayload.of(stage(player), shown, armed != null ? ticks : HappyFollowUps.shownLeft(player)));
+        // (And TERMINATE, its wrath kept: with how long it is kept still.)
+        FollowUp happy = HappyFollowUps.shown(player), shown = armed != null ? armed.what : happy != null ? happy : AngryFollowUps.shown(player);
+        PacketDistributor.sendToPlayer(player, FollowUpStatePayload.of(stage(player), shown,
+                armed != null ? ticks : happy != null ? HappyFollowUps.shownLeft(player) : AngryFollowUps.shownLeft(player)));
     }
 
     /** The follow-up that player has ready, or null. */
@@ -266,7 +273,7 @@ public final class FollowUps {
         if (!unlocked(player) || !JuiceUtil.isOmori(player)) {
             return "locked";
         }
-        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || held(player) || OmoriDefeat.active(player)
+        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || AngryFollowUps.going(player) || held(player) || OmoriDefeat.active(player)
                 || ForestStory.playing(player) != null || !player.isAlive() || player.isSpectator()) {
             return "busy";
         }
@@ -310,8 +317,19 @@ public final class FollowUps {
             HappyFollowUps.begin(player, what);
             return;
         }
+        // ANGRY's LACERATION and TERMINATE too (CRIPPLING STAB is made ready, as ATTACK AGAIN: its next knife hit).
+        if (what == FollowUp.LACERATION || what == FollowUp.TERMINATE) {
+            ARMED.remove(id);
+            AngryFollowUps.begin(player, what);
+            return;
+        }
         ARMED.put(id, new Armed(what, player.server.getTickCount()));
         sync(player);
+    }
+
+    /** What that player had ready, if anything, put away (something is being done to it). */
+    static void putAway(ServerPlayer player) {
+        ARMED.remove(player.getUUID());
     }
 
     /**
@@ -343,6 +361,10 @@ public final class FollowUps {
                 || event.getSource().getDirectEntity() != player || event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
             return;
         }
+        // (An ANGRY OMORI's TERMINATE, its wrath kept: whom its knife hits first is whom it is done to.)
+        if (AngryFollowUps.knifeLanded(player, target)) {
+            return;
+        }
         Armed armed = ARMED.get(player.getUUID());
         // (Its hit ended it: nothing to follow up; it stays ready.)
         if (armed == null || armed.what == FollowUp.TRIP || !foe(player, target) || why(player, armed.what) != null) {
@@ -350,6 +372,9 @@ public final class FollowUps {
         }
         if (armed.what == FollowUp.ATTACK_AGAIN) {
             attackAgain(player, target);
+        } else if (armed.what == FollowUp.CRIPPLING_STAB) {
+            ARMED.remove(player.getUUID());
+            AngryFollowUps.stab(player, target);
         } else {
             finalStrike(player, target);
         }
@@ -555,6 +580,14 @@ public final class FollowUps {
         sync(down);
     }
 
+    /** ...or thrown straight up by {@code by}'s TERMINATE's last cut: it comes down on its back from higher ({@link #DOWN_HIGH_LANDS}). */
+    static void thrownUp(ServerPlayer down, Entity by) {
+        DOWN.put(down.getUUID(), (long) down.server.getTickCount() + DOWN_HIGH_TICKS);
+        ARMED.remove(down.getUUID());
+        act(down, by, FollowUpActPayload.DOWN_HIGH, DOWN_HIGH_TICKS);
+        sync(down);
+    }
+
     /**
      * Thrown away from who did it: that fast along the ground and up (blocks a tick), to come down some blocks off (FINAL
      * STRIKE's last cut: about four; TRIP's shove: about seven; players: their own client moves them). {@code meant}: the
@@ -718,7 +751,7 @@ public final class FollowUps {
     /** Whether that player can do nothing now: in FINAL STRIKE (its OMORI, or the player it is done to), or shoved over by TRIP. */
     public static boolean held(Player player) {
         UUID id = player.getUUID();
-        if (DOWN.containsKey(id) || HappyFollowUps.held(player)) {
+        if (DOWN.containsKey(id) || HappyFollowUps.held(player) || AngryFollowUps.held(player)) {
             return true;
         }
         Running own = RUNNING.get(id);
@@ -854,6 +887,9 @@ public final class FollowUps {
         }
         if (what == FollowUp.SPRINT || what == FollowUp.TRICKSHOT || what == FollowUp.FRENZY) {
             return what != FollowUp.TRICKSHOT && HappyFollowUps.beginForTests(player, what);
+        }
+        if (what == FollowUp.LACERATION || what == FollowUp.TERMINATE) {
+            return AngryFollowUps.beginForTests(player, what);
         }
         ARMED.put(player.getUUID(), new Armed(what, player.server.getTickCount()));
         sync(player);

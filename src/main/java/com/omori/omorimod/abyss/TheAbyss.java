@@ -634,18 +634,6 @@ public final class TheAbyss {
         }
     }
 
-    /** ABBI's TENTACLES' WEAKEN: the next hit an enemy lands on whoever is VULNERABLE goes right in the HEART. */
-    @SubscribeEvent
-    public static void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
-        net.minecraft.world.entity.LivingEntity hurt = event.getEntity();
-        if (!hurt.level().isClientSide && hurt.hasEffect(com.omori.omorimod.effect.ModEffects.VULNERABLE)
-                && event.getSource().getEntity() instanceof com.omori.omorimod.foe.OmoriFoe) {
-            event.setAmount(event.getAmount() * com.omori.omorimod.effect.ModEffects.VULNERABLE_HIT);
-            hurt.removeEffect(com.omori.omorimod.effect.ModEffects.VULNERABLE);
-            hurt.level().playSound(null, hurt.getX(), hurt.getY(), hurt.getZ(), ModSounds.CRITICAL_HIT.get(), SoundSource.HOSTILE, 1, 1);
-        }
-    }
-
     // ---------------------------------------------------------------- bits
 
     /**

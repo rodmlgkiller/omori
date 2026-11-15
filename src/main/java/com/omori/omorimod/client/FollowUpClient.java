@@ -119,7 +119,8 @@ public final class FollowUpClient {
     public static final int ABSORB_TICKS = (int) Math.ceil(ABSORB_LAST) + 20;
     /**
      * Each act's motion (FollowUpActPayload's order: ATTACK AGAIN, TRIP, FINAL STRIKE, shoved over, held; none for its NONE;
-     * then {@link #ABSORB}; then thrown down hard: longer in the air, a drop kick's or a FRENZY's last cut's).
+     * then {@link #ABSORB}; then thrown down hard: longer in the air, a drop kick's or a FRENZY's last cut's; then thrown
+     * straight up: longer still, a TERMINATE's last cut's).
      */
     private static final FollowUpMotion.Clip[] CLIPS = {
             FollowUpMotion.attackAgain(FollowUps.AGAIN_CUTS[0], FollowUps.AGAIN_CUTS[1], FollowUps.AGAIN_TICKS),
@@ -129,11 +130,12 @@ public final class FollowUpClient {
             FollowUpMotion.held(SkillEffects.finalStrikeLastCut(), FollowUps.HELD_FLIES, SkillEffects.finalStrikeLastCut() + FollowUps.HELD_LANDS),
             null,
             FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS),
-            FollowUpMotion.down(FollowUps.DOWN_HARD_TICKS, FollowUps.DOWN_HARD_LANDS)};
+            FollowUpMotion.down(FollowUps.DOWN_HARD_TICKS, FollowUps.DOWN_HARD_LANDS),
+            FollowUpMotion.down(FollowUps.DOWN_HIGH_TICKS, FollowUps.DOWN_HIGH_LANDS)};
 
     /** Whether that is someone thrown down (by a TRIP's shove, or harder). */
     private static boolean down(int act) {
-        return act == FollowUpActPayload.DOWN || act == FollowUpActPayload.DOWN_HARD;
+        return act == FollowUpActPayload.DOWN || act == FollowUpActPayload.DOWN_HARD || act == FollowUpActPayload.DOWN_HIGH;
     }
     /** How much of what its body does its own eyes go down and up with (shoved over: all of it). */
     private static final float EYES_FOLLOW = 0.6F;
@@ -345,8 +347,8 @@ public final class FollowUpClient {
     public static boolean locked() {
         LocalPlayer me = Minecraft.getInstance().player;
         Act mine = me == null ? null : ACTS.get(me.getId());
-        // (And a HAPPY OMORI's: client/HappyClient.)
-        return mine != null && !mine.over() || HappyClient.locked();
+        // (And a HAPPY OMORI's: client/HappyClient; and an ANGRY one's: client/AngryClient.)
+        return mine != null && !mine.over() || HappyClient.locked() || AngryClient.locked();
     }
 
     /**
@@ -564,7 +566,7 @@ public final class FollowUpClient {
         float t = mine.time();
         Vec3 goes = Vec3.ZERO;
         switch (mine.act) {
-            case FollowUpActPayload.DOWN, FollowUpActPayload.DOWN_HARD -> {
+            case FollowUpActPayload.DOWN, FollowUpActPayload.DOWN_HARD, FollowUpActPayload.DOWN_HIGH -> {
                 return;
             }
             case FollowUpActPayload.HELD -> {

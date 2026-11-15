@@ -44,6 +44,7 @@ public final class KnifeTrail {
                            float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
             FollowUpClient.trail(pose, buffers, player);
             HappyClient.trail(pose, buffers, player);
+            AngryClient.trail(pose, buffers, player);
         }
     }
 }

@@ -1,3 +1,4 @@
+import com.omori.omorimod.client.AngryMotion;
 import com.omori.omorimod.client.FollowUpMotion;
 import com.omori.omorimod.client.HappyMotion;
 import org.joml.Matrix4f;
@@ -26,7 +27,8 @@ import java.util.List;
  * <p>
  * Compiled with the motions' own source (nothing of Minecraft's needed) and JOML:
  * javac -cp joml.jar -d OUT src/main/java/com/omori/omorimod/client/FollowUpMotion.java
- * src/main/java/com/omori/omorimod/client/HappyMotion.java tools/FollowUpPreview.java;
+ * src/main/java/com/omori/omorimod/client/HappyMotion.java src/main/java/com/omori/omorimod/client/AngryMotion.java
+ * tools/FollowUpPreview.java;
  * java -cp OUT;joml.jar FollowUpPreview OUT_DIR [clip [first last step]]
  */
 public class FollowUpPreview {
@@ -91,7 +93,17 @@ public class FollowUpPreview {
                 {"cut6", HappyMotion.cutClip(6), new int[]{2}, null},
                 {"cut7", HappyMotion.cutClip(7), new int[]{2}, null},
                 {"finish", HappyMotion.finish(7, 24), new int[]{7}, null},
-                {"fail", HappyMotion.fail(40), new int[0], null}};
+                {"fail", HappyMotion.fail(40), new int[0], null},
+                // An ANGRY OMORI's (client/AngryMotion): CRIPPLING STAB's stab (in on 3); LACERATION's cut (on 10); what its
+                // TERMINATE ends in (in on 9, its knife turned from 22, torn out on 38) for a target as tall as itself, a low
+                // one and a high one; the player it is done to; and out from behind its arms.
+                {"stab", AngryMotion.stab(3, 15), new int[]{3}, null},
+                {"lacerate", AngryMotion.lacerate(10, 26), new int[]{10}, null},
+                {"execute", AngryMotion.execute(9, 22, 10, 38, 72, 0), new int[]{9, 38}, null},
+                {"execute_low", AngryMotion.execute(9, 22, 10, 38, 72, -1), new int[]{9, 38}, null},
+                {"execute_high", AngryMotion.execute(9, 22, 10, 38, 72, 1), new int[]{9, 38}, null},
+                {"executed", AngryMotion.executed(9, 22, 38, 41), new int[]{9, 38}, null},
+                {"unguard", AngryMotion.unguard(12), new int[0], null}};
         for (Object[] c : clips) {
             String name = (String) c[0];
             if (only != null && !only.equals(name)) {
@@ -99,7 +111,7 @@ public class FollowUpPreview {
             }
             trembles = name.equals("absorb") ? new float[]{20.6F, 39.8F} : null;
             FollowUpMotion.Clip clip = (FollowUpMotion.Clip) c[1];
-            if (name.equals("attack_again") || name.equals("final_strike") || name.startsWith("cut")) {
+            if (name.equals("attack_again") || name.equals("final_strike") || name.startsWith("cut") || name.equals("lacerate")) {
                 measure(name, clip, (int[]) c[2]);
             }
             float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : clip.length;
@@ -109,6 +121,17 @@ public class FollowUpPreview {
                         clip::sample, (int[]) c[2], (int[]) c[3], first, last, step, view);
             }
             System.out.println(name + ": " + clip.length + " ticks");
+        }
+        if (only == null || only.equals("guard")) {
+            // TERMINATE's charge: behind its arms, its wrath growing over these ticks (none at first, nearly all by the last).
+            float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : 46;
+            float step = a.length > 4 ? Float.parseFloat(a[4]) : 2;
+            Motion guard = (t, v) -> AngryMotion.guard(t, Math.min(1, t / 40F), v);
+            for (float view : new float[]{90, 35}) {
+                sheet(new File(out, "guard" + (view == 90 ? "_side" : "_front") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
+                        guard, new int[0], null, first, last, step, view);
+            }
+            System.out.println("guard");
         }
         if (only == null || only.equals("flurry")) {
             // FRENZY's drive itself: its run's legs under its cuts, as client/HappyClient has them (a stride every six ticks).

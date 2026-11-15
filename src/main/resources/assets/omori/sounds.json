@@ -221,5 +221,19 @@
   "something.se.se_bs_scare5": {"sounds": ["omori:something/se/se_bs_scare5"]},
   "something.se.se_bugs4": {"sounds": ["omori:something/se/se_bugs4"]},
   "something.se.se_droplet": {"sounds": ["omori:something/se/se_droplet"]},
-  "something.se.se_evil5": {"sounds": ["omori:something/se/se_evil5"]}
+  "something.se.se_evil5": {"sounds": ["omori:something/se/se_evil5"]},
+  "angry.stab": {"subtitle": "subtitles.omori.angry.stab", "sounds": ["omori:angry/stab"]},
+  "angry.wound": {"subtitle": "subtitles.omori.angry.wound", "sounds": ["omori:angry/wound"]},
+  "angry.laceration_wind": {"sounds": ["omori:angry/laceration_wind"]},
+  "angry.laceration": {"subtitle": "subtitles.omori.angry.laceration", "sounds": ["omori:angry/laceration"]},
+  "angry.guard": {"subtitle": "subtitles.omori.angry.guard", "sounds": ["omori:angry/guard"]},
+  "angry.ringing": {"sounds": ["omori:angry/ringing"]},
+  "angry.line_hit": {"sounds": ["omori:angry/line_hit"]},
+  "angry.line_miss": {"sounds": ["omori:angry/line_miss"]},
+  "angry.shine": {"subtitle": "subtitles.omori.angry.shine", "sounds": ["omori:angry/shine"]},
+  "angry.pierce": {"subtitle": "subtitles.omori.angry.pierce", "sounds": ["omori:angry/pierce"]},
+  "angry.twist": {"subtitle": "subtitles.omori.angry.twist", "sounds": ["omori:angry/twist"]},
+  "angry.crunch": {"sounds": ["omori:angry/crunch"]},
+  "angry.rip": {"subtitle": "subtitles.omori.angry.rip", "sounds": ["omori:angry/rip"]},
+  "angry.bleed": {"subtitle": "subtitles.omori.angry.bleed", "sounds": ["omori:angry/bleed_1", "omori:angry/bleed_2", "omori:angry/bleed_3"]}
 }

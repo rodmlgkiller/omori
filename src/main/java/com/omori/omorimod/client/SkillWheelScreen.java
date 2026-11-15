@@ -79,14 +79,14 @@ public class SkillWheelScreen extends Screen {
      * ECSTATIC's, MANIC's (the user's: "los iconos como en este caso son de la emocion happy ecstatic y manic deben ser
      * de esos colores"; tools/FollowUpArt): by follow-up, then by how strongly it feels it.
      */
-    private static final Emotion[] HAPPY_ONES = {Emotion.HAPPY, Emotion.ECSTATIC, Emotion.MANIC};
+    private static final Emotion[] HAPPY_ONES = {Emotion.HAPPY, Emotion.ECSTATIC, Emotion.MANIC, Emotion.ANGRY, Emotion.ENRAGED, Emotion.FURIOUS};
     private static final ResourceLocation[][] COLOURED = new ResourceLocation[FollowUp.values().length][HAPPY_ONES.length];
 
     static {
         for (FollowUp followUp : FollowUp.values()) {
             BUBBLES[followUp.ordinal()] = OmoriSprites.rl("textures/gui/followup/" + followUp.id() + ".png");
             for (int i = 0; i < HAPPY_ONES.length; i++) {
-                COLOURED[followUp.ordinal()][i] = followUp.fits(Emotion.HAPPY)
+                COLOURED[followUp.ordinal()][i] = followUp.fits(HAPPY_ONES[i])
                         ? OmoriSprites.rl("textures/gui/followup/" + followUp.id() + "_" + HAPPY_ONES[i].id() + ".png") : null;
             }
         }

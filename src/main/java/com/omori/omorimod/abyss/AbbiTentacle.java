@@ -41,7 +41,7 @@ import java.util.UUID;
  * its target, landing on its frame (whoever got far enough away from where it was by then, or out of its reach: missed):
  * <ul>
  * <li>ATTACK (animation 123): a hit;</li>
- * <li>WEAKEN (129): its target's guard down: VULNERABLE, the next hit right in the HEART (ModEffects.VULNERABLE);</li>
+ * <li>WEAKEN (129): its target's guard down: VULNERABLE, the next hit right in the HEART (effect/Vulnerable);</li>
  * <li>GRAB (197, DRAG DOWN): held a moment (a TENTACLE up out of the floor under it, coiled round it meanwhile), a hit
  * whatever its DEFENSE, AFRAID (an OMORI, never AFRAID: slowed);</li>
  * <li>GOOP (291): drenched in dark goo, from further off: its ATTACK, DEFENSE and SPEED down.</li>

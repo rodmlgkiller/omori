@@ -373,11 +373,16 @@ public final class DefeatClient {
             // throwing (MariPoses); what bends drawn by BentLimbs too.
             float[] bends = !(entity instanceof Player) ? MariPoses.pose(model, entity, ageInTicks)
                     : FollowUpClient.acting(entity) ? FollowUpClient.pose(model, entity, ageInTicks)
+                    : AngryClient.acting(entity) ? AngryClient.pose(model, entity, ageInTicks)
                     : HappyClient.acting(entity) ? HappyClient.pose(model, entity, ageInTicks)
                     : WhiteSpaceChaseClient.involved(entity) ? WhiteSpaceChaseClient.pose(model, entity, ageInTicks)
                     : SitClient.pose(model, entity, ageInTicks);
             if (bends == null) {
                 BENDS.remove(entity.getId());
+                // (Nothing poses it: an ANGRY OMORI that keeps its wrath is shaken with it over however the game has it.)
+                if (entity instanceof Player) {
+                    AngryClient.shudder(model, entity, ageInTicks);
+                }
             } else {
                 BENDS.put(entity.getId(), bends);
             }

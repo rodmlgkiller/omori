@@ -75,8 +75,13 @@ public final class EmotionAuras {
     public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
         LivingEntity entity = event.getEntity();
         Emotion emotion = EmotionUtil.get(entity);
-        if (emotion == Emotion.NEUTRAL || !visible(entity) || !ensureTextures()) {
+        // (An ANGRY OMORI's wrath, in its TERMINATE: its aura bigger, redder and quicker the more of it; client/AngryClient.)
+        float fury = AngryClient.fury(entity, event.getPartialTick());
+        if (emotion == Emotion.NEUTRAL && fury <= 0.01F || !visible(entity) || !ensureTextures()) {
             return;
+        }
+        if (emotion == Emotion.NEUTRAL) {
+            emotion = Emotion.ANGRY;
         }
         // (ABBI and her TENTACLES: OMORI's own pictures of them have each emotion's outline already.)
         if (entity instanceof com.omori.omorimod.abyss.AbbiEntity || entity instanceof com.omori.omorimod.abyss.AbbiTentacle) {
@@ -84,10 +89,11 @@ public final class EmotionAuras {
         }
         ResourceLocation texture = TEXTURES.get(emotion);
         int tier = Mth.clamp(emotion.tier(), 1, 3) - 1;
-        int frame = (int) ((Util.getMillis() + entity.getId() * 37L) / FRAME_MS[tier] % FRAMES);
+        long frameMs = Math.max(22, (long) (FRAME_MS[tier] / (1 + 1.3F * fury)));
+        int frame = (int) ((Util.getMillis() + entity.getId() * 37L) / frameMs % FRAMES);
 
-        float width = (entity.getBbWidth() + MARGIN_SIDES) * SIZE[tier];
-        float height = (entity.getBbHeight() * HEIGHT_SCALE + MARGIN_TOP) * SIZE[tier];
+        float width = (entity.getBbWidth() + MARGIN_SIDES) * SIZE[tier] * (1 + 0.32F * fury);
+        float height = (entity.getBbHeight() * HEIGHT_SCALE + MARGIN_TOP) * SIZE[tier] * (1 + 0.42F * fury);
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         // Flames start a little below the feet.
@@ -100,12 +106,25 @@ public final class EmotionAuras {
         // Just behind the entity (+z faces the camera), so its body hides the middle of the fire.
         pose.translate(0, 0, -entity.getBbWidth() * 0.6F);
         Matrix4f matrix = pose.last().pose();
-        VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(texture));
         float x0 = -width / 2, x1 = width / 2, y0 = 0, y1 = height;
         float v0 = (float) frame / FRAMES, v1 = (float) (frame + 1) / FRAMES;
-        int color = (Math.round(ALPHA[tier] * 255) << 24) | 0xFFFFFF;
+        // (Redder with its wrath: what is not red in it, less and less.)
+        int fade = Math.round(255 * (1 - 0.5F * fury));
+        int color = (Math.round(Mth.lerp(fury, ALPHA[tier], 1) * 255) << 24) | 0xFF0000 | fade << 8 | fade;
         int light = SpriteSink.FULL_BRIGHT;
-        // Texture row 0 is the top of the flames.
+        if (fury > 0.03F && TEXTURES.get(Emotion.FURIOUS) != null) {
+            // ...and behind it another, FURIOUS's own, all red, taller and wider still: what towers over it.
+            VertexConsumer behind = event.getMultiBufferSource().getBuffer(RenderType.text(TEXTURES.get(Emotion.FURIOUS)));
+            float bw = width * (1.15F + 0.2F * fury) / 2, bh = height * (1.08F + 0.2F * fury);
+            int other = (int) ((frame + 5) % FRAMES), red = (Math.round(Mth.clamp(0.25F + 0.7F * fury, 0, 1) * 255) << 24) | 0xFF2A22;
+            float bv0 = (float) other / FRAMES, bv1 = (float) (other + 1) / FRAMES;
+            behind.addVertex(matrix, -bw, bh, -0.02F).setColor(red).setUv(0, bv0).setLight(light);
+            behind.addVertex(matrix, -bw, 0, -0.02F).setColor(red).setUv(0, bv1).setLight(light);
+            behind.addVertex(matrix, bw, 0, -0.02F).setColor(red).setUv(1, bv1).setLight(light);
+            behind.addVertex(matrix, bw, bh, -0.02F).setColor(red).setUv(1, bv0).setLight(light);
+        }
+        // (Its own, asked for only now: a buffer asked for after it would end it.) Texture row 0 is the top of the flames.
+        VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.text(texture));
         consumer.addVertex(matrix, x0, y1, 0).setColor(color).setUv(0, v0).setLight(light);
         consumer.addVertex(matrix, x0, y0, 0).setColor(color).setUv(0, v1).setLight(light);
         consumer.addVertex(matrix, x1, y0, 0).setColor(color).setUv(1, v1).setLight(light);

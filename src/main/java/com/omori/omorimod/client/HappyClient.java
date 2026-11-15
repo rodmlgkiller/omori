@@ -1498,7 +1498,10 @@ public final class HappyClient {
         streaks += (fast - streaks) * (1 - (float) Math.exp(-dt * 7));
         SpeedLines.show(streaks, me == null ? 0xFFFFFF : between(0xFFFFFF, trailColours(com.omori.omorimod.emotion.EmotionUtil.get(me))[0], 0.45F));
         if (mine == null || !chased(mine) || me.isSpectator()) {
-            ChaseCamera.end();
+            // (Out of its head for an ANGRY OMORI's TERMINATE: that one's to put back, client/AngryClient.)
+            if (!AngryClient.chasing()) {
+                ChaseCamera.end();
+            }
             return;
         }
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false), t = mine.time();

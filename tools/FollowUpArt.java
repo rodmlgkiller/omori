@@ -106,6 +106,35 @@ public class FollowUpArt {
             ImageIO.write(canvas(third), "png", new File(out, "frenzy" + ending));
             System.out.println("bubbles: sprint, trickshot, frenzy" + (feels[e] == null ? "" : " in " + feels[e].toUpperCase() + "'s colours") + " (" + W + "x" + H + ")");
         }
+        // An ANGRY OMORI's three (the user's own skills too: CRIPPLING STAB, LACERATION, TERMINATE), made the same way: once in
+        // black and white, and in each of its emotions' own colours, ANGRY's, ENRAGED's and FURIOUS's (their column of
+        // textures/emotions.png: ANGRY_X).
+        String[] rages = {null, "angry", "enraged", "furious"};
+        for (int e = 0; e < rages.length; e++) {
+            BufferedImage ground = rages[e] == null ? null : emotions.getSubimage(ANGRY_X, grounds[e], GROUND, GROUND);
+            String ending = rages[e] == null ? ".png" : "_" + rages[e] + ".png";
+            int ink = rages[e] == null ? LETTER : 0xFFFFFF;
+            BufferedImage first = cloud(combat.getSubimage(486, 944, 124, 86)), second = cloud(combat.getSubimage(613, 938, 125, 91));
+            int[] box = letters(first);
+            first = ground == null ? first : coloured(first, ground);
+            double middle = (box[1] + box[3]) / 2.0 + 0.5;
+            letter(first, font, new String[]{"CRIPPLING", "STAB"}, new double[]{middle - 9.5, middle + 9.5}, (box[0] + box[2]) / 2.0 + 0.5, 13.5, 84, 41, ink);
+            ImageIO.write(canvas(first), "png", new File(out, "crippling_stab" + ending));
+            box = letters(second);
+            second = ground == null ? second : coloured(second, ground);
+            middle = (box[1] + box[3]) / 2.0 + 0.5;
+            letter(second, font, new String[]{"LACE", "RATION"}, new double[]{middle - 10.5, middle + 10.5}, (box[0] + box[2]) / 2.0 + 0.5, 15, 74, 29, ink);
+            ImageIO.write(canvas(second), "png", new File(out, "laceration" + ending));
+            BufferedImage third = new BufferedImage(BURST_W, BURST_H, BufferedImage.TYPE_INT_ARGB);
+            third.getGraphics().drawImage(combat.getSubimage(BURST_X, BURST_Y, BURST_W, BURST_H), 0, 0, null);
+            unletter(third);
+            despeck(third);
+            monochrome(third);
+            third = ground == null ? third : coloured(third, ground);
+            letter(third, font, new String[]{"TERMI", "NATE!"}, new double[]{LINE_Y[0], LINE_Y[1]}, LINE_X, 15, 80, 13, ink);
+            ImageIO.write(canvas(third), "png", new File(out, "terminate" + ending));
+            System.out.println("bubbles: crippling_stab, laceration, terminate" + (rages[e] == null ? "" : " in " + rages[e].toUpperCase() + "'s colours") + " (" + W + "x" + H + ")");
+        }
         if (a.length > 1) {
             BufferedImage quest = ImageIO.read(new File(a[1]));
             File sign = new File(assets, "textures/entity/tv_house/quest.png");
@@ -116,6 +145,8 @@ public class FollowUpArt {
 
     /** An emotion's background in textures/emotions.png: how big, and where the HAPPY ones' column is. */
     static final int GROUND = 100, GROUND_X = 122;
+    /** ...and where the ANGRY ones' is. */
+    static final int ANGRY_X = 328;
 
     /**
      * A bubble (black and white, no letters) in an emotion's colours: what of it is light, that emotion's background there

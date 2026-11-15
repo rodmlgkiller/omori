@@ -77,13 +77,20 @@ public final class ModEffects {
             () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x1E3A6E));
 
     /**
-     * VULNERABLE (ABBI's TENTACLES' WEAKEN: "let its guard down"; given by abyss/AbbiTentacle.weaken, eight seconds): the
-     * next hit one of OMORI's enemies lands on it goes right in the HEART (x {@link #VULNERABLE_HIT}, a critical's sound),
-     * and it is over (abyss/TheAbyss.onIncomingDamage); not hit meanwhile, it wears off. Icon: a cracked heart.
+     * VULNERABLE (ABBI's TENTACLES' WEAKEN: "let its guard down"; given by abyss/AbbiTentacle.weaken, eight seconds; and an
+     * ANGRY OMORI's CRIPPLING STAB, a minute: followup/AngryFollowUps): the next hit that lands on it, one of OMORI's
+     * enemies' or an OMORI's own, goes right in the HEART (x {@link #VULNERABLE_HIT}, a critical's sound), and it is over
+     * ({@link Vulnerable}); not hit meanwhile, it wears off. Icon: a cracked heart.
      */
     public static final DeferredHolder<MobEffect, MobEffect> VULNERABLE = EFFECTS.register("vulnerable",
             () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x8A3CC8));
     public static final float VULNERABLE_HIT = 1.5F;
+
+    /**
+     * BLEEDING (an ANGRY OMORI's LACERATION, half a minute: followup/AngryFollowUps): every two seconds it loses a share of
+     * the HEART it has left, whatever it wears or has on it, heard and seen ({@link Bleeding}). Icon: a drop of blood.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> BLEEDING = EFFECTS.register("bleeding", BleedingEffect::new);
 
     public static final float OBSERVED_MISS_CHANCE = 0.75F;
     /** Ten seconds. */
@@ -99,6 +106,24 @@ public final class ModEffects {
 
     private static ResourceLocation rl(String path) {
         return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, path);
+    }
+
+    /** BLEEDING: ticked every tick it lasts ({@link Bleeding#tick}). */
+    private static final class BleedingEffect extends MobEffect {
+        BleedingEffect() {
+            super(MobEffectCategory.HARMFUL, 0x9E0B12);
+        }
+
+        @Override
+        public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
+            return true;
+        }
+
+        @Override
+        public boolean applyEffectTick(net.minecraft.world.entity.LivingEntity entity, int amplifier) {
+            Bleeding.tick(entity);
+            return true;
+        }
     }
 
     /** MobEffect's constructor is protected; OMORI's effects only carry data, their rules live elsewhere. */

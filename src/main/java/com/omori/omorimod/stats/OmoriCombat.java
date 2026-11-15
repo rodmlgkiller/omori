@@ -58,6 +58,16 @@ public final class OmoriCombat {
     private static final float MAX_INVULNERABILITY_SHARE = 0.8F;
     /** Targets whose damage being dealt right now is a critical hit: its prop is drawn in a deeper red. Server thread. */
     private static final Set<LivingEntity> CRITICAL_HITS = Collections.newSetFromMap(new WeakHashMap<>());
+    /**
+     * Targets whose damage being dealt right now is to be shown as this much, whatever of it they are left to take
+     * (followup/AngryFollowUps: a blow of TERMINATE's on one that is not to die of it before its last). Server thread.
+     */
+    private static final java.util.Map<LivingEntity, Float> SHOWN_AS = new WeakHashMap<>();
+
+    /** The damage being dealt to that one right now is to be shown as that much. */
+    public static void showAs(LivingEntity target, float amount) {
+        SHOWN_AS.put(target, amount);
+    }
 
     private OmoriCombat() {
     }
@@ -67,6 +77,7 @@ public final class OmoriCombat {
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
         CRITICAL_HITS.remove(target);
+        SHOWN_AS.remove(target);
         if (event.getSource().is(OmoriDamageTypes.EXACT)) {
             // (Exactly what it says: a glitch's.)
             return;
@@ -243,7 +254,8 @@ public final class OmoriCombat {
     @SubscribeEvent
     public static void onDamageTaken(LivingDamageEvent.Post event) {
         // (Of HEART over a mob's: as much as it took of it, OmoriFoe#heartScale.)
-        int shown = Popup.displayAmount(event.getNewDamage()
+        Float as = SHOWN_AS.remove(event.getEntity());
+        int shown = Popup.displayAmount((as != null ? as : event.getNewDamage())
                 * (event.getEntity() instanceof com.omori.omorimod.foe.OmoriFoe foe ? foe.heartScale() : 1));
         if (shown <= 0) {
             return; // e.g. all of it went to JUICE, which shows its own prop
