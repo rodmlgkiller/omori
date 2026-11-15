@@ -63,6 +63,7 @@
   "subtitles.omori.angry.twist": "El cuchillo se retuerce",
   "subtitles.omori.angry.rip": "El cuchillo desgarra",
   "subtitles.omori.angry.bleed": "Algo sangra",
+  "subtitles.omori.vulnerable.break": "Guardia rota",
   "menu.omori.skills.followup.cost": "%s ENERGY",
   "menu.omori.skills.following": "%s (%s ENERGY)",
   "menu.omori.skills.no_target_far": "Ningún objetivo a entre 10 y 50 bloques",

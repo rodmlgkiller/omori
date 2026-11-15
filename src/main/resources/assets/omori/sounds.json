@@ -235,5 +235,6 @@
   "angry.twist": {"subtitle": "subtitles.omori.angry.twist", "sounds": ["omori:angry/twist"]},
   "angry.crunch": {"sounds": ["omori:angry/crunch"]},
   "angry.rip": {"subtitle": "subtitles.omori.angry.rip", "sounds": ["omori:angry/rip"]},
-  "angry.bleed": {"subtitle": "subtitles.omori.angry.bleed", "sounds": ["omori:angry/bleed_1", "omori:angry/bleed_2", "omori:angry/bleed_3"]}
+  "angry.bleed": {"subtitle": "subtitles.omori.angry.bleed", "sounds": ["omori:angry/bleed_1", "omori:angry/bleed_2", "omori:angry/bleed_3"]},
+  "vulnerable.break": {"subtitle": "subtitles.omori.vulnerable.break", "sounds": ["omori:blackspace/se/se_glass_break"]}
 }

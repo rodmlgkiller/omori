@@ -9,6 +9,7 @@ import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.StatDowns;
+import com.omori.omorimod.effect.Vulnerable;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.fear.FearArena;
@@ -446,6 +447,8 @@ public final class FollowUps {
     /** Over (its time up, or {@code early}: its OMORI or its target gone): its target's mind back on, whoever was held let go. */
     private static void end(ServerPlayer caster, Running running, boolean early) {
         RUNNING.remove(caster.getUUID());
+        // (Whatever of its hits was one hit to VULNERABLE: over, if its last one did not say so.)
+        Vulnerable.over(caster);
         if (running.mindOff && running.target instanceof Mob mob) {
             mob.setNoAi(false);
             running.mindOff = false;
@@ -472,6 +475,8 @@ public final class FollowUps {
      */
     private static void attackAgain(ServerPlayer caster, LivingEntity target) {
         Running running = begin(caster, target, FollowUp.ATTACK_AGAIN, FollowUpActPayload.ATTACK_AGAIN, AGAIN_TICKS);
+        // (The knife hit that set it off and its two cuts: one hit to VULNERABLE, over with the last of them.)
+        Vulnerable.oneUse(caster, AGAIN_CUTS[AGAIN_CUTS.length - 1]);
         SkillUtil.showAnimation(caster, target, "followup:attack_again", 0);
         for (int i = 0; i < AGAIN_CUTS.length; i++) {
             boolean last = i == AGAIN_CUTS.length - 1;
@@ -483,6 +488,9 @@ public final class FollowUps {
                     if (target.hurt(OmoriDamageTypes.source(caster, OmoriDamageTypes.SKILL), damage)) {
                         ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                     }
+                }
+                if (last && RUNNING.get(caster.getUUID()) == running) {
+                    Vulnerable.over(caster);
                 }
             });
         }
@@ -621,6 +629,8 @@ public final class FollowUps {
     private static void finalStrike(ServerPlayer caster, LivingEntity target) {
         int last = SkillEffects.finalStrikeLastCut();
         Running running = begin(caster, target, FollowUp.FINAL_STRIKE, FollowUpActPayload.FINAL_STRIKE, last + FINAL_STRIKE_AFTER);
+        // (The knife hit that set it off and all its cuts: one hit to VULNERABLE, over with the last of them: cutFalls.)
+        Vulnerable.oneUse(caster, last + FINAL_STRIKE_AFTER);
         Timed timed = running.timed = new Timed();
         LAST_STRIKE.put(caster.getUUID(), timed.dealt);
         if (target instanceof Mob mob && !mob.isNoAi()) {
@@ -709,6 +719,9 @@ public final class FollowUps {
                 if (running.late) {
                     target.hurtMarked = told;
                     running.late = false;
+                }
+                if (i == timed.cuts.length - 1) {
+                    Vulnerable.over(caster);
                 }
             }
         }

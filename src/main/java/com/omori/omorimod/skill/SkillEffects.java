@@ -92,6 +92,13 @@ public final class SkillEffects {
 
     /** Schedules the skill's effect on its target(s); a target that died or left in the meantime is spared. */
     static void schedule(Skill skill, ServerPlayer caster, List<LivingEntity> targets) {
+        // Those that land more than one hit: all of them one hit to VULNERABLE (effect/Vulnerable: over with their last).
+        int lastHit = skill == Skill.RED_HANDS ? RED_HANDS_HIT_TICKS[RED_HANDS_HIT_TICKS.length - 1]
+                : skill == Skill.FINAL_STRIKE ? FINAL_STRIKE_HIT_TICKS[FINAL_STRIKE_HIT_TICKS.length - 1]
+                : skill == Skill.HACK_AWAY ? hackAwayLastCut() : 0;
+        if (lastHit > 0) {
+            com.omori.omorimod.effect.Vulnerable.oneUse(caster, lastHit);
+        }
         if (skill == Skill.RED_HANDS) {
             redHands(caster, targets.get(0));
             return;
@@ -252,6 +259,17 @@ public final class SkillEffects {
                 }
             });
         }
+    }
+
+    /** When HACK AWAY's last cut lands (ticks after it is cast). */
+    private static int hackAwayLastCut() {
+        int last = 0;
+        for (int hit = 0; hit < HACK_AWAY_HITS; hit++) {
+            for (int landsAt : HACK_AWAY_CUT_LANDS_TICKS[hit]) {
+                last = Math.max(last, HACK_AWAY_HIT_START_TICKS[hit] + landsAt);
+            }
+        }
+        return last;
     }
 
     /** One HACK AWAY hit, or a share of it: ATTACK x 2 against DEFENSE (armor), x 2.25 when OMORI is ANGRY. */

@@ -15853,6 +15853,89 @@ public final class OmoriTestMod {
                 .stream().min(java.util.Comparator.comparingDouble(husk -> husk.distanceToSqr(x, husk.getY(), z))).orElse(null);
     }
 
+    /** angry.vulnerable: the husk a case is about; how many times VULNERABLE had been used up by a hit as it began. */
+    private static Husk vulnerableHusk;
+    private static int vulnerableBroken;
+
+    /** Of what has landed on the husks of these tests since ANGRY_TAKEN was cleared: {how many hits, how many of them half as much again}. */
+    private static int[] angryBoosted() {
+        int hits = 0, boosted = 0;
+        synchronized (ANGRY_TAKEN) {
+            for (float[] took : ANGRY_TAKEN) {
+                if (took[0] > 0) {
+                    hits++;
+                    boosted += Math.abs(took[1] / took[0] - 1.5F) < 0.002 ? 1 : 0;
+                }
+            }
+        }
+        return new int[]{hits, boosted};
+    }
+
+    /**
+     * One of angry.vulnerable's: a husk before OMORI is made VULNERABLE and {@code begins} lands something of more than
+     * one hit on it ({@code thenAfter} ticks on, {@code then}, if there is more to it). {@code midAfter} ticks in (0: not
+     * looked at), some of its hits have landed, each half as much again, and it is VULNERABLE still; within {@code waits}
+     * ticks it is over with the last of them ({@code leavesNew}: and VULNERABLE anew, what a CRIPPLING STAB leaves): all
+     * its hits half as much again, {@code least} to {@code most} of them, and heard to break once.
+     */
+    private void vulnerableCase(Minecraft mc, String name, int midAfter, int waits, int least, int most, boolean leavesNew,
+                                java.util.function.BiPredicate<ServerPlayer, Husk> begins, int thenAfter,
+                                java.util.function.BiConsumer<ServerPlayer, Husk> then, String... before) {
+        commands(1, before);
+        step(10, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            cameraAt(null, null);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.hideGui = false;
+            mc.player.setYRot(0);
+            mc.player.setXRot(0);
+        });
+        serverCheck(4, "(" + name + ": a husk made VULNERABLE, and it begins)", player -> {
+            // (The one just put there: the one before it, killed, is still falling.)
+            vulnerableHusk = player.serverLevel().getEntitiesOfClass(Husk.class, player.getBoundingBox().inflate(60), husk -> husk.getTags().contains("fu") && husk.isAlive())
+                    .stream().min(java.util.Comparator.comparingDouble(husk -> husk.distanceToSqr(player))).orElse(null);
+            if (vulnerableHusk == null) {
+                return false;
+            }
+            vulnerableHusk.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.omori.omorimod.effect.ModEffects.VULNERABLE, 400, 0));
+            vulnerableHusk.invulnerableTime = 0;
+            ANGRY_TAKEN.clear();
+            vulnerableBroken = com.omori.omorimod.effect.Vulnerable.brokenForTests();
+            return begins.test(player, vulnerableHusk);
+        });
+        if (then != null) {
+            serverCheck(thenAfter, "(" + name + ": ...and what sets its hits off)", player -> {
+                vulnerableHusk.invulnerableTime = 0;
+                then.accept(player, vulnerableHusk);
+                return true;
+            });
+        }
+        if (midAfter > 0) {
+            serverCheck(midAfter, name + ": some of its hits have landed, each half as much again, and its target is VULNERABLE still (not over with the first)", player -> {
+                int[] hits = angryBoosted();
+                LOGGER.info("[OMORITEST] VULNERABLE, {}: {} ticks in, {} hits, {} of them half as much again; used up so far: {}", name, midAfter, hits[0], hits[1],
+                        com.omori.omorimod.effect.Vulnerable.brokenForTests() - vulnerableBroken);
+                return hits[0] >= 1 && hits[1] == hits[0] && vulnerableHusk.hasEffect(com.omori.omorimod.effect.ModEffects.VULNERABLE)
+                        && com.omori.omorimod.effect.Vulnerable.brokenForTests() == vulnerableBroken && com.omori.omorimod.effect.Vulnerable.usingForTests(player);
+            });
+        }
+        serverUntil(waits, name + ": over with the last of its hits: " + (leavesNew ? "what it found is used up (and it is VULNERABLE anew, for a minute)" : "VULNERABLE no more"), player -> {
+            var has = vulnerableHusk.getEffect(com.omori.omorimod.effect.ModEffects.VULNERABLE);
+            return com.omori.omorimod.effect.Vulnerable.brokenForTests() > vulnerableBroken && (leavesNew ? has != null && has.getDuration() > 1100 : has == null);
+        });
+        serverCheck(3, name + ": all its hits half as much again (" + least + (most > least ? " to " + most : "") + " of them), and VULNERABLE heard to break once", player -> {
+            int[] hits = angryBoosted();
+            LOGGER.info("[OMORITEST] VULNERABLE, {}: {} hits, {} of them half as much again; used up {} time(s)", name, hits[0], hits[1],
+                    com.omori.omorimod.effect.Vulnerable.brokenForTests() - vulnerableBroken);
+            return hits[0] >= least && hits[0] <= most && hits[1] == hits[0] && com.omori.omorimod.effect.Vulnerable.brokenForTests() == vulnerableBroken + 1;
+        });
+        serverUntil(400, "(" + name + ": over)", player -> com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null
+                && com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null && com.omori.omorimod.followup.FollowUps.running(player) == null
+                && com.omori.omorimod.skill.SkillTimers.busyTicks(player) == 0 && !com.omori.omorimod.effect.Vulnerable.usingForTests(player));
+    }
+
     /**
      * An ANGRY OMORI's follow-ups (followup/AngryFollowUps; the user's: "ahora vamos a hacer las habilidades follow up de la
      * emocion angry enraged furious": CRIPPLING STAB, LACERATION, TERMINATE), each as its player would use it: chosen on its
@@ -16711,6 +16794,100 @@ public final class OmoriTestMod {
         serverUntil(20, "nobody hit in time: its wrath gone", player -> com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null);
         until(20, "...on its own screen too: nothing kept, nothing ready", () -> com.omori.omorimod.client.WrathGame.stateForTests()[7] == 0
                 && com.omori.omorimod.network.FollowUpStatePayload.armed() == null && com.omori.omorimod.client.AngryClient.actForTests(mc.player) < 0);
+
+        // VULNERABLE and what lands more than one hit (the user's: "que el effecto vulnerable no cuente los multihits de las mismas
+        // skills y followups de omori como daños diferentes que lo desactiven, por ejemplo el terminate no se eliminaria el effecto
+        // vulnerable con el primer golpe si no con el ultimo ya que es 1 sola habilidad aunque tenga muchos golpes, lo mismo con las
+        // demas skills y followups de omori ademas añade un sonido de romperse cuando se gaste el effecto al recibir daño y no por
+        // que se agote por tiempo"): each of them on a husk made VULNERABLE; and that it is heard to break, used up; unheard, worn off.
+        section("angry.vulnerable");
+        serverUntil(300, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null
+                && com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null && com.omori.omorimod.followup.FollowUps.running(player) == null);
+        Object[] loadout = new Object[1];
+        String near = "summon minecraft:husk 1000.5 -60 1002.4 {" + still + "}", far = "summon minecraft:husk 1000.5 -60 1012.5 {" + still + "}";
+        var finalStrike = com.omori.omorimod.followup.FollowUp.FINAL_STRIKE;
+        commands(1, "testplayer remove", "effect clear @s", "gamemode survival", "emotion @s angry");
+        serverCheck(2, "(its skills kept as they are; HACK AWAY, RED HANDS and FINAL STRIKE in its slots meanwhile)", player -> {
+            loadout[0] = SkillUtil.get(player);
+            SkillUtil.grant(player, Skill.HACK_AWAY);
+            SkillUtil.grant(player, Skill.RED_HANDS);
+            SkillUtil.grant(player, Skill.FINAL_STRIKE);
+            return SkillUtil.equip(player, 0, "hack_away") && SkillUtil.equip(player, 1, "red_hands") && SkillUtil.equip(player, 2, "final_strike");
+        });
+        vulnerableCase(mc, "a knife hit by itself", 0, 10, 1, 1, false, (player, husk) -> {
+            fullSwing(player);
+            player.attack(husk);
+            return true;
+        }, 0, null, clear, arena, near, "emotion @s angry", "followup energy 10");
+        vulnerableCase(mc, "HACK AWAY", 12, 60, 3, 5, false, (player, husk) -> SkillUtil.cast(player, Skill.HACK_AWAY, List.<net.minecraft.world.entity.LivingEntity>of(husk)),
+                0, null, clear, arena, near, "juice @s set 120");
+        vulnerableCase(mc, "RED HANDS", 9, 40, 3, 4, false, (player, husk) -> SkillUtil.cast(player, Skill.RED_HANDS, List.<net.minecraft.world.entity.LivingEntity>of(husk)),
+                0, null, clear, arena, near, "juice @s set 120");
+        vulnerableCase(mc, "FINAL STRIKE (the skill)", 30, 120, 10, 14, false, (player, husk) -> SkillUtil.cast(player, Skill.FINAL_STRIKE, List.<net.minecraft.world.entity.LivingEntity>of(husk)),
+                0, null, clear, arena, near, "juice @s set 120");
+        vulnerableCase(mc, "ATTACK AGAIN", 8, 40, 2, 3, false, (player, husk) -> {
+            boolean ready = com.omori.omorimod.followup.FollowUps.armForTests(player, attackAgain);
+            fullSwing(player);
+            player.attack(husk);
+            return ready && com.omori.omorimod.followup.FollowUps.running(player) == attackAgain;
+        }, 0, null, clear, arena, near, "emotion @s neutral", "followup energy 10");
+        vulnerableCase(mc, "FINAL STRIKE (the follow-up)", 30, 170, 10, 14, false, (player, husk) -> {
+            com.omori.omorimod.followup.FollowUps.finalStrikeForTests(player, husk);
+            return com.omori.omorimod.followup.FollowUps.running(player) == finalStrike;
+        }, 0, null, clear, arena, near, "emotion @s neutral", "followup energy 10");
+        vulnerableCase(mc, "CRIPPLING STAB on one VULNERABLE already", 0, 30, 2, 2, true, (player, husk) -> {
+            boolean ready = com.omori.omorimod.followup.FollowUps.armForTests(player, cripplingStab);
+            fullSwing(player);
+            player.attack(husk);
+            return ready && com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == cripplingStab;
+        }, 0, null, clear, arena, near, "emotion @s angry", "followup energy 10");
+        vulnerableCase(mc, "TERMINATE", 20, 70, 13, 13, false, (player, husk) -> {
+            boolean begun = com.omori.omorimod.followup.AngryFollowUps.beginForTests(player, terminate);
+            com.omori.omorimod.followup.AngryFollowUps.releaseForTests(player);
+            com.omori.omorimod.followup.AngryFollowUps.wrathForTests(player, 2);
+            fullSwing(player);
+            player.attack(husk);
+            return begun && com.omori.omorimod.followup.AngryFollowUps.phaseForTests(player) == 4;
+        }, 0, null, clear, arena, near, "emotion @s angry", "followup energy 10");
+        vulnerableCase(mc, "TRICKSHOT", 0, 300, 2, 2, false, (player, husk) -> {
+            com.omori.omorimod.followup.HappyFollowUps.use(player, com.omori.omorimod.followup.FollowUp.TRICKSHOT, husk);
+            return com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == com.omori.omorimod.followup.FollowUp.TRICKSHOT;
+        }, 0, null, clear, arena, far, "emotion @s happy", "followup energy 10");
+        vulnerableCase(mc, "FRENZY (its marks left alone: it slips)", 0, 260, 1, 4, false,
+                (player, husk) -> com.omori.omorimod.followup.HappyFollowUps.beginForTests(player, com.omori.omorimod.followup.FollowUp.FRENZY),
+                20, (player, husk) -> {
+                    fullSwing(player);
+                    player.attack(husk);
+                }, clear, arena, near, "emotion @s happy", "followup energy 10");
+        // Worn off, or taken off it: gone unheard (nothing is used up).
+        commands(1, clear, arena, near, "emotion @s angry");
+        step(10, own);
+        serverCheck(4, "(a husk VULNERABLE for a second, and nobody hits it)", player -> {
+            vulnerableHusk = angryHusk(player, player.getX(), player.getZ());
+            vulnerableBroken = com.omori.omorimod.effect.Vulnerable.brokenForTests();
+            count[8] = com.omori.omorimod.client.VulnerableMarkers.brokeForTests();
+            return vulnerableHusk != null && vulnerableHusk.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.omori.omorimod.effect.ModEffects.VULNERABLE, 20, 0));
+        });
+        serverUntil(40, "its time up: VULNERABLE no more, and nothing heard to break", player -> !vulnerableHusk.hasEffect(com.omori.omorimod.effect.ModEffects.VULNERABLE)
+                && com.omori.omorimod.effect.Vulnerable.brokenForTests() == vulnerableBroken);
+        step(3, () -> check("...nor seen to: its heart just gone from over it", com.omori.omorimod.client.VulnerableMarkers.brokeForTests() == count[8]
+                && !com.omori.omorimod.client.VulnerableMarkers.vulnerable(vulnerableHusk.getId())));
+        step(1, () -> {
+            try (var in = mc.getResourceManager().open(ResourceLocation.fromNamespaceAndPath("omori", "sounds.json"));
+                 var reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
+                var sounds = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+                check("its breaking has a sound of its own, with its words", sounds.has("vulnerable.break")
+                        && mc.getSoundManager().getSoundEvent(ResourceLocation.fromNamespaceAndPath("omori", "vulnerable.break")) != null
+                        && net.minecraft.client.resources.language.I18n.exists("subtitles.omori.vulnerable.break"));
+            } catch (java.io.IOException e) {
+                check("(reading sounds.json)", false);
+            }
+        });
+        serverCheck(2, "(its skills as they were)", player -> {
+            player.setData(com.omori.omorimod.ModAttachments.SKILLS, (com.omori.omorimod.skill.SkillData) loadout[0]);
+            SkillUtil.sync(player);
+            return SkillUtil.get(player).equals(loadout[0]);
+        });
 
         section("angry.end");
         step(1, () -> {

@@ -396,6 +396,8 @@ public final class HappyFollowUps {
         if (GOING.get(player.getUUID()) == going) {
             GOING.remove(player.getUUID());
         }
+        // (Whatever of its hits was one hit to VULNERABLE: over, if its last one did not say so.)
+        com.omori.omorimod.effect.Vulnerable.over(player);
         faster(player, 0);
         reach(player, 1);
         steps(player, false);
@@ -572,6 +574,8 @@ public final class HappyFollowUps {
         }
         long now = player.server.getTickCount();
         sound(target, SoundEvents.TRIDENT_HIT, 1, 1.2F);
+        // (Its knife and its kick after it: one hit to VULNERABLE, over with its kick.)
+        com.omori.omorimod.effect.Vulnerable.oneUse(player, (int) Math.max(1, going.until - now));
         target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), knifeHit(player) * KNIFE_HARD);
         if (!SkillEffects.stillThere(target)) {
             glitch(player, going);
@@ -649,6 +653,7 @@ public final class HappyFollowUps {
         }
         Vec3 away = target.position().subtract(going.from).multiply(1, 0, 1);
         target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_CERTAIN), knifeHit(player) * (KICK_LEAST + (KICK_MOST - KICK_LEAST) * power));
+        com.omori.omorimod.effect.Vulnerable.over(player);
         sound(target, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1, 0.9F - 0.3F * power);
         sound(target, SoundEvents.PLAYER_ATTACK_CRIT, 0.8F, 0.8F);
         if (power > 0.45F) {
@@ -783,6 +788,8 @@ public final class HappyFollowUps {
         }
         target.setDeltaMovement(Vec3.ZERO);
         act(player, target, HappyActPayload.PUSH, (int) (going.until - now), 0);
+        // (All its cuts, its last one too: one hit to VULNERABLE, over with that one, or as it slips.)
+        com.omori.omorimod.effect.Vulnerable.oneUse(player, (int) (going.until - now) + FINISH_TICKS);
         for (int i = 0; i < FrenzyChart.FREE; i++) {
             going.said[i] = FrenzyChart.HIT;
             cuts(player, going, i);
@@ -813,6 +820,7 @@ public final class HappyFollowUps {
             // Whom it drove on gone: it slows down, and that is all.
             release(going, true);
             steps(player, false);
+            com.omori.omorimod.effect.Vulnerable.over(player);
             going.phase = BRAKING;
             going.phaseAt = now;
             going.until = now + BRAKE_TICKS;
@@ -922,6 +930,7 @@ public final class HappyFollowUps {
                 ModSounds.playAt(target, ModSounds.KNIFE_HIT);
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
+            com.omori.omorimod.effect.Vulnerable.over(player);
             particles(target, ParticleTypes.CRIT, target.getBbHeight() * 0.6, 30, 0.3, 1);
             particles(target, ParticleTypes.SWEEP_ATTACK, target.getBbHeight() * 0.6, 1, 0, 0);
             if (!SkillEffects.stillThere(target)) {
@@ -938,6 +947,7 @@ public final class HappyFollowUps {
     private static void fails(ServerPlayer player, Going going, long now) {
         release(going, true);
         steps(player, false);
+        com.omori.omorimod.effect.Vulnerable.over(player);
         going.phase = FAILING;
         going.phaseAt = now;
         going.until = now + FAIL_TICKS;

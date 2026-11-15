@@ -63,6 +63,7 @@
   "subtitles.omori.angry.twist": "Knife twists",
   "subtitles.omori.angry.rip": "Knife tears out",
   "subtitles.omori.angry.bleed": "Something bleeds",
+  "subtitles.omori.vulnerable.break": "Guard breaks",
   "menu.omori.skills.followup.cost": "%s ENERGY",
   "menu.omori.skills.following": "%s (%s ENERGY)",
   "menu.omori.skills.no_target_far": "No target 10 to 50 blocks away",

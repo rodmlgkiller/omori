@@ -79,9 +79,10 @@ public final class ModEffects {
     /**
      * VULNERABLE (ABBI's TENTACLES' WEAKEN: "let its guard down"; given by abyss/AbbiTentacle.weaken, eight seconds; and an
      * ANGRY OMORI's CRIPPLING STAB, a minute: followup/AngryFollowUps): the next hit that lands on it, one of OMORI's
-     * enemies' or an OMORI's own, goes right in the HEART (x {@link #VULNERABLE_HIT}, a critical's sound), and it is over
-     * ({@link Vulnerable}); not hit meanwhile, it wears off. Omori players see its broken heart over whoever has it
-     * ({@link VulnerableSync}, client/VulnerableMarkers). Icon: a cracked heart.
+     * enemies' or an OMORI's own, goes right in the HEART (x {@link #VULNERABLE_HIT}, a critical's sound), and it is over,
+     * heard to break ({@link Vulnerable}: a skill or a follow-up of an OMORI's that lands more than one hit is one hit to
+     * it, over with its last); not hit meanwhile, it wears off, unheard. Omori players see its broken heart over whoever
+     * has it ({@link VulnerableSync}, client/VulnerableMarkers). Icon: a cracked heart.
      */
     public static final DeferredHolder<MobEffect, MobEffect> VULNERABLE = EFFECTS.register("vulnerable",
             () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x8A3CC8));

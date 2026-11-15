@@ -6,6 +6,7 @@ import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.effect.ModEffects;
 import com.omori.omorimod.effect.ModParticles;
+import com.omori.omorimod.effect.Vulnerable;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
 import com.omori.omorimod.network.AngryActPayload;
@@ -295,6 +296,8 @@ public final class AngryFollowUps {
         if (GOING.get(player.getUUID()) == going) {
             GOING.remove(player.getUUID());
         }
+        // (Whatever of its hits was one hit to VULNERABLE: over, if its last one did not say so.)
+        Vulnerable.over(player);
         release(going, told);
         if (told) {
             act(player, null, AngryActPayload.NONE, 0, 0);
@@ -423,6 +426,8 @@ public final class AngryFollowUps {
         GOING.put(player.getUUID(), going);
         act(player, target, AngryActPayload.STAB, STAB_TICKS, 0);
         sound(player, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8F, 1.7F);
+        // (The knife hit that set it off and its stab: one hit to VULNERABLE, if its target was so already; over with its stab.)
+        Vulnerable.oneUse(player, STAB_AT);
         SkillEffects.later(STAB_AT, () -> {
             if (GOING.get(player.getUUID()) != going) {
                 return;
@@ -430,10 +435,14 @@ public final class AngryFollowUps {
             // (Its stab knocks back as any hit does.)
             going.letGo = true;
             if (!both(player, target) || player.distanceToSqr(target) > STAB_REACH * STAB_REACH) {
+                Vulnerable.over(player);
                 return;
             }
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(player).ordinal()));
-            if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), knifeHit(player) * STAB_HARD)) {
+            boolean landed = target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), knifeHit(player) * STAB_HARD);
+            // (What it found on it is used up by now; what this stab leaves it is new.)
+            Vulnerable.over(player);
+            if (landed) {
                 sound(target, "angry.stab", 1, 1);
                 sound(target, "angry.wound", 0.8F, 1.15F);
                 blood(target, 16, 0.17);
@@ -592,6 +601,9 @@ public final class AngryFollowUps {
         player.resetAttackStrengthTicker();
         act(player, target, AngryActPayload.EXECUTE, EXEC_TICKS, Math.round(going.wrath * 100));
         sound(player, SoundEvents.PLAYER_ATTACK_SWEEP, 0.9F, 0.5F);
+        // (The knife hit that set it off and all its blows: one hit to VULNERABLE, over with its last cut: the user's "el
+        // terminate no se eliminaria el effecto vulnerable con el primer golpe si no con el ultimo".)
+        Vulnerable.oneUse(player, EXEC_RIP);
         SkillEffects.later(EXEC_STAB, () -> blow(player, going, FIRST_SHARE, 0));
         for (int i = 0; i < TWISTS; i++) {
             int turn = i;
@@ -659,6 +671,7 @@ public final class AngryFollowUps {
         target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL_FRENZY), going.total * (1 - FIRST_SHARE - TWISTS * TWIST_SHARE) + going.carry);
         going.ripping = false;
         going.letGo = true;
+        Vulnerable.over(player);
         sound(target, "angry.rip", 1, 1);
         sound(target, ModSounds.SKILL_HACK_AWAY.value(), 0.8F, 0.75F);
         ModSounds.playAt(target, ModSounds.KNIFE_HIT);
@@ -714,7 +727,9 @@ public final class AngryFollowUps {
             if (going.target == target && going.phase == EXECUTING && !going.letGo && !going.ripping) {
                 float most = Math.max(0, target.getHealth() + target.getAbsorptionAmount() - 1);
                 if (event.getNewDamage() > most) {
-                    going.carry += event.getNewDamage() - most;
+                    // (Its last cut is half as much again too on one VULNERABLE: what is kept for it, as it was before that.)
+                    float kept = event.getNewDamage() - most;
+                    going.carry += Vulnerable.has(target, event.getSource().getEntity()) ? kept / ModEffects.VULNERABLE_HIT : kept;
                     OmoriCombat.showAs(target, event.getNewDamage());
                     event.setNewDamage(most);
                 }
