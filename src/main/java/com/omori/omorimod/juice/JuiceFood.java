@@ -8,8 +8,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 
 /**
- * Eating gives JUICE back to anyone who isn't omori: as much as the food's hunger points (drumsticks) plus its
- * saturation. Omori players' JUICE follows OMORI's own rules instead.
+ * Eating gives JUICE back to anyone who isn't omori: as much as the food's hunger points (drumsticks), and no more (the
+ * user's: "haz que no se tenga en cuenta la saturacion solo el hambre que de el alimento"; it used to be those plus its
+ * saturation). Omori players' JUICE follows OMORI's own rules instead.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class JuiceFood {
@@ -28,7 +29,7 @@ public final class JuiceFood {
         if (food == null) {
             return;
         }
-        int gain = Math.round(food.nutrition() + food.saturation());
+        int gain = food.nutrition();
         Juice juice = JuiceUtil.get(entity);
         if (gain > 0 && juice.current() < juice.max()) {
             JuiceUtil.setAndSync(entity, juice.withCurrent(juice.current() + gain));

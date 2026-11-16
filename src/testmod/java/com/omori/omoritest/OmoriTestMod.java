@@ -8839,14 +8839,24 @@ public final class OmoriTestMod {
         step(10, () -> screenshot("omoritest_stands_side.png"));
         commands(1, "kill @e[type=armor_stand,distance=..8]");
         section("juice");
-        // Not omori: JUICE = max health (20); eating gives back hunger points + saturation (golden apple 4 + 9.6).
-        commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:golden_apple", "juice @s set 2");
+        // Not omori: JUICE = max health (20); eating gives back the food's hunger points alone, not its saturation (the user's:
+        // "haz que no se tenga en cuenta la saturacion solo el hambre que de el alimento": a golden apple 4, not 4 + 9.6).
+        // (Its eyes up at the sky to eat: run by itself, someone may be standing right before it, and its use key would be that
+        // one's instead of its food's.)
+        commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:golden_apple", "juice @s set 2", "tp @s 1000 -60 1000 0 -80");
         serverCheck(1, "not omori: JUICE max = max health", player -> JuiceUtil.get(player).max() == 20
                 && JuiceUtil.get(player).current() == 2);
-        step(1, () -> selectSlot(0));
-        step(1, () -> mc.options.keyUse.setDown(true));
-        step(50, () -> mc.options.keyUse.setDown(false));
-        serverCheck(5, "eating a golden apple: JUICE 2 + 14 = 16", player -> JuiceUtil.get(player).current() == 16);
+        step(1, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            selectSlot(0);
+        });
+        step(3, () -> mc.options.keyUse.setDown(true));
+        step(12, () -> LOGGER.info("[OMORITEST] juice: eating: {} (before its eyes: {})", mc.player.isUsingItem(),
+                mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit ? hit.getEntity().getType().toShortString() : mc.hitResult == null ? "nothing" : mc.hitResult.getType()));
+        step(40, () -> mc.options.keyUse.setDown(false));
+        serverCheck(5, "eating a golden apple: JUICE 2 + 4 = 6 (its hunger points; its saturation not counted)", player -> JuiceUtil.get(player).current() == 6);
         // Not omori, watching: a DEPRESSED husk hit by the environment shows its JUICE prop, but no health bar.
         commands(1, "tp @s 1000 -60 1000 0 0", "kill @e[type=husk,distance=..40]",
                 "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"watched\"]}");
