@@ -22,3 +22,10 @@ eclipse
 run
 run-data
 run-test
+
+# graphify: its graph of the code (rebuilt from the code: graphify update .), and what Claude Code keeps here for this
+# computer alone (the hooks graphify's installer wrote hold this computer's own path to it; its worktrees)
+graphify-out
+.claude/settings.json
+.claude/settings.local.json
+.claude/worktrees
