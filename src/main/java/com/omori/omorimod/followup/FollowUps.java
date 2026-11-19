@@ -231,9 +231,11 @@ public final class FollowUps {
         int ticks = armed != null && armed.what == FollowUp.TRIP ? (int) Math.max(1, TRIP_WAITS - (player.server.getTickCount() - armed.since)) : 0;
         // (One of HAPPY's that goes on for a while, SPRINT, FRENZY's run: shown as the one ready, with how long it has left.)
         // (And TERMINATE, its wrath kept: with how long it is kept still.)
-        FollowUp happy = HappyFollowUps.shown(player), shown = armed != null ? armed.what : happy != null ? happy : AngryFollowUps.shown(player);
+        // (And a SAD one's two, for as long as they last: with how long that is still.)
+        FollowUp happy = HappyFollowUps.shown(player), angry = AngryFollowUps.shown(player);
+        FollowUp shown = armed != null ? armed.what : happy != null ? happy : angry != null ? angry : SadFollowUps.shown(player);
         PacketDistributor.sendToPlayer(player, FollowUpStatePayload.of(stage(player), shown,
-                armed != null ? ticks : happy != null ? HappyFollowUps.shownLeft(player) : AngryFollowUps.shownLeft(player)));
+                armed != null ? ticks : happy != null ? HappyFollowUps.shownLeft(player) : angry != null ? AngryFollowUps.shownLeft(player) : SadFollowUps.shownLeft(player)));
     }
 
     /** The follow-up that player has ready, or null. */
@@ -274,7 +276,8 @@ public final class FollowUps {
         if (!unlocked(player) || !JuiceUtil.isOmori(player)) {
             return "locked";
         }
-        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || AngryFollowUps.going(player) || held(player) || OmoriDefeat.active(player)
+        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || AngryFollowUps.going(player) || SadFollowUps.going(player) || held(player)
+                || OmoriDefeat.active(player)
                 || ForestStory.playing(player) != null || !player.isAlive() || player.isSpectator()) {
             return "busy";
         }
@@ -322,6 +325,12 @@ public final class FollowUps {
         if (what == FollowUp.LACERATION || what == FollowUp.TERMINATE) {
             ARMED.remove(id);
             AngryFollowUps.begin(player, what);
+            return;
+        }
+        // SAD's two too: each begins as it is chosen, and lasts its time.
+        if (what == FollowUp.DEFENSIVE_RECOVERY || what == FollowUp.STABBING_STANCE) {
+            ARMED.remove(id);
+            SadFollowUps.begin(player, what);
             return;
         }
         ARMED.put(id, new Armed(what, player.server.getTickCount()));
@@ -903,6 +912,9 @@ public final class FollowUps {
         }
         if (what == FollowUp.LACERATION || what == FollowUp.TERMINATE) {
             return AngryFollowUps.beginForTests(player, what);
+        }
+        if (what == FollowUp.DEFENSIVE_RECOVERY || what == FollowUp.STABBING_STANCE) {
+            return SadFollowUps.beginForTests(player, what);
         }
         ARMED.put(player.getUUID(), new Armed(what, player.server.getTickCount()));
         sync(player);

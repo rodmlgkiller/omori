@@ -1,4 +1,5 @@
 import com.omori.omorimod.client.AngryOwnEyes;
+import com.omori.omorimod.client.SadOwnEyes;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -40,7 +41,9 @@ public class OwnEyesPreview {
         File out = new File(a[0]);
         out.mkdirs();
         String only = a.length > 1 ? a[1] : null;
-        Object[][] takes = {{"stab", AngryOwnEyes.stab(3, 15)}, {"lacerate", AngryOwnEyes.lacerate(10, 26)}};
+        // (And a SAD OMORI's, client/SadOwnEyes: before its neck, a blow turned aside, its knife up, a stab of it, its hand to its chest.)
+        Object[][] takes = {{"stab", AngryOwnEyes.stab(3, 15)}, {"lacerate", AngryOwnEyes.lacerate(10, 26)}, {"sad_guard", SadOwnEyes.guard(5)},
+                {"sad_parry", SadOwnEyes.parry(2, 9)}, {"sad_raise", SadOwnEyes.raise(5)}, {"sad_stab", SadOwnEyes.stab(2.2F, 10)}, {"sad_heal", SadOwnEyes.heal(5)}};
         for (Object[] one : takes) {
             String name = (String) one[0];
             if (only != null && !only.equals(name)) {

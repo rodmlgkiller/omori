@@ -104,7 +104,7 @@ public final class BleedingMarkers {
         int frame = (int) (Math.floorMod(now + entity.getId() * 137L, DRIP_MS * DRIPS) / DRIP_MS);
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        place(pose, entity, event.getPartialTick(), VulnerableMarkers.there(entity) ? -ASIDE : 0);
+        place(pose, entity, event.getPartialTick(), aside(entity, 0));
         pose.scale(size, size, size);
         Matrix4f matrix = pose.last().pose();
         VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.text(HEART));
@@ -125,6 +125,28 @@ public final class BleedingMarkers {
      * to their right of its middle. This one's, and VULNERABLE's (client/VulnerableMarkers).
      */
     static void place(PoseStack pose, LivingEntity entity, float partialTick, float aside) {
+        placeAt(pose, entity, partialTick, aside);
+    }
+
+    /**
+     * How far to its own side of the middle one of the marks over that one goes (blocks, to the right of whoever looks):
+     * {@code which} of them it is (0 BLEEDING's heart, 1 VULNERABLE's, 2 JUICE LEAK's drop), by which of the three are there:
+     * alone, in the middle; two or three of them, side by side in that order, {@link #ASIDE} to either side of where two
+     * would meet.
+     */
+    static float aside(LivingEntity entity, int which) {
+        boolean[] there = {shown(entity), VulnerableMarkers.there(entity), JuiceLeakMarkers.shown(entity)};
+        int count = 0, place = 0;
+        for (int i = 0; i < there.length; i++) {
+            if (there[i]) {
+                place = i == which ? count : place;
+                count++;
+            }
+        }
+        return count <= 1 ? 0 : (place - (count - 1) / 2F) * 2 * ASIDE;
+    }
+
+    private static void placeAt(PoseStack pose, LivingEntity entity, float partialTick, float aside) {
         // (Over most: over its head. Over ABBI: over what of her is before one's eyes.)
         DrawnOver.Spot spot = DrawnOver.of(entity, partialTick, true);
         float middle = ObservedMarkers.isObserved(entity.getId()) ? OVER_EYE : OVER_HEAD;

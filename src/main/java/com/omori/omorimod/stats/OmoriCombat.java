@@ -131,7 +131,8 @@ public final class OmoriCombat {
             if (event.getSource().getDirectEntity() == attacker) {
                 event.getContainer().setPostAttackInvulnerabilityTicks(postAttackInvulnerability(attacker));
             }
-            critical = random.nextDouble() * 100 < stats.luck();
+            // (A stab of a SAD OMORI's STABBING STANCE is always one: followup/SadFollowUps.)
+            critical = com.omori.omorimod.followup.SadFollowUps.stabs(attacker, target) || random.nextDouble() * 100 < stats.luck();
             if (critical) {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
@@ -238,9 +239,12 @@ public final class OmoriCombat {
         if (attacker == null || !(event.getTarget() instanceof LivingEntity target)) {
             return;
         }
-        // (Which knife it swings: the RED KNIFE's slash is red.)
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
-                new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(attacker).ordinal()));
+        // (Which knife it swings: the RED KNIFE's slash is red. A stab of a SAD OMORI's STABBING STANCE has its own cut, as it lands:
+        // followup/SadFollowUps.)
+        if (!com.omori.omorimod.followup.SadFollowUps.stabbing(attacker)) {
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
+                    new SlashPayload(target.getId(), com.omori.omorimod.item.KnifeRules.kind(attacker).ordinal()));
+        }
         if (target.isInvulnerableTo(attacker.damageSources().playerAttack(attacker))) {
             Popups.showAround(target, Popup.MISS, 0);
             ModSounds.playAt(target, ModSounds.MISS);

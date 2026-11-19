@@ -124,7 +124,7 @@ public final class VulnerableMarkers {
         }
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        BleedingMarkers.place(pose, entity, event.getPartialTick(), BleedingMarkers.shown(entity) ? BleedingMarkers.ASIDE : 0);
+        BleedingMarkers.place(pose, entity, event.getPartialTick(), BleedingMarkers.aside(entity, 1));
         VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.text(HEART));
         float pixel = BleedingMarkers.PIXEL;
         for (int side = -1; side <= 1; side += 2) {

@@ -54,6 +54,17 @@ import javax.annotation.Nullable;
  * then, for forty seconds, whom its knife hits first it runs through (BLEEDING from then, ten seconds for each point of
  * its wrath), twists its knife in and cuts open upwards: five knife hits' worth times its wrath.</li>
  * </ul>
+ * SAD's (the user's: "las 3 skills de emocion sad depressed y miserable"; {@link SadFollowUps}; two of them so far: its
+ * third bubble is NEUTRAL's FINAL STRIKE until its own is said):
+ * <ul>
+ * <li>DEFENSIVE RECOVERY: for ten seconds its knife hits nothing; its attack key held, its left hand on its chest, it
+ * stands still and gets a tenth of its HEART back every second for a tenth of its JUICE; its use key held, its knife arm
+ * up before its neck, whoever hits it from before it is turned aside and cut back (a knife hit and a half, JUICE LEAK for
+ * twenty seconds), and what is shot at it from there knocked away.</li>
+ * <li>STABBING STANCE: for twenty seconds its knife held up to stab: its hits only once they are charged all the way,
+ * which takes twice as long, always critical, half as hard again (as hard again on one with no JUICE left), a shield
+ * put down for three seconds as an axe does, and JUICE LEAK for twenty seconds more each (forty-five at most).</li>
+ * </ul>
  */
 public enum FollowUp {
     ATTACK_AGAIN("attack_again", 0, Emotion.NEUTRAL, 3, 3),
@@ -64,16 +75,19 @@ public enum FollowUp {
     FRENZY("frenzy", 2, Emotion.HAPPY, 10, 10),
     CRIPPLING_STAB("crippling_stab", 0, Emotion.ANGRY, 3, 3),
     LACERATION("laceration", 1, Emotion.ANGRY, 6, 6),
-    TERMINATE("terminate", 2, Emotion.ANGRY, 10, 10);
+    TERMINATE("terminate", 2, Emotion.ANGRY, 10, 10),
+    DEFENSIVE_RECOVERY("defensive_recovery", 0, Emotion.SAD, 3, 3),
+    STABBING_STANCE("stabbing_stance", 1, Emotion.SAD, 6, 6);
 
     /** How many there are to choose from at a time (the wheel's three bubbles). */
     public static final int SLOTS = 3;
+    /** (SAD's third is not said yet: NEUTRAL's FINAL STRIKE keeps that bubble until it is.) */
     private static final FollowUp[] NEUTRAL_SET = {ATTACK_AGAIN, TRIP, FINAL_STRIKE}, HAPPY_SET = {SPRINT, TRICKSHOT, FRENZY},
-            ANGRY_SET = {CRIPPLING_STAB, LACERATION, TERMINATE};
+            ANGRY_SET = {CRIPPLING_STAB, LACERATION, TERMINATE}, SAD_SET = {DEFENSIVE_RECOVERY, STABBING_STANCE, FINAL_STRIKE};
 
     private final String id;
     private final int slot;
-    /** Whose set it is one of: HAPPY's (ECSTATIC's, MANIC's), ANGRY's (ENRAGED's, FURIOUS's), or NEUTRAL's: everyone else's. */
+    /** Whose set it is one of: HAPPY's (ECSTATIC's, MANIC's), ANGRY's (ENRAGED's, FURIOUS's), SAD's (DEPRESSED's, MISERABLE's), or NEUTRAL's: everyone else's. */
     private final Emotion set;
     private final int energy, neutralEnergy;
 
@@ -94,18 +108,18 @@ public enum FollowUp {
         return slot;
     }
 
-    /** Whose set one that feels that has: HAPPY's, ANGRY's, or NEUTRAL's (anything else). */
+    /** Whose set one that feels that has: HAPPY's, ANGRY's, SAD's, or NEUTRAL's (anything else). */
     private static Emotion setFor(Emotion feels) {
         Emotion family = feels.family();
-        return family == Emotion.HAPPY || family == Emotion.ANGRY ? family : Emotion.NEUTRAL;
+        return family == Emotion.HAPPY || family == Emotion.ANGRY || family == Emotion.SAD ? family : Emotion.NEUTRAL;
     }
 
     private static FollowUp[] setOf(Emotion feels) {
         Emotion set = setFor(feels);
-        return set == Emotion.HAPPY ? HAPPY_SET : set == Emotion.ANGRY ? ANGRY_SET : NEUTRAL_SET;
+        return set == Emotion.HAPPY ? HAPPY_SET : set == Emotion.ANGRY ? ANGRY_SET : set == Emotion.SAD ? SAD_SET : NEUTRAL_SET;
     }
 
-    /** Whose set it is one of (HAPPY, ANGRY, or NEUTRAL: everyone else's). */
+    /** Whose set it is one of (HAPPY, ANGRY, SAD, or NEUTRAL: everyone else's). */
     public Emotion set() {
         return set;
     }
@@ -121,9 +135,19 @@ public enum FollowUp {
         return slot >= 0 && slot < SLOTS ? setOf(feels)[slot] : null;
     }
 
-    /** Whether it is one of those there are for one that feels that. */
+    /** Whether it is one of those there are for one that feels that (its own set's, or one kept in a bubble of that set: FINAL STRIKE in SAD's). */
     public boolean fits(Emotion feels) {
-        return set == setFor(feels);
+        for (FollowUp one : setOf(feels)) {
+            if (one == this) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether it is one of that feeling's own (its bubble in that feeling's colours: client/SkillWheelScreen). */
+    public boolean ownTo(Emotion feels) {
+        return set != Emotion.NEUTRAL && set == feels.family();
     }
 
     /** The ENERGY it takes from one who feels that (TRIP: 3 while NEUTRAL, 6 feeling anything else). */

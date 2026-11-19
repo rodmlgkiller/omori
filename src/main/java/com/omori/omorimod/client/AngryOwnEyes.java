@@ -118,7 +118,7 @@ public final class AngryOwnEyes {
         }
     }
 
-    private static final class Maker {
+    static final class Maker {
         private final List<Float> at = new ArrayList<>();
         private final List<Key> keys = new ArrayList<>();
         private final List<Boolean> rests = new ArrayList<>();
@@ -149,11 +149,11 @@ public final class AngryOwnEyes {
     // ---------------------------------------------------------------- its moments
 
     /** As the game holds its knife out, about: low at its right, its blade up; and gone down out of sight under that. */
-    private static Key held() {
+    static Key held() {
         return key().at(0.5F, -0.6F, 0.64F).points(-14, 36, 6).holds(0.95F, 0.5F);
     }
 
-    private static Key gone() {
+    static Key gone() {
         return key().at(0.56F, -1.0F, 0.58F).points(-12, 40, 6).holds(0.9F, 0.5F);
     }
 

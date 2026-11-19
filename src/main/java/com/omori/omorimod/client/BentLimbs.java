@@ -166,6 +166,20 @@ public final class BentLimbs {
         }
     }
 
+    /**
+     * ...and its own left arm, the same (its arm's own space: what a right arm's is, the other way round: from one pixel
+     * to its right of its joint, out to its left): before its own eyes (client/SadClient: its hand to its chest).
+     */
+    public static void ownLeftArm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float elbow) {
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(player.getSkin().texture()));
+        int w = player.getSkin().model() == PlayerSkin.Model.SLIM ? 3 : 4;
+        int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        box(pose.last(), out, light, overlay, 32, 48, -1, w, -2, ELBOW, 0, -elbow);
+        if (player.isModelPartShown(PlayerModelPart.LEFT_SLEEVE)) {
+            box(pose.last(), out, light, overlay, 48, 48, -1, w, -2, ELBOW, 0.25F, -elbow);
+        }
+    }
+
     /** That limb's two halves where {@code at} is (its own space, from its hip or shoulder). */
     private static void box(PoseStack.Pose at, VertexConsumer out, int light, int overlay, int u, int v, float x, int w, float top, float joint,
                             float grow, float bend) {

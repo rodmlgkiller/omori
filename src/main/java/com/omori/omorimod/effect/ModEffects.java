@@ -96,6 +96,15 @@ public final class ModEffects {
      */
     public static final DeferredHolder<MobEffect, MobEffect> BLEEDING = EFFECTS.register("bleeding", BleedingEffect::new);
 
+    /**
+     * JUICE LEAK (a SAD OMORI's: the cut that answers a blow turned aside in its DEFENSIVE RECOVERY, twenty seconds; each
+     * stab of its STABBING STANCE, twenty seconds more, forty-five at most: followup/SadFollowUps): every two seconds it
+     * loses a tenth of all its JUICE (a player with none left: as much of its food's saturation), which falls to the ground
+     * for omori players to take up ({@link JuiceLeak}, juice/JuiceDropEntity). Omori players see a drop of JUICE over
+     * whoever has it ({@link JuiceLeakSync}, client/JuiceLeakMarkers). Icon: OMORI's own drop of JUICE, dripping.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> JUICE_LEAK = EFFECTS.register("juice_leak", JuiceLeakEffect::new);
+
     public static final float OBSERVED_MISS_CHANCE = 0.75F;
     /** Ten seconds. */
     public static final int OBSERVED_TICKS = 20 * 10;
@@ -126,6 +135,24 @@ public final class ModEffects {
         @Override
         public boolean applyEffectTick(net.minecraft.world.entity.LivingEntity entity, int amplifier) {
             Bleeding.tick(entity);
+            return true;
+        }
+    }
+
+    /** JUICE LEAK: ticked every tick it lasts ({@link JuiceLeak#tick}). */
+    private static final class JuiceLeakEffect extends MobEffect {
+        JuiceLeakEffect() {
+            super(MobEffectCategory.HARMFUL, 0x20ABB2);
+        }
+
+        @Override
+        public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
+            return true;
+        }
+
+        @Override
+        public boolean applyEffectTick(net.minecraft.world.entity.LivingEntity entity, int amplifier) {
+            JuiceLeak.tick(entity);
             return true;
         }
     }

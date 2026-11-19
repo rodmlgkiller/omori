@@ -135,6 +135,27 @@ public class FollowUpArt {
             ImageIO.write(canvas(third), "png", new File(out, "terminate" + ending));
             System.out.println("bubbles: crippling_stab, laceration, terminate" + (rages[e] == null ? "" : " in " + rages[e].toUpperCase() + "'s colours") + " (" + W + "x" + H + ")");
         }
+        // A SAD OMORI's two so far (the user's own skills too: DEFENSIVE RECOVERY, STABBING STANCE; its third is not said yet:
+        // FINAL STRIKE keeps that bubble, as it is), made the same way: once in black and white, and in each of its
+        // emotions' own colours, SAD's, DEPRESSED's and MISERABLE's (their column of textures/emotions.png: SAD_X).
+        String[] sorrows = {null, "sad", "depressed", "miserable"};
+        for (int e = 0; e < sorrows.length; e++) {
+            BufferedImage ground = sorrows[e] == null ? null : emotions.getSubimage(SAD_X, grounds[e], GROUND, GROUND);
+            String ending = sorrows[e] == null ? ".png" : "_" + sorrows[e] + ".png";
+            int ink = sorrows[e] == null ? LETTER : 0xFFFFFF;
+            BufferedImage first = cloud(combat.getSubimage(486, 944, 124, 86)), second = cloud(combat.getSubimage(613, 938, 125, 91));
+            int[] box = letters(first);
+            first = ground == null ? first : coloured(first, ground);
+            double middle = (box[1] + box[3]) / 2.0 + 0.5;
+            letter(first, font, new String[]{"DEFENSIVE", "RECOVERY"}, new double[]{middle - 9.5, middle + 9.5}, (box[0] + box[2]) / 2.0 + 0.5, 13, 84, 53, ink);
+            ImageIO.write(canvas(first), "png", new File(out, "defensive_recovery" + ending));
+            box = letters(second);
+            second = ground == null ? second : coloured(second, ground);
+            middle = (box[1] + box[3]) / 2.0 + 0.5;
+            letter(second, font, new String[]{"STABBING", "STANCE"}, new double[]{middle - 10, middle + 10}, (box[0] + box[2]) / 2.0 + 0.5, 14, 76, 61, ink);
+            ImageIO.write(canvas(second), "png", new File(out, "stabbing_stance" + ending));
+            System.out.println("bubbles: defensive_recovery, stabbing_stance" + (sorrows[e] == null ? "" : " in " + sorrows[e].toUpperCase() + "'s colours") + " (" + W + "x" + H + ")");
+        }
         if (a.length > 1) {
             BufferedImage quest = ImageIO.read(new File(a[1]));
             File sign = new File(assets, "textures/entity/tv_house/quest.png");
@@ -147,6 +168,8 @@ public class FollowUpArt {
     static final int GROUND = 100, GROUND_X = 122;
     /** ...and where the ANGRY ones' is. */
     static final int ANGRY_X = 328;
+    /** ...and the SAD ones'. */
+    static final int SAD_X = 225;
 
     /**
      * A bubble (black and white, no letters) in an emotion's colours: what of it is light, that emotion's background there

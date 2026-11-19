@@ -45,6 +45,7 @@ public final class KnifeTrail {
             FollowUpClient.trail(pose, buffers, player);
             HappyClient.trail(pose, buffers, player);
             AngryClient.trail(pose, buffers, player);
+            SadClient.trail(pose, buffers, player);
         }
     }
 }

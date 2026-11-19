@@ -236,5 +236,14 @@
   "angry.crunch": {"sounds": ["omori:angry/crunch"]},
   "angry.rip": {"subtitle": "subtitles.omori.angry.rip", "sounds": ["omori:angry/rip"]},
   "angry.bleed": {"subtitle": "subtitles.omori.angry.bleed", "sounds": ["omori:angry/bleed_1", "omori:angry/bleed_2", "omori:angry/bleed_3"]},
-  "vulnerable.break": {"subtitle": "subtitles.omori.vulnerable.break", "sounds": ["omori:blackspace/se/se_glass_break"]}
+  "vulnerable.break": {"subtitle": "subtitles.omori.vulnerable.break", "sounds": ["omori:blackspace/se/se_glass_break"]},
+  "sad.leak": {"subtitle": "subtitles.omori.sad.leak", "sounds": ["omori:abyss/ft_gloop"]},
+  "sad.juice_taken": {"subtitle": "subtitles.omori.sad.juice_taken", "sounds": ["omori:something/se/se_droplet"]},
+  "sad.parry": {"subtitle": "subtitles.omori.sad.parry", "sounds": ["omori:whitespace/se_knife_drop"]},
+  "sad.parry_soft": {"subtitle": "subtitles.omori.sad.parry", "sounds": ["omori:blackspace/se/gen_swish"]},
+  "sad.cut": {"subtitle": "subtitles.omori.sad.cut", "sounds": ["omori:something/se/gen_cut"]},
+  "sad.guard": {"sounds": ["omori:blackspace/se/gen_swish"]},
+  "sad.stance": {"subtitle": "subtitles.omori.sad.stance", "sounds": ["omori:angry/laceration_wind"]},
+  "sad.stab": {"subtitle": "subtitles.omori.sad.stab", "sounds": ["omori:angry/stab"]},
+  "sad.stab_dry": {"subtitle": "subtitles.omori.sad.stab_dry", "sounds": ["omori:angry/crunch"]}
 }

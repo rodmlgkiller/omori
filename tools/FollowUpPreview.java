@@ -1,6 +1,7 @@
 import com.omori.omorimod.client.AngryMotion;
 import com.omori.omorimod.client.FollowUpMotion;
 import com.omori.omorimod.client.HappyMotion;
+import com.omori.omorimod.client.SadMotion;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -103,7 +104,11 @@ public class FollowUpPreview {
                 {"execute_low", AngryMotion.execute(9, 22, 10, 38, 72, -1), new int[]{9, 38}, null},
                 {"execute_high", AngryMotion.execute(9, 22, 10, 38, 72, 1), new int[]{9, 38}, null},
                 {"executed", AngryMotion.executed(9, 22, 38, 41), new int[]{9, 38}, null},
-                {"unguard", AngryMotion.unguard(12), new int[0], null}};
+                {"unguard", AngryMotion.unguard(12), new int[0], null},
+                // A SAD OMORI's (client/SadMotion): a blow turned aside in its DEFENSIVE RECOVERY (its knife's answer on 2);
+                // a stab of its STABBING STANCE (in on 2).
+                {"sad_parry", SadMotion.parry(2, 9), new int[]{2}, null},
+                {"sad_stab", SadMotion.stab(2.2F, 10), new int[]{2}, null}};
         for (Object[] c : clips) {
             String name = (String) c[0];
             if (only != null && !only.equals(name)) {
@@ -132,6 +137,22 @@ public class FollowUpPreview {
                         guard, new int[0], null, first, last, step, view);
             }
             System.out.println("guard");
+        }
+        // A SAD OMORI's ways of standing (client/SadMotion): its hand on its chest, its knife arm before its neck, its knife
+        // held up to stab (drawn tighter over these ticks, as it charges).
+        Object[][] holds = {{"sad_heal", (Motion) SadMotion::heal}, {"sad_guard", (Motion) SadMotion::guard},
+                {"sad_raised", (Motion) (t, v) -> SadMotion.raised(t, Math.min(1, t / 24F), v)}};
+        for (Object[] hold : holds) {
+            String name = (String) hold[0];
+            if (only == null || only.equals(name)) {
+                float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : 28;
+                float step = a.length > 4 ? Float.parseFloat(a[4]) : 4;
+                for (float view : new float[]{90, 35}) {
+                    sheet(new File(out, name + (view == 90 ? "_side" : "_front") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
+                            (Motion) hold[1], new int[0], null, first, last, step, view);
+                }
+                System.out.println(name);
+            }
         }
         if (only == null || only.equals("flurry")) {
             // FRENZY's drive itself: its run's legs under its cuts, as client/HappyClient has them (a stride every six ticks).
