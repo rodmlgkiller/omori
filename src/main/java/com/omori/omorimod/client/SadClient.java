@@ -91,6 +91,11 @@ public final class SadClient {
     private static final AngryOwnEyes.Take OWN_GUARD = SadOwnEyes.guard(SadFollowUps.MODE_WINDUP),
             OWN_PARRY = SadOwnEyes.parry(SadFollowUps.PARRY_CUT, SadFollowUps.PARRY_TICKS), OWN_RAISE = SadOwnEyes.raise(RAISE_TICKS),
             OWN_STAB = SadOwnEyes.stab(STAB_AT, SadFollowUps.STAB_TICKS), OWN_HEAL = SadOwnEyes.heal(SadFollowUps.MODE_WINDUP);
+    /**
+     * Its hand going to its chest, before its own eyes: what it holds is let down out of its view over this many ticks, this
+     * far (as far as the game itself lets down what is being put away).
+     */
+    private static final float LOWER_TICKS = SadFollowUps.MODE_WINDUP * 0.7F, LOWER_BY = 0.6F;
     /** Out of one of them as it ends, or is cut short: over this many ticks. */
     private static final float OUT_TICKS = 5, CUT_SHORT = 3;
     /** Its body turned to face what its motion has it face: at most this much a tick (degrees). */
@@ -157,6 +162,8 @@ public final class SadClient {
     private static int ownDrawn;
     @Nullable
     private static float[] ownLast;
+    /** For tests: how many times its knife arm has been drawn let down out of its view, its other hand going to its chest. */
+    private static int ownLowered;
     /** For tests: its own arm drawn as it is this far into its moment (ticks), whatever the time; NaN: as it goes. */
     private static float ownAt = Float.NaN;
     /** For tests: how many times its hints have been drawn, and how many cuts of these have been shown over someone. */
@@ -643,35 +650,56 @@ public final class SadClient {
         if (!left && !main && me.getMainArm() != HumanoidArm.LEFT) {
             return;
         }
-        event.setCanceled(true);
+        // Its hand going to its chest: what it holds is let down out of its view meanwhile, from where the game holds it and as
+        // the game itself puts away what is held (and comes up again the same way as its hand goes back down): it was gone all
+        // at once. Until it is down, both its hands are still the game's to draw, after this.
+        boolean lowering = left && t < LOWER_TICKS;
+        if (!lowering) {
+            event.setCanceled(true);
+        }
         if (!main) {
             return;
         }
         PoseStack pose = event.getPoseStack();
-        pose.pushPose();
+        boolean knife = false;
         if (left) {
+            pose.pushPose();
             pose.mulPose(new Matrix4f().scaling(-1, 1, 1).mul(AngryOwnEyes.arm(v)).scale(-1, 1, 1));
             BentLimbs.ownLeftArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
             pose.popPose();
+            if (lowering) {
+                // (Left on what the game draws with this after its main hand's event: that hand, and its other one. Nothing else.)
+                pose.translate(0, -LOWER_BY * ease(t / LOWER_TICKS), 0);
+                ownLowered++;
+            }
         } else {
-            pose.mulPose(AngryOwnEyes.arm(v));
-            BentLimbs.ownArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
-            pose.popPose();
-        }
-        ItemStack held = left ? ItemStack.EMPTY : KnifeDisplay.shown(me, InteractionHand.MAIN_HAND, me.getMainHandItem());
-        if (!held.isEmpty()) {
-            pose.pushPose();
-            pose.mulPose(AngryOwnEyes.knife(v));
-            // (From its arm's own space to what is in its fist: as the game's own layer of held things puts it there.)
-            pose.mulPose(Axis.XP.rotationDegrees(-90));
-            pose.mulPose(Axis.YP.rotationDegrees(180));
-            pose.translate(1 / 16F, 0.125F, -0.625F);
-            mc.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(me, held, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose,
-                    event.getMultiBufferSource(), event.getPackedLight());
-            pose.popPose();
+            knife = ownKnifeArm(mc, event, me, v);
         }
         ownDrawn++;
-        ownLast = new float[]{what, t, v[AngryOwnEyes.RIGHT], v[AngryOwnEyes.UP], v[AngryOwnEyes.AHEAD], held.isEmpty() ? 0 : 1};
+        ownLast = new float[]{what, t, v[AngryOwnEyes.RIGHT], v[AngryOwnEyes.UP], v[AngryOwnEyes.AHEAD], knife ? 1 : 0};
+    }
+
+    /** Its knife arm as that moment has it, its knife in its fist: drawn before its own eyes. Whether it holds a knife there. */
+    private static boolean ownKnifeArm(Minecraft mc, RenderHandEvent event, LocalPlayer me, float[] v) {
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.mulPose(AngryOwnEyes.arm(v));
+        BentLimbs.ownArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
+        pose.popPose();
+        ItemStack held = KnifeDisplay.shown(me, InteractionHand.MAIN_HAND, me.getMainHandItem());
+        if (held.isEmpty()) {
+            return false;
+        }
+        pose.pushPose();
+        pose.mulPose(AngryOwnEyes.knife(v));
+        // (From its arm's own space to what is in its fist: as the game's own layer of held things puts it there.)
+        pose.mulPose(Axis.XP.rotationDegrees(-90));
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        pose.translate(1 / 16F, 0.125F, -0.625F);
+        mc.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(me, held, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose,
+                event.getMultiBufferSource(), event.getPackedLight());
+        pose.popPose();
+        return true;
     }
 
     // ---------------------------------------------------------------- beside its crosshair
@@ -788,6 +816,11 @@ public final class SadClient {
     /** For tests: how many times its own arm has been drawn before its own eyes; and the last time ({@link #ownLast}), or null. */
     public static int ownDrawnForTests() {
         return ownDrawn;
+    }
+
+    /** For tests: how many times its knife arm has been drawn going down out of its view (or back up), its other hand going to its chest. */
+    public static int ownLoweredForTests() {
+        return ownLowered;
     }
 
     @Nullable

@@ -17163,6 +17163,7 @@ public final class OmoriTestMod {
         step(1, () -> {
             mc.options.keyAttack.setDown(true);
             count[3] = com.omori.omorimod.client.HealPulse.beatsForTests();
+            count[9] = com.omori.omorimod.client.SadClient.ownLoweredForTests();
         });
         serverUntil(10, "its attack key held: its hand goes to its chest (its own client tells so)", player -> {
             int[] mode = com.omori.omorimod.followup.SadFollowUps.modeForTests(player);
@@ -17184,8 +17185,14 @@ public final class OmoriTestMod {
             check("...it stands where it is, its keys moving it nowhere; seen so (its hand on its chest, all of it showing)",
                     mc.player.position().distanceTo(was[0]) < 0.05 && state != null && state[1] == heals && state[2] == 100);
             check("...and its screen breathes green as its HEART comes back", com.omori.omorimod.client.HealPulse.beatsForTests() > count[3]);
+            LOGGER.info("[OMORITEST] DEFENSIVE RECOVERY: its knife arm drawn going down out of its own view {} times as its hand came to its chest",
+                    com.omori.omorimod.client.SadClient.ownLoweredForTests() - count[9]);
+            check("...its knife arm was seen let down out of its own view as its other hand came up (not gone all at once)",
+                    com.omori.omorimod.client.SadClient.ownLoweredForTests() > count[9]);
+            count[9] = com.omori.omorimod.client.SadClient.ownLoweredForTests();
             screenshot("omoritest_sad_heal_own_2.png");
         });
+        step(3, () -> check("...and is drawn no more while its hand stays there: out of its view", com.omori.omorimod.client.SadClient.ownLoweredForTests() == count[9]));
         step(1, () -> {
             cameraAt(new Vec3(1002.6, -58.7, 1002.9), new Vec3(1000.5, -59.0, 1000.5));
             mc.options.hideGui = true;
@@ -17477,22 +17484,35 @@ public final class OmoriTestMod {
                             && com.omori.omorimod.client.JuiceParticle.madeForTests() > 0);
             screenshot("omoritest_sad_leak_ground.png");
         });
-        serverCheck(2, "(OMORI short of JUICE walks up to them)", player -> {
+        step(1, () -> cameraAt(new Vec3(1004.0, -58.0, 1001.6), new Vec3(1000.5, -59.4, 1004.4)));
+        serverCheck(3, "(OMORI short of JUICE walks up to them)", player -> {
             var juice = JuiceUtil.get(player);
             count[3] = Math.min(60, juice.max() / 10 * 5);
             JuiceUtil.setAndSync(player, juice.withCurrent(juice.max() - count[3]), false);
             count[4] = com.omori.omorimod.juice.JuiceDropEntity.takenForTests()[0];
+            count[10] = com.omori.omorimod.juice.JuiceDropEntity.shownForTests()[0];
+            count[11] = com.omori.omorimod.juice.JuiceDropEntity.shownForTests()[1];
             player.teleportTo(1000.5, -60, 1003.9);
             LOGGER.info("[OMORITEST] JUICE LEAK: OMORI {} JUICE short of its {}", count[3], juice.max());
             return count[3] >= 5;
         });
-        step(4, () -> cameraAt(new Vec3(1004.0, -58.0, 1001.6), new Vec3(1000.5, -59.4, 1004.4)));
-        step(10, () -> screenshot("omoritest_sad_leak_drawn_1.png"));
-        step(3, () -> screenshot("omoritest_sad_leak_drawn_2.png"));
+        // (Seen as they fly to it: they are with it in a few ticks.)
+        step(2, () -> screenshot("omoritest_sad_leak_drawn_1.png"));
+        step(2, () -> screenshot("omoritest_sad_leak_drawn_2.png"));
+        step(2, () -> screenshot("omoritest_sad_leak_drawn_3.png"));
         serverUntil(60, "within three blocks of them, short of JUICE: it draws them in, and has all its JUICE back (no more of them than it took)", player -> {
             var juice = JuiceUtil.get(player);
             return juice.current() == juice.max() && com.omori.omorimod.juice.JuiceDropEntity.takenForTests()[0] - count[4] == count[3] / 5;
         });
+        serverUntil(40, "...what it took up shown over it as a number or two for all of it, not one for each drop", player -> {
+            int[] shown = com.omori.omorimod.juice.JuiceDropEntity.shownForTests();
+            if (shown[1] - count[11] != count[3]) {
+                return false;
+            }
+            LOGGER.info("[OMORITEST] JUICE LEAK: {} drops taken up for {} JUICE, shown as {} number(s)", count[3] / 5, shown[1] - count[11], shown[0] - count[10]);
+            return shown[0] - count[10] >= 1 && shown[0] - count[10] <= 2;
+        });
+        step(3, () -> screenshot("omoritest_sad_leak_drawn_4.png"));
         serverCheck(20, "...the rest lie there still: it can hold no more", player -> sadDrops(done[0], 10).size() == 20 - count[3] / 5
                 && sadDrops(done[0], 10).stream().noneMatch(com.omori.omorimod.juice.JuiceDropEntity::drawnIn));
         serverCheck(1, "(as if they had lain there nearly twenty seconds)", player -> {
@@ -17796,7 +17816,7 @@ public final class OmoriTestMod {
         step(10, () -> {
             own.run();
             keysUp.run();
-            mc.options.hideGui = true;
+            // (Its screen's own things left on: with them off the game draws no hand at all.)
         });
         // Its knife arm up before its neck, and its knife's answer.
         step(1, () -> {

@@ -31,7 +31,7 @@ import static com.omori.omorimod.client.AngryOwnEyes.key;
  * its knife's point down into what is there; pressed in; and back up.</li>
  * <li>{@link #heal}: its left hand brought to its chest: its left forearm up from under its view, across towards its own
  * middle, its hand out of sight on its chest; said as a right arm's would be, the other way round (client/SadClient
- * draws it so).</li>
+ * draws it so, and lets what it holds down out of its view meanwhile, as the game itself puts away what is held).</li>
  * </ul>
  */
 public final class SadOwnEyes {
@@ -135,9 +135,11 @@ public final class SadOwnEyes {
      * hand going out of sight under its eyes.
      */
     public static Take heal(float ticks) {
-        Key under = key().at(0.6F, -0.95F, 0.5F).points(-40, 26, 0).holds(0, 0.4F);
-        Key coming = key().at(0.3F, -0.52F, 0.48F).points(-64, 20, 0).holds(0, 0.4F);
-        return new Maker().rest(0, under).pass(ticks * 0.55F, coming).rest(ticks, onChest()).take(ticks);
+        // (Just under its view as it begins, no further: from further down most of its way up went unseen, and its hand
+        // was there all at once.)
+        Key under = key().at(0.46F, -0.5F, 0.5F).points(-50, 22, 0).holds(0, 0.4F);
+        Key coming = key().at(0.2F, -0.32F, 0.48F).points(-70, 18, 0).holds(0, 0.42F);
+        return new Maker().rest(0, under).pass(ticks * 0.5F, coming).rest(ticks, onChest()).take(ticks);
     }
 
     private static Key onChest() {

@@ -58,6 +58,40 @@ public class JuiceDropEntity extends Entity {
     private UUID from;
     /** For tests: how many have been taken up so far, and how much JUICE that was. */
     private static int taken, takenJuice;
+    /**
+     * What each player has taken up and not yet been shown: {how much JUICE, when the first of it was, when the last (the
+     * server's ticks)}. Shown once no more has come for {@link #SHOWN_QUIET} ticks (drops drawn in together get there one
+     * after another), {@link #SHOWN_LONGEST} after the first of it at the latest.
+     */
+    private static final java.util.Map<UUID, long[]> SHOWN_LATER = new java.util.HashMap<>();
+    private static final int SHOWN_QUIET = 6, SHOWN_LONGEST = 24;
+    /** For tests: how many numbers have been shown so far, and how much JUICE they said in all. */
+    private static int shown, shownJuice;
+
+    /** Each tick (juice/JuiceDrops): what each player has taken up in the last moment, shown over it as one number. */
+    static void showTaken(net.minecraft.server.MinecraftServer server) {
+        if (SHOWN_LATER.isEmpty()) {
+            return;
+        }
+        long now = server.getTickCount();
+        for (java.util.Iterator<java.util.Map.Entry<UUID, long[]>> it = SHOWN_LATER.entrySet().iterator(); it.hasNext(); ) {
+            java.util.Map.Entry<UUID, long[]> one = it.next();
+            long[] had = one.getValue();
+            if (now - had[2] >= SHOWN_QUIET || now - had[1] >= SHOWN_LONGEST) {
+                ServerPlayer player = server.getPlayerList().getPlayer(one.getKey());
+                if (player != null) {
+                    Popups.showAround(player, Popup.JUICE_HEAL, (int) had[0]);
+                    shown++;
+                    shownJuice += (int) had[0];
+                }
+                it.remove();
+            }
+        }
+    }
+
+    static void forget() {
+        SHOWN_LATER.clear();
+    }
 
     public JuiceDropEntity(EntityType<? extends JuiceDropEntity> type, Level level) {
         super(type, level);
@@ -218,7 +252,11 @@ public class JuiceDropEntity extends Entity {
         int gets = Math.min(amount(), juice.max() - juice.current());
         if (gets > 0) {
             JuiceUtil.setAndSync(player, juice.withCurrent(juice.current() + gets), false);
-            Popups.showAround(player, Popup.JUICE_HEAL, gets);
+            // (Its number over it: not one for each drop, a column of them; all it takes up in a moment as one: showTaken.)
+            long now = player.server.getTickCount();
+            long[] had = SHOWN_LATER.computeIfAbsent(player.getUUID(), id -> new long[]{0, now, now});
+            had[0] += gets;
+            had[2] = now;
         }
         level().playSound(null, player.getX(), player.getY(), player.getZ(), TheAbyss.sound("sad.juice_taken"), SoundSource.PLAYERS, 0.45F,
                 0.9F + 0.1F * amount() + random.nextFloat() * 0.1F);
@@ -259,6 +297,11 @@ public class JuiceDropEntity extends Entity {
     /** For tests: {how many drops have been taken up so far, how much JUICE that was}. */
     public static int[] takenForTests() {
         return new int[]{taken, takenJuice};
+    }
+
+    /** For tests: {how many numbers have been shown over those that took drops up so far, how much JUICE they said in all}. */
+    public static int[] shownForTests() {
+        return new int[]{shown, shownJuice};
     }
 
     /** For tests: whom it fell out of. */

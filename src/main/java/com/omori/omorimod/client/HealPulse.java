@@ -22,9 +22,9 @@ public final class HealPulse {
 
     private static final ResourceLocation LAYER_ID = OmoriSprites.rl("heal_pulse");
     /** How long one lasts (ms), how far in from each edge it reaches (of the screen's height), in how many steps, and how much of it shows at its edge at most. */
-    private static final long LASTS = 700;
-    private static final float REACH = 0.16F;
-    private static final int STEPS = 8, MOST = 0x58;
+    private static final long LASTS = 900;
+    private static final float REACH = 0.2F;
+    private static final int STEPS = 8, MOST = 0x9C;
     private static final int GREEN = 0x4BE07A;
     private static long began = -LASTS;
     /** For tests: how many there have been. */
