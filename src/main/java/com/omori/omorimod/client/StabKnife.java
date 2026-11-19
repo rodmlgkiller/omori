@@ -297,12 +297,15 @@ public final class StabKnife {
         /**
          * Points of the picture (0 to 1 across and down it) where they were drawn: on each of its faces covering all of
          * it (the quads spanning the most of the atlas), from their corners; the faces' average (the knife's middle).
+         * Of what was drawn first only: the knife's own picture. What is drawn with it after that is not the knife: its
+         * sparkles (client/KnifeSparkles), each a quad spanning all of a picture of its own, far more than the knife's
+         * faces span of the atlas, were read in the knife's place (a SHINY or RED KNIFE measured wrong everywhere).
          */
         @Nullable
         Vector3f[] pointsOf(float[][] points) {
             List<float[][]> quads = new ArrayList<>();
             float widest = 0;
-            for (List<float[]> vertices : drawn) {
+            for (List<float[]> vertices : drawn.isEmpty() ? drawn : drawn.subList(0, 1)) {
                 for (int i = 0; i + 3 < vertices.size(); i += 4) {
                     float[][] quad = {vertices.get(i), vertices.get(i + 1), vertices.get(i + 2), vertices.get(i + 3)};
                     quads.add(quad);

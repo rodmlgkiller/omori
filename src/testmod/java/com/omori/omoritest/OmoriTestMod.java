@@ -8319,7 +8319,11 @@ public final class OmoriTestMod {
             // Where the knife really is, read back from what was drawn (StabKnife), and its laser out of its tip.
             com.omori.omorimod.client.StabKnife.measuring = true;
             com.omori.omorimod.client.StabKnife.laser = true;
+            // And its cutting edge by another count than StabKnife's own (client/KnifeSparkles' reading of the knife as
+            // the game really draws it: the held picture's own edge, the side its blade's heel and its bevel are on).
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = true;
         });
+        int[] heldBefore = {0};
         step(5, () -> check("a film: no crosshair, no hotbar, nothing over it", com.omori.omorimod.client.Cinematic.playing()));
         // Each moment held still (its time), seen from all round, measured each time: drawn (in its right hand, the blade
         // down); gripped (between both hands, aimed at its chest, its tip just short of it); driven in; on its knees.
@@ -8345,8 +8349,31 @@ public final class OmoriTestMod {
                     case "diagonal" -> diagonalCamera();
                     default -> topCamera();
                 }));
+                step(0, () -> heldBefore[0] = com.omori.omorimod.client.KnifeSparkles.heldDrawn);
                 step(2, () -> {
                     screenshot("omoritest_knife_" + name + "_" + camera + ".png");
+                    // Its true cutting edge (see above), not StabKnife's own word for it: gripped, it must look down; drawn,
+                    // hanging, out from its leg (away from its own middle). Its back there instead is what the user saw
+                    // ("filo hacia abajo no hacia el lado") and what a wrong side in StabKnife's constants gives.
+                    var trueEdge = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldEdge);
+                    var heldHandle = com.omori.omorimod.client.KnifeSparkles.heldHandle;
+                    Vec3 knifeEye = mc.gameRenderer.getMainCamera().getPosition();
+                    Vec3 fromMiddle = new Vec3(knifeEye.x + heldHandle.x - mc.player.getX(), 0, knifeEye.z + heldHandle.z - mc.player.getZ()).normalize();
+                    double outFromLeg = trueEdge.x * fromMiddle.x + trueEdge.z * fromMiddle.z;
+                    LOGGER.info("[OMORITEST] knife {} {}: its true cutting edge looks ({}, {}, {}), {} of it out from its middle", name, camera,
+                            trueEdge.x, trueEdge.y, trueEdge.z, outFromLeg);
+                    check("knife " + name + " (" + camera + "): read as the game drew it just now",
+                            com.omori.omorimod.client.KnifeSparkles.heldDrawn > heldBefore[0]);
+                    if (name.equals("drawn")) {
+                        // (Its hand hangs a little before its side, so "from its middle to its handle" is not quite the way its
+                        // edge is meant to look, square out from its side: about three quarters of it is that way when it is
+                        // right, as much the other way when it is its back that is out.)
+                        check("knife drawn (" + camera + "): its true cutting edge (its heel's and bevel's side) out from its leg (" + outFromLeg + " of it that way)",
+                                outFromLeg > 0.5);
+                    } else {
+                        check("knife " + name + " (" + camera + "): its true cutting edge (its heel's and bevel's side) down (" + trueEdge.y + " of it up)",
+                                trueEdge.y < -0.7F);
+                    }
                     var measured = com.omori.omorimod.client.StabKnife.last;
                     LOGGER.info("[OMORITEST] knife {} {}: {}", name, camera, measured);
                     check("knife " + name + " (" + camera + ") measured", measured != null && Math.abs(measured.t() - time) < 0.01F);
@@ -8388,6 +8415,7 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.DefeatClient.gripForTests = null;
             com.omori.omorimod.client.StabKnife.measuring = false;
             com.omori.omorimod.client.StabKnife.laser = false;
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
         });
         serverCheck(1, "(over)", player -> {
             com.omori.omorimod.battle.OmoriDefeat.endForTests(player);
