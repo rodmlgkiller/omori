@@ -208,6 +208,15 @@ public final class ForestStory {
         return PLAYING.get(player.getUUID());
     }
 
+    /** For tests: the beat taken to be played for the player now (null: none), nothing of it sent to its client. */
+    public static void playingForTests(ServerPlayer player, @Nullable String beat) {
+        if (beat == null) {
+            PLAYING.remove(player.getUUID());
+        } else {
+            PLAYING.put(player.getUUID(), beat);
+        }
+    }
+
     /** "Mari?" following that player, near it (to say something). */
     @Nullable
     private static MariEntity mariWith(ServerPlayer player) {

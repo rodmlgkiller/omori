@@ -620,7 +620,13 @@ public final class TheAbyss {
     /** What came of one of its scenes (a ray of light's yes; ABBI forgiven or not). */
     public static void act(ServerPlayer player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action action) {
         switch (action) {
-            case ABYSS_LEAVE -> up(player);
+            // (Only from one asked whether to leave, under one of its rays of light: its scene being played for it. It was
+            // taken from anyone down here, wherever it stood.)
+            case ABYSS_LEAVE -> {
+                if (LIGHT_BEAT.equals(ForestStory.playing(player))) {
+                    up(player);
+                }
+            }
             case ABBI_FORGIVE, ABBI_KILL -> {
                 if (!isIn(player.level())) {
                     return;

@@ -320,9 +320,12 @@ public final class DaddyLongLegs {
 
     /** What came of his scenes (WhiteSpaceStory.act): off the bridge, or away after his goodbye. */
     public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
-        if (action == WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE) {
+        // (Only from one whose scene of his it is: his words on the bridge, his goodbye. It was taken from anyone,
+        // whatever was or was not being played for it.)
+        String playing = ForestStory.playing(player);
+        if (action == WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE && BRIDGE.equals(playing)) {
             leaveBridge(player.server);
-        } else if (action == WhiteSpaceActionPayload.Action.DADDY_LEAVE) {
+        } else if (action == WhiteSpaceActionPayload.Action.DADDY_LEAVE && GOODBYE.equals(playing)) {
             leave(player.server);
         }
     }
@@ -526,6 +529,11 @@ public final class DaddyLongLegs {
     /** For tests: whether he has left the bridge; how many of that thing are kept lost; whether he is finding something, and when he is back. */
     public static boolean leftBridgeForTests(MinecraftServer server) {
         return data(server).stage != 0;
+    }
+
+    /** For tests: off his bridge at once, his words there taken as heard. */
+    public static void offBridgeForTests(MinecraftServer server) {
+        leaveBridge(server);
     }
 
     public static long lostForTests(MinecraftServer server, ItemStack stack) {

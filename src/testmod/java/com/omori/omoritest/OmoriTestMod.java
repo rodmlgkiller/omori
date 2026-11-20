@@ -11072,6 +11072,7 @@ public final class OmoriTestMod {
         sectionsPyreflyMari(mc);
         sectionsWillow(mc);
         sectionsDaddy(mc);
+        sectionsSceneChecks(mc);
         sectionsPlayground(mc);
         sectionsDeepWell(mc);
         sectionsDeepWellFoes(mc);
@@ -21689,7 +21690,7 @@ public final class OmoriTestMod {
         advance("headspace.omori.story.tv_girl.executor_again.0");
         until(80, "...over", () -> scene() == null);
         serverCheck(5, "(he comes to the playground)", player -> {
-            com.omori.omorimod.headspace.DaddyLongLegs.act(player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE);
+            com.omori.omorimod.headspace.DaddyLongLegs.offBridgeForTests(player.server);
             return com.omori.omorimod.headspace.DaddyLongLegs.leftBridgeForTests(player.server);
         });
         step(1, facingHer);
@@ -22013,7 +22014,7 @@ public final class OmoriTestMod {
         });
         // (Off the bridge at once: its words were heard above.)
         serverCheck(5, "(off the bridge)", player -> {
-            com.omori.omorimod.headspace.DaddyLongLegs.act(player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE);
+            com.omori.omorimod.headspace.DaddyLongLegs.offBridgeForTests(player.server);
             return com.omori.omorimod.headspace.DaddyLongLegs.leftBridgeForTests(player.server);
         });
         commands(20, vastTp(spot.add(-3, 0, 0.5), -90, -15));
@@ -22147,6 +22148,68 @@ public final class OmoriTestMod {
      * PYREFLY FOREST's common SOMETHINGS tougher, softer; WEEPING WILLOW at its pond (headspace/WeepingWillow); the stump
      * facing south; the RUBBER BANDS' drawings.
      */
+    /**
+     * What a scene's end asks of the server is taken only from one whose scene it is (the scenes' one message from a
+     * client: its action alone, sent by one that scene is not being played for, does nothing): leaving THE ABYSS under
+     * one of its rays of light; DADDY LONGLEGS going off his bridge. (His going for what was asked of him is taken the
+     * same way: it needs something asked of him to be tried, as "daddy_recover" does, through its scene.)
+     */
+    private void sectionsSceneChecks(Minecraft mc) {
+        var abyssLeave = com.omori.omorimod.network.WhiteSpaceActionPayload.Action.ABYSS_LEAVE;
+        var daddyLeaveBridge = com.omori.omorimod.network.WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE;
+        var daddyLeave = com.omori.omorimod.network.WhiteSpaceActionPayload.Action.DADDY_LEAVE;
+        section("scene_checks");
+        step(1, () -> {
+            WhiteSpaceSceneScreen.speed = 1;
+            cameraAt(null, null);
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+        });
+        commands(1, "class @s omori", "gamemode creative", "effect clear @s");
+        serverCheck(5, "(DADDY LONGLEGS on his bridge; OMORI down in THE ABYSS, no scene being played for it)", player -> {
+            com.omori.omorimod.headspace.DaddyLongLegs.resetForTests(player.server);
+            com.omori.omorimod.headspace.ForestStory.playingForTests(player, null);
+            com.omori.omorimod.abyss.TheAbyss.sendTo(player, com.omori.omorimod.abyss.AbyssLayout.Floor.ENTRANCE);
+            return com.omori.omorimod.abyss.TheAbyss.isIn(player.level()) && !com.omori.omorimod.headspace.DaddyLongLegs.leftBridgeForTests(player.server);
+        });
+        serverCheck(20, "(asked of the server by one that is in neither scene: to leave THE ABYSS, DADDY LONGLEGS off his bridge, and gone for what was asked)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpaceStory.act(player, abyssLeave);
+            com.omori.omorimod.whitespace.WhiteSpaceStory.act(player, daddyLeaveBridge);
+            com.omori.omorimod.whitespace.WhiteSpaceStory.act(player, daddyLeave);
+            return true;
+        });
+        serverCheck(60, "what a scene's end asks, from one that scene is not being played for, does nothing: still down in THE ABYSS, DADDY LONGLEGS still on his bridge",
+                player -> com.omori.omorimod.abyss.TheAbyss.isIn(player.level()) && !com.omori.omorimod.headspace.DaddyLongLegs.leftBridgeForTests(player.server));
+        serverCheck(1, "(another scene being played for it: his goodbye, not his words on the bridge)", player -> {
+            com.omori.omorimod.headspace.ForestStory.playingForTests(player, com.omori.omorimod.headspace.DaddyLongLegs.GOODBYE);
+            com.omori.omorimod.whitespace.WhiteSpaceStory.act(player, daddyLeaveBridge);
+            com.omori.omorimod.whitespace.WhiteSpaceStory.act(player, abyssLeave);
+            return true;
+        });
+        serverCheck(40, "...nor from one in another scene than the one it belongs to", player -> com.omori.omorimod.abyss.TheAbyss.isIn(player.level())
+                && !com.omori.omorimod.headspace.DaddyLongLegs.leftBridgeForTests(player.server));
+        serverCheck(1, "(his words on the bridge being played for it)", player -> {
+            com.omori.omorimod.headspace.ForestStory.playingForTests(player, com.omori.omorimod.headspace.DaddyLongLegs.BRIDGE);
+            com.omori.omorimod.whitespace.WhiteSpaceStory.act(player, daddyLeaveBridge);
+            return true;
+        });
+        serverCheck(2, "from one whose scene it is: DADDY LONGLEGS leaves his bridge", player -> com.omori.omorimod.headspace.DaddyLongLegs.leftBridgeForTests(player.server));
+        serverCheck(1, "(the ray of light's question being played for it)", player -> {
+            com.omori.omorimod.headspace.ForestStory.playingForTests(player, com.omori.omorimod.abyss.TheAbyss.LIGHT_BEAT);
+            com.omori.omorimod.whitespace.WhiteSpaceStory.act(player, abyssLeave);
+            return true;
+        });
+        serverUntil(160, "...and it leaves THE ABYSS, up to the DEEP WELL", player -> !com.omori.omorimod.abyss.TheAbyss.isIn(player.level())
+                && player.level().dimension() == com.omori.omorimod.deepwell.DeepWell.LEVEL);
+        serverCheck(1, "(as it was)", player -> {
+            com.omori.omorimod.headspace.ForestStory.playingForTests(player, null);
+            com.omori.omorimod.headspace.DaddyLongLegs.resetForTests(player.server);
+            return true;
+        });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0", "gamemode survival");
+    }
+
     private void sectionsWillow(Minecraft mc) {
         section("something_tough");
         // Five times their HEART, no hit of theirs taking more than a tenth of anyone's (BLACK SPACE's as they were).
