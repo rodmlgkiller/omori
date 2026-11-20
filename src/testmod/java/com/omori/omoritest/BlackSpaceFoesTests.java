@@ -1,0 +1,3450 @@
+package com.omori.omoritest;
+
+import net.minecraft.world.level.Level;
+import net.minecraft.world.inventory.ChestMenu;
+import com.omori.omorimod.client.WhiteSpaceObjectRenderer;
+import com.omori.omorimod.whitespace.Scene;
+import com.omori.omorimod.neighbors.DrawerBlockEntity;
+import com.omori.omorimod.neighbors.NeighborsBlocks;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.client.HeadspaceClient;
+import com.omori.omorimod.neighbors.NeighborsRoom;
+import com.mojang.logging.LogUtils;
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriClientConfig;
+import com.omori.omorimod.network.AvatarPayload;
+import com.omori.omorimod.classes.OmoriAvatar;
+import com.omori.omorimod.charm.CharmUtil;
+import com.omori.omorimod.battle.OmoriBattle;
+import com.omori.omorimod.clams.ClamsUtil;
+import com.omori.omorimod.client.CameraShake;
+import com.omori.omorimod.toy.Toy;
+import com.omori.omorimod.client.FearEffects;
+import com.omori.omorimod.client.HangmanScreen;
+import com.omori.omorimod.client.KeyPickupScreen;
+import com.omori.omorimod.client.OmoriMessageBox;
+import com.omori.omorimod.client.WhiteSpaceClient;
+import com.omori.omorimod.client.WhiteSpaceIntroScreen;
+import com.omori.omorimod.client.WhiteSpaceCameraPan;
+import com.omori.omorimod.client.KnifeFallScene;
+import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.hangman.Hangman;
+import com.omori.omorimod.whitespace.WhiteSpace;
+import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
+import com.omori.omorimod.whitespace.WhiteSpaceObject;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlock;
+import com.omori.omorimod.whitespace.WhiteSpaceObjectBlockEntity;
+import com.omori.omorimod.whitespace.WhiteSpaceProgress;
+import com.omori.omorimod.whitespace.WhiteSpaceStory;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import com.omori.omorimod.hangman.KeyEntity;
+import com.omori.omorimod.client.OmoriMenuScreen;
+import com.omori.omorimod.client.ObservedMarkers;
+import com.omori.omorimod.client.SkillTargeting;
+import com.omori.omorimod.client.SkillWheelScreen;
+import com.omori.omorimod.network.EquipSkillPayload;
+import com.omori.omorimod.effect.ModEffects;
+import com.omori.omorimod.effect.StatDowns;
+import com.omori.omorimod.item.ModItems;
+import com.omori.omorimod.pocket.PocketData;
+import com.omori.omorimod.popup.Popup;
+import com.omori.omorimod.popup.Popups;
+import com.omori.omorimod.pocket.PocketItem;
+import com.omori.omorimod.pocket.PocketUtil;
+import com.omori.omorimod.skill.Skill;
+import com.omori.omorimod.skill.SkillUtil;
+import com.omori.omorimod.emotion.Emotion;
+import com.omori.omorimod.emotion.EmotionUtil;
+import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.InvulnerablePayload;
+import com.omori.omorimod.stats.EmotionCombat;
+import com.omori.omorimod.stats.OmoriArmor;
+import com.omori.omorimod.stats.OmoriStats;
+import com.omori.omorimod.item.KnifeRules;
+import com.omori.omorimod.item.ModItems;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.Screenshot;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.slf4j.Logger;
+import org.lwjgl.glfw.GLFW;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import static com.omori.omoritest.OmoriTestMod.*;
+import static com.omori.omoritest.ForestMariDefeatTests.*;
+import static com.omori.omoritest.CoastPyreflyChaseTests.*;
+import static com.omori.omoritest.KnifeTests.*;
+import static com.omori.omoritest.FollowUpTests.*;
+import static com.omori.omoritest.DpsTests.*;
+import static com.omori.omoritest.HappyTests.*;
+import static com.omori.omoritest.AngryTests.*;
+import static com.omori.omoritest.SadTests.*;
+import static com.omori.omoritest.TentacleTests.*;
+import static com.omori.omoritest.DeepWellTests.*;
+import static com.omori.omoritest.AbyssTests.*;
+import static com.omori.omoritest.PlaygroundTests.*;
+import static com.omori.omoritest.DaddyTests.*;
+import static com.omori.omoritest.WillowTests.*;
+import static com.omori.omoritest.LostForestTests.*;
+import static com.omori.omoritest.PyreflyMariTests.*;
+import static com.omori.omoritest.MariGuideTests.*;
+import static com.omori.omoritest.TvGirlTests.*;
+import static com.omori.omoritest.CoreTests.*;
+
+/**
+ * The test mod's sections (OmoriTestMod: its steps and its checks are there, and what its sections share): BLACK
+ * SPACE's sequences from the sixth on, the STAB, and what OMORI fights: the glitched and SOMETHING's, their emotions,
+ * the fears' arenas; and the end of a run.
+ */
+final class BlackSpaceFoesTests {
+
+    private BlackSpaceFoesTests() {
+    }
+
+    static void sectionsThree(Minecraft mc, int startingGuiScale) {
+        section("bs_sequence_6");
+        // CAT DISSECTION (map 451): a closed room; the BUTLER standing, the table with MEWO on it; the BUTLER gives the
+        // BLACK KEY; MEWO asked seven times is cut open (for good); the BUTLER then tells the way out: STAB, at any time
+        // there, back to BLACK SPACE's room with the key.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 6");
+        serverCheck(40, "in CAT DISSECTION (map 451)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 451);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{9, 17, 180, 12}, {13, 14, 90, 20}, {9, 12, 0, 30}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(451);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + 2.6, at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs6_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // The BUTLER (11, 12): the key.
+        serverCheck(1, "the BUTLER used", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(451);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(12) + 1, -90, 10);
+            BlockPos pos = new BlockPos(at.blockX(11), at.y() + 1, at.blockZ(12));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(10, () -> check("...\"MEWO has been very, very bad.\"", sceneLineIs("blackspace.omori.black_space_rev.message_140")));
+        step(1, () -> screenshot("omoritest_bs6_butler.png"));
+        serverCheck(1, "...the BLACK KEY given", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        // MEWO (9, 14): asked seven times.
+        String[] stares = {"141", "143", "144", "145", "146", "147", "148"};
+        for (int i = 0; i < stares.length; i++) {
+            String stare = stares[i];
+            if (i == 0) {
+                serverCheck(1, "MEWO used", player -> {
+                    var at = com.omori.omorimod.headspace.HsWorld.placement(451);
+                    player.connection.teleport(at.blockX(9) + 1, at.y() + 1, at.blockZ(16) + 1, 180, 25);
+                    BlockPos pos = new BlockPos(at.blockX(9), at.y() + 1, at.blockZ(14));
+                    var state = player.level().getBlockState(pos);
+                    state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                    return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+                });
+            }
+            step(14, () -> check("...MEWO stares (" + stare + ")", sceneLineIs("blackspace.omori.black_space_rev.message_" + stare)));
+            if (i == 0) step(1, () -> screenshot("omoritest_bs6_mewo_stares.png"));
+            step(1, () -> scene().choose(0));
+            step(10, () -> check("...\"Do you want to cut open MEWO?\"", sceneLineIs("blackspace.omori.black_space_rev.message_142")
+                    && scene().choices().size() == 2));
+            step(1, () -> scene().choose(0));
+        }
+        step(110, () -> check("...\"You cut open MEWO.\"", sceneLineIs("blackspace.omori.black_space_rev.message_149")));
+        serverCheck(1, "...for good", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).mewoCut());
+        step(1, () -> check("...drawn cut open", com.omori.omorimod.client.BlackSpaceClient.switched(451,
+                com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(451).events().stream().filter(e -> e.name().equals("MEWO")).findFirst().orElseThrow())));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(5, () -> screenshot("omoritest_bs6_mewo_cut.png"));
+        // The BUTLER after: "Waiting...", "Waiting...", the way out.
+        String[] butler = {"150", "150", "151"};
+        for (String line : butler) {
+            serverCheck(1, "the BUTLER again", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(451);
+                BlockPos pos = new BlockPos(at.blockX(11), at.y() + 1, at.blockZ(12));
+                player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return true;
+            });
+            step(10, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        // STAB: there at once (no 40 seconds out of combat), back to BLACK SPACE's room with the key.
+        step(1, () -> check("STAB in the menu at once", com.omori.omorimod.client.OmoriMenuScreen.stabAvailable()));
+        serverCheck(1, "STAB itself", player -> {
+            boolean can = com.omori.omorimod.battle.OmoriDefeat.canStab(player);
+            com.omori.omorimod.battle.OmoriDefeat.stab(player);
+            return can;
+        });
+        serverCheck(280, "...back in BLACK SPACE's room, the key held", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level())
+                && com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
+        step(60, () -> screenshot("omoritest_bs6_back.png"));
+        // Coming back: MEWO still cut open.
+        commands(1, "blackspace @s sequence 6");
+        step(40, () -> check("MEWO still cut open", com.omori.omorimod.client.BlackSpaceClient.switched(451,
+                com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(451).events().stream().filter(e -> e.name().equals("MEWO")).findFirst().orElseThrow())));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_7");
+        // WATERMELON (map 458): no BASIL; its trees standing, its clouds in the sky; its melons break open when used, the
+        // BLACK KEY in one of them ("You got a KEY."); then the RED HANDS where OMORI came in take it back.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 7");
+        // (Standing on its ground: once laid out in the Vast Forest as a map's neighbour, it wasn't laid out here.)
+        serverCheck(40, "in WATERMELON (map 458), standing, without BASIL", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround()
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 458
+                && com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(458).events().stream().noneMatch(e -> e.name().equals("Basil")));
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{9, 22, -90, 8, 3}, {40, 23, -90, 6, 3}, {63, 17, 180, -55, 2}, {31, 27, 180, 25, 2}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(view[0] == 9 ? 40 : 20, () -> screenshot("omoritest_bs7_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // A melon without the key: broken open, nothing in it.
+        int[][] melons = {{31, 24}, {38, 19}, {49, 22}, {64, 20}, {66, 19}, {67, 21}, {82, 17}, {93, 23}, {103, 15}, {71, 12}, {46, 11}, {26, 12}};
+        serverCheck(1, "a melon without the key used", player -> {
+            String in = com.omori.omorimod.blackspace.BlackSpace.keyIn(player);
+            for (int[] m : melons) {
+                if (("458:" + m[0] + "," + m[1]).equals(in)) continue;
+                var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+                player.connection.teleport(at.blockX(m[0]) + 1, at.y() + 1, at.blockZ(m[1] + 2) + 1, 180, 20);
+                BlockPos pos = new BlockPos(at.blockX(m[0]), at.y() + 1, at.blockZ(m[1]));
+                player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                LOGGER.info("[OMORITEST] key in {}, broke {},{}", in, m[0], m[1]);
+                return in != null;
+            }
+            return false;
+        });
+        step(25, () -> screenshot("omoritest_bs7_melon_broken.png"));
+        serverCheck(1, "...no key in it", player -> !com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
+        serverCheck(1, "the melon with the key used", player -> {
+            String in = com.omori.omorimod.blackspace.BlackSpace.keyIn(player);
+            String[] xy = in.substring(4).split(",");
+            int mx = Integer.parseInt(xy[0]), my = Integer.parseInt(xy[1]);
+            var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+            player.connection.teleport(at.blockX(mx) + 1, at.y() + 1, at.blockZ(my + 2) + 1, 180, 20);
+            BlockPos pos = new BlockPos(at.blockX(mx), at.y() + 1, at.blockZ(my));
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(30, () -> check("...\"You got a KEY.\"", sceneLineIs("blackspace.omori.dw_map_of_truth.message_53")));
+        serverCheck(1, "...the BLACK KEY held", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).hasKey());
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        // The RED HANDS where OMORI came in (8, 21).
+        commands(1, "gamemode spectator");
+        serverCheck(1, "looking at the RED HANDS", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(458);
+            player.connection.teleport(at.blockX(8) + 1, at.y() + 2.5, at.blockZ(24) + 1, 180, 15);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_bs7_hands.png"));
+        commands(1, "gamemode survival");
+        serverCheck(1, "onto them", player -> {
+            var hand = com.omori.omorimod.blackspace.BlackSpace.tileCentre(458, new int[]{8, 21});
+            player.connection.teleport(hand.x, hand.y, hand.z, 180, 0);
+            return true;
+        });
+        serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_8");
+        // SCRIBBLES (map 508): a beach between two seas, its creatures, coral and balloons standing; a chalk scribble
+        // used is drawn again (SYS_chalk); BASIL's shadow, the blue girl ("Don't talk to me."), TAKO touched: a scare.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 8");
+        serverCheck(40, "in SCRIBBLES (map 508), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 508);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{31, 15, 0, 10, 3}, {31, 9, 180, 5, 3}, {20, 60, 0, 8, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(508);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs8_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        int[][] used = {{41, 70}, {38, 12}, {41, 79}};
+        String[] said = {null, "blackspace.omori.bs_basils_shadow.message_11", "blackspace.omori.basils_deathtrap.message_186"};
+        for (int i = 0; i < used.length; i++) {
+            int[] u = used[i];
+            String line = said[i];
+            serverCheck(1, "used " + u[0] + ", " + u[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(508);
+                player.connection.teleport(at.blockX(u[0]) + 1, at.y() + 1, at.blockZ(u[1] + 2) + 1, 180, 20);
+                BlockPos pos = new BlockPos(at.blockX(u[0]), at.y() + 1, at.blockZ(u[1]));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            if (line == null) {
+                step(10, () -> check("...the chalk scribble drawn again", com.omori.omorimod.client.BlackSpaceClient.switched(508,
+                        com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(508).events().stream().filter(e -> e.x() == 41 && e.y() == 70).findFirst().orElseThrow())));
+                step(1, () -> screenshot("omoritest_bs8_scribble.png"));
+            } else {
+                step(12, () -> check("...says " + line, sceneLineIs(line)));
+                step(1, () -> screenshot("omoritest_bs8_" + u[0] + "_" + u[1] + "_said.png"));
+                step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            }
+        }
+        // TAKO (30, 25), bumped into: the screen red, gone.
+        serverCheck(1, "into TAKO", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(508);
+            player.connection.teleport(at.blockX(30) + 1, at.y() + 1, at.blockZ(24) + 1.5, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...the screen red", com.omori.omorimod.client.BlackSpaceClient.tinted()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_9");
+        // SPIDER (map 459): BASIL caught in a web ("Oh, thank goodness you're here"); going off without him: "Aren't you
+        // forgetting someone?", back a step; the web cut, he comes along ("Lead the way, OMORI!"), talks about spiders as
+        // they go, then they get him and he stays behind ("OMORI... Please... help...").
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 9");
+        serverCheck(40, "in SPIDER (map 459), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 459);
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        for (int wait : new int[]{30, 15}) {
+            step(wait, () -> {
+                // (What MARI says first, waiting at the picnic, if she is along: then BASIL.)
+                if (!sceneLineIs("blackspace.omori.black_space_rev.message_250")) {
+                    mc.setScreen(null);
+                }
+            });
+        }
+        step(15, () -> check("BASIL in the web: \"Oh, thank goodness you're here, OMORI.\"", sceneLineIs("blackspace.omori.black_space_rev.message_250")));
+        step(1, () -> {
+            mc.player.setYRot(180);
+            mc.player.setXRot(5);
+        });
+        step(10, () -> screenshot("omoritest_bs9_web.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        double[] spiderZ = new double[1];
+        serverCheck(1, "off without BASIL", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+            player.connection.teleport(at.blockX(52) + 1, at.y() + 1, at.blockZ(29) + 1, 0, 10);
+            spiderZ[0] = at.blockZ(29) + 1;
+            return true;
+        });
+        step(8, () -> check("...\"Aren't you forgetting someone?\"", sceneLineIs("blackspace.omori.black_space_rev.message_269")));
+        serverCheck(1, "...back a step", player -> player.getZ() < spiderZ[0] - 1);
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the web cut", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+            player.connection.teleport(at.blockX(53) + 1, at.y() + 1, at.blockZ(25) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(53), at.y() + 1, at.blockZ(23));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(10, () -> check("...\"Phew...\"", sceneLineIs("blackspace.omori.black_space_rev.message_251")));
+        serverCheck(1, "...BASIL along", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 1);
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...following OMORI", com.omori.omorimod.client.BlackSpaceClient.following()));
+        serverCheck(1, "walking off with him", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+            player.connection.teleport(at.blockX(53) + 1, at.y() + 1, at.blockZ(30) + 1, 0, 10);
+            return true;
+        });
+        step(10, () -> check("...the blocks let OMORI by now", scene() == null));
+        step(5, () -> {
+            mc.player.setYRot(180);
+            mc.player.setXRot(10);
+        });
+        step(10, () -> screenshot("omoritest_bs9_along.png"));
+        // His chatter (hurried): the first two, then one more each time a spider comes onto him (OMORI near each of their
+        // places), on him to be seen, the screen darker; all of them on him, he stays behind ("OMORI... Please...
+        // help..."), and they eat him (BS_BASIL's frames, se_evilbugs3), the music gone.
+        for (String line : new String[]{"254", "256"}) {
+            serverCheck(1, "BASIL talks", player -> {
+                com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                return true;
+            });
+            step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        var spiderSteps = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(459).spider().steps();
+        String[] afterSpider = {"258", "260"};
+        for (int i = 0; i < spiderSteps.size(); i++) {
+            int many = i + 1;
+            var place = spiderSteps.get(i);
+            serverCheck(1, "nothing more said without one more spider", player -> {
+                com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                return true;
+            });
+            step(8, () -> check("...nothing said", scene() == null));
+            serverCheck(1, "OMORI at the spiders' place " + place.x() + ", " + place.y(), player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(459);
+                player.connection.teleport(at.blockX(place.x()) + 1, at.y() + 1, at.blockZ(place.y()) + 1, 0, 10);
+                return true;
+            });
+            serverCheck(5, "..." + many + " spider(s) on BASIL", player -> com.omori.omorimod.blackspace.BlackSpace.spidersOn(player) == many);
+            step(5, () -> check("...seen on him", com.omori.omorimod.client.BlackSpaceClient.spidersSeen() == many));
+            step(10, () -> lookAtFollower(mc));
+            step(many == 1 ? 100 : 5, () -> screenshot("omoritest_bs9_spiders" + many + ".png"));
+            if (i < afterSpider.length) {
+                String line = afterSpider[i];
+                serverCheck(1, "BASIL talks", player -> {
+                    com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                    return true;
+                });
+                step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
+                step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            }
+        }
+        for (String line : new String[]{"263", "264", "266"}) {
+            serverCheck(1, "left behind, BASIL says", player -> {
+                com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+                return true;
+            });
+            step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.black_space_rev.message_" + line)));
+            serverCheck(1, "...left behind", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 2);
+            if (line.equals("263")) {
+                serverCheck(1, "OMORI a little way off", player -> {
+                    player.connection.teleport(player.getX() + 3, player.getY(), player.getZ() + 3, 0, 10);
+                    return true;
+                });
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            if (line.equals("263")) {
+                // (Looking round: back, then aside.)
+                step(1, () -> lookAtFollower(mc));
+                step(10, () -> screenshot("omoritest_bs9_looking_1.png"));
+                step(8, () -> screenshot("omoritest_bs9_looking_2.png"));
+            }
+        }
+        serverCheck(1, "the spiders eat him", player -> {
+            com.omori.omorimod.blackspace.BlackSpace.hurrySpider(player);
+            return true;
+        });
+        serverCheck(2, "...eaten", player -> com.omori.omorimod.blackspace.BlackSpace.spiderStage(player) == 3);
+        step(1, () -> lookAtFollower(mc));
+        step(19, () -> screenshot("omoritest_bs9_eaten_1.png"));
+        step(4, () -> screenshot("omoritest_bs9_eaten_2.png"));
+        step(3, () -> screenshot("omoritest_bs9_eaten_3.png"));
+        step(40, () -> check("...eaten, gone", com.omori.omorimod.client.BlackSpaceClient.eatenSeen()));
+        step(1, () -> check("...no music", com.omori.omorimod.client.BlackSpaceClient.musicGone()));
+        step(1, () -> screenshot("omoritest_bs9_gone.png"));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_10");
+        // SAFE SPOT (map 507): raining; its ponds lie on the pink ground, the trees in them and the lamp standing; MARI?
+        // ("Expand your mind, OMORI!") says "Expand!" five times, then her mind expands, more each time she is talked
+        // to; the BLACK KEY on the daisy ("A single daisy." once picked up); BASIL's shadow by it, fading away.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 10");
+        serverCheck(40, "in SAFE SPOT (map 507), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 507);
+        step(10, () -> check("...raining", com.omori.omorimod.client.BlackSpaceClient.raining() == 90));
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{78, 80, 180, 10, 3}, {55, 58, 180, 20, 6}, {18, 26, 180, 0, 4}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs10_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        var expanding = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(507).events().stream().filter(e -> e.name().equals("EV011")).findFirst().orElseThrow();
+        String[] expand = {"180", "181", "181", "181", "181", "181", "182", "183", "184", "185"};
+        int[] stages = {1, 1, 1, 1, 1, 1, 2, 3, 4, 4};
+        for (int i = 0; i < expand.length; i++) {
+            String line = expand[i];
+            int stage = stages[i];
+            serverCheck(1, "MARI? talked to", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+                player.connection.teleport(at.blockX(18) + 1, at.y() + 1, at.blockZ(16) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(18), at.y() + 1, at.blockZ(14));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + line, sceneLineIs("blackspace.omori.basils_deathtrap.message_" + line)));
+            serverCheck(1, "...at stage " + stage, player -> com.omori.omorimod.blackspace.BlackSpace.stage(player, 507, expanding) == stage);
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        step(5, () -> check("...her mind expanded", com.omori.omorimod.client.BlackSpaceClient.stage(507, expanding) == 4));
+        step(5, () -> screenshot("omoritest_bs10_mari.png"));
+        serverCheck(1, "onto the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+            player.connection.teleport(at.blockX(55) + 1, at.y() + 1, at.blockZ(48) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(9));
+        serverCheck(1, "the daisy", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+            player.connection.teleport(at.blockX(55) + 1, at.y() + 1, at.blockZ(50) + 1, 180, 20);
+            BlockPos pos = new BlockPos(at.blockX(55), at.y() + 1, at.blockZ(48));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"A single daisy.\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_46")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        var shadow = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(507).events().stream().filter(e -> e.name().equals("NEIGHBORHOOD BASIL")).findFirst().orElseThrow();
+        serverCheck(1, "BASIL's shadow", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(507);
+            player.connection.teleport(at.blockX(56) + 1, at.y() + 1, at.blockZ(50) + 1, 180, 20);
+            BlockPos pos = new BlockPos(at.blockX(56), at.y() + 1, at.blockZ(48));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"I miss you, SUNNY.\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_8")));
+        step(1, () -> screenshot("omoritest_bs10_shadow.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.switched(507, shadow)));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_11");
+        // MEAT ROOM (map 509): black, the meat (its parallax) showing through its holes; the friends' mannequins, each
+        // said to with its name and a blank face (BLANK FACES: nothing said); BASIL's and MARI's faces darker each time.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 11");
+        serverCheck(40, "in MEAT ROOM (map 509), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 509);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{15, 16, 180, 30, 3}, {14, 12, 180, 15, 4}, {15, 6, 0, 20, 4}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(509);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs11_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (x, y, the line said, its speaker.)
+        String[][] mannequins = {{"21", "20", "501", "hero"}, {"7", "20", "502", "kel"}, {"5", "9", "503", "aubrey"},
+                {"14", "5", "504", "basil"}, {"14", "5", "505", "basil"}, {"14", "5", "504", "basil"},
+                {"23", "9", "500", "mari"}, {"23", "9", "506", "mari"}, {"23", "9", "507", "mari"}, {"23", "9", "500", "mari"}};
+        for (String[] m : mannequins) {
+            int mx = Integer.parseInt(m[0]), my = Integer.parseInt(m[1]);
+            serverCheck(1, "the mannequin at " + mx + ", " + my, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(509);
+                player.connection.teleport(at.blockX(mx) + 1, at.y() + 1, at.blockZ(my + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(mx), at.y() + 1, at.blockZ(my));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("..." + m[3].toUpperCase() + ", a blank face (" + m[2] + ")",
+                    sceneLineIs("blackspace.omori.black_space_rev.message_" + m[2])
+                            && com.omori.omorimod.client.MariFaces.blackSpace(scene().line()) != null
+                            && scene().speaker() != null && scene().speaker().getContents() instanceof TranslatableContents t
+                            && t.getKey().equals("blackspace.omori.speaker." + m[3])));
+            if (m[2].equals("501") || m[2].equals("507")) {
+                step(1, () -> screenshot("omoritest_bs11_face_" + m[2] + ".png"));
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_12");
+        // CONSTRUCTION IN THE LAKE (map 460): BASIL's tower, its decks on scaffolding standing up out of the lake, ladders
+        // between them; the ELEVATOR does nothing alone; BASIL at the top ("Ah... OMORI! Is it really you?") comes along,
+        // saying nothing more, and gives the key; with him, the ELEVATOR ("Maybe it can take us back home!") takes OMORI
+        // back.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 12");
+        serverCheck(40, "in CONSTRUCTION IN THE LAKE (map 460), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 460);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{27, 84, 180, 5, 4}, {27, 80, 180, -30, 3}, {22, 41, 180, 10, 3}, {24, 15, 180, 10, 3}, {2, 45, 270, 15, 45}, {48, 60, 115, 20, 50}, {25, 84, 180, 30, 75}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(460, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs12_" + view[0] + "_" + view[1] + ".png"));
+        }
+        // Its ladders straight up, not stairs: each one's floor where it is drawn, standing on its top row's north side
+        // up to the deck over it; the decks whole (none of them made part of a ladder).
+        step(1, () -> {
+            var m = com.omori.omorimod.headspace.Headspace.map(460);
+            int stairs = 0;
+            for (int ty = 0; ty < m.height; ty++) for (int tx = 0; tx < m.width; tx++) if (m.kind(tx, ty) == 'r' || m.kind(tx, ty) == 't') stairs++;
+            check("CONSTRUCTION IN THE LAKE: no stairs (" + stairs + " tiles)", stairs == 0);
+            check("...its ladders: the ground up to the first deck, and on up deck by deck", m.ladderUp(30, 52) && m.level(30, 52) == 0
+                    && m.level(30, 51) == 18 && m.ladderUp(23, 41) && m.ladderUp(20, 29) && m.ladderUp(23, 15) && m.ladderX >= 0);
+            check("...straight: each ladder's rows its floor, level (" + m.level(30, 76) + ", " + m.level(30, 60) + ", " + m.level(23, 22) + ")",
+                    m.level(30, 76) == 0 && m.level(30, 60) == 0 && m.level(23, 22) == m.level(23, 25) && m.level(20, 33) == m.level(20, 37));
+            check("...the decks over them whole", m.level(23, 14) == m.level(22, 14) && m.level(23, 12) == m.level(22, 12)
+                    && m.level(23, 40) == m.level(22, 40) && m.level(23, 38) == m.level(22, 38) && m.level(20, 28) == m.level(19, 28));
+        });
+        serverCheck(1, "...climbed (ladder blocks the whole way up)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            for (int y = at.y() + 1; y <= at.y() + 36; y++) {
+                if (!player.level().getBlockState(new BlockPos(at.blockX(30), y, at.blockZ(52))).is(com.omori.omorimod.headspace.HeadspaceBlocks.LADDER.get())) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        for (int[] view : new int[][]{{25, 60, 225, -20, 4}, {26, 47, 220, 5, 42}, {17, 33, 140, 10, 60}, {19, 20, 225, 15, 72}}) {
+            serverCheck(1, "the ladder seen from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(460, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs12_ladder_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        // Up the first one, walking into it: from the ground at its foot to the first deck.
+        serverCheck(1, "at the first ladder's foot", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(30) + 1, floorY(460, 30, 54), at.blockZ(54) + 1, 180, -10);
+            return true;
+        });
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(100, () -> screenshot("omoritest_bs12_climbing.png"));
+        // (Up: a step onto the deck, then still; at most 30 s, as long as such a ladder takes.)
+        for (int i = 0; i < 60; i++) {
+            step(10, () -> {
+                if (mc.player.onGround() && mc.player.getY() > floorY(460, 30, 51) - 0.5) {
+                    mc.options.keyUp.setDown(false);
+                }
+            });
+        }
+        step(1, () -> mc.options.keyUp.setDown(false));
+        serverCheck(10, "...up on the first deck", player -> player.onGround() && Math.abs(player.getY() - floorY(460, 30, 51)) < 0.6
+                && com.omori.omorimod.headspace.Headspace.tileY(460, player.getZ()) < 52);
+        step(1, () -> screenshot("omoritest_bs12_climbed.png"));
+        // On across it, as far as it goes: its far edge stops OMORI (not off it into the lake).
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(100, () -> mc.options.keyUp.setDown(false));
+        serverCheck(20, "...not walked off the deck's far edge", player -> Math.abs(player.getY() - floorY(460, 30, 51)) < 0.6);
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "onto the ELEVATOR alone", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(20) + 1, floorY(460, 20, 38), at.blockZ(38) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...nothing", scene() == null));
+        serverCheck(1, "BASIL at the top", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(24) + 1, floorY(460, 24, 12), at.blockZ(12) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(24), floorY(460, 24, 10), at.blockZ(10));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"Ah... OMORI! Is it really you?\"", sceneLineIs("blackspace.omori.black_space_rev.message_290")
+                && com.omori.omorimod.client.MariFaces.blackSpace(scene().line()) != null));
+        step(1, () -> screenshot("omoritest_bs12_basil.png"));
+        serverCheck(20, "...gives the key", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(11));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...comes along", com.omori.omorimod.client.BlackSpaceClient.following()));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "with him onto the ELEVATOR", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(20) + 1, floorY(460, 20, 37), at.blockZ(37) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(5, "...on it", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(20) + 1, floorY(460, 20, 38), at.blockZ(38) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...\"An elevator? ... Maybe it can take us back home!\"", sceneLineIs("blackspace.omori.black_space_rev.message_295")));
+        step(1, () -> screenshot("omoritest_bs12_elevator.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(120, "...back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_13");
+        // FISH OUT OF WATER (map 510): pale, its hanging figures; "An empty fish bowl."; the fish on the floor, stepped on,
+        // gone; BASIL's shadow ("Back then... I wanted to save what was left."), fading away; once the BLACK KEY is
+        // picked up, the bowl gone and MARI lying where the fish was, fading away once touched.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 13");
+        serverCheck(40, "in FISH OUT OF WATER (map 510), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 510);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        var fishMap = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(510);
+        var fish = fishMap.events().stream().filter(e -> e.name().equals("EV002")).findFirst().orElseThrow();
+        var shadow510 = fishMap.events().stream().filter(e -> e.name().equals("NEIGHBORHOOD BASIL")).findFirst().orElseThrow();
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{34, 36, 180, 10, 3}, {19, 24, 180, 15, 4}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs13_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Used from two tiles south: the bowl, BASIL's shadow; then the bowl again, with the key.)
+        String[][] used510 = {{"19", "17", "blackspace.omori.bs_basils_shadow.message_23"}, {"18", "18", "blackspace.omori.bs_basils_shadow.message_15"}};
+        for (String[] u : used510) {
+            int ux = Integer.parseInt(u[0]), uy = Integer.parseInt(u[1]);
+            serverCheck(1, "used " + ux + ", " + uy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+                player.connection.teleport(at.blockX(ux) + 1, at.y() + 1, at.blockZ(uy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(ux), at.y() + 1, at.blockZ(uy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + u[2], sceneLineIs(u[2])));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        step(10, () -> check("...BASIL's shadow fading away", com.omori.omorimod.client.BlackSpaceClient.switched(510, shadow510)));
+        serverCheck(1, "onto the fish", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(18) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...gone", com.omori.omorimod.client.BlackSpaceClient.switched(510, fish)));
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(1) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(12));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the bowl again", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(21) + 1, 180, 25);
+            BlockPos pos = new BlockPos(at.blockX(19), at.y() + 1, at.blockZ(17));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(8, () -> check("...gone: nothing said", scene() == null));
+        step(5, () -> screenshot("omoritest_bs13_mari.png"));
+        serverCheck(1, "onto MARI", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(510);
+            player.connection.teleport(at.blockX(19) + 1, at.y() + 1, at.blockZ(18) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.usedWithKey(510, fish)));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_14");
+        // RAFT (map 463): a dark path between reeds to the water; near the stump BASIL pops out ("OMORI... Psst...") and
+        // comes along; further on "H-Hey, OMORI... You're acting kind of cold."; the raft: "Do you want to take the raft?",
+        // yes: away on it, back to the room.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 14");
+        serverCheck(40, "in RAFT (map 463), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 463);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{10, 85, 180, 5, 3}, {10, 55, 180, 10, 3}, {10, 33, 180, 5, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs14_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "near the stump", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(53) + 1, 180, 10);
+            return true;
+        });
+        step(8, () -> check("...BASIL: \"OMORI... Psst... OMORI! I'm right here!\"", sceneLineIs("blackspace.omori.black_space_rev.message_320")));
+        step(1, () -> screenshot("omoritest_bs14_basil.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...comes along", com.omori.omorimod.client.BlackSpaceClient.following()));
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(51) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(13));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "up the path with him", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(33) + 1, 180, 10);
+            return true;
+        });
+        step(8, () -> check("...\"H-Hey, OMORI... You're acting kind of cold.\"", sceneLineIs("blackspace.omori.black_space_rev.message_325")));
+        step(1, () -> {
+            mc.player.setYRot(0);
+            mc.player.setXRot(10);
+        });
+        step(5, () -> screenshot("omoritest_bs14_along.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the raft", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(31) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(10), at.y() + 1, at.blockZ(29));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(10, () -> check("...\"Do you want to take the raft?\"", sceneLineIs("blackspace.omori.black_space_rev.message_326")
+                && scene().choices().size() == 2));
+        step(1, () -> screenshot("omoritest_bs14_raft.png"));
+        step(1, () -> scene().choose(0));
+        // Away on it: down RAFT STUMP's river (map 304), watched from its south bank, BASIL's lines on the way; at its
+        // far end black, then down it again from the start, BASIL beheaded; black; then the raft coming in to the
+        // landing of CONSTRUCTION IN THE LAKE, OMORI left standing there (10, 30), his to walk on.
+        serverCheck(60, "...on the raft, down RAFT STUMP's river", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 304);
+        step(20, () -> check("...the ride plays", com.omori.omorimod.client.BlackSpaceScene.running()));
+        step(1, () -> filmChecks("the ride"));
+        List<String> rideSaid = new ArrayList<>();
+        int[] rideShots = {0}, blacks = {com.omori.omorimod.client.BlackSpaceClient.fadesOut};
+        boolean[] arrived = {false};
+        step(0, () -> blacks[0] = com.omori.omorimod.client.BlackSpaceClient.fadesOut);
+        // (Till its arrival is over: as long as it takes, at most 150 s; a picture every 4 s, and each time it goes black.)
+        for (int i = 0; i < 300; i++) {
+            int n = i;
+            step(10, () -> {
+                if (arrived[0]) {
+                    return;
+                }
+                boolean black = com.omori.omorimod.client.BlackSpaceClient.fadedOut();
+                if (com.omori.omorimod.client.BlackSpaceScene.arriving() && com.omori.omorimod.client.BlackSpaceScene.rideSeenToEnd()) {
+                    arrived[0] = true;
+                    return;
+                }
+                Component text = scene() == null ? null : scene().line();
+                if (text != null && text.getContents() instanceof TranslatableContents sayingNow) {
+                    rideSaid.add(sayingNow.getKey().replace("blackspace.omori.basils_deathtrap.message_", ""));
+                    com.omori.omorimod.client.BlackSpaceClient.hush();
+                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && !black && n % 8 == 0 && rideShots[0] < 30) {
+                    screenshot("omoritest_bs14_ride_" + String.format("%02d", rideShots[0]++)
+                            + (com.omori.omorimod.client.BlackSpaceScene.arriving() ? "_arriving" : "") + ".png");
+                }
+            });
+        }
+        step(1, () -> check("...BASIL said " + rideSaid, rideSaid.equals(List.of("90", "91", "92"))));
+        step(1, () -> check("...black at the river's end, after the second time down it, and at the landing ("
+                + (com.omori.omorimod.client.BlackSpaceClient.fadesOut - blacks[0]) + " times)", com.omori.omorimod.client.BlackSpaceClient.fadesOut - blacks[0] == 3));
+        step(1, () -> check("...the raft come in to the landing, seen to its end", arrived[0]));
+        serverCheck(20, "...OMORI on the landing of CONSTRUCTION IN THE LAKE (10, 30), not taken anywhere else", player ->
+                com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 463
+                        && !com.omori.omorimod.blackspace.BlackSpace.riding(player)
+                        && Math.abs(com.omori.omorimod.headspace.Headspace.tileX(463, player.getX()) - 10.5) < 1
+                        && Math.abs(com.omori.omorimod.headspace.Headspace.tileY(463, player.getZ()) - 30.5) < 1);
+        step(30, () -> {
+            check("...the screen back from the black", com.omori.omorimod.client.BlackSpaceClient.fadeNow() < 0.05F);
+            screenshot("omoritest_bs14_landed.png");
+        });
+        freedAfterFilm("the ride");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_15");
+        // TWOSIDE (map 512): the red stumps all round and under, dark round the edges; its mirrors, used, break (glass on
+        // the floor) and the screen stays darker each one; the shadows standing about, the mannequin.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 15");
+        serverCheck(40, "in TWOSIDE (map 512), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 512);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        var mirrors = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(512);
+        var mirror1 = mirrors.events().stream().filter(e -> e.name().equals("EV001")).findFirst().orElseThrow();
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{14, 3, 0, 10, 3}, {14, 18, 180, 5, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs15_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        // All six mirrors broken (MARI, the mannequin, there only then).
+        int[][] mirrorTiles = {{2, 10}, {7, 2}, {24, 3}, {26, 13}, {25, 23}, {6, 26}};
+        for (int i = 0; i < mirrorTiles.length; i++) {
+            int[] m = mirrorTiles[i];
+            int broken = i;
+            step(1, () -> check("MARI not there with " + broken + " mirror(s) broken", com.omori.omorimod.client.BlackSpaceClient.chaserAt() == null));
+            serverCheck(1, "the mirror at " + m[0] + ", " + m[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+                int from = m[1] + 2 < 30 ? m[1] + 2 : m[1] - 2;
+                player.connection.teleport(at.blockX(m[0]) + 1, at.y() + 1, at.blockZ(from) + 1, from > m[1] ? 180 : 0, 30);
+                BlockPos pos = new BlockPos(at.blockX(m[0]), at.y() + 1, at.blockZ(m[1]));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(10, () -> check("...broken, the screen darker", com.omori.omorimod.client.BlackSpaceClient.darkened()));
+            if (i == 1) {
+                step(1, () -> check("...the first one's glass on the floor", com.omori.omorimod.client.BlackSpaceClient.switched(512, mirror1)));
+                step(5, () -> screenshot("omoritest_bs15_broken.png"));
+            }
+        }
+        // MARI: still till OMORI comes within 2 tiles, then (a shock) lunging at OMORI, then following, slowly.
+        Vec3[] mariAt = new Vec3[1];
+        serverCheck(1, "OMORI 4 tiles from MARI", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(14) + 1, 180, 15);
+            return true;
+        });
+        step(10, () -> {
+            mariAt[0] = com.omori.omorimod.client.BlackSpaceClient.chaserAt();
+            check("...MARI there now, waiting", mariAt[0] != null && !com.omori.omorimod.client.BlackSpaceClient.chasing());
+        });
+        step(1, () -> screenshot("omoritest_bs15_mari.png"));
+        serverCheck(1, "OMORI 2 tiles from her", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(12) + 1, 180, 15);
+            return true;
+        });
+        step(15, () -> check("...she lunges at OMORI", com.omori.omorimod.client.BlackSpaceClient.chasing()
+                && com.omori.omorimod.client.BlackSpaceClient.chaserAt().distanceTo(mariAt[0]) > 1
+                && com.omori.omorimod.client.BlackSpaceClient.chaserAt().distanceTo(mc.player.position()) < 2.5));
+        step(1, () -> screenshot("omoritest_bs15_lunged.png"));
+        serverCheck(1, "OMORI runs off", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(20) + 1, 180, 10);
+            return true;
+        });
+        step(1, () -> mariAt[0] = com.omori.omorimod.client.BlackSpaceClient.chaserAt());
+        step(60, () -> {
+            Vec3 now = com.omori.omorimod.client.BlackSpaceClient.chaserAt();
+            check("...she follows, slowly (" + String.format("%.2f", now.z - mariAt[0].z) + " blocks in 3 s)", now.z - mariAt[0].z > 2 && now.z - mariAt[0].z < 4);
+        });
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{16, 22, 180, 10, 3}, {20, 18, 135, 20, 5}, {12, 14, 225, 30, 6}}) {
+            serverCheck(1, "looking at her from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(10, () -> screenshot("omoritest_bs15_following_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(512);
+            player.connection.teleport(at.blockX(14) + 1, at.y() + 1, at.blockZ(14) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(14));
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_16");
+        // TIME (map 511): the clock all round, dark round the edges; the phone ringing till answered (MOM: "SUNNY...
+        // We're moving away."), then its dial tone; BASIL's shadow ("For so long, you kept the truth shut out.").
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 16");
+        serverCheck(40, "in TIME (map 511), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 511);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(1, () -> check("...the phone ringing", com.omori.omorimod.client.BlackSpaceClient.ringing()));
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{20, 24, 180, 10, 3}, {14, 11, 180, 15, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(511);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs16_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Used from two tiles south: the phone, again (its dial tone, nothing said), BASIL's shadow.)
+        String[][] used511 = {{"14", "7", "blackspace.omori.bs_basils_shadow.message_26"}, {"14", "7", null},
+                {"10", "18", "blackspace.omori.bs_basils_shadow.message_18"}};
+        for (String[] u : used511) {
+            int ux = Integer.parseInt(u[0]), uy = Integer.parseInt(u[1]);
+            serverCheck(1, "used " + ux + ", " + uy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(511);
+                player.connection.teleport(at.blockX(ux) + 1, at.y() + 1, at.blockZ(uy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(ux), at.y() + 1, at.blockZ(uy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + u[2], u[2] == null ? scene() == null : sceneLineIs(u[2])));
+            if (u[2] != null && u[2].endsWith("_26")) {
+                step(1, () -> screenshot("omoritest_bs16_mom.png"));
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+            if (u[2] != null && u[2].endsWith("_26")) {
+                step(5, () -> check("...no longer ringing", !com.omori.omorimod.client.BlackSpaceClient.ringing()));
+            }
+        }
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(511);
+            player.connection.teleport(at.blockX(13) + 1, at.y() + 1, at.blockZ(20) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(15));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_17");
+        // INCUBATION CHAMBER (map 506): its wall of flesh standing behind the tanks, the red hands all round; the tanks
+        // ("KEL is here.", "MARI is here."), KEL's mannequin (his name, a blank face).
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 17");
+        serverCheck(40, "in INCUBATION CHAMBER (map 506), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 506);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{36, 22, 180, -10, 3}, {10, 21, 180, 0, 3}, {14, 22, 140, 15, 4}, {20, 27, 180, 55, 16}, {1, 19, 270, 10, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs17_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        // (Used from two tiles south.)
+        String[][] used506 = {{"5", "15", "blackspace.omori.black_space_flavor_text.message_255"},
+                {"36", "15", "blackspace.omori.black_space_flavor_text.message_251"}, {"9", "14", "blackspace.omori.black_space_rev.message_502"}};
+        for (String[] u : used506) {
+            int ux = Integer.parseInt(u[0]), uy = Integer.parseInt(u[1]);
+            serverCheck(1, "used " + ux + ", " + uy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+                player.connection.teleport(at.blockX(ux) + 1, at.y() + 1, at.blockZ(uy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(ux), at.y() + 1, at.blockZ(uy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + u[2], sceneLineIs(u[2])));
+            if (u[2].endsWith("_502")) {
+                step(1, () -> screenshot("omoritest_bs17_kel.png"));
+            }
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+            player.connection.teleport(at.blockX(9) + 1, at.y() + 1, at.blockZ(22) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(16));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_18");
+        // PLAYGROUND (map 464): the long pink way up to the playground, the static and the big cat over its hedge standing
+        // behind it; nothing further on alone; BASIL ("OMORI, you're here!") comes along, talks of his PHOTO ALBUM, sees
+        // HERO, then KEL and AUBREY ("W-Wait... What are you guys doing?") and is left there with them.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 18");
+        serverCheck(40, "in PLAYGROUND (map 464), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 464);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{10, 160, 180, 5, 3}, {10, 30, 180, 0, 3}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs18_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "further on alone", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(87) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...nothing", scene() == null));
+        serverCheck(1, "BASIL", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(121) + 0.4, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...\"OMORI, you're here!\"", sceneLineIs("blackspace.omori.black_space_rev.message_350")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(10, () -> check("...comes along", com.omori.omorimod.client.BlackSpaceClient.following()));
+        // (Up the way with him: his PHOTO ALBUM, HERO.)
+        int[][] stops = {{87, 355}, {74, 359}};
+        for (int[] stop : stops) {
+            serverCheck(1, "up to " + stop[0], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(stop[0]) + 1, 180, 10);
+                return true;
+            });
+            step(10, () -> check("...says " + stop[1], sceneLineIs("blackspace.omori.black_space_rev.message_" + stop[1])));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        step(10, () -> check("...walking along, as he walks (not taking pictures)", com.omori.omorimod.client.BlackSpaceClient.following()));
+        step(1, () -> {
+            mc.player.setYRot(0);
+            mc.player.setXRot(20);
+        });
+        step(5, () -> screenshot("omoritest_bs18_basil_walking.png"));
+        // At the playground: KEL, AUBREY and HERO there, their backs turned; its scene (KEL's balls, AUBREY's hammer).
+        serverCheck(1, "up to the playground", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(27) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_bs18_before.png"));
+        serverCheck(1, "on to 24", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(24) + 1, 180, 10);
+            return true;
+        });
+        step(10, () -> check("...the scene plays", com.omori.omorimod.client.BlackSpaceScene.running()));
+        step(1, () -> filmChecks("PLAYGROUND's end"));
+        serverCheck(1, "...BASIL in it, not along", player -> !com.omori.omorimod.blackspace.BlackSpace.accompanied(player));
+        List<String> sceneSaid = new ArrayList<>();
+        int[] sceneShots = {0};
+        for (int i = 0; i < 100; i++) {
+            step(8, () -> {
+                Component text = scene() == null ? null : scene().line();
+                if (text != null && text.getContents() instanceof TranslatableContents sayingNow) {
+                    sceneSaid.add(sayingNow.getKey().replace("blackspace.omori.black_space_rev.message_", ""));
+                    com.omori.omorimod.client.BlackSpaceClient.hush();
+                } else if (com.omori.omorimod.client.BlackSpaceScene.running() && sceneShots[0] < 40) {
+                    mc.player.setXRot(12);
+                    screenshot("omoritest_bs18_scene_" + String.format("%02d", sceneShots[0]++) + ".png");
+                }
+            });
+        }
+        step(1, () -> check("...said " + sceneSaid + " in turn", sceneSaid.indexOf("362") >= 0 && sceneSaid.indexOf("364") > sceneSaid.indexOf("362")
+                && sceneSaid.indexOf("365") > sceneSaid.indexOf("364")));
+        step(1, () -> check("...over: BASIL dead there", com.omori.omorimod.client.BlackSpaceScene.over(464)
+                && com.omori.omorimod.client.BlackSpaceScene.shown().contains("Dead Basil") && !com.omori.omorimod.client.BlackSpaceScene.shown().contains("follower")));
+        freedAfterFilm("PLAYGROUND's end");
+        // (Its hanging bars, swings and slide built as FOREST PLAYGROUND's: not pictures turning to the camera.)
+        step(1, () -> {
+            var things = com.omori.omorimod.headspace.Headspace.map(464).things;
+            check("PLAYGROUND's hanging bars, swings and slide built in 3D", things.stream().anyMatch(com.omori.omorimod.headspace.HsMap.Thing::bars)
+                    && things.stream().anyMatch(com.omori.omorimod.headspace.HsMap.Thing::swing) && things.stream().anyMatch(com.omori.omorimod.headspace.HsMap.Thing::slide));
+        });
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{10, 26, 180, 15, 3}, {14, 21, 90, 15, 3}, {6, 25, 225, 20, 4}, {10, 24, 180, 60, 10},
+                {14, 26, 135, 15, 3}, {7, 23, 270, 10, 3}, {3, 23, 200, 10, 3}, {16, 22, 160, 10, 3}}) {
+            serverCheck(1, "looking at them from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(10, () -> screenshot("omoritest_bs18_after_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        // Then KEL, AUBREY and HERO can be talked to.
+        String[][] friends = {{"9", "19", "368"}, {"11", "19", "366"}, {"10", "18", "367"}};
+        for (String[] f : friends) {
+            int fx = Integer.parseInt(f[0]), fy = Integer.parseInt(f[1]);
+            serverCheck(1, "talking to the one at " + fx + ", " + fy, player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+                player.connection.teleport(at.blockX(fx) + 1, at.y() + 1, at.blockZ(fy + 2) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(fx), at.y() + 1, at.blockZ(fy));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...says " + f[2], sceneLineIs("blackspace.omori.black_space_rev.message_" + f[2])));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(464);
+            player.connection.teleport(at.blockX(16) + 1, at.y() + 1, at.blockZ(37) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(17));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_sequence_19");
+        // SNOWY HILL (map 455): snowing; its terraces' cliffs standing, stairs up to the church; a statue ("... You feel
+        // as if it is judging you."); the FLOWER CROWN ("It has been preserved by the cold.", taken only if yes); the
+        // church's door locked; the RED HANDS where OMORI came in, once the key is held.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "in SNOWY HILL (map 455), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(1, () -> check("...snowing", com.omori.omorimod.client.BlackSpaceClient.raining() == 20));
+        var crown = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(455).events().stream().filter(e -> e.name().equals("Crown")).findFirst().orElseThrow();
+        commands(1, "gamemode spectator");
+        for (int[] view : new int[][]{{18, 75, 180, 0, 3}, {18, 78, 180, -25, 3}, {20, 40, 180, 0, 3}, {19, 18, 180, 5, 3}, {2, 45, 270, 10, 30}, {38, 60, 115, 25, 40}, {20, 79, 180, 35, 60}}) {
+            serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs19_" + view[0] + "_" + view[1] + ".png"));
+        }
+        // Its church, built in 3D: seen from before it, either side, its sides, behind, close under its tower.
+        step(1, () -> check("SNOWY HILL's church built in 3D (style 17)", com.omori.omorimod.headspace.Headspace.map(455).things.stream()
+                .anyMatch(com.omori.omorimod.headspace.HsMap.Thing::church)));
+        for (int[] view : new int[][]{{20, 17, 180, 0, 2}, {15, 15, 230, 5, 3}, {25, 15, 130, 5, 3}, {25, 10, 90, 8, 3}, {14, 10, 270, 8, 3},
+                {20, 4, 0, 30, 90}, {20, 15, 180, -25, 2}, {34, 22, 125, 20, 90}}) {
+            serverCheck(1, "the church from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs19_church_" + view[0] + "_" + view[1] + ".png"));
+        }
+        commands(1, "gamemode survival");
+        serverCheck(1, "onto the landing before its doors", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 14), at.blockZ(14) + 1, 180, 10);
+            return true;
+        });
+        step(2, () -> mc.options.keyUp.setDown(true));
+        step(8, () -> mc.options.keyUp.setDown(false));
+        // (Walking on, into its doors: inside the church now, see bs_church.)
+        serverCheck(15, "...up its steps and on into its doors: inside the CHURCH OF SOMETHING", player ->
+                com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 456);
+        serverCheck(1, "(back on the landing, its back to the doors)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 1, at.blockZ(13) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(15, "...standing on it, half a block up", player -> player.onGround()
+                && Math.abs(player.getY() - (floorY(455, 20, 13) + com.omori.omorimod.headspace.HsMap.LANDING_HEIGHT)) < 0.05
+                && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
+        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "a statue", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(17) + 1, floorY(455, 17, 72), at.blockZ(72) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(17), floorY(455, 17, 70), at.blockZ(70));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"A statue of a religious figure.\"", sceneLineIs("blackspace.omori.fa_map_flavor.message_12")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        // The FLOWER CROWN: no, then yes.
+        for (int answer : new int[]{1, 0}) {
+            serverCheck(1, "the FLOWER CROWN", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(19) + 1, floorY(455, 19, 15), at.blockZ(15) + 1, 180, 10);
+                BlockPos pos = new BlockPos(at.blockX(19), floorY(455, 19, 13), at.blockZ(13));
+                var state = player.level().getBlockState(pos);
+                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            });
+            step(8, () -> check("...\"A FLOWER CROWN. It has been preserved by the cold.\"", sceneLineIs("blackspace.omori.black_space_rev.message_190")));
+            if (answer == 0) {
+                step(1, () -> screenshot("omoritest_bs19_crown.png"));
+            }
+            step(1, () -> scene().confirm());
+            step(8, () -> check("...asked", sceneLineIs("blackspace.omori.black_space_rev.message_189") && scene().choices().size() == 2));
+            step(1, () -> scene().choose(answer));
+            step(10, () -> check(answer == 0 ? "...yes: taken" : "...no: still there",
+                    com.omori.omorimod.client.BlackSpaceClient.switched(455, crown) == (answer == 0)));
+            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        }
+        serverCheck(1, "the church's door", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(19) + 1, floorY(455, 19, 13), at.blockZ(13) + 1, 180, 10);
+            BlockPos pos = new BlockPos(at.blockX(19), floorY(455, 19, 12), at.blockZ(12));
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+        });
+        step(8, () -> check("...\"The door is locked.\"", sceneLineIs("blackspace.omori.black_space_flavor_text.message_301")));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "the BLACK KEY", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(24) + 1, floorY(455, 24, 34), at.blockZ(34) + 1, 0, 10);
+            return true;
+        });
+        serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(18));
+        serverCheck(1, "looking at the RED HANDS", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 76), at.blockZ(76) + 1, 180, 35);
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_bs19_hands.png"));
+        serverCheck(1, "the RED HANDS where OMORI came in", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 73), at.blockZ(73) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        // Into it again with its key held, on the RED HANDS where OMORI comes in: not taken back till it steps off them.
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "in again, on the RED HANDS: still there", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        serverCheck(1, "off them", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 75), at.blockZ(75) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(5, "...back onto them", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(18) + 1, floorY(455, 18, 73), at.blockZ(73) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(15, "...taken back", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_navigation");
+        // Each of BLACK SPACE's sequences, in their order: walked (by its tiles: their heights, stairs, ladders, the sides
+        // that can't be crossed, what stands solid) from where OMORI comes in to its key (or who gives it, or what it is
+        // in) and from there to a way back (the RED HANDS, or its own way out: the ELEVATOR, the raft).
+        // (In the world as built: each map laid out, its blocks walked through.)
+        var sequences = com.omori.omorimod.blackspace.BlackSpaceSequence.ALL;
+        String[][] walkedTo = new String[sequences.size()][];
+        serverCheck(1, "(BLACK SPACE's sequences laid out and walked)", player -> {
+            var level = player.server.getLevel(com.omori.omorimod.blackspace.BlackSpace.SEQUENCES);
+            for (var s : sequences) {
+                com.omori.omorimod.headspace.Headspace.ensure(level, s.map());
+                boolean[] walked = walkable(level, s);
+                boolean in = walked[s.y() * com.omori.omorimod.headspace.Headspace.map(s.map()).width + s.x()];
+                boolean key = s.keyIn() != null
+                        ? s.events().stream().filter(e -> e.name().equals(s.keyIn())).anyMatch(e -> near(s, walked, e.x(), e.y()))
+                        : s.key() != null && near(s, walked, s.key()[0], s.key()[1]);
+                // (No RED HANDS nor a way out of its own, CAT DISSECTION: left by STAB, anywhere in it.)
+                boolean out = s.hands().isEmpty() && s.events().stream().noneMatch(com.omori.omorimod.blackspace.BlackSpaceSequence.Event::exit)
+                        || s.hands().stream().anyMatch(h -> near(s, walked, h[0], h[1]))
+                        || s.events().stream().filter(com.omori.omorimod.blackspace.BlackSpaceSequence.Event::exit).anyMatch(e -> near(s, walked, e.x(), e.y()));
+                int count = 0;
+                for (boolean b : walked) if (b) count++;
+                walkedTo[s.index()] = new String[]{in ? "1" : "0", key ? "1" : "0", out ? "1" : "0", String.valueOf(count)};
+            }
+            return true;
+        });
+        step(1, () -> {
+            int[] order = {448, 445, 265, 505, 454, 451, 458, 508, 459, 507, 509, 460, 510, 463, 512, 511, 506, 464, 455};
+            check("BLACK SPACE's sequences in OMORI's order (" + sequences.size() + ")", sequences.size() == order.length
+                    && java.util.stream.IntStream.range(0, order.length).allMatch(i -> sequences.get(i).map() == order[i] && sequences.get(i).index() == i));
+            for (var s : sequences) {
+                String[] r = walkedTo[s.index()];
+                String name = "sequence " + (s.index() + 1) + " (map " + s.map() + ", " + (r == null ? "?" : r[3]) + " tiles walked)";
+                check(name + ": comes in on ground it can walk from", r != null && r[0].equals("1"));
+                check(name + ": its key reached", r != null && r[1].equals("1"));
+                check(name + ": a way back reached", r != null && r[2].equals("1"));
+            }
+        });
+
+        section("bs19_views");
+        // SNOWY HILL all over, nothing over the screen: each terrace, its stairs, its cliffs close, from its sides, from
+        // over it (to look its pictures over).
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "in SNOWY HILL (map 455)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
+                && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        for (int[] view : new int[][]{{18, 76, 180, 5, 2}, {28, 75, 180, -5, 2}, {16, 73, 180, -30, 1}, {20, 64, 180, 5, 2}, {12, 63, 150, 0, 2},
+                {13, 62, 180, -10, 2}, {16, 55, 180, 0, 2}, {22, 54, 180, -10, 2}, {18, 46, 180, 0, 2}, {18, 44, 180, -10, 2},
+                {20, 35, 180, -5, 2}, {20, 33, 180, -20, 2}, {36, 50, 90, 15, 50}, {4, 40, 270, 15, 60}, {20, 79, 180, 35, 60},
+                {33, 68, 90, 0, 14}, {6, 58, 270, 5, 25}, {30, 30, 90, 10, 60}, {20, 31, 180, -10, 2}, {16, 71, 180, 10, 3}}) {
+            serverCheck(1, "SNOWY HILL from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs19v_" + view[0] + "_" + view[1] + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("bs_church");
+        // SNOWY HILL's church open: walking up into its doors, OMORI is inside the CHURCH OF SOMETHING (map 456), its back
+        // wall standing, its pews, its altar and BASIL's SOMETHING; walking out of its doors, back before the church.
+        commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(20, "blackspace @s sequence 19");
+        serverCheck(40, "(in SNOWY HILL)", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        step(20, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "(before the church's doors, a step back)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 14), at.blockZ(14) + 1, 180, 0);
+            return true;
+        });
+        step(10, () -> { });
+        serverCheck(1, "(at the doors, facing them)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13), at.blockZ(13) + 0.6, 180, 0);
+            return true;
+        });
+        // (The screen fading to black first: Headspace.WAY_FADE_TICKS.)
+        step(35, () -> { });
+        serverCheck(1, "into the church: inside the CHURCH OF SOMETHING (map 456), still in BLACK SPACE", player -> {
+            int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            LOGGER.info("[OMORITEST] church: on map {} at {}", map, player.position());
+            return map == 456 && com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level());
+        });
+        serverCheck(1, "the church's inside: BASIL's SOMETHING at the altar, its pews' scribbles, no RED HANDS", player -> {
+            var inside = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(456);
+            return inside != null && inside.hands().isEmpty() && inside.key() == null
+                    && inside.events().stream().anyMatch(e -> e.name().equals("Something") && e.talks())
+                    && inside.events().stream().filter(e -> e.name().equals("Scribble")).count() > 10;
+        });
+        step(20, com.omori.omorimod.client.BlackSpaceClient::hush);
+        commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
+        for (int[] view : new int[][]{{10, 46, 180, 0, 2}, {10, 36, 180, 5, 2}, {10, 26, 180, 0, 2}, {10, 20, 180, -10, 2}, {10, 15, 180, -5, 2}, {10, 11, 180, 0, 2},
+                {5, 30, 250, 10, 3}, {15, 30, 110, 10, 3}, {10, 42, 180, 25, 12}, {7, 24, 200, 0, 2}}) {
+            serverCheck(1, "the church from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(456, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_church_" + view[0] + "_" + view[1] + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        serverCheck(1, "(at the church's doors inside, a step in)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 45), at.blockZ(45) + 1, 180, 0);
+            return true;
+        });
+        step(10, () -> { });
+        serverCheck(1, "(walking out)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 46), at.blockZ(46) + 1.4, 0, 0);
+            return true;
+        });
+        step(35, () -> { });
+        serverCheck(1, "out of the church's doors: before the church again (SNOWY HILL)", player -> {
+            int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
+            LOGGER.info("[OMORITEST] out of the church: on map {} at {}", map, player.position());
+            return map == 455;
+        });
+        commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("headspace_decor");
+        // The Vast Forest's grass and flowers stand up (two crossed pictures each), walked through; the hand-painted
+        // grounds (FOREST PLAYGROUND's) no longer show them flat under them.
+        commands(1, "fear @s spiders overcome");
+        for (int map : new int[]{92, 152}) {
+            commands(1, "class @s omori", "gamemode spectator");
+            serverCheck(1, "to map " + map + "'s grass and flowers", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(map);
+                var things = com.omori.omorimod.headspace.Headspace.map(map).things.stream()
+                        .filter(com.omori.omorimod.headspace.HsMap.Thing::decor).toList();
+                // Where most of them are: the one with the most others within 4 blocks.
+                com.omori.omorimod.headspace.HsMap.Thing best = null;
+                long most = -1;
+                for (var t : things) {
+                    long around = things.stream().filter(o -> Math.abs(o.left() - t.left()) < 64 && Math.abs(o.planeZ() - t.planeZ()) < 64).count();
+                    if (around > most) {
+                        most = around;
+                        best = t;
+                    }
+                }
+                LOGGER.info("[OMORITEST] map {}: {} tufts and flowers, {} round the busiest", map, things.size(), most);
+                if (best == null) {
+                    return false;
+                }
+                double x = at.blockX(0) + (best.left() + best.w() / 2.0) / 16, z = at.blockZ(0) + best.planeZ() / 16.0;
+                int level = com.omori.omorimod.headspace.Headspace.map(map).level(best.left() / 32, best.planeZ() / 32);
+                player.teleportTo(player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL), x, at.y() + 2.3 + 2 * level, z + 3.5, 180, 30);
+                return things.size() > 10;
+            });
+            step(100, () -> mc.gui.getChat().clearMessages(false));
+            step(10, () -> screenshot("omoritest_decor_" + map + ".png"));
+            commands(1, "gamemode survival");
+            serverCheck(1, "...walked through: nothing solid where one stands (away from trees)", player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(map);
+                var level = player.serverLevel();
+                var all = com.omori.omorimod.headspace.Headspace.map(map).things;
+                // (Not by a tree: its trunk may reach there.)
+                return all.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor)
+                        .filter(t -> all.stream().noneMatch(o -> !o.decor() && Math.abs(o.left() + o.w() / 2 - t.left() - t.w() / 2) < 48
+                                && Math.abs(o.planeZ() - t.planeZ()) < 48))
+                        .limit(200).allMatch(t -> {
+                            int floor = com.omori.omorimod.headspace.Headspace.map(map).level(t.left() / 32, t.planeZ() / 32);
+                            var pos = net.minecraft.core.BlockPos.containing(at.blockX(0) + (t.left() + t.w() / 2.0) / 16,
+                                    at.y() + 1 + 2 * floor, at.blockZ(0) + t.planeZ() / 16.0);
+                            return !level.getBlockState(pos).is(com.omori.omorimod.headspace.HeadspaceBlocks.TRUNK.get());
+                        });
+            });
+        }
+        step(1, () -> check("FOREST PLAYGROUND's hand-painted ground drawn without its flat flowers",
+                com.omori.omorimod.client.HeadspaceGrounds.of(com.omori.omorimod.headspace.Headspace.map(92)).getPath().startsWith("headspace_ground/")));
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        commands(1, "fear @s spiders afraid");
+
+        section("stab_knife");
+        // OMORI's STAB seen from all round (its own camera in front of it, its side, a diagonal behind, over it): drawn,
+        // the knife hanging in its hand by its side, the blade down; gripped with both hands at its chest, the blade
+        // straight back into its middle; driven in.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(30, "(it stabs itself)", player -> {
+            com.omori.omorimod.battle.OmoriDefeat.stab(player);
+            return com.omori.omorimod.battle.OmoriDefeat.active(player);
+        });
+        net.minecraft.world.entity.Entity[] knifeCamera = {null};
+        step(1, () -> {
+            knifeCamera[0] = mc.getCameraEntity();
+            // Where the knife really is, read back from what was drawn (StabKnife), and its laser out of its tip.
+            com.omori.omorimod.client.StabKnife.measuring = true;
+            com.omori.omorimod.client.StabKnife.laser = true;
+            // And its cutting edge by another count than StabKnife's own (client/KnifeSparkles' reading of the knife as
+            // the game really draws it: the held picture's own edge, the side its blade's heel and its bevel are on).
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = true;
+        });
+        int[] heldBefore = {0};
+        step(5, () -> check("a film: no crosshair, no hotbar, nothing over it", com.omori.omorimod.client.Cinematic.playing()));
+        // Each moment held still (its time), seen from all round, measured each time: drawn (in its right hand, the blade
+        // down); gripped (between both hands, aimed at its chest, its tip just short of it); driven in; on its knees.
+        // (The film: what its player sees, its own camera.)
+        String[] cameras = {"film", "front", "side", "under", "diagonal", "top"};
+        // {time, grip variant (-1: as it is)}; a variant: {raise, in, knife's size} (DefeatClient.gripForTests).
+        float[][] gripVariants = {};
+        Object[][] moments = {{"drawn", 60F, -1}, {"grip", 94F, -1}, {"in", 100F, -1}, {"knees", 118F, -1}};
+        for (Object[] moment : moments) {
+            String name = (String) moment[0];
+            float time = (Float) moment[1];
+            int variant = (Integer) moment[2];
+            step(1, () -> {
+                com.omori.omorimod.client.DefeatClient.timeForTests = time;
+                com.omori.omorimod.client.DefeatClient.gripForTests = variant < 0 ? null : gripVariants[variant];
+            });
+            for (String camera : cameras) {
+                step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(switch (camera) {
+                    case "film" -> knifeCamera[0];
+                    case "front" -> frontCamera();
+                    case "side" -> sideCamera();
+                    case "under" -> underCamera();
+                    case "diagonal" -> diagonalCamera();
+                    default -> topCamera();
+                }));
+                step(0, () -> heldBefore[0] = com.omori.omorimod.client.KnifeSparkles.heldDrawn);
+                step(2, () -> {
+                    screenshot("omoritest_knife_" + name + "_" + camera + ".png");
+                    // Its true cutting edge (see above), not StabKnife's own word for it: gripped, it must look down; drawn,
+                    // hanging, out from its leg (away from its own middle). Its back there instead is what the user saw
+                    // ("filo hacia abajo no hacia el lado") and what a wrong side in StabKnife's constants gives.
+                    var trueEdge = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldEdge);
+                    var heldHandle = com.omori.omorimod.client.KnifeSparkles.heldHandle;
+                    Vec3 knifeEye = mc.gameRenderer.getMainCamera().getPosition();
+                    Vec3 fromMiddle = new Vec3(knifeEye.x + heldHandle.x - mc.player.getX(), 0, knifeEye.z + heldHandle.z - mc.player.getZ()).normalize();
+                    double outFromLeg = trueEdge.x * fromMiddle.x + trueEdge.z * fromMiddle.z;
+                    LOGGER.info("[OMORITEST] knife {} {}: its true cutting edge looks ({}, {}, {}), {} of it out from its middle", name, camera,
+                            trueEdge.x, trueEdge.y, trueEdge.z, outFromLeg);
+                    check("knife " + name + " (" + camera + "): read as the game drew it just now",
+                            com.omori.omorimod.client.KnifeSparkles.heldDrawn > heldBefore[0]);
+                    if (name.equals("drawn")) {
+                        // (Its hand hangs a little before its side, so "from its middle to its handle" is not quite the way its
+                        // edge is meant to look, square out from its side: about three quarters of it is that way when it is
+                        // right, as much the other way when it is its back that is out.)
+                        check("knife drawn (" + camera + "): its true cutting edge (its heel's and bevel's side) out from its leg (" + outFromLeg + " of it that way)",
+                                outFromLeg > 0.5);
+                    } else {
+                        check("knife " + name + " (" + camera + "): its true cutting edge (its heel's and bevel's side) down (" + trueEdge.y + " of it up)",
+                                trueEdge.y < -0.7F);
+                    }
+                    var measured = com.omori.omorimod.client.StabKnife.last;
+                    LOGGER.info("[OMORITEST] knife {} {}: {}", name, camera, measured);
+                    check("knife " + name + " (" + camera + ") measured", measured != null && Math.abs(measured.t() - time) < 0.01F);
+                    if (measured == null) {
+                        return;
+                    }
+                    // Objective: the knife drawn where it was meant to be (its tip within a fifth of a pixel), the middle
+                    // of its handle in its hand / between its hands, its blade aimed at its chest.
+                    check("knife " + name + " (" + camera + "): drawn as meant (tip " + measured.predicted() + " px off)", measured.predicted() < 0.2F);
+                    check("knife " + name + " (" + camera + "): handle's middle " + measured.handleOff() + " px from "
+                            + (name.equals("drawn") ? "its fist's" : "between its fists"), measured.handleOff() < 0.2F);
+                    // Its edge as a knife's held: gripped, down (as far as its blade lets it: its flat upright); drawn,
+                    // hanging, out from its leg.
+                    check("knife " + name + " (" + camera + "): its edge " + (name.equals("drawn") ? "out from its leg" : "down")
+                            + " (" + measured.edgeOff() + " deg off; " + measured.edgeDown() + " deg from straight down)", measured.edgeOff() < 1);
+                    switch (name) {
+                        case "drawn" -> check("knife drawn (" + camera + "): in its one hand, hanging " + measured.downAngle() + " deg off straight down",
+                                measured.gripped() == 0 && Math.abs(measured.downAngle() - 6.84F) < 0.5F);
+                        case "in", "knees" -> {
+                            check("knife " + name + " (" + camera + "): aimed at its chest (" + measured.aimError() + " deg off)", measured.aimError() < 0.3F);
+                            check("knife " + name + " (" + camera + "): in its chest " + measured.tipDepth() + " px", measured.tipDepth() > 1F && measured.tipDepth() < 3F);
+                            check("knife " + name + " (" + camera + "): its fists together (" + measured.handsGap() + " px)", measured.handsGap() < 1.6F);
+                        }
+                        default -> {
+                            check("knife " + name + " (" + camera + "): gripped with both hands", measured.gripped() == 1);
+                            check("knife " + name + " (" + camera + "): aimed at its chest (" + measured.aimError() + " deg off)", measured.aimError() < 0.3F);
+                            check("knife " + name + " (" + camera + "): its tip just short of its chest (" + measured.tipDepth() + " px)",
+                                    measured.tipDepth() < -0.5F && measured.tipDepth() > -1.5F);
+                            check("knife " + name + " (" + camera + "): its fists touching (" + measured.handsGap() + " px apart)",
+                                    measured.handsGap() > 2.9F && measured.handsGap() < 4.3F);
+                        }
+                    }
+                });
+            }
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(knifeCamera[0]));
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.DefeatClient.timeForTests = null;
+            com.omori.omorimod.client.DefeatClient.gripForTests = null;
+            com.omori.omorimod.client.StabKnife.measuring = false;
+            com.omori.omorimod.client.StabKnife.laser = false;
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
+        });
+        serverCheck(1, "(over)", player -> {
+            com.omori.omorimod.battle.OmoriDefeat.endForTests(player);
+            return true;
+        });
+
+        section("stab_self");
+        // STAB in the OMORI menu (out of combat a while), in TAG's place: its only target OMORI itself. It stabs itself
+        // (both hands on the knife, GEN_stab, the music cut), falls on its face, the dark; WHITE SPACE without the
+        // arrival, the dark lifts, it gets up, then WHITE SPACE's music. Meanwhile nothing hurts it, nothing goes after
+        // it. Its "Mari?" goes back to her picnic at once (her glitch, not a word). In combat: no STAB.
+        java.util.Map<String, Long> playedAt = new java.util.HashMap<>();
+        List<String> played = new ArrayList<>();
+        step(1, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) -> {
+                    if (event.getSound() != null) played.add(event.getSound().getLocation().toString());
+                    if (event.getSound() != null && mc.level != null) playedAt.putIfAbsent(event.getSound().getLocation().toString(), mc.level.getGameTime());
+                }));
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(20, "(\"Mari?\" following; her picnic's chunk loaded, to see her there)", player -> {
+            forcePicnicChunk(player, true);
+            return com.omori.omorimod.headspace.MariStory.summonFor(player) != null;
+        });
+        step(40, () -> mc.setScreen(new com.omori.omorimod.client.OmoriMenuScreen()));
+        step(5, () -> {
+            check("out of combat: STAB in the menu, in TAG's place", com.omori.omorimod.client.OmoriMenuScreen.stabAvailable());
+            // From EQUIP, one to the left.
+            mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, 0, 0);
+        });
+        step(3, () -> screenshot("omoritest_stab_menu.png"));
+        step(1, () -> mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_Z, 0, 0));
+        step(3, () -> screenshot("omoritest_stab_target.png"));
+        long[] stabbedAt = {-1}, riseAt = {-1};
+        step(1, () -> mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_Z, 0, 0));
+        serverCheck(3, "OMORI chosen: it stabs itself", player -> {
+            stabbedAt[0] = com.omori.omorimod.battle.OmoriDefeat.startedAt(player);
+            return com.omori.omorimod.battle.OmoriDefeat.active(player) && stabbedAt[0] >= 0;
+        });
+        serverCheck(1, "...\"Mari?\" back at her picnic at once", player -> {
+            var forest = player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL);
+            boolean waits = forest != null && !forest.getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(),
+                    m -> player.getUUID().equals(m.waitingFor())).isEmpty();
+            LOGGER.info("[OMORITEST] maris here {}, waiting at her picnic {}", maris(player).size(), waits);
+            return maris(player).isEmpty() && waits;
+        });
+        step(1, () -> check("...its own view: the camera off its head", mc.screen instanceof com.omori.omorimod.client.DefeatScreen));
+        net.minecraft.world.entity.monster.Husk[] stabFoe = {null};
+        serverCheck(1, "...nothing hurts it, nothing can go after it", player -> {
+            float health = player.getHealth();
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().generic(), 5);
+            stabFoe[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            stabFoe[0].moveTo(player.getX(), player.getY(), player.getZ() + 4, 180, 0);
+            stabFoe[0].setPersistenceRequired();
+            player.serverLevel().addFreshEntity(stabFoe[0]);
+            stabFoe[0].setTarget(player);
+            LOGGER.info("[OMORITEST] health {} -> {}, the husk after {}", health, player.getHealth(), stabFoe[0].getTarget());
+            return player.getHealth() == health && stabFoe[0].getTarget() == null;
+        });
+        int[] stabShot = {0}, riseShot = {0};
+        // The moments that matter (the knife in its hands, its face on the floor, the dark; getting up, its legs bent).
+        int[] stabShots = {95, 101, 118, 136, 165, 245}, riseShots = {50, 66, 88, 104};
+        String[] stabNames = {"grip", "stab", "knees", "going_over", "lying", "black"}, riseNames = {"lying", "push", "oneknee", "up"};
+        // Seen from where: the cinematic itself ("front"), then these cameras, one a tick.
+        java.util.Set<String> stabViews = java.util.Set.of("grip", "stab", "knees", "lying"), riseViews = java.util.Set.of("push", "oneknee", "up");
+        boolean[] cutChecked = {false}, riseChecked = {false};
+        java.util.ArrayDeque<String> views = new java.util.ArrayDeque<>();
+        String[] shooting = {null};
+        net.minecraft.world.entity.Entity[] cameraWas = {null};
+        for (int i = 0; i < 400; i++) {
+            step(1, () -> {
+                // Other views, one a tick (each drawn once before its picture), then the cinematic's camera back.
+                if (shooting[0] != null) {
+                    screenshot(shooting[0]);
+                    shooting[0] = null;
+                }
+                if (!views.isEmpty()) {
+                    String view = views.poll();
+                    if (cameraWas[0] == null) cameraWas[0] = mc.getCameraEntity();
+                    com.omori.omorimod.client.CameraFix.cameraOn(view.endsWith("_top.png") ? topCamera() : sideCamera());
+                    shooting[0] = view;
+                    return;
+                }
+                if (cameraWas[0] != null) {
+                    com.omori.omorimod.client.CameraFix.cameraOn(cameraWas[0]);
+                    cameraWas[0] = null;
+                }
+                long[] t = {-1, -1};
+                withServerPlayer(p -> {
+                    long start = com.omori.omorimod.battle.OmoriDefeat.startedAt(p);
+                    if (start >= 0 && start != stabbedAt[0] && riseAt[0] < 0) riseAt[0] = start;
+                    long now = p.level().getGameTime();
+                    t[0] = start >= 0 && start == stabbedAt[0] ? now - start : -1;
+                    t[1] = start >= 0 && start == riseAt[0] ? now - start : -1;
+                });
+                if (t[0] >= 0 && stabShot[0] < stabShots.length && t[0] >= stabShots[stabShot[0]]) {
+                    String name = "omoritest_stab_" + stabShot[0] + "_" + stabNames[stabShot[0]];
+                    screenshot(name + ".png");
+                    if (stabViews.contains(stabNames[stabShot[0]])) {
+                        views.add(name + "_side.png");
+                        views.add(name + "_top.png");
+                    }
+                    stabShot[0]++;
+                }
+                if (t[0] >= com.omori.omorimod.battle.OmoriDefeat.STAB_HIT + 10 && !cutChecked[0]) {
+                    cutChecked[0] = true;
+                    check("...stabbed: the music cut, the rest muffled", com.omori.omorimod.client.SoundMuffle.musicCut()
+                            && com.omori.omorimod.client.SoundMuffle.muffled());
+                }
+                if (t[1] >= 10 && !riseChecked[0]) {
+                    riseChecked[0] = true;
+                    check("...in WHITE SPACE: no arrival, getting up (no music yet)", WhiteSpaceClient.inWhiteSpace()
+                            && mc.screen instanceof com.omori.omorimod.client.DefeatScreen && WhiteSpaceClient.musicWaits()
+                            && !mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC));
+                }
+                if (t[1] >= 0 && riseShot[0] < riseShots.length && t[1] >= riseShots[riseShot[0]]) {
+                    String name = "omoritest_rise_" + riseShot[0] + "_" + riseNames[riseShot[0]];
+                    screenshot(name + ".png");
+                    if (riseViews.contains(riseNames[riseShot[0]])) {
+                        views.add(name + "_side.png");
+                    }
+                    riseShot[0]++;
+                }
+            });
+        }
+        serverCheck(1, "up in WHITE SPACE, no longer taken", player -> {
+            LOGGER.info("[OMORITEST] after the stab: in {} taken {} rose at {}", player.level().dimension().location(),
+                    com.omori.omorimod.battle.OmoriDefeat.active(player), riseAt[0]);
+            return WhiteSpace.isIn(player.level()) && !com.omori.omorimod.battle.OmoriDefeat.active(player) && riseAt[0] >= 0;
+        });
+        step(5, () -> {
+            LOGGER.info("[OMORITEST] sounds {}", played.stream().filter(s -> s.startsWith("omori:defeat")).toList());
+            check("...GEN_stab was heard", played.contains("omori:defeat.self_stab"));
+            // OMORI's STAB animation's own sounds round it: BA_stab 2 ticks before, ft_gross 2 after (80 ms in OMORI).
+            Long slash = playedAt.get("omori:defeat.stab_slash"), stab = playedAt.get("omori:defeat.self_stab"), gross = playedAt.get("omori:defeat.stab_gross");
+            LOGGER.info("[OMORITEST] STAB sounds at {} {} {}", slash, stab, gross);
+            check("...BA_stab just before it, ft_gross just after (2 ticks each, 80 ms in OMORI)", slash != null && stab != null && gross != null
+                    && Math.abs(stab - slash - 2) <= 1 && Math.abs(gross - stab - 2) <= 1);
+            check("...WHITE SPACE's music now", !WhiteSpaceClient.musicWaits() && mc.getMusicManager().isPlayingMusic(WhiteSpaceClient.MUSIC)
+                    && !(mc.screen instanceof WhiteSpaceIntroScreen));
+        });
+        serverCheck(1, "(out of WHITE SPACE: back where it stabbed itself)", player -> {
+            com.omori.omorimod.whitespace.WhiteSpace.leave(player);
+            return true;
+        });
+        serverCheck(20, "...back where it stabbed itself", player -> player.position().distanceTo(new Vec3(1000.5, -60, 1000.5)) < 2);
+        serverCheck(1, "in combat: no STAB", player -> {
+            stabFoe[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            stabFoe[0].moveTo(player.getX(), player.getY(), player.getZ() + 4, 180, 0);
+            stabFoe[0].setNoAi(true);
+            player.serverLevel().addFreshEntity(stabFoe[0]);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().mobAttack(stabFoe[0]), 1);
+            return !com.omori.omorimod.battle.OmoriDefeat.canStab(player);
+        });
+        step(5, () -> check("...nor in its menu", !com.omori.omorimod.client.OmoriMenuScreen.stabAvailable()));
+        serverCheck(1, "(clean up)", player -> {
+            player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(16))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            forcePicnicChunk(player, false);
+            return true;
+        });
+
+        section("mari_talk");
+        // Talking to "Mari?" by a real right click, in the overworld too; at her picnic she turns to OMORI; with
+        // mari.defendAgainst ALL a monster hurting OMORI makes her fight; TOAST, the red hand picks her for LIFE JAM.
+        commands(1, "class @s omori", "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        serverCheck(1, "\"Mari?\" in the overworld", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
+        step(20, () -> faceMari(true));
+        step(2, () -> {
+            LOGGER.info("[OMORITEST] right click on her: {}", clickMari());
+        });
+        step(15, () -> check("overworld: right click opens her talk", sceneLineIs("headspace.omori.mari.ask")));
+        step(5, () -> screenshot("omoritest_talk_overworld.png"));
+        step(1, () -> { if (scene() != null) scene().choose(scene().choices().size() - 1); });
+        step(10, () -> check("(NOTHING: closed)", scene() == null));
+        commands(1, "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 30, 30, 1, 180, 10));
+        step(60, () -> { });
+        serverCheck(1, "(her picnic asked for)", player -> {
+            var mari = maris(player).get(0);
+            mari.teleportTo(player.getX() + 1, player.getY(), player.getZ() + 1);
+            com.omori.omorimod.headspace.MariPicnic.start(player, mari);
+            return com.omori.omorimod.headspace.MariPicnic.stage(mari) == com.omori.omorimod.headspace.MariPicnic.Stage.GOING;
+        });
+        for (int i = 0; i < 40; i++) {
+            step(10, () -> faceMari(false));
+        }
+        serverCheck(1, "(made)", player -> com.omori.omorimod.headspace.MariPicnic.stage(maris(player).get(0))
+                == com.omori.omorimod.headspace.MariPicnic.Stage.COMPLETE);
+        serverCheck(1, "(OMORI to her side)", player -> {
+            var mari = maris(player).get(0);
+            var p = picnics(player).get(0);
+            // Across from where she faces (the basket): she has to turn round.
+            double x = mari.getX() + (p.alongX() ? 0 : 2.2), z = mari.getZ() + (p.alongX() ? 2.2 : 0);
+            player.connection.teleport(x, p.getY(), z, 0, 0);
+            return true;
+        });
+        step(5, () -> faceMari(true));
+        step(2, () -> LOGGER.info("[OMORITEST] right click at the picnic: {}", clickMari()));
+        step(30, () -> check("at her picnic: her talk", sceneLineIs("headspace.omori.mari.ask")));
+        serverCheck(1, "...she looks OMORI in the eyes", player -> {
+            var mari = maris(player).get(0);
+            double want = Math.toDegrees(Math.atan2(-(player.getX() - mari.getX()), player.getZ() - mari.getZ()));
+            float off = Math.abs(net.minecraft.util.Mth.wrapDegrees((float) want - mari.getYHeadRot()));
+            LOGGER.info("[OMORITEST] head {} body {} want {} pitch {}", mari.getYHeadRot(), mari.yBodyRot, want, mari.getXRot());
+            return off < 20 && mari.isPassenger();
+        });
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(5, () -> screenshot("omoritest_talk_picnic_eyes_back.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(2, () -> screenshot("omoritest_talk_picnic_eyes.png"));
+        step(1, () -> { if (scene() != null) scene().choose(scene().choices().size() - 1); });
+        step(40, () -> screenshot("omoritest_talk_picnic_after.png"));
+        serverCheck(1, "talk over: back to her basket", player -> {
+            var mari = maris(player).get(0);
+            double want = Math.toDegrees(Math.atan2(-(player.getX() - mari.getX()), player.getZ() - mari.getZ()));
+            return Math.abs(net.minecraft.util.Mth.wrapDegrees((float) want - mari.getYHeadRot())) > 45;
+        });
+        net.minecraft.world.entity.monster.Husk[] brute = {null};
+        serverCheck(1, "defendAgainst PLAYERS: a monster hurting OMORI, she stays put", player -> {
+            com.omori.omorimod.headspace.MariConfig.DEFEND_AGAINST.set(com.omori.omorimod.headspace.MariConfig.DefendAgainst.PLAYERS);
+            brute[0] = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            brute[0].moveTo(player.getX() + 2, player.getY(), player.getZ(), 0, 0);
+            brute[0].setNoAi(true);
+            brute[0].addTag("picnic_husk");
+            player.serverLevel().addFreshEntity(brute[0]);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().mobAttack(brute[0]), 1);
+            return !com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).fighting();
+        });
+        serverCheck(1, "defendAgainst ALL: she fights it", player -> {
+            com.omori.omorimod.headspace.MariConfig.DEFEND_AGAINST.set(com.omori.omorimod.headspace.MariConfig.DefendAgainst.ALL);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().mobAttack(brute[0]), 1);
+            return com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).fighting();
+        });
+        step(100, () -> { });
+        serverCheck(1, "...throws at it", player -> {
+            var s = com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0));
+            LOGGER.info("[OMORITEST] at the monster: thrown {} its health {}", s.thrown(), brute[0].getHealth());
+            return s.thrown() >= 1;
+        });
+        serverCheck(1, "(it gone; PLAYERS again)", player -> {
+            brute[0].discard();
+            com.omori.omorimod.headspace.MariConfig.DEFEND_AGAINST.set(com.omori.omorimod.headspace.MariConfig.DefendAgainst.PLAYERS);
+            return true;
+        });
+        step(10, () -> { });
+        serverCheck(1, "...the fight over", player -> !com.omori.omorimod.headspace.MariPicnic.state(maris(player).get(0)).fighting());
+        serverCheck(1, "(a look at the picnic)", player -> {
+            var p = picnics(player).get(0);
+            player.connection.teleport(p.getX() + (p.alongX() ? 0 : 6), p.getY() + 3, p.getZ() + (p.alongX() ? 6 : 0), p.alongX() ? 180 : 90, 30);
+            return true;
+        });
+        step(15, () -> screenshot("omoritest_talk_picnic_blanket.png"));
+        serverCheck(1, "(TOAST, away from the picnic)", player -> {
+            var mari = maris(player).get(0);
+            com.omori.omorimod.headspace.MariPicnic.cancel(mari);
+            mari.hurt(player.damageSources().generic(), 1000);
+            // (Staying where she is, a few blocks in front of OMORI.)
+            mari.setOwner(null);
+            mari.getNavigation().stop();
+            player.connection.teleport(mari.getX() + 4, mari.getY(), mari.getZ(), 90, 0);
+            return mari.isToast();
+        });
+        step(10, () -> faceMari(true));
+        toysReady();
+        step(1, () -> SkillTargeting.useToy(Toy.LIFE_JAM, true));
+        step(5, () -> faceMari(true));
+        step(5, () -> check("LIFE JAM: TOAST \"Mari?\" picked", SkillTargeting.targets().stream()
+                .anyMatch(e -> e instanceof com.omori.omorimod.headspace.MariEntity)));
+        step(1, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        step(3, () -> screenshot("omoritest_talk_toast_hand_front.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(3, () -> screenshot("omoritest_talk_toast_hand.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_ESCAPE));
+        step(2, () -> mc.setScreen(null));
+        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        serverCheck(1, "(gone for good, for the next tests)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            return true;
+        });
+
+        section("vast_forest");
+        // The Vast Forest past the playground: walked into from its south way, then each map seen from its ground.
+        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(92, 24, 42, 1, 0, 10));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(80, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "south out of the playground: PINWHEEL FOREST (map 95)", player -> {
+            LOGGER.info("[OMORITEST] playground south walk ended at {} map {}", player.position(), Headspace.mapAt(player.getX(), player.getZ()));
+            for (int z = 134; z <= 142; z++) {
+                StringBuilder sb = new StringBuilder();
+                for (int x = 4110; x <= 4124; x++) {
+                    var s0 = player.level().getBlockState(new BlockPos(x, 0, z));
+                    var s = player.level().getBlockState(new BlockPos(x, 1, z));
+                    sb.append(s0.isAir() ? "_" : "f").append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").substring(0, 2)).append(" ");
+                }
+                LOGGER.info("[OMORITEST] z{} {}", z, sb);
+            }
+            return Headspace.mapAt(player.getX(), player.getZ()) == 95;
+        });
+        commands(1, "gamemode spectator");
+        for (int m : new int[]{95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105}) {
+            commands(1, forestTpWalkable(m));
+            step(120, () -> screenshot("omoritest_vf_" + m + ".png"));
+        }
+        commands(1, forestTpThing(7, 9, 4, 95, 96, 99, 103), "say crop plot");
+        step(80, () -> screenshot("omoritest_vf_plot.png"));
+        commands(1, forestTpThing(6, 7, 2, 95, 96, 99, 100, 101, 102, 103, 104, 105));
+        step(80, () -> screenshot("omoritest_vf_stop.png"));
+        commands(1, forestTpThing(9, 6, 3, 105));
+        step(80, () -> screenshot("omoritest_vf_stage.png"));
+        commands(1, forestTp(96, 10.5F, 73, 5, 180, 25));
+        step(80, () -> screenshot("omoritest_vf_mound.png"));
+        commands(1, forestTpThing(10, 6, 3, 95, 96, 97, 98, 99, 101, 102, 103, 104, 105));
+        step(80, () -> screenshot("omoritest_vf_stand.png"));
+        commands(1, forestTp(92, 30, 24, -8, 0, -55));
+        step(80, () -> screenshot("omoritest_vf_under.png"));
+        commands(1, forestTp(89, 10.5F, 24, 22, 0, 55));
+        step(80, () -> screenshot("omoritest_vf_corridor.png"));
+        commands(1, forestTp(95, 26, 40, 9, 180, 35));
+        step(80, () -> screenshot("omoritest_vf_plot_turned.png"));
+        commands(1, forestTp(103, 15.5F, 47, 3, 180, 5));
+        step(80, () -> screenshot("omoritest_vf_lamp.png"));
+        commands(1, forestTp(92, 23.5F, 24, 3, 180, 15));
+        step(80, () -> screenshot("omoritest_vf_tetherball.png"));
+        commands(1, forestTp(96, 10.5F, 70, 3, 180, 10));
+        step(80, () -> screenshot("omoritest_vf_cave.png"));
+        commands(1, forestTp(96, 10.5F, 72, 14, 180, 50));
+        step(80, () -> screenshot("omoritest_vf_cave_above.png"));
+        commands(1, forestTp(95, 42.5F, 24, 4, 180, 25));
+        step(80, () -> screenshot("omoritest_vf_sunflowers.png"));
+        commands(1, forestTp(95, 26.5F, 39, 4, 180, 25));
+        step(80, () -> screenshot("omoritest_vf_lilies.png"));
+        commands(1, forestTp(90, 8, 30, 3, 90, 5));
+        step(80, () -> screenshot("omoritest_vf_beach_screen.png"));
+        commands(1, forestTp(90, 12, 40, 30, 120, 35));
+        step(80, () -> screenshot("omoritest_vf_beach_above.png"));
+        commands(1, forestTp(157, 20, 10, 25, -60, 35));
+        step(80, () -> screenshot("omoritest_vf_pyrefly_above.png"));
+        // The signpost out of the playground: in 3D, and read.
+        commands(1, "gamemode survival", forestTpThing(12, 4, 0, 95));
+        step(80, () -> screenshot("omoritest_vf_signpost.png"));
+        serverCheck(1, "the signpost out of the playground is read", player -> {
+            BlockPos found = null;
+            for (BlockPos p : BlockPos.betweenClosed(player.blockPosition().offset(-6, -3, -6), player.blockPosition().offset(6, 4, 6))) {
+                if (player.level().getBlockState(p).is(com.omori.omorimod.headspace.HeadspaceBlocks.SIGN.get())) { found = p.immutable(); break; }
+            }
+            LOGGER.info("[OMORITEST] signpost block at {}", found);
+            if (found != null) useAt(player, found);
+            return found != null;
+        });
+        step(40, () -> screenshot("omoritest_vf_signpost_read.png"));
+        commands(1, "gamemode spectator");
+        commands(1, forestTp(103, 20.5F, 24, 3, 180, 10));
+        step(80, () -> screenshot("omoritest_vf_sign.png"));
+        commands(1, forestTp(99, 13.5F, 19, 3, 180, -15));
+        step(80, () -> screenshot("omoritest_vf_pinwheel.png"));
+        commands(1, forestTp(96, 10.5F, 67.2F, 1, 180, 0));
+        step(80, () -> screenshot("omoritest_vf_cave_in.png"));
+        commands(1, forestTp(117, 32, 33, 12, 180, 60));
+        step(80, () -> screenshot("omoritest_vf_ladder_pits.png"));
+        // The ladder up to KITE KID's pinwheels: climbed once the fear of heights is overcome, both ways.
+        commands(1, "gamemode survival", "fear @s heights overcome", forestTp(99, 77.5F, 12.75F, 1, 180, 0));
+        step(30, () -> mc.options.keyUp.setDown(true));
+        step(300, () -> mc.options.keyUp.setDown(false));
+        serverCheck(1, "climbed up the ladder onto KITE KID's island (map 100)", player -> {
+            LOGGER.info("[OMORITEST] climb ended at {} map {}", player.position(), Headspace.mapAt(player.getX(), player.getY(), player.getZ()));
+            LOGGER.info("[OMORITEST] owns(100,12,48)={} owns(100,12,47)={} cell48={} owns99(77,10)={} level99={}", HsWorld.owns(100, 12, 48), HsWorld.owns(100, 12, 47),
+                    Headspace.map(100).cell(12, 48), HsWorld.owns(99, 77, 10), Headspace.map(99).level(77, 10));
+            for (int y = 18; y <= 23; y++) {
+                StringBuilder sb = new StringBuilder();
+                for (int z = 96; z <= 103; z++) {
+                    var s = player.level().getBlockState(new BlockPos(4325, y, z));
+                    sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").substring(0, 3)).append(" ");
+                }
+                LOGGER.info("[OMORITEST] y{} z94.. {}", y, sb);
+            }
+            return Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 100 && player.getY() > 18;
+        });
+        step(1, () -> screenshot("omoritest_vf_island_top.png"));
+        // (Its HEART now: whatever earlier sections left it with.)
+        float[] heartUp = {0};
+        serverCheck(1, "(its HEART up there)", player -> {
+            heartUp[0] = player.getHealth();
+            return true;
+        });
+        commands(1, "tp @s 4325 21 99.5 0 30");
+        step(5, () -> mc.options.keyUp.setDown(true));
+        step(4, () -> mc.options.keyUp.setDown(false));
+        step(300, () -> { });
+        serverCheck(1, "...and back down it, unhurt", player -> {
+            LOGGER.info("[OMORITEST] climb down ended at {} health {}", player.position(), player.getHealth());
+            for (int y = 0; y <= 22; y++) {
+                StringBuilder sb = new StringBuilder();
+                for (int z = 99; z <= 102; z++) for (int x = 4324; x <= 4325; x++) {
+                    var s = player.level().getBlockState(new BlockPos(x, y, z));
+                    sb.append(s.isAir() ? "." : s.getBlock().getDescriptionId().replace("block.omori.hs_", "").replace("block.minecraft.", "").substring(0, 3)).append(" ");
+                }
+                LOGGER.info("[OMORITEST] down y{} {}", y, sb);
+            }
+            LOGGER.info("[OMORITEST] last damage {}", player.getLastDamageSource());
+            return player.getY() < 6 && player.getHealth() >= heartUp[0] - 0.01F;
+        });
+        commands(1, "fear @s heights afraid", "gamemode spectator", forestTp(99, 77.5F, 16, 6, 180, -40));
+        step(80, () -> screenshot("omoritest_vf_island_below.png"));
+        commands(1, "gamemode survival");
+        commands(1, forestTp(99, 77.5F, 16, 3, 180, -35));
+        step(80, () -> screenshot("omoritest_vf_ladder_up.png"));
+        commands(1, forestTp(99, 77.5F, 30, 30, 180, 25));
+        step(80, () -> screenshot("omoritest_vf_ladder_far.png"));
+        commands(1, "gamemode survival");
+
+        section("miss_self");
+        // A MISS on an omori player is seen over it in third person too (its numbers stay on the portrait).
+        commands(1, "class @s omori", "tp @s 1000.5 -60 1000.5 0 10");
+        step(5, () -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        serverCheck(5, "a MISS on the omori player", player -> {
+            Popups.showAround(player, Popup.MISS, 0);
+            return true;
+        });
+        step(4, () -> screenshot("omoritest_miss_self.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+
+        section("knife_reference");
+        // The same views with a vanilla iron sword held normally, to compare the knife's angle with.
+        commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:iron_sword",
+                "item replace entity @s weapon.offhand with minecraft:apple", "tp @s 1000 -60 1000 0 0");
+        step(1, () -> selectSlot(0));
+        step(40, () -> {
+        });
+        lookAround("vanilla_sword");
+
+        // Clean reference: armor stands hold the knife (left) and an iron sword (right) with the same arm pose.
+        String arms = "ShowArms:1b,NoGravity:1b,Pose:{RightArm:[-15f,0f,0f]}";
+        commands(1, "item replace entity @s weapon.offhand with minecraft:air", "tp @s 1000 -60 1000 0 12",
+                "summon minecraft:armor_stand 999.2 -60 1004.5 {Rotation:[180f],HandItems:[{id:\"omori:shiny_knife\",count:1},{}]," + arms + "}",
+                "summon minecraft:armor_stand 1000.8 -60 1004.5 {Rotation:[180f],HandItems:[{id:\"minecraft:iron_sword\",count:1},{}]," + arms + "}");
+        step(20, () -> mc.gui.getChat().clearMessages(false));
+        step(2, () -> screenshot("omoritest_stands_front.png"));
+        commands(1, "execute as @e[type=armor_stand,distance=..8] at @s run tp @s ~ ~ ~ 90 0");
+        step(10, () -> screenshot("omoritest_stands_side.png"));
+        commands(1, "kill @e[type=armor_stand,distance=..8]");
+        section("juice");
+        // Not omori: JUICE = max health (20); eating gives back the food's hunger points alone, not its saturation (the user's:
+        // "haz que no se tenga en cuenta la saturacion solo el hambre que de el alimento": a golden apple 4, not 4 + 9.6).
+        // (Its eyes up at the sky to eat: run by itself, someone may be standing right before it, and its use key would be that
+        // one's instead of its food's.)
+        commands(1, "class @s none", "item replace entity @s hotbar.0 with minecraft:golden_apple", "juice @s set 2", "tp @s 1000 -60 1000 0 -80");
+        serverCheck(1, "not omori: JUICE max = max health", player -> JuiceUtil.get(player).max() == 20
+                && JuiceUtil.get(player).current() == 2);
+        step(1, () -> {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            selectSlot(0);
+        });
+        step(3, () -> mc.options.keyUse.setDown(true));
+        step(12, () -> LOGGER.info("[OMORITEST] juice: eating: {} (before its eyes: {})", mc.player.isUsingItem(),
+                mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit ? hit.getEntity().getType().toShortString() : mc.hitResult == null ? "nothing" : mc.hitResult.getType()));
+        step(40, () -> mc.options.keyUse.setDown(false));
+        serverCheck(5, "eating a golden apple: JUICE 2 + 4 = 6 (its hunger points; its saturation not counted)", player -> JuiceUtil.get(player).current() == 6);
+        // Not omori, watching: a DEPRESSED husk hit by the environment shows its JUICE prop, but no health bar.
+        commands(1, "tp @s 1000 -60 1000 0 0", "kill @e[type=husk,distance=..40]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"watched\"]}");
+        commands(5, "emotion @e[tag=watched] depressed", "damage @e[tag=watched,limit=1] 10 minecraft:generic");
+        step(4, () -> mc.gui.getChat().clearMessages(false));
+        step(1, () -> screenshot("omoritest_juice_prop_not_omori.png"));
+        commands(1, "kill @e[type=husk,distance=..40]");
+
+        section("glitch_mobs");
+        // The Vast Forest's glitches (OMORI enemy + Minecraft mob): each kind in a row of different seeds, seen from the
+        // front and from three quarters; then how they behave (after everyone but "Mari?" and each other; the dust one
+        // coming apart; the mole bursting without breaking anything; the ghost floating); then coming out in the Vast
+        // Forest where their enemy was.
+        String[] difficultyWas = {"normal"};
+        serverCheck(1, "(difficulty normal)", player -> {
+            difficultyWas[0] = player.server.getWorldData().getDifficulty().getKey();
+            return true;
+        });
+        // (The player out of the pictures, behind the cameras.)
+        commands(1, "difficulty normal", "class @s none", "gamemode creative", "time set noon", "weather clear",
+                "tp @s 1000.5 -60 994.5 0 0");
+        // (One row a kind, in GlitchKind's order.)
+        int[][] seeds = {{11, 2024, -7, 90210, 31337, 4}, {5, 77, 1234, -999, 8080, 42}, {3, 18, 600, -42, 7777, 1}, {13, 99, 555, -31, 2222, 7},
+                {9, 64, 2048, -5, 4096, 12}, {17, 123, 808, -64, 6060, 15}, {2, 21, 3333, -77, 5150, 8}, {19, 404, 1717, -11, 9090, 23},
+                {29, 505, 2525, -13, 3030, 31}, {37, 606, 4141, -17, 7070, 41}, {43, 707, 5353, -19, 1919, 47}, {53, 808, 6464, -23, 2929, 59},
+                // (The DEEP WELL's.)
+                {61, 909, 7575, -29, 3939, 67}, {71, 1010, 8686, -31, 4949, 73}, {79, 1111, 9797, -37, 5959, 83}, {89, 1212, 1088, -41, 6969, 97}};
+        com.omori.omorimod.glitch.GlitchKind[] kinds = com.omori.omorimod.glitch.GlitchKind.values();
+        for (com.omori.omorimod.glitch.GlitchKind kind : kinds) {
+            serverCheck(1, "(a row of " + kind + ")", player -> {
+                discardGlitches(player);
+                int[] row = seeds[kind.ordinal()];
+                for (int i = 0; i < row.length; i++) {
+                    spawnGlitch(player.serverLevel(), kind, row[i], 995.5 + i * 2.6, -60, 1006.5, 180, false);
+                }
+                return true;
+            });
+            step(30, () -> {
+                mc.options.hideGui = true;
+                com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002, -58.2, 999.5), new Vec3(1002, -59.4, 1006.5)));
+            });
+            step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_row.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1009, -57.8, 1013), new Vec3(1002, -59.4, 1006.5))));
+            step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_row_back.png"));
+            // Each close: from its front, a little to one side and over it (its hitbox drawn: does it fit it?).
+            step(0, () -> mc.getEntityRenderDispatcher().setRenderHitBoxes(true));
+            for (int i = 0; i < seeds[kind.ordinal()].length; i++) {
+                double x = 995.5 + i * 2.6;
+                float side = i % 2 == 0 ? 1.1F : -1.1F;
+                // (Further off and higher for the taller ones; the spider, wide, further.)
+                step(0, () -> {
+                    float tall = com.omori.omorimod.glitch.GlitchEntities.type(kind).getDimensions().height();
+                    float away = 2.3F + Math.max(0, tall - 1.2F) * 1.2F + (kind == com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY ? 1.6F : 0);
+                    com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(x + side, -60 + tall * 0.8 + 0.5, 1006.5 - away), new Vec3(x, -60 + tall * 0.45, 1006.5)));
+                });
+                int n = i;
+                step(2, () -> screenshot("omoritest_glitch_" + kind.id + "_" + n + ".png"));
+            }
+            step(0, () -> {
+                com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+                mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+                mc.options.hideGui = false;
+            });
+            serverCheck(1, kind + ": all drawn (none failed to be made)", player ->
+                    player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(30)).size() == seeds[kind.ordinal()].length);
+        }
+        // After everyone and everything alive: a cow yes; "Mari?" and another glitch never.
+        serverCheck(1, "(a bunny, a spider, a cow and \"Mari?\")", player -> {
+            discardGlitches(player);
+            var level = player.serverLevel();
+            spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, 5, 1000.5, -60, 1008.5, 0, true).addTag("bunny");
+            spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY, 9, 1003.5, -60, 1008.5, 0, true).addTag("spider");
+            // ("Mari?" as /mari summon brings her: the only one, next to the player, following it.)
+            com.omori.omorimod.headspace.MariStory.summonFor(player);
+            return true;
+        });
+        serverCheck(60, "glitches go after neither \"Mari?\" nor each other", player -> {
+            var glitches = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(30));
+            var mari = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(30));
+            LOGGER.info("[OMORITEST] glitch targets: {}; maris {} at {}", glitches.stream().map(g -> g.getType().getDescriptionId() + "->" + g.getTarget()).toList(), mari.size(), mari.stream().map(m -> m.position()).toList());
+            return glitches.size() == 2 && mari.size() == 1 && glitches.stream().allMatch(g -> g.getTarget() == null && !g.canAttack(mari.get(0))
+                    && glitches.stream().noneMatch(o -> o != g && g.canAttack(o)));
+        });
+        commands(1, "summon minecraft:cow 1002 -60 1012 {Tags:[\"glitchcow\"]}");
+        // (Looked at each tick: it may be killed soon after.)
+        boolean[] afterCow = {false};
+        for (int t = 0; t < 80; t++) {
+            step(1, () -> withServerPlayer(player -> afterCow[0] |= player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class,
+                    player.getBoundingBox().inflate(30)).stream().anyMatch(g -> g.getTarget() instanceof net.minecraft.world.entity.animal.Cow)));
+        }
+        serverCheck(1, "a glitch goes after a cow", player -> afterCow[0]);
+        commands(1, "kill @e[type=cow,distance=..40]", "gamemode survival", "effect give @s minecraft:resistance 60 4 true");
+        serverCheck(40, "and after a player in survival", player -> {
+            var glitches = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(30));
+            return glitches.stream().anyMatch(g -> g.getTarget() == player);
+        });
+        commands(1, "gamemode creative", "effect clear @s");
+        serverCheck(1, "(\"Mari?\" gone, for good: she won't follow into the Vast Forest)", player -> {
+            com.omori.omorimod.headspace.MariStory.reset(player);
+            discardGlitches(player);
+            return true;
+        });
+        // A big DUST SLIME? beaten: two to four middling ones.
+        serverCheck(1, "(a big dust slime)", player -> {
+            var dust = (com.omori.omorimod.glitch.GlitchDustBunny) spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.DUST_BUNNY, 3, 1000.5, -60, 1007.5, 180, false);
+            dust.setSize(3, true);
+            return dust.getBbWidth() > 1.4F;
+        });
+        serverCheck(1, "(beaten)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchDustBunny.class, player.getBoundingBox().inflate(30)).forEach(
+                    net.minecraft.world.entity.LivingEntity::kill);
+            return true;
+        });
+        serverCheck(30, "a beaten big dust slime comes apart in 2 to 4 middling ones", player -> {
+            var dust = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchDustBunny.class, player.getBoundingBox().inflate(30));
+            LOGGER.info("[OMORITEST] dust after: {}", dust.stream().map(d -> d.size() + (d.isAlive() ? "" : " dead")).toList());
+            return dust.size() >= 2 && dust.size() <= 4 && dust.stream().allMatch(d -> d.size() == 2 && d.isAlive());
+        });
+        // The LOST SPROUT CREEPER? next to a husk: swells, bursts; the husk hurt, the ground whole, the mole gone.
+        serverCheck(1, "(a mole and a husk)", player -> {
+            discardGlitches(player);
+            var huskThere = net.minecraft.world.entity.EntityType.HUSK.create(player.serverLevel());
+            huskThere.moveTo(1000.5, -60, 1009.5, 180, 0);
+            huskThere.setNoAi(true);
+            huskThere.addTag("glitchhusk");
+            player.serverLevel().addFreshEntity(huskThere);
+            spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE, 11, 1000.5, -60, 1007.5, 0, true);
+            return true;
+        });
+        step(20, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1004, -58, 1004), new Vec3(1000.5, -59.2, 1008.5)));
+        });
+        step(2, () -> screenshot("omoritest_glitch_mole_swelling.png"));
+        serverCheck(80, "the mole burst: the husk hurt, nothing of the ground broken, the mole gone", player -> {
+            var level = player.serverLevel();
+            var husks = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(30));
+            boolean moleGone = level.getEntitiesOfClass(com.omori.omorimod.glitch.GlitchSproutMole.class, player.getBoundingBox().inflate(30)).isEmpty();
+            boolean ground = !level.getBlockState(new BlockPos(1000, -61, 1008)).isAir() && !level.getBlockState(new BlockPos(1000, -61, 1007)).isAir();
+            LOGGER.info("[OMORITEST] burst: mole gone {}, husk {}, ground {}", moleGone, husks.stream().map(h -> h.getHealth()).toList(), ground);
+            return moleGone && ground && husks.size() == 1 && husks.get(0).getHealth() < husks.get(0).getMaxHealth();
+        });
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        commands(1, "kill @e[type=husk,distance=..40]");
+        // The GHOST VEX? floats.
+        serverCheck(1, "(a ghost)", player -> {
+            spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.GHOST_BUNNY, 2, 1000.5, -58, 1008.5, 180, true);
+            return true;
+        });
+        serverCheck(60, "the ghost floats (no falling)", player -> {
+            var ghosts = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchGhostBunny.class, player.getBoundingBox().inflate(30));
+            LOGGER.info("[OMORITEST] ghost at {}", ghosts.stream().map(g -> g.position()).toList());
+            // (Through floors as a vex, a little: never falling through.)
+            return ghosts.size() == 1 && ghosts.get(0).isNoGravity() && ghosts.get(0).getY() > -61.5;
+        });
+        serverCheck(1, "(gone)", player -> {
+            discardGlitches(player);
+            return true;
+        });
+        // From afar: the POTTED BOGGED?'s arrows, the SQUIZZWITCH?'s spells, the WATERMELON SHULKER?'s bullets, the SHADY
+        // PILLAGER?'s bolts, each at a husk 10 blocks off in its own lane.
+        com.omori.omorimod.glitch.GlitchKind[] shooters = {com.omori.omorimod.glitch.GlitchKind.POTTED_PLANT, com.omori.omorimod.glitch.GlitchKind.SQUIZZARD,
+                com.omori.omorimod.glitch.GlitchKind.WATERMELON_MIMIC, com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE};
+        serverCheck(1, "(shooters, and a husk each)", player -> {
+            var level = player.serverLevel();
+            for (int i = 0; i < shooters.length; i++) {
+                double x = 990.5 + i * 9;
+                spawnGlitch(level, shooters[i], 7 + i, x, -60, 1006.5, 0, true);
+                var target = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                target.moveTo(x, -60, 1016.5, 180, 0);
+                target.setNoAi(true);
+                target.addTag("glitchtarget" + i);
+                level.addFreshEntity(target);
+            }
+            return true;
+        });
+        step(30, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1012, -57.5, 1011.5), new Vec3(1001, -59.2, 1011.5)));
+        });
+        step(30, () -> screenshot("omoritest_glitch_shooting.png"));
+        serverCheck(160, "the shooters hurt their husks from afar", player -> {
+            boolean ok = true;
+            for (int i = 0; i < shooters.length; i++) {
+                int lane = i;
+                var targets = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(60),
+                        h -> h.getTags().contains("glitchtarget" + lane));
+                LOGGER.info("[OMORITEST] {}'s husk: {}", shooters[i], targets.isEmpty() ? "dead" : targets.get(0).getHealth() + "/" + targets.get(0).getMaxHealth());
+                ok &= targets.isEmpty() || targets.get(0).getHealth() < targets.get(0).getMaxHealth();
+            }
+            return ok;
+        });
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        commands(1, "kill @e[type=husk,distance=..60]");
+        serverCheck(1, "the WATERMELON SHULKER?, shut, takes a quarter of a hit; the ENDERRABBIT? is never hit by arrows", player -> {
+            discardGlitches(player);
+            var level = player.serverLevel();
+            var mimic = spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.WATERMELON_MIMIC, 37, 1000.5, -60, 1008.5, 180, false);
+            mimic.setOmoriLevel(35);
+            float mimicHad = mimic.getHealth();
+            mimic.hurt(level.damageSources().playerAttack(player), 8);
+            float shell = mimicHad - mimic.getHealth();
+            var rabbit = spawnGlitch(level, com.omori.omorimod.glitch.GlitchKind.RABBIT, 53, 1003.5, -60, 1008.5, 180, false);
+            rabbit.setOmoriLevel(45);
+            boolean arrowHit = rabbit.hurt(level.damageSources().arrow(new net.minecraft.world.entity.projectile.Arrow(
+                    net.minecraft.world.entity.EntityType.ARROW, level), player), 5);
+            LOGGER.info("[OMORITEST] shut mimic took {} of 8; rabbit hit by an arrow: {} ({} / {})", shell, arrowHit, rabbit.getHealth(), rabbit.getMaxHealth());
+            discardGlitches(player);
+            return Math.abs(shell - 2) < 0.01F && !arrowHit && rabbit.getHealth() == rabbit.getMaxHealth();
+        });
+        // Each an enemy for an OMORI of its level (OMORI's stats table): as much HEART as that OMORI's hits take, hits that
+        // take its share of that OMORI's HEART after its DEFENSE.
+        serverCheck(1, "each kind's stats at its levels (logged), from OMORI's table", player -> {
+            boolean ok = true;
+            for (com.omori.omorimod.glitch.GlitchKind kind : kinds) {
+                for (int level : new int[]{kind.fewestLevel, kind.mostLevel}) {
+                    var glitch = com.omori.omorimod.glitch.GlitchEntities.type(kind).create(player.serverLevel());
+                    if (glitch instanceof com.omori.omorimod.glitch.GlitchDustBunny dust) {
+                        dust.setSize(3, true);
+                    }
+                    glitch.setOmoriLevel(level);
+                    var stats = com.omori.omorimod.stats.OmoriStats.forLevel(level);
+                    float hit = com.omori.omorimod.glitch.GlitchMob.omoriHit(stats);
+                    LOGGER.info("[OMORITEST] {} level {}: HEART {} ({} hits of OMORI's {}), its hit takes {} from a NEUTRAL OMORI of its level (OMORI: HEART {}, DEFENSE {})",
+                            kind, level, glitch.getMaxHealth(), kind.hits, hit, glitch.omoriDamage(), stats.heart(), stats.defense());
+                    ok &= glitch.getMaxHealth() == Math.max(1, Math.round(kind.hits * hit));
+                }
+            }
+            return ok;
+        });
+        // A real hit, OMORI at level 5 and a FOREST RABBIT? of level 5 (both NEUTRAL): about 8% of OMORI's HEART (+-20%).
+        float[] hurtBy = {0, 0};
+        commands(2, "class @s omori");
+        serverCheck(1, "(OMORI level 5, NEUTRAL, full HEART; a bunny of level 5)", player -> {
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 5);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.removeAllEffects();
+            player.setHealth(player.getMaxHealth());
+            hurtBy[0] = player.getHealth();
+            var bunny = spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, 5, player.getX() + 1.5, player.getY(), player.getZ(), 90, true);
+            bunny.setOmoriLevel(5);
+            bunny.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            return player.getMaxHealth() == com.omori.omorimod.stats.OmoriStats.forLevel(5).heart();
+        });
+        for (int t = 0; t < 100; t++) {
+            step(1, () -> withServerPlayer(player -> {
+                if (hurtBy[1] == 0 && player.getHealth() < hurtBy[0]) {
+                    hurtBy[1] = hurtBy[0] - player.getHealth();
+                }
+            }));
+        }
+        serverCheck(1, "a level 5 bunny's hit takes about 8% of a level 5 OMORI's HEART", player -> {
+            float share = hurtBy[1] / player.getMaxHealth();
+            LOGGER.info("[OMORITEST] the bunny's first hit: {} of {} HEART ({}%)", hurtBy[1], player.getMaxHealth(), share * 100);
+            return share > 0.08F * 0.75F && share < 0.08F * 1.25F;
+        });
+        // Beaten by OMORI: CLAMS (half its HEART, as any foe) and its enemy's EXP and CLAMS (a NEUTRAL FOREST BUNNY: 16, 4).
+        int[] had = {0, 0};
+        serverCheck(1, "beaten by OMORI, a NEUTRAL bunny gives FOREST BUNNY's 16 EXP and 4 CLAMS more", player -> {
+            discardGlitches(player);
+            var bunny = spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, 5, player.getX() + 2, player.getY(), player.getZ(), 90, false);
+            bunny.setOmoriLevel(5);
+            bunny.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player), clamsHad = com.omori.omorimod.clams.ClamsUtil.get(player);
+            bunny.hurt(player.damageSources().playerAttack(player), 1000);
+            int gotExp = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp, gotClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clamsHad;
+            LOGGER.info("[OMORITEST] bunny beaten: {} EXP, {} CLAMS (its HEART {})", gotExp, gotClams, bunny.getMaxHealth());
+            return gotExp == 16 && gotClams == Math.round(bunny.getMaxHealth() / 2) + 4;
+        });
+        // A big DUST SLIME? (NEUTRAL): a third of DUST BUNNY's (12 EXP, 5/3 CLAMS); a middling one a ninth (4 EXP).
+        serverCheck(1, "a big dust slime gives a third of DUST BUNNY's EXP, a middling one a ninth", player -> {
+            discardGlitches(player);
+            int[] gotExp = new int[2];
+            int bigClams = 0;
+            for (int size = 3; size >= 2; size--) {
+                var dust = (com.omori.omorimod.glitch.GlitchDustBunny) spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.DUST_BUNNY, 3,
+                        player.getX() + 2, player.getY(), player.getZ(), 90, false);
+                dust.setSize(size, true);
+                dust.setOmoriLevel(6);
+                dust.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+                int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player), clamsHad = com.omori.omorimod.clams.ClamsUtil.get(player);
+                dust.hurt(player.damageSources().playerAttack(player), 1000);
+                gotExp[3 - size] = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp;
+                if (size == 3) {
+                    bigClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clamsHad - Math.round(dust.getMaxHealth() / 2);
+                }
+                discardGlitches(player);
+            }
+            LOGGER.info("[OMORITEST] dust slimes beaten: big {} EXP (+{} CLAMS), middling {} EXP", gotExp[0], bigClams, gotExp[1]);
+            return gotExp[0] == 12 && gotExp[1] == 4 && (bigClams == 1 || bigClams == 2);
+        });
+        serverCheck(1, "PYREFLY FOREST's moles are of its level, and give its stronger moles' EXP", player -> {
+            var random = player.getRandom();
+            boolean levels = true;
+            for (int i = 0; i < 20; i++) {
+                int level = com.omori.omorimod.glitch.GlitchSpawner.levelAt(com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE, 156, random);
+                levels &= level >= 11 && level <= 16;
+            }
+            return levels && com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE.gives(com.omori.omorimod.emotion.Emotion.NEUTRAL, 12)[0] == 210
+                    && com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE.gives(com.omori.omorimod.emotion.Emotion.ANGRY, 2)[0] == 27;
+        });
+        commands(1, "class @s none");
+        serverCheck(1, "(OMORI no more)", player -> {
+            discardGlitches(player);
+            player.setHealth(player.getMaxHealth());
+            return true;
+        });
+        // Where they come: in PINWHEEL FOREST (map 99) bunnies and moles; never at the playground.
+        commands(1, "gamemode survival", "effect give @s minecraft:resistance 120 4 true",
+                "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(40, forestTpWalkable(99));
+        // For now none come by themselves.
+        serverCheck(300, "none come by themselves (for now)", player ->
+                player.serverLevel().getEntitiesOfClass(com.omori.omorimod.glitch.GlitchMob.class, player.getBoundingBox().inflate(64)).isEmpty());
+        // By segment: none at the stump (89), the playground (92), the beach (90), the long ladder (117), PYREFLY FOREST's way
+        // in (152); each other segment its own.
+        serverCheck(1, "nothing comes at the stump, the playground, the beach, the long ladder, PYREFLY's way in; each segment its own", player -> {
+            java.util.function.IntFunction<java.util.List<com.omori.omorimod.glitch.GlitchKind>> at =
+                    map -> java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(map));
+            for (int map : new int[]{89, 92, 90, 117, 152, 95, 96, 98, 99, 102, 103, 156, 161, 349}) {
+                LOGGER.info("[OMORITEST] glitches at map {} ({}): {}", map, com.omori.omorimod.headspace.ForestSegments.of(map), at.apply(map));
+            }
+            return java.util.stream.IntStream.of(89, 92, 90, 117, 152).allMatch(map -> at.apply(map).isEmpty())
+                    && at.apply(95).equals(java.util.List.of(com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE))
+                    && at.apply(98).contains(com.omori.omorimod.glitch.GlitchKind.DUST_BUNNY)
+                    && at.apply(99).containsAll(java.util.List.of(com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE))
+                    && at.apply(156).contains(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY)
+                    && at.apply(349).equals(java.util.List.of(com.omori.omorimod.glitch.GlitchKind.GHOST_BUNNY));
+        });
+        serverCheck(1, "glitches come out round a player in PINWHEEL FOREST, of its own", player -> {
+            java.util.List<com.omori.omorimod.glitch.GlitchMob> made = new java.util.ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                var glitch = com.omori.omorimod.glitch.GlitchSpawner.spawnNear(player.serverLevel(), player, player.getRandom());
+                if (glitch != null) {
+                    made.add(glitch);
+                }
+            }
+            LOGGER.info("[OMORITEST] came: {} (\"Mari?\" here: {})", made.stream().map(g -> g.kind() + " map " + Headspace.mapAt(g.getX(), g.getY(), g.getZ()) + " at " + g.blockPosition()).toList(),
+                    player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, player.getBoundingBox().inflate(64)).size());
+            return made.size() >= 6 && made.stream().allMatch(g -> java.util.Arrays.asList(com.omori.omorimod.glitch.GlitchSpawner.at(
+                    Headspace.mapAt(g.getX(), g.getY(), g.getZ()))).contains(g.kind()));
+        });
+        serverCheck(1, "(three in sight)", player -> {
+            discardGlitches(player);
+            Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot());
+            com.omori.omorimod.glitch.GlitchKind[] shown = {com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY, com.omori.omorimod.glitch.GlitchKind.SPROUT_MOLE,
+                    com.omori.omorimod.glitch.GlitchKind.FOREST_BUNNY};
+            for (int i = 0; i < 3; i++) {
+                Vec3 at = player.position().add(ahead.scale(5 + i)).add(ahead.z * (i - 1) * 2.5, 0, -ahead.x * (i - 1) * 2.5);
+                var glitch = com.omori.omorimod.glitch.GlitchSpawner.spawn(player.serverLevel(), shown[i], at.x, player.getBlockY(), at.z, 0, player.getRandom());
+                if (glitch != null) {
+                    glitch.setNoAi(true);
+                    glitch.setYRot(player.getYRot() + 180);
+                    glitch.setYBodyRot(player.getYRot() + 180);
+                    glitch.setYHeadRot(player.getYRot() + 180);
+                }
+            }
+            return true;
+        });
+        step(30, () -> mc.options.hideGui = true);
+        step(2, () -> screenshot("omoritest_glitch_in_the_forest.png"));
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(1, "(all glitches gone, the difficulty as it was)", player -> {
+            discardGlitches(player);
+            player.server.setDifficulty(net.minecraft.world.Difficulty.byName(difficultyWas[0]), true);
+            return true;
+        });
+        commands(1, "effect clear @s", "gamemode creative", "tp @s 1000 -60 1000 0 0");
+
+        section("something_mobs");
+        // OMORI's SOMETHINGS, as in OMORI: each drawn (a row of them, then each close); their skills (SOMETHING's ENGULF
+        // takes 30% of the most HEART; CINDI hits; SALLI's DODGE makes the next hit miss; the fear of spiders brings BABY
+        // SPIDERS); a fear beaten by OMORI gives 10000 EXP and 1000 CLAMS more; the glitches' eggs, half and half.
+        String[] somethingDifficulty = {"normal"};
+        serverCheck(1, "(difficulty normal)", player -> {
+            somethingDifficulty[0] = player.server.getWorldData().getDifficulty().getKey();
+            return true;
+        });
+        commands(1, "difficulty normal", "class @s none", "gamemode creative", "time set noon", "weather clear",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 990.5 0 0");
+        com.omori.omorimod.something.SomethingKind[] somethings = com.omori.omorimod.something.SomethingKind.values();
+        serverCheck(1, "(every SOMETHING in a row)", player -> {
+            double x = 984;
+            for (com.omori.omorimod.something.SomethingKind kind : somethings) {
+                var type = com.omori.omorimod.something.SomethingEntities.type(kind);
+                double w = type.getDimensions().width();
+                x += w / 2 + 0.6;
+                var mob = type.create(player.serverLevel());
+                mob.setNoAi(true);
+                mob.setPersistenceRequired();
+                mob.moveTo(x, -60, 1004.5, 180, 0);
+                mob.setOmoriLevel(kind.fewestLevel());
+                player.serverLevel().addFreshEntity(mob);
+                x += w / 2 + 0.6;
+            }
+            return true;
+        });
+        step(30, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002, -57.5, 991), new Vec3(1002, -58.5, 1004.5)));
+        });
+        step(2, () -> screenshot("omoritest_something_row.png"));
+        step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1020, -57, 996), new Vec3(1004, -58.5, 1004.5))));
+        step(2, () -> screenshot("omoritest_something_row_side.png"));
+        for (com.omori.omorimod.something.SomethingKind kind : somethings) {
+            step(0, () -> mc.level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, mc.player.getBoundingBox().inflate(80),
+                    m -> m.kind() == kind).stream().findFirst().ifPresent(m -> {
+                float tall = m.getBbHeight();
+                com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(m.getX(), m.getY() + tall * 0.55, m.getZ() - 1.5 - tall * 1.1),
+                        new Vec3(m.getX(), m.getY() + tall * 0.5, m.getZ())));
+            }));
+            step(3, () -> screenshot("omoritest_something_" + kind.id + ".png"));
+        }
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "(the row gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        // Their skills, on husks.
+        float[] somethingHad = {0, 0, 0};
+        serverCheck(1, "(SOMETHING and CINDI, a husk each; SALLI to dodge)", player -> {
+            var level = player.serverLevel();
+            for (int i = 0; i < 2; i++) {
+                var victim = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                victim.moveTo(996.5 + i * 12, -60, 1009.5, 180, 0);
+                victim.setNoAi(true);
+                victim.addTag("somethingtarget" + i);
+                level.addFreshEntity(victim);
+                somethingHad[i] = victim.getHealth();
+            }
+            var something = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING).create(level);
+            something.moveTo(996.5, -60, 1007, 0, 0);
+            something.setOmoriLevel(25);
+            level.addFreshEntity(something);
+            var cindi = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.CINDI).create(level);
+            cindi.moveTo(1008.5, -60, 1007, 0, 0);
+            cindi.setOmoriLevel(40);
+            level.addFreshEntity(cindi);
+            var salli = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SALLI).create(level);
+            salli.moveTo(1002.5, -60, 1015, 0, 0);
+            salli.setNoAi(true);
+            salli.setOmoriLevel(40);
+            level.addFreshEntity(salli);
+            salli.act(com.omori.omorimod.something.SomethingSkill.DODGE, salli);
+            return true;
+        });
+        step(25, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002.5, -57.2, 1000), new Vec3(1002.5, -59, 1008.5)));
+        });
+        for (int s = 0; s < 6; s++) {
+            int n = s;
+            step(8, () -> screenshot("omoritest_something_acting_" + n + ".png"));
+        }
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        serverCheck(80, "SOMETHING's ENGULF takes 30% of a husk's most health; CINDI hurts hers; SALLI's dodge makes a hit miss", player -> {
+            var level = player.serverLevel();
+            float[] lost = new float[2];
+            for (int i = 0; i < 2; i++) {
+                int n = i;
+                var victim = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class, player.getBoundingBox().inflate(80),
+                        h -> h.getTags().contains("somethingtarget" + n));
+                lost[i] = victim.isEmpty() ? 99 : somethingHad[i] - victim.get(0).getHealth();
+            }
+            var salli = level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.SALLI).get(0);
+            float salliHad = salli.getHealth();
+            boolean first = salli.hurt(level.damageSources().playerAttack(player), 5), second = salli.hurt(level.damageSources().generic(), 5);
+            LOGGER.info("[OMORITEST] engulfed husk lost {} (of 20; engulfs are 6 each), cindi's husk lost {}; salli hit: {} then {} ({} -> {})",
+                    lost[0], lost[1], first, second, salliHad, salli.getHealth());
+            return lost[0] > 0 && Math.abs(lost[0] % 6) < 0.01F && lost[1] > 0 && !first && second;
+        });
+        serverCheck(1, "(gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        commands(1, "kill @e[type=husk,distance=..80]");
+        // SOMETHING never dies: 143 HEART, 143 DEFENSE (OMORI's armor: 95% of a hit), down to its last HEART at most.
+        serverCheck(1, "SOMETHING: 143 HEART and 143 DEFENSE (a hit of 20 takes 1); never dies (but /kill)", player -> {
+            var level = player.serverLevel();
+            var something = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING).create(level);
+            something.moveTo(1002.5, -60, 1006.5, 0, 0);
+            something.setNoAi(true);
+            something.setOmoriLevel(25);
+            level.addFreshEntity(something);
+            float heart = something.getMaxHealth(), somethingHad0 = something.getHealth();
+            double defense = com.omori.omorimod.stats.OmoriArmor.uncappedArmor(something);
+            something.hurt(level.damageSources().playerAttack(player), 20);
+            float took = somethingHad0 - something.getHealth();
+            something.invulnerableTime = 0;
+            something.hurt(level.damageSources().playerAttack(player), 1_000_000);
+            float left = something.getHealth();
+            boolean alive = something.isAlive();
+            something.invulnerableTime = 0;
+            something.kill();
+            LOGGER.info("[OMORITEST] SOMETHING: HEART {}/{}, DEFENSE {}, took {} of 20; after a huge hit {} (alive {}); /kill: alive {}",
+                    somethingHad0, heart, defense, took, left, alive, something.isAlive());
+            return heart == 143 && somethingHad0 == 143 && defense == 143 && Math.abs(took - 1) < 0.01F && alive && left == 1 && !something.isAlive();
+        });
+        step(25, () -> { });
+        serverCheck(1, "(gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        // The SOMETHINGS feel nothing: they come NEUTRAL (each kind, many times over) and no emotion takes.
+        serverCheck(1, "the SOMETHINGS come NEUTRAL and feel no emotion", player -> {
+            var level = player.serverLevel();
+            java.util.Set<com.omori.omorimod.emotion.Emotion> came = new java.util.HashSet<>();
+            boolean felt = false;
+            for (com.omori.omorimod.something.SomethingKind kind : somethings) {
+                for (int i = 0; i < 12; i++) {
+                    var mob = com.omori.omorimod.something.SomethingEntities.type(kind).create(level);
+                    mob.moveTo(1002.5, -60, 1020.5, 0, 0);
+                    mob.setNoAi(true);
+                    mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), net.minecraft.world.entity.MobSpawnType.SPAWN_EGG, null);
+                    level.addFreshEntity(mob);
+                    came.add(EmotionUtil.get(mob));
+                    for (com.omori.omorimod.emotion.Emotion emotion : new com.omori.omorimod.emotion.Emotion[]{com.omori.omorimod.emotion.Emotion.HAPPY,
+                            com.omori.omorimod.emotion.Emotion.SAD, com.omori.omorimod.emotion.Emotion.ANGRY, com.omori.omorimod.emotion.Emotion.AFRAID}) {
+                        felt |= EmotionUtil.setAndSync(mob, emotion);
+                    }
+                    felt |= EmotionUtil.get(mob) != com.omori.omorimod.emotion.Emotion.NEUTRAL;
+                    mob.discard();
+                }
+            }
+            LOGGER.info("[OMORITEST] SOMETHINGS came {}; felt something: {}", came, felt);
+            return came.equals(java.util.Set.of(com.omori.omorimod.emotion.Emotion.NEUTRAL)) && !felt;
+        });
+        step(1, () -> {
+            String[] names = {com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS).getDescription().getString(),
+                    com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER).getDescription().getString(),
+                    com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK).getDescription().getString()};
+            LOGGER.info("[OMORITEST] the fears' names: {}", java.util.Arrays.toString(names));
+            check("the fears are SOMETHING IN THE WALLS, IN THE WATER, IN THE DARK", names[0].equals("SOMETHING IN THE WALLS")
+                    && names[1].equals("SOMETHING IN THE WATER") && names[2].equals("SOMETHING IN THE DARK"));
+        });
+        // The fear of spiders brings BABY SPIDERS about it while it is after someone.
+        serverCheck(1, "(the fear of spiders, after a husk)", player -> {
+            var level = player.serverLevel();
+            var victim = net.minecraft.world.entity.EntityType.HUSK.create(level);
+            victim.moveTo(1002.5, -60, 1014.5, 180, 0);
+            victim.setNoAi(true);
+            // (Tough: alive when it calls them, 7.5 s on, whatever it does to the husk meanwhile.)
+            victim.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            victim.setHealth(1000);
+            level.addFreshEntity(victim);
+            var walls = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS).create(level);
+            walls.moveTo(1002.5, -60, 1006.5, 0, 0);
+            walls.setOmoriLevel(43);
+            level.addFreshEntity(walls);
+            return true;
+        });
+        serverCheck(320, "the fear of spiders brought BABY SPIDERS", player -> {
+            int babies = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.BABY_SPIDER).size();
+            LOGGER.info("[OMORITEST] baby spiders: {}", babies);
+            return babies >= 2;
+        });
+        step(0, () -> {
+            mc.options.hideGui = true;
+            com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(1002.5, -57, 997), new Vec3(1002.5, -58, 1008)));
+        });
+        step(2, () -> screenshot("omoritest_something_walls.png"));
+        step(0, () -> {
+            com.omori.omorimod.client.CameraFix.cameraOn(mc.player);
+            mc.options.hideGui = false;
+        });
+        // The BABY SPIDERS it brought give OMORI nothing beaten (no CLAMS, no EXP); one that came by itself does.
+        commands(1, "class @s omori");
+        serverCheck(1, "the BABY SPIDERS the fear of spiders brought give nothing beaten; one come by itself does", player -> {
+            var level = player.serverLevel();
+            var brought = level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.BABY_SPIDER && m.isAlive()).get(0);
+            int clamsHad = ClamsUtil.get(player);
+            long exp = OmoriExp.getTotal(player);
+            brought.hurt(player.damageSources().playerAttack(player), 10000);
+            int orbs = level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, brought.getBoundingBox().inflate(4)).size();
+            boolean nothing = !brought.isAlive() && ClamsUtil.get(player) == clamsHad && OmoriExp.getTotal(player) == exp && orbs == 0;
+            var own = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.BABY_SPIDER).create(level);
+            own.moveTo(1008.5, -60, 1010.5, 0, 0);
+            own.setNoAi(true);
+            own.setOmoriLevel(43);
+            own.finalizeSpawn(level, level.getCurrentDifficultyAt(own.blockPosition()), net.minecraft.world.entity.MobSpawnType.SPAWN_EGG, null);
+            level.addFreshEntity(own);
+            own.hurt(player.damageSources().playerAttack(player), 10000);
+            LOGGER.info("[OMORITEST] baby spiders beaten: brought: CLAMS {} EXP {} orbs {}; come by itself: CLAMS {} -> {}, EXP {} -> {}", clamsHad, exp, orbs,
+                    clamsHad, ClamsUtil.get(player), exp, OmoriExp.getTotal(player));
+            return nothing && ClamsUtil.get(player) > clamsHad && OmoriExp.getTotal(player) > exp;
+        });
+        commands(1, "class @s none");
+        serverCheck(1, "(gone)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        });
+        commands(1, "kill @e[type=husk,distance=..80]");
+        // The fears' bars: OMORI's enemy box at the top of the screen, one under the other; off the screen as soon as the
+        // player is in another world, and once the fear is dead (none left after going there and back either).
+        commands(1, "tp @s 1002.5 -60 1000.5 0 0");
+        serverCheck(1, "(the fears of drowning and of heights, near)", player -> {
+            var level = player.serverLevel();
+            com.omori.omorimod.something.SomethingKind[] fears = {com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER,
+                    com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK};
+            for (int i = 0; i < fears.length; i++) {
+                var fear = com.omori.omorimod.something.SomethingEntities.type(fears[i]).create(level);
+                fear.moveTo(998.5 + i * 8, -60, 1010.5, 180, 0);
+                fear.setNoAi(true);
+                fear.setOmoriLevel(45);
+                fear.addTag("fearbar");
+                level.addFreshEntity(fear);
+            }
+            return true;
+        });
+        step(30, () -> check("fears near: their bars, as OMORI's enemy box",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500));
+        step(1, () -> screenshot("omoritest_fear_bars.png"));
+        serverCheck(1, "(the fear of drowning hurt: 40% of it left)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.kind() == com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER).forEach(m -> m.setHealth(m.getMaxHealth() * 0.4F));
+            return true;
+        });
+        step(30, () -> screenshot("omoritest_fear_bars_hurt.png"));
+        // (The server may lag behind making the nether: each check once the player has been there a while.)
+        commands(1, "execute in minecraft:the_nether run tp @s 0 130 0 0 0");
+        checkOnceIn(net.minecraft.world.level.Level.NETHER, 30, "gone to another world: no fear's bar left on the screen",
+                () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000);
+        step(1, () -> screenshot("omoritest_fear_bars_elsewhere.png"));
+        commands(1, "execute in minecraft:overworld run tp @s 1002.5 -60 1000.5 0 0");
+        checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 40, "back near them: their bars again",
+                () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn < 500);
+        serverCheck(1, "(the fears dead)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(80),
+                    m -> m.getTags().contains("fearbar")).forEach(net.minecraft.world.entity.LivingEntity::kill);
+            return true;
+        });
+        step(40, () -> check("the fears dead: their bars gone",
+                net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000));
+        commands(1, "execute in minecraft:the_nether run tp @s 0 130 0 0 0");
+        checkOnceIn(net.minecraft.world.level.Level.NETHER, 20, "(in the nether again)", () -> true);
+        commands(1, "execute in minecraft:overworld run tp @s 1002.5 -60 1000.5 0 0");
+        checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 40, "there and back after they died: still no bar",
+                () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.FearBossBars.lastDrawn > 1000);
+        commands(1, "class @s omori");
+        serverCheck(2, "a fear beaten by OMORI gives 10000 EXP and 1000 CLAMS more", player -> {
+            var level = player.serverLevel();
+            var dark = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK).create(level);
+            dark.moveTo(1002.5, -60, 1006.5, 0, 0);
+            dark.setNoAi(true);
+            dark.setOmoriLevel(45);
+            level.addFreshEntity(dark);
+            int exp = com.omori.omorimod.exp.OmoriExp.getTotal(player), clamsHad = com.omori.omorimod.clams.ClamsUtil.get(player);
+            boolean hurtOk = dark.hurt(player.damageSources().playerAttack(player), 100000);
+            LOGGER.info("[OMORITEST] fear hit: {}, alive {}, health {}, removed {}", hurtOk, dark.isAlive(), dark.getHealth(), dark.isRemoved());
+            int gotExp = com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp, gotClams = com.omori.omorimod.clams.ClamsUtil.get(player) - clamsHad;
+            LOGGER.info("[OMORITEST] fear beaten: {} EXP, {} CLAMS (its HEART {})", gotExp, gotClams, dark.getMaxHealth());
+            return gotExp == 10000 && gotClams == Math.round(dark.getMaxHealth() / 2) + 1000;
+        });
+        commands(1, "class @s none");
+        // The glitches' eggs: in the hotbar, big.
+        step(1, () -> {
+            for (int i = 0; i < 9; i++) {
+                var egg = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("omori",
+                        com.omori.omorimod.glitch.GlitchKind.values()[i].id + "_spawn_egg"));
+                mc.player.getInventory().setItem(i, new net.minecraft.world.item.ItemStack(egg));
+            }
+            check("the glitches' eggs are their own items", mc.player.getInventory().getItem(0).getItem() != net.minecraft.world.item.Items.AIR);
+        });
+        step(10, () -> screenshot("omoritest_glitch_eggs.png"));
+        step(3, () -> screenshot("omoritest_glitch_eggs_2.png"));
+        serverCheck(1, "(hotbar emptied, the difficulty as it was)", player -> {
+            for (int i = 0; i < 9; i++) {
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+            player.server.setDifficulty(net.minecraft.world.Difficulty.byName(somethingDifficulty[0]), true);
+            return true;
+        });
+        section("foe_emotions");
+        // The foes' hits on OMORI as OMORI's formula has them (ATTACK x 2 - DEFENSE), whatever its emotion: ANGRY (DEFENSE
+        // halved) takes a little more, SAD (a quarter more DEFENSE) a little less, not the armor curve's lot; SCREAM: its
+        // DEFENSE takes nothing. Real hits: within the variance (+-20%), SAD paying its share with JUICE.
+        String[] foeDifficulty = {"normal"};
+        serverCheck(1, "(difficulty normal)", player -> {
+            foeDifficulty[0] = player.server.getWorldData().getDifficulty().getKey();
+            return true;
+        });
+        commands(2, "difficulty normal", "class @s omori", "gamemode survival", "effect clear @s",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        com.omori.omorimod.emotion.Emotion[] felt = {com.omori.omorimod.emotion.Emotion.NEUTRAL, com.omori.omorimod.emotion.Emotion.HAPPY,
+                com.omori.omorimod.emotion.Emotion.ECSTATIC, com.omori.omorimod.emotion.Emotion.MANIC, com.omori.omorimod.emotion.Emotion.SAD,
+                com.omori.omorimod.emotion.Emotion.DEPRESSED, com.omori.omorimod.emotion.Emotion.MISERABLE, com.omori.omorimod.emotion.Emotion.ANGRY,
+                com.omori.omorimod.emotion.Emotion.ENRAGED, com.omori.omorimod.emotion.Emotion.FURIOUS};
+        serverCheck(1, "each emotion: a level 45 fear's hit takes from a level 45 OMORI what OMORI's formula says", player -> {
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 45);
+            var level = player.serverLevel();
+            var dark = com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK).create(level);
+            dark.moveTo(player.getX() + 3, player.getY(), player.getZ(), 90, 0);
+            dark.setNoAi(true);
+            dark.setOmoriLevel(45);
+            dark.addTag("foeemotions");
+            level.addFreshEntity(dark);
+            var stats = com.omori.omorimod.stats.OmoriStats.forLevel(45);
+            float meant = com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK.share() * (float) stats.heart();
+            boolean ok = true;
+            for (com.omori.omorimod.emotion.Emotion emotion : felt) {
+                com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, emotion);
+                com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+                float defense = (float) com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
+                float omoriDefense = (float) (stats.defense() * com.omori.omorimod.stats.EmotionEffects.of(emotion).defense());
+                float taken = dark.damageTo(player);
+                float expected = Math.max(1, meant + (float) stats.defense() - omoriDefense);
+                float screamed = dark.damageTo(player, 0.4F, true);
+                LOGGER.info("[OMORITEST] {}: DEFENSE {} (OMORI's {}), a hit takes {} (OMORI's formula {}); a hit through DEFENSE {} (of {})",
+                        emotion, defense, omoriDefense, taken, expected, screamed, 0.4F * stats.heart());
+                ok &= Math.abs(defense - omoriDefense) <= 1 && Math.abs(taken - expected) <= 1.01F
+                        && Math.abs(screamed - 0.4F * (float) stats.heart()) < 0.5F;
+            }
+            return ok;
+        });
+        float[] realHit = {0, 0, 0};
+        for (com.omori.omorimod.emotion.Emotion emotion : new com.omori.omorimod.emotion.Emotion[]{com.omori.omorimod.emotion.Emotion.ANGRY,
+                com.omori.omorimod.emotion.Emotion.SAD, com.omori.omorimod.emotion.Emotion.NEUTRAL}) {
+            serverCheck(5, "a real hit of the fear on OMORI " + emotion + ": OMORI's formula, +-20% (HEART and JUICE)", player -> {
+                var dark = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(10),
+                        m -> m.getTags().contains("foeemotions")).get(0);
+                com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, emotion);
+                com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+                player.setHealth(player.getMaxHealth());
+                com.omori.omorimod.juice.Juice juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+                com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+                player.invulnerableTime = 0;
+                float hp = player.getHealth();
+                int juiceHad = com.omori.omorimod.juice.JuiceUtil.get(player).current();
+                dark.doHurtTarget(player);
+                var stats = com.omori.omorimod.stats.OmoriStats.forLevel(45);
+                float expected = Math.max(1, com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK.share() * (float) stats.heart()
+                        + (float) stats.defense() * (1 - (float) com.omori.omorimod.stats.EmotionEffects.of(emotion).defense()))
+                        * (float) com.omori.omorimod.stats.EmotionEffects.damageTaken(emotion);
+                float lost = hp - player.getHealth(), juiceLost = juiceHad - com.omori.omorimod.juice.JuiceUtil.get(player).current();
+                LOGGER.info("[OMORITEST] the fear hits OMORI {}: {} HEART + {} JUICE (OMORI's formula {})", emotion, lost, juiceLost, expected);
+                // (SAD: its share from JUICE, rounded up to whole points.)
+                float all = lost + juiceLost;
+                return all >= expected * 0.79F && all <= expected * 1.21F + 1;
+            });
+        }
+        // Weak hits on a tough OMORI: a level 40 SHADY MOLE? on a level 50 OMORI, five hits each NEUTRAL, ANGRY, SAD: every
+        // one OMORI's formula +-20% (the variance on what it takes, not on the armor curve's steep end).
+        for (com.omori.omorimod.emotion.Emotion emotion : new com.omori.omorimod.emotion.Emotion[]{com.omori.omorimod.emotion.Emotion.NEUTRAL,
+                com.omori.omorimod.emotion.Emotion.ANGRY, com.omori.omorimod.emotion.Emotion.SAD}) {
+            serverCheck(2, "a level 40 SHADY MOLE?'s weak hits on a level 50 OMORI " + emotion + ": OMORI's formula +-20%, each", player -> {
+                com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 50);
+                var mole = spawnGlitch(player.serverLevel(), com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE, 3, player.getX() - 2, player.getY(), player.getZ(), 270, false);
+                mole.setOmoriLevel(40);
+                mole.setData(com.omori.omorimod.ModAttachments.EMOTION, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+                com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, emotion);
+                com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+                var mine = com.omori.omorimod.stats.OmoriStats.forLevel(50).withEmotion(emotion);
+                var its = com.omori.omorimod.stats.OmoriStats.forLevel(40);
+                float expected = Math.max(1, com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE.share() * (float) its.heart()
+                        + (float) its.defense() - (float) mine.defense()) * (float) com.omori.omorimod.stats.EmotionEffects.damageTaken(emotion);
+                boolean ok = true;
+                java.util.List<Float> took = new java.util.ArrayList<>();
+                for (int i = 0; i < 5; i++) {
+                    player.setHealth(player.getMaxHealth());
+                    com.omori.omorimod.juice.Juice juice = com.omori.omorimod.juice.JuiceUtil.get(player);
+                    com.omori.omorimod.juice.JuiceUtil.setAndSync(player, juice.withCurrent(juice.max()));
+                    int juiceHad = juice.max();
+                    player.invulnerableTime = 0;
+                    player.hurt(player.damageSources().mobAttack(mole), mole.damageTo(player));
+                    float all = player.getMaxHealth() - player.getHealth() + juiceHad - com.omori.omorimod.juice.JuiceUtil.get(player).current();
+                    took.add(all);
+                    ok &= all >= expected * 0.79F && all <= expected * 1.21F + 1;
+                }
+                LOGGER.info("[OMORITEST] level 40 SHADY MOLE? on a level 50 OMORI {}: took {} (OMORI's formula {})", emotion, took, expected);
+                mole.discard();
+                return ok;
+            });
+        }
+        // emotions.multiplyDamageTaken (on by default): SAD / ANGRY leave DEFENSE alone and change the damage taken, for
+        // anyone (a husk too); off, they change DEFENSE as in OMORI.
+        serverCheck(1, "SAD / ANGRY change the damage taken, not DEFENSE (a husk too); with the config off, DEFENSE", player -> {
+            var level = player.serverLevel();
+            boolean ok = com.omori.omorimod.stats.OmoriStatsConfig.emotionsMultiplyDamage();
+            float[] took = new float[3];
+            com.omori.omorimod.emotion.Emotion[] three = {com.omori.omorimod.emotion.Emotion.NEUTRAL,
+                    com.omori.omorimod.emotion.Emotion.ANGRY, com.omori.omorimod.emotion.Emotion.SAD};
+            for (int i = 0; i < 3; i++) {
+                var emoHusk = net.minecraft.world.entity.EntityType.HUSK.create(level);
+                emoHusk.moveTo(player.getX() + 3, player.getY(), player.getZ() + 3 * i, 0, 0);
+                emoHusk.setNoAi(true);
+                level.addFreshEntity(emoHusk);
+                com.omori.omorimod.emotion.EmotionUtil.setAndSync(emoHusk, three[i]);
+                float hp = emoHusk.getHealth();
+                int juice = com.omori.omorimod.juice.JuiceUtil.get(emoHusk).current();
+                emoHusk.hurt(level.damageSources().cactus(), 10);
+                took[i] = hp - emoHusk.getHealth() + juice - com.omori.omorimod.juice.JuiceUtil.get(emoHusk).current();
+                emoHusk.discard();
+            }
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.ANGRY);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            double angryDefense = com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
+            com.omori.omorimod.stats.OmoriStatsConfig.setEmotionsMultiplyDamage(false);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            double angryDefenseOff = com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
+            double takenOff = com.omori.omorimod.stats.EmotionEffects.damageTaken(com.omori.omorimod.emotion.Emotion.ANGRY);
+            com.omori.omorimod.stats.OmoriStatsConfig.setEmotionsMultiplyDamage(true);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            double defense = com.omori.omorimod.stats.OmoriStats.forLevel(50).defense();
+            LOGGER.info("[OMORITEST] a husk took {} NEUTRAL, {} ANGRY, {} SAD (HEART + JUICE); OMORI ANGRY DEFENSE {} (config off {}, of {}), x{} taken with it off",
+                    took[0], took[1], took[2], angryDefense, angryDefenseOff, defense, takenOff);
+            return ok && Math.abs(took[1] / took[0] - 1.2F) < 0.02F && Math.abs(took[2] / took[0] - 0.9F) < 0.06F
+                    && Math.abs(angryDefense - defense) < 0.01 && Math.abs(angryDefenseOff - defense * 0.5) < 0.01 && takenOff == 1;
+        });
+        serverCheck(1, "(the fear gone, OMORI NEUTRAL, the difficulty as it was)", player -> {
+            player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class, player.getBoundingBox().inflate(10),
+                    m -> m.getTags().contains("foeemotions")).forEach(net.minecraft.world.entity.Entity::discard);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            player.setHealth(player.getMaxHealth());
+            player.server.setDifficulty(net.minecraft.world.Difficulty.byName(foeDifficulty[0]), true);
+            return true;
+        });
+        commands(1, "class @s none", "gamemode creative");
+
+        section("fear_stats");
+        // The fears stronger in the order they are met: IN THE DARK, IN THE WALLS, IN THE WATER (levels, HEART, hits).
+        serverCheck(1, "the fears stronger in turn: IN THE DARK, IN THE WALLS, IN THE WATER", player -> {
+            com.omori.omorimod.something.SomethingKind[] order = {com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK,
+                    com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS, com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WATER};
+            boolean stronger = true;
+            float heartWas = 0, hitWas = 0;
+            int levelWas = 0;
+            for (var kind : order) {
+                var mob = com.omori.omorimod.something.SomethingEntities.type(kind).create(player.serverLevel());
+                mob.setOmoriLevel(kind.mostLevel());
+                float heart = mob.getMaxHealth(), hit = kind.share() * com.omori.omorimod.stats.OmoriStats.forLevel(kind.mostLevel()).heart();
+                LOGGER.info("[OMORITEST] {}: levels {}-{}, HEART {} at its most, a hit {} ({} of HEART)", kind, kind.fewestLevel(), kind.mostLevel(), heart, hit, kind.share());
+                stronger &= kind.fewestLevel() > levelWas && heart > heartWas && hit > hitWas;
+                levelWas = kind.fewestLevel();
+                heartWas = heart;
+                hitWas = hit;
+                mob.discard();
+            }
+            return stronger;
+        });
+
+        section("foe_config");
+        // OMORI's enemies as strong for OMORI as its table (omori-server.toml) makes it: with the table as it comes, as ever;
+        // OMORI hitting harder there (ATTACK, SPEED, LUCK, HIT), their HEART as much bigger, so beating them takes as long;
+        // OMORI's HEART bigger, their hits as much harder; SOMETHING itself keeps its HEART and DEFENSE. Reloaded, those
+        // already there take theirs again (hurt staying as hurt); the table back, they are as they were.
+        java.util.List<java.util.List<? extends Integer>> tableWas = new java.util.ArrayList<>();
+        java.util.List<com.omori.omorimod.foe.OmoriFoe> configFoes = new java.util.ArrayList<>();
+        float[] configHeartWas = new float[3], configHitWas = new float[3];
+        int[] configLevels = {12, 45, 25};
+        var configTable = java.util.List.of(com.omori.omorimod.stats.OmoriStatsConfig.HEART, com.omori.omorimod.stats.OmoriStatsConfig.ATTACK,
+                com.omori.omorimod.stats.OmoriStatsConfig.SPEED, com.omori.omorimod.stats.OmoriStatsConfig.LUCK, com.omori.omorimod.stats.OmoriStatsConfig.HIT);
+        commands(1, "gamemode creative");
+        serverCheck(1, "the table as it comes: OMORI hitting as hard as ever at every level, three enemies as ever (one half hurt)", player -> {
+            boolean asItComes = true, asHard = true;
+            for (int level = 1; level <= 50; level++) {
+                asItComes &= com.omori.omorimod.stats.OmoriStats.forLevel(level).equals(com.omori.omorimod.stats.OmoriStats.defaultsForLevel(level));
+                asHard &= com.omori.omorimod.foe.OmoriFoe.offenseRatio(level) == 1;
+            }
+            configTable.forEach(value -> tableWas.add(java.util.List.copyOf(value.get())));
+            configFoes.add(com.omori.omorimod.glitch.GlitchEntities.type(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY).create(player.serverLevel()));
+            configFoes.add(com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_WALLS).create(player.serverLevel()));
+            configFoes.add(com.omori.omorimod.something.SomethingEntities.type(com.omori.omorimod.something.SomethingKind.SOMETHING).create(player.serverLevel()));
+            for (int i = 0; i < configFoes.size(); i++) {
+                var configFoe = configFoes.get(i);
+                configFoe.setNoAi(true);
+                configFoe.moveTo(player.getX() + 4 + 4 * i, player.getY(), player.getZ() + 6, 0, 0);
+                configFoe.setOmoriLevel(configLevels[i]);
+                player.serverLevel().addFreshEntity(configFoe);
+                configHeartWas[i] = configFoe.getMaxHealth();
+                configHitWas[i] = configFoe.omoriDamage();
+            }
+            var bunny = configFoes.get(0);
+            bunny.setHealth(bunny.getMaxHealth() / 2);
+            float bunnyHeart = Math.max(1, Math.round(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY.hits()
+                    * com.omori.omorimod.foe.OmoriFoe.omoriHit(com.omori.omorimod.stats.OmoriStats.forLevel(configLevels[0]))));
+            LOGGER.info("[OMORITEST] table as it comes {}, ratio 1 everywhere {}; HEART {} / {} / {}, hits {} / {} / {} (bunny as before: {})",
+                    asItComes, asHard, configHeartWas[0], configHeartWas[1], configHeartWas[2], configHitWas[0], configHitWas[1], configHitWas[2], bunnyHeart);
+            return asItComes && asHard && configHeartWas[0] == bunnyHeart
+                    && configHeartWas[2] == com.omori.omorimod.something.SomethingMob.SOMETHING_HEART;
+        });
+        serverCheck(1, "(the table changed: HEART x1.5, ATTACK x2, SPEED +100, LUCK 50, HIT 80; reloaded)", player -> {
+            com.omori.omorimod.stats.OmoriStatsConfig.HEART.set(tableWas.get(0).stream().map(v -> (int) Math.round(v * 1.5)).toList());
+            com.omori.omorimod.stats.OmoriStatsConfig.ATTACK.set(tableWas.get(1).stream().map(v -> v * 2).toList());
+            com.omori.omorimod.stats.OmoriStatsConfig.SPEED.set(tableWas.get(2).stream().map(v -> v + 100).toList());
+            com.omori.omorimod.stats.OmoriStatsConfig.LUCK.set(java.util.Collections.nCopies(50, 50));
+            com.omori.omorimod.stats.OmoriStatsConfig.HIT.set(java.util.Collections.nCopies(50, 80));
+            // (What OmoriStatsApplier does as omori-server.toml reloads.)
+            com.omori.omorimod.stats.OmoriStats.tableChanged();
+            return com.omori.omorimod.stats.OmoriStats.forLevel(12).hit() == 80;
+        });
+        serverCheck(5, "their HEART as much bigger as OMORI hits harder (the hurt one still half hurt), their hits as much harder as OMORI's HEART", player -> {
+            boolean ok = true;
+            for (int i = 0; i < configFoes.size(); i++) {
+                var configFoe = configFoes.get(i);
+                var now = com.omori.omorimod.stats.OmoriStats.forLevel(configLevels[i]);
+                var was = com.omori.omorimod.stats.OmoriStats.defaultsForLevel(configLevels[i]);
+                // (OMORI's hit, landing HIT% of the times, critical LUCK% of them (x1.5 +2), as often as its SPEED lets it.)
+                java.util.function.ToDoubleFunction<com.omori.omorimod.stats.OmoriStats> offense = s -> s.hit() / 100
+                        * (com.omori.omorimod.foe.OmoriFoe.omoriHit(s) * (1 + 0.5 * s.luck() / 100) + 2 * s.luck() / 100) * (1 + s.speed() / 200);
+                double ratio = offense.applyAsDouble(now) / offense.applyAsDouble(was);
+                double hitRatio = (double) now.heart() / was.heart();
+                // (Its HEART: its Minecraft health, times how much less of each hit it takes over a mob's 1024.)
+                float heart = configFoe.getMaxHealth() * configFoe.heartScale();
+                LOGGER.info("[OMORITEST] {} level {}: OMORI {}x as hard -> HEART {} (health {} x {}, was {}), its hit {} (was {}, OMORI's HEART {}x)",
+                        configFoe.getType().getDescriptionId(), configLevels[i], ratio, heart, configFoe.getMaxHealth(), configFoe.heartScale(),
+                        configHeartWas[i], configFoe.omoriDamage(), configHitWas[i], hitRatio);
+                // (SOMETHING itself: its 143 HEART and DEFENSE whatever the table says.)
+                double grows = i == 2 ? 1 : ratio;
+                ok &= ratio > 1.5 && Math.abs(heart - configHeartWas[i] * grows) <= 0.5 * grows + 0.51
+                        && Math.abs(configFoe.omoriDamage() - configHitWas[i] * hitRatio) < 0.05;
+            }
+            var something = configFoes.get(2);
+            LOGGER.info("[OMORITEST] SOMETHING: HEART {}, armor {}", something.getMaxHealth(), something.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR));
+            ok &= something.getMaxHealth() == com.omori.omorimod.something.SomethingMob.SOMETHING_HEART
+                    && something.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR) == com.omori.omorimod.something.SomethingMob.SOMETHING_DEFENSE;
+            // IN THE WALLS past a mob's 1024: a hit of 100 takes as much less of its health.
+            var walls = configFoes.get(1);
+            float wallsWas = walls.getHealth();
+            walls.hurt(player.damageSources().generic(), 100);
+            LOGGER.info("[OMORITEST] IN THE WALLS: health {} / {} (x {}), a hit of 100 took {}", walls.getHealth(), walls.getMaxHealth(),
+                    walls.heartScale(), wallsWas - walls.getHealth());
+            ok &= walls.getMaxHealth() == 1024 && walls.heartScale() > 1
+                    && Math.abs((wallsWas - walls.getHealth()) * walls.heartScale() - 100) < 0.5;
+            var bunny = configFoes.get(0);
+            var fresh = com.omori.omorimod.glitch.GlitchEntities.type(com.omori.omorimod.glitch.GlitchKind.BUG_BUNNY).create(player.serverLevel());
+            fresh.setOmoriLevel(configLevels[0]);
+            LOGGER.info("[OMORITEST] the hurt one {} / {}; a new one {}", bunny.getHealth(), bunny.getMaxHealth(), fresh.getMaxHealth());
+            ok &= Math.abs(bunny.getHealth() / bunny.getMaxHealth() - 0.5F) < 0.02F && fresh.getMaxHealth() == bunny.getMaxHealth();
+            fresh.discard();
+            return ok;
+        });
+        serverCheck(1, "(the table back as it was; reloaded)", player -> {
+            for (int i = 0; i < configTable.size(); i++) {
+                configTable.get(i).set(tableWas.get(i));
+            }
+            com.omori.omorimod.stats.OmoriStats.tableChanged();
+            return true;
+        });
+        serverCheck(5, "the table back: the enemies as they were (the hurt one still half hurt)", player -> {
+            boolean ok = true;
+            for (int i = 0; i < configFoes.size(); i++) {
+                var configFoe = configFoes.get(i);
+                LOGGER.info("[OMORITEST] {}: HEART {} (was {}), its hit {} (was {})", configFoe.getType().getDescriptionId(), configFoe.getMaxHealth(), configHeartWas[i], configFoe.omoriDamage(), configHitWas[i]);
+                ok &= configFoe.getMaxHealth() == configHeartWas[i] && configFoe.heartScale() == 1 && Math.abs(configFoe.omoriDamage() - configHitWas[i]) < 0.001;
+            }
+            var bunny = configFoes.get(0);
+            ok &= Math.abs(bunny.getHealth() / bunny.getMaxHealth() - 0.5F) < 0.02F;
+            configFoes.forEach(net.minecraft.world.entity.Entity::discard);
+            return ok;
+        });
+
+        section("fear_arenas.setup");
+        // The fears' arenas: in by /fear ... face; the fear there 3 s later; its place changing as its HEART goes; beaten,
+        // the fear overcome, and 5 s later back where one was.
+        commands(1, "class @s omori", "gamemode creative", "effect clear @s", "emotion @s neutral", "time set noon",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverCheck(1, "(OMORI level 50, afraid of everything)", player -> {
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 50);
+            for (com.omori.omorimod.headspace.HsFear.Kind kind : com.omori.omorimod.headspace.HsFear.Kind.values()) {
+                com.omori.omorimod.headspace.Headspace.setOvercome(player, kind, false);
+                com.omori.omorimod.headspace.Headspace.setOvercomeElsewhere(player, kind, false);
+            }
+            return true;
+        });
+        section("fear_arenas.mari");
+        // "Mari?" following OMORI does not go into the arenas: back at her picnic, waiting, without a word (she only says
+        // she will wait as OMORI goes into WHITE SPACE).
+        serverCheck(20, "(\"Mari?\" following; her picnic's chunk loaded, to see her there)", player -> {
+            forcePicnicChunk(player, true);
+            return com.omori.omorimod.headspace.MariStory.summonFor(player) != null;
+        });
+        step(40, () -> { });
+        commands(1, "fear @s spiders face");
+        checkOnceIn(com.omori.omorimod.fear.FearArena.LEVEL, 10, "(in the arena with \"Mari?\" left behind)", () -> true);
+        serverCheck(1, "\"Mari?\" not along in the arena: back at her picnic, waiting for OMORI", player -> {
+            var forest = player.server.getLevel(com.omori.omorimod.headspace.Headspace.LEVEL);
+            boolean waits = forest != null && !forest.getEntities(com.omori.omorimod.hangman.ModEntities.MARI.get(),
+                    m -> player.getUUID().equals(m.waitingFor())).isEmpty();
+            LOGGER.info("[OMORITEST] maris in the arena {}, waiting at her picnic {}", maris(player).size(), waits);
+            forcePicnicChunk(player, false);
+            return maris(player).isEmpty() && waits;
+        });
+        step(1, () -> {
+            var mariSaid = com.omori.omorimod.client.OmoriMessageBox.currentText();
+            check("...without a word", mariSaid == null || !mariSaid.getString().equals(net.minecraft.network.chat.Component.translatable("headspace.omori.mari.waits").getString()));
+        });
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 20, "(out of the arena again)", () -> true);
+        // (The black hands that come at their times, only when the tests say.)
+        section("fear_arenas.setup");
+        step(0, () -> com.omori.omorimod.fear.FearArena.grabsForTests(false));
+        step(0, () -> com.omori.omorimod.fear.FearArena.climbsForTests(false));
+        for (com.omori.omorimod.fear.FearArena.Arena arena : com.omori.omorimod.fear.FearArena.Arena.values()) {
+            String id = arena.id();
+            // (Each arena a part of its own, -Psections=fear_arenas.spiders...: the arenas' setup and end come with it.)
+            section("fear_arenas." + id);
+            commands(1, "fear @s " + id + " face");
+            checkOnceIn(com.omori.omorimod.fear.FearArena.LEVEL, 20, "(" + id + ": in its arena)", () -> true);
+            serverCheck(1, id + ": in the house of its arena (the fear of drowning: fallen into its water), a fight going on", player -> {
+                Vec3 entry = arena.entry();
+                LOGGER.info("[OMORITEST] {} arena: at {} (entry {}), in water {}", id, player.position(), entry, player.isInWater());
+                boolean there = arena == com.omori.omorimod.fear.FearArena.Arena.DROWNING
+                        ? com.omori.omorimod.fear.FearArena.inWell(player) && player.isInWater() && Math.abs(player.getX() - entry.x) < 2
+                        : player.position().distanceTo(entry) < 2;
+                return com.omori.omorimod.fear.FearArena.isIn(player.level()) && there && com.omori.omorimod.fear.FearArena.fighting(arena);
+            });
+            step(2, () -> mc.options.hideGui = true);
+            step(3, () -> screenshot("omoritest_arena_" + id + "_entry.png"));
+            boolean heights = arena == com.omori.omorimod.fear.FearArena.Arena.HEIGHTS;
+            if (heights) {
+                heightsReveal(arena);
+            } else if (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS) {
+                spidersReveal(arena);
+            } else {
+                step(70, () -> { });
+            }
+            serverCheck(1, id + ": its fear is there, NEUTRAL, of its levels", player -> {
+                var fears = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                        new net.minecraft.world.phys.AABB(arena.x - 40, -64, -40, arena.x + 40, 320, 100), m -> m.getTags().contains(com.omori.omorimod.fear.FearArena.TAG));
+                LOGGER.info("[OMORITEST] {} fear: {}", id, fears.stream().map(m -> m.kind() + " level " + m.omoriLevel() + " at " + m.position()).toList());
+                return fears.size() == 1 && fears.get(0).kind() == arena.kind && fears.get(0).omoriLevel() == Math.min(50, arena.kind.mostLevel())
+                        && com.omori.omorimod.emotion.EmotionUtil.get(fears.get(0)) == com.omori.omorimod.emotion.Emotion.NEUTRAL;
+            });
+            if (arena == com.omori.omorimod.fear.FearArena.Arena.DROWNING) {
+                serverCheck(1, "drowning: more black hands at each bottom the deeper; at the very bottom nothing else grows", player -> {
+                    var level = player.serverLevel();
+                    int[] hands = new int[3];
+                    int weed = 0;
+                    var p = new net.minecraft.core.BlockPos.MutableBlockPos();
+                    for (int stage = 1; stage <= 3; stage++) {
+                        int bottom = com.omori.omorimod.fear.FearArena.wellBottom(stage);
+                        for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) for (int y = bottom + 1; y <= bottom + 6; y++) {
+                            var state = level.getBlockState(p.set(arena.x + x, y, z));
+                            if (state.is(com.omori.omorimod.fear.FearArenaBlocks.HAND_UP.get())) hands[stage - 1]++;
+                            if (stage == 3 && (state.is(net.minecraft.world.level.block.Blocks.KELP) || state.is(net.minecraft.world.level.block.Blocks.SEAGRASS)
+                                    || state.is(net.minecraft.world.level.block.Blocks.KELP_PLANT))) weed++;
+                        }
+                    }
+                    LOGGER.info("[OMORITEST] drowning hands by stage: {}, weed at the bottom {}", java.util.Arrays.toString(hands), weed);
+                    return hands[0] > 0 && hands[1] > hands[0] && hands[2] > hands[1] && weed == 0;
+                });
+                step(1, () -> check("drowning: the bottom's dark there from the first stage", com.omori.omorimod.client.FearArenaClient.wellDarkness() > 0.5F));
+            }
+            // Next to the fear, its place seen.
+            serverCheck(1, "(" + id + ": next to the fear)", player -> {
+                Vec3 at = arena.fearAt();
+                player.teleportTo(at.x, at.y + 0.2, at.z + (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS || heights ? 7 : -7));
+                var fear = fearOf(player, arena);
+                fear.setNoAi(true);
+                return true;
+            });
+            // (The fear of heights: from behind the player on the landing; the fear of drowning: where it is now, from the
+            // water before it.)
+            boolean drowning = arena == com.omori.omorimod.fear.FearArena.Arena.DROWNING;
+            step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
+            step(3, () -> screenshot("omoritest_arena_" + id + "_fight.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            if (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS) {
+                spidersClimbs(arena);
+            }
+            if (drowning) {
+                commands(1, "gamemode survival");
+                breathGoing(1, 4);
+                blackHandGrab(arena, 1, true);
+                commands(1, "gamemode creative");
+            }
+            int[] arenaBefore = {0};
+            // (The fear of drowning's floors give way once the screen is all black.)
+            int settle = drowning ? com.omori.omorimod.fear.FearArena.BLACK_IN + 8 : 5;
+            serverCheck(1, "(" + id + ": the fear at 60%)", player -> {
+                arenaBefore[0] = arenaCount(player, arena);
+                var fear = fearOf(player, arena);
+                fear.setHealth(fear.getMaxHealth() * 0.6F);
+                return true;
+            });
+            step(settle, () -> { });
+            serverCheck(1, id + ": phase 2, its place changed", player -> {
+                int after = arenaCount(player, arena);
+                LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
+                return com.omori.omorimod.fear.FearArena.phase(arena) == 2 && (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS ? after > arenaBefore[0] : after < arenaBefore[0]);
+            });
+            if (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS) {
+                spidersShield(arena, 2);
+            }
+            if (drowning) {
+                drowningStageOn(arena, 2);
+                commands(1, "gamemode survival");
+                breathGoing(2, 8);
+                commands(1, "gamemode creative");
+            }
+            step(drowning ? 5 : 40, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
+            step(3, () -> screenshot("omoritest_arena_" + id + "_phase2.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            if (drowning) {
+                // Swimming up into what the water was before: the hands take OMORI down again.
+                serverCheck(1, "(drowning: swimming back up over where the first floor was)", player -> {
+                    player.teleportTo(arena.x + 0.5, com.omori.omorimod.fear.FearArena.WELL_FLOORS[0] + 1, 0.5);
+                    return true;
+                });
+                serverCheck(50, "drowning: held and taken down again, no going back up", player -> {
+                    LOGGER.info("[OMORITEST] drowning, after going back up: y {}", player.getY());
+                    return player.getY() < com.omori.omorimod.fear.FearArena.WELL_FLOORS[1] + 3;
+                });
+            }
+            serverCheck(1, "(" + id + ": the fear at 30%)", player -> {
+                arenaBefore[0] = arenaCount(player, arena);
+                var fear = fearOf(player, arena);
+                fear.setHealth(fear.getMaxHealth() * 0.3F);
+                return true;
+            });
+            step(settle, () -> { });
+            serverCheck(1, id + ": phase 3, its place changed again", player -> {
+                int after = arenaCount(player, arena);
+                LOGGER.info("[OMORITEST] {} phase {}: {} -> {}", id, com.omori.omorimod.fear.FearArena.phase(arena), arenaBefore[0], after);
+                return com.omori.omorimod.fear.FearArena.phase(arena) == 3 && after != arenaBefore[0];
+            });
+            if (arena == com.omori.omorimod.fear.FearArena.Arena.SPIDERS) {
+                spidersShield(arena, 3);
+            }
+            if (drowning) {
+                drowningStageOn(arena, 3);
+            }
+            step(drowning ? 5 : 60, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(fearSeenFrom(arena), fearSeen(arena))));
+            step(3, () -> screenshot("omoritest_arena_" + id + "_phase3.png"));
+            step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+            switch (arena) {
+                case HEIGHTS -> {
+                    // Falling into the dark: back on the landing, a quarter of HEART less, AFRAID.
+                    float[] fallHad = {0};
+                    commands(1, "gamemode survival");
+                    serverCheck(1, "(falling into the dark)", player -> {
+                        player.setHealth(player.getMaxHealth());
+                        fallHad[0] = player.getHealth();
+                        player.teleportTo(arena.x + 0.5, 110, 30.5);
+                        return true;
+                    });
+                    serverCheck(3, "heights: fallen into the dark, back on the landing, hurt", player -> {
+                        float lost = (fallHad[0] - player.getHealth()) / player.getMaxHealth();
+                        LOGGER.info("[OMORITEST] fallen: at {}, lost {} of HEART, {}", player.position(), lost, com.omori.omorimod.emotion.EmotionUtil.get(player));
+                        return player.getY() > 150 && lost > 0.15F;
+                    });
+                    commands(1, "gamemode creative", "emotion @s neutral");
+                }
+                case SPIDERS -> {
+                    serverCheck(1, "spiders: the lights out, the dark over the eyes", player ->
+                            player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
+                    serverCheck(150, "spiders: the dark over the eyes stays on, to the end of the fight", player -> {
+                        var dark = player.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
+                        LOGGER.info("[OMORITEST] spiders, the last stage's dark: {}", dark);
+                        return dark != null && dark.getDuration() > 40;
+                    });
+                }
+                case DROWNING -> {
+                    // At the bottom of the water of its stage (now the well's), its back to the wall across from the
+                    // way in, facing it; the drawings of its stages before stacked over it (its body as tall); a blow on
+                    // it hurts it. Then seen from the water before it.
+                    serverCheck(40, "drowning: at the bottom of the water against the far wall, its stages' drawings stacked over it", player -> {
+                        var fear = fearOf(player, arena);
+                        float base = fear.getType().getDimensions().height() * fear.getScale();
+                        float wellHad = fear.getHealth();
+                        fear.invulnerableTime = 0;
+                        player.attack(fear);
+                        LOGGER.info("[OMORITEST] drowning fear: at {}, yaw {}, stacked {}, height {} (base {}), HEART {} -> {}", fear.position(),
+                                fear.getYRot(), fear.stacked(), fear.getBbHeight(), base, wellHad, fear.getHealth());
+                        return fear.inItsWell() && fear.getZ() > com.omori.omorimod.fear.FearArena.WELL_HALF - 2
+                                && Math.abs(fear.getY() - (com.omori.omorimod.fear.FearArena.WELL_BOTTOM + 1)) < 0.1
+                                && Math.abs(fear.getX() - (arena.x + 0.5)) < 0.1 && fear.stacked() == 3
+                                && Math.abs(fear.getBbHeight() - 3 * base) < 0.05 && fear.getHealth() < wellHad;
+                    });
+                    step(1, () -> check("drowning: the client sees it three drawings tall too", mc.level.getEntitiesOfClass(com.omori.omorimod.something.SomethingMob.class,
+                            mc.player.getBoundingBox().inflate(120), m -> m.inItsWell()).stream().anyMatch(m -> m.stacked() == 3)));
+                    step(15, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 2.5, 56, 2.5), new Vec3(arena.x + 0.5, 56.5, 11))));
+                    step(3, () -> screenshot("omoritest_arena_drowning_stacked.png"));
+                    step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+                    // Breath, the fight's: under its water it goes by itself, 16 a second at the last stage, none comes
+                    // back; its turns take none of it; out of it, OMORI drowns (no DROWNING, no bubbles any more).
+                    commands(1, "gamemode survival", "effect clear @s");
+                    serverCheck(1, "(at the bottom of the well)", player -> {
+                        player.teleportTo(arena.x + 0.5, 51, 0.5);
+                        return !player.level().getBlockState(net.minecraft.core.BlockPos.containing(arena.x - 7 + 0.5, com.omori.omorimod.fear.FearArena.WELL_BOTTOM, -7 + 0.5))
+                                .is(net.minecraft.world.level.block.Blocks.SOUL_SAND);
+                    });
+                    breathGoing(3, 16);
+                    blackHandGrab(arena, 3, false);
+                    int[] breathHad = {0};
+                    long[] breathAt = {0};
+                    serverCheck(1, "(its WATER ATTACK on OMORI)", player -> {
+                        breathHad[0] = player.getAirSupply();
+                        breathAt[0] = player.level().getGameTime();
+                        var fear = fearOf(player, arena);
+                        fear.act(com.omori.omorimod.something.SomethingSkill.WATER_ATTACK, player);
+                        return true;
+                    });
+                    serverCheck(60, "drowning: its turns take none of OMORI's breath (only the fight's 16 a second goes)", player -> {
+                        long breathTicks = player.level().getGameTime() - breathAt[0];
+                        int lost = breathHad[0] - player.getAirSupply(), fight = (int) (breathTicks / com.omori.omorimod.fear.FearArena.BREATH_EVERY) * 4;
+                        LOGGER.info("[OMORITEST] breath after its WATER ATTACK: {} (was {}, {} ticks: the fight's {})", player.getAirSupply(), breathHad[0], breathTicks, fight);
+                        return Math.abs(lost - fight) <= 4 && !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
+                    });
+                    float[] heartHad = {0};
+                    serverCheck(1, "(out of breath)", player -> {
+                        player.setHealth(player.getMaxHealth());
+                        heartHad[0] = player.getHealth();
+                        player.setAirSupply(0);
+                        player.invulnerableTime = 0;
+                        return true;
+                    });
+                    serverCheck(30, "drowning: out of breath, OMORI drowns", player -> {
+                        LOGGER.info("[OMORITEST] out of breath: HEART {} -> {}", heartHad[0], player.getHealth());
+                        return player.getHealth() < heartHad[0];
+                    });
+                    step(1, () -> com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(new Vec3(arena.x + 6, 56, -8), new Vec3(arena.x, 52, 2))));
+                    step(3, () -> screenshot("omoritest_arena_drowning_bottom.png"));
+                    step(0, () -> com.omori.omorimod.client.CameraFix.cameraOn(mc.player));
+                    commands(1, "gamemode creative", "effect clear @s");
+                }
+            }
+            serverCheck(1, "(" + id + ": the fear beaten)", player -> {
+                var fear = fearOf(player, arena);
+                fear.setNoAi(false);
+                fear.hurt(player.damageSources().playerAttack(player), 1_000_000);
+                return true;
+            });
+            serverCheck(5, id + ": beaten, the fear is overcome out here (not in the Vast Forest)", player ->
+                    com.omori.omorimod.headspace.Headspace.overcomeElsewhere(player, arena.fear) && !com.omori.omorimod.headspace.Headspace.overcome(player, arena.fear));
+            checkOnceIn(net.minecraft.world.level.Level.OVERWORLD, 5, id + ": back where OMORI was, the fight over",
+                    () -> !com.omori.omorimod.fear.FearArena.fighting(arena));
+            step(1, () -> mc.options.hideGui = false);
+        }
+        section("fear_arenas.end");
+        step(0, () -> com.omori.omorimod.fear.FearArena.grabsForTests(true));
+        step(0, () -> com.omori.omorimod.fear.FearArena.climbsForTests(true));
+        commands(1, "class @s none", "gamemode creative", "effect clear @s");
+
+        section("omori_breath");
+        // OMORI under water loses no breath (a player who isn't does); DROWNING takes that away, and out of breath it
+        // drowns for a tenth of its HEART at a time.
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
+                "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0",
+                "fill 1009 -60 1009 1015 -55 1015 glass hollow", "fill 1010 -60 1010 1014 -56 1014 water");
+        commands(5, "tp @s 1012.5 -60 1012.5 0 0");
+        serverCheck(1, "(OMORI under water, full breath)", player -> {
+            player.setAirSupply(player.getMaxAirSupply());
+            return player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
+        });
+        serverCheck(300, "OMORI under water for 15 s: no breath lost", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath after 15 s under water: {} of {}", player.getAirSupply(), player.getMaxAirSupply());
+            return player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && player.getAirSupply() == player.getMaxAirSupply();
+        });
+        commands(1, "effect give @s omori:drowning 5");
+        serverCheck(80, "DROWNING: OMORI loses breath", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath drowning: {}", player.getAirSupply());
+            return player.getAirSupply() < player.getMaxAirSupply() - 60;
+        });
+        int[] airAfter = {0};
+        serverCheck(30, "(DROWNING over)", player -> {
+            airAfter[0] = player.getAirSupply();
+            return !player.hasEffect(com.omori.omorimod.effect.ModEffects.DROWNING);
+        });
+        serverCheck(40, "DROWNING over, still under water: no more breath lost, but none back there either", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath after drowning, 2 s on under water: {} (was {})", player.getAirSupply(), airAfter[0]);
+            return player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && player.getAirSupply() == airAfter[0] && airAfter[0] < player.getMaxAirSupply();
+        });
+        commands(1, "tp @s 1012.5 -54 1012.5");
+        serverCheck(80, "out of the water: its breath back", player -> {
+            LOGGER.info("[OMORITEST] OMORI's breath out of the water: {}", player.getAirSupply());
+            return !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && player.getAirSupply() == player.getMaxAirSupply();
+        });
+        commands(5, "tp @s 1012.5 -60 1012.5 0 0");
+        float[] breathHad = {0};
+        serverCheck(1, "(drowning, out of breath)", player -> {
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.omori.omorimod.effect.ModEffects.DROWNING, 60));
+            player.setHealth(player.getMaxHealth());
+            player.invulnerableTime = 0;
+            player.setAirSupply(-18);
+            breathHad[0] = player.getHealth();
+            return true;
+        });
+        serverCheck(4, "out of breath, OMORI drowns for a tenth of its HEART (+-20%)", player -> {
+            float lost = (breathHad[0] - player.getHealth()) / player.getMaxHealth();
+            LOGGER.info("[OMORITEST] OMORI drowned: {} of its HEART", lost);
+            return lost > 0.1F * 0.79F && lost < 0.1F * 1.21F;
+        });
+        commands(1, "effect clear @s", "class @s none");
+        serverCheck(1, "(full breath)", player -> {
+            player.setAirSupply(player.getMaxAirSupply());
+            return true;
+        });
+        serverCheck(100, "a player who isn't OMORI loses breath under water", player -> {
+            LOGGER.info("[OMORITEST] the other player's breath after 5 s: {}", player.getAirSupply());
+            return player.getAirSupply() < player.getMaxAirSupply() - 80;
+        });
+        commands(1, "fill 1009 -60 1009 1015 -55 1015 air", "tp @s 1000.5 -60 1000.5 0 0", "gamemode creative");
+
+        sectionsFour(mc, startingGuiScale);
+
+        section("end");
+        step(1, () -> setGuiScale(startingGuiScale));
+        step(5, () -> {
+            LOGGER.info("[OMORITEST] DONE, {} failure(s)", failures);
+            // Closing sometimes hangs while the world saves (a black window): gone anyway after 20 s.
+            Thread halt = new Thread(() -> {
+                try {
+                    Thread.sleep(20_000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                LOGGER.warn("[OMORITEST] still closing after 20 s: halted");
+                Runtime.getRuntime().halt(0);
+            }, "omoritest-halt");
+            halt.setDaemon(true);
+            halt.start();
+            mc.stop();
+        });
+
+        NeoForge.EVENT_BUS.addListener(OmoriTestMod::onClientTick);
+        NeoForge.EVENT_BUS.addListener(OmoriTestMod::skipExperimentalWarning);
+        NeoForge.EVENT_BUS.addListener(OmoriTestMod::quietAway);
+    }
+}
