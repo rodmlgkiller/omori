@@ -724,8 +724,9 @@ public final class FollowUpClient {
         if (model instanceof PlayerModel<?> player) {
             player.rightPants.visible = player.leftPants.visible = player.rightSleeve.visible = player.leftSleeve.visible = false;
         }
-        // (Its knife cocked in its fist as its cuts have it: BentLimbs.toForearm.)
-        return new float[]{v[R_KNEE] * legs, v[L_KNEE] * legs, -v[R_ELBOW] * w, -v[L_ELBOW] * w, 1, v[FollowUpMotion.R_WRIST] * w};
+        // (Its knife cocked in its fist as its cuts have it, and turned over about its own length: BentLimbs.toForearm.)
+        return new float[]{v[R_KNEE] * legs, v[L_KNEE] * legs, -v[R_ELBOW] * w, -v[L_ELBOW] * w, 1, v[FollowUpMotion.R_WRIST] * w,
+                v[FollowUpMotion.R_FLIP] * w};
     }
 
     /** An arm: from its shoulder, where its chest has it; turned as its chest is, and its own way in that (from how it was, {@code w} of the way). */
@@ -842,7 +843,7 @@ public final class FollowUpClient {
      */
     private static Vector3f onForearm(Vector3f point, float elbow, float wrist, Quaternionf arm, Vector3f shoulder) {
         float gy = point.y - FollowUpMotion.GRIP_Y, gz = point.z - FollowUpMotion.GRIP_Z, wc = Mth.cos(wrist), ws = Mth.sin(wrist);
-        float y = FollowUpMotion.GRIP_Y + gy * wc - gz * ws, z = FollowUpMotion.GRIP_Z + gy * ws + gz * wc;
+        float y = FollowUpMotion.GRIP_Y + gy * wc - gz * ws, z = FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(wrist) + gy * ws + gz * wc;
         float dy = y - 4, cos = Mth.cos(-elbow), sin = Mth.sin(-elbow);
         return arm.transform(new Vector3f(point.x, 4 + dy * cos - z * sin, dy * sin + z * cos)).add(shoulder).div(16);
     }

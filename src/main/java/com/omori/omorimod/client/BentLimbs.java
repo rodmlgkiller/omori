@@ -81,11 +81,17 @@ public final class BentLimbs {
             pose.translate(0, -ELBOW / 16, 0);
         }
         // Its knife cocked in its fist (FollowUpMotion's wrist: in a follow-up's cut, out along its forearm), turned about
-        // where its fist holds it.
+        // where its fist holds it; held the other way round (past half a turn: back along its forearm), out of the back of
+        // its fist as far as keeps its blade outside its arm (FollowUpMotion.gripOut); and turned over about its own length
+        // (FollowUpMotion's flip: its edge to the other side).
         float wrist = bends == null || bends.length < 6 || arm != HumanoidArm.RIGHT ? 0 : bends[5];
-        if (wrist != 0) {
-            pose.translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, FollowUpMotion.GRIP_Z / 16);
+        float flip = bends == null || bends.length < 7 || arm != HumanoidArm.RIGHT ? 0 : bends[6];
+        if (wrist != 0 || flip != 0) {
+            pose.translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, (FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(wrist)) / 16);
             pose.mulPose(Axis.XP.rotation(wrist));
+            if (flip != 0) {
+                pose.mulPose(Axis.ZP.rotation(flip));
+            }
             pose.translate(-FollowUpMotion.GRIP_X / 16, -FollowUpMotion.GRIP_Y / 16, -FollowUpMotion.GRIP_Z / 16);
         }
     }

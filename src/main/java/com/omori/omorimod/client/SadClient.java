@@ -67,9 +67,11 @@ import static com.omori.omorimod.client.FollowUpMotion.ease;
  * for how long); here:
  * <ul>
  * <li>everyone in one of them is posed by its motion (client/SadMotion, put on the model as client/FollowUpClient does
- * its own): its left hand on its chest; its knife arm up before its neck, and its knife's answer to a blow it turns
- * aside; its knife held up to stab, drawn tighter as its next stab is charged, and each stab of it. Its legs are its own
- * to walk on in all of them (still: its motion's);</li>
+ * its own): its left hand on its chest; its knife arm up before its neck, its knife held the other way round, and its
+ * knife's answer to a blow it turns aside; its knife held up to stab, drawn tighter as its next stab is charged, and each
+ * stab of it. Its legs are its own to walk on in all of them (still: its motion's). From one of DEFENSIVE RECOVERY's two
+ * ways of standing into the other it goes in one motion, the one it leaves still going out as the other comes in
+ * ({@link #coming}, {@link #leaving}): its knife is seen turned over in its fist on the way;</li>
  * <li>what goes with their moments: the cut that answers a blow, seen in blue over who struck; a stab's own cut over
  * whom it lands on, down, greyer on one with no JUICE left;</li>
  * <li>this client's player's own: in its DEFENSIVE RECOVERY its attack and use keys hit and use nothing: held, they are
@@ -78,8 +80,9 @@ import static com.omori.omorimod.client.FollowUpMotion.ease;
  * STANCE its attack key does nothing until its knife is charged all the way, then stabs ({@link #onInteraction}), its
  * charge shown under its crosshair;</li>
  * <li>and through its own eyes ({@link #onRenderHand}, as client/SadOwnEyes has them): its knife arm before its neck, its
- * knife standing up before it, snapped out and through as it turns a blow aside; its left forearm coming up under its
- * view to its chest; its knife up at its right, pointing forward and down, driven down before it as it stabs.</li>
+ * blade back along its forearm across the bottom of its view, thrown up and swept through as it turns a blow aside; its
+ * left forearm coming up under its view to its chest (both, as it goes from one to the other: {@link #ownRecovery}); its
+ * knife up at its right, pointing forward and down, driven down before it as it stabs.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
@@ -88,14 +91,21 @@ public final class SadClient {
     /** A stab of its STABBING STANCE lands this long into its motion (ticks); its knife comes up beside its head over this long as its stance begins. */
     static final float STAB_AT = 2.2F, RAISE_TICKS = 6;
     private static final Clip PARRY = SadMotion.parry(SadFollowUps.PARRY_CUT, SadFollowUps.PARRY_TICKS), STAB = SadMotion.stab(STAB_AT, SadFollowUps.STAB_TICKS);
-    private static final AngryOwnEyes.Take OWN_GUARD = SadOwnEyes.guard(SadFollowUps.MODE_WINDUP),
+    /**
+     * DEFENSIVE RECOVERY's ways of standing as they are seen: into one over this long (as long as it takes to be in it:
+     * its windup), out of one over this long (longer than it takes to be free of it: what is seen is only seen, and going
+     * from one into the other, the one left is still on its way out as the next comes in: one motion, not down to how it
+     * stood between the two and up again).
+     */
+    private static final float SHOW_IN = SadFollowUps.MODE_WINDUP, SHOW_OUT = 5;
+    private static final AngryOwnEyes.Take OWN_GUARD = SadOwnEyes.guard(SHOW_IN),
             OWN_PARRY = SadOwnEyes.parry(SadFollowUps.PARRY_CUT, SadFollowUps.PARRY_TICKS), OWN_RAISE = SadOwnEyes.raise(RAISE_TICKS),
-            OWN_STAB = SadOwnEyes.stab(STAB_AT, SadFollowUps.STAB_TICKS), OWN_HEAL = SadOwnEyes.heal(SadFollowUps.MODE_WINDUP);
+            OWN_STAB = SadOwnEyes.stab(STAB_AT, SadFollowUps.STAB_TICKS), OWN_HEAL = SadOwnEyes.heal(SHOW_IN);
     /**
      * Its hand going to its chest, before its own eyes: what it holds is let down out of its view over this many ticks, this
      * far (as far as the game itself lets down what is being put away).
      */
-    private static final float LOWER_TICKS = SadFollowUps.MODE_WINDUP * 0.7F, LOWER_BY = 0.6F;
+    private static final float LOWER_TICKS = SHOW_IN * 0.7F, LOWER_BY = 0.6F;
     /** Out of one of them as it ends, or is cut short: over this many ticks. */
     private static final float OUT_TICKS = 5, CUT_SHORT = 3;
     /** Its body turned to face what its motion has it face: at most this much a tick (degrees). */
@@ -120,10 +130,15 @@ public final class SadClient {
         final long start;
         long ends;
         boolean cutShort;
-        /** DEFENSIVE RECOVERY: the way it stands (SadFollowUps.NO_MODE, HEALS, PARRIES), the one before, since when, and how much of the one before showed then. */
-        int mode, modeWas;
-        long modeAt;
-        float shownThen;
+        /**
+         * DEFENSIVE RECOVERY: the way it stands (SadFollowUps.NO_MODE, HEALS, PARRIES), since when, and how much of that
+         * same way showed already then (gone back into while it was still going out of it); the way it stood before,
+         * still going out: which, since when it began and since when it was left, and how much of it showed as it was left.
+         */
+        int mode, left;
+        /** (Since when it stands so, for its breathing; and since when it has been coming into it this time.) */
+        long modeAt, cameAt, leftBegan, leftAt;
+        float shownThen, leftShown;
         /** ...a blow turned aside: when (-1: none), what of it (SadActPayload.PARRIED's), whose. */
         long flickAt = -1;
         int flickData, flickTarget = -1;
@@ -210,10 +225,22 @@ public final class SadClient {
                 STATES.put(payload.who(), state);
                 int mode = payload.act() == SadActPayload.HEAL ? SadFollowUps.HEALS : payload.act() == SadActPayload.PARRY ? SadFollowUps.PARRIES : SadFollowUps.NO_MODE;
                 if (mode != state.mode) {
-                    state.shownThen = shows(state, now);
-                    state.modeWas = state.mode != SadFollowUps.NO_MODE ? state.mode : state.modeWas;
+                    if (state.mode != SadFollowUps.NO_MODE) {
+                        // Out of the way it stood: that one goes out from how much of it showed.
+                        state.leftShown = coming(state, now);
+                        state.left = state.mode;
+                        state.leftBegan = state.modeAt;
+                        state.leftAt = now;
+                    }
+                    // (Back into the one it was still going out of: on from what of it still shows.)
+                    boolean back = mode != SadFollowUps.NO_MODE && mode == state.left;
+                    state.shownThen = back ? leaving(state, now) : 0;
+                    state.modeAt = back ? state.leftBegan : now;
+                    if (back) {
+                        state.left = SadFollowUps.NO_MODE;
+                    }
                     state.mode = mode;
-                    state.modeAt = now;
+                    state.cameAt = now;
                     state.flickAt = -1;
                     if (mine && mode == SadFollowUps.HEALS) {
                         // (Its hand to its chest: it stands where it is; what was carrying it along stops.)
@@ -284,16 +311,35 @@ public final class SadClient {
         return (now - at) / 50F;
     }
 
-    /** DEFENSIVE RECOVERY: how much of its way of standing shows now (0 to 1): coming into the one it is in, going out of the one it left. */
-    private static float shows(State state, long now) {
-        float goal = state.mode != SadFollowUps.NO_MODE ? 1 : 0;
-        float ticks = goal > 0 ? SadFollowUps.MODE_WINDUP : SadFollowUps.MODE_ENDLAG;
-        return state.shownThen + (goal - state.shownThen) * ease(since(state.modeAt, now) / ticks);
+    /** DEFENSIVE RECOVERY: how much of the way it stands shows now (0 to 1), coming into it; none: 0. */
+    private static float coming(State state, long now) {
+        return state.mode == SadFollowUps.NO_MODE ? 0 : state.shownThen + (1 - state.shownThen) * ease(since(state.cameAt, now) / SHOW_IN);
     }
 
-    /** DEFENSIVE RECOVERY: the way of standing that shows now (the one it is in; none: the one it left). */
-    private static int showing(State state) {
-        return state.mode != SadFollowUps.NO_MODE ? state.mode : state.modeWas;
+    /** DEFENSIVE RECOVERY: how much of the way it stood before still shows (0 to 1), going out of it; none: 0. */
+    private static float leaving(State state, long now) {
+        return state.left == SadFollowUps.NO_MODE ? 0 : state.leftShown * (1 - ease(since(state.leftAt, now) / SHOW_OUT));
+    }
+
+    /** DEFENSIVE RECOVERY: how much of its ways of standing shows now in all (0 to 1): the one it is coming into and the one it is going out of. */
+    private static float shows(State state, long now) {
+        return 1 - (1 - coming(state, now)) * (1 - leaving(state, now));
+    }
+
+    /** DEFENSIVE RECOVERY: how much of that way of standing shows now (0 to 1): the one it is in, or the one it is going out of. */
+    private static float shows(State state, int mode, long now) {
+        return mode == SadFollowUps.NO_MODE ? 0 : mode == state.mode ? coming(state, now) : mode == state.left ? leaving(state, now) : 0;
+    }
+
+    /** DEFENSIVE RECOVERY: that way of standing as it is now, into {@code v}: its hand on its chest; its knife arm before its neck, or its answer to a blow. */
+    private static void stands(State state, int mode, long now, float[] v) {
+        if (mode == SadFollowUps.HEALS) {
+            SadMotion.heal(since(mode == state.mode ? state.modeAt : state.leftBegan, now), v);
+        } else if (flicking(state, now)) {
+            PARRY.sample(since(state.flickAt, now), v);
+        } else {
+            SadMotion.guard(state.time(), v);
+        }
     }
 
     private static boolean flicking(State state, long now) {
@@ -329,16 +375,23 @@ public final class SadClient {
             }
             w = ease(t / RAISE_TICKS);
         } else {
-            w = shows(state, now);
+            float in = coming(state, now), out = leaving(state, now);
+            w = 1 - (1 - in) * (1 - out);
             if (w <= 0.001F) {
                 return 0;
             }
-            if (showing(state) == SadFollowUps.HEALS) {
-                SadMotion.heal(since(state.modeAt, now), v);
-            } else if (flicking(state, now)) {
-                PARRY.sample(since(state.flickAt, now), v);
+            if (in > 0.001F && out > 0.001F) {
+                // From one way of standing into the other: the one left still going out as the next comes in, all of it
+                // going straight from the one to the other (its knife turned over in its fist on the way).
+                float[] from = new float[CHANNELS];
+                stands(state, state.left, now, from);
+                stands(state, state.mode, now, v);
+                float k = in / (in + out);
+                for (int c = 0; c < CHANNELS; c++) {
+                    v[c] = from[c] + (v[c] - from[c]) * k;
+                }
             } else {
-                SadMotion.guard(t, v);
+                stands(state, in > 0.001F ? state.mode : state.left, now, v);
             }
         }
         float out = state.cutShort ? CUT_SHORT : OUT_TICKS;
@@ -491,11 +544,11 @@ public final class SadClient {
      * gone down.
      */
     private static void handBack(Minecraft mc, State mine, long now) {
-        boolean going = mine.stance ? mine.ends - now <= 60 : mine.mode == SadFollowUps.NO_MODE && mine.modeWas != SadFollowUps.NO_MODE
-                && since(mine.modeAt, now) >= SadFollowUps.MODE_ENDLAG - 1;
+        boolean going = mine.stance ? mine.ends - now <= 60 : mine.mode == SadFollowUps.NO_MODE && mine.left != SadFollowUps.NO_MODE
+                && since(mine.leftAt, now) >= SHOW_OUT - 1;
         if (going && !mine.handBack) {
             mine.handBack = true;
-            if (mine.stance || mine.modeWas == SadFollowUps.HEALS) {
+            if (mine.stance || mine.left == SadFollowUps.HEALS) {
                 mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
             }
         }
@@ -595,88 +648,129 @@ public final class SadClient {
             return;
         }
         long now = Util.getMillis();
+        if (!mine.stance) {
+            ownRecovery(mc, event, me, mine, now);
+            return;
+        }
         float[] v = new float[AngryOwnEyes.CHANNELS];
         int what;
         float t;
-        boolean left = false;
-        if (mine.stance) {
-            float leaves = (mine.ends - now) / 50F;
-            if (leaves < OUT_TICKS) {
-                // Its stance over: its knife arm down again, as it came up.
-                what = 4;
-                t = Float.isNaN(ownAt) ? Math.max(0, leaves) * RAISE_TICKS / OUT_TICKS : ownAt;
-                OWN_RAISE.sample(t, v);
-            } else if (mine.time() < RAISE_TICKS && Float.isNaN(ownAt)) {
-                what = 4;
-                t = mine.time();
-                OWN_RAISE.sample(t, v);
-            } else if (stabbing(mine, now) || !Float.isNaN(ownAt) && mine.stabAt >= 0) {
-                what = 5;
-                t = Float.isNaN(ownAt) ? since(mine.stabAt, now) : ownAt;
-                OWN_STAB.sample(t, v);
-            } else {
-                what = 4;
-                t = mine.time();
-                SadOwnEyes.raised(t, me.getAttackStrengthScale(event.getPartialTick()), v);
-            }
+        float leaves = (mine.ends - now) / 50F;
+        if (leaves < OUT_TICKS) {
+            // Its stance over: its knife arm down again, as it came up.
+            what = 4;
+            t = Float.isNaN(ownAt) ? Math.max(0, leaves) * RAISE_TICKS / OUT_TICKS : ownAt;
+            OWN_RAISE.sample(t, v);
+        } else if (mine.time() < RAISE_TICKS && Float.isNaN(ownAt)) {
+            what = 4;
+            t = mine.time();
+            OWN_RAISE.sample(t, v);
+        } else if (stabbing(mine, now) || !Float.isNaN(ownAt) && mine.stabAt >= 0) {
+            what = 5;
+            t = Float.isNaN(ownAt) ? since(mine.stabAt, now) : ownAt;
+            OWN_STAB.sample(t, v);
         } else {
-            float w = Float.isNaN(ownAt) || mine.flickAt >= 0 ? shows(mine, now) : Mth.clamp(ownAt / SadFollowUps.MODE_WINDUP, 0, 1);
-            int mode = showing(mine);
-            if (w <= 0.001F || mode == SadFollowUps.NO_MODE) {
-                return;
-            }
-            if (mode == SadFollowUps.HEALS) {
-                what = 3;
-                left = true;
-                t = w * SadFollowUps.MODE_WINDUP;
-                if (w >= 0.999F) {
-                    SadOwnEyes.healing(since(mine.modeAt, now), v);
-                } else {
-                    OWN_HEAL.sample(t, v);
-                }
-            } else if (flicking(mine, now) || !Float.isNaN(ownAt) && mine.flickAt >= 0) {
-                what = 2;
-                t = Float.isNaN(ownAt) ? since(mine.flickAt, now) : ownAt;
-                OWN_PARRY.sample(t, v);
-            } else {
-                what = 1;
-                t = w * SadFollowUps.MODE_WINDUP;
-                OWN_GUARD.sample(t, v);
-            }
+            what = 4;
+            t = mine.time();
+            SadOwnEyes.raised(t, me.getAttackStrengthScale(event.getPartialTick()), v);
         }
         boolean main = event.getHand() == InteractionHand.MAIN_HAND;
-        // (Its hand on its chest: neither hand as the game holds them. Otherwise only its knife hand is its motion's; one whose
-        // knife hand is its left has its knife arm drawn on its right all the same, as all see it.)
-        if (!left && !main && me.getMainArm() != HumanoidArm.LEFT) {
+        // (Only its knife hand is its motion's; one whose knife hand is its left has its knife arm drawn on its right all
+        // the same, as all see it.)
+        if (!main && me.getMainArm() != HumanoidArm.LEFT) {
             return;
         }
-        // Its hand going to its chest: what it holds is let down out of its view meanwhile, from where the game holds it and as
-        // the game itself puts away what is held (and comes up again the same way as its hand goes back down): it was gone all
-        // at once. Until it is down, both its hands are still the game's to draw, after this.
-        boolean lowering = left && t < LOWER_TICKS;
-        if (!lowering) {
+        event.setCanceled(true);
+        if (!main) {
+            return;
+        }
+        boolean knife = ownKnifeArm(mc, event, me, v);
+        ownDrawn++;
+        ownLast = new float[]{what, t, v[AngryOwnEyes.RIGHT], v[AngryOwnEyes.UP], v[AngryOwnEyes.AHEAD], knife ? 1 : 0};
+    }
+
+    /**
+     * DEFENSIVE RECOVERY before its own eyes: its knife arm before its neck (or its answer to a blow) for as much as that
+     * way of standing shows, its other hand to its chest for as much as that one does: both while it goes from one into the
+     * other (they are not the same arm: the one comes up as the other goes down). What the game holds out is let down out
+     * of its view as its hand goes to its chest (from where the game holds it and as the game itself puts away what is
+     * held, and up again the same way as its hand goes back down), and its own knife arm with it, if that is what is seen
+     * there then.
+     */
+    private static void ownRecovery(Minecraft mc, RenderHandEvent event, LocalPlayer me, State mine, long now) {
+        boolean flick = flicking(mine, now) || !Float.isNaN(ownAt) && mine.flickAt >= 0;
+        float guards, heals;
+        if (!Float.isNaN(ownAt) && mine.flickAt < 0) {
+            // (For tests: the way it stands, this far into coming into it.)
+            float w = Mth.clamp(ownAt / SHOW_IN, 0, 1);
+            guards = mine.mode == SadFollowUps.PARRIES ? w : 0;
+            heals = mine.mode == SadFollowUps.HEALS ? w : 0;
+        } else {
+            guards = shows(mine, SadFollowUps.PARRIES, now);
+            heals = shows(mine, SadFollowUps.HEALS, now);
+        }
+        boolean ownKnife = guards > 0.001F, ownHand = heals > 0.001F;
+        if (!ownKnife && !ownHand) {
+            return;
+        }
+        boolean main = event.getHand() == InteractionHand.MAIN_HAND;
+        float healT = heals * SHOW_IN;
+        boolean lowering = ownHand && healT < LOWER_TICKS;
+        float lowered = !ownHand ? 0 : LOWER_BY * ease(healT / LOWER_TICKS);
+        if (!ownHand) {
+            // (Only its knife hand is its motion's; one whose knife hand is its left has its knife arm drawn on its right
+            // all the same, as all see it.)
+            if (!main && me.getMainArm() != HumanoidArm.LEFT) {
+                return;
+            }
+            event.setCanceled(true);
+        } else if (!lowering || main && ownKnife) {
+            // Its hand on its chest: neither hand as the game holds them, once what it held is down; until then they are
+            // still the game's to draw, after this (but for its knife hand while its own knife arm is what is seen there).
             event.setCanceled(true);
         }
         if (!main) {
             return;
         }
         PoseStack pose = event.getPoseStack();
+        float[] hand = new float[AngryOwnEyes.CHANNELS], arm = new float[AngryOwnEyes.CHANNELS];
         boolean knife = false;
-        if (left) {
-            pose.pushPose();
-            pose.mulPose(new Matrix4f().scaling(-1, 1, 1).mul(AngryOwnEyes.arm(v)).scale(-1, 1, 1));
-            BentLimbs.ownLeftArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, v[AngryOwnEyes.ELBOW]);
-            pose.popPose();
-            if (lowering) {
-                // (Left on what the game draws with this after its main hand's event: that hand, and its other one. Nothing else.)
-                pose.translate(0, -LOWER_BY * ease(t / LOWER_TICKS), 0);
-                ownLowered++;
+        float guardT = guards * SHOW_IN;
+        int guardWhat = 1;
+        if (ownHand) {
+            if (heals >= 0.999F && mine.mode == SadFollowUps.HEALS) {
+                SadOwnEyes.healing(since(mine.modeAt, now), hand);
+            } else {
+                OWN_HEAL.sample(healT, hand);
             }
-        } else {
-            knife = ownKnifeArm(mc, event, me, v);
+            pose.pushPose();
+            pose.mulPose(new Matrix4f().scaling(-1, 1, 1).mul(AngryOwnEyes.arm(hand)).scale(-1, 1, 1));
+            BentLimbs.ownLeftArm(pose, event.getMultiBufferSource(), event.getPackedLight(), me, hand[AngryOwnEyes.ELBOW]);
+            pose.popPose();
+        }
+        if (ownKnife) {
+            if (flick) {
+                guardWhat = 2;
+                guardT = Float.isNaN(ownAt) ? since(mine.flickAt, now) : ownAt;
+                OWN_PARRY.sample(guardT, arm);
+            } else {
+                OWN_GUARD.sample(guardT, arm);
+            }
+            pose.pushPose();
+            pose.translate(0, -lowered, 0);
+            knife = ownKnifeArm(mc, event, me, arm);
+            pose.popPose();
+        }
+        if (lowering) {
+            // (Left on what the game draws with this after its main hand's event: that hand, and its other one. Nothing else.)
+            pose.translate(0, -lowered, 0);
+            ownLowered++;
         }
         ownDrawn++;
-        ownLast = new float[]{what, t, v[AngryOwnEyes.RIGHT], v[AngryOwnEyes.UP], v[AngryOwnEyes.AHEAD], knife ? 1 : 0};
+        // (Said of the one it is coming into, when both are seen.)
+        boolean ofHand = ownHand && (!ownKnife || mine.mode == SadFollowUps.HEALS);
+        float[] said = ofHand ? hand : arm;
+        ownLast = new float[]{ofHand ? 3 : guardWhat, ofHand ? healT : guardT, said[AngryOwnEyes.RIGHT], said[AngryOwnEyes.UP], said[AngryOwnEyes.AHEAD], knife ? 1 : 0};
     }
 
     /** Its knife arm as that moment has it, its knife in its fist: drawn before its own eyes. Whether it holds a knife there. */

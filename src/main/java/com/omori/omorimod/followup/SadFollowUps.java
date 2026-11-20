@@ -96,8 +96,13 @@ public final class SadFollowUps {
     public static final int RECOVERY_TICKS = 200;
     /** Its two ways of standing: neither; its left hand on its chest; its knife arm up before its neck. */
     public static final int NO_MODE = 0, HEALS = 1, PARRIES = 2;
-    /** Into one of them, and out of it: this long each (ticks: the user's quarter of a second). */
-    public static final int MODE_WINDUP = 5, MODE_ENDLAG = 5;
+    /**
+     * Into one of them, and out of it (ticks): a quarter of a second each at first (the user's: "habra un windup/endlag de
+     * 0.25 segundos para activar/ desactivar un modo"), then half of that for going from one to the other (the user's:
+     * "reduce a la mitad el windup para cambiar entre parry y recovery"): out of one and into the other is five ticks in
+     * all, where it was ten (three in, two out: a tick is not halved).
+     */
+    public static final int MODE_WINDUP = 3, MODE_ENDLAG = 2;
     /** Its hand on its chest: HEART back this often (ticks), this much of all it can have, for this much of all its JUICE. */
     public static final int HEAL_EVERY = 20;
     public static final float HEAL_SHARE = 0.1F, HEAL_COST = 0.1F;

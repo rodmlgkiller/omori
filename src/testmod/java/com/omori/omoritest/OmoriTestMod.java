@@ -16979,6 +16979,40 @@ public final class OmoriTestMod {
         });
     }
 
+    /** How bright the pictures of the SAD section's drops were at noon, then at midnight: from above and from their side each. */
+    private static final float[] glow = new float[4];
+
+    /**
+     * How bright what is in the middle of the screen is, as it was last drawn (0 to 255: a square about its middle, not its
+     * very middle), and how bright its four corners are.
+     */
+    private static float[] centreLight(Minecraft mc) {
+        try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            int w = image.getWidth(), h = image.getHeight(), box = Math.max(4, h / 60);
+            float middle = 0, corners = 0;
+            int[][] about = {{-2, -2}, {1, -2}, {-2, 1}, {1, 1}};
+            for (int[] one : about) {
+                middle += lightOf(image, w / 2 + one[0] * box, h / 2 + one[1] * box, box) / about.length;
+            }
+            int[][] far = {{w / 10, h / 10}, {w * 9 / 10 - box, h / 10}, {w / 10, h * 9 / 10 - box}, {w * 9 / 10 - box, h * 9 / 10 - box}};
+            for (int[] one : far) {
+                corners += lightOf(image, one[0], one[1], box) / far.length;
+            }
+            return new float[]{middle, corners};
+        }
+    }
+
+    private static float lightOf(com.mojang.blaze3d.platform.NativeImage image, int x0, int y0, int box) {
+        float sum = 0;
+        for (int y = y0; y < y0 + box; y++) {
+            for (int x = x0; x < x0 + box; x++) {
+                int abgr = image.getPixelRGBA(x, y);
+                sum += 0.299F * (abgr & 255) + 0.587F * (abgr >> 8 & 255) + 0.114F * (abgr >> 16 & 255);
+            }
+        }
+        return sum / (box * box);
+    }
+
     /** The drops of JUICE on the ground within that far of that one. */
     private static List<com.omori.omorimod.juice.JuiceDropEntity> sadDrops(net.minecraft.world.entity.Entity about, double within) {
         return about.level().getEntitiesOfClass(com.omori.omorimod.juice.JuiceDropEntity.class, about.getBoundingBox().inflate(within));
@@ -17009,6 +17043,7 @@ public final class OmoriTestMod {
         int[] count = new int[12];
         long[] when = new long[4];
         Vec3[] was = {null, null};
+        int[] seen = new int[8];
         final int noMode = com.omori.omorimod.followup.SadFollowUps.NO_MODE, heals = com.omori.omorimod.followup.SadFollowUps.HEALS,
                 parries = com.omori.omorimod.followup.SadFollowUps.PARRIES;
         Runnable own = () -> {
@@ -17197,7 +17232,7 @@ public final class OmoriTestMod {
             int[] mode = com.omori.omorimod.followup.SadFollowUps.modeForTests(player);
             return mode != null && mode[0] == heals;
         });
-        serverCheck(1, "...a quarter of a second to be in it: not yet, nothing got back", player -> {
+        serverCheck(1, "...three ticks to be in it: not yet, nothing got back", player -> {
             int[] mode = com.omori.omorimod.followup.SadFollowUps.modeForTests(player);
             return mode != null && mode[1] == 0 && player.getHealth() == heart[0];
         });
@@ -17283,6 +17318,87 @@ public final class OmoriTestMod {
             return landed && when[1] - when[0] >= 198 && when[1] - when[0] <= 204;
         });
         step(2, () -> check("...and this client knows it is over: its keys are its own again", com.omori.omorimod.client.SadClient.stateForTests(mc.player) == null));
+        // From one of its two ways of standing into the other (the user's: "reduce a la mitad el windup para cambiar entre parry
+        // y recovery"): out of the one and into the other in five ticks, where it took ten. Seen from before it, tick by tick.
+        serverCheck(4, "(DEFENSIVE RECOVERY begun again, all its time ahead; hurt, all its JUICE)", player -> {
+            player.setHealth(player.getMaxHealth() * 0.6F);
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+            return restart.apply(player, defensiveRecovery);
+        });
+        step(3, () -> {
+            own.run();
+            keysUp.run();
+        });
+        serverCheck(4, "(its hand to its chest, as the server is told)", player -> {
+            com.omori.omorimod.followup.SadFollowUps.wantForTests(player, heals);
+            return true;
+        });
+        serverUntil(14, "(in it)", player -> {
+            int[] mode = com.omori.omorimod.followup.SadFollowUps.modeForTests(player);
+            return mode != null && mode[0] == heals && mode[1] == 1;
+        });
+        serverCheck(1, "(its knife arm up instead)", player -> {
+            com.omori.omorimod.followup.SadFollowUps.wantForTests(player, parries);
+            when[2] = player.server.getTickCount();
+            return true;
+        });
+        serverUntil(14, "(ready to turn a blow aside)", player -> {
+            when[3] = player.server.getTickCount();
+            return com.omori.omorimod.followup.SadFollowUps.parrying(player);
+        });
+        serverCheck(1, "from its hand on its chest to ready to turn a blow aside: five ticks (two out of the one, three into the other), where it took ten", player -> {
+            LOGGER.info("[OMORITEST] DEFENSIVE RECOVERY: from its hand on its chest to its knife arm up and ready in {} ticks (as counted from outside: a tick or two over)",
+                    when[3] - when[2]);
+            return com.omori.omorimod.followup.SadFollowUps.MODE_WINDUP + com.omori.omorimod.followup.SadFollowUps.MODE_ENDLAG == 5 && when[3] - when[2] >= 5
+                    && when[3] - when[2] <= 7;
+        });
+        serverCheck(1, "(and its hand to its chest again)", player -> {
+            com.omori.omorimod.followup.SadFollowUps.wantForTests(player, heals);
+            when[2] = player.server.getTickCount();
+            return true;
+        });
+        serverUntil(14, "(in it)", player -> {
+            when[3] = player.server.getTickCount();
+            int[] mode = com.omori.omorimod.followup.SadFollowUps.modeForTests(player);
+            return mode != null && mode[0] == heals && mode[1] == 1;
+        });
+        serverCheck(1, "...and as long back the other way", player -> {
+            LOGGER.info("[OMORITEST] DEFENSIVE RECOVERY: from its knife arm up to its hand on its chest in {} ticks", when[3] - when[2]);
+            return when[3] - when[2] >= 5 && when[3] - when[2] <= 7;
+        });
+        step(1, () -> {
+            cameraAt(new Vec3(1002.3, -58.6, 1003.3), new Vec3(1000.5, -58.9, 1000.6));
+            mc.options.hideGui = true;
+        });
+        serverCheck(6, "(seen from before it: from its hand on its chest into its knife arm up)", player -> {
+            com.omori.omorimod.followup.SadFollowUps.wantForTests(player, parries);
+            return true;
+        });
+        for (int n = 1; n <= 7; n++) {
+            int nth = n;
+            step(1, () -> screenshot("omoritest_sad_switch_guard_" + nth + ".png"));
+        }
+        step(1, () -> {
+            float[] shown = com.omori.omorimod.client.SadClient.shownForTests(mc.player);
+            int[] state = com.omori.omorimod.client.SadClient.stateForTests(mc.player);
+            check("...one way into the other: seen so all the way (never down to how it stood between the two)", shown != null && state != null && state[1] == parries);
+        });
+        serverCheck(8, "(and back: from its knife arm up into its hand on its chest)", player -> {
+            com.omori.omorimod.followup.SadFollowUps.wantForTests(player, heals);
+            return true;
+        });
+        for (int n = 1; n <= 7; n++) {
+            int nth = n;
+            step(1, () -> screenshot("omoritest_sad_switch_heal_" + nth + ".png"));
+        }
+        serverCheck(6, "(out of both, and over)", player -> {
+            com.omori.omorimod.followup.SadFollowUps.wantForTests(player, noMode);
+            com.omori.omorimod.followup.SadFollowUps.expireForTests(player);
+            player.setHealth(player.getMaxHealth());
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+            return true;
+        });
+        step(8, own);
 
         // Its use key held: its knife arm up before its neck (the user's: "al click derecho se cubrira con el brazo derecho sobre
         // la altura del cuello preparado para cortar con el cuchillo cuando esta defendiendose de esta manera al recibir un ataque
@@ -17313,7 +17429,7 @@ public final class OmoriTestMod {
             int[] mode = com.omori.omorimod.followup.SadFollowUps.modeForTests(player);
             return mode != null && mode[0] == parries;
         });
-        serverCheck(1, "a blow as it is still getting it up lands as ever (a quarter of a second to be ready)", player -> {
+        serverCheck(1, "a blow as it is still getting it up lands as ever (three ticks to be ready)", player -> {
             float had = player.getHealth();
             player.invulnerableTime = 0;
             done[0].doHurtTarget(player);
@@ -17374,7 +17490,8 @@ public final class OmoriTestMod {
                     && !com.omori.omorimod.followup.SadFollowUps.armed(done[0]);
         });
         step(6, () -> check("...without sparks: no metal met", com.omori.omorimod.client.SparkParticle.madeForTests() == count[3]));
-        commands(1, "summon minecraft:husk 1000.5 -60 998.4 {" + still + "}");
+        // (No mind of its own: within reach of OMORI as it is knocked about, it would hit it by itself.)
+        commands(1, "summon minecraft:husk 1000.5 -60 998.4 {NoAI:1b," + still + "}");
         serverCheck(6, "a blow from behind it lands as ever", player -> {
             Husk behind = angryHusk(player, 1000.5, 998.4);
             float had = player.getHealth();
@@ -17387,7 +17504,31 @@ public final class OmoriTestMod {
             cameraAt(new Vec3(1003.1, -58.7, 1003.0), new Vec3(1000.5, -58.85, 1000.9));
             mc.options.hideGui = true;
         });
-        step(14, () -> screenshot("omoritest_sad_parry_guard.png"));
+        step(1, () -> {
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = true;
+            seen[0] = com.omori.omorimod.client.KnifeSparkles.heldDrawn;
+        });
+        step(13, () -> screenshot("omoritest_sad_parry_guard.png"));
+        // Its knife held the other way round (the user's, with a picture: "haga un reverse grip similar a la persona de esta
+        // imagen, usa solo la postura de la imagen para el cuchillo y el brazo derecho"): as its motion has it, and as the game
+        // really draws its knife (client/KnifeSparkles: the world's own ways; it faces south, its right is west).
+        step(1, () -> {
+            float[] shown = com.omori.omorimod.client.SadClient.shownForTests(mc.player);
+            float[] hold = shown == null ? null : com.omori.omorimod.client.SadMotion.holdForTests(shown);
+            var handle = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldHandle);
+            var blade = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldTip).sub(handle).normalize();
+            var edge = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldEdge);
+            LOGGER.info("[OMORITEST] DEFENSIVE RECOVERY's knife arm before its neck: its fist {} {} {}, its elbow {} {} {} (pixels: to its left, down from its neck, back); "
+                            + "its blade goes {} west, {} up, {} south; its edge looks {} west, {} up, {} south; the worst of its blade {} pixels inside its forearm",
+                    hold == null ? "-" : hold[0], hold == null ? "-" : hold[1], hold == null ? "-" : hold[2], hold == null ? "-" : hold[3], hold == null ? "-" : hold[4],
+                    hold == null ? "-" : hold[5], -blade.x, blade.y, blade.z, -edge.x, edge.y, edge.z, hold == null ? "-" : hold[15]);
+            check("its knife arm before its neck as the picture's: its fist before its throat, its elbow up at its shoulder's height, out before its knife arm's side",
+                    hold != null && Math.abs(hold[0]) < 3.5F && hold[1] > -2.5F && hold[1] < 3 && hold[2] < -3.5F && hold[3] < -3.5F && hold[4] < 3.2F && hold[5] < -3);
+            check("...its knife the other way round: its blade back along its forearm, out to its right and level, as the game draws it; none of it inside its arm",
+                    com.omori.omorimod.client.KnifeSparkles.heldDrawn > seen[0] && blade.x < -0.8F && Math.abs(blade.y) < 0.35F && hold != null && hold[15] <= 0.01F);
+            check("...and its edge out, towards who comes (not against its own arm)", edge.z > 0.6F);
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
+        });
         serverCheck(1, "(another blow from before it, by one with a weapon)", player -> {
             done[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
             player.setHealth(player.getMaxHealth());
@@ -17414,7 +17555,7 @@ public final class OmoriTestMod {
         serverUntil(12, "(ready)", com.omori.omorimod.followup.SadFollowUps::parrying);
         step(1, () -> count[3] = com.omori.omorimod.client.SparkParticle.madeForTests());
         serverCheck(1, "(shot)", player -> {
-            var arrow = new net.minecraft.world.entity.projectile.Arrow(player.level(), 1000.5, player.getY() + 1.2, 1005.5,
+            var arrow = new net.minecraft.world.entity.projectile.Arrow(player.level(), player.getX(), player.getY() + 1.2, player.getZ() + 5,
                     new ItemStack(net.minecraft.world.item.Items.ARROW), null);
             arrow.setDeltaMovement(0, 0.02, -2.0);
             player.level().addFreshEntity(arrow);
@@ -17435,7 +17576,7 @@ public final class OmoriTestMod {
         step(4, () -> check("...with sparks (and nobody cut: there is nobody there)", com.omori.omorimod.client.SparkParticle.madeForTests() > count[3]));
         serverCheck(1, "(another, from behind it and to one side)", player -> {
             shot[0].discard();
-            var arrow = new net.minecraft.world.entity.projectile.Arrow(player.level(), 1003.5, player.getY() + 1.2, 997.5,
+            var arrow = new net.minecraft.world.entity.projectile.Arrow(player.level(), player.getX() + 3, player.getY() + 1.2, player.getZ() - 3,
                     new ItemStack(net.minecraft.world.item.Items.ARROW), null);
             arrow.setDeltaMovement(new Vec3(-3, 0.03, 3).normalize().scale(2.0));
             player.level().addFreshEntity(arrow);
@@ -17490,7 +17631,10 @@ public final class OmoriTestMod {
         step(4, () -> screenshot("omoritest_sad_leak_drop_2.png"));
         serverCheck(8, "not yet: its first loss comes two seconds after", player -> com.omori.omorimod.effect.JuiceLeak.leakedForTests(done[0])[0] == 0
                 && JuiceUtil.get(done[0]).current() == 1000);
-        step(1, () -> cameraAt(new Vec3(1003.6, -58.2, 1002.2), new Vec3(1000.5, -59.6, 1005.0)));
+        step(1, () -> {
+            cameraAt(new Vec3(1003.6, -58.2, 1002.2), new Vec3(1000.5, -59.6, 1005.0));
+            seen[1] = com.omori.omorimod.client.JuiceDropRenderer.trailedForTests();
+        });
         serverUntil(30, "two seconds on: a tenth of all its JUICE lost (100 of 1000), fallen out of it as 20 drops of 5", player -> {
             float[] leaked = com.omori.omorimod.effect.JuiceLeak.leakedForTests(done[0]);
             return leaked[0] == 1 && leaked[1] == 100 && leaked[2] == 0 && leaked[3] == 20 && JuiceUtil.get(done[0]).current() == 900;
@@ -17498,13 +17642,66 @@ public final class OmoriTestMod {
         step(2, () -> screenshot("omoritest_sad_leak_burst_1.png"));
         step(3, () -> screenshot("omoritest_sad_leak_burst_2.png"));
         step(4, () -> screenshot("omoritest_sad_leak_burst_3.png"));
-        serverCheck(16, "its drops lie on the ground round it: 20 of them, 5 JUICE each; an OMORI with all its JUICE draws none in", player -> {
+        step(3, () -> screenshot("omoritest_sad_leak_burst_4.png"));
+        serverCheck(13, "its drops lie on the ground round it: 20 of them, 5 JUICE each; an OMORI with all its JUICE draws none in", player -> {
             var drops = sadDrops(done[0], 8);
             int five = (int) drops.stream().filter(drop -> drop.amount() == 5).count(), lying = (int) drops.stream().filter(net.minecraft.world.entity.Entity::onGround).count();
             LOGGER.info("[OMORITEST] JUICE LEAK: {} drops ({} of 5, {} on the ground), the furthest {} blocks from the husk", drops.size(), five, lying,
                     drops.stream().mapToDouble(drop -> drop.distanceTo(done[0])).max().orElse(0));
             return drops.size() == 20 && five == 20 && lying >= 18 && JuiceUtil.get(player).current() == JuiceUtil.get(player).max();
         });
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] JUICE LEAK: {} pieces of trail drawn behind its drops as they fell", com.omori.omorimod.client.JuiceDropRenderer.trailedForTests() - seen[1]);
+            check("each drop left a trail of its own colour behind it as it fell", com.omori.omorimod.client.JuiceDropRenderer.trailedForTests() > seen[1] + 20);
+            seen[1] = com.omori.omorimod.client.JuiceDropRenderer.trailedForTests();
+        });
+        step(6, () -> check("...and none where it lies", com.omori.omorimod.client.JuiceDropRenderer.trailedForTests() == seen[1]));
+        // Their own light (the user's: "haz que brillen para que no se oscurezcan solas"): at midnight, one of them looked at
+        // from above and from its side: as bright as at noon, the ground about it dark.
+        for (int pass = 0; pass < 2; pass++) {
+            boolean night = pass == 1;
+            // (Nothing lying about in the way: what husks leave behind was in the very middle of the picture, twice.)
+            commands(1, night ? "time set midnight" : "time set noon", "kill @e[type=item,distance=..60]");
+            if (!night) {
+                serverCheck(1, "(a drop of 5 put down by itself, away from the others)", player -> {
+                    com.omori.omorimod.juice.JuiceDropEntity.spawn(player.serverLevel(), new Vec3(994.5, -59.6, 1000.5), Vec3.ZERO, 5, null);
+                    return true;
+                });
+            }
+            for (int view = 0; view < 2; view++) {
+                boolean above = view == 0;
+                step(above ? 30 : 1, () -> {
+                    var drops = mc.level.getEntitiesOfClass(com.omori.omorimod.juice.JuiceDropEntity.class, mc.player.getBoundingBox().inflate(12));
+                    var one = drops.stream().filter(net.minecraft.world.entity.Entity::onGround).min(java.util.Comparator.comparingDouble(d -> d.distanceToSqr(994.5, -60, 1000.5)))
+                            .orElse(null);
+                    if (one != null && one.distanceToSqr(994.5, -60, 1000.5) > 1) {
+                        one = null;
+                    }
+                    if (one != null) {
+                        Vec3 at = one.position().add(0, 0.05, 0);
+                        cameraAt(above ? at.add(0.25, 0.75, -0.25) : at.add(-0.8, 0.03, 0.3), at);
+                        mc.options.hideGui = true;
+                    }
+                    seen[2] = one == null ? 0 : 1;
+                });
+                step(6, () -> {
+                    float[] lit = centreLight(mc);
+                    LOGGER.info("[OMORITEST] JUICE drop at {} seen from {}: its middle {} bright (of 255), the screen's corners {}", night ? "midnight" : "noon",
+                            above ? "above" : "its side", lit[0], lit[1]);
+                    int at = (night ? 2 : 0) + (above ? 0 : 1);
+                    glow[at] = lit[0];
+                    if (night) {
+                        check("a drop of JUICE glows: at midnight, seen from " + (above ? "above" : "its side") + ", as bright as at noon, far brighter than the ground about it",
+                                seen[2] == 1 && lit[0] > (above ? 90 : 60) && lit[0] > glow[at - 2] * 0.9F && lit[0] > lit[1] * 2);
+                        screenshot("omoritest_sad_leak_glow_" + (above ? "above" : "side") + ".png");
+                    } else {
+                        check("(a drop of JUICE at noon, seen from " + (above ? "above" : "its side") + ")", seen[2] == 1 && lit[0] > (above ? 90 : 60));
+                    }
+                });
+            }
+        }
+        commands(1, "time set noon", "kill @e[type=omori:juice_drop,x=994.5,y=-60,z=1000.5,distance=..1.5]");
+        step(1, () -> cameraAt(new Vec3(1003.6, -58.2, 1002.2), new Vec3(1000.5, -59.6, 1005.0)));
         step(1, () -> {
             check("...seen: cubes of JUICE on the ground, one of 5 wider than one of 1 would be, and its drop jumped as it lost them",
                     com.omori.omorimod.client.JuiceDropRenderer.drawnForTests()[0] > 0 && com.omori.omorimod.client.JuiceDropRenderer.wide(5)
@@ -17520,6 +17717,7 @@ public final class OmoriTestMod {
             count[4] = com.omori.omorimod.juice.JuiceDropEntity.takenForTests()[0];
             count[10] = com.omori.omorimod.juice.JuiceDropEntity.shownForTests()[0];
             count[11] = com.omori.omorimod.juice.JuiceDropEntity.shownForTests()[1];
+            seen[1] = com.omori.omorimod.client.JuiceDropRenderer.trailedForTests();
             player.teleportTo(1000.5, -60, 1003.9);
             LOGGER.info("[OMORITEST] JUICE LEAK: OMORI {} JUICE short of its {}", count[3], juice.max());
             return count[3] >= 5;
@@ -17540,7 +17738,11 @@ public final class OmoriTestMod {
             LOGGER.info("[OMORITEST] JUICE LEAK: {} drops taken up for {} JUICE, shown as {} number(s)", count[3] / 5, shown[1] - count[11], shown[0] - count[10]);
             return shown[0] - count[10] >= 1 && shown[0] - count[10] <= 2;
         });
-        step(3, () -> screenshot("omoritest_sad_leak_drawn_4.png"));
+        step(3, () -> {
+            LOGGER.info("[OMORITEST] JUICE LEAK: {} pieces of trail drawn behind the drops it drew in", com.omori.omorimod.client.JuiceDropRenderer.trailedForTests() - seen[1]);
+            check("...each leaving its trail behind it as it flew to it", com.omori.omorimod.client.JuiceDropRenderer.trailedForTests() > seen[1] + 10);
+            screenshot("omoritest_sad_leak_drawn_4.png");
+        });
         serverCheck(20, "...the rest lie there still: it can hold no more", player -> sadDrops(done[0], 10).size() == 20 - count[3] / 5
                 && sadDrops(done[0], 10).stream().noneMatch(com.omori.omorimod.juice.JuiceDropEntity::drawnIn));
         serverCheck(1, "(as if they had lain there nearly twenty seconds)", player -> {
@@ -17811,7 +18013,29 @@ public final class OmoriTestMod {
             cameraAt(new Vec3(1003.1, -58.7, 1003.0), new Vec3(1000.5, -58.85, 1000.9));
             mc.options.hideGui = true;
         });
-        step(30, () -> screenshot("omoritest_sad_stance_held.png"));
+        step(1, () -> {
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = true;
+            seen[0] = com.omori.omorimod.client.KnifeSparkles.heldDrawn;
+        });
+        step(29, () -> screenshot("omoritest_sad_stance_held.png"));
+        // Its hold (the user's: "el cuchillo esta en un angulo incorrecto medio metido dentro del brazo del jugador ademas que
+        // no levante el brazo izquierdo y mire hacia el frente ya que por ahora se le ve mirando al lado").
+        step(1, () -> {
+            float[] shown = com.omori.omorimod.client.SadClient.shownForTests(mc.player);
+            float[] hold = shown == null ? null : com.omori.omorimod.client.SadMotion.holdForTests(shown);
+            var blade = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldTip).sub(com.omori.omorimod.client.KnifeSparkles.heldHandle).normalize();
+            LOGGER.info("[OMORITEST] STABBING STANCE's hold: its head turned {} and its chest {} (radians); its left hand {} pixels under its neck; the worst of its blade {} "
+                            + "pixels inside its forearm; its blade goes {} west, {} up, {} south as the game draws it",
+                    shown == null ? "-" : shown[com.omori.omorimod.client.FollowUpMotion.HEAD_YAW], shown == null ? "-" : shown[com.omori.omorimod.client.FollowUpMotion.TORSO_YAW],
+                    hold == null ? "-" : hold[7], hold == null ? "-" : hold[15], -blade.x, blade.y, blade.z);
+            check("its knife up beside its head: out of the bottom of its fist, forward and a little down, none of its blade inside its own arm",
+                    hold != null && hold[15] <= 0.01F && com.omori.omorimod.client.KnifeSparkles.heldDrawn > seen[0] && blade.z > 0.7F && blade.y < 0.1F && blade.y > -0.6F);
+            check("...its other arm let down at its side (its hand at its hips' height, not held out before it)", hold != null && hold[7] > 8 && hold[8] > -3);
+            check("...and it looks to the front: its head not turned at all, its chest hardly",
+                    shown != null && Math.abs(shown[com.omori.omorimod.client.FollowUpMotion.HEAD_YAW]) < 0.02F
+                            && Math.abs(shown[com.omori.omorimod.client.FollowUpMotion.TORSO_YAW]) < 0.25F);
+            com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
+        });
         serverCheck(1, "(a stab, seen from outside)", player -> {
             done[0].invulnerableTime = 0;
             fullSwing(player);
@@ -17851,7 +18075,7 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.SadClient.showForTests(mc.player, -1, com.omori.omorimod.network.SadActPayload.RECOVERY, 4000, 0);
             com.omori.omorimod.client.SadClient.showForTests(mc.player, -1, com.omori.omorimod.network.SadActPayload.PARRY, 4000, 0);
         });
-        for (float at : new float[]{0, 1, 2, 3, 4, 5}) {
+        for (float at : new float[]{0, 0.6F, 1.2F, 1.8F, 2.4F, 3}) {
             step(2, () -> com.omori.omorimod.client.SadClient.ownAtForTests(at));
             step(2, () -> screenshot("omoritest_sad_eyes_guard_" + String.format(java.util.Locale.ROOT, "%04.1f", at) + ".png"));
         }
@@ -17869,7 +18093,7 @@ public final class OmoriTestMod {
             com.omori.omorimod.client.SadClient.showForTests(mc.player, -1, com.omori.omorimod.network.SadActPayload.IDLE, 4000, 0);
         });
         step(10, () -> com.omori.omorimod.client.SadClient.showForTests(mc.player, -1, com.omori.omorimod.network.SadActPayload.HEAL, 4000, 0));
-        for (float at : new float[]{0, 1, 2, 3, 4, 5}) {
+        for (float at : new float[]{0, 0.6F, 1.2F, 1.8F, 2.4F, 3}) {
             step(2, () -> com.omori.omorimod.client.SadClient.ownAtForTests(at));
             step(2, () -> screenshot("omoritest_sad_eyes_heal_" + String.format(java.util.Locale.ROOT, "%04.1f", at) + ".png"));
         }

@@ -289,10 +289,15 @@ public class FollowUpPreview {
         }
     }
 
-    /** Its knife's own space: its forearm's, turned at its wrist about where it holds it (FollowUpMotion.GRIP_*). */
+    /**
+     * Its knife's own space: its forearm's, turned at its wrist about where it holds it (FollowUpMotion.GRIP_*), out of the
+     * back of its fist as it is folded back (FollowUpMotion.gripOut), turned over about its own length (its flip): as
+     * client/BentLimbs.toForearm draws it.
+     */
     static Matrix4f knife(Matrix4f forearm, float[] v) {
-        return new Matrix4f(forearm).translate(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z)
-                .rotateX(v[FollowUpMotion.R_WRIST]).translate(-FollowUpMotion.GRIP_X, -FollowUpMotion.GRIP_Y, -FollowUpMotion.GRIP_Z);
+        return new Matrix4f(forearm).translate(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(v[FollowUpMotion.R_WRIST]))
+                .rotateX(v[FollowUpMotion.R_WRIST]).rotateZ(v[FollowUpMotion.R_FLIP])
+                .translate(-FollowUpMotion.GRIP_X, -FollowUpMotion.GRIP_Y, -FollowUpMotion.GRIP_Z);
     }
 
     /**

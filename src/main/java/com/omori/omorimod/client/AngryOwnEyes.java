@@ -27,7 +27,7 @@ import java.util.List;
 public final class AngryOwnEyes {
 
     /** What a moment of it says, in this order. */
-    public static final int RIGHT = 0, UP = 1, AHEAD = 2, YAW = 3, PITCH = 4, ROLL = 5, WRIST = 6, ELBOW = 7, CHANNELS = 8;
+    public static final int RIGHT = 0, UP = 1, AHEAD = 2, YAW = 3, PITCH = 4, ROLL = 5, WRIST = 6, ELBOW = 7, FLIP = 8, CHANNELS = 9;
     /** Its elbow: this far down its arm (pixels, as client/BentLimbs has it). */
     public static final float ELBOW_AT = 4;
     /** How big its arm and its knife are drawn (of their own size). */
@@ -60,6 +60,12 @@ public final class AngryOwnEyes {
         Key holds(float wrist, float elbow) {
             v[WRIST] = wrist;
             v[ELBOW] = elbow;
+            return this;
+        }
+
+        /** Its knife turned over about its own length in its fist (client/FollowUpMotion's flip: half a turn, its edge to the other side). */
+        Key flipped(float turned) {
+            v[FLIP] = turned;
             return this;
         }
     }
@@ -229,9 +235,14 @@ public final class AngryOwnEyes {
         return forearm(v).translate(0, ELBOW_AT / 16, 0).rotateX(v[ELBOW]).translate(0, -ELBOW_AT / 16, 0);
     }
 
-    /** ...and from its knife's own place in its fist as it is held (its arm's own space, before it is cocked) to what its eyes see: cocked as that moment says. */
+    /**
+     * ...and from its knife's own place in its fist as it is held (its arm's own space, before it is cocked) to what its
+     * eyes see: cocked as that moment says, out of the back of its fist as it is folded back along its forearm
+     * (FollowUpMotion.gripOut), turned over about its own length (as client/BentLimbs.toForearm has it for all to see).
+     */
     public static Matrix4f knife(float[] v) {
-        return forearm(v).translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, FollowUpMotion.GRIP_Z / 16).rotateX(v[WRIST])
+        return forearm(v).translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, (FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(v[WRIST])) / 16)
+                .rotateX(v[WRIST]).rotateZ(v[FLIP])
                 .translate(-FollowUpMotion.GRIP_X / 16, -FollowUpMotion.GRIP_Y / 16, -FollowUpMotion.GRIP_Z / 16);
     }
 }

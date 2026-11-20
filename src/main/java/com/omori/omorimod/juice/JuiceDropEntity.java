@@ -32,6 +32,9 @@ import java.util.UUID;
  * than it can hold that comes within {@link #NEAR} blocks of it draws it in ({@link #goesTo}: it flies to it, through
  * anything), and has that much more JUICE as it gets there. Not the one it fell out of: what one leaks is lost to it. Nor
  * anyone for its first {@link #FALLS} ticks: it is seen to fall first.
+ * <p>
+ * Where it has been over its last ticks is kept by those that see it ({@link #been}): its trail as it falls and as it is
+ * drawn in (the user's: "que tengan una trail de su mismo color al caer y al recogerse"; client/JuiceDropRenderer).
  */
 public class JuiceDropEntity extends Entity {
 
@@ -53,6 +56,11 @@ public class JuiceDropEntity extends Entity {
     private int flying;
     /** How long it has lain on the ground (ticks; the client's: how flat it is drawn). */
     private int lain;
+    /** How many ticks back its trail goes. */
+    public static final int TRAIL = 6;
+    /** The client's: where it was at the end of each of its last ticks, the newest first (null: not seen for a tick yet). */
+    @Nullable
+    private Vec3[] been;
     /** Whom it fell out of. */
     @Nullable
     private UUID from;
@@ -142,6 +150,25 @@ public class JuiceDropEntity extends Entity {
         return entityData.get(GOES_TO) != 0;
     }
 
+    /**
+     * The client's: where it was at the end of each of its last ticks, the newest first ({@link #TRAIL} + 2 of them: this
+     * tick's, the one before...), or null before its first tick. Where it lies still, they are all the same place.
+     */
+    @Nullable
+    public Vec3[] been() {
+        return been;
+    }
+
+    /** The client's: this tick's place put before the others. */
+    private void remember() {
+        if (been == null) {
+            been = new Vec3[TRAIL + 2];
+            java.util.Arrays.fill(been, new Vec3(xo, yo, zo));
+        }
+        System.arraycopy(been, 0, been, 1, been.length - 1);
+        been[0] = position();
+    }
+
     @Override
     protected double getDefaultGravity() {
         return 0.045;
@@ -185,6 +212,9 @@ public class JuiceDropEntity extends Entity {
             setDeltaMovement(far < 1e-4 ? Vec3.ZERO : way.scale(fast / far));
             setPos(getX() + getDeltaMovement().x, getY() + getDeltaMovement().y, getZ() + getDeltaMovement().z);
             lain = 0;
+            if (level().isClientSide) {
+                remember();
+            }
             return;
         }
         flying = 0;
@@ -204,6 +234,9 @@ public class JuiceDropEntity extends Entity {
         }
         Vec3 goes = getDeltaMovement();
         setDeltaMovement(goes.x * slows, onGround() && goes.y < 0 ? 0 : goes.y * 0.98, goes.z * slows);
+        if (level().isClientSide) {
+            remember();
+        }
     }
 
     /** The server's tick of it: gone at its time's end; whom it flies to (kept, let go of, found); taken up. Whom it flies to now. */

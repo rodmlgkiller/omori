@@ -34,7 +34,7 @@ public final class FollowUpMotion {
             HEAD_PITCH = 8, HEAD_YAW = 9, HEAD_ROLL = 10, R_ARM_PITCH = 11, R_ARM_YAW = 12, R_ARM_ROLL = 13, R_ELBOW = 14,
             L_ARM_PITCH = 15, L_ARM_YAW = 16, L_ARM_ROLL = 17, L_ELBOW = 18, R_LEG_PITCH = 19, R_LEG_YAW = 20, R_LEG_ROLL = 21, R_KNEE = 22,
             L_LEG_PITCH = 23, L_LEG_YAW = 24, L_LEG_ROLL = 25, L_KNEE = 26, GROUND = 27, R_ARM_SPIN = 28, L_ARM_SPIN = 29, R_WRIST = 30,
-            CHANNELS = 31;
+            R_FLIP = 31, CHANNELS = 32;
     /**
      * How far a head goes from the chest it stands on (radians): back (its face up), forward (its chin down), round to
      * either side, tilted to either shoulder. About what a neck does: half of a right angle at most, a little more round.
@@ -174,6 +174,17 @@ public final class FollowUpMotion {
          */
         Pose wrist(float cocked) {
             v[R_WRIST] = cocked;
+            return this;
+        }
+
+        /**
+         * Its knife turned over about its own length in its fist (none: as it holds it, its edge down its arm; half a turn:
+         * its edge the other way). What a knife held the other way round needs (its wrist past half a turn: out of the
+         * bottom of its fist and back along its forearm) to have its edge out, away from its arm, and its back along it:
+         * as it is, turned in its fist alone, its edge comes to lie against its own forearm.
+         */
+        Pose flip(float turned) {
+            v[R_FLIP] = turned;
             return this;
         }
 
@@ -412,6 +423,33 @@ public final class FollowUpMotion {
     /** How far its knife is cocked in its fist: drawn back for a cut, as it cuts, after (radians: a quarter turn, straight out). */
     static final float WRIST_DRAWN = 1.05F, WRIST_CUT = 1.35F, WRIST_AFTER = 1.2F, WRIST_HELD = 0.85F;
 
+    /**
+     * How far out of the back of its fist its knife is held, cocked that much (pixels, towards its forearm's back): none
+     * until it is out of the bottom of its fist (half a turn: its handle through its fist, its blade beginning at the back
+     * of it); folded back from there towards its elbow, as much as keeps its blade outside its forearm, lying along the
+     * back of it (turned about where its fist holds it alone, its blade went back through its own arm: the user's "el
+     * cuchillo esta en un angulo incorrecto medio metido dentro del brazo"). What draws its knife, and what says where it
+     * is, all go by this (client/BentLimbs.toForearm, client/FollowUpClient.onForearm, client/AngryOwnEyes.knife,
+     * tools/FollowUpPreview).
+     */
+    public static float gripOut(float wrist) {
+        float folded = Math.max(0, Math.min((float) (Math.PI / 2), wrist - (float) Math.PI));
+        if (folded <= 0) {
+            return 0;
+        }
+        // (Its blade begins at its bolster, that far from where it is held; its forearm is two pixels thick from its
+        // middle to its back; its blade's own back, a little over half a pixel from its middle line.)
+        float bolster = GRIP_Z - BOLSTER[2];
+        return Math.max(0, 2.3F - GRIP_Z - bolster * (float) Math.cos(folded) + 0.6F * (float) Math.sin(folded));
+    }
+
+    /** Its knife arm's elbow in that pose (pixels, the model's own space): the middle of its arm, where it bends. */
+    static Vector3f elbow(float[] v) {
+        Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
+        Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
+        return armWay(v, v[R_ARM_SPIN]).transform(new Vector3f(-1, 4, 0)).add(shoulder);
+    }
+
     /** Its knife arm's way in that pose (the model's own space), before it is turned about itself, and its elbow. */
     private static Quaternionf armWay(float[] v, float spin) {
         Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
@@ -434,9 +472,12 @@ public final class FollowUpMotion {
      * nearest to {@code near} (its arm is never turned round more than it has to).
      */
     private static void edgeAlong(Pose at, Vector3f way, float near, float cocked) {
-        // (Its knife turns in its fist about x: what was down its arm goes round towards its back.)
+        // (Its knife turns in its fist about x: what was down its arm goes round towards its back. Turned over about its
+        // own length first, if it is: its edge on the other side.)
         float cos = (float) Math.cos(cocked), sin = (float) Math.sin(cocked);
-        Vector3f edge = new Vector3f(EDGE[0], EDGE[1] * cos - EDGE[2] * sin, EDGE[1] * sin + EDGE[2] * cos);
+        float over = at.v[R_FLIP], oc = (float) Math.cos(over), os = (float) Math.sin(over);
+        float ex = EDGE[0] * oc - EDGE[1] * os, ey = EDGE[0] * os + EDGE[1] * oc;
+        Vector3f edge = new Vector3f(ex, ey * cos - EDGE[2] * sin, ey * sin + EDGE[2] * cos);
         float best = 0, most = -2;
         for (int i = 0; i < 360; i++) {
             float spin = (float) (-Math.PI + i * Math.PI / 180);
@@ -464,7 +505,7 @@ public final class FollowUpMotion {
         Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
         // (As client/FollowUpClient.onForearm: turned at its wrist about where it holds it, then at its elbow.)
         float gy = TIP[1] - GRIP_Y, gz = TIP[2] - GRIP_Z, wc = (float) Math.cos(v[R_WRIST]), ws = (float) Math.sin(v[R_WRIST]);
-        float y = GRIP_Y + gy * wc - gz * ws, z = GRIP_Z + gy * ws + gz * wc;
+        float y = GRIP_Y + gy * wc - gz * ws, z = GRIP_Z + gripOut(v[R_WRIST]) + gy * ws + gz * wc;
         float dy = y - 4, c = (float) Math.cos(-v[R_ELBOW]), s = (float) Math.sin(-v[R_ELBOW]);
         Vector3f point = armWay(v, v[R_ARM_SPIN]).transform(new Vector3f(TIP[0], 4 + dy * c - z * s, dy * s + z * c)).add(shoulder);
         return 24 - point.y - (drop(v) - v[ROOT_Y]) * 16;

@@ -20,10 +20,13 @@ import static com.omori.omorimod.client.AngryOwnEyes.key;
  * client/AngryOwnEyes' takes are and out of the same things (what a moment says, how its arm is put from it: there;
  * tools/OwnEyesPreview draws these too). client/SadClient draws them instead of the hand the game holds out.
  * <ul>
- * <li>{@link #guard}: its knife arm brought up before its neck: its forearm across under its eyes, from its right to its
- * fist a little past their middle, its knife standing up out of it, its edge away from it.</li>
- * <li>{@link #parry}: a blow turned aside: its knife snapped up and out to meet it, then through who struck, level, from
- * its left to its right, its blade's flat to be seen; carried out past its right side; and back up before its neck.</li>
+ * <li>{@link #guard}: its knife arm brought up before its neck, its knife turned over in its fist on the way (held the
+ * other way round, as client/SadMotion has it for all to see: the user's "reverse grip"): its forearm across under its
+ * eyes, from its right to its fist a little past their middle, its blade back along the far side of it, from its fist
+ * to past its elbow, its edge away from it, its flat to be seen from above.</li>
+ * <li>{@link #parry}: a blow turned aside: its forearm thrown up and out into it, its blade along it; then its arm swept
+ * open through who struck, level, from its left to its right, its blade still back along it, its edge first; carried out
+ * past its right side; and back up before its neck.</li>
  * <li>{@link #raise}, {@link #raised}: its knife arm up beside its head: its fist high at its right, its forearm standing
  * under it, its knife turned over in its fist, pointing forward and down across its view; drawn up and back tighter the
  * more its next stab is charged.</li>
@@ -49,30 +52,44 @@ public final class SadOwnEyes {
     // ---------------------------------------------------------------- DEFENSIVE RECOVERY: before its neck
 
     /**
-     * Before its neck: its fist left of its eyes' middle, under them; its forearm in from its right; its knife up and leaning
-     * away from it, forward (standing straight up it hid who stood before it: seen so, it is shorter, and clear of them).
+     * Its knife held the other way round (client/SadMotion's): back along its forearm, opened out from it as its arm sweeps,
+     * and after; turned over about its own length: half a turn here, no more (for all to see, it is tipped a little
+     * further, its flat to who stands before it; before its own eyes that would show it its blade edge on).
+     */
+    private static final float WRIST_BACK = SadMotion.WRIST_BACK, WRIST_SWEPT = SadMotion.WRIST_SWEPT, WRIST_SWEPT_OUT = SadMotion.WRIST_SWEPT_OUT,
+            FLIP_OUT = (float) Math.PI;
+
+    /**
+     * Before its neck: its fist left of its eyes' middle, under them; its forearm in from its right, its inner side to
+     * itself and down (its arm turned over as it comes up: the back of its forearm to who comes); its blade back along the
+     * far side of it, to its right, its edge away and up: across the bottom of its view, under whom it looks at, its flat
+     * to be seen.
      */
     private static Key guarding() {
-        return key().at(-0.3F, -0.4F, 0.66F).points(-58, 0, 50).holds(0.3F, 0.15F);
+        return key().at(-0.3F, -0.4F, 0.66F).points(-58, 0, -120).holds(WRIST_BACK, 0.15F).flipped(FLIP_OUT);
     }
 
-    /** Its knife arm brought up before its neck, over {@code ticks}: from as the game holds its knife out. */
+    /**
+     * Its knife arm brought up before its neck, over {@code ticks}: from as the game holds its knife out, its forearm
+     * turned over and its knife turned over in its fist on the way (round by the back of its fist, never through its arm).
+     */
     public static Take guard(float ticks) {
-        Key coming = key().at(0.1F, -0.44F, 0.64F).points(-46, 20, 28).holds(0.55F, 0.35F);
+        Key coming = key().at(0.12F, -0.46F, 0.64F).points(-40, 16, -60).holds(2.75F, 0.32F).flipped(FLIP_OUT * 0.55F);
         return new Maker().rest(0, AngryOwnEyes.held()).pass(ticks * 0.5F, coming).rest(ticks, guarding()).take(ticks);
     }
 
     /**
-     * A blow turned aside (its knife's answer falls on tick {@code cut}; {@code length} ticks in all): up and out to meet
-     * the blow before its eyes; turned over and through, level, from its left to its right; carried out past its right
-     * side; and back before its neck.
+     * A blow turned aside (its knife's answer falls on tick {@code cut}; {@code length} ticks in all): its forearm up and
+     * out into the blow before its eyes, its blade along it; swept open and through, level, from its left to its right,
+     * its blade back along its forearm (towards itself, as its arm points ahead), its edge going first; carried out past
+     * its right side; and back before its neck.
      */
     public static Take parry(float cut, float length) {
-        Key met = key().at(-0.02F, -0.2F, 0.86F).points(-42, 24, -6).holds(0.5F, 0.25F);
-        Key through = key().at(0.12F, -0.32F, 0.92F).points(-2, 32, -90).holds(1.45F, 0.12F);
-        Key out = key().at(0.78F, -0.34F, 0.52F).points(64, 20, -78).holds(1.4F, 0.15F);
-        Key carried = key().at(0.98F, -0.5F, 0.38F).points(84, 8, -74).holds(1.3F, 0.2F);
-        Key eased = key().at(0.42F, -0.42F, 0.58F).points(-10, 20, -30).holds(0.7F, 0.35F);
+        Key met = key().at(-0.14F, -0.14F, 0.8F).points(-50, 26, -115).holds(WRIST_BACK - 0.12F, 0.3F).flipped(FLIP_OUT);
+        Key through = key().at(0.12F, -0.32F, 0.92F).points(-2, 22, -90).holds(WRIST_SWEPT, 0.12F).flipped(FLIP_OUT);
+        Key out = key().at(0.78F, -0.34F, 0.52F).points(64, 20, -78).holds(WRIST_SWEPT_OUT, 0.15F).flipped(FLIP_OUT);
+        Key carried = key().at(0.98F, -0.5F, 0.38F).points(84, 8, -74).holds(WRIST_SWEPT_OUT, 0.2F).flipped(FLIP_OUT);
+        Key eased = key().at(0.42F, -0.42F, 0.58F).points(-10, 14, -100).holds(WRIST_BACK - 0.1F, 0.3F).flipped(FLIP_OUT);
         return new Maker().rest(0, guarding()).pass(cut * 0.45F, met).pass(cut, through).pass(cut + 1.3F, out).rest(cut + 2.6F, carried)
                 .pass(cut + 4.6F, eased).rest(length, guarding()).take(length);
     }
