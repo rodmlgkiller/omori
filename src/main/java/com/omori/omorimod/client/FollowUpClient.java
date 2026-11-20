@@ -109,7 +109,7 @@ public final class FollowUpClient {
     private static final int READY_W = 48, READY_H = 36;
     private static final int[] FINAL_STRIKE_CUTS = SkillEffects.finalStrikeCuts();
     /**
-     * THE ABYSS's red sphere's pieces drawn into this client's player (its scene's own, client/WhiteSpaceSceneScreen: no
+     * THE ABYSS's red sphere's pieces drawn into this client's player (its scene's own, client/AbyssScenes: no
      * act of the server's): what it is among the acts; when the sphere bursts, when the first and the last of its pieces
      * reach it, and how long all of it lasts (ticks, client/OrbBurst's moments).
      */
@@ -173,7 +173,7 @@ public final class FollowUpClient {
     private record Act(int act, int other, long start, int ticks, boolean scene, float faces) {
 
         float time() {
-            return scene ? (Freeze.now() - start) * WhiteSpaceSceneScreen.speed / 50F : (Util.getMillis() - start) / 50F;
+            return scene ? (Freeze.now() - start) * SceneScreen.speed / 50F : (Util.getMillis() - start) / 50F;
         }
 
         boolean over() {

@@ -36,7 +36,7 @@ import org.joml.Vector3f;
  * flickering; brighter where it faces whoever looks (a ball, not a disc); its red glow round it and on the floor under
  * it (added to what is behind: seen in the dark); black roots out of it into the rock round it.
  * <p>
- * Absorbed ({@link #absorb}, its scene's: client/WhiteSpaceSceneScreen; the user's: "el orbe mejor haz que explote en
+ * Absorbed ({@link #absorb}, its scene's: client/AbyssScenes; the user's: "el orbe mejor haz que explote en
  * particulas y estas sean absorvidas por omori"; where each piece is at each moment: client/OrbBurst): it gathers itself
  * (swelling, then drawn in small, shaking, turning faster, brighter); it bursts: a flash, a shell of its light thrown off
  * it, its skin in shards (its own faces, flying apart, tumbling: red outside, dark inside), its inside in motes of light
@@ -99,7 +99,7 @@ public final class RedOrbRenderer {
 
     /** How long it has been being absorbed (ms, at its scene's pace; -1: it is not). */
     private static float since() {
-        return absorbStart < 0 ? -1 : (Freeze.now() - absorbStart) * WhiteSpaceSceneScreen.speed;
+        return absorbStart < 0 ? -1 : (Freeze.now() - absorbStart) * SceneScreen.speed;
     }
 
     /** How far absorbed it is (0 to 1; -1: not being absorbed). */

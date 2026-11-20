@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -163,7 +163,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs6_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // The BUTLER (11, 12): the key.
         serverCheck(1, "the BUTLER used", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(451);
@@ -230,7 +230,7 @@ final class BlackSpaceFoesTests {
         commands(1, "blackspace @s sequence 6");
         step(40, () -> check("MEWO still cut open", com.omori.omorimod.client.BlackSpaceClient.switched(451,
                 com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(451).events().stream().filter(e -> e.name().equals("MEWO")).findFirst().orElseThrow())));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_7");
@@ -254,7 +254,7 @@ final class BlackSpaceFoesTests {
             step(view[0] == 9 ? 40 : 20, () -> screenshot("omoritest_bs7_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // A melon without the key: broken open, nothing in it.
         int[][] melons = {{31, 24}, {38, 19}, {49, 22}, {64, 20}, {66, 19}, {67, 21}, {82, 17}, {93, 23}, {103, 15}, {71, 12}, {46, 11}, {26, 12}};
         serverCheck(1, "a melon without the key used", player -> {
@@ -300,7 +300,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         serverCheck(15, "...taken back to BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_8");
@@ -321,7 +321,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs8_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         int[][] used = {{41, 70}, {38, 12}, {41, 79}};
         String[] said = {null, "blackspace.omori.bs_basils_shadow.message_11", "blackspace.omori.basils_deathtrap.message_186"};
         for (int i = 0; i < used.length; i++) {
@@ -352,7 +352,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(10, () -> check("...the screen red", com.omori.omorimod.client.BlackSpaceClient.tinted()));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_9");
@@ -363,7 +363,7 @@ final class BlackSpaceFoesTests {
         commands(20, "blackspace @s sequence 9");
         serverCheck(40, "in SPIDER (map 459), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
                 && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 459);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         for (int wait : new int[]{30, 15}) {
             step(wait, () -> {
                 // (What MARI says first, waiting at the picnic, if she is along: then BASIL.)
@@ -485,7 +485,7 @@ final class BlackSpaceFoesTests {
         step(40, () -> check("...eaten, gone", com.omori.omorimod.client.BlackSpaceClient.eatenSeen()));
         step(1, () -> check("...no music", com.omori.omorimod.client.BlackSpaceClient.musicGone()));
         step(1, () -> screenshot("omoritest_bs9_gone.png"));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_10");
@@ -507,7 +507,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs10_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         var expanding = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(507).events().stream().filter(e -> e.name().equals("EV011")).findFirst().orElseThrow();
         String[] expand = {"180", "181", "181", "181", "181", "181", "182", "183", "184", "185"};
         int[] stages = {1, 1, 1, 1, 1, 1, 2, 3, 4, 4};
@@ -557,7 +557,7 @@ final class BlackSpaceFoesTests {
         step(1, () -> screenshot("omoritest_bs10_shadow.png"));
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.switched(507, shadow)));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_11");
@@ -578,7 +578,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs11_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // (x, y, the line said, its speaker.)
         String[][] mannequins = {{"21", "20", "501", "hero"}, {"7", "20", "502", "kel"}, {"5", "9", "503", "aubrey"},
                 {"14", "5", "504", "basil"}, {"14", "5", "505", "basil"}, {"14", "5", "504", "basil"},
@@ -603,7 +603,7 @@ final class BlackSpaceFoesTests {
             }
             step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         }
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_12");
@@ -681,7 +681,7 @@ final class BlackSpaceFoesTests {
         step(1, () -> mc.options.keyUp.setDown(true));
         step(100, () -> mc.options.keyUp.setDown(false));
         serverCheck(20, "...not walked off the deck's far edge", player -> Math.abs(player.getY() - floorY(460, 30, 51)) < 0.6);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "onto the ELEVATOR alone", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(460);
             player.connection.teleport(at.blockX(20) + 1, floorY(460, 20, 38), at.blockZ(38) + 1, 180, 10);
@@ -717,7 +717,7 @@ final class BlackSpaceFoesTests {
         step(1, () -> screenshot("omoritest_bs12_elevator.png"));
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         serverCheck(120, "...back in BLACK SPACE's room", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_13");
@@ -742,7 +742,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs13_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // (Used from two tiles south: the bowl, BASIL's shadow; then the bowl again, with the key.)
         String[][] used510 = {{"19", "17", "blackspace.omori.bs_basils_shadow.message_23"}, {"18", "18", "blackspace.omori.bs_basils_shadow.message_15"}};
         for (String[] u : used510) {
@@ -788,7 +788,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.usedWithKey(510, fish)));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_14");
@@ -810,7 +810,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs14_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "near the stump", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(463);
             player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(53) + 1, 180, 10);
@@ -897,7 +897,7 @@ final class BlackSpaceFoesTests {
             screenshot("omoritest_bs14_landed.png");
         });
         freedAfterFilm("the ride");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_15");
@@ -1009,7 +1009,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs16_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // (Used from two tiles south: the phone, again (its dial tone, nothing said), BASIL's shadow.)
         String[][] used511 = {{"14", "7", "blackspace.omori.bs_basils_shadow.message_26"}, {"14", "7", null},
                 {"10", "18", "blackspace.omori.bs_basils_shadow.message_18"}};
@@ -1038,7 +1038,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(15));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_17");
@@ -1059,7 +1059,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs17_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // (Used from two tiles south.)
         String[][] used506 = {{"5", "15", "blackspace.omori.black_space_flavor_text.message_255"},
                 {"36", "15", "blackspace.omori.black_space_flavor_text.message_251"}, {"9", "14", "blackspace.omori.black_space_rev.message_502"}};
@@ -1085,7 +1085,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(16));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_18");
@@ -1107,7 +1107,7 @@ final class BlackSpaceFoesTests {
             step(20, () -> screenshot("omoritest_bs18_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "further on alone", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(464);
             player.connection.teleport(at.blockX(10) + 1, at.y() + 1, at.blockZ(87) + 1, 180, 10);
@@ -1211,7 +1211,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         serverCheck(5, "...picked up", player -> com.omori.omorimod.blackspace.BlackSpace.progress(player).keyFound(17));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_19");
@@ -1265,7 +1265,7 @@ final class BlackSpaceFoesTests {
         serverCheck(15, "...standing on it, half a block up", player -> player.onGround()
                 && Math.abs(player.getY() - (floorY(455, 20, 13) + com.omori.omorimod.headspace.HsMap.LANDING_HEIGHT)) < 0.05
                 && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "a statue", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
             player.connection.teleport(at.blockX(17) + 1, floorY(455, 17, 72), at.blockZ(72) + 1, 180, 10);
@@ -1340,7 +1340,7 @@ final class BlackSpaceFoesTests {
             return true;
         });
         serverCheck(15, "...taken back", player -> com.omori.omorimod.blackspace.BlackSpace.isIn(player.level()));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_navigation");
@@ -1805,7 +1805,7 @@ final class BlackSpaceFoesTests {
         // Talking to "Mari?" by a real right click, in the overworld too; at her picnic she turns to OMORI; with
         // mari.defendAgainst ALL a monster hurting OMORI makes her fight; TOAST, the red hand picks her for LIFE JAM.
         commands(1, "class @s omori", "gamemode survival", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
-        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(20, () -> SceneScreen.speed = 10);
         serverCheck(1, "\"Mari?\" in the overworld", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
         step(20, () -> faceMari(true));
         step(2, () -> {
@@ -1918,7 +1918,7 @@ final class BlackSpaceFoesTests {
         step(3, () -> screenshot("omoritest_talk_toast_hand.png"));
         step(1, () -> press(GLFW.GLFW_KEY_ESCAPE));
         step(2, () -> mc.setScreen(null));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         serverCheck(1, "(gone for good, for the next tests)", player -> {
             com.omori.omorimod.headspace.MariStory.reset(player);
             return true;

@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -963,18 +963,18 @@ final class ForestMariDefeatTests {
             com.omori.omorimod.neighbors.NeighborsStory.unlockKeyhole(player);
             return true;
         });
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
         step(15, () -> check("the door: back, the keyhole, nothing", scene() != null && scene().choices().size() == 3));
         step(1, () -> {
-            WhiteSpaceSceneScreen.speed = 1;
+            SceneScreen.speed = 1;
             scene().choose(1);
         });
         step(25, () -> check("straight to SOMETHING behind the door", scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture()));
         step(1, () -> screenshot("omoritest_keyhole_1.png"));
         step(20, () -> screenshot("omoritest_keyhole_2.png"));
         step(80, () -> check("...then the room again", mc.screen == null));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
         step(6, () -> scene().choose(0));
         step(20, () -> check("within 5 minutes, back to WHITE SPACE: locked", sceneLineIs("neighbors.omori.locked")));
@@ -1144,7 +1144,7 @@ final class ForestMariDefeatTests {
         serverCheck(1, "talked to: she follows", player -> {
             var mari = maris(player).get(0);
             mari.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
-            com.omori.omorimod.headspace.MariStory.act(player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action.MARI_FOLLOW);
+            com.omori.omorimod.headspace.MariStory.act(player, com.omori.omorimod.network.SceneActionPayload.Action.MARI_FOLLOW);
             return player.getUUID().equals(mari.owner());
         });
         step(30, () -> check("her OMORI's player list shows her", com.omori.omorimod.client.MariTabList.listed()));
@@ -1190,7 +1190,7 @@ final class ForestMariDefeatTests {
             return maris(player).size() == 1 && maris(player).get(0).isToast() && player.getUUID().equals(maris(player).get(0).owner());
         });
         commands(1, forestTp(92, 13.5F, 19.5F, 1, 180, 30));
-        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(20, () -> SceneScreen.speed = 10);
         serverCheck(5, "the picnic's sparkles used", player -> {
             player.setHealth(10);
             BlockPos food = null;
@@ -1211,7 +1211,7 @@ final class ForestMariDefeatTests {
             return player.getHealth() == player.getMaxHealth() && !mari.isToast() && mari.getHealth() == mari.getMaxHealth()
                     && JuiceUtil.get(mari).current() == JuiceUtil.get(mari).max();
         });
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         // The MAILBOX: in 3D, its shop free, until "Mari?" (near) tells OMORI off; free again with her TOAST. (Still at the
         // playground: the story before she takes it for her shop, MariShop, as in a world that hasn't got there yet.)
         serverCheck(1, "(the playground's MAILBOX not taken yet)", player -> {
@@ -1391,7 +1391,7 @@ final class ForestMariDefeatTests {
         commands(20, forestTp(92, 30, 30, 1, 180, 10));
         step(30, () -> { });
         serverCheck(1, "\"Mari?\" following", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
-        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(20, () -> SceneScreen.speed = 10);
         Vec3[] home = {Vec3.ZERO};
         serverCheck(1, "a monster near: \"too dangerous\", she keeps following", player -> {
             home[0] = player.position();
@@ -1739,7 +1739,7 @@ final class ForestMariDefeatTests {
         step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         step(35, () -> { });
         serverCheck(1, "...only a moment", player -> maris(player).get(0).something() == 0);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         serverCheck(1, "(gone for good, for the next tests)", player -> {
             com.omori.omorimod.headspace.MariStory.reset(player);
             return true;
@@ -2992,7 +2992,7 @@ final class ForestMariDefeatTests {
         commands(1, "tp @s 0.5 1 -9.5 0 12");
         step(10, () -> screenshot("omoritest_black_space_room_back.png"));
         // Its SKETCHBOOK: BLACK SPACE's own drawings (SKETCHBOOKATLAS_BS).
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "BLACK SPACE's SKETCHBOOK used", player -> {
             BlockPos pos = com.omori.omorimod.blackspace.BlackSpace.ROOM.get(WhiteSpaceObject.SKETCHBOOK).pos();
             player.level().getBlockState(pos).useWithoutItem(player.level(), player,
@@ -3006,7 +3006,7 @@ final class ForestMariDefeatTests {
         step(3, () -> screenshot("omoritest_black_space_sketchbook.png"));
         step(1, () -> scene().cancel());
         step(3, () -> check("...closed", mc.screen == null));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         serverCheck(1, "a door without a BLACK KEY: locked", player -> {
             var door = com.omori.omorimod.blackspace.BlackSpace.DOORS.get(3);
             com.omori.omorimod.blackspace.BlackSpace.use(player, com.omori.omorimod.whitespace.WhiteSpaceObject.WHITE_DOOR, door,
@@ -3191,7 +3191,7 @@ final class ForestMariDefeatTests {
         commands(1, "gamemode survival");
         // The LOQUACIOUS CAT (its event at 40, 19, behind its drawing standing at row 20.6): aimed at from in front of
         // it (row 21, where OMORI stands to talk to it), and asked.
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "in front of the LOQUACIOUS CAT", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(445);
             int ground = 2 * com.omori.omorimod.headspace.Headspace.map(445).level(40, 21);
@@ -3242,7 +3242,7 @@ final class ForestMariDefeatTests {
         step(10, () -> check("...\"Lost in this confusion lies the root of everything.\"", sceneLineIs("blackspace.omori.bs_basils_shadow.message_20")));
         step(1, () -> screenshot("omoritest_bs2_basil.png"));
         step(1, () -> mc.setScreen(null));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_3");
@@ -3264,7 +3264,7 @@ final class ForestMariDefeatTests {
         }
         commands(1, "gamemode survival");
         step(1, () -> {
-            WhiteSpaceSceneScreen.speed = 10;
+            SceneScreen.speed = 10;
             check("SE_bs_strange_movement known", mc.getSoundManager().getSoundEvent(
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("omori", "blackspace.se.se_bs_strange_movement")) != null);
         });
@@ -3298,7 +3298,7 @@ final class ForestMariDefeatTests {
         step(12, () -> check("...\"You ring the bell... but it doesn't make a sound.\"",
                 sceneLineIs("blackspace.omori.black_space_flavor_text.message_28")));
         step(1, () -> mc.setScreen(null));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_4");
@@ -3333,7 +3333,7 @@ final class ForestMariDefeatTests {
         step(10, () -> check("...fading away", com.omori.omorimod.client.BlackSpaceClient.vanishing(505, bs4Event(42, 77))));
         step(5, () -> screenshot("omoritest_bs4_ghost_fading.png"));
         commands(1, "gamemode survival");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // A tree (33, 12): used, upside down; used again, "Upside down."
         serverCheck(1, "a tree used", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(505);
@@ -3377,7 +3377,7 @@ final class ForestMariDefeatTests {
         step(10, () -> check("...the screen red", com.omori.omorimod.client.BlackSpaceClient.tinted()));
         step(5, () -> screenshot("omoritest_bs4_maid.png"));
         step(30, () -> check("...gone", com.omori.omorimod.client.BlackSpaceClient.switched(505, bs4Event(36, 95))));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_sequence_5");
@@ -3387,7 +3387,7 @@ final class ForestMariDefeatTests {
         commands(20, "blackspace @s sequence 5");
         serverCheck(40, "in FOREST OF STUMPS (map 454)", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
                 && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 454);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         step(60, () -> {
             mc.player.setYRot(-90);
             mc.player.setXRot(10);
@@ -3463,7 +3463,7 @@ final class ForestMariDefeatTests {
             mc.player.setXRot(15);
         });
         step(10, () -> screenshot("omoritest_bs5_following.png"));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
     }
 }

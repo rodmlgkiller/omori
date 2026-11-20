@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Where a cinematic's camera goes to see two things from one side (OMORI and THE ABYSS's red sphere:
- * WhiteSpaceSceneScreen; OMORI and whom its FINAL STRIKE falls on: FollowUpClient): off the line between them, as far
+ * AbyssScenes; OMORI and whom its FINAL STRIKE falls on: FollowUpClient): off the line between them, as far
  * as the place lets it (the first place tried from which both are seen with nothing of the world between, and which is
  * not inside something); none: behind the first of them, over it.
  */

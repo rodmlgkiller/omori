@@ -14,11 +14,11 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Client -> server: what came of a WHITE SPACE scene (WhiteSpaceScenePayload) or of the knife falling
+ * Client -> server: what came of one of OMORI's scenes (ScenePayload, or a beat of the story) or of the knife falling
  * (KnifeFallPayload). The server only takes it when it fits (WhiteSpaceStory.act).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayload {
+public record SceneActionPayload(Action action) implements CustomPacketPayload {
 
     public enum Action {
         /** The thing of the scene was looked at (the LAPTOP logged off, the SKETCHBOOK opened). */
@@ -85,11 +85,11 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
         ABBI_KILL
     }
 
-    public static final Type<WhiteSpaceActionPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "white_space_action"));
+    public static final Type<SceneActionPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "scene_action"));
 
-    public static final StreamCodec<FriendlyByteBuf, WhiteSpaceActionPayload> STREAM_CODEC = ByteBufCodecs.VAR_INT
-            .<FriendlyByteBuf>cast().map(i -> new WhiteSpaceActionPayload(Action.values()[i]), payload -> payload.action().ordinal());
+    public static final StreamCodec<FriendlyByteBuf, SceneActionPayload> STREAM_CODEC = ByteBufCodecs.VAR_INT
+            .<FriendlyByteBuf>cast().map(i -> new SceneActionPayload(Action.values()[i]), payload -> payload.action().ordinal());
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -98,10 +98,10 @@ public record WhiteSpaceActionPayload(Action action) implements CustomPacketPayl
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, WhiteSpaceActionPayload::handle);
+        event.registrar("1").playToServer(TYPE, STREAM_CODEC, SceneActionPayload::handle);
     }
 
-    private static void handle(WhiteSpaceActionPayload payload, IPayloadContext context) {
+    private static void handle(SceneActionPayload payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
             WhiteSpaceStory.act(player, payload.action());
         }

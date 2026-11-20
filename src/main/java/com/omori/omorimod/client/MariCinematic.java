@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.MariCinematicPayload;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -238,7 +238,7 @@ public final class MariCinematic {
         }
         if (tick == gone) {
             sound(ModSounds.MARI_TV_OFF.get(), 1);
-            PacketDistributor.sendToServer(new WhiteSpaceActionPayload(WhiteSpaceActionPayload.Action.MARI_APPEARS));
+            PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.MARI_APPEARS));
             frame = -1;
             jitter = 0;
             stretch = 1;
@@ -389,7 +389,7 @@ public final class MariCinematic {
         public void removed() {
             // (Closed some other way: it still ends, she still appears. Not an older one's, replaced by this one.)
             if (watching == this && tick >= 0 && tick < gone) {
-                PacketDistributor.sendToServer(new WhiteSpaceActionPayload(WhiteSpaceActionPayload.Action.MARI_APPEARS));
+                PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.MARI_APPEARS));
                 tick = -1;
                 at = null;
             }

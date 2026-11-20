@@ -28,7 +28,7 @@ public record MariAdvicePayload(List<Component> lines, boolean shop) implements 
             ComponentSerialization.TRUSTED_STREAM_CODEC.apply(ByteBufCodecs.list()), MariAdvicePayload::lines,
             ByteBufCodecs.BOOL, MariAdvicePayload::shop, MariAdvicePayload::new);
 
-    /** Set by the client (WhiteSpaceSceneScreen); never called on a dedicated server. */
+    /** Set by the client (MariScenes); never called on a dedicated server. */
     public static Consumer<MariAdvicePayload> clientHandler = payload -> {
     };
 

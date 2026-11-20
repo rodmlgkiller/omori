@@ -6,7 +6,7 @@ import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.network.MariCinematicPayload;
 import com.omori.omorimod.network.ShakePayload;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.Scene;
 import com.omori.omorimod.whitespace.WhiteSpaceStory;
@@ -88,7 +88,7 @@ public final class MariStory {
         Long since = WATCHING.get(player.getUUID());
         if (since != null) {
             if (player.level().getGameTime() - since > 800) {
-                act(player, WhiteSpaceActionPayload.Action.MARI_APPEARS);
+                act(player, SceneActionPayload.Action.MARI_APPEARS);
             }
             return;
         }
@@ -236,7 +236,7 @@ public final class MariStory {
     }
 
     /** What came of the cinematic, or of talking to her. */
-    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+    public static void act(ServerPlayer player, SceneActionPayload.Action action) {
         switch (action) {
             case MARI_APPEARS -> {
                 if (WATCHING.remove(player.getUUID()) == null) {

@@ -83,7 +83,7 @@ import java.util.UUID;
  * at once, hit or missed: whoever is in its way is hit and shoved.</li>
  * </ul>
  * Half beaten: "Ngh...". Someone beaten by her: "Goodbye...". Her HEART gone she doesn't die (her tentacles do): she begs
- * whoever beat her for forgiveness (its scene: "abbi_beaten:<her id>", WhiteSpaceSceneScreen), and those who fought her
+ * whoever beat her for forgiveness (its scene: "abbi_beaten:<her id>", client/AbyssScenes), and those who fought her
  * get what she gave in OMORI. Forgiven (TheAbyss.Abbi.SPARED): she stays, thankful, her tentacles across HEADSPACE to
  * give OMORI and its friends her offerings (not yet: the tentacles are to come); talked to, she has forgotten the truth.
  * Not forgiven (TheAbyss.Abbi.GONE): she fades away without a sound, her lair silent from then on, her EYE left where she

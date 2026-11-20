@@ -34,7 +34,7 @@ public final class TvGirlQuest {
 
     /** Whether her sign is up for this client's player now. */
     public static boolean shown() {
-        return FollowUpStatePayload.knownStage() == FollowUps.ABSORBED && !(Minecraft.getInstance().screen instanceof WhiteSpaceSceneScreen);
+        return FollowUpStatePayload.knownStage() == FollowUps.ABSORBED && !(Minecraft.getInstance().screen instanceof SceneScreen);
     }
 
     /** For tests: whether it was drawn over a house in the last moments. */

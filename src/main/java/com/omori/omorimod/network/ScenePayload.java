@@ -14,22 +14,22 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.function.Consumer;
 
 /**
- * Server -> client: play one of OMORI's scenes (see Scene; client/WhiteSpaceSceneScreen). {@code canOpen}: the WHITE
+ * Server -> client: play one of OMORI's scenes (see Scene; client/SceneScreen). {@code canOpen}: the WHITE
  * DOOR can be opened (OMORI only offers OPEN THE DOOR with its knife).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record WhiteSpaceScenePayload(Scene scene, boolean canOpen) implements CustomPacketPayload {
+public record ScenePayload(Scene scene, boolean canOpen) implements CustomPacketPayload {
 
-    public static final Type<WhiteSpaceScenePayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "white_space_scene"));
+    public static final Type<ScenePayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "scene"));
 
-    public static final StreamCodec<FriendlyByteBuf, WhiteSpaceScenePayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT.map(i -> Scene.values()[i], Scene::ordinal), WhiteSpaceScenePayload::scene,
-            ByteBufCodecs.BOOL, WhiteSpaceScenePayload::canOpen,
-            WhiteSpaceScenePayload::new);
+    public static final StreamCodec<FriendlyByteBuf, ScenePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT.map(i -> Scene.values()[i], Scene::ordinal), ScenePayload::scene,
+            ByteBufCodecs.BOOL, ScenePayload::canOpen,
+            ScenePayload::new);
 
     /** Set by the client code. */
-    public static Consumer<WhiteSpaceScenePayload> clientHandler = payload -> {
+    public static Consumer<ScenePayload> clientHandler = payload -> {
     };
 
     @Override

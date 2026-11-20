@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;

@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -193,7 +193,7 @@ final class WillowTests {
         // past knowing, says what can't be read, sinks back; the sparkle gone for good, not again.
         commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "effect give @s minecraft:resistance 900 4 true",
                 "time set noon", "weather clear", "vastforest unlock all", "fear @s spiders overcome", "mari reset");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         serverCheck(1, "(she hasn't risen yet)", player -> {
             com.omori.omorimod.headspace.WeepingWillow.resetForTests(player.server);
             return !com.omori.omorimod.headspace.WeepingWillow.seenForTests(player.server);

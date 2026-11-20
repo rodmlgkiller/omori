@@ -302,7 +302,7 @@ public final class BlackSpaceClient {
         // What was said while something else was being said: once that is over.
         if (mc.screen == null && !SAID.isEmpty()) {
             var next = SAID.poll();
-            mc.setScreen(new WhiteSpaceSceneScreen(next.lines(), next.ask()));
+            mc.setScreen(new SceneScreen(next.lines(), next.ask()));
         }
         // What sounds over and over there till it is used (TIME's phone ringing).
         BlackSpaceSequence sequence = sequence();
@@ -372,10 +372,10 @@ public final class BlackSpaceClient {
     private static void said(List<com.omori.omorimod.network.DialoguePayload.Line> lines,
                              java.util.Optional<com.omori.omorimod.network.DialoguePayload.Ask> ask) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof WhiteSpaceSceneScreen scene && scene.scene() == com.omori.omorimod.whitespace.Scene.DIALOGUE) {
+        if (mc.screen instanceof SceneScreen scene && scene.scene() == com.omori.omorimod.whitespace.Scene.DIALOGUE) {
             SAID.add(new Said(lines, ask));
         } else {
-            mc.setScreen(new WhiteSpaceSceneScreen(lines, ask));
+            mc.setScreen(new SceneScreen(lines, ask));
         }
     }
 
@@ -1035,7 +1035,7 @@ public final class BlackSpaceClient {
     /** Whether nothing is being said, nor waiting to be. */
     static boolean quiet() {
         Minecraft mc = Minecraft.getInstance();
-        return SAID.isEmpty() && !(mc.screen instanceof WhiteSpaceSceneScreen);
+        return SAID.isEmpty() && !(mc.screen instanceof SceneScreen);
     }
 
     /** Lines said here (a scene's), as the server's are. */

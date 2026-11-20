@@ -46,7 +46,7 @@ import java.util.function.Supplier;
 
 /**
  * What TV GIRL's monitors show on her house's screen while they are on (her scene after its cord was plugged in:
- * WhiteSpaceSceneScreen.tvGirlMonitors, she come up to her screen first; TvHouseRenderer: all over it, her room and her
+ * TvGirlScenes.tvGirlMonitors, she come up to her screen first; TvHouseRenderer: all over it, her room and her
  * behind): static when it changes (its sound), then what one of her cameras sees (TvFeed: one after the other, static a
  * moment between them), drawn as an old television does (its lines torn aside now and then, its colours apart, specks, its
  * scan lines, a brighter band rolling down it, darker at its edges); a game's chat over it once she types into it
@@ -101,7 +101,7 @@ public final class TvGirlMonitors {
 
     /** How long that is at the scene's pace (tests: faster). */
     private static long paced(long ms) {
-        return Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
+        return Math.max(1, (long) (ms / SceneScreen.speed));
     }
 
     /**

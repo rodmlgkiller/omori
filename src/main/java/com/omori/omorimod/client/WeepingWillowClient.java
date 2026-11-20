@@ -43,7 +43,7 @@ public final class WeepingWillowClient {
     /** Her drawings: FRAMES of W x H, side by side; OMORI's pixels, 16 a block; her body's bottom row (her drips under it). */
     private static final int FRAMES = 8, W = 64, H = 96, BODY = 64;
     private static final float PIXELS_PER_BLOCK = 16;
-    /** Her coming (ms, at WhiteSpaceSceneScreen's speed): the water stirring until, rising until, there until, sinking until, gone at. */
+    /** Her coming (ms, at SceneScreen's speed): the water stirring until, rising until, there until, sinking until, gone at. */
     public static final long STIRRING = 1500, RISEN = 4100, SINKS = 10600, SUNK = 11400, OVER = 11800;
     /** How high over the water her body's bottom is, risen (blocks). */
     private static final float FLOAT = 0.6F;
@@ -82,7 +82,7 @@ public final class WeepingWillowClient {
         if (since < 0) {
             return -1;
         }
-        long t = (long) ((Freeze.now() - since) * WhiteSpaceSceneScreen.speed);
+        long t = (long) ((Freeze.now() - since) * SceneScreen.speed);
         if (t > OVER) {
             since = -1;
             return -1;
@@ -141,7 +141,7 @@ public final class WeepingWillowClient {
                     sound(pond, ModSounds.MARI_DISTORT.get(), 1.3F, 0.5F);
                     if (near) {
                         ForestStoryClient.screenErrors(RISEN - STIRRING);
-                        CameraShake.shake((long) ((RISEN - STIRRING) / WhiteSpaceSceneScreen.speed), 60, 1.6F, true);
+                        CameraShake.shake((long) ((RISEN - STIRRING) / SceneScreen.speed), 60, 1.6F, true);
                     }
                 }
                 case 3 -> {
@@ -149,7 +149,7 @@ public final class WeepingWillowClient {
                     sound(pond, ModSounds.MARI_GLITCH.get(), 1.2F, 0.5F);
                     if (near) {
                         ForestStoryClient.screenErrors(SUNK - SINKS + 400);
-                        CameraShake.shake((long) ((SUNK - SINKS) / WhiteSpaceSceneScreen.speed), 50, 1.2F, true);
+                        CameraShake.shake((long) ((SUNK - SINKS) / SceneScreen.speed), 50, 1.2F, true);
                     }
                 }
                 case 4 -> sound(pond, SoundEvents.GENERIC_SPLASH, 1.3F, 0.7F);

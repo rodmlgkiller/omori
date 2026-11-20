@@ -32,7 +32,7 @@ import org.joml.Vector3f;
  * the pier's walkways are there for it (its parts built with or without them: HeadspaceAnchorRenderer, HeadspaceGrounds;
  * the way back's door of smoke), coming back glitching in and out for a moment; the dark figure on the platform past the
  * pier's end (OMORI's $basil_shadow, as its event 5 shows it: its back to OMORI, turning, looking at it and fading away,
- * played by the beat "pier_figure", WhiteSpaceSceneScreen); and, come through the door with her, whether the door and its
+ * played by the beat "pier_figure", ForestScenes); and, come through the door with her, whether the door and its
  * walkway are out of OMORI's sight yet (off the screen or lost in the fog: told to the server, FoggyPierUnseenPayload).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
@@ -197,7 +197,7 @@ public final class FoggyPierClient {
         if (figureFadeAt < 0) {
             return 1;
         }
-        float ms = FIGURE_FADE_FRAMES * 1000 / 60F / WhiteSpaceSceneScreen.speed;
+        float ms = FIGURE_FADE_FRAMES * 1000 / 60F / SceneScreen.speed;
         return Mth.clamp(1 - (Freeze.now() - figureFadeAt) / ms, 0, 1);
     }
 

@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -217,7 +217,7 @@ final class AbyssTests {
         var floorF = com.omori.omorimod.abyss.AbyssLayout.Floor.FINAL;
 
         section("deep_well_fixes");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "time set noon", "effect clear @s");
         parkMari();
         daddySeenDown();
@@ -321,7 +321,7 @@ final class AbyssTests {
         step(50, () -> screenshot("omoritest_abyss_arrive.png"));
 
         section("abyss.setup");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode creative", "difficulty normal", "time set noon", "effect clear @s");
         parkMari();
         daddySeenDown();
@@ -853,7 +853,7 @@ final class AbyssTests {
         serverUntil(60, "...the nineteenth time: gone, sorry (no word said)", player -> figureNear(player, com.omori.omorimod.abyss.AbyssFigure.Who.LITTLE_ONE, little, 1) == null);
 
         section("abyss.abbi");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s");
         double abbiX = com.omori.omorimod.abyss.AbyssLayout.ABBI_X, abbiZ = com.omori.omorimod.abyss.AbyssLayout.ABBI_Z;
         serverCheck(1, "(OMORI of level 43; ABBI there, asleep, as before she was ever fought)", player -> {
@@ -1427,7 +1427,7 @@ final class AbyssTests {
         commands(1, "effect clear @s");
 
         section("abyss.kill");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s");
         double killX = com.omori.omorimod.abyss.AbyssLayout.ABBI_X, killZ = com.omori.omorimod.abyss.AbyssLayout.ABBI_Z;
         serverCheck(1, "(ABBI there again, asleep: not forgiven this time)", player -> {
@@ -1579,7 +1579,7 @@ final class AbyssTests {
         // The user's: "abbi esta no siendo targeteado por abilidades de omori como hack away y otras": she lies behind her own
         // unseen wall, fourteen blocks of her: picked wherever along her OMORI looks, seen through that wall; the hand, the
         // skill's own animation and her damage's props over what of her is before OMORI's eyes.
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s", "emotion @s neutral");
         double skX = com.omori.omorimod.abyss.AbyssLayout.ABBI_X, skZ = com.omori.omorimod.abyss.AbyssLayout.ABBI_Z;
         int skZ1 = com.omori.omorimod.abyss.AbyssLayout.LAIR_Z1;
@@ -1695,7 +1695,7 @@ final class AbyssTests {
         section("abyss.lunge");
         // The user's: spots of the floor round OMORI light up; out of each a TENTACLE shoots slanting at where OMORI stood, and is
         // back under at once, hit or missed; a few a while apart, or many in a burst.
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s", "emotion @s neutral");
         double luX = com.omori.omorimod.abyss.AbyssLayout.ABBI_X, luZ = com.omori.omorimod.abyss.AbyssLayout.ABBI_Z;
         int tell = com.omori.omorimod.abyss.AbbiEntity.LUNGE_TELL, out = com.omori.omorimod.abyss.AbbiEntity.LUNGE_OUT;
@@ -1837,7 +1837,7 @@ final class AbyssTests {
         commands(1, "effect clear @s");
 
         section("abyss.revive");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s");
         double reviveX = com.omori.omorimod.abyss.AbyssLayout.ABBI_X, reviveZ = com.omori.omorimod.abyss.AbyssLayout.ABBI_Z;
         serverCheck(1, "(OMORI in her lair; ABBI there)", player -> {

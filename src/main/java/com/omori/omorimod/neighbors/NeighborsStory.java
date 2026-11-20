@@ -5,7 +5,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.clams.ClamsUtil;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.message.OmoriMessages;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.Scene;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
@@ -91,19 +91,19 @@ public final class NeighborsStory {
      * YES to making toast, to going back to WHITE SPACE, or to looking into the keyhole: SOMETHING the first time
      * (event 6, page 5), then the door is locked.
      */
-    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+    public static void act(ServerPlayer player, SceneActionPayload.Action action) {
         if (!NeighborsRoom.isIn(player.level())) {
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.TOAST && WhiteSpaceStory.endScene(player, Scene.TOASTER)) {
+        if (action == SceneActionPayload.Action.TOAST && WhiteSpaceStory.endScene(player, Scene.TOASTER)) {
             toast(player);
-        } else if (action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
+        } else if (action == SceneActionPayload.Action.BACK_TO_WHITE_SPACE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
             if (keyholeLocked(player)) {
                 WhiteSpaceStory.play(player, Scene.LOCKED);
             } else {
                 NeighborsRoom.backToWhiteSpace(player);
             }
-        } else if (action == WhiteSpaceActionPayload.Action.KEYHOLE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
+        } else if (action == SceneActionPayload.Action.KEYHOLE && WhiteSpaceStory.endScene(player, Scene.EXIT_DOOR)) {
             if (keyholeLocked(player)) {
                 WhiteSpaceStory.play(player, Scene.LOCKED);
             } else {

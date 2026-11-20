@@ -3,7 +3,7 @@ package com.omori.omorimod.headspace;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.juice.JuiceUtil;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sit.Sitting;
 import com.omori.omorimod.skill.Skill;
 import com.omori.omorimod.skill.SkillUtil;
@@ -265,7 +265,7 @@ public final class LadderStory {
     }
 
     /** What its scenes do (each only while its scene plays). */
-    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+    public static void act(ServerPlayer player, SceneActionPayload.Action action) {
         String beat = ForestStory.playing(player);
         switch (action) {
             case FEAR_OVERCOME -> {

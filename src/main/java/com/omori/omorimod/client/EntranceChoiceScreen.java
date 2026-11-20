@@ -27,7 +27,7 @@ import java.util.Random;
 /**
  * Into the playground's way out with world entrances set down (TV GIRL'S REMOTE EXECUTOR): its loading screen held
  * still where it was (a picture of it, nothing moving, every sound paused: Freeze), tinted as a line that holds
- * everything still is (WhiteSpaceSceneScreen.held), and TV GIRL's choice over it, as channels: each flag (its name, its
+ * everything still is (SceneScreen.held), and TV GIRL's choice over it, as channels: each flag (its name, its
  * world, its block), or the world's spawn. Chosen (keys or the mouse), the way out goes on to there
  * (EntranceChoicePayload); Esc doesn't close it.
  */

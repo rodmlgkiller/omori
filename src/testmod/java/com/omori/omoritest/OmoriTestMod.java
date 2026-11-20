@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -346,7 +346,7 @@ public final class OmoriTestMod {
             }
             if (!ok) {
                 Component line = OmoriMessageBox.currentText();
-                LOGGER.info("[OMORITEST] (not so: screen {}, line {})", Minecraft.getInstance().screen instanceof WhiteSpaceSceneScreen w ? w.stateForTests()
+                LOGGER.info("[OMORITEST] (not so: screen {}, line {})", Minecraft.getInstance().screen instanceof SceneScreen w ? w.stateForTests()
                         : Minecraft.getInstance().screen == null ? null : Minecraft.getInstance().screen.getClass().getSimpleName(),
                         line == null ? null : line.getContents() instanceof TranslatableContents t ? t.getKey() : line.getString());
             }
@@ -1235,8 +1235,8 @@ public final class OmoriTestMod {
                 });
     }
 
-    static WhiteSpaceSceneScreen scene() {
-        return Minecraft.getInstance().screen instanceof WhiteSpaceSceneScreen scene ? scene : null;
+    static SceneScreen scene() {
+        return Minecraft.getInstance().screen instanceof SceneScreen scene ? scene : null;
     }
 
     /** NEIGHBORHOOD's event on that tile. */
@@ -1327,7 +1327,7 @@ public final class OmoriTestMod {
         check(what + " as a film: its own camera, the player left where he is", com.omori.omorimod.client.BlackSpaceScene.filmed());
         check(what + " ...nothing over it (no HUD, no crosshair)", com.omori.omorimod.client.Cinematic.playing());
         check(what + " ...nothing of the player's to do (" + (mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName()) + ")",
-                mc.screen instanceof com.omori.omorimod.client.CinematicScreen || mc.screen instanceof WhiteSpaceSceneScreen);
+                mc.screen instanceof com.omori.omorimod.client.CinematicScreen || mc.screen instanceof SceneScreen);
     }
 
     /** Once a film is over: back in OMORI's own eyes, his to move again (not held where it left him). */

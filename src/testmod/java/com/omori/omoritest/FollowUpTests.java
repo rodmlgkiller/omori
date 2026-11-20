@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -351,7 +351,7 @@ final class FollowUpTests {
         Vec3[] was = {null, null};
 
         section("followups.orb");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty normal", "time set noon", "effect clear @s", "emotion @s neutral",
                 "effect give @s minecraft:resistance 900 4 true", "followup stage none");
         parkMari();
@@ -487,7 +487,7 @@ final class FollowUpTests {
 
         section("followups.tv");
         Vec3[] tvAt = {null};
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
                 "followup stage absorbed");
         serverCheck(5, "(her house there, its cord plugged in, her monitors' scene been; the red sphere absorbed)", player -> {

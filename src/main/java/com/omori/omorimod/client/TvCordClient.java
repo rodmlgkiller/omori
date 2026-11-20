@@ -21,7 +21,7 @@ import javax.annotation.Nullable;
 import java.util.Random;
 
 /**
- * TV GIRL's house's cord's scene on the client (headspace/LadderStory, WhiteSpaceSceneScreen's "tv_cord"): what it asks
+ * TV GIRL's house's cord's scene on the client (headspace/LadderStory, TvGirlScenes's "tv_cord"): what it asks
  * to connect to (the world being played's name, as the file it is, as glitched as can be); OMORI walking with its plug to
  * the grass block (its keys doing nothing: walked, turned the way it goes); then everything glitching, the house and the
  * grass block hardest (TvHouseRenderer, ForestPortalRenderer: surge), the screen's errors, the camera shaking, glitch

@@ -30,7 +30,7 @@ import java.util.Random;
  * camera shaking more and more, glitch noises), a glitched portal opening high up where it looks as it does
  * (textures/effect/glitch_portal.png, tools/GlitchPortal: growing, flickering, shaken, its colours split); TV GIRL's
  * house glitching into being out of it and coming down on it (TvHouseRenderer: its screen towards OMORI, turning over as
- * it falls), the portal closing behind it; the screen cut to black just before it lands (WhiteSpaceSceneScreen's sky
+ * it falls), the portal closing behind it; the screen cut to black just before it lands (ForestScenes's sky
  * scene).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
@@ -83,7 +83,7 @@ public final class LadderClient {
         LocalPlayer player = Minecraft.getInstance().player;
         pitch0 = player == null ? 0 : player.getXRot();
         lookStart = Freeze.now();
-        lookMs = Math.max(1, (long) (frames * 1000 / 60F / WhiteSpaceSceneScreen.speed));
+        lookMs = Math.max(1, (long) (frames * 1000 / 60F / SceneScreen.speed));
     }
 
     /** Whether its eyes are turned up for the scene (a cinematic: CameraFix). */
@@ -118,7 +118,7 @@ public final class LadderClient {
 
     /** How hard the sky glitches now (0..1). */
     public static float glitching() {
-        return glitchStart < 0 ? 0 : Mth.clamp((Freeze.now() - glitchStart) * WhiteSpaceSceneScreen.speed / GLITCH_MS, 0.05F, 1);
+        return glitchStart < 0 ? 0 : Mth.clamp((Freeze.now() - glitchStart) * SceneScreen.speed / GLITCH_MS, 0.05F, 1);
     }
 
     /** The house glitching into being up where OMORI looks and coming down on it over {@code frames}. */
@@ -133,7 +133,7 @@ public final class LadderClient {
                 : eye.add(Vec3.directionFromRotation(LOOK_PITCH - 15, player.getYRot()).scale(FALL_FROM));
         fallTo = eye.add(Vec3.directionFromRotation(LOOK_PITCH - 5, player.getYRot()).scale(FALL_TO));
         fallStart = Freeze.now();
-        fallMs = Math.max(1, (long) (frames * 1000 / 60F / WhiteSpaceSceneScreen.speed));
+        fallMs = Math.max(1, (long) (frames * 1000 / 60F / SceneScreen.speed));
     }
 
     /** How far down it has come (0..1; -1: not falling). */

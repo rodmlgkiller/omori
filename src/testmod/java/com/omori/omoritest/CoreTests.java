@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -1645,7 +1645,7 @@ final class CoreTests {
                 "tp @s 1000 -60 1000 0 0");
         step(1, () -> {
             WhiteSpaceIntroScreen.speed = 10;
-            WhiteSpaceSceneScreen.speed = 10;
+            SceneScreen.speed = 10;
         });
         commands(5, "whitespace @s");
         serverCheck(20, "in WHITE SPACE where OMORI wakes up, the room built, the way back kept, no knife yet, NEUTRAL", player ->
@@ -1826,7 +1826,7 @@ final class CoreTests {
         // At OMORI's speed: the picture goes (2.5 s), the door opens in the world (6 drawings, 8 frames each, here
         // as its swing), 2 s later white over 2 s, 1.7 s more and the player is through.
         step(1, () -> {
-            WhiteSpaceSceneScreen.speed = 1;
+            SceneScreen.speed = 1;
             scene().choose(0);
         });
         step(56, () -> check("OPEN THE DOOR: the door opens", mc.level.getBlockEntity(WhiteSpace.ROOM.get(WhiteSpaceObject.WHITE_DOOR).pos())
@@ -1835,7 +1835,7 @@ final class CoreTests {
         serverCheck(110, "OPEN THE DOOR: in NEIGHBOR'S ROOM, at the bottom of the room facing up, the way home kept", player ->
                 NeighborsRoom.isIn(player.level()) && player.position().distanceTo(NeighborsRoom.ARRIVAL) < 0.1
                         && player.getData(ModAttachments.WHITE_SPACE_RETURN).known());
-        step(5, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(5, () -> SceneScreen.speed = 10);
         serverCheck(1, "the room: floor, wall, drawers, the EYE's shelf, stairs, the door up there, the cat, the toaster", player -> {
             Level room = player.level();
             return room.getBlockState(new BlockPos(0, 0, 0)).is(NeighborsBlocks.FLOOR.get())
@@ -1925,13 +1925,13 @@ final class CoreTests {
         });
         // At OMORI's speed: wait 20, the video (68 frames), black, 60, the door unlocks, 60, the room (~4.3 s).
         step(1, () -> {
-            WhiteSpaceSceneScreen.speed = 1;
+            SceneScreen.speed = 1;
             scene().choose(1);
         });
         step(15, () -> check("LOOK INTO THE KEYHOLE: straight to SOMETHING behind the door", scene() != null && scene().scene() == Scene.KEYHOLE && scene().showsPicture()));
         step(1, () -> screenshot("omoritest_neighbors_keyhole.png"));
         step(80, () -> check("...then the room again", mc.screen == null));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_EXIT_DOOR);
         step(6, () -> scene().choose(1));
         step(20, () -> check("again within 5 minutes: \"The door is locked.\"", sceneLineIs("neighbors.omori.locked")));
@@ -1966,7 +1966,7 @@ final class CoreTests {
         commands(1, "whitespace @s leave", "class @s omori");
         step(20, () -> {
             WhiteSpaceIntroScreen.speed = 1;
-            WhiteSpaceSceneScreen.speed = 1;
+            SceneScreen.speed = 1;
             selectSlot(0);
         });
 
@@ -1975,7 +1975,7 @@ final class CoreTests {
         // meet, each tree standing on its own; the fears (pushed back from NORTH COAST; only frightened by the spiders
         // on the way to the LOST FOREST), FOREST PLAYGROUND's mirror, and down the stump back to the room.
         commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
-        step(20, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(20, () -> SceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         HsWorld.Placement stump = HsWorld.placement(89);
         serverCheck(20, "the door up the stairs: out in front of the stump (map 89, tile 10, 15)", player -> Headspace.isIn(player.level())
@@ -2083,7 +2083,7 @@ final class CoreTests {
         commands(1, forestTp(89, 10.5F, 15.25F, 1, 180, 0));
         serverCheck(30, "into the stump: NEIGHBOR'S ROOM, on the stairs' top", player -> NeighborsRoom.isIn(player.level())
                 && player.getZ() < -6);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
 
         section("forest_spots");
         // Only the places being worked on: the playground's entrance (walked through), its ledges, its picnic and
@@ -2646,7 +2646,7 @@ final class CoreTests {
                     && lines.get(1).getString().contains("64") && lines.get(3).getString().contains("9");
         });
         step(1, () -> mc.setScreen(null));
-        until(60, "...told to the client, to be said if asked for", () -> com.omori.omorimod.client.WhiteSpaceSceneScreen.adviceForTests().size() == 7);
+        until(60, "...told to the client, to be said if asked for", () -> com.omori.omorimod.client.MariScenes.adviceForTests().size() == 7);
         // The rest of it given: everything it asks for, then it recycles.
         commands(1, "give @s minecraft:stick 36", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket",
                 "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:water_bucket", "give @s minecraft:oak_fence 6",

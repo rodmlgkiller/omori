@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * WEEPING WILLOW, "the goddess of the lake" (a quest of OMORI's never put in it: $DW_VF_weeping_willow): in PYREFLY
  * FOREST's first map (153), a sparkle in front of the pond the falls come down into. The first OMORI to come up to it
  * sees her rise out of the water, so glitched there is no knowing her (client/WeepingWillowClient), say what can't be
- * read, and sink back (beat "willow", client/WhiteSpaceSceneScreen); the sparkle is gone then, for good (the world's).
+ * read, and sink back (beat "willow", client/ForestScenes); the sparkle is gone then, for good (the world's).
  * Everyone near sees her too ("fx:willow").
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)

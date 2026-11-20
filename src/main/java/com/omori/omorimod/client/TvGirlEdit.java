@@ -31,7 +31,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * TV GIRL typing her REMOTE EXECUTOR into the RECYCLING MACHINE (her monitors' scene: WhiteSpaceSceneScreen): over it,
+ * TV GIRL typing her REMOTE EXECUTOR into the RECYCLING MACHINE (her monitors' scene: TvGirlScenes): over it,
  * turned to whoever looks, an editor's window on the machine's own class, recycle/RecycleMachine.java, at its requests'
  * last lines (their own line numbers), the code as an editor colours it; its cursor at the end of the last one, two
  * characters rubbed out, then her request typed in key by key (each heard; new lines indented at once, as editors do),
@@ -89,7 +89,7 @@ public final class TvGirlEdit {
     }
 
     private static long paced(long ms) {
-        return Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
+        return Math.max(1, (long) (ms / SceneScreen.speed));
     }
 
     /** Over the RECYCLING MACHINE, she starts typing. */

@@ -2,7 +2,7 @@ package com.omori.omorimod.client;
 
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.network.KnifeFallPayload;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -75,7 +75,7 @@ public final class KnifeFallScene {
             step = 2;
             play(ModSounds.WHITE_SPACE_KNIFE_DROP.value(), 1.5F);
             // Only now is it on the floor (somewhere the player isn't looking).
-            PacketDistributor.sendToServer(new WhiteSpaceActionPayload(WhiteSpaceActionPayload.Action.KNIFE_LANDS));
+            PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.KNIFE_LANDS));
         }
         if (step == 2 && frame >= MESSAGE) {
             start = -1;

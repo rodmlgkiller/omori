@@ -416,14 +416,14 @@ public class TvHouseRenderer extends EntityRenderer<TvHouseEntity> {
      * ("").
      */
     private static String cue(Show s, String last) {
-        if (!(Minecraft.getInstance().screen instanceof WhiteSpaceSceneScreen scene)) {
+        if (!(Minecraft.getInstance().screen instanceof SceneScreen scene)) {
             return "";
         }
         Component line = scene.line();
         if (line != null && line.getContents() instanceof TranslatableContents t && s.lines.containsKey(t.getKey())) {
             return t.getKey();
         }
-        String own = scene.girlCue();
+        String own = scene instanceof TvGirlScenes hers ? hers.girlCue() : null;
         return own != null && s.lines.containsKey(own) ? own : last;
     }
 

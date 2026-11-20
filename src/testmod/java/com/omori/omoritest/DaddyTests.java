@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -222,7 +222,7 @@ final class DaddyTests {
         // Up to the glitched bridge's break: what DADDY LONGLEGS says; he glitches away, and is at the playground.
         commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect give @s minecraft:resistance 900 4 true", "time set noon",
                 "vastforest unlock all", "mari reset");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         serverCheck(1, "(he is on the bridge, nothing lost, nothing asked)", player -> {
             com.omori.omorimod.headspace.DaddyLongLegs.resetForTests(player.server);
             return !com.omori.omorimod.headspace.DaddyLongLegs.leftBridgeForTests(player.server);
@@ -262,7 +262,7 @@ final class DaddyTests {
         // A CHARM the same way.
         commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect give @s minecraft:resistance 900 4 true", "time set noon",
                 "vastforest unlock all", "clear @s");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         serverCheck(1, "(he is at the playground, nothing lost, nothing asked)", player -> {
             com.omori.omorimod.headspace.DaddyLongLegs.resetForTests(player.server);
             com.omori.omorimod.charm.CharmUtil.setAndSync(player, com.omori.omorimod.charm.CharmData.EMPTY);
@@ -411,12 +411,12 @@ final class DaddyTests {
      * same way: it needs something asked of him to be tried, as "daddy_recover" does, through its scene.)
      */
     static void sectionsSceneChecks(Minecraft mc) {
-        var abyssLeave = com.omori.omorimod.network.WhiteSpaceActionPayload.Action.ABYSS_LEAVE;
-        var daddyLeaveBridge = com.omori.omorimod.network.WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE;
-        var daddyLeave = com.omori.omorimod.network.WhiteSpaceActionPayload.Action.DADDY_LEAVE;
+        var abyssLeave = com.omori.omorimod.network.SceneActionPayload.Action.ABYSS_LEAVE;
+        var daddyLeaveBridge = com.omori.omorimod.network.SceneActionPayload.Action.DADDY_LEAVE_BRIDGE;
+        var daddyLeave = com.omori.omorimod.network.SceneActionPayload.Action.DADDY_LEAVE;
         section("scene_checks");
         step(1, () -> {
-            WhiteSpaceSceneScreen.speed = 1;
+            SceneScreen.speed = 1;
             cameraAt(null, null);
             if (mc.screen != null) {
                 mc.setScreen(null);

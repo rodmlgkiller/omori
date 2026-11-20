@@ -4,7 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.headspace.DaddyLongLegsEntity;
 import com.omori.omorimod.headspace.ForestStory;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -154,8 +154,8 @@ public final class DeepWellDaddy {
     }
 
     /** What came of his scene: he is done talking: he glitches away. */
-    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
-        if (action == WhiteSpaceActionPayload.Action.DADDY_DEEP_WELL_LEAVE) {
+    public static void act(ServerPlayer player, SceneActionPayload.Action action) {
+        if (action == SceneActionPayload.Action.DADDY_DEEP_WELL_LEAVE) {
             leave(player);
         }
     }

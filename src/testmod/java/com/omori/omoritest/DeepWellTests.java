@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -156,7 +156,7 @@ final class DeepWellTests {
      */
     static void sectionsDrowning(Minecraft mc) {
         section("ocean_request");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "clear @s", "vastforest story visited",
                 "vastforest unlock all", "vastforest lock beach", "mari reset", "mari shop open", "recycle request 8", "fear @s drowning afraid",
                 "fear @s drowning afraid world", "effect give @s minecraft:resistance 900 4 true", "kill @e[type=item,distance=..60]",
@@ -214,7 +214,7 @@ final class DeepWellTests {
         step(1, () -> mc.options.hideGui = false);
 
         section("drowning_mari");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
                 "fear @s drowning afraid", "fear @s drowning afraid world", "time set noon", "weather clear", "effect give @s minecraft:resistance 900 4 true");
         serverCheck(1, "(nobody down in the DEEP WELL yet; the machine wanting nothing more)", player -> {
@@ -1124,7 +1124,7 @@ final class DeepWellTests {
         commands(1, "kill @e[type=omori:something_lilli]", "kill @e[type=omori:something_merci]", "difficulty peaceful");
 
         section("deep_well_daddy");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty easy", "effect give @s minecraft:resistance 900 4 true", "effect clear @s minecraft:blindness");
         parkMari();
         Vec3 daddyAt = reef != null ? reef.add(0, 0, 16) : new Vec3(200, 50, 200);

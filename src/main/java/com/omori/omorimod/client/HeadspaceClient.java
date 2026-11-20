@@ -117,7 +117,7 @@ public final class HeadspaceClient {
         ForestStoryClient.init0();
         FoggyPierClient.init0();
         RiftClient.init0();
-        WhiteSpaceSceneScreen.init0();
+        MariScenes.init0();
         JamOverlay.init0();
         PlotArmorClient.init0();
         DefeatClient.init0();

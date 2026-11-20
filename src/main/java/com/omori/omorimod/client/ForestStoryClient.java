@@ -43,7 +43,7 @@ import java.util.Random;
 
 /**
  * The Vast Forest's story on the client (headspace/ForestStory, StoryPayload): how far it has come, its beats played
- * (WhiteSpaceSceneScreen#story: "Mari?"'s lines, the camera turned to what comes); the LOST DATA in the playground's
+ * (SceneScreen#story: "Mari?"'s lines, the camera turned to what comes); the LOST DATA in the playground's
  * mirror until it gives it (glitching back to itself); the way out's glitched loading screen.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
@@ -88,7 +88,7 @@ public final class ForestStoryClient {
             // WEEPING WILLOW at PYREFLY FOREST's pond (headspace/WeepingWillow): rising; risen (the sparkle gone), or not.
             case "fx:glitch_burst" -> DaddyLongLegsClient.burst();
             // TV GIRL's word on DADDY LONGLEGS first in the scene coming (headspace/DaddyLongLegs.tvGirlAsks).
-            case "fx:tv_girl_daddy" -> WhiteSpaceSceneScreen.girlOnDaddy();
+            case "fx:tv_girl_daddy" -> TvGirlScenes.girlOnDaddy();
             case "fx:willow" -> WeepingWillowClient.rise();
             // Down into the DEEP WELL, out of it (deepwell/DeepWell).
             case "fx:deep_well_in" -> DeepWellClient.cameIn();
@@ -105,7 +105,7 @@ public final class ForestStoryClient {
                 // "Mari?" deleted near the player (headspace/MariPyrefly): its screen erroring, its camera shaking, as long as it lasts.
                 long ms = com.omori.omorimod.headspace.MariPyrefly.EFFECT_TICKS * 50L;
                 screenErrors(ms);
-                CameraShake.shake((long) (ms / WhiteSpaceSceneScreen.speed), 55, 2.2F, true);
+                CameraShake.shake((long) (ms / SceneScreen.speed), 55, 2.2F, true);
             }
             default -> {
                 if (payload.beat().startsWith("fx:daddy:")) {
@@ -120,7 +120,7 @@ public final class ForestStoryClient {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(payload.beat().substring("fx:restore:".length()));
                     if (segment != null) restore(segment);
                 } else {
-                    mc.setScreen(WhiteSpaceSceneScreen.story(payload.beat()));
+                    mc.setScreen(SceneScreen.story(payload.beat()));
                 }
             }
         }
@@ -159,7 +159,7 @@ public final class ForestStoryClient {
 
     /** How far the segment coming back has come (0 to 1). */
     private static float restoreProgress() {
-        float ms = ForestStory.RESTORE_TICKS * 50F / WhiteSpaceSceneScreen.speed;
+        float ms = ForestStory.RESTORE_TICKS * 50F / SceneScreen.speed;
         return Mth.clamp((Freeze.now() - restoreStart) / ms, 0, 1);
     }
 
@@ -242,7 +242,7 @@ public final class ForestStoryClient {
         camLook = lookFrom;
         camLookTo = lookTo;
         camStart = Freeze.now();
-        camMs = Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
+        camMs = Math.max(1, (long) (ms / SceneScreen.speed));
         placeCamera();
         CameraFix.cameraOn(cinematic);
     }
@@ -290,7 +290,7 @@ public final class ForestStoryClient {
         yaw0 = player.getYRot();
         pitch0 = player.getXRot();
         focusStart = Freeze.now();
-        focusMs = Math.max(1, (long) (frames * 1000 / 60F / WhiteSpaceSceneScreen.speed));
+        focusMs = Math.max(1, (long) (frames * 1000 / 60F / SceneScreen.speed));
     }
 
     public static void unfocus() {
@@ -341,7 +341,7 @@ public final class ForestStoryClient {
         LocalPlayer about0 = Minecraft.getInstance().player;
         if (about && about0 != null) {
             // Turned away (half a second), then its head swinging one way and the other, looking for her.
-            float t = (Freeze.now() - aboutStart) / WhiteSpaceSceneScreen.speed, turn = Mth.clamp(t / 500, 0, 1), ease = turn * turn * (3 - 2 * turn);
+            float t = (Freeze.now() - aboutStart) / SceneScreen.speed, turn = Mth.clamp(t / 500, 0, 1), ease = turn * turn * (3 - 2 * turn);
             float y = yaw0 + Mth.wrapDegrees(aboutYaw - yaw0) * ease + aboutSwing * ease * Mth.sin(t / 1700F * Mth.TWO_PI);
             float p = Mth.lerp(ease, pitch0, 5);
             about0.setYRot(y);
@@ -462,7 +462,7 @@ public final class ForestStoryClient {
     /** The way out tears into being in front of the player: the camera shaking hard, errors all over its screen. */
     static void portalShock() {
         long ms = ForestPortalRenderer.APPEAR_TICKS * 50L + 500;
-        CameraShake.shake((long) (ms / WhiteSpaceSceneScreen.speed), 45, 7, true);
+        CameraShake.shake((long) (ms / SceneScreen.speed), 45, 7, true);
         screenErrors(ms);
     }
 
@@ -500,7 +500,7 @@ public final class ForestStoryClient {
     /** Errors all over the player's screen for {@code ms}, fading at the end. */
     public static void screenErrors(long ms) {
         errorsStart = Freeze.now();
-        errorsUntil = errorsStart + Math.max(1, (long) (ms / WhiteSpaceSceneScreen.speed));
+        errorsUntil = errorsStart + Math.max(1, (long) (ms / SceneScreen.speed));
     }
 
     /** How hard the screen errors now (0: not at all). */

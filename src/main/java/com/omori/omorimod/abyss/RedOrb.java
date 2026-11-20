@@ -31,7 +31,7 @@ import java.util.UUID;
  * It is each OMORI's own (as ABBI's pools: there for whoever has not absorbed it, gone for whoever has;
  * followup/FollowUps' stage, drawn by client/RedOrbRenderer from that): nothing of it is in the world. An OMORI that has
  * not absorbed it yet coming within {@link #NEAR} blocks of it is in its scene (beat {@link #BEAT},
- * client/WhiteSpaceSceneScreen: a camera of its own; the sphere bursts into pieces, and they are drawn into OMORI,
+ * client/AbyssScenes: a camera of its own; the sphere bursts into pieces, and they are drawn into OMORI,
  * quickly (the user's: "el orbe mejor haz que explote en particulas y estas sean absorvidas por omori"); then TV GIRL's
  * call: a short ring, "What did you do?..."). Meanwhile nothing hurts it, nothing takes it as its target, and what was
  * after it forgets it. Its scene over: absorbed (TV GIRL waits for it at her TV with what she makes of it).

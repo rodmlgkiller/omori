@@ -1,7 +1,7 @@
 package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * The way into BLACK SPACE from WHITE SPACE's LAPTOP (map 87's event 3, page 6): SE_Laptop and black at once; 180
  * frames later sys_blackletter2 and fa_horror_2's first drawing (the keys spelling WELCOME TO BLACK SPACE) coming out
- * of the black over 60 frames; 200 frames; black again; 75 frames; then in (WhiteSpaceActionPayload BLACK_SPACE_ENTER),
+ * of the black over 60 frames; 200 frames; black again; 75 frames; then in (SceneActionPayload BLACK_SPACE_ENTER),
  * the screen black until BLACK SPACE is there.
  */
 public class BlackSpaceEntryScreen extends Screen {
@@ -61,7 +61,7 @@ public class BlackSpaceEntryScreen extends Screen {
         }
         if (!sent && frames >= IN) {
             sent = true;
-            PacketDistributor.sendToServer(new WhiteSpaceActionPayload(WhiteSpaceActionPayload.Action.BLACK_SPACE_ENTER));
+            PacketDistributor.sendToServer(new SceneActionPayload(SceneActionPayload.Action.BLACK_SPACE_ENTER));
         }
         if (sent && (WhiteSpaceClient.inOmoriPlace() && BlackSpaceClient.inBlackSpace() || frames >= IN + GIVE_UP_MS * 60 / 1000F)) {
             onClose();

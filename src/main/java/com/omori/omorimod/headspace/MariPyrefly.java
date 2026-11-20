@@ -23,7 +23,7 @@ import java.util.UUID;
  * (MariStory.comeBack: "Mari joined the game"; the first time, "What just happened?").
  * <p>
  * The first time it happens with OMORI there, its camera turns to her and she says "OMORI, I don't fe-", cut off by it
- * (beat "mari_deleted:&lt;her id&gt;", client/WhiteSpaceSceneScreen); after that it just happens, each time OMORI goes in
+ * (beat "mari_deleted:&lt;her id&gt;", client/MariScenes); after that it just happens, each time OMORI goes in
  * with her.
  */
 public final class MariPyrefly {

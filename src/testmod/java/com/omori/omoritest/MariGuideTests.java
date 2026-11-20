@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -154,7 +154,7 @@ final class MariGuideTests {
         section("pyrefly_request");
         // The machine's seventh request (141 rails, 24 cobwebs, 150 dark oak logs, 10 redstone lamps): PYREFLY FOREST comes
         // back (its cinematic, on its way in), the KEY P set down in front of its chute; TV GIRL says it isn't all there.
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest story visited", "vastforest unlock all",
                 "vastforest lock pyrefly", "mari reset", "mari shop open", "recycle request 7", "effect give @s minecraft:resistance 900 4 true",
                 "kill @e[type=item,distance=..60]", "give @s minecraft:rail 141", "give @s minecraft:cobweb 24", "give @s minecraft:dark_oak_log 100",
@@ -196,7 +196,7 @@ final class MariGuideTests {
         // PYREFLY FOREST's way in (map 152): afraid of spiders, its fear a wall; with "Mari?" there: her words, the fear
         // bursting away, overcome; then OMORI cuts the web walking up to it, and on through it.
         int webY = HsWorld.placement(Headspace.WEB_MAP).y() + 1 + 2 * Headspace.map(Headspace.WEB_MAP).level(11, 14);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
                 "fear @s spiders afraid", "fear @s spiders afraid world", "time set noon", "weather clear", "effect give @s minecraft:resistance 900 4 true");
         serverCheck(1, "(\"Mari?\" not with it)", player -> {

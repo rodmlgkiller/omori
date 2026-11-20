@@ -276,8 +276,8 @@ public class WhiteSpaceIntroScreen extends Screen {
     @Override
     public void removed() {
         // Over (played or skipped): the server may open its way back now (battle/OmoriDefeat).
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.omori.omorimod.network.WhiteSpaceActionPayload(
-                com.omori.omorimod.network.WhiteSpaceActionPayload.Action.INTRO_DONE));
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.omori.omorimod.network.SceneActionPayload(
+                com.omori.omorimod.network.SceneActionPayload.Action.INTRO_DONE));
         playing.forEach(ambience -> Minecraft.getInstance().getSoundManager().stop(ambience));
         WhiteSpaceCameraPan.stop();
     }

@@ -4,7 +4,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.network.WhiteSpaceIntroPayload;
-import com.omori.omorimod.network.WhiteSpaceScenePayload;
+import com.omori.omorimod.network.ScenePayload;
 import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -47,8 +47,8 @@ public final class WhiteSpaceClient {
         event.register(WhiteSpace.LEVEL.location(), new WhiteSpaceEffects());
         event.register(NeighborsRoom.LEVEL.location(), new NeighborsRoomEffects());
         WhiteSpaceIntroPayload.clientHandler = payload -> introPending = payload.first();
-        WhiteSpaceScenePayload.clientHandler = payload -> Minecraft.getInstance().setScreen(
-                new WhiteSpaceSceneScreen(payload.scene(), payload.canOpen()));
+        ScenePayload.clientHandler = payload -> Minecraft.getInstance().setScreen(
+                SceneScreen.of(payload.scene(), payload.canOpen()));
     }
 
     @SubscribeEvent

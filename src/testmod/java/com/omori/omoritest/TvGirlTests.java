@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -156,7 +156,7 @@ final class TvGirlTests {
         int ladderTop = com.omori.omorimod.headspace.LadderStory.ladderTop();
         int ladderX = ladderMap.blockX(0) + Math.floorDiv(ladder.left() + ladder.w() / 2, 16), ladderZ = ladderMap.blockZ(0) + Math.floorDiv(ladder.planeZ(), 16);
         double[] heldAt = {0};
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
                 "fear @s heights afraid", "fear @s heights afraid world", "effect give @s minecraft:resistance 900 4 true");
         serverCheck(1, "(its story to come; OBSERVE not known)", player -> {
@@ -450,7 +450,7 @@ final class TvGirlTests {
         advance("headspace.omori.story.tv_girl.with_mari.6");
         until(60, "TV GIRL: does anyone know what it all means? (\"?\")", () -> girlDoes("tv_girl.with_mari.7", "question") && tvGirlSays());
         // (The camera's way round to the cord at its own pace.)
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         advance("headspace.omori.story.tv_girl.with_mari.7");
         until(120, "the camera round the house to its cord, unplugged behind it", () -> {
             var tv = clientTv();
@@ -466,7 +466,7 @@ final class TvGirlTests {
         });
         step(1, () -> screenshot("omoritest_ladder_tv_cable.png"));
         until(200, "(over: the camera back in OMORI's eyes)", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverUntil(20, "...its colour bars again", player -> player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class,
                 player.getBoundingBox().inflate(8)).stream().allMatch(tv -> tv.screen() == com.omori.omorimod.headspace.TvHouseEntity.BARS));
         until(40, "...TV GIRL no longer heard", () -> clientTv() != null && !com.omori.omorimod.client.TvHouseRenderer.heardForTests(clientTv()));
@@ -511,7 +511,7 @@ final class TvGirlTests {
         step(20, () -> check("by its plug, pointing at it", mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
                 && hit.getEntity() instanceof com.omori.omorimod.headspace.TvPlugEntity));
         // (Its scene at its own pace.)
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         step(1, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         until(80, "touched: \"Connect to\" the world (its name as the file it is, glitched)? YES / NO", () -> sceneLineIs("headspace.omori.story.tv_cord.ask")
                 && scene().choices().size() == 2);
@@ -542,7 +542,7 @@ final class TvGirlTests {
         step(3, () -> screenshot("omoritest_ladder_tv_cord_glitch.png"));
         until(400, "...dying down till they hold; over (the camera back in OMORI's eyes)", () -> scene() == null
                 && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests() && com.omori.omorimod.client.TvHouseRenderer.surge() == 0);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(5, "...plugged in (kept), no plug lying to touch, OMORI before the grass block", player -> {
             boolean[] cord = com.omori.omorimod.headspace.LadderStory.cordForTests(player.server);
             var tvs = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, player.getBoundingBox().inflate(16));
@@ -613,7 +613,7 @@ final class TvGirlTests {
         java.util.function.Function<ServerPlayer, com.omori.omorimod.kitekid.FlyingKite> kite =
                 player -> com.omori.omorimod.kitekid.KiteKidFight.kidsKite(player.serverLevel());
         int y = HsWorld.placement(com.omori.omorimod.kitekid.KiteKidFight.MAP).y() + 1;
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // (Commands quiet: no lines of theirs over the screenshots.)
         commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "difficulty normal", "effect clear @s",
                 "emotion @s neutral", "mari reset", "clear @s", "omoriexp @s level 10", "time set day", "weather clear", "vastforest unlock all",
@@ -1096,7 +1096,7 @@ final class TvGirlTests {
         int[] executors = {0};
         CameraType[] cameraBefore = {null};
         step(1, () -> {
-            WhiteSpaceSceneScreen.speed = 10;
+            SceneScreen.speed = 10;
             cameraBefore[0] = mc.options.getCameraType();
         });
         commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
@@ -1180,7 +1180,7 @@ final class TvGirlTests {
             return true;
         });
         step(1, () -> {
-            WhiteSpaceSceneScreen.speed = 1;
+            SceneScreen.speed = 1;
             scene().choose(0);
         });
         until(30, "YES: the camera gliding up to her screen", com.omori.omorimod.client.ForestStoryClient::cinematicForTests);
@@ -1313,7 +1313,7 @@ final class TvGirlTests {
             }
             return true;
         });
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "gamerule sendCommandFeedback true");
     }
 
@@ -1335,7 +1335,7 @@ final class TvGirlTests {
         BlockPos[] food = {null};
         Vec3[] foot = {null};
         int[] waited = {0};
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
                 "vastforest unlock all", "mari reset", "kitekid @s reset", "clear @s", "time set day", "weather clear",
                 "effect give @s minecraft:resistance 900 4 true");
@@ -1446,7 +1446,7 @@ final class TvGirlTests {
         step(1, () -> scene().choose(1));
         until(60, "(no)", () -> scene() == null);
         commands(1, "kitekid @s reset", "mari reset", "effect clear @s");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "gamerule sendCommandFeedback true");
     }
 
@@ -1463,7 +1463,7 @@ final class TvGirlTests {
         section("tv_executor");
         Vec3[] tvAt = {null}, portalAt = {null};
         BlockPos[] flagAt = {null}, bedAt = {null};
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "vastforest unlock all", "mari reset",
                 "effect give @s minecraft:resistance 900 4 true", "clear @s", "recycle reset");
         serverCheck(5, "(her house by the way out, its cord plugged in, her monitors' scene been; no REMOTE EXECUTOR yet; the machine asking for it)", player -> {
@@ -1781,7 +1781,7 @@ final class TvGirlTests {
                 com.omori.omorimod.tvgirl.RemoteExecutor.data(player).flags().isEmpty() && player.serverLevel().getBlockState(flagAt[0]).isAir());
         step(5, () -> screenshot("omoritest_executor_deleted.png"));
         step(1, () -> mc.setScreen(null));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
     }
 
     /**
@@ -1802,7 +1802,7 @@ final class TvGirlTests {
         float[] heart = {0};
         Vec3[] stood = {null};
         ResourceLocation diamondOre = ResourceLocation.withDefaultNamespace("diamond_ore");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         // (Resistance: nothing else hurts it meanwhile; the glitch goes through it.)
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "mari reset", "clear @s",
                 "omoriexp @s level 20", "time set day", "weather clear", "effect give @s minecraft:resistance 900 4 true");
@@ -2147,7 +2147,7 @@ final class TvGirlTests {
                 com.omori.omorimod.tvgirl.StructureCracker.chance(0) == 1 && Math.abs(com.omori.omorimod.tvgirl.StructureCracker.chance(500) - 0.75) < 1e-9
                         && Math.abs(com.omori.omorimod.tvgirl.StructureCracker.chance(1000) - 0.5) < 1e-9
                         && com.omori.omorimod.tvgirl.StructureCracker.chance(2000) == 0 && com.omori.omorimod.tvgirl.StructureCracker.chance(3000) == 0);
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
     }
 
     /**
@@ -2171,7 +2171,7 @@ final class TvGirlTests {
         step(1, () -> command(String.format(java.util.Locale.ROOT, "execute in omori:vast_forest run tp @s %.2f %.2f %.2f 0 -8",
                 tvAt[0].x, tvAt[0].y, tvAt[0].z - 2.6)));
         // (Its cameras' pictures at their own pace.)
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         step(20, () -> KeyMapping.click(mc.options.keyUse.getKey()));
         serverUntil(20, "its cord plugged in, touched: her monitors' scene (beat tv_girl_monitors)",
                 player -> "tv_girl_monitors".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
@@ -2257,7 +2257,7 @@ final class TvGirlTests {
         advance("headspace.omori.story.tv_girl.monitors.7");
         until(200, "...over: the camera back in OMORI's eyes, her monitors off", () -> scene() == null && !com.omori.omorimod.client.ForestStoryClient.cinematicForTests()
                 && com.omori.omorimod.client.TvFeed.shot() == null && !com.omori.omorimod.client.TvGirlMonitors.on());
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         serverCheck(5, "...the RECYCLING MACHINE to ask for her REMOTE EXECUTOR now (kept): 1 LOST DATA, 30 redstone, 5 diamonds, 10 gold ingots, 30 iron ingots",
                 player -> {
                     var request = com.omori.omorimod.recycle.RecycleMachine.REQUESTS.get(com.omori.omorimod.recycle.RecycleMachine.TV_GIRLS_REQUEST);

@@ -7,7 +7,7 @@ import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.melon.ForestMelons;
 import com.omori.omorimod.melon.WatermelonLoot;
 import com.omori.omorimod.network.ShopPayload;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.pocket.PocketItem;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.HolderLookup;
@@ -39,7 +39,7 @@ import java.util.UUID;
  * MARI's shop, as it came to be (the world's). The train station back, OMORI brings "Mari?" by the WATERMELON at its
  * lemonade stand: "OMORI, check this out!" from nowhere, OMORI looking about for her; a glitch at the stand, and there
  * she is behind its counter: her lemonade, the first one free, half price for her brother (client beats "lemonade",
- * WhiteSpaceSceneScreen). Until OMORI has had one it can't walk away ("lemonade_back"). It had one, the stand left:
+ * MariScenes). Until OMORI has had one it can't walk away ("lemonade_back"). It had one, the stand left:
  * did it like it? She'll open her own shop ("lemonade_after"); a blink of black and she is with OMORI again. Walking
  * across the playground at its MAILBOX's row with her: she stays behind, unscrews it and fits it in her picnic basket
  * ("mailbox_taken"; gone while the screen is black). From then on the MAILBOX stands in a corner of her picnics
@@ -288,8 +288,8 @@ public final class MariShop {
     }
 
     /** What came of the lemonade stand's beats. */
-    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
-        if (action == WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE) {
+    public static void act(ServerPlayer player, SceneActionPayload.Action action) {
+        if (action == SceneActionPayload.Action.MARI_MAILBOX_TAKE) {
             // (While OMORI sees nothing:) the playground's MAILBOX gone, in her basket.
             if (stage(player.server) == Stage.BACK) set(player.server, Stage.OPEN);
             return;
@@ -334,7 +334,7 @@ public final class MariShop {
                 if (mari != null) mari.setInvisible(false);
             }
             case "lemonade_after" -> {
-                if (stage(server) == Stage.TAKEN) act(player, WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK);
+                if (stage(server) == Stage.TAKEN) act(player, SceneActionPayload.Action.MARI_LEMONADE_BACK);
             }
             case "mailbox_taken" -> {
                 if (stage(server) == Stage.BACK) set(server, Stage.OPEN);

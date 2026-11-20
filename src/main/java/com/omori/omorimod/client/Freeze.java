@@ -4,7 +4,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 
 /**
- * Everything held still a while (WhiteSpaceSceneScreen's held lines: the way out's "...", faceless): every sound the
+ * Everything held still a while (SceneScreen's held lines: the way out's "...", faceless): every sound the
  * player hears paused (going on where it was after: the music too), and the client's own effects that run by the clock
  * (the camera's shake and turns, the screen's errors, the scenes) held, their clock ({@link #now()}) standing still
  * meanwhile. The game itself is paused by the screen (single player: its server, the world).

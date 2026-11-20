@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -314,7 +314,7 @@ final class CoastPyreflyChaseTests {
         commands(1, "class @s omori", "gamemode survival", "vastforest unlock all", "mari reset", "mari pier none", "pocket @s take hector",
                 "keys @s take R", "effect give @s minecraft:resistance 900 4 true", "effect give @s minecraft:saturation 900 1 true", "time set noon",
                 forestTp(326, 17.5F, 19.5F, pierAt.y() + 1, 180, 10));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         until(60, "the pier at first: its walkway north to its end not there (its part drawn without it)", () ->
                 (com.omori.omorimod.client.FoggyPierClient.variant(326, 16, 16) & 1) != 0 && !com.omori.omorimod.client.FoggyPierClient.wayGoneForTests());
         step(5, () -> mc.options.keyUp.setDown(true));
@@ -476,7 +476,7 @@ final class CoastPyreflyChaseTests {
             return player.level().getBlockState(p).getCollisionShape(player.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(player)).isEmpty();
         });
         commands(1, "mari reset", "mari pier none", "pocket @s take hector", "keys @s take R", "kill @e[type=omori:key,distance=..20]", "effect clear @s");
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
 
         section("train_stairs");
         // (Where map 103's ground had OMORI's stairs drawn flat, by the way to the TRAIN STATION: grass.)
@@ -656,7 +656,7 @@ final class CoastPyreflyChaseTests {
         // "Mari?"'s fight at her picnic (headspace/MariPicnic; client/MariPoses): to her basket, down on one knee by it, her
         // right arm in it rummaging, out with a thing in her hand, up again; each thing thrown overarm, her arm back first.
         commands(1, "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral", "mari reset", forestTp(92, 30, 30, 1, 180, 10));
-        step(30, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(30, () -> SceneScreen.speed = 10);
         serverCheck(1, "(\"Mari?\" following)", player -> com.omori.omorimod.headspace.MariStory.summonFor(player) != null);
         step(20, () -> { });
         serverCheck(1, "(her picnic made at once)", player -> com.omori.omorimod.headspace.MariPicnic.makeForTests(player, maris(player).get(0)));

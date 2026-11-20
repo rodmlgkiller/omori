@@ -30,7 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * TV GIRL's TV's channels, the client's side (tvgirl/TvStream). YES to her offer (WhiteSpaceSceneScreen.tvGirlGameplay):
+ * TV GIRL's TV's channels, the client's side (tvgirl/TvStream). YES to her offer (TvGirlScenes.tvGirlGameplay):
  * the camera glides up to her screen, then into it (lookInto): static all over while her scene ends, then her TV's menu
  * (TvStreamScreen), the server told (TvStreamControlPayload). On, meanwhile: the camera on whoever it shows once they are
  * there (static until then, and as the channel changes); the game's HUD hidden (her TV shows theirs); the player's own
@@ -170,7 +170,7 @@ public final class TvStreamClient {
         if (mc.player == null || mc.level == null) {
             return;
         }
-        if (pending >= 0 && !(mc.screen instanceof WhiteSpaceSceneScreen)) {
+        if (pending >= 0 && !(mc.screen instanceof SceneScreen)) {
             // Her scene over: into her TV.
             int tv = pending;
             pending = -1;
@@ -248,7 +248,7 @@ public final class TvStreamClient {
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (pending >= 0 && !(mc.screen instanceof WhiteSpaceSceneScreen) || on && mc.screen == null) {
+        if (pending >= 0 && !(mc.screen instanceof SceneScreen) || on && mc.screen == null) {
             drawStatic(event.getGuiGraphics(), event.getGuiGraphics().guiWidth(), event.getGuiGraphics().guiHeight(), 1);
         }
     }
@@ -256,7 +256,7 @@ public final class TvStreamClient {
     /** A channel in another dimension: static over its loading screen. */
     @SubscribeEvent
     public static void onRenderScreen(ScreenEvent.Render.Post event) {
-        if (on && !(event.getScreen() instanceof TvStreamScreen) && !(event.getScreen() instanceof WhiteSpaceSceneScreen)) {
+        if (on && !(event.getScreen() instanceof TvStreamScreen) && !(event.getScreen() instanceof SceneScreen)) {
             drawStatic(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height, 1);
         }
     }

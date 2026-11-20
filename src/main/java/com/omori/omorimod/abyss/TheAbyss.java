@@ -618,7 +618,7 @@ public final class TheAbyss {
     // ---------------------------------------------------------------- its scenes' answers
 
     /** What came of one of its scenes (a ray of light's yes; ABBI forgiven or not). */
-    public static void act(ServerPlayer player, com.omori.omorimod.network.WhiteSpaceActionPayload.Action action) {
+    public static void act(ServerPlayer player, com.omori.omorimod.network.SceneActionPayload.Action action) {
         switch (action) {
             // (Only from one asked whether to leave, under one of its rays of light: its scene being played for it. It was
             // taken from anyone down here, wherever it stood.)
@@ -632,7 +632,7 @@ public final class TheAbyss {
                     return;
                 }
                 for (AbbiEntity abbi : player.serverLevel().getEntitiesOfClass(AbbiEntity.class, player.getBoundingBox().inflate(96))) {
-                    abbi.decide(player, action == com.omori.omorimod.network.WhiteSpaceActionPayload.Action.ABBI_FORGIVE);
+                    abbi.decide(player, action == com.omori.omorimod.network.SceneActionPayload.Action.ABBI_FORGIVE);
                 }
             }
             default -> {

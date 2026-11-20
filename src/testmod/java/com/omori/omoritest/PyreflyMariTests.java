@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -153,7 +153,7 @@ final class PyreflyMariTests {
         // it ("What just happened?"). The next time: deleted, no scene; back, not a word. Waiting there herself: deleted too.
         java.util.function.Function<ServerPlayer, com.omori.omorimod.headspace.MariEntity> her = player -> com.omori.omorimod.headspace.MariStory.find(player.server);
         String what = "headspace.omori.mari.what_happened";
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         commands(1, "class @s omori", "gamemode survival", "difficulty peaceful", "effect clear @s", "effect give @s minecraft:resistance 900 4 true",
                 "effect give @s minecraft:saturation 900 1 true", "time set noon", "weather clear", "vastforest unlock all", "fear @s spiders overcome", "mari reset");
         commands(30, forestTp(152, 11.5F, 13.5F, 1, 180, 5));

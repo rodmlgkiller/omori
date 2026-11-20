@@ -195,7 +195,7 @@ public final class DeepWellDecor {
     }
 
     /**
-     * Who must be seen now (an entity's id: DADDY LONGLEGS down here, his scene: WhiteSpaceSceneScreen), or -1: nothing of
+     * Who must be seen now (an entity's id: DADDY LONGLEGS down here, his scene: DaddyScenes), or -1: nothing of
      * this sea's drawn between the camera and him meanwhile (its paintings aside).
      */
     private static int clearFor = -1;

@@ -7,8 +7,8 @@ import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.neighbors.NeighborsRoom;
 import com.omori.omorimod.neighbors.NeighborsStory;
 import com.omori.omorimod.network.KnifeFallPayload;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
-import com.omori.omorimod.network.WhiteSpaceScenePayload;
+import com.omori.omorimod.network.SceneActionPayload;
+import com.omori.omorimod.network.ScenePayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,8 +36,8 @@ import java.util.UUID;
  * SKETCHBOOK (looking inside) until, after the fourth, the SHINY KNIFE falls somewhere ("Something fell nearby."); the
  * omori player has to find it (without it, it has no knife there, and the WHITE DOOR can't be opened). Each player has
  * its own story (WhiteSpaceProgress); only omori players live it. The door, the LAPTOP, the SKETCHBOOK and the LIGHTBULB
- * are OMORI's scenes, played on the client (WhiteSpaceScenePayload), which says what came of them
- * (WhiteSpaceActionPayload).
+ * are OMORI's scenes, played on the client (ScenePayload), which says what came of them
+ * (SceneActionPayload).
  */
 public final class WhiteSpaceStory {
 
@@ -118,13 +118,13 @@ public final class WhiteSpaceStory {
     /** Plays a scene on the player's screen; what comes of it is only taken for that scene (see {@link #act}). */
     public static void play(ServerPlayer player, Scene scene) {
         IN_SCENE.put(player.getUUID(), scene);
-        PacketDistributor.sendToPlayer(player, new WhiteSpaceScenePayload(scene, !withoutKnife(player)));
+        PacketDistributor.sendToPlayer(player, new ScenePayload(scene, !withoutKnife(player)));
     }
 
     /** A scene with its own "can open" (NEIGHBOR'S ROOM's door: not while its keyhole is locked). */
     public static void play(ServerPlayer player, Scene scene, boolean canOpen) {
         IN_SCENE.put(player.getUUID(), scene);
-        PacketDistributor.sendToPlayer(player, new WhiteSpaceScenePayload(scene, canOpen));
+        PacketDistributor.sendToPlayer(player, new ScenePayload(scene, canOpen));
     }
 
     /** Whether the player is in that scene; it is over for it then. */
@@ -133,52 +133,52 @@ public final class WhiteSpaceStory {
     }
 
     /** What came of a scene, or of the knife falling. */
-    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
-        if (action == WhiteSpaceActionPayload.Action.MARI_APPEARS || action == WhiteSpaceActionPayload.Action.MARI_FOLLOW
-                || action == WhiteSpaceActionPayload.Action.MARI_STAY || action == WhiteSpaceActionPayload.Action.MARI_PICNIC
-                || action == WhiteSpaceActionPayload.Action.MARI_TALK_END || action == WhiteSpaceActionPayload.Action.MARI_DELETE) {
+    public static void act(ServerPlayer player, SceneActionPayload.Action action) {
+        if (action == SceneActionPayload.Action.MARI_APPEARS || action == SceneActionPayload.Action.MARI_FOLLOW
+                || action == SceneActionPayload.Action.MARI_STAY || action == SceneActionPayload.Action.MARI_PICNIC
+                || action == SceneActionPayload.Action.MARI_TALK_END || action == SceneActionPayload.Action.MARI_DELETE) {
             com.omori.omorimod.headspace.MariStory.act(player, action);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE || action == WhiteSpaceActionPayload.Action.DADDY_LEAVE) {
+        if (action == SceneActionPayload.Action.DADDY_LEAVE_BRIDGE || action == SceneActionPayload.Action.DADDY_LEAVE) {
             com.omori.omorimod.headspace.DaddyLongLegs.act(player, action);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.DADDY_DEEP_WELL_LEAVE) {
+        if (action == SceneActionPayload.Action.DADDY_DEEP_WELL_LEAVE) {
             com.omori.omorimod.deepwell.DeepWellDaddy.act(player, action);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.ABYSS_LEAVE || action == WhiteSpaceActionPayload.Action.ABBI_FORGIVE
-                || action == WhiteSpaceActionPayload.Action.ABBI_KILL) {
+        if (action == SceneActionPayload.Action.ABYSS_LEAVE || action == SceneActionPayload.Action.ABBI_FORGIVE
+                || action == SceneActionPayload.Action.ABBI_KILL) {
             com.omori.omorimod.abyss.TheAbyss.act(player, action);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_SHOW || action == WhiteSpaceActionPayload.Action.MARI_LEMONADE_BACK
-                || action == WhiteSpaceActionPayload.Action.MARI_MAILBOX_TAKE) {
+        if (action == SceneActionPayload.Action.MARI_LEMONADE_SHOW || action == SceneActionPayload.Action.MARI_LEMONADE_BACK
+                || action == SceneActionPayload.Action.MARI_MAILBOX_TAKE) {
             com.omori.omorimod.headspace.MariShop.act(player, action);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.FEAR_OVERCOME || action == WhiteSpaceActionPayload.Action.LADDER_OBSERVE
-                || action == WhiteSpaceActionPayload.Action.LADDER_FALLEN || action == WhiteSpaceActionPayload.Action.LADDER_COOKIES
-                || action == WhiteSpaceActionPayload.Action.TV_CORD_TAKE || action == WhiteSpaceActionPayload.Action.TV_CORD_PLUG) {
+        if (action == SceneActionPayload.Action.FEAR_OVERCOME || action == SceneActionPayload.Action.LADDER_OBSERVE
+                || action == SceneActionPayload.Action.LADDER_FALLEN || action == SceneActionPayload.Action.LADDER_COOKIES
+                || action == SceneActionPayload.Action.TV_CORD_TAKE || action == SceneActionPayload.Action.TV_CORD_PLUG) {
             com.omori.omorimod.headspace.LadderStory.act(player, action);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.BLACK_SPACE_ENTER) {
+        if (action == SceneActionPayload.Action.BLACK_SPACE_ENTER) {
             com.omori.omorimod.blackspace.BlackSpace.comeIn(player);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.INTRO_DONE) {
+        if (action == SceneActionPayload.Action.INTRO_DONE) {
             WhiteSpace.arrived(player);
             com.omori.omorimod.battle.OmoriDefeat.introDone(player);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.PICNIC_EAT) {
+        if (action == SceneActionPayload.Action.PICNIC_EAT) {
             com.omori.omorimod.headspace.Headspace.picnicEaten(player);
             return;
         }
-        if (action == WhiteSpaceActionPayload.Action.TOAST || action == WhiteSpaceActionPayload.Action.BACK_TO_WHITE_SPACE
-                || action == WhiteSpaceActionPayload.Action.KEYHOLE) {
+        if (action == SceneActionPayload.Action.TOAST || action == SceneActionPayload.Action.BACK_TO_WHITE_SPACE
+                || action == SceneActionPayload.Action.KEYHOLE) {
             NeighborsStory.act(player, action);
             return;
         }

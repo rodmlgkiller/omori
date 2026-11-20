@@ -2,7 +2,7 @@ package com.omori.omorimod.whitespace;
 
 import javax.annotation.Nullable;
 
-/** OMORI's scenes played on the client (client/WhiteSpaceSceneScreen), started by the server (WhiteSpaceScenePayload). */
+/** OMORI's scenes played on the client (client/SceneScreen), started by the server (ScenePayload). */
 public enum Scene {
     /** WHITE SPACE (map 87). */
     WHITE_DOOR, LAPTOP, SKETCHBOOK, LIGHTBULB,

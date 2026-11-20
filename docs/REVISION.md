@@ -264,7 +264,7 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   turn, X / Esc closes.
 - The LIGHTBULB (event 24): "Look into the lightbulb?" YES: the lightbulbs picture (drawings 0-2, 19 frames each),
   "It's pitch black inside. You can't see a thing.". TISSUE BOX and MEWO: their lines, as before.
-- These scenes are a screen (WhiteSpaceSceneScreen): the player stops meanwhile; Z / Enter / Space / click go on
+- These scenes are a screen (SceneScreen): the player stops meanwhile; Z / Enter / Space / click go on
   (a line being typed shows at once), arrows pick, X / Esc / Backspace / right click cancel. The server only takes
   what fits (the scene it opened; the door only with the knife).
 - The knife lands only when SE_Knife_Drop is heard (the client tells the server then), out of the player's sight

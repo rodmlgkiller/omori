@@ -28,7 +28,7 @@ import com.omori.omorimod.client.WhiteSpaceClient;
 import com.omori.omorimod.client.WhiteSpaceIntroScreen;
 import com.omori.omorimod.client.WhiteSpaceCameraPan;
 import com.omori.omorimod.client.KnifeFallScene;
-import com.omori.omorimod.client.WhiteSpaceSceneScreen;
+import com.omori.omorimod.client.SceneScreen;
 import com.omori.omorimod.hangman.Hangman;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import com.omori.omorimod.whitespace.WhiteSpaceBlocks;
@@ -209,7 +209,7 @@ final class PlaygroundTests {
         // The first time this player talks to TV GIRL since DADDY LONGLEGS came to the playground: "Umm... is that a new
         // friend of yours or a sleep paralysis demon?" first, then what she says as ever; the next time, as ever at once.
         Vec3[] tvAt = {null};
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode survival", "effect clear @s", "emotion @s neutral",
                 "vastforest unlock all", "effect give @s minecraft:resistance 900 4 true", "time set day", "weather clear");
         serverCheck(5, "(her house by the way out, plugged in, her monitors' scene been, her REMOTE EXECUTOR had and talked through, not used; DADDY LONGLEGS on the bridge)", player -> {
@@ -251,9 +251,9 @@ final class PlaygroundTests {
                 player -> "tv_girl_executor_again".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
         until(140, "TV GIRL first: \"Umm... is that a new friend of yours or a sleep paralysis demon?\"",
                 () -> sceneLineIs("headspace.omori.story.tv_girl.daddy") && tvGirlSays());
-        step(1, () -> WhiteSpaceSceneScreen.speed = 1);
+        step(1, () -> SceneScreen.speed = 1);
         step(50, () -> screenshot("omoritest_tv_girl_daddy.png"));
-        step(1, () -> WhiteSpaceSceneScreen.speed = 10);
+        step(1, () -> SceneScreen.speed = 10);
         advance("headspace.omori.story.tv_girl.daddy");
         until(80, "...then as ever: \"Go on, try out my REMOTE EXECUTOR!...\"",
                 () -> sceneLineIs("headspace.omori.story.tv_girl.executor_again.0") && tvGirlSays());

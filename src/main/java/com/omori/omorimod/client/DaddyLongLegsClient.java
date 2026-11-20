@@ -124,7 +124,7 @@ public final class DaddyLongLegsClient {
     static void burst() {
         long ms = DaddyLongLegsEntity.GLITCH_TICKS * 50L;
         ForestStoryClient.screenErrors(ms);
-        CameraShake.shake((long) (ms / WhiteSpaceSceneScreen.speed), 55, 2.2F, true);
+        CameraShake.shake((long) (ms / SceneScreen.speed), 55, 2.2F, true);
     }
 
     private static void sound(Vec3 at, SoundEvent sound, float volume, float pitch) {

@@ -9,7 +9,7 @@ import com.omori.omorimod.hangman.ModEntities;
 import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.message.OmoriMessages;
 import com.omori.omorimod.network.DaddyMenuPayload;
-import com.omori.omorimod.network.WhiteSpaceActionPayload;
+import com.omori.omorimod.network.SceneActionPayload;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -319,13 +319,13 @@ public final class DaddyLongLegs {
     }
 
     /** What came of his scenes (WhiteSpaceStory.act): off the bridge, or away after his goodbye. */
-    public static void act(ServerPlayer player, WhiteSpaceActionPayload.Action action) {
+    public static void act(ServerPlayer player, SceneActionPayload.Action action) {
         // (Only from one whose scene of his it is: his words on the bridge, his goodbye. It was taken from anyone,
         // whatever was or was not being played for it.)
         String playing = ForestStory.playing(player);
-        if (action == WhiteSpaceActionPayload.Action.DADDY_LEAVE_BRIDGE && BRIDGE.equals(playing)) {
+        if (action == SceneActionPayload.Action.DADDY_LEAVE_BRIDGE && BRIDGE.equals(playing)) {
             leaveBridge(player.server);
-        } else if (action == WhiteSpaceActionPayload.Action.DADDY_LEAVE && GOODBYE.equals(playing)) {
+        } else if (action == SceneActionPayload.Action.DADDY_LEAVE && GOODBYE.equals(playing)) {
             leave(player.server);
         }
     }
