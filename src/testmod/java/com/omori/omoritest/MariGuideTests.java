@@ -235,6 +235,18 @@ final class MariGuideTests {
         until(60, "(over)", () -> scene() == null);
         serverUntil(20, "...then OMORI cuts the web, walking up to it", player -> player.level().getBlockState(Headspace.webBlocks(true).get(0)).isAir());
         step(4, () -> screenshot("omoritest_spiders_cut.png"));
+        // (On alone: with her by it she is deleted past the web, her last words first, and OMORI held there meanwhile
+        // (MariPyrefly, later than this section: "mari_deleted" is where that is tried). Its scene was left playing into
+        // the sections after this one.)
+        serverCheck(1, "(\"Mari?\" stays where she is)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+            }
+            return mari == null || mari.owner() == null;
+        });
         step(1, () -> mc.options.keyUp.setDown(true));
         step(25, () -> mc.options.keyUp.setDown(false));
         serverCheck(1, "...and on through it, into PYREFLY FOREST", player -> Headspace.tileY(Headspace.WEB_MAP, player.getZ()) < 10);
