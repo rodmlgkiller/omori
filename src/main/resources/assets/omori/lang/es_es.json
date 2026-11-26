@@ -57,7 +57,7 @@
   "followup.omori.stabbing_stance": "STABBING STANCE",
   "followup.omori.stabbing_stance.description": "20 s: golpes solo cargados del todo y el doble de lentos; siempre críticos, +50% de daño y JUICE LEAK.",
   "followup.omori.memento_mori": "MEMENTO MORI",
-  "followup.omori.memento_mori.description": "Siéntate 20 s y teclea 5 frases, más triste con cada una. Hechas todas: tu próximo golpe vale 10 críticos.",
+  "followup.omori.memento_mori.description": "Siéntate 20 s y teclea 3 frases, más triste con cada una. Hechas todas: tu próximo golpe vale 10 críticos.",
   "followup.omori.memento_mori.type": "Teclea las palabras",
   "gui.omori.sad.heal": "RECUPERAR",
   "gui.omori.sad.parry": "DESVIAR",

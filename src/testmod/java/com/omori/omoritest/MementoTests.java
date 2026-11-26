@@ -56,6 +56,9 @@ final class MementoTests {
     static final List<float[]> MEMENTO_BLOWS = java.util.Collections.synchronizedList(new ArrayList<>());
 
     static boolean mementoListens;
+    /** A test player made to walk, a tick at a time (the server's): which, and how far each tick along x and z; null: none. */
+    static volatile ServerPlayer mementoWalker;
+    static volatile double mementoWalkX, mementoWalkZ;
 
     static void mementoListen() {
         if (mementoListens) {
@@ -63,12 +66,40 @@ final class MementoTests {
         }
         mementoListens = true;
         var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        // (A test player walked: moved that far each tick, facing the way it goes, as one walking is.)
+        bus.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, event -> {
+            ServerPlayer walker = mementoWalker;
+            if (walker != null && !walker.isRemoved()) {
+                float yaw = (float) Math.toDegrees(Math.atan2(-mementoWalkX, mementoWalkZ));
+                walker.absMoveTo(walker.getX() + mementoWalkX, walker.getY(), walker.getZ() + mementoWalkZ, yaw, 0);
+                walker.setYHeadRot(yaw);
+                walker.yBodyRot = yaw;
+            }
+        });
         // (After the mod's own rules, which are the last of the game's: what they made of it.)
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent.class, event -> {
             if (event.getSource().is(OmoriDamageTypes.SKILL_MEMENTO)) {
                 MEMENTO_BLOWS.add(new float[]{event.getOriginalAmount(), event.getAmount(), event.getSource().is(OmoriDamageTypes.CRITICAL_COUNTED) ? 1 : 0});
             }
         });
+    }
+
+    /** How bright the upper corners of what is seen are, as it was last drawn (0 to 255): the sky there, nothing of its keys'. */
+    static float upperLight(Minecraft mc) {
+        try (com.mojang.blaze3d.platform.NativeImage image = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            int w = image.getWidth(), h = image.getHeight(), box = Math.max(4, h / 30);
+            return (lightOf(image, w / 16, h / 14, box) + lightOf(image, w * 15 / 16 - box, h / 14, box)) / 2;
+        }
+    }
+
+    /** How far over the floor each foot is in that pose (pixels): {its right, its left}, its hips let down as its motion lets them. */
+    static float[] feetUp(float[] v) {
+        float right = (float) ((6 * Math.cos(v[FollowUpMotion.R_LEG_PITCH]) + 6 * Math.cos(v[FollowUpMotion.R_LEG_PITCH] + v[FollowUpMotion.R_KNEE]))
+                * Math.cos(v[FollowUpMotion.R_LEG_ROLL]));
+        float left = (float) ((6 * Math.cos(v[FollowUpMotion.L_LEG_PITCH]) + 6 * Math.cos(v[FollowUpMotion.L_LEG_PITCH] + v[FollowUpMotion.L_KNEE]))
+                * Math.cos(v[FollowUpMotion.L_LEG_ROLL]));
+        float low = Math.max(right, left);
+        return new float[]{low - right, low - left};
     }
 
     /**
@@ -225,9 +256,9 @@ final class MementoTests {
         }
         commands(1, "emotion @s sad");
         step(8, () -> ((SkillWheelScreen) mc.screen).select(SkillWheelScreen.FOLLOW_UPS + memento.slot()));
-        serverUntil(20, "MEMENTO MORI chosen on its wheel: it sits down (all its 10 ENERGY taken), its five words drawn, no two alike", player -> {
+        serverUntil(20, "MEMENTO MORI chosen on its wheel: it sits down (all its 10 ENERGY taken), its three words drawn, no two alike", player -> {
             int[] phrases = MementoMori.phrasesForTests(player);
-            boolean ok = phrases != null && phrases.length == MementoMori.PHRASES_EACH && java.util.Arrays.stream(phrases).distinct().count() == phrases.length;
+            boolean ok = phrases != null && MementoMori.PHRASES_EACH == 3 && phrases.length == 3 && java.util.Arrays.stream(phrases).distinct().count() == phrases.length;
             for (int i = 0; ok && i < phrases.length; i++) {
                 ok = phrases[i] >= 0 && phrases[i] < MementoMori.PHRASES.length;
             }
@@ -261,6 +292,9 @@ final class MementoTests {
                     v != null && v[FollowUpMotion.ROOT_Y] < -0.6F && v[FollowUpMotion.R_LEG_PITCH] < -2.3F && v[FollowUpMotion.L_LEG_PITCH] < -2.3F && v[FollowUpMotion.R_KNEE] > 1.8F
                             && v[FollowUpMotion.TORSO_PITCH] > 0.25F && v[FollowUpMotion.HEAD_PITCH] > 0.4F && v[FollowUpMotion.R_ELBOW] > 0.3F && v[FollowUpMotion.L_ELBOW] > 0.3F);
             check("...seen from out of its head, from before it; its keys its words' alone", MementoClient.cameraForTests() && FollowUpClient.locked());
+            num[8] = upperLight(mc);
+            LOGGER.info("[OMORITEST] MEMENTO MORI: none of its words typed: the sky {} bright", num[8]);
+            check("none of its words typed yet: nothing of what is seen is darker for them", MementoScreen.dimForTests()[0] == 0 && num[8] > 120);
             screenshot("omoritest_memento_sat.png");
             mc.options.keyUp.setDown(true);
         });
@@ -292,10 +326,12 @@ final class MementoTests {
             word[0] = MementoScreen.phraseForTests();
             count[0] = 0;
             count[1] = MementoScreen.stateForTests()[4];
+            count[3] = MementoScreen.rightsForTests();
             char next = word[0].charAt(0);
             MementoScreen.typeForTests(next == 'q' ? 'x' : 'q');
             int[] state = MementoScreen.stateForTests();
-            check("a key that is not its next one: nothing typed by it", word[0] != null && state[2] == 0 && state[4] == count[1] + 1);
+            check("a key that is not its next one: nothing typed by it (nor heard as one that is)", word[0] != null && state[2] == 0 && state[4] == count[1] + 1
+                    && MementoScreen.rightsForTests() == count[3]);
         });
         step(2, () -> screenshot("omoritest_memento_wrong_key.png"));
         until(120, "its first word typed, a key a tick: its keys go down one by one, and the next word is laid out", () -> {
@@ -316,42 +352,84 @@ final class MementoTests {
             }
             return false;
         });
-        serverUntil(20, "...the server told so: one of its five typed out, a stage sadder: DEPRESSED", player ->
+        step(1, () -> {
+            ResourceLocation heard = MementoScreen.heardForTests();
+            LOGGER.info("[OMORITEST] MEMENTO MORI: its keys heard as {} ({} of them since)", heard, MementoScreen.rightsForTests() - count[3]);
+            check("each of its keys was heard as a letter of OMORI's text box is (its letter sound, message.text), not as the hangman's keys",
+                    com.omori.omorimod.sound.ModSounds.MESSAGE_TEXT.getId().equals(heard) && MementoScreen.rightsForTests() - count[3] == MementoMori.letters(word[0])
+                            && !com.omori.omorimod.sound.ModSounds.HANGMAN_KEY_1.getId().equals(heard));
+        });
+        serverUntil(20, "...the server told so: one of its three typed out, a stage sadder: DEPRESSED", player ->
                 MementoMori.doneForTests(player) == 1 && EmotionUtil.get(player) == Emotion.DEPRESSED && MementoMori.phaseForTests(player) == 0);
-        until(30, "...and everyone: its gloom begins (a fifth of it), the shadow over its eyes", () -> {
-            float[] gloom = MementoClient.gloomForTests(mc.player);
+        until(40, "...and everyone: its gloom begins (a third of it), the shadow over its eyes", () -> {
+            float[] gloom = MementoClient.gloomForTests(mc.player), shade = MementoShade.drawnForTests();
             int[] state = MementoScreen.stateForTests();
-            return gloom != null && gloom[1] == 1 && gloom[0] > 0.17F && gloom[0] <= 0.2001F && state[1] == 1 && state[3] == 1 && MementoShade.drawnForTests()[0] > 0;
+            return gloom != null && gloom[1] == 1 && gloom[0] > 0.31F && gloom[0] <= 0.3334F && state[1] == 1 && state[3] == 1 && shade[0] > 0 && shade[1] > 0.6F
+                    && shade[2] < -1.8F;
+        });
+        until(40, "...and all else that is seen a little darker for it, for as long as it sits with the rest", () -> {
+            float[] dim = MementoScreen.dimForTests();
+            if (dim[0] < 0.97F) {
+                return false;
+            }
+            num[9] = upperLight(mc);
+            LOGGER.info("[OMORITEST] MEMENTO MORI: one word typed: the sky {} bright (it was {}), all of it drawn {} darker", num[9], num[8], dim[1]);
+            return num[9] < num[8] * 0.88F && num[9] > num[8] * 0.5F && dim[1] > 0.1F && dim[1] < 0.3F;
         });
         step(2, () -> screenshot("omoritest_memento_gloom_1.png"));
-        for (int typed = 2; typed <= 4; typed++) {
+        for (int typed = 2; typed < MementoMori.PHRASES_EACH; typed++) {
             int nth = typed;
             serverCheck(2, "word " + nth + " typed out: " + (nth == 2 ? "a stage sadder: MISERABLE" : "as sad as it gets already: MISERABLE still"), player ->
                     MementoMori.typeForTests(player) && MementoMori.doneForTests(player) == nth && EmotionUtil.get(player) == Emotion.MISERABLE);
-            until(40, "...its gloom " + nth + " fifths: the shadow " + (nth == 2 ? "over its eyes at its darkest" : "going down its face") + ", its aura bigger; its next word to type", () -> {
+            until(40, "...its gloom " + nth + " thirds: the shadow over its eyes at its darkest and going down its face, its aura bigger; its next word to type", () -> {
                 float[] gloom = MementoClient.gloomForTests(mc.player), shade = MementoShade.drawnForTests(), aura = EmotionAuras.gloomDrawnForTests();
                 int[] state = MementoScreen.stateForTests();
-                if (gloom == null || aura == null || gloom[0] < nth / 5F - 0.02F) {
+                if (gloom == null || aura == null || gloom[0] < nth / (float) MementoMori.PHRASES_EACH - 0.02F) {
                     return false;
                 }
                 LOGGER.info("[OMORITEST] MEMENTO MORI: {} words: gloom {}, shadow {} dark down to {}, aura {} x {} (with gloom {})", nth, gloom[0], shade[1], shade[2], aura[0], aura[1], aura[2]);
                 // (Its aura: MISERABLE's own, 1.6 x 2.64 by 1.3, and as much more as its gloom.)
-                return gloom[1] == nth && state[1] == nth && state[2] == 0 && (nth == 2 ? shade[2] < -1.8F : shade[2] > -1.8F) && shade[1] > 0.8F
+                return gloom[1] == nth && state[1] == nth && state[2] == 0 && shade[2] > -1.8F && shade[2] < -0.3F && shade[1] > 0.8F
                         && Math.abs(aura[0] - 1.6F * 1.3F * (1 + EmotionAuras.GLOOM_WIDER * aura[2])) < 0.01F
                         && Math.abs(aura[1] - 2.64F * 1.3F * (1 + EmotionAuras.GLOOM_TALLER * aura[2])) < 0.01F;
             });
+            until(40, "...and all else darker again for it", () -> {
+                float[] dim = MementoScreen.dimForTests();
+                if (dim[0] < nth - 0.03F) {
+                    return false;
+                }
+                float light = upperLight(mc);
+                LOGGER.info("[OMORITEST] MEMENTO MORI: {} words typed: the sky {} bright (it was {}, and {} at first), all of it drawn {} darker", nth, light, num[9], num[8], dim[1]);
+                boolean ok = light < num[9] * 0.9F && light > num[8] * 0.25F && dim[1] > 0.25F && dim[1] < 0.45F;
+                num[9] = light;
+                return ok;
+            });
             step(2, () -> screenshot("omoritest_memento_gloom_" + nth + ".png"));
         }
-        serverCheck(2, "its fifth word typed out: up again, a minute ahead of it; its ENERGY bar shows it ready", player ->
-                MementoMori.typeForTests(player) && MementoMori.doneForTests(player) == 5 && MementoMori.phaseForTests(player) == 1 && !FollowUps.held(player));
+        serverCheck(2, "its last word typed out (its third): up again, a minute ahead of it; its ENERGY bar shows it ready", player ->
+                MementoMori.typeForTests(player) && MementoMori.doneForTests(player) == 3 && MementoMori.phaseForTests(player) == 1 && !FollowUps.held(player));
         until(20, "...this client: its keys shown no more, getting up", () -> mc.screen == null && MementoClient.actForTests(mc.player) == MementoActPayload.PRIMED
                 && MementoScreen.stateForTests()[0] == 0);
+        step(1, () -> {
+            float[] dim = MementoScreen.dimForTests();
+            LOGGER.info("[OMORITEST] MEMENTO MORI: its last word typed: all else {} words dark as it gets up", dim[0]);
+            check("all else at its darkest as it gets up (its keys' screen gone: drawn over what is seen all the same)", dim[0] > 2);
+        });
         shotAt.accept(6F, "omoritest_memento_rising_1.png");
         shotAt.accept(12F, "omoritest_memento_rising_2.png");
         step(26, () -> {
-            float[] gloom = MementoClient.gloomForTests(mc.player);
-            check("up: its body its own again (no pose, its keys back, seen through its own eyes), all its gloom on it",
-                    MementoClient.shownForTests(mc.player) == null && !FollowUpClient.locked() && !MementoClient.cameraForTests() && gloom != null && gloom[0] > 0.9F);
+            float[] gloom = MementoClient.gloomForTests(mc.player), v = MementoClient.shownForTests(mc.player), gait = MementoClient.gaitForTests(mc.player);
+            check("up: its keys back, seen through its own eyes, all its gloom on it", !FollowUpClient.locked() && !MementoClient.cameraForTests() && gloom != null
+                    && gloom[0] > 0.9F);
+            LOGGER.info("[OMORITEST] MEMENTO MORI: up: its chest leaning {}, its head {}, its arms {} / {} (elbows {} / {}), its legs {} / {}", v == null ? null : v[FollowUpMotion.TORSO_PITCH],
+                    v == null ? null : v[FollowUpMotion.HEAD_PITCH], v == null ? null : v[FollowUpMotion.R_ARM_PITCH], v == null ? null : v[FollowUpMotion.L_ARM_PITCH],
+                    v == null ? null : v[FollowUpMotion.R_ELBOW], v == null ? null : v[FollowUpMotion.L_ELBOW], v == null ? null : v[FollowUpMotion.R_LEG_PITCH],
+                    v == null ? null : v[FollowUpMotion.L_LEG_PITCH]);
+            check("...stood bowed: its chest sunk forward, its head hung, its arms let fall straight down from its shoulders, its legs under it",
+                    v != null && gait != null && gait[1] < 0.05F && gait[2] == 1 && v[FollowUpMotion.TORSO_PITCH] > 0.22F && v[FollowUpMotion.HEAD_PITCH] > 0.6F
+                            && Math.abs(v[FollowUpMotion.R_ARM_PITCH] + v[FollowUpMotion.TORSO_PITCH]) < 0.1F
+                            && Math.abs(v[FollowUpMotion.L_ARM_PITCH] + v[FollowUpMotion.TORSO_PITCH]) < 0.1F && v[FollowUpMotion.R_ELBOW] < 0.25F
+                            && v[FollowUpMotion.L_ELBOW] < 0.25F && Math.abs(v[FollowUpMotion.R_LEG_PITCH]) < 0.12F && Math.abs(v[FollowUpMotion.L_LEG_PITCH]) < 0.12F);
             mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
         });
         step(8, () -> {
@@ -361,6 +439,75 @@ final class MementoTests {
             check("its whole face dark, down to its chin; its aura at its biggest (near half as wide again, over half as tall again)",
                     shade[1] > 0.9F && shade[2] > -0.1F && aura != null && aura[2] > 0.95F && aura[0] > 1.6F * 1.3F * 1.42F && aura[1] > 2.64F * 1.3F * 1.5F);
             screenshot("omoritest_memento_up.png");
+        });
+        until(60, "...and what is seen light again, its words done with", () -> MementoScreen.dimForTests()[0] == 0);
+        // Going about meanwhile, its own keys': its head hung, its arms let fall, its feet dragged; its hand's swing its own still.
+        step(2, () -> {
+            own.run();
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            java.util.Arrays.fill(num, 10, 16, 0);
+            num[10] = 9;
+            num[12] = 9;
+            count[4] = 0;
+            mc.options.keyUp.setDown(true);
+        });
+        serverCheck(8, "(it walks: where it is)", player -> {
+            num[6] = (float) player.getZ();
+            return true;
+        });
+        until(60, "its keys its own: it walks, and that is its going about: a stride's cycle gone round", () -> {
+            float[] v = MementoClient.shownForTests(mc.player), gait = MementoClient.gaitForTests(mc.player);
+            if (v == null || gait == null || gait[1] < 0.99F) {
+                return false;
+            }
+            float[] feet = feetUp(v);
+            // {its right leg's furthest forward and back, its left's; the most a knee bends; the least its head hangs; the furthest an arm is from hanging; the furthest a foot is off the floor}
+            num[10] = Math.min(num[10], v[FollowUpMotion.R_LEG_PITCH]);
+            num[11] = Math.max(num[11], v[FollowUpMotion.R_LEG_PITCH]);
+            num[12] = Math.min(num[12], v[FollowUpMotion.L_LEG_PITCH]);
+            num[13] = Math.max(num[13], v[FollowUpMotion.L_LEG_PITCH]);
+            num[14] = Math.max(num[14], Math.max(v[FollowUpMotion.R_KNEE], v[FollowUpMotion.L_KNEE]));
+            num[15] = Math.max(num[15], Math.max(feet[0], feet[1]));
+            num[4] = count[4] == 0 ? v[FollowUpMotion.HEAD_PITCH] : Math.min(num[4], v[FollowUpMotion.HEAD_PITCH]);
+            num[5] = Math.max(count[4] == 0 ? 0 : num[5], Math.max(Math.abs(v[FollowUpMotion.R_ARM_PITCH] + v[FollowUpMotion.TORSO_PITCH]),
+                    Math.abs(v[FollowUpMotion.L_ARM_PITCH] + v[FollowUpMotion.TORSO_PITCH])));
+            if (count[4] == 6) {
+                screenshot("omoritest_memento_walk_own.png");
+            }
+            return ++count[4] >= 36;
+        });
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] MEMENTO MORI: going about: its right leg {} to {}, its left {} to {}, its knees {} at most, a foot {} px off the floor at most; its head hung {} at least, "
+                    + "its arms {} from hanging at most", num[10], num[11], num[12], num[13], num[14], num[15], num[4], num[5]);
+            check("its steps short, one foot before it and then the other (a third of how far a walk swings its legs)", num[10] < -0.2F && num[11] > 0.25F && num[12] < -0.2F
+                    && num[13] > 0.25F && num[10] > -0.55F && num[11] < 0.6F && num[12] > -0.55F && num[13] < 0.6F);
+            check("its feet dragged: neither ever more than a pixel and a half off the floor, its knees hardly bent for it", num[15] < 1.5F && num[14] < 0.9F);
+            check("its head hung all the while, its arms let fall: never far from straight down", num[4] > 0.55F && num[5] < 0.25F);
+            mc.options.keyUp.setDown(false);
+        });
+        serverCheck(2, "...and it has gone where its keys took it (nothing holds it)", player -> player.getZ() - num[6] > 3);
+        step(10, () -> {
+            float[] gait = MementoClient.gaitForTests(mc.player);
+            check("stood still again: bowed as before", gait != null && gait[1] < 0.1F && MementoClient.shownForTests(mc.player) != null);
+            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        });
+        // (Its swing is under way two ticks after it is begun, and drawn so the frame after that.)
+        step(4, () -> {
+            var model = ((net.minecraft.client.renderer.entity.player.PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(mc.player)).getModel();
+            LOGGER.info("[OMORITEST] MEMENTO MORI: its hand swung: its arm {} (hanging: about -0.3), its head {}", model.rightArm.xRot, model.head.xRot);
+            check("its hand swung as it hits: its arm up before it as the game swings it, its head hung still", mc.player.getAttackAnim(1) > 0 && model.rightArm.xRot < -0.8F
+                    && model.head.xRot > 0.5F);
+            screenshot("omoritest_memento_swing.png");
+        });
+        step(8, () -> mc.options.keyShift.setDown(true));
+        step(12, () -> {
+            float[] gait = MementoClient.gaitForTests(mc.player);
+            check("crouched: its body as the game has it crouched (its going about given up meanwhile)", gait != null && gait[2] == 0 && MementoClient.shownForTests(mc.player) == null);
+            mc.options.keyShift.setDown(false);
+        });
+        step(12, () -> {
+            float[] gait = MementoClient.gaitForTests(mc.player);
+            check("...and up from it: bowed again", gait != null && gait[2] == 1 && MementoClient.shownForTests(mc.player) != null);
         });
         step(2, own);
 
@@ -388,7 +535,7 @@ final class MementoTests {
         serverCheck(2, "(its sixty seconds as good as gone)", MementoMori::expireForTests);
         serverUntil(30, "its time up, up with all its words typed and nobody hit: it is over, nothing kept", player -> {
             float[] ended = MementoMori.lastForTests(player);
-            return MementoMori.phaseForTests(player) == -1 && ended != null && ended[0] == 5 && ended[3] == 3;
+            return MementoMori.phaseForTests(player) == -1 && ended != null && ended[0] == MementoMori.PHRASES_EACH && ended[3] == 3;
         });
         until(40, "...its gloom gone", () -> MementoClient.gloomForTests(mc.player) == null || MementoClient.gloomForTests(mc.player)[0] < 0.05F);
 
@@ -632,42 +779,176 @@ final class MementoTests {
         shotAt.accept(last + 2F, "omoritest_memento_pig_last.png");
         serverUntil(60, "(over)", player -> MementoMori.phaseForTests(player) == -1);
 
-        // Each stage of its gloom on another, from near: a player sat with its words, and up with all of them typed.
+        // Each stage of its gloom on another, from near: a player sat with its words, its shadow from before it, from its
+        // corner and from its side; up with all of them typed: stood bowed, and going about.
         section("memento.seen");
         settle.run();
-        commands(1, "emotion @s sad", clear, noPigs, "testplayer remove", arena, "effect clear @s");
+        commands(1, "emotion @s sad", clear, noPigs, "testplayer remove", arena, "effect clear @s", "kill @e[type=item,distance=..160]");
         step(10, own);
         serverCheck(2, "(a test player before it, MISERABLE)", player -> {
             done[1] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1003.5), 180, 1024, false);
             EmotionUtil.setAndSync(done[1], Emotion.MISERABLE);
             return done[1] != null;
         });
+        step(1, () -> {
+            // Its shadow as it is laid on its head, pixel by pixel: its face (from its middle out to its side, down from its
+            // brow), and round its corner.
+            for (float gloom : new float[]{1 / 3F, 2 / 3F, 1}) {
+                StringBuilder rows = new StringBuilder();
+                for (int row = 2; row < 8; row++) {
+                    rows.append(" | row ").append(row).append(':');
+                    for (float across : new float[]{0.5F, 1.5F, 2.5F, 3.5F}) {
+                        rows.append(String.format(java.util.Locale.ROOT, " %.2f", MementoShade.darkForTests(gloom, across, row + 0.5F, 0)));
+                    }
+                    rows.append(" /");
+                    for (float back : new float[]{0.5F, 1.5F, 2.5F, 3.5F, 4.5F}) {
+                        rows.append(String.format(java.util.Locale.ROOT, " %.2f", MementoShade.darkForTests(gloom, 4, row + 0.5F, back)));
+                    }
+                }
+                LOGGER.info("[OMORITEST] MEMENTO MORI: its shadow with {} of its gloom (its face from its middle out / round its corner):{}", gloom, rows);
+            }
+            float third = 1 / 3F, two = 2 / 3F;
+            check("one word typed: its shadow over its eyes, dark; none of it up under its hair, little of it on its mouth, none on its chin's middle",
+                    MementoShade.darkForTests(third, 0.5F, 4.5F, 0) > 0.65F && MementoShade.darkForTests(third, 3.5F, 5.5F, 0) > 0.65F
+                            && MementoShade.darkForTests(third, 0.5F, 1.5F, 0) == 0 && MementoShade.darkForTests(third, 0.5F, 6.5F, 0) < 0.25F
+                            && MementoShade.darkForTests(third, 0.5F, 7.5F, 0) == 0);
+            check("...no bar straight across its face: it hangs lower at the sides of its face than in its middle (its cheeks' outsides in it before its mouth is)",
+                    MementoShade.darkForTests(third, 3.5F, 6.5F, 0) > MementoShade.darkForTests(third, 0.5F, 6.5F, 0) + 0.4F
+                            && MementoShade.darkForTests(third, 2.5F, 6.5F, 0) > MementoShade.darkForTests(third, 1.5F, 6.5F, 0) + 0.1F
+                            && MementoShade.darkForTests(third, 3.5F, 3.5F, 0) > MementoShade.darkForTests(third, 0.5F, 3.5F, 0) + 0.1F);
+            check("...nor ended dead at its face's corners: it goes on round them onto its temples, fading out towards the back of its head",
+                    MementoShade.darkForTests(third, 4, 4.5F, 0.5F) > 0.5F && MementoShade.darkForTests(third, 4, 4.5F, 0.5F) > MementoShade.darkForTests(third, 4, 4.5F, 1.5F) + 0.15F
+                            && MementoShade.darkForTests(third, 4, 4.5F, 1.5F) > MementoShade.darkForTests(third, 4, 4.5F, 2.5F) + 0.1F
+                            && MementoShade.darkForTests(third, 4, 4.5F, 3.5F) == 0);
+            check("two words typed: down its face: its mouth in it, its chin's middle not yet", MementoShade.darkForTests(two, 0.5F, 6.5F, 0) > 0.6F
+                    && MementoShade.darkForTests(two, 0.5F, 7.5F, 0) < 0.3F && MementoShade.darkForTests(two, 3.5F, 7.5F, 0) > 0.6F);
+            check("all three: its whole face dark from its brow to its chin, round its corners to the middle of its head's sides and no further, and under its chin",
+                    MementoShade.darkForTests(1, 0.5F, 7.5F, 0) > 0.9F && MementoShade.darkForTests(1, 3.5F, 3.5F, 0) > 0.9F && MementoShade.darkForTests(1, 0.5F, 1.5F, 0) == 0
+                            && MementoShade.darkForTests(1, 4, 7.5F, 0.5F) > 0.7F && MementoShade.darkForTests(1, 4, 4.5F, 2.5F) > 0.2F
+                            && MementoShade.darkForTests(1, 4, 4.5F, 5.5F) == 0 && MementoShade.darkForTests(1, 0.5F, 8.2F, 0.5F) > 0.5F);
+        });
+        Vec3 sat = new Vec3(1000.5, -58.97, 1003.38), stood = new Vec3(1000.5, -58.4, 1003.15);
+        // (Its head from before it and below, from its corner, and from its side.)
+        // (Its face looks down, sat as it is: from before it, low down, straight at it; from its corner, as low; from its side.)
+        Vec3[] eyes = {new Vec3(1000.5, -59.52, 1002.5), new Vec3(1001.24, -59.4, 1002.76), new Vec3(1001.5, -59.1, 1003.2)};
+        String[] ways = {"front", "corner", "side"};
         step(10, () -> {
             var other = mc.level.getEntity(done[1].getId());
             MementoClient.showForTests(other, -1, MementoActPayload.HUDDLE, 4000, 0);
             cameraAt(new Vec3(1001.5, -59.1, 1001.4), new Vec3(1000.5, -59.5, 1003.4));
         });
         step(30, () -> screenshot("omoritest_memento_seen_0.png"));
-        for (int typed = 1; typed <= 5; typed++) {
+        for (int typed = 1; typed <= MementoMori.PHRASES_EACH; typed++) {
             int nth = typed;
-            step(1, () -> MementoClient.showForTests(mc.level.getEntity(done[1].getId()), -1, MementoActPayload.PHRASE, 0, nth));
+            step(1, () -> {
+                MementoClient.showForTests(mc.level.getEntity(done[1].getId()), -1, MementoActPayload.PHRASE, 0, nth);
+                cameraAt(new Vec3(1001.5, -59.1, 1001.4), new Vec3(1000.5, -59.5, 1003.4));
+            });
             step(36, () -> {
                 float[] gloom = MementoClient.gloomForTests(mc.level.getEntity(done[1].getId()));
-                check("another's gloom, " + nth + " of its words typed: " + nth + " fifths of it", gloom != null && Math.abs(gloom[0] - nth / 5F) < 0.03F);
+                check("another's gloom, " + nth + " of its words typed: " + nth + " thirds of it", gloom != null
+                        && Math.abs(gloom[0] - nth / (float) MementoMori.PHRASES_EACH) < 0.03F);
                 screenshot("omoritest_memento_seen_" + nth + ".png");
             });
+            for (int way = 0; way < eyes.length; way++) {
+                int from2 = way;
+                step(1, () -> cameraAt(eyes[from2], sat));
+                step(3, () -> screenshot("omoritest_memento_shade_" + nth + "_" + ways[from2] + ".png"));
+            }
         }
         step(1, () -> {
-            MementoClient.showForTests(mc.level.getEntity(done[1].getId()), -1, MementoActPayload.PRIMED, 1200, 5);
+            MementoClient.showForTests(mc.level.getEntity(done[1].getId()), -1, MementoActPayload.PRIMED, 1200, MementoMori.PHRASES_EACH);
             cameraAt(new Vec3(1001.1, -58.5, 1001.9), new Vec3(1000.5, -58.45, 1003.5));
         });
         for (int at : new int[]{4, 10, 16, 30}) {
             step(at == 4 ? 4 : at == 30 ? 14 : 6, () -> screenshot("omoritest_memento_seen_up_" + at + ".png"));
         }
-        step(1, () -> cameraAt(new Vec3(1000.9, -58.3, 1002.7), new Vec3(1000.5, -58.3, 1003.5)));
-        step(8, () -> screenshot("omoritest_memento_seen_face.png"));
         step(1, () -> {
-            MementoClient.showForTests(mc.level.getEntity(done[1].getId()), -1, MementoActPayload.NONE, 0, 0);
+            LivingEntity other = (LivingEntity) mc.level.getEntity(done[1].getId());
+            float[] v = MementoClient.shownForTests(other), gait = MementoClient.gaitForTests(other);
+            check("another up with all its words typed: seen stood bowed, its head hung, its arms let fall", v != null && gait != null && gait[1] < 0.05F
+                    && v[FollowUpMotion.TORSO_PITCH] > 0.22F && v[FollowUpMotion.HEAD_PITCH] > 0.6F && Math.abs(v[FollowUpMotion.R_ARM_PITCH] + v[FollowUpMotion.TORSO_PITCH]) < 0.1F);
+            cameraAt(new Vec3(998.1, -58.9, 1003.3), new Vec3(1000.5, -59.05, 1003.4));
+        });
+        step(4, () -> screenshot("omoritest_memento_bowed_side.png"));
+        step(1, () -> cameraAt(new Vec3(1001.9, -59.0, 1001.3), new Vec3(1000.5, -59.05, 1003.4)));
+        step(4, () -> screenshot("omoritest_memento_bowed_front.png"));
+        // (Its face under its hung head: from before it, low down, and from its side.)
+        step(1, () -> cameraAt(new Vec3(1000.95, -59.2, 1002.25), stood));
+        step(4, () -> screenshot("omoritest_memento_seen_face.png"));
+        step(1, () -> cameraAt(new Vec3(1001.6, -58.55, 1003.05), stood));
+        step(4, () -> screenshot("omoritest_memento_seen_face_side.png"));
+        // Going about: walked along before the camera (as others see it), a picture every other tick: seen from its side.
+        // (This client's own player out of the pictures meanwhile, and what the husks left lying about.)
+        commands(1, "execute in minecraft:overworld run tp @s 1014.5 -60 1008.5 180 0", "kill @e[type=item,distance=..160]");
+        serverCheck(2, "(it is walked off to one side, as fast as a player walks)", player -> {
+            done[1].absMoveTo(996.5, -60, 1003.5, -90, 0);
+            mementoWalkX = 0.2158;
+            mementoWalkZ = 0;
+            mementoWalker = (ServerPlayer) done[1];
+            return true;
+        });
+        step(1, () -> {
+            count[5] = 0;
+            java.util.Arrays.fill(num, 10, 16, 0);
+            num[10] = 9;
+        });
+        until(80, "another going about: seen walking so, its strides slow and short, its feet along the floor, its head hung", () -> {
+            LivingEntity other = (LivingEntity) mc.level.getEntity(done[1].getId());
+            float[] v = other == null ? null : MementoClient.shownForTests(other), gait = other == null ? null : MementoClient.gaitForTests(other);
+            if (v == null || gait == null || gait[1] < 0.99F || other.getX() < 998.2) {
+                return false;
+            }
+            // (From its side, the camera going along with it.)
+            cameraAt(new Vec3(other.getX() + 0.25, -59.0, 1006.25), new Vec3(other.getX() + 0.25, -59.1, 1003.5));
+            float[] feet = feetUp(v);
+            num[10] = Math.min(num[10], v[FollowUpMotion.R_LEG_PITCH]);
+            num[11] = Math.max(num[11], v[FollowUpMotion.R_LEG_PITCH]);
+            num[15] = Math.max(num[15], Math.max(feet[0], feet[1]));
+            num[4] = count[5] == 0 ? v[FollowUpMotion.HEAD_PITCH] : Math.min(num[4], v[FollowUpMotion.HEAD_PITCH]);
+            if (count[5] >= 2 && count[5] % 2 == 0 && count[5] <= 32) {
+                screenshot("omoritest_memento_walk_" + String.format(java.util.Locale.ROOT, "%02d", count[5] / 2) + ".png");
+            }
+            if (++count[5] < 36) {
+                return false;
+            }
+            LOGGER.info("[OMORITEST] MEMENTO MORI: another going about: its right leg {} to {}, a foot {} px off the floor at most, its head hung {} at least; a cycle every {} ticks",
+                    num[10], num[11], num[15], num[4], 15 / 0.2158F / 4);
+            return num[10] < -0.2F && num[11] > 0.25F && num[10] > -0.55F && num[11] < 0.6F && num[15] < 1.5F && num[4] > 0.55F;
+        });
+        // ...and from before it, as it comes.
+        serverCheck(1, "(it is turned and walked towards the camera)", player -> {
+            mementoWalker = null;
+            done[1].absMoveTo(1000.5, -60, 1010.5, 180, 0);
+            mementoWalkX = 0;
+            mementoWalkZ = -0.2158;
+            mementoWalker = (ServerPlayer) done[1];
+            return true;
+        });
+        step(1, () -> {
+            count[5] = 0;
+            cameraAt(new Vec3(1001.6, -58.9, 1001.2), new Vec3(1000.5, -59.1, 1005.5));
+        });
+        until(80, "(it comes)", () -> {
+            LivingEntity other = (LivingEntity) mc.level.getEntity(done[1].getId());
+            float[] gait = other == null ? null : MementoClient.gaitForTests(other);
+            if (gait == null || gait[1] < 0.99F || other.getZ() > 1007.2) {
+                return false;
+            }
+            if (count[5] % 3 == 0 && count[5] <= 15) {
+                screenshot("omoritest_memento_walk_front_" + count[5] / 3 + ".png");
+            }
+            return ++count[5] > 16;
+        });
+        serverCheck(1, "(it stops)", player -> {
+            mementoWalker = null;
+            return true;
+        });
+        step(12, () -> {
+            LivingEntity other = (LivingEntity) mc.level.getEntity(done[1].getId());
+            float[] gait = MementoClient.gaitForTests(other);
+            check("...stopped: stood bowed again", gait != null && gait[1] < 0.1F);
+            MementoClient.showForTests(other, -1, MementoActPayload.NONE, 0, 0);
             own.run();
         });
 
@@ -675,7 +956,9 @@ final class MementoTests {
         settle.run();
         step(1, () -> {
             alongside = null;
+            mementoWalker = null;
             mc.options.keyUp.setDown(false);
+            mc.options.keyShift.setDown(false);
             com.omori.omorimod.client.KeysOff.offForTests = false;
             cameraAt(null, null);
             mc.options.setCameraType(CameraType.FIRST_PERSON);

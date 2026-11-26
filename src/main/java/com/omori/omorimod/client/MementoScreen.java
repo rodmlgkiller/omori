@@ -1,5 +1,6 @@
 package com.omori.omorimod.client;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.followup.MementoMori;
 import com.omori.omorimod.network.MementoStepPayload;
@@ -10,11 +11,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,10 +27,18 @@ import java.util.List;
  * saldran aleatoriamente de una pool y no se repetiran dentro del mismo minijuego, se debera acabar una antes de pasar a la
  * siguiente"): while this client's OMORI sits with them, one of its words at a time is laid out in OMORI's black keys
  * (client/KeySprites: the hangman's), a key a letter, a gap between its words, as many lines as it takes; its player types
- * it, letter by letter: the key that is next stands up out of its line, those typed go down and dark; another key than that
- * one is heard and shakes it, no more (what is between its words is not typed). Over them: how many of its five are typed
- * out, and how much of its time is left. A word typed out, the server is told (network/MementoStepPayload) and the next is
- * laid out; the last: nothing more to type, until the server says it is up again (client/MementoClient closes this).
+ * it, letter by letter: the key that is next stands up out of its line, those typed go down and dark, each heard as a
+ * letter of OMORI's text box is (the user's, later: "CAMBIA EL SONIDO DE PRESIONAR LA TECLA CORRECTA POR "Talking (Text
+ * Box)"": its letter sound, sound/ModSounds#MESSAGE_TEXT; they were the hangman's keys' own); another key than that
+ * one is heard and shakes it, no more (what is between its words is not typed). Over them: how many of its words are
+ * typed out (three of them: "el minujuego tendra ahora 3 frases en vez de 5"), and how much of its time is left. A word
+ * typed out, the server is told (network/MementoStepPayload) and the next is laid out; the last: nothing more to type,
+ * until the server says it is up again (client/MementoClient closes this).
+ * <p>
+ * With each word typed out all else that is seen is a little darker, for as long as it sits with the rest ({@link #dim};
+ * the user's: "por cada 1 de los mijuegos se oscurezera el resto de pantalla un poco durante el resto del minijuego"):
+ * all of it, and more towards its edges; its keys, and what is over them, as bright as ever. Its last word typed, it is
+ * at its darkest for a moment as it gets up, and then light again.
  * <p>
  * What is typed is this class's own, not the screen's (the screen only shows it and takes its keys): put away for the
  * game's menu, it is back as that is closed, as it was.
@@ -44,6 +55,14 @@ public final class MementoScreen extends Screen {
     private static final long TELL_AGAIN_MS = 600;
     /** JUICE's own blues, for what is typed. */
     private static final int JUICE = 0xFF20ABB2, LIGHT = 0xFF5FD8DE;
+    /**
+     * All else is darker for each of its words typed out: all of it by this much of what light it had left, and towards its
+     * edges by that much more of the game's own vignette (never darker in all than {@link #DIM_MOST}, but at its edges).
+     */
+    private static final float DIM_EACH = 0.18F, EDGES_EACH = 0.26F, DIM_MOST = 0.6F;
+    private static final ResourceLocation VIGNETTE = ResourceLocation.withDefaultNamespace("textures/misc/vignette.png");
+    /** Its last word typed, all else stays at its darkest this long after it sits with them no more (ms), before it is light again. */
+    private static final long DARKEST_MS = 300;
 
     /** This client's player's words for this use of it; which of them is being typed (those before it: typed out), and how many of its letters are. */
     private static String[] phrases = new String[0];
@@ -53,8 +72,14 @@ public final class MementoScreen extends Screen {
     private static boolean on;
     /** When it sat down and when its time is up; when the last key was typed, the last one that was not it, the last word typed out; when the server was last told. */
     private static long began, ends, rightAt, wrongAt, wordAt, toldAt;
-    /** For tests: how many keys that were not the one have been typed, how many times it has been drawn. */
-    private static int wrongs, drawn;
+    /** How dark all else is now, in words typed out (come to slowly), this tick and the last; kept at its darkest until then (ms; 0: not). */
+    private static float dim, dimO;
+    private static long darkestUntil;
+    /** For tests: how many keys that were not the one have been typed, how many times it has been drawn; what a key that was the one was last heard as, and how many have been. */
+    private static int wrongs, drawn, rights;
+    private static float dimDrawn;
+    @Nullable
+    private static ResourceLocation heard;
 
     private MementoScreen() {
         super(Component.empty());
@@ -71,7 +96,7 @@ public final class MementoScreen extends Screen {
         typing = letter = told = 0;
         began = wordAt = Util.getMillis();
         ends = began + ticks * 50L;
-        rightAt = wrongAt = toldAt = 0;
+        rightAt = wrongAt = toldAt = darkestUntil = 0;
         on = true;
         Minecraft.getInstance().setScreen(new MementoScreen());
     }
@@ -89,6 +114,10 @@ public final class MementoScreen extends Screen {
 
     /** It sits with them no more (up again, or its time gone). */
     static void over() {
+        if (on && phrases.length > 0 && typing >= phrases.length) {
+            // (All of them typed: at its darkest a moment more, as it gets up.)
+            darkestUntil = Util.getMillis() + DARKEST_MS;
+        }
         on = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof MementoScreen) {
@@ -112,6 +141,53 @@ public final class MementoScreen extends Screen {
         if (typing > told && Util.getMillis() - toldAt > TELL_AGAIN_MS) {
             tell();
         }
+    }
+
+    /**
+     * Each tick, sat with them or not: how dark all else is, towards what its words typed out make it (quickly darker, slowly
+     * light again); none of it, once it sits with them no more.
+     */
+    static void darken() {
+        dimO = dim;
+        float wants = on || Util.getMillis() < darkestUntil ? Math.min(typing, phrases.length) : 0;
+        dim += (wants - dim) * (wants > dim ? 0.2F : 0.13F);
+        if (Math.abs(wants - dim) < 0.004F) {
+            dim = wants;
+        }
+    }
+
+    /** Nothing of it left (out of the world). */
+    static void light() {
+        dim = dimO = 0;
+        darkestUntil = 0;
+    }
+
+    /**
+     * All else that is seen, darker for its words typed out (over the whole of what is drawn so far, {@code width} by
+     * {@code height}): all of it, and towards its edges more (the game's own vignette, as it darkens the edges of what is
+     * seen). Its keys are drawn after this, as bright as ever; client/MementoClient draws it where this screen is not what
+     * shows (the game's menu over it; going light again, once it is up).
+     */
+    static void dim(GuiGraphics graphics, int width, int height, float partial) {
+        float level = Mth.lerp(partial, dimO, dim);
+        if (level <= 0.004F) {
+            return;
+        }
+        float all = Math.min(DIM_MOST, 1 - (float) Math.pow(1 - DIM_EACH, level)), edges = Math.min(1, EDGES_EACH * level);
+        graphics.fill(0, 0, width, height, Math.round(255 * all) << 24);
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
+        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ONE,
+                GlStateManager.DestFactor.ZERO);
+        graphics.setColor(edges, edges, edges, 1);
+        graphics.blit(VIGNETTE, 0, 0, -90, 0, 0, width, height, width, height);
+        graphics.setColor(1, 1, 1, 1);
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+        dimDrawn = all;
     }
 
     private static void tell() {
@@ -154,7 +230,11 @@ public final class MementoScreen extends Screen {
         }
         letter++;
         rightAt = now;
-        play((letter & 1) == 0 ? ModSounds.HANGMAN_KEY_1.value() : ModSounds.HANGMAN_KEY_2.value(), 0.92F + 0.16F * (float) Math.random(), 0.7F);
+        // (As a letter of OMORI's text box is heard: its own letter sound, a little higher or lower each time, as there.)
+        SoundEvent letterSound = ModSounds.MESSAGE_TEXT.value();
+        play(letterSound, 1 + ((float) Math.random() * 2 - 1) * 0.1F, 0.75F);
+        heard = letterSound.getLocation();
+        rights++;
         if (letter >= MementoMori.letters(phrases[typing])) {
             // Typed out: the server told (if it has said all those before are), the next laid out.
             boolean inTurn = typing == told;
@@ -244,6 +324,8 @@ public final class MementoScreen extends Screen {
             return;
         }
         drawn++;
+        // All else darker for its words typed out: under everything of its own.
+        dim(graphics, width, height, partialTick);
         long now = Util.getMillis();
         int most = Math.min(width - 2 * PORTRAIT, 384);
         boolean all = typing >= phrases.length;
@@ -260,7 +342,7 @@ public final class MementoScreen extends Screen {
         graphics.fillGradient(0, top - 46, width, top - 6, 0x00000000, 0x99000000);
         graphics.fill(0, top - 6, width, height, 0x99000000);
 
-        // How many of its five are typed out, and its time left.
+        // How many of its words are typed out, and its time left.
         int pips = phrases.length, pipsWide = pips * 9 - 3, px = (width - pipsWide) / 2, py = top - 26;
         for (int i = 0; i < pips; i++) {
             boolean done = i < typing, now_ = i == typing;
@@ -327,6 +409,22 @@ public final class MementoScreen extends Screen {
     /** For tests: {whether it sits with its words (1), which of them is being typed, how many of its letters are, how many the server has said are typed out, how many wrong keys so far, how many times it has been drawn}. */
     public static int[] stateForTests() {
         return new int[]{on ? 1 : 0, typing, letter, told, wrongs, drawn};
+    }
+
+    /** For tests: {how dark all else is now, in words typed out; how much of its light all of it was last drawn without (0 to 1)}. */
+    public static float[] dimForTests() {
+        return new float[]{dim, dimDrawn};
+    }
+
+    /** For tests: what the last key that was the one was heard as (a sound's name), or null. */
+    @Nullable
+    public static ResourceLocation heardForTests() {
+        return heard;
+    }
+
+    /** For tests: how many keys that were the one have been typed so far. */
+    public static int rightsForTests() {
+        return rights;
     }
 
     /** For tests: the word being typed now (as it is typed: its letters and what is between its words), or null. */

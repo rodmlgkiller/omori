@@ -65,8 +65,9 @@ import javax.annotation.Nullable;
  * which takes twice as long, always critical, half as hard again (as hard again on one with no JUICE left), a shield
  * put down for three seconds as an axe does, and JUICE LEAK for twenty seconds more each (forty-five at most).</li>
  * <li>MEMENTO MORI: it sits down, its knees drawn up, for up to twenty seconds, taking half, nothing of its own to do but
- * type five of its words in OMORI's keys (client/MementoScreen), a stage sadder with each, a shadow over its eyes and then
- * its face, its aura bigger; all five typed, it gets up, and for a minute whom its knife hits first it cuts down, gets on
+ * type three of its words in OMORI's keys (client/MementoScreen), a stage sadder with each, a shadow over its eyes and then
+ * its face, its aura bigger, all else seen darker; all three typed, it gets up, and for a minute (bowed, its head hung,
+ * dragging its feet) whom its knife hits first it cuts down, gets on
  * and stabs with both hands, five times quickly and once more, slower and far harder: ten critical knife hits' worth in
  * all, none of which can miss, the last of which leaves JUICE EXHAUSTION for a minute (what would give HEART back goes to
  * JUICE instead).</li>

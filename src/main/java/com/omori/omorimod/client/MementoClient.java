@@ -52,8 +52,11 @@ import static com.omori.omorimod.client.FollowUpMotion.ease;
  * The server says what is happening (network/MementoActPayload: who, what, to whom, for how long); here:
  * <ul>
  * <li>everyone in it is posed by its motion (client/MementoMotion, put on the model as client/FollowUpClient does its
- * own): sat down with its words, curled the tighter the more of them are typed; up again; what it ends in, moved onto whom
- * it is done to; and the player it is done to, cut down and lying under it. Something that is not a player is put down
+ * own): sat down with its words, curled the tighter the more of them are typed; up again, and for as long as the hit that
+ * sets off what it ends in is ahead of it, stood and going about bowed, its head hung, its arms let fall, dragging its
+ * feet ({@link #trudges}; the user's: "su animacion de caminar sera depresiva con la cabeza caida y los brazos dejados
+ * caer arrastrando los pies"); what it ends in, moved onto whom it is done to; and the player it is done to, cut down and
+ * lying under it. Something that is not a player is put down
  * here ({@link #onRenderLivingPre}): over on its back, away from OMORI, or over on its side, and thrown by each stab;</li>
  * <li>its gloom ({@link #gloom}): how many of its words are typed, of all of them, come to slowly: the shadow over its
  * eyes and then its face (client/MementoShade), its aura the bigger (client/EmotionAuras); all of it once it is up, until
@@ -62,7 +65,7 @@ import static com.omori.omorimod.client.FollowUpMotion.ease;
  * lands on, blood thrown up out of where its knife goes in; and this client's own: its view knocked by each, and by its
  * last an impact frame in MISERABLE's colours (both who does it and whom it is done to);</li>
  * <li>this client's player sat down: its words to type (client/MementoScreen), its keys nothing else's, seen from before
- * it (client/ChaseCamera), nearer the more of them are typed; what it ends in, and that done to it: its body the motion's,
+ * it (client/ChaseCamera), nearer the more of them are typed, all else darker with each ({@link #onRenderGui}); what it ends in, and that done to it: its body the motion's,
  * seen from one side of the two of them, low and near for its last stab.</li>
  * </ul>
  */
@@ -71,7 +74,7 @@ public final class MementoClient {
 
     /** Up again: with all its words typed, and with its time gone (ticks); a player it is done to is on its back this long after it is cut. */
     private static final float RISE_TICKS = 24, GIVEN_UP_TICKS = 18, LANDS = 6;
-    private static final Clip RISE = MementoMotion.rise(RISE_TICKS), GIVEN_UP = MementoMotion.rise(GIVEN_UP_TICKS),
+    private static final Clip RISE = MementoMotion.rise(RISE_TICKS, true), GIVEN_UP = MementoMotion.rise(GIVEN_UP_TICKS, false),
             EXECUTE = MementoMotion.execute(MementoMori.EXEC_CUT, MementoMori.EXEC_FIRST_STAB, MementoMori.EXEC_STAB_EVERY, MementoMori.QUICK_STABS,
                     MementoMori.EXEC_LAST, MementoMori.EXEC_TICKS),
             PINNED = MementoMotion.pinned(MementoMori.EXEC_CUT, LANDS, MementoMori.EXEC_LAST, MementoMori.PINNED_TICKS);
@@ -80,6 +83,16 @@ public final class MementoClient {
     private static final float LAST_TIMES = 2.4F;
     /** This client's own word for one up again with its time gone (the server only says its sitting is over). */
     private static final int UP = 100;
+    /**
+     * Up with all its words typed, going about: a stride's cycle of it for every this much of the game's own count of how far
+     * it has walked (a walk's own cycle is nine and a half of it: its steps come slower than it goes, its feet dragged along
+     * under it); out of getting up and into it over the last of that, this many ticks.
+     */
+    private static final float STRIDE_EVERY = 15, INTO_GAIT = 5;
+    /** Its minute gone with nobody hit (or cut short), it straightens up out of it over this many ticks. */
+    private static final float STRAIGHTENS = 12;
+    /** Meanwhile what its player looks at moves its hung head only this much of what it would, up and down and round. */
+    private static final float LOOKS_UP = 0.3F, LOOKS_ROUND = 0.7F;
     /** From one moment of it to the next, and out of one cut short: over this many ticks. */
     private static final float CROSS = 2.5F, CUT_SHORT = 3;
     /** Its body turned to face what its motion has it face: at most this much a tick (degrees). */
@@ -117,6 +130,8 @@ public final class MementoClient {
         float faces = Float.NaN;
         /** What of its moments has been shown already (its blows: so many of them); this client's player's own: what of it has been felt. */
         int shown, felt;
+        /** Up with all its words typed: how much of its body is its going about's (1; 0: as the game has it some other way of its own), this tick and the last. */
+        float gait = 1, gaitO = 1;
 
         Act(int act, int other, long start, int ticks) {
             this.act = act;
@@ -170,6 +185,9 @@ public final class MementoClient {
             if (was != null && was.act == MementoActPayload.HUDDLE) {
                 // Its time gone, sat down: up again as it is.
                 begin(mc, payload.who(), was, new Act(UP, -1, now, (int) GIVEN_UP_TICKS));
+            } else if (was != null && was.act == MementoActPayload.PRIMED) {
+                // Its minute gone with nobody hit, or cut short: it straightens up out of how it went about (its own doing: #sample).
+                was.ends = Math.min(was.ends, now + (long) (STRAIGHTENS * 50));
             } else if (was != null) {
                 // Cut short: out of its motion over a few ticks, not all at once.
                 was.ends = Math.min(was.ends, now + (long) (CUT_SHORT * 50));
@@ -231,8 +249,12 @@ public final class MementoClient {
     private static void begin(Minecraft mc, int who, @Nullable Act was, Act begun) {
         if (was != null && mc.level != null && mc.level.getEntity(who) instanceof LivingEntity living) {
             float[] v = new float[CHANNELS];
-            float w = sample(was, living, mc.getTimer().getGameTimeDeltaPartialTick(false), v);
+            float partial = mc.getTimer().getGameTimeDeltaPartialTick(false), w = sample(was, living, partial, v);
             if (w > 0.001F) {
+                if (was.act == MementoActPayload.PRIMED) {
+                    // (The hit that sets off what it ends in: from its hand as it is swung, not as it hung.)
+                    swing(v, living, partial, living.getViewXRot(partial) * Mth.DEG_TO_RAD);
+                }
                 begun.from = v;
                 begun.fromW = w;
             }
@@ -255,9 +277,36 @@ public final class MementoClient {
 
     // ---------------------------------------------------------------- its pose
 
-    /** Whether that moment of it is a pose of its whole body (up with all its words typed: only as it gets up). */
+    /**
+     * Whether that moment of it is a pose of its whole body (up with all its words typed: as it gets up, and then as it
+     * stands and goes about, but where the game has it some other way of its own).
+     */
     private static boolean posed(Act act) {
-        return act.act != MementoActPayload.PRIMED || act.time() < RISE_TICKS;
+        return act.act != MementoActPayload.PRIMED || act.time() < RISE_TICKS || act.gait > 0.001F || act.gaitO > 0.001F;
+    }
+
+    /**
+     * Whether its body is its going about's now, up with all its words typed: not where the game has it some other way of
+     * its own (crouched, swimming or crawling, gliding, sat on something, asleep, using what it holds, sat down as an OMORI
+     * sits).
+     */
+    private static boolean trudges(LivingEntity entity) {
+        return entity.isAlive() && !entity.isCrouching() && !entity.isVisuallySwimming() && !entity.isFallFlying() && !entity.isPassenger() && !entity.isSleeping()
+                && !entity.isUsingItem() && !entity.isAutoSpinAttack() && !SitClient.sitting(entity);
+    }
+
+    /** How far into a stride's cycle of its going about that one is (client/MementoMotion#STRIDE to a cycle), by how far the game says it has walked. */
+    private static float stride(LivingEntity entity, float partial) {
+        return entity.walkAnimation.position(partial) * MementoMotion.STRIDE / STRIDE_EVERY;
+    }
+
+    /** How much of its going about shows through how it stands (0: stood still; 1: walking), and how long its steps are (1: as it walks). */
+    private static float moving(LivingEntity entity, float partial) {
+        return Mth.clamp(entity.walkAnimation.speed(partial) * 2.5F, 0, 1);
+    }
+
+    private static float steps(LivingEntity entity, float partial) {
+        return 0.7F + 0.35F * Mth.clamp(entity.walkAnimation.speed(partial), 0, 1.2F);
     }
 
     /** client/DefeatClient.pose: whether that one is seen posed by it now. */
@@ -285,8 +334,25 @@ public final class MementoClient {
                 w = ease(t / 2F);
             }
             case MementoActPayload.PRIMED -> {
-                RISE.sample(t, v);
-                w = RISE.weight(t);
+                // Up with all its words typed: getting up; then stood and going about bowed, for as long as that lasts.
+                float moving = moving(entity, partial), gait = Mth.lerp(partial, act.gaitO, act.gait);
+                float[] goes = new float[CHANNELS];
+                MementoMotion.trudge(stride(entity, partial), moving, steps(entity, partial), t, goes);
+                if (t < RISE_TICKS) {
+                    RISE.sample(t, v);
+                    float into = ease((t - (RISE_TICKS - INTO_GAIT)) / INTO_GAIT);
+                    for (int c = 0; c < CHANNELS; c++) {
+                        // (Its legs and its place are its going about's as soon as it walks, up yet or not.)
+                        boolean legs = c <= ROOT_PITCH || c >= FollowUpMotion.R_LEG_PITCH && c <= FollowUpMotion.GROUND;
+                        v[c] += (goes[c] - v[c]) * (legs ? Math.max(into, moving) : into);
+                    }
+                    w = Mth.lerp(into, 1, gait);
+                } else {
+                    System.arraycopy(goes, 0, v, 0, CHANNELS);
+                    w = gait;
+                }
+                // (As the last of its time goes, it straightens up: slowly, not all at once.)
+                w *= ease((act.ends - now) / 50F / STRAIGHTENS);
             }
             case UP -> {
                 GIVEN_UP.sample(t, v);
@@ -319,9 +385,12 @@ public final class MementoClient {
         return act.cutShort ? w * ease((act.ends - now) / 50F / CUT_SHORT) : w;
     }
 
-    /** How much of its motion's legs and place it keeps: all of it, but getting up, where it walks if it will: the less the faster. */
+    /**
+     * How much of its motion's legs and place it keeps: all of it (up with all its words typed, its walk is its motion's
+     * own), but getting up with its time gone, where it walks if it will: the less the faster.
+     */
     private static float standing(Act act, LivingEntity entity, float partial) {
-        return act.act == MementoActPayload.PRIMED || act.act == UP ? 1 - Mth.clamp(entity.walkAnimation.speed(partial) * 2.5F, 0, 1) : 1;
+        return act.act == UP ? 1 - moving(entity, partial) : 1;
     }
 
     /**
@@ -336,7 +405,30 @@ public final class MementoClient {
         }
         float[] v = new float[CHANNELS];
         float partial = ageInTicks - entity.tickCount, w = sample(act, entity, partial, v);
-        return w <= 0.001F ? null : FollowUpClient.posed(model, v, w, w * standing(act, entity, partial));
+        if (w <= 0.001F) {
+            return null;
+        }
+        if (act.act == MementoActPayload.PRIMED) {
+            // Up with all its words typed: its hand swung as it hits, as the game has it (what sets off what it ends in);
+            // its head hung whatever its player looks at: that moves it only a little.
+            swing(v, entity, partial, model.head.xRot);
+            float hung = w * ease(act.time() / 6F);
+            model.head.xRot *= 1 - (1 - LOOKS_UP) * hung;
+            model.head.yRot *= 1 - (1 - LOOKS_ROUND) * hung;
+        }
+        return FollowUpClient.posed(model, v, w, w * standing(act, entity, partial));
+    }
+
+    /**
+     * Its hand's swing as it hits, up with all its words typed, put on that pose of its going about (the game's own swing:
+     * client/MementoMotion#swing), {@code look} how far down it looks (radians): of the hand that swings.
+     */
+    private static void swing(float[] v, LivingEntity entity, float partial, float look) {
+        net.minecraft.world.entity.HumanoidArm arm = entity.getMainArm();
+        if (entity.swingingArm != net.minecraft.world.InteractionHand.MAIN_HAND) {
+            arm = arm.getOpposite();
+        }
+        MementoMotion.swing(v, entity.getAttackAnim(partial), look, arm == net.minecraft.world.entity.HumanoidArm.LEFT);
     }
 
     /** Its knife's trail in what it ends in (client/KnifeTrail's layer): its cut's, its stabs'. */
@@ -519,6 +611,7 @@ public final class MementoClient {
             return;
         }
         ACTS.values().removeIf(Act::over);
+        MementoScreen.darken();
         for (Map.Entry<Integer, Act> entry : ACTS.entrySet()) {
             if (mc.level.getEntity(entry.getKey()) instanceof LivingEntity living) {
                 goes(entry.getValue(), living, living == me);
@@ -602,7 +695,14 @@ public final class MementoClient {
                     felt(act, t);
                 }
             }
-            case MementoActPayload.PRIMED, UP -> act.faces = Float.NaN;
+            case MementoActPayload.PRIMED -> {
+                act.faces = Float.NaN;
+                // (Its going about given up where the game has it some other way of its own, and taken up again: over a few ticks.)
+                act.gaitO = act.gait;
+                act.gait += ((trudges(entity) ? 1 : 0) - act.gait) * 0.35F;
+                act.gait = act.gait < 0.01F ? 0 : act.gait > 0.99F ? 1 : act.gait;
+            }
+            case UP -> act.faces = Float.NaN;
             default -> {
             }
         }
@@ -821,6 +921,18 @@ public final class MementoClient {
         chasing = true;
     }
 
+    /**
+     * All else darker for this client's player's words typed out (client/MementoScreen#dim), where its keys' own screen is
+     * not what shows it: the game's menu over it; going light again, once it is up.
+     */
+    @SubscribeEvent
+    public static void onRenderGui(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        if (!(Minecraft.getInstance().screen instanceof MementoScreen)) {
+            MementoScreen.dim(event.getGuiGraphics(), event.getGuiGraphics().guiWidth(), event.getGuiGraphics().guiHeight(),
+                    event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        }
+    }
+
     /** No name over this client's own player seen from out of its head; nor over a player lying under a MEMENTO MORI. */
     @SubscribeEvent
     public static void onNameTag(net.neoforged.neoforge.client.event.RenderNameTagEvent event) {
@@ -839,6 +951,7 @@ public final class MementoClient {
 
     private static void clear() {
         ACTS.clear();
+        MementoScreen.light();
         steers = null;
         sideEye = null;
         if (MementoScreen.on()) {
@@ -905,6 +1018,20 @@ public final class MementoClient {
     public static float onItForTests(LivingEntity entity) {
         Act act = ACTS.get(entity.getId());
         return act == null || act.over() || act.act != MementoActPayload.EXECUTE ? 0 : onIt(act, entity);
+    }
+
+    /**
+     * For tests: that one's going about, up with all its words typed: {how far into a stride's cycle it is (0 to
+     * client/MementoMotion#STRIDE), how much of it shows through how it stands (0: stood still; 1: walking), how much of its
+     * body is its going about's (1; 0: as the game has it)}, or null.
+     */
+    @Nullable
+    public static float[] gaitForTests(LivingEntity entity) {
+        Act act = ACTS.get(entity.getId());
+        if (act == null || act.over() || act.act != MementoActPayload.PRIMED) {
+            return null;
+        }
+        return new float[]{Mth.positiveModulo(stride(entity, 1), MementoMotion.STRIDE), moving(entity, 1), act.gait};
     }
 
     /** For tests: how many drops of blood these have thrown so far. */

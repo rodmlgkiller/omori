@@ -191,10 +191,12 @@ public final class MementoMotion {
     }
 
     /**
-     * Up again, all its words typed ({@code length} ticks), from how it sat ({@code tight} 1): its head up off its knees
-     * first, slowly; a hand to the floor; its legs under it; and up, its chest last, its head low still.
+     * Up again ({@code length} ticks), from how it sat ({@code tight} 1): its head up off its knees first, slowly; a hand
+     * to the floor; its legs under it; and up, its chest last, its head low still. {@code bowed}: all its words typed, it
+     * ends as it then stands and goes about ({@link #trudge}: bowed, its head hung, its arms let fall), which goes on from
+     * there; else stood as anyone, and out to how the game has it.
      */
-    public static Clip rise(float length) {
+    public static Clip rise(float length, boolean bowed) {
         Pose looks = huddled(1).copy().head(0.25F, 0, 0).torso(0.5F, 0, 0);
         Pose hand = pose().ground(0).root(0, HIPS_DOWN + 0.06F, HIPS_BACK + 0.04F).torso(0.5F, 0.12F, 0.05F).head(0.3F, 0, 0)
                 .rArm(-0.7F, -0.3F, 0.1F, 0.9F).lArm(-0.2F, 0, -0.5F, 0.12F)
@@ -203,11 +205,121 @@ public final class MementoMotion {
                 .rLeg(-1.2F, 0.15F, 0, 2.1F).lLeg(-1.3F, -0.15F, 0, 2.2F).root(0, 0, 0.06F);
         Pose half = pose().torso(0.5F, 0, 0).head(0.5F, 0, 0).rArm(-0.12F, 0.05F, 0.1F, 0.25F).lArm(-0.12F, -0.05F, -0.1F, 0.25F)
                 .rLeg(-0.55F, 0.1F, 0, 1.0F).lLeg(-0.6F, -0.1F, 0, 1.1F);
-        Pose stood = pose().torso(0.1F, 0, 0).head(0.42F, 0, 0).rArm(0.04F, 0, 0.06F, 0.1F).lArm(0.04F, 0, -0.06F, 0.1F);
+        Pose stood = bowed ? slumped() : pose().torso(0.1F, 0, 0).head(0.42F, 0, 0).rArm(0.04F, 0, 0.06F, 0.1F).lArm(0.04F, 0, -0.06F, 0.1F);
         return new Maker().rest(0, huddled(1)).rest(length * 0.26F, looks).pass(length * 0.42F, hand)
                 // (Onto its feet: the same squat said sat, its hips on the floor, then said stood: nothing seen of the change.)
                 .rest(length * 0.58F, sitting(squat)).rest(length * 0.58F + 0.02F, squat).pass(length * 0.78F, half).rest(length, stood)
-                .clip(length, 0, 5, false, false);
+                .clip(length, 0, bowed ? 0 : 5, false, false);
+    }
+
+    // ---------------------------------------------------------------- up, what it ends in ahead of it
+
+    /**
+     * How far its chest is sunk forward, up with all its words typed, and how far its head hangs (radians); how far its
+     * knife is let turn in its fist, its point down (of a quarter turn: out along its arm).
+     */
+    private static final float LEANS = 0.3F, HEAD_HANGS = 0.68F, KNIFE_HANGS = 0.7F;
+
+    /**
+     * Stood, all its words typed, the hit that sets off what it ends in ahead of it (the user's: "al completar el
+     * minijuego cuando omori tiene el golpe que activa la habilidad preparado su animacion de caminar sera depresiva con la
+     * cabeza caida y los brazos dejados caer arrastrando los pies"): bowed, its chest sunk forward over its hips, its head
+     * hung, its arms let fall from its shoulders (straight down, as they hang: before its chest by as much as it leans),
+     * its knife loose in its fist, its point down; its knees a little given.
+     */
+    private static Pose slumped() {
+        return pose().torso(LEANS, 0, 0).head(HEAD_HANGS, 0, 0).rArm(-LEANS + 0.02F, 0, 0.05F, 0.1F).lArm(-LEANS + 0.02F, 0, -0.05F, 0.1F)
+                .rLeg(-0.05F, 0.02F, 0, 0.12F).lLeg(-0.05F, -0.02F, 0, 0.12F).wrist(KNIFE_HANGS);
+    }
+
+    /** A stride's cycle of its going about: eight moments, one apart (its right foot put down, its weight on it, its left dragged up to it, and past it; then the other way round). */
+    public static final float STRIDE = 8;
+    private static final Pose STOOD = slumped();
+    private static final Clip TRUDGE;
+
+    static {
+        // (As one walks who has nothing left: short steps, its feet never off the floor, the one behind left there and
+        // then dragged up along it; its weight let down onto each foot, its knee giving under it, all of it sinking, its
+        // head a moment after; its arms dead weight, hardly swinging, and late; its chest over the foot it stands on.)
+        // Its right foot put down before it, flat, hardly ahead; its left behind it, on the floor still.
+        Pose contact = slumped().torso(LEANS, 0.05F, 0).head(HEAD_HANGS - 0.03F, -0.03F, 0)
+                .rArm(-LEANS + 0.08F, 0, 0.05F, 0.08F).lArm(-LEANS - 0.04F, 0, -0.05F, 0.14F)
+                .rLeg(-0.3F, 0.02F, 0, 0.06F).lLeg(0.32F, -0.02F, 0, 0.08F);
+        // Its weight let down onto it: its knee giving, all of it sinking; its left foot left where it was.
+        Pose down = slumped().torso(LEANS + 0.07F, 0.03F, 0.035F).head(HEAD_HANGS + 0.03F, -0.02F, 0.02F)
+                .rArm(-LEANS + 0.1F, 0, 0.06F, 0.08F).lArm(-LEANS - 0.06F, 0, -0.04F, 0.16F)
+                .rLeg(-0.36F, 0.02F, 0, 0.7F).lLeg(0.4F, -0.02F, 0, 0.05F).root(-0.012F, -0.012F, 0);
+        // Over it: its left foot dragged up to it along the floor, its knee no more bent than keeps it on it; its head at its lowest.
+        Pose passing = slumped().torso(LEANS + 0.03F, 0, 0.045F).head(HEAD_HANGS + 0.09F, 0, 0.03F)
+                .rArm(-LEANS + 0.07F, 0, 0.06F, 0.1F).lArm(-LEANS - 0.03F, 0, -0.04F, 0.14F)
+                .rLeg(-0.12F, 0.02F, 0, 0.3F).lLeg(0.1F, -0.02F, 0, 0.32F).root(-0.016F, 0, 0);
+        // ...and on past it, low, to be put down before it.
+        Pose reach = slumped().torso(LEANS - 0.02F, -0.03F, 0.02F).head(HEAD_HANGS + 0.03F, 0.02F, 0.01F)
+                .rArm(-LEANS + 0.02F, 0, 0.05F, 0.11F).lArm(-LEANS + 0.02F, 0, -0.05F, 0.11F)
+                .rLeg(0.2F, 0.02F, 0, 0.06F).lLeg(-0.24F, -0.02F, 0, 0.22F).root(-0.006F, 0, 0);
+        Pose[] half = {contact, down, passing, reach}, all = new Pose[8];
+        for (int i = 0; i < 4; i++) {
+            all[i] = half[i];
+            all[4 + i] = HappyMotion.mirrored(half[i]);
+        }
+        // (Round and round: never at rest, the same at its end as at its beginning.)
+        Maker maker = new Maker();
+        for (int i = -3; i <= 11; i++) {
+            maker.pass(i * STRIDE / 8, all[Math.floorMod(i, 8)]);
+        }
+        TRUDGE = maker.clip(STRIDE, 0, 0, false, false);
+    }
+
+    /**
+     * Stood and going about, all its words typed: {@code phase} of a stride's cycle in (round and round, by how far it has
+     * gone), {@code moving} of it showing through how it stands (0: stood still; 1: walking), its steps {@code steps} as
+     * long (1: as it walks), {@code t} ticks since it got up (its breath; stood still, its weight from one foot to the
+     * other): into {@code v}.
+     */
+    public static void trudge(float phase, float moving, float steps, float t, float[] v) {
+        float at = ((phase % STRIDE) + STRIDE) % STRIDE, k = ease(moving);
+        float[] walk = new float[FollowUpMotion.CHANNELS];
+        TRUDGE.sample(at, walk);
+        for (int c = 0; c < v.length; c++) {
+            float far = c == R_LEG_PITCH || c == L_LEG_PITCH ? steps : 1;
+            v[c] = STOOD.v[c] + (walk[c] - STOOD.v[c]) * k * far;
+        }
+        // Its breath, slow, its head after its chest; every so often a deeper one, let out: all of it lower for it.
+        float breath = (float) Math.sin(t * 0.075), after = (float) Math.sin(t * 0.075 - 0.7);
+        float sigh = (float) Math.pow(Math.max(0, Math.sin(t * 0.0375 - 1.2)), 6);
+        v[TORSO_PITCH] += 0.014F * breath + 0.04F * sigh;
+        v[HEAD_PITCH] += 0.012F * after + 0.05F * sigh;
+        // (Its arms hang as they do, whatever its chest does under them.)
+        v[R_ARM_PITCH] -= 0.014F * breath + 0.04F * sigh;
+        v[L_ARM_PITCH] -= 0.014F * breath + 0.04F * sigh;
+        float sway = (float) Math.sin(t * 0.031) * (1 - k);
+        v[TORSO_ROLL] += 0.018F * sway;
+        v[HEAD_ROLL] += 0.03F * sway;
+        v[FollowUpMotion.ROOT_X] += 0.006F * sway;
+        v[R_ARM_ROLL] -= 0.012F * sway;
+        v[L_ARM_ROLL] -= 0.012F * sway;
+    }
+
+    /**
+     * Its hand's swing as it hits, on its arm as its going about has it ({@code attack}: how far into it, 0 to 1, as the
+     * game says; {@code look}: how far down it looks, radians; {@code left}: its left hand's): the game's own swing (its
+     * arm up before it and down, its chest turned with it), which is what sets off what it ends in.
+     */
+    public static void swing(float[] v, float attack, float look, boolean left) {
+        if (attack <= 0) {
+            return;
+        }
+        float turn = (float) Math.sin(Math.sqrt(attack) * Math.PI * 2) * 0.2F * (left ? -1 : 1);
+        float f = 1 - attack;
+        f *= f;
+        f *= f;
+        float down = (float) Math.sin((1 - f) * Math.PI), across = (float) Math.sin(attack * Math.PI);
+        int arm = left ? L_ARM_PITCH : R_ARM_PITCH;
+        v[TORSO_YAW] += turn;
+        v[arm] -= down * 1.2F + across * -(look - 0.7F) * 0.75F;
+        v[arm + 1] += turn;
+        v[arm + 2] += across * (left ? 0.4F : -0.4F);
+        v[left ? L_ELBOW : R_ELBOW] += 0.2F * down;
     }
 
     /** A squat on its feet said as one sat: its hips where they are, nothing let down for its legs (what a clip goes to from sat with no start). */

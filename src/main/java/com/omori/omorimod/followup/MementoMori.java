@@ -67,7 +67,8 @@ import java.util.UUID;
  * out ({@link #step}: its client says so; in their turn, none sooner than hands type): a stage sadder, as far as
  * MISERABLE, and seen on it by everyone ({@link MementoActPayload#PHRASE}: the shadow over its eyes, then over its face;
  * its aura bigger).</li>
- * <li>All of them typed, it gets up ({@link #primed}), and for {@link #PRIMED_TICKS} ticks whom its knife hits first is
+ * <li>All of them typed, it gets up ({@link #primed}), and for {@link #PRIMED_TICKS} ticks (going about bowed, its head
+ * hung, its arms let fall, dragging its feet: client/MementoMotion#trudge) whom its knife hits first is
  * whom it is done to ({@link #knifeLanded}, {@link #execute}): cut down onto the ground, OMORI on it, its knife in both
  * hands: {@link #QUICK_STABS} stabs, quickly, and a last one, slower and far harder. All of it {@link #HARD} critical
  * knife hits' worth, its target's armor having its say once (as FINAL STRIKE's and TERMINATE's): {@link #CUT_SHARE} of it
@@ -95,8 +96,8 @@ public final class MementoMori {
             "close your eyes",
             "they will abandon you like you did them",
             "all you do is make things worse"};
-    /** How many of them one use of it asks for, each another. */
-    public static final int PHRASES_EACH = 5;
+    /** How many of them one use of it asks for, each another (five at first; the user's, later: "el minujuego tendra ahora 3 frases en vez de 5"). */
+    public static final int PHRASES_EACH = 3;
     /** Sat down for this long at most (ticks: the user's twenty seconds); a word of its client's that it has typed one out is still taken this long after. */
     public static final int HUDDLE_TICKS = 400, HUDDLE_GRACE = 8;
     /** Sat down, what hurts it is this much of what it would be. */
@@ -782,7 +783,8 @@ public final class MementoMori {
         if (going == null || going.phase == EXECUTING) {
             return false;
         }
-        going.until = player.server.getTickCount() + (going.phase == HUDDLED ? -HUDDLE_GRACE : 0) + 2;
+        // (Never further off than it was: asked again each tick, it is not put off each time.)
+        going.until = Math.min(going.until, player.server.getTickCount() + (going.phase == HUDDLED ? -HUDDLE_GRACE : 0) + 2);
         return true;
     }
 

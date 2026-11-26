@@ -112,7 +112,7 @@ public class FollowUpPreview {
                 {"sad_stab", SadMotion.stab(2.2F, 10), new int[]{2}, null},
                 // A SAD OMORI's MEMENTO MORI (client/MementoMotion): up again from how it sat; what it ends in (its cut on 7, its
                 // quick stabs from 21 every 4, its last on 55); the player it is done to (cut on 7, down on 13).
-                {"memento_rise", MementoMotion.rise(24), new int[0], null},
+                {"memento_rise", MementoMotion.rise(24, true), new int[0], null},
                 {"memento_exec", MementoMotion.execute(7, 21, 4, 5, 55, 81), new int[]{7, 21, 25, 29, 33, 37, 55}, null},
                 {"memento_pinned", MementoMotion.pinned(7, 6, 55, 95), new int[]{7, 13, 55}, null}};
         for (Object[] c : clips) {
@@ -149,7 +149,15 @@ public class FollowUpPreview {
         Object[][] holds = {{"sad_heal", (Motion) SadMotion::heal}, {"sad_guard", (Motion) SadMotion::guard},
                 {"sad_raised", (Motion) (t, v) -> SadMotion.raised(t, Math.min(1, t / 24F), v)},
                 // ...and sat down with its words (MEMENTO MORI: down onto the floor, then curled the tighter over these ticks).
-                {"memento_huddle", (Motion) (t, v) -> MementoMotion.huddle(t, Math.min(1, t / 40F), v)}};
+                {"memento_huddle", (Motion) (t, v) -> MementoMotion.huddle(t, Math.min(1, t / 40F), v)},
+                // ...up with all of them typed: stood, bowed; going about, dragging its feet (a stride every sixteen ticks); and
+                // its hand swung from there as it hits (over six ticks).
+                {"memento_stood", (Motion) (t, v) -> MementoMotion.trudge(0, 0, 1, t, v)},
+                {"memento_trudge", (Motion) (t, v) -> MementoMotion.trudge(t * MementoMotion.STRIDE / 16F, 1, 1, t, v)},
+                {"memento_swing", (Motion) (t, v) -> {
+                    MementoMotion.trudge(0, 0, 1, t, v);
+                    MementoMotion.swing(v, t / 6F, 0, false);
+                }}};
         for (Object[] hold : holds) {
             String name = (String) hold[0];
             if (only == null || only.equals(name)) {

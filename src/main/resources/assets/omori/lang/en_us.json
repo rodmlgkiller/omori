@@ -57,7 +57,7 @@
   "followup.omori.stabbing_stance": "STABBING STANCE",
   "followup.omori.stabbing_stance.description": "20 s: hits only fully charged, twice as slow; always critical, 50% harder, and they make JUICE leak.",
   "followup.omori.memento_mori": "MEMENTO MORI",
-  "followup.omori.memento_mori.description": "Sit for 20 s and type 5 phrases, sadder with each. All typed: your next knife hit is worth 10 critical hits.",
+  "followup.omori.memento_mori.description": "Sit for 20 s and type 3 phrases, sadder with each. All typed: your next knife hit is worth 10 critical hits.",
   "followup.omori.memento_mori.type": "Type the words",
   "gui.omori.sad.heal": "RECOVER",
   "gui.omori.sad.parry": "PARRY",
