@@ -114,6 +114,15 @@ public final class ModEffects {
     /** One minute. */
     public static final int MOCKED_TICKS = 20 * 60;
 
+    /**
+     * JUICE EXHAUSTION (the last stab of a SAD OMORI's MEMENTO MORI, a minute: followup/MementoMori): while it lasts, what
+     * would give whoever has it HEART back goes to its JUICE instead, a point for a point, as long as its JUICE is not
+     * full ({@link JuiceExhaustion}). Omori players see its heart over whoever has it, in JUICE's colours, beating each
+     * time that happens (client/JuiceExhaustionMarkers). Icon: that heart.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> JUICE_EXHAUSTION = EFFECTS.register("juice_exhaustion",
+            () -> new OmoriEffect(MobEffectCategory.HARMFUL, 0x14696F));
+
     private ModEffects() {
     }
 

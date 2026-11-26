@@ -451,7 +451,7 @@ public final class FollowUpMotion {
     }
 
     /** Its knife arm's way in that pose (the model's own space), before it is turned about itself, and its elbow. */
-    private static Quaternionf armWay(float[] v, float spin) {
+    static Quaternionf armWay(float[] v, float spin) {
         Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
         return torso.mul(new Quaternionf().rotationZYX(v[R_ARM_ROLL], v[R_ARM_YAW], v[R_ARM_PITCH])).rotateY(spin);
     }

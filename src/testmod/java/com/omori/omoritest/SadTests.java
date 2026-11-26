@@ -135,7 +135,8 @@ import static com.omori.omoritest.CoreTests.*;
 
 /**
  * The test mod's sections (OmoriTestMod: its steps and its checks are there, and what its sections share): a SAD
- * OMORI's follow-ups (DEFENSIVE RECOVERY, STABBING STANCE), JUICE LEAK and its drops on the ground.
+ * OMORI's follow-ups (DEFENSIVE RECOVERY, STABBING STANCE), JUICE LEAK and its drops on the ground. (Its third, MEMENTO MORI:
+ * MementoTests.)
  */
 final class SadTests {
 
@@ -253,7 +254,7 @@ final class SadTests {
 
     /**
      * A SAD OMORI's follow-ups (followup/SadFollowUps; the user's: "ahora las 3 skills de emocion sad depressed y miserable":
-     * DEFENSIVE RECOVERY, STABBING STANCE; its third is not said yet), each as its player would use it: chosen on its wheel,
+     * DEFENSIVE RECOVERY, STABBING STANCE; its third, MEMENTO MORI: MementoTests), each as its player would use it: chosen on its wheel,
      * its keys held and clicked, on a flat place with husks and test players; what the server deals and to whom, and what
      * its client makes of it (what is seen, through its own eyes too).
      * <p>
@@ -265,6 +266,7 @@ final class SadTests {
         var defensiveRecovery = com.omori.omorimod.followup.FollowUp.DEFENSIVE_RECOVERY;
         var stabbingStance = com.omori.omorimod.followup.FollowUp.STABBING_STANCE;
         var finalStrike = com.omori.omorimod.followup.FollowUp.FINAL_STRIKE;
+        var mementoMori = com.omori.omorimod.followup.FollowUp.MEMENTO_MORI;
         String still = "PersistenceRequired:1b,Rotation:[180f,0f],Tags:[\"fu\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000},"
                 + "{id:\"minecraft:generic.movement_speed\",base:0},{id:\"minecraft:generic.armor\",base:0}]";
         String arena = "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0";
@@ -329,18 +331,18 @@ final class SadTests {
                     && com.omori.omorimod.followup.FollowUps.barShown(player);
         });
 
-        // Its wheel: two of its three bubbles are other follow-ups while it is SAD, DEPRESSED or MISERABLE, in that emotion's
-        // own colours; its third is FINAL STRIKE still (its own is not said yet).
+        // Its wheel: its three bubbles are other follow-ups while it is SAD, DEPRESSED or MISERABLE, in that emotion's own
+        // colours (its third, MEMENTO MORI: MementoTests).
         section("sad.wheel");
         commands(1, "emotion @s sad", "followup energy 10", arena);
         step(8, () -> mc.setScreen(new SkillWheelScreen()));
         step(5, () -> {
             var has = com.omori.omorimod.followup.FollowUp.of(EmotionUtil.get(mc.player));
-            check("SAD: its wheel's follow-ups are DEFENSIVE RECOVERY and STABBING STANCE, in ATTACK AGAIN's and TRIP's places, for 3 and 6 ENERGY; its third is FINAL STRIKE still, for 10",
-                    EmotionUtil.get(mc.player) == Emotion.SAD && has.length == 3 && has[0] == defensiveRecovery && has[1] == stabbingStance && has[2] == finalStrike
+            check("SAD: its wheel's follow-ups are DEFENSIVE RECOVERY and STABBING STANCE, in ATTACK AGAIN's and TRIP's places, for 3 and 6 ENERGY; its third is MEMENTO MORI, in FINAL STRIKE's, for 10",
+                    EmotionUtil.get(mc.player) == Emotion.SAD && has.length == 3 && has[0] == defensiveRecovery && has[1] == stabbingStance && has[2] == mementoMori
                             && defensiveRecovery.slot() == 0 && stabbingStance.slot() == 1 && defensiveRecovery.energy(mc.player) == 3
-                            && stabbingStance.energy(mc.player) == 6 && finalStrike.energy(mc.player) == 10 && SkillWheelScreen.unusable(defensiveRecovery) == null
-                            && SkillWheelScreen.unusable(stabbingStance) == null && finalStrike.fits(Emotion.SAD) && !finalStrike.ownTo(Emotion.SAD)
+                            && stabbingStance.energy(mc.player) == 6 && mementoMori.energy(mc.player) == 10 && SkillWheelScreen.unusable(defensiveRecovery) == null
+                            && SkillWheelScreen.unusable(stabbingStance) == null && !finalStrike.fits(Emotion.SAD) && !finalStrike.ownTo(Emotion.SAD)
                             && defensiveRecovery.ownTo(Emotion.MISERABLE));
         });
         step(3, () -> screenshot("omoritest_sad_wheel_sad.png"));
@@ -394,7 +396,7 @@ final class SadTests {
                 boolean sad = feels.family() == Emotion.SAD;
                 check(emotion.toUpperCase(java.util.Locale.ROOT) + ": " + (sad ? "the same, in its own colours" : "not these: its own"),
                         feels.id().equals(emotion) && (has[0] == defensiveRecovery && has[1] == stabbingStance) == sad
-                                && has[2] == (feels.family() == Emotion.ANGRY ? com.omori.omorimod.followup.FollowUp.TERMINATE : finalStrike));
+                                && has[2] == (feels.family() == Emotion.ANGRY ? com.omori.omorimod.followup.FollowUp.TERMINATE : sad ? mementoMori : finalStrike));
                 screenshot("omoritest_sad_wheel_" + emotion + ".png");
             });
         }

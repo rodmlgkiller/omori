@@ -65,6 +65,11 @@ public final class EmotionAuras {
     private static final float[] SIZE = {1.0F, 1.15F, 1.3F};
     private static final float[] ALPHA = {0.7F, 0.82F, 0.95F};
 
+    /** A SAD OMORI's aura in its MEMENTO MORI, all its words typed: this much wider and taller than its emotion's own. */
+    public static final float GLOOM_WIDER = 0.45F, GLOOM_TALLER = 0.55F;
+    /** For tests: how wide and how tall the last aura drawn with any gloom in it was (blocks), and how much gloom. */
+    private static float[] gloomDrawn;
+
     private static final Map<Emotion, ResourceLocation> TEXTURES = new EnumMap<>(Emotion.class);
     private static boolean built, failed;
 
@@ -77,6 +82,9 @@ public final class EmotionAuras {
         Emotion emotion = EmotionUtil.get(entity);
         // (An ANGRY OMORI's wrath, in its TERMINATE: its aura bigger, redder and quicker the more of it; client/AngryClient.)
         float fury = AngryClient.fury(entity, event.getPartialTick());
+        // (A SAD OMORI's gloom, in its MEMENTO MORI: its aura bigger with each of its words typed, at its biggest once it is up;
+        // client/MementoClient.)
+        float gloom = MementoClient.aura(entity, event.getPartialTick());
         if (emotion == Emotion.NEUTRAL && fury <= 0.01F || !visible(entity) || !ensureTextures()) {
             return;
         }
@@ -92,16 +100,21 @@ public final class EmotionAuras {
         long frameMs = Math.max(22, (long) (FRAME_MS[tier] / (1 + 1.3F * fury)));
         int frame = (int) ((Util.getMillis() + entity.getId() * 37L) / frameMs % FRAMES);
 
-        float width = (entity.getBbWidth() + MARGIN_SIDES) * SIZE[tier] * (1 + 0.32F * fury);
-        float height = (entity.getBbHeight() * HEIGHT_SCALE + MARGIN_TOP) * SIZE[tier] * (1 + 0.42F * fury);
+        float width = (entity.getBbWidth() + MARGIN_SIDES) * SIZE[tier] * (1 + 0.32F * fury) * (1 + GLOOM_WIDER * gloom);
+        float height = (entity.getBbHeight() * HEIGHT_SCALE + MARGIN_TOP) * SIZE[tier] * (1 + 0.42F * fury) * (1 + GLOOM_TALLER * gloom);
+        if (gloom > 0.01F) {
+            gloomDrawn = new float[]{width, height, gloom};
+        }
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
+        // (Where its model is, if that is not where it stands: on whom its MEMENTO MORI ends.)
+        Vec3 moved = MementoClient.moved(entity);
         // Flames start a little below the feet.
-        pose.translate(0, -0.1, 0);
+        pose.translate(moved.x, -0.1, moved.z);
         // Turns only around the vertical axis to face the camera, never tilting: seen from above, the fire stays
         // upright around the entity instead of lying flat under it like a shadow.
         Vec3 toCamera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
-                .subtract(entity.getPosition(event.getPartialTick()));
+                .subtract(entity.getPosition(event.getPartialTick()).add(moved));
         pose.mulPose(Axis.YP.rotation((float) Mth.atan2(toCamera.x, toCamera.z)));
         // Just behind the entity (+z faces the camera), so its body hides the middle of the fire.
         pose.translate(0, 0, -entity.getBbWidth() * 0.6F);
@@ -110,7 +123,7 @@ public final class EmotionAuras {
         float v0 = (float) frame / FRAMES, v1 = (float) (frame + 1) / FRAMES;
         // (Redder with its wrath: what is not red in it, less and less.)
         int fade = Math.round(255 * (1 - 0.5F * fury));
-        int color = (Math.round(Mth.lerp(fury, ALPHA[tier], 1) * 255) << 24) | 0xFF0000 | fade << 8 | fade;
+        int color = (Math.round(Mth.lerp(Math.max(fury, gloom), ALPHA[tier], 1) * 255) << 24) | 0xFF0000 | fade << 8 | fade;
         int light = SpriteSink.FULL_BRIGHT;
         if (fury > 0.03F && TEXTURES.get(Emotion.FURIOUS) != null) {
             // ...and behind it another, FURIOUS's own, all red, taller and wider still: what towers over it.
@@ -130,6 +143,11 @@ public final class EmotionAuras {
         consumer.addVertex(matrix, x1, y0, 0).setColor(color).setUv(1, v1).setLight(light);
         consumer.addVertex(matrix, x1, y1, 0).setColor(color).setUv(1, v0).setLight(light);
         pose.popPose();
+    }
+
+    /** For tests: {how wide, how tall, with how much gloom} the last aura drawn with any gloom in it was, or null. */
+    public static float[] gloomDrawnForTests() {
+        return gloomDrawn == null ? null : gloomDrawn.clone();
     }
 
     private static boolean visible(LivingEntity entity) {

@@ -121,6 +121,7 @@ import static com.omori.omoritest.DpsTests.*;
 import static com.omori.omoritest.HappyTests.*;
 import static com.omori.omoritest.AngryTests.*;
 import static com.omori.omoritest.SadTests.*;
+import static com.omori.omoritest.MementoTests.*;
 import static com.omori.omoritest.TentacleTests.*;
 import static com.omori.omoritest.DeepWellTests.*;
 import static com.omori.omoritest.AbyssTests.*;
@@ -1000,6 +1001,7 @@ final class CoastPyreflyChaseTests {
         sectionsHappy(mc);
         sectionsAngry(mc);
         sectionsSad(mc);
+        sectionsMemento(mc);
         sectionsDps(mc);
     }
 }

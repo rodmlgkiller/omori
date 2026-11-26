@@ -1498,8 +1498,9 @@ public final class HappyClient {
         streaks += (fast - streaks) * (1 - (float) Math.exp(-dt * 7));
         SpeedLines.show(streaks, me == null ? 0xFFFFFF : between(0xFFFFFF, trailColours(com.omori.omorimod.emotion.EmotionUtil.get(me))[0], 0.45F));
         if (mine == null || !chased(mine) || me.isSpectator()) {
-            // (Out of its head for an ANGRY OMORI's TERMINATE: that one's to put back, client/AngryClient.)
-            if (!AngryClient.chasing()) {
+            // (Out of its head for an ANGRY OMORI's TERMINATE, or a SAD one's MEMENTO MORI: theirs to put back, client/AngryClient,
+            // client/MementoClient.)
+            if (!AngryClient.chasing() && !MementoClient.chasing()) {
                 ChaseCamera.end();
             }
             return;

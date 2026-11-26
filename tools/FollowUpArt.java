@@ -135,9 +135,9 @@ public class FollowUpArt {
             ImageIO.write(canvas(third), "png", new File(out, "terminate" + ending));
             System.out.println("bubbles: crippling_stab, laceration, terminate" + (rages[e] == null ? "" : " in " + rages[e].toUpperCase() + "'s colours") + " (" + W + "x" + H + ")");
         }
-        // A SAD OMORI's two so far (the user's own skills too: DEFENSIVE RECOVERY, STABBING STANCE; its third is not said yet:
-        // FINAL STRIKE keeps that bubble, as it is), made the same way: once in black and white, and in each of its
-        // emotions' own colours, SAD's, DEPRESSED's and MISERABLE's (their column of textures/emotions.png: SAD_X).
+        // A SAD OMORI's three (the user's own skills too: DEFENSIVE RECOVERY, STABBING STANCE, MEMENTO MORI), made the same
+        // way: once in black and white, and in each of its emotions' own colours, SAD's, DEPRESSED's and MISERABLE's (their
+        // column of textures/emotions.png: SAD_X).
         String[] sorrows = {null, "sad", "depressed", "miserable"};
         for (int e = 0; e < sorrows.length; e++) {
             BufferedImage ground = sorrows[e] == null ? null : emotions.getSubimage(SAD_X, grounds[e], GROUND, GROUND);
@@ -154,7 +154,15 @@ public class FollowUpArt {
             middle = (box[1] + box[3]) / 2.0 + 0.5;
             letter(second, font, new String[]{"STABBING", "STANCE"}, new double[]{middle - 10, middle + 10}, (box[0] + box[2]) / 2.0 + 0.5, 14, 76, 61, ink);
             ImageIO.write(canvas(second), "png", new File(out, "stabbing_stance" + ending));
-            System.out.println("bubbles: defensive_recovery, stabbing_stance" + (sorrows[e] == null ? "" : " in " + sorrows[e].toUpperCase() + "'s colours") + " (" + W + "x" + H + ")");
+            BufferedImage third = new BufferedImage(BURST_W, BURST_H, BufferedImage.TYPE_INT_ARGB);
+            third.getGraphics().drawImage(combat.getSubimage(BURST_X, BURST_Y, BURST_W, BURST_H), 0, 0, null);
+            unletter(third);
+            despeck(third);
+            monochrome(third);
+            third = ground == null ? third : coloured(third, ground);
+            letter(third, font, new String[]{"MEMENTO", "MORI"}, new double[]{LINE_Y[0], LINE_Y[1]}, LINE_X, 14, 84, 67, ink);
+            ImageIO.write(canvas(third), "png", new File(out, "memento_mori" + ending));
+            System.out.println("bubbles: defensive_recovery, stabbing_stance, memento_mori" + (sorrows[e] == null ? "" : " in " + sorrows[e].toUpperCase() + "'s colours") + " (" + W + "x" + H + ")");
         }
         if (a.length > 1) {
             BufferedImage quest = ImageIO.read(new File(a[1]));

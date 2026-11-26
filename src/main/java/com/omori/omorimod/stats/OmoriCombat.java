@@ -105,7 +105,8 @@ public final class OmoriCombat {
 
         double emotion = source != null && source != target
                 ? EmotionCombat.damageMultiplier(EmotionUtil.get(source), EmotionUtil.get(target)) : 1;
-        boolean critical = false;
+        // (counted: a blow that is a critical hit's worth already, MEMENTO MORI's: shown and heard as one, made no more of.)
+        boolean critical = false, counted = false;
         if (attacker != null && attacker != target && event.getSource().is(OmoriDamageTypes.IS_SKILL)) {
             // Like OMORI's "physical" skills: they can MISS by HIT (lower when HAPPY), except the certain hits (TRICK,
             // PAINFUL TRUTH, FINAL STRIKE's cuts after their roll). Critical: always (STAB), never (SUFFOCATE's fixed
@@ -114,10 +115,11 @@ public final class OmoriCombat {
                 event.setCanceled(true);
                 return;
             }
-            critical = event.getSource().is(OmoriDamageTypes.ALWAYS_CRITICAL)
+            counted = event.getSource().is(OmoriDamageTypes.CRITICAL_COUNTED);
+            critical = !counted && (event.getSource().is(OmoriDamageTypes.ALWAYS_CRITICAL)
                     || !event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE) && !event.getSource().is(OmoriDamageTypes.NEVER_CRITICAL)
-                    && random.nextDouble() * 100 < OmoriStats.current(attacker).luck();
-            if (critical) {
+                    && random.nextDouble() * 100 < OmoriStats.current(attacker).luck());
+            if (critical || counted) {
                 ModSounds.playAt(target, ModSounds.CRITICAL_HIT);
             }
         } else if (attacker != null && attacker != target && target.invulnerableTime <= HURT_COOLDOWN_TICKS) {
@@ -161,7 +163,7 @@ public final class OmoriCombat {
         boolean inIframes = target.invulnerableTime > HURT_COOLDOWN_TICKS && !event.getSource().is(DamageTypeTags.BYPASSES_COOLDOWN);
         double variance = !omoriInvolved || event.getSource().is(OmoriDamageTypes.FIXED_DAMAGE) ? 1
                 : inIframes ? 1 - VARIANCE : 1 + (random.nextDouble() * 2 - 1) * VARIANCE;
-        if (critical) {
+        if (critical || counted) {
             CRITICAL_HITS.add(target);
         }
         double amount = event.getAmount() * emotion * mocked * (critical ? CRIT_MULTIPLIER : 1) * variance;

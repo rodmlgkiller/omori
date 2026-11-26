@@ -347,8 +347,8 @@ public final class FollowUpClient {
     public static boolean locked() {
         LocalPlayer me = Minecraft.getInstance().player;
         Act mine = me == null ? null : ACTS.get(me.getId());
-        // (And a HAPPY OMORI's: client/HappyClient; and an ANGRY one's: client/AngryClient.)
-        return mine != null && !mine.over() || HappyClient.locked() || AngryClient.locked();
+        // (And a HAPPY OMORI's: client/HappyClient; an ANGRY one's: client/AngryClient; a SAD one's MEMENTO MORI: client/MementoClient.)
+        return mine != null && !mine.over() || HappyClient.locked() || AngryClient.locked() || MementoClient.locked();
     }
 
     /**

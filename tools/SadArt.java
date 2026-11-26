@@ -15,6 +15,12 @@ import java.io.File;
  * <li>A drop of JUICE on the ground (textures/entity/juice_drop.png; client/JuiceDropRenderer): two pictures of 8 x 8
  * side by side, the faces of the two cubes it is made of: its clear outside (its edges darker, a glint in its upper left
  * corner), and its solid inside (deeper).</li>
+ * <li>JUICE EXHAUSTION's heart over those that have it (textures/effect/juice_exhaustion_heart.png;
+ * client/JuiceExhaustionMarkers): nine pictures of 9 x 8 side by side: OMORI's own heart (the one beside its portrait:
+ * tools/AngryArt's) in JUICE's blues, deeper towards its point, a lighter band across it further on in each of eight; and
+ * that heart all white within its outline (what it goes towards as it beats).</li>
+ * <li>JUICE EXHAUSTION's picture among the effects (textures/mob_effect/juice_exhaustion.png, 18 x 18): that heart, twice
+ * as big.</li>
  * </ul>
  * args: the mod's assets/omori directory
  */
@@ -33,6 +39,76 @@ public class SadArt {
         icon(drop, new File(assets, "textures/mob_effect/juice_leak.png"));
         marker(drop, new File(assets, "textures/effect/juice_leak_drop.png"));
         cube(new File(assets, "textures/entity/juice_drop.png"));
+        heart(new File(assets, "textures/effect/juice_exhaustion_heart.png"));
+        exhausted(new File(assets, "textures/mob_effect/juice_exhaustion.png"));
+    }
+
+    /** OMORI's own heart (the one beside its portrait: tools/AngryArt's), row by row: its outline, its rim, its inside, its glint. */
+    static final String[] HEART = {
+            "..OO.OO..",
+            ".OddOddO.",
+            "OdLrdrrdO",
+            "OdrrrrrdO",
+            ".OdrrrdO.",
+            "..OdrdO..",
+            "...OdO...",
+            "....O...."};
+    static final int GLINTS = 8;
+    /** JUICE where it is deeper still: towards that heart's point. */
+    static final int DEEPER = 0xFF178289, DEEPEST = 0xFF0F4F54;
+
+    /**
+     * One pixel of that heart in JUICE's blues ({@code c}: what it is in {@link #HEART}), in its picture {@code f}: its
+     * rim deep, its inside JUICE's own, both deeper in its lower rows; a lighter band across it, two pixels wide, from
+     * its upper left to its lower right, further on in each picture (off it in the first and the last): what is under it
+     * a tone lighter.
+     */
+    static int blue(char c, int x, int y, int f) {
+        if (c == 'O') {
+            return OUTLINE;
+        }
+        if (c == 'L') {
+            return GLINT;
+        }
+        int band = x + y - (2 * f - 1);
+        boolean lit = band == 0 || band == 1, low = y >= 5;
+        return c == 'd' ? lit ? JUICE : low ? DEEPEST : DEEP : lit ? LIGHT : low ? DEEPER : JUICE;
+    }
+
+    /** JUICE EXHAUSTION's heart over those that have it: eight pictures of it, the lighter band going across it; then all white within its outline. */
+    static void heart(File file) throws Exception {
+        int w = 9, h = HEART.length;
+        BufferedImage out = new BufferedImage(w * (GLINTS + 1), h, BufferedImage.TYPE_INT_ARGB);
+        for (int f = 0; f <= GLINTS; f++) {
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    char c = HEART[y].charAt(x);
+                    if (c != '.') {
+                        out.setRGB(f * w + x, y, f == GLINTS && c != 'O' ? 0xFFFFFFFF : blue(c, x, y, f));
+                    }
+                }
+            }
+        }
+        ImageIO.write(out, "png", file);
+        System.out.println(file.getName() + ": " + out.getWidth() + "x" + out.getHeight() + " (" + (GLINTS + 1) + " of " + w + "x" + h + ")");
+    }
+
+    /** JUICE EXHAUSTION's picture among the effects: that heart twice as big (the lighter band across its middle), a row free over it and under it. */
+    static void exhausted(File file) throws Exception {
+        BufferedImage out = new BufferedImage(18, 18, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < HEART.length; y++) {
+            for (int x = 0; x < 9; x++) {
+                char c = HEART[y].charAt(x);
+                if (c != '.') {
+                    int colour = blue(c, x, y, 3);
+                    for (int i = 0; i < 4; i++) {
+                        out.setRGB(2 * x + i % 2, 1 + 2 * y + i / 2, colour);
+                    }
+                }
+            }
+        }
+        ImageIO.write(out, "png", file);
+        System.out.println(file.getName() + ": 18x18");
     }
 
     /** JUICE LEAK's picture among the effects: OMORI's drop, and two small ones off it, lower down. */

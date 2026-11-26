@@ -232,10 +232,12 @@ public final class FollowUps {
         // (One of HAPPY's that goes on for a while, SPRINT, FRENZY's run: shown as the one ready, with how long it has left.)
         // (And TERMINATE, its wrath kept: with how long it is kept still.)
         // (And a SAD one's two, for as long as they last: with how long that is still.)
-        FollowUp happy = HappyFollowUps.shown(player), angry = AngryFollowUps.shown(player);
-        FollowUp shown = armed != null ? armed.what : happy != null ? happy : angry != null ? angry : SadFollowUps.shown(player);
+        // (And its MEMENTO MORI, all its words typed: with how long it has to hit someone still.)
+        FollowUp happy = HappyFollowUps.shown(player), angry = AngryFollowUps.shown(player), memento = MementoMori.shown(player);
+        FollowUp shown = armed != null ? armed.what : happy != null ? happy : angry != null ? angry : memento != null ? memento : SadFollowUps.shown(player);
         PacketDistributor.sendToPlayer(player, FollowUpStatePayload.of(stage(player), shown,
-                armed != null ? ticks : happy != null ? HappyFollowUps.shownLeft(player) : angry != null ? AngryFollowUps.shownLeft(player) : SadFollowUps.shownLeft(player)));
+                armed != null ? ticks : happy != null ? HappyFollowUps.shownLeft(player) : angry != null ? AngryFollowUps.shownLeft(player)
+                        : memento != null ? MementoMori.shownLeft(player) : SadFollowUps.shownLeft(player)));
     }
 
     /** The follow-up that player has ready, or null. */
@@ -276,7 +278,8 @@ public final class FollowUps {
         if (!unlocked(player) || !JuiceUtil.isOmori(player)) {
             return "locked";
         }
-        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || AngryFollowUps.going(player) || SadFollowUps.going(player) || held(player)
+        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || AngryFollowUps.going(player) || SadFollowUps.going(player)
+                || MementoMori.going(player) || held(player)
                 || OmoriDefeat.active(player)
                 || ForestStory.playing(player) != null || !player.isAlive() || player.isSpectator()) {
             return "busy";
@@ -333,6 +336,12 @@ public final class FollowUps {
             SadFollowUps.begin(player, what);
             return;
         }
+        // ...and its third, MEMENTO MORI: it sits down with its words as it is chosen.
+        if (what == FollowUp.MEMENTO_MORI) {
+            ARMED.remove(id);
+            MementoMori.begin(player);
+            return;
+        }
         ARMED.put(id, new Armed(what, player.server.getTickCount()));
         sync(player);
     }
@@ -373,6 +382,10 @@ public final class FollowUps {
         }
         // (An ANGRY OMORI's TERMINATE, its wrath kept: whom its knife hits first is whom it is done to.)
         if (AngryFollowUps.knifeLanded(player, target)) {
+            return;
+        }
+        // (A SAD OMORI's MEMENTO MORI, all its words typed: the same.)
+        if (MementoMori.knifeLanded(player, target)) {
             return;
         }
         Armed armed = ARMED.get(player.getUUID());
@@ -773,7 +786,7 @@ public final class FollowUps {
     /** Whether that player can do nothing now: in FINAL STRIKE (its OMORI, or the player it is done to), or shoved over by TRIP. */
     public static boolean held(Player player) {
         UUID id = player.getUUID();
-        if (DOWN.containsKey(id) || HappyFollowUps.held(player) || AngryFollowUps.held(player)) {
+        if (DOWN.containsKey(id) || HappyFollowUps.held(player) || AngryFollowUps.held(player) || MementoMori.held(player)) {
             return true;
         }
         Running own = RUNNING.get(id);
@@ -915,6 +928,9 @@ public final class FollowUps {
         }
         if (what == FollowUp.DEFENSIVE_RECOVERY || what == FollowUp.STABBING_STANCE) {
             return SadFollowUps.beginForTests(player, what);
+        }
+        if (what == FollowUp.MEMENTO_MORI) {
+            return MementoMori.beginForTests(player);
         }
         ARMED.put(player.getUUID(), new Armed(what, player.server.getTickCount()));
         sync(player);

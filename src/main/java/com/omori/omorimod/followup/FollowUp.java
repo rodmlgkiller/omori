@@ -54,8 +54,8 @@ import javax.annotation.Nullable;
  * then, for forty seconds, whom its knife hits first it runs through (BLEEDING from then, ten seconds for each point of
  * its wrath), twists its knife in and cuts open upwards: five knife hits' worth times its wrath.</li>
  * </ul>
- * SAD's (the user's: "las 3 skills de emocion sad depressed y miserable"; {@link SadFollowUps}; two of them so far: its
- * third bubble is NEUTRAL's FINAL STRIKE until its own is said):
+ * SAD's (the user's: "las 3 skills de emocion sad depressed y miserable"; {@link SadFollowUps}, and {@link MementoMori}
+ * for its third):
  * <ul>
  * <li>DEFENSIVE RECOVERY: for ten seconds its knife hits nothing; its attack key held, its left hand on its chest, it
  * stands still and gets a tenth of its HEART back every second for a tenth of its JUICE; its use key held, its knife arm
@@ -64,6 +64,12 @@ import javax.annotation.Nullable;
  * <li>STABBING STANCE: for twenty seconds its knife held up to stab: its hits only once they are charged all the way,
  * which takes twice as long, always critical, half as hard again (as hard again on one with no JUICE left), a shield
  * put down for three seconds as an axe does, and JUICE LEAK for twenty seconds more each (forty-five at most).</li>
+ * <li>MEMENTO MORI: it sits down, its knees drawn up, for up to twenty seconds, taking half, nothing of its own to do but
+ * type five of its words in OMORI's keys (client/MementoScreen), a stage sadder with each, a shadow over its eyes and then
+ * its face, its aura bigger; all five typed, it gets up, and for a minute whom its knife hits first it cuts down, gets on
+ * and stabs with both hands, five times quickly and once more, slower and far harder: ten critical knife hits' worth in
+ * all, none of which can miss, the last of which leaves JUICE EXHAUSTION for a minute (what would give HEART back goes to
+ * JUICE instead).</li>
  * </ul>
  */
 public enum FollowUp {
@@ -77,13 +83,13 @@ public enum FollowUp {
     LACERATION("laceration", 1, Emotion.ANGRY, 6, 6),
     TERMINATE("terminate", 2, Emotion.ANGRY, 10, 10),
     DEFENSIVE_RECOVERY("defensive_recovery", 0, Emotion.SAD, 3, 3),
-    STABBING_STANCE("stabbing_stance", 1, Emotion.SAD, 6, 6);
+    STABBING_STANCE("stabbing_stance", 1, Emotion.SAD, 6, 6),
+    MEMENTO_MORI("memento_mori", 2, Emotion.SAD, 10, 10);
 
     /** How many there are to choose from at a time (the wheel's three bubbles). */
     public static final int SLOTS = 3;
-    /** (SAD's third is not said yet: NEUTRAL's FINAL STRIKE keeps that bubble until it is.) */
     private static final FollowUp[] NEUTRAL_SET = {ATTACK_AGAIN, TRIP, FINAL_STRIKE}, HAPPY_SET = {SPRINT, TRICKSHOT, FRENZY},
-            ANGRY_SET = {CRIPPLING_STAB, LACERATION, TERMINATE}, SAD_SET = {DEFENSIVE_RECOVERY, STABBING_STANCE, FINAL_STRIKE};
+            ANGRY_SET = {CRIPPLING_STAB, LACERATION, TERMINATE}, SAD_SET = {DEFENSIVE_RECOVERY, STABBING_STANCE, MEMENTO_MORI};
 
     private final String id;
     private final int slot;
@@ -135,7 +141,7 @@ public enum FollowUp {
         return slot >= 0 && slot < SLOTS ? setOf(feels)[slot] : null;
     }
 
-    /** Whether it is one of those there are for one that feels that (its own set's, or one kept in a bubble of that set: FINAL STRIKE in SAD's). */
+    /** Whether it is one of those there are for one that feels that (its own set's). */
     public boolean fits(Emotion feels) {
         for (FollowUp one : setOf(feels)) {
             if (one == this) {

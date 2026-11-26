@@ -1,6 +1,7 @@
 import com.omori.omorimod.client.AngryMotion;
 import com.omori.omorimod.client.FollowUpMotion;
 import com.omori.omorimod.client.HappyMotion;
+import com.omori.omorimod.client.MementoMotion;
 import com.omori.omorimod.client.SadMotion;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -108,7 +109,12 @@ public class FollowUpPreview {
                 // A SAD OMORI's (client/SadMotion): a blow turned aside in its DEFENSIVE RECOVERY (its knife's answer on 2);
                 // a stab of its STABBING STANCE (in on 2).
                 {"sad_parry", SadMotion.parry(2, 9), new int[]{2}, null},
-                {"sad_stab", SadMotion.stab(2.2F, 10), new int[]{2}, null}};
+                {"sad_stab", SadMotion.stab(2.2F, 10), new int[]{2}, null},
+                // A SAD OMORI's MEMENTO MORI (client/MementoMotion): up again from how it sat; what it ends in (its cut on 7, its
+                // quick stabs from 21 every 4, its last on 55); the player it is done to (cut on 7, down on 13).
+                {"memento_rise", MementoMotion.rise(24), new int[0], null},
+                {"memento_exec", MementoMotion.execute(7, 21, 4, 5, 55, 81), new int[]{7, 21, 25, 29, 33, 37, 55}, null},
+                {"memento_pinned", MementoMotion.pinned(7, 6, 55, 95), new int[]{7, 13, 55}, null}};
         for (Object[] c : clips) {
             String name = (String) c[0];
             if (only != null && !only.equals(name)) {
@@ -141,7 +147,9 @@ public class FollowUpPreview {
         // A SAD OMORI's ways of standing (client/SadMotion): its hand on its chest, its knife arm before its neck, its knife
         // held up to stab (drawn tighter over these ticks, as it charges).
         Object[][] holds = {{"sad_heal", (Motion) SadMotion::heal}, {"sad_guard", (Motion) SadMotion::guard},
-                {"sad_raised", (Motion) (t, v) -> SadMotion.raised(t, Math.min(1, t / 24F), v)}};
+                {"sad_raised", (Motion) (t, v) -> SadMotion.raised(t, Math.min(1, t / 24F), v)},
+                // ...and sat down with its words (MEMENTO MORI: down onto the floor, then curled the tighter over these ticks).
+                {"memento_huddle", (Motion) (t, v) -> MementoMotion.huddle(t, Math.min(1, t / 40F), v)}};
         for (Object[] hold : holds) {
             String name = (String) hold[0];
             if (only == null || only.equals(name)) {

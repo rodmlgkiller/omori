@@ -38,6 +38,11 @@ public final class OmoriDamageTypes {
      */
     public static final ResourceKey<DamageType> SKILL_FRENZY = key("skill_frenzy");
     public static final ResourceKey<DamageType> SKILL_CERTAIN = key("skill_certain");
+    /**
+     * A blow of MEMENTO MORI's (followup/MementoMori): its armor worked out too (the whole of its blows' once), it never
+     * misses ({@link #CERTAIN_HIT}), and it is a critical hit's worth already ({@link #CRITICAL_COUNTED}).
+     */
+    public static final ResourceKey<DamageType> SKILL_MEMENTO = key("skill_memento");
     public static final ResourceKey<DamageType> SKILL_FIXED = key("skill_fixed");
     /** Fixed damage that never misses either (the TOYS JACKS, RUBBER BAND, BIG RUBBER BAND). */
     public static final ResourceKey<DamageType> SKILL_FIXED_CERTAIN = key("skill_fixed_certain");
@@ -48,6 +53,11 @@ public final class OmoriDamageTypes {
     public static final TagKey<DamageType> ALWAYS_CRITICAL = tag("always_critical");
     /** Skill hits that are never critical, whatever their OMORI's LUCK ({@link #SKILL_MISTIMED}). */
     public static final TagKey<DamageType> NEVER_CRITICAL = tag("never_critical");
+    /**
+     * Skill hits that are a critical hit's worth already: shown and heard as one, made no more of by it, nor by their
+     * OMORI's LUCK ({@link #SKILL_MEMENTO}).
+     */
+    public static final TagKey<DamageType> CRITICAL_COUNTED = tag("critical_counted");
     /** Skill hits that never miss. */
     public static final TagKey<DamageType> CERTAIN_HIT = tag("certain_hit");
     /** Skill hits of a fixed amount: never critical, no variance. */

@@ -130,12 +130,12 @@ public final class BleedingMarkers {
 
     /**
      * How far to its own side of the middle one of the marks over that one goes (blocks, to the right of whoever looks):
-     * {@code which} of them it is (0 BLEEDING's heart, 1 VULNERABLE's, 2 JUICE LEAK's drop), by which of the three are there:
-     * alone, in the middle; two or three of them, side by side in that order, {@link #ASIDE} to either side of where two
-     * would meet.
+     * {@code which} of them it is (0 BLEEDING's heart, 1 VULNERABLE's, 2 JUICE LEAK's drop, 3 JUICE EXHAUSTION's heart), by
+     * which of the four are there: alone, in the middle; more of them, side by side in that order, {@link #ASIDE} to either
+     * side of where two would meet.
      */
     static float aside(LivingEntity entity, int which) {
-        boolean[] there = {shown(entity), VulnerableMarkers.there(entity), JuiceLeakMarkers.shown(entity)};
+        boolean[] there = {shown(entity), VulnerableMarkers.there(entity), JuiceLeakMarkers.shown(entity), JuiceExhaustionMarkers.shown(entity)};
         int count = 0, place = 0;
         for (int i = 0; i < there.length; i++) {
             if (there[i]) {
