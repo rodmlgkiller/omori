@@ -216,6 +216,36 @@ final class SadTests {
         return sum / (box * box);
     }
 
+    /**
+     * Where STABBING STANCE's own marks are on the screen as it is drawn now (the window's pixels): what is in its charge's
+     * colour when full (its charge, and its corners then) within a dozen of the GUI's pixels of the screen's middle: {the
+     * middle of all of it from left to right, the middle of its corners alone from top to bottom, how many pixels of it}.
+     */
+    static double[] sadCrossBox(Minecraft mc) {
+        try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            int w = image.getWidth(), h = image.getHeight();
+            double scale = mc.getWindow().getGuiScale();
+            int reach = (int) Math.ceil(13 * scale), barFrom = (int) Math.floor((mc.getWindow().getGuiScaledHeight() - 15) / 2 * scale + 15 * scale);
+            int x0 = Integer.MAX_VALUE, x1 = -1, y0 = Integer.MAX_VALUE, y1 = -1, count = 0;
+            for (int y = h / 2 - reach; y <= h / 2 + reach; y++) {
+                for (int x = w / 2 - reach; x <= w / 2 + reach; x++) {
+                    int abgr = image.getPixelRGBA(x, y), r = abgr & 255, g = abgr >> 8 & 255, b = abgr >> 16 & 255;
+                    if (r > 6 || Math.abs(g - 229) > 6 || Math.abs(b - 213) > 6) {
+                        continue;
+                    }
+                    count++;
+                    x0 = Math.min(x0, x);
+                    x1 = Math.max(x1, x);
+                    if (y < barFrom) {
+                        y0 = Math.min(y0, y);
+                        y1 = Math.max(y1, y);
+                    }
+                }
+            }
+            return new double[]{(x0 + x1 + 1) / 2.0, (y0 + y1 + 1) / 2.0, count};
+        }
+    }
+
     /** The drops of JUICE on the ground within that far of that one. */
     static List<com.omori.omorimod.juice.JuiceDropEntity> sadDrops(net.minecraft.world.entity.Entity about, double within) {
         return about.level().getEntitiesOfClass(com.omori.omorimod.juice.JuiceDropEntity.class, about.getBoundingBox().inflate(within));
@@ -1071,6 +1101,17 @@ final class SadTests {
                     now[0] > sadCross[0] && now[1] > sadCross[1]);
             check("...the husk before it: marked as whom its knife would land on", now[2] >= 0 && mc.crosshairPickEntity != null
                     && now[2] == mc.crosshairPickEntity.getId());
+        });
+        step(1, () -> {
+            // (About its crosshair's own middle pixel, which is not always the screen's: the user's "se muestra descentrada".)
+            double scale = mc.getWindow().getGuiScale();
+            int[] middle = com.omori.omorimod.client.SadClient.crosshairMiddleForTests(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            double[] box = sadCrossBox(mc);
+            double x = (middle[0] + 0.5) * scale, y = (middle[1] + 0.5) * scale;
+            LOGGER.info("[OMORITEST] STABBING STANCE's crosshair: its marks' middle from left to right {} (its crosshair's: {}), its corners' from top to bottom {} ({}); {} pixels of them",
+                    box[0], x, box[1], y, (int) box[2]);
+            check("its charge and its corners are about its crosshair's own middle pixel: as far to its left as to its right, as far above it as below",
+                    box[2] > 20 && Math.abs(box[0] - x) < 0.01 && Math.abs(box[1] - y) < 0.01);
         });
         step(1, () -> screenshot("omoritest_sad_stance_aimed.png"));
         step(1, () -> mc.player.setXRot(-80));

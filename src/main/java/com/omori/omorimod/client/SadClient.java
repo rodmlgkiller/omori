@@ -856,7 +856,11 @@ public final class SadClient {
         int cx = graphics.guiWidth() / 2, cy = graphics.guiHeight() / 2;
         if (mine.stance) {
             float charge = me.getAttackStrengthScale(delta.getGameTimeDeltaPartialTick(false));
-            int w = 22, x = cx - w / 2, y = cy + 9;
+            // (All of it about its crosshair's own middle pixel: the game draws that picture, fifteen pixels a side, from half
+            // the screen less seven and a half, rounded down, which is not always the screen's own middle; its charge an odd
+            // number of pixels wide, to have a middle one. The user's: "se muestra descentrada".)
+            int mx = (graphics.guiWidth() - 15) / 2 + 7, my = (graphics.guiHeight() - 15) / 2 + 7;
+            int w = 23, x = mx - w / 2, y = my + 10;
             boolean full = charge >= 1;
             // (Its crosshair drawn here, as the game draws it: the game's own is not, for what it has under it: ownCrosshair.)
             if (ownCrosshair()) {
@@ -879,7 +883,7 @@ public final class SadClient {
                     for (int sx = -1; sx <= 1; sx += 2) {
                         for (int sy = -1; sy <= 1; sy += 2) {
                             // (Each corner: a pixel and two more along each of its sides, towards the others; dark round them first.)
-                            int px = sx < 0 ? cx - far - 1 : cx + far, py = sy < 0 ? cy - far - 1 : cy + far;
+                            int px = mx + sx * far, py = my + sy * far;
                             for (int i = 0; i < 5; i++) {
                                 int qx = px - (i == 1 ? sx : i == 2 ? 2 * sx : 0), qy = py - (i == 3 ? sy : i == 4 ? 2 * sy : 0);
                                 if (pass == 0) {
@@ -1000,6 +1004,11 @@ public final class SadClient {
     /** For tests: {how many times its STABBING STANCE's own crosshair has been drawn, how many times the game's own was left out for it, the id of whom its knife was aimed at the last time its charge was drawn (-1: nobody)}. */
     public static int[] crosshairForTests() {
         return new int[]{crosshairsDrawn, crosshairsLeftOut, aimed == null ? -1 : aimed.getId()};
+    }
+
+    /** For tests: where its STABBING STANCE's crosshair's middle pixel is on a screen that wide and that high (the GUI's own pixels): what its charge and its corners are drawn about. */
+    public static int[] crosshairMiddleForTests(int guiWidth, int guiHeight) {
+        return new int[]{(guiWidth - 15) / 2 + 7, (guiHeight - 15) / 2 + 7};
     }
 
     /** For tests: {how many times its hints have been drawn under its crosshair, how many cuts of these have been shown over someone}. */
