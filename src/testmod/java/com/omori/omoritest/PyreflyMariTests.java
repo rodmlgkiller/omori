@@ -322,6 +322,29 @@ final class PyreflyMariTests {
         });
         until(30, "...one of her on the screen", () -> mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.MariEntity.class, mc.player.getBoundingBox().inflate(200)).size() == 1);
         commands(1, "mari reset");
+        // She is reset (to appear again, none of her anywhere): an older copy of her coming in then (one kept where nothing was
+        // loaded as she was reset, its place loaded again) is not let in. It was taken for the world's one: hers again,
+        // catching up with her OMORI, the reset undone (MariStory.onJoin: only once she has appeared).
+        serverCheck(5, "\"Mari?\" reset: an older copy of her coming in is not let in, nor taken for the world's one; she has not appeared", player -> {
+            var level = player.serverLevel();
+            var old = com.omori.omorimod.hangman.ModEntities.MARI.get().create(level);
+            if (old == null || com.omori.omorimod.headspace.MariStory.appeared(player.server) || com.omori.omorimod.headspace.MariStory.find(player.server) != null) {
+                return false;
+            }
+            old.moveTo(player.getX() - 1.5, player.getY(), player.getZ(), 0, 0);
+            boolean in = level.addFreshEntity(old);
+            LOGGER.info("[OMORITEST] a copy of \"Mari?\" after her reset: let in {}, the world's one {}, {} of her in all", in,
+                    com.omori.omorimod.headspace.MariStory.find(player.server) != null, com.omori.omorimod.headspace.MariStory.countForTests(player.server));
+            return !in && com.omori.omorimod.headspace.MariStory.find(player.server) == null
+                    && com.omori.omorimod.headspace.MariStory.countForTests(player.server) == 0 && !com.omori.omorimod.headspace.MariStory.appeared(player.server);
+        });
+        // ...and she appears as ever after that: summoned, the world's one, the only one.
+        serverCheck(5, "...and she is there as ever when she comes: the world's one, the only one", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.summonFor(player);
+            return mari != null && com.omori.omorimod.headspace.MariStory.find(player.server) == mari
+                    && com.omori.omorimod.headspace.MariStory.countForTests(player.server) == 1 && com.omori.omorimod.headspace.MariStory.appeared(player.server);
+        });
+        commands(1, "mari reset");
 
         section("daddy_bridge");
         // Where PYREFLY FOREST's tracks end (map 160, north) they go on over the void, a glitched bridge broken off at its end;

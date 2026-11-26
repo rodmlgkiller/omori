@@ -2041,14 +2041,34 @@ final class CoreTests {
         serverCheck(30, "...overcome: not pushed back (the way to the LOST FOREST)", player -> Headspace.tileY(152, player.getZ()) < 9.75F);
         commands(1, forestTp(152, 12.5F, 1.5F, 1, 180, 0));
         step(30, () -> screenshot("omoritest_forest_153.png"));
+        // (OMORI says nothing of a fear within ten seconds of having said so of another, Headspace.afraid: the spiders' line was
+        // said just now, and the one about drowning, looked for below, was never said so soon after it. Waited for here, not
+        // at the water: standing there is being taken on.)
+        step(150, () -> {
+        });
         // NORTH COAST (map 90): drowning; at its fullest, no further (as against a wall) with OMORI's line.
-        commands(1, forestTp(90, 10.5F, 9, 1, 180, 0));
-        serverCheck(40, "NORTH COAST: stopped before the water (no further than the fear at its fullest)", player -> Headspace.tileY(90, player.getZ()) > 9.25F);
+        // (Afraid of it, whatever the world it was copied from says, as of the spiders above: no longer afraid, it goes into
+        // the sea there and down into the DEEP WELL, deepwell/DeepWell, and that is what this check came to. As the world
+        // had it, after.)
+        boolean[] noFear = {false};
+        serverCheck(1, "(whether it was afraid of drowning)", player -> {
+            noFear[0] = Headspace.overcome(player, com.omori.omorimod.headspace.HsFear.Kind.DROWNING);
+            return true;
+        });
+        commands(1, "fear @s drowning afraid", forestTp(90, 10.5F, 9, 1, 180, 0));
+        serverCheck(40, "NORTH COAST: stopped before the water (no further than the fear at its fullest)", player -> Headspace.tileY(90, player.getZ()) > 9.25F
+                && Headspace.isIn(player.level()) && !Headspace.overcome(player, com.omori.omorimod.headspace.HsFear.Kind.DROWNING));
         step(1, () -> check("\"You are afraid of drowning.\"", lineIs("headspace.omori.afraid.drowning")));
         step(1, () -> screenshot("omoritest_forest_fear_drowning.png"));
         // FOREST PLAYGROUND (map 92) and its mirror.
         HsWorld.Placement playground = HsWorld.placement(92);
         commands(1, forestTp(92, 20.5F, 29.5F, 1, 180, 0));
+        // (Its fear of drowning as the world had it, now that it is away from the sea: no longer afraid in it, it dives.)
+        step(1, () -> {
+            if (noFear[0]) {
+                command("fear @s drowning overcome");
+            }
+        });
         step(30, () -> screenshot("omoritest_forest_mirror.png"));
         serverCheck(1, "the mirror, from in front", player -> {
             useAt(player, new BlockPos(playground.blockX(20), 1, playground.blockZ(28)));
@@ -2832,7 +2852,9 @@ final class CoreTests {
         // takes it. At her picnics, her MAILBOX: SNACKS and TOYS at OMORI's prices, anew every day.
         java.util.function.Function<ServerPlayer, List<String>> shopAdvice = player -> com.omori.omorimod.headspace.MariAdvice.of(player).stream()
                 .map(c -> c.getContents() instanceof TranslatableContents t ? t.getKey().substring(t.getKey().lastIndexOf('.') + 1) : c.getString()).toList();
-        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest unlock all",
+        // (All of the forest but the beach: the beach back, with nothing more wanted of the machine, it is the beach's step
+        // she says, headspace/MariAdvice, and never her shop's, which is asked for below. Nothing of this is at the beach.)
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "clear @s", "vastforest unlock all", "vastforest lock beach",
                 "effect give @s minecraft:resistance 900 4 true", "clams @s set 500", "omoriexp @s level 5",
                 // (From the start before going there, by its command: whatever the world was at.)
                 "mari shop none");
@@ -2971,11 +2993,12 @@ final class CoreTests {
                     && !player.serverLevel().getBlockState(box).is(com.omori.omorimod.headspace.HeadspaceBlocks.MAILBOX.get());
         });
         step(10, () -> screenshot("omoritest_mailbox_gone.png"));
-        serverCheck(2, "ADVICE now (past PYREFLY FOREST's fear): her shop at her picnics", player -> {
+        serverCheck(2, "ADVICE now (past PYREFLY FOREST's fear, the beach not back yet): PYREFLY FOREST, and her shop at her picnics", player -> {
             Headspace.setOvercome(player, com.omori.omorimod.headspace.HsFear.Kind.SPIDERS, true);
-            boolean ok = shopAdvice.apply(player).contains("shop");
+            List<String> says = shopAdvice.apply(player);
             Headspace.setOvercome(player, com.omori.omorimod.headspace.HsFear.Kind.SPIDERS, false);
-            return ok;
+            LOGGER.info("[OMORITEST] advice with her shop open: {}", says);
+            return says.contains("shop") && says.contains("pyrefly");
         });
         // At her picnic, her MAILBOX: SNACKS and TOYS for OMORI's level at OMORI's prices.
         serverCheck(1, "(her picnic)", player -> {
@@ -3036,7 +3059,7 @@ final class CoreTests {
             LOGGER.info("[OMORITEST] her shop at level 40: {}", goods.stream().map(g -> g.item().id() + " " + g.price() + " x" + g.stock()).toList());
             return goods.stream().allMatch(g -> last.contains(g.item()));
         });
-        commands(1, "mari reset", "clear @s", "effect clear @s", "omoriexp @s set 0", "clams @s set 0");
+        commands(1, "mari reset", "clear @s", "effect clear @s", "omoriexp @s set 0", "clams @s set 0", "vastforest unlock beach");
         serverCheck(1, "(MARI's shop from the start again)", player -> {
             com.omori.omorimod.headspace.MariShop.reset(player.server);
             return true;
