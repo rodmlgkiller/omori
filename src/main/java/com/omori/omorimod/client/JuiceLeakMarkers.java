@@ -26,20 +26,28 @@ import java.util.Map;
 /**
  * JUICE LEAK's drop over those whose JUICE leaks, for omori players (the user's: "se representara con una gota de juice
  * encima del jugador visible para los jugadores omori"), as BLEEDING's heart is over those that bleed
- * (client/BleedingMarkers) and beside it where both are there: OMORI's own drop of JUICE (the one beside its JUICE bar:
- * textures/combat.png's), a small drop falling from under it again and again (textures/effect/juice_leak_drop.png:
- * tools/SadArt), upright over its head, until it leaks no more. Each time it loses JUICE to it (effect/JuiceLeak: every
- * two seconds; told) its drop jumps and goes white for a moment.
+ * (client/BleedingMarkers) and beside it where both are there: a drop of JUICE drawn as those hearts are (the user's,
+ * later: "rehacer el visual del effecto de juiceleak que ahora mismo es una gota de juice generica para que tenga el
+ * estilo similar a los sprites de los corazones de los demas effectos": on their grid, a pixel of it as big as one of
+ * theirs, as wide as they are, their outline, their rim and their glint, in JUICE's blues), small drops falling from under
+ * it one after another as the blood does off BLEEDING's heart (textures/effect/juice_leak_drop.png: tools/SadArt), upright
+ * over its head, until it leaks no more. Each time it loses JUICE to it (effect/JuiceLeak: every two seconds; told) its
+ * drop jumps and goes white for a moment.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class JuiceLeakMarkers {
 
-    /** Its pictures side by side: the drop with its small one falling, {@link #DRIPS} of them; then the drop all white. Each 14 x 24: the drop is its upper 14 rows. */
+    /**
+     * Its pictures side by side: the drop with its small ones falling, {@link #DRIPS} of them; then the drop all white.
+     * Each 9 x 20: the drop is its upper {@link #DROP_H} rows, what falls from it the rest.
+     */
     private static final ResourceLocation DROP = OmoriSprites.rl("textures/effect/juice_leak_drop.png");
-    private static final int FRAME_W = 14, FRAME_H = 24, DRIPS = 8, FRAMES = DRIPS + 1;
+    private static final int FRAME_W = 9, FRAME_H = 20, DROP_H = 11, DRIPS = 8, FRAMES = DRIPS + 1;
     private static final long DRIP_MS = 100;
-    /** Blocks a pixel of it (its drop: about as wide as BLEEDING's heart). */
-    private static final float PIXEL = 0.027F;
+    /** Blocks a pixel of it: as one of the hearts' beside it. */
+    private static final float PIXEL = BleedingMarkers.PIXEL;
+    /** Which of its rows is level with the hearts' middle (its bulb's own: its point stands higher than they do). */
+    private static final float MIDDLE_ROW = 6;
     /** As it loses JUICE: how much bigger it jumps, for how long (ms). */
     private static final float JUMP = 0.4F;
     private static final long JUMP_MS = 260;
@@ -101,8 +109,8 @@ public final class JuiceLeakMarkers {
         pose.scale(size, size, size);
         Matrix4f matrix = pose.last().pose();
         VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.text(DROP));
-        // (Its drop's own middle: seven pixels down its picture, of twenty-four.)
-        float half = FRAME_W * PIXEL / 2, top = 7 * PIXEL, bottom = top - FRAME_H * PIXEL;
+        // (Its bulb's middle level with the hearts' own: six pixels down its picture, of twenty.)
+        float half = FRAME_W * PIXEL / 2, top = MIDDLE_ROW * PIXEL, bottom = top - FRAME_H * PIXEL;
         quad(out, matrix, half, top, bottom, frame, 0xFFFFFFFF, 0);
         if (jump > 0) {
             // (Gone white as it loses JUICE: its white one just before it.)
@@ -143,5 +151,19 @@ public final class JuiceLeakMarkers {
     public static int leftForTests(int entityId) {
         Long until = LEAKS_UNTIL.get(entityId);
         return until == null ? 0 : (int) Math.max(0, (until - Util.getMillis()) / 50);
+    }
+
+    /**
+     * For tests: its picture as it is drawn: {how wide one of its pictures is and how tall (pixels), how many of them
+     * side by side, how many of its rows are the drop itself, how big a pixel of it is over BLEEDING's heart's own (1: the
+     * same)}.
+     */
+    public static float[] pictureForTests() {
+        return new float[]{FRAME_W, FRAME_H, FRAMES, DROP_H, PIXEL / BleedingMarkers.PIXEL};
+    }
+
+    /** For tests: where its pictures are. */
+    public static ResourceLocation textureForTests() {
+        return DROP;
     }
 }

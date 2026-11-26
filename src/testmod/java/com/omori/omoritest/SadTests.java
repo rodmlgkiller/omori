@@ -860,10 +860,27 @@ final class SadTests {
             check("an omori player sees JUICE LEAK's drop over it (this client knows for how long)",
                     mc.level.getEntity(done[0].getId()) instanceof net.minecraft.world.entity.LivingEntity living && com.omori.omorimod.client.JuiceLeakMarkers.shown(living)
                             && com.omori.omorimod.client.JuiceLeakMarkers.drawnForTests()[0] > count[1]);
+            // (The user's: "que tenga el estilo similar a los sprites de los corazones de los demas effectos".)
+            float[] picture = com.omori.omorimod.client.JuiceLeakMarkers.pictureForTests();
+            int[] size = {0, 0};
+            try (var in = mc.getResourceManager().open(com.omori.omorimod.client.JuiceLeakMarkers.textureForTests());
+                 var image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+                size[0] = image.getWidth();
+                size[1] = image.getHeight();
+            } catch (java.io.IOException e) {
+                LOGGER.info("[OMORITEST] JUICE LEAK's drop's pictures could not be read: {}", e.toString());
+            }
+            LOGGER.info("[OMORITEST] JUICE LEAK's drop: pictures of {} x {}, {} of them ({} x {} in all), its drop {} rows of them, a pixel {} of a heart's", (int) picture[0],
+                    (int) picture[1], (int) picture[2], size[0], size[1], (int) picture[3], picture[4]);
+            check("its drop is drawn as the hearts beside it are: a pixel of it as big as one of theirs, as wide as they are (9 pixels); its pictures are what it draws them as",
+                    picture[0] == 9 && picture[4] == 1 && size[0] == picture[0] * picture[2] && size[1] == picture[1] && picture[3] < picture[1]);
             cameraAt(new Vec3(1002.3, -57.6, 1003.0), new Vec3(1000.5, -57.4, 1005.0));
         });
         step(3, () -> screenshot("omoritest_sad_leak_drop_1.png"));
         step(4, () -> screenshot("omoritest_sad_leak_drop_2.png"));
+        // (From near: its drop itself.)
+        step(1, () -> cameraAt(new Vec3(1001.25, -57.15, 1003.95), new Vec3(1000.5, -56.95, 1005.0)));
+        step(3, () -> screenshot("omoritest_sad_leak_mark.png"));
         serverCheck(8, "not yet: its first loss comes two seconds after", player -> com.omori.omorimod.effect.JuiceLeak.leakedForTests(done[0])[0] == 0
                 && JuiceUtil.get(done[0]).current() == 1000);
         step(1, () -> {
