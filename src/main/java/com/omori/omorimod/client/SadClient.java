@@ -1,5 +1,6 @@
 package com.omori.omorimod.client;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -40,6 +41,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
@@ -183,6 +185,12 @@ public final class SadClient {
     private static float ownAt = Float.NaN;
     /** For tests: how many times its hints have been drawn, and how many cuts of these have been shown over someone. */
     private static int hintsDrawn, cutsShown;
+    /** The game's own crosshair's picture (drawn here in its STABBING STANCE: {@link #ownCrosshair}). */
+    private static final ResourceLocation CROSSHAIR = ResourceLocation.withDefaultNamespace("hud/crosshair");
+    /** For tests: how many times its STABBING STANCE's own crosshair has been drawn, and the game's own left out for it; whom its knife was aimed at the last time its charge was drawn (null: nobody). */
+    private static int crosshairsDrawn, crosshairsLeftOut;
+    @Nullable
+    private static LivingEntity aimed;
 
     private SadClient() {
     }
@@ -804,9 +812,39 @@ public final class SadClient {
     }
 
     /**
+     * Whether its crosshair is this class's to draw now: in its STABBING STANCE, in its own eyes, where the game would draw
+     * its own (not with the game's debug screen up: its three axes are there instead). The game's has under it its own mark
+     * of how far a hit is charged, and of whom it would land on: with its STABBING STANCE's charge drawn in that very place
+     * they were one over the other (the user's: "que la barra de carga de la crosshair de stabing stance oculte la normal y
+     * que tenga su propio indicador de que esta apuntando a una entidad").
+     */
+    private static boolean ownCrosshair() {
+        Minecraft mc = Minecraft.getInstance();
+        State mine = mine();
+        return mine != null && mine.stance && mc.player != null && !mc.options.hideGui && mc.screen == null
+                && mc.options.getCameraType().isFirstPerson() && !mc.player.isSpectator() && !mc.getDebugOverlay().showDebugScreen();
+    }
+
+    /** The game's own crosshair is not drawn where this class draws it ({@link #ownCrosshair}): what it has under it goes with it. */
+    @SubscribeEvent
+    public static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
+        if (event.getName().equals(VanillaGuiLayers.CROSSHAIR) && ownCrosshair()) {
+            event.setCanceled(true);
+            crosshairsLeftOut++;
+        }
+    }
+
+    /** Whom this client's player's knife would land on now (what the game has under its crosshair, within its reach): one that lives, or null. */
+    @Nullable
+    private static LivingEntity aimedAt(Minecraft mc) {
+        return mc.crosshairPickEntity instanceof LivingEntity living && living.isAlive() && !living.isSpectator() ? living : null;
+    }
+
+    /**
      * Under its crosshair. Its DEFENSIVE RECOVERY: its two keys and what each is (the user's: "le sale la opcion de
      * presionar click izquierdo ... al click derecho ..."): the one it is in lit, its hand to its chest greyed without JUICE
-     * enough for it. Its STABBING STANCE: how far its knife is charged, lit as it gets there.
+     * enough for it. Its STABBING STANCE: how far its knife is charged, lit as it gets there, under a crosshair of its own
+     * ({@link #ownCrosshair}), whom its knife would land on marked at its four corners.
      */
     private static void renderHints(GuiGraphics graphics, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -820,8 +858,40 @@ public final class SadClient {
             float charge = me.getAttackStrengthScale(delta.getGameTimeDeltaPartialTick(false));
             int w = 22, x = cx - w / 2, y = cy + 9;
             boolean full = charge >= 1;
+            // (Its crosshair drawn here, as the game draws it: the game's own is not, for what it has under it: ownCrosshair.)
+            if (ownCrosshair()) {
+                RenderSystem.enableBlend();
+                RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
+                        GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+                graphics.blitSprite(CROSSHAIR, (graphics.guiWidth() - 15) / 2, (graphics.guiHeight() - 15) / 2, 15, 15);
+                RenderSystem.defaultBlendFunc();
+                crosshairsDrawn++;
+            }
             graphics.fill(x - 1, y - 1, x + w + 1, y + 3, 0xC0000000);
             graphics.fill(x, y, x + Math.round(w * charge), y + 2, full ? 0xFF00E5D5 : 0xFF2A56E0);
+            // Whom its knife would land on, if anyone: marked at its crosshair's four corners (the game's own mark for it is
+            // part of what is not drawn); its knife charged all the way: lit, and closing in on it.
+            aimed = aimedAt(mc);
+            if (aimed != null) {
+                float beat = full ? 0.5F + 0.5F * Mth.sin(Util.getMillis() / 90F) : 0;
+                int far = full ? 6 - Math.round(beat) : 7, colour = full ? 0xFF00E5D5 : 0xE0FFFFFF;
+                for (int pass = 0; pass < 2; pass++) {
+                    for (int sx = -1; sx <= 1; sx += 2) {
+                        for (int sy = -1; sy <= 1; sy += 2) {
+                            // (Each corner: a pixel and two more along each of its sides, towards the others; dark round them first.)
+                            int px = sx < 0 ? cx - far - 1 : cx + far, py = sy < 0 ? cy - far - 1 : cy + far;
+                            for (int i = 0; i < 5; i++) {
+                                int qx = px - (i == 1 ? sx : i == 2 ? 2 * sx : 0), qy = py - (i == 3 ? sy : i == 4 ? 2 * sy : 0);
+                                if (pass == 0) {
+                                    graphics.fill(qx - 1, qy - 1, qx + 2, qy + 2, 0xE0000000);
+                                } else {
+                                    graphics.fill(qx, qy, qx + 1, qy + 1, colour);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             hintsDrawn++;
             return;
         }
@@ -925,6 +995,11 @@ public final class SadClient {
     /** For tests: its own arm drawn as it is {@code t} ticks into its moment, whatever the time (NaN: as it goes again). */
     public static void ownAtForTests(float t) {
         ownAt = t;
+    }
+
+    /** For tests: {how many times its STABBING STANCE's own crosshair has been drawn, how many times the game's own was left out for it, the id of whom its knife was aimed at the last time its charge was drawn (-1: nobody)}. */
+    public static int[] crosshairForTests() {
+        return new int[]{crosshairsDrawn, crosshairsLeftOut, aimed == null ? -1 : aimed.getId()};
     }
 
     /** For tests: {how many times its hints have been drawn under its crosshair, how many cuts of these have been shown over someone}. */

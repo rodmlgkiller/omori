@@ -1049,6 +1049,37 @@ final class SadTests {
             return state != null && state[0] == 1 && mc.screen == null;
         });
         step(10, () -> screenshot("omoritest_sad_stance_own.png"));
+        // Its own crosshair there (the user's: "que la barra de carga de la crosshair de stabing stance oculte la normal y que
+        // tenga su propio indicador de que esta apuntando a una entidad"): the game's own left out, its charge under it; whom
+        // its knife would land on marked at its corners, nobody once it looks away.
+        int[] sadCross = new int[2];
+        boolean[] sadHid = new boolean[1];
+        step(1, () -> {
+            int[] now = com.omori.omorimod.client.SadClient.crosshairForTests();
+            sadCross[0] = now[0];
+            sadCross[1] = now[1];
+            sadHid[0] = mc.options.hideGui;
+            mc.options.hideGui = false;
+            mc.player.setYRot(0);
+            mc.player.setXRot(0);
+        });
+        step(8, () -> {
+            int[] now = com.omori.omorimod.client.SadClient.crosshairForTests();
+            LOGGER.info("[OMORITEST] STABBING STANCE's crosshair: drawn {} times more, the game's own left out {} times more; aimed at entity {} (under the game's: {})",
+                    now[0] - sadCross[0], now[1] - sadCross[1], now[2], mc.crosshairPickEntity == null ? -1 : mc.crosshairPickEntity.getId());
+            check("its own crosshair drawn in its STABBING STANCE, the game's own (its charge and its mark under it) left out",
+                    now[0] > sadCross[0] && now[1] > sadCross[1]);
+            check("...the husk before it: marked as whom its knife would land on", now[2] >= 0 && mc.crosshairPickEntity != null
+                    && now[2] == mc.crosshairPickEntity.getId());
+        });
+        step(1, () -> screenshot("omoritest_sad_stance_aimed.png"));
+        step(1, () -> mc.player.setXRot(-80));
+        step(8, () -> check("...looking up at nobody: no mark", com.omori.omorimod.client.SadClient.crosshairForTests()[2] == -1));
+        step(1, () -> screenshot("omoritest_sad_stance_unaimed.png"));
+        step(1, () -> {
+            mc.player.setXRot(0);
+            mc.options.hideGui = sadHid[0];
+        });
         serverCheck(2, "a hit not charged all the way does not land", player -> {
             done[0] = angryHusk(player, 1000.5, 1002.6);
             float had = done[0].getHealth();
