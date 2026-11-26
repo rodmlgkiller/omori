@@ -149,8 +149,10 @@ final class CoreTests {
         section("stats");
         // (Its knife the SHINY KNIFE, as these numbers have it: the world's own OMORI may carry another by now, ABBI's RED KNIFE.)
         commands(1, "omoriknife set shiny_knife");
-        // Damage to omori varies by +-20% (armor 6 lowers it a bit more).
-        step(1, () -> command("damage @s 6 minecraft:out_of_world"));
+        // Damage to omori varies by +-20% (armor 6 lowers it a bit more). (Not the void's kind, as it was: that one takes an
+        // OMORI back to WHITE SPACE, battle/PlotArmor, and nothing touches it meanwhile: this check and the armor's, below,
+        // failed by it.)
+        step(1, () -> command("damage @s 6 minecraft:magic"));
         serverCheck(10, "damage 6 -> between 0 and 7.2 taken", player -> {
             recordedHealth = player.getHealth();
             return recordedHealth < 33 && recordedHealth >= 33 - 7.2F;
@@ -1974,7 +1976,20 @@ final class CoreTests {
         // The Vast Forest: up NEIGHBOR'S ROOM's stairs and out at the stump; its maps in one piece where OMORI's screens
         // meet, each tree standing on its own; the fears (pushed back from NORTH COAST; only frightened by the spiders
         // on the way to the LOST FOREST), FOREST PLAYGROUND's mirror, and down the stump back to the room.
-        commands(1, "class @s omori", "gamemode survival", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        commands(1, "class @s omori", "gamemode survival");
+        // (Alone: "Mari?", back by her OMORI as it joined the game, went along with it, and past the web she is deleted, her
+        // last words first (MariPyrefly, later than this section): her scene in the middle of this, OMORI's line about
+        // drowning never said over it.)
+        serverCheck(1, "(\"Mari?\" not along with it)", player -> {
+            var mari = com.omori.omorimod.headspace.MariStory.find(player.server);
+            if (mari != null && !mari.isPassenger()) {
+                mari.setOwner(null);
+                mari.setWaitingFor(null);
+                mari.getNavigation().stop();
+            }
+            return mari == null || mari.owner() == null;
+        });
+        commands(1, "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         step(20, () -> SceneScreen.speed = 10);
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         HsWorld.Placement stump = HsWorld.placement(89);

@@ -478,14 +478,18 @@ public final class MariStory {
         }
     }
 
-    /** Only the world's "Mari?" comes in (an older copy of her, loaded with its chunk, doesn't); none while she is away. */
+    /**
+     * Only the world's "Mari?" comes in (an older copy of her, loaded with its chunk, doesn't); none while she is away,
+     * nor before she has appeared (after /mari reset an older copy of her, kept where nothing was loaded then, was taken
+     * for the world's one as its place came back: hers again, catching up with her OMORI, the reset undone).
+     */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
         if (!(event.getEntity() instanceof MariEntity mari) || !(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         Data data = data(level.getServer());
-        if (data.mariId == null && !data.away) {
+        if (data.mariId == null && !data.away && data.appeared) {
             data.mariId = mari.getUUID();
             data.tiedTo = mari.tiedTo();
             data.setDirty();
