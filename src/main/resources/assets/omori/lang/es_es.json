@@ -87,7 +87,6 @@
   "menu.omori.skills.following": "%s (%s ENERGY)",
   "menu.omori.skills.no_target_far": "Ningún objetivo a entre 10 y 50 bloques",
   "menu.omori.skills.followup.ready": "LISTO",
-  "menu.omori.skills.followup.energy": "ENERGY",
   "message.omori.followup.locked": "Todavía no puedes hacer eso.",
   "message.omori.followup.busy": "¡Ahora no!",
   "message.omori.followup.no_bar": "¡La barra de ENERGY está oculta!",

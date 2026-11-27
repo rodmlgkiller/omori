@@ -21,6 +21,7 @@ import static com.omori.omorimod.client.FollowUpMotion.R_ARM_ROLL;
 import static com.omori.omorimod.client.FollowUpMotion.R_ARM_SPIN;
 import static com.omori.omorimod.client.FollowUpMotion.R_ARM_YAW;
 import static com.omori.omorimod.client.FollowUpMotion.R_ELBOW;
+import static com.omori.omorimod.client.FollowUpMotion.R_TWIST;
 import static com.omori.omorimod.client.FollowUpMotion.R_WRIST;
 import static com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH;
 import static com.omori.omorimod.client.FollowUpMotion.TORSO_ROLL;
@@ -75,8 +76,17 @@ public final class SadMotion {
     private SadMotion() {
     }
 
-    /** Its knife turned over in its fist: held up beside its head (its point forward and down from there), and as it is driven in (its point down). */
-    static final float WRIST_OVER = 3.85F, WRIST_IN = 2.95F;
+    /**
+     * Its knife held to stab down with (STABBING STANCE): half a turn in its fist, no more: its handle through its fist,
+     * its butt out of the one side of it and its blade out of the other, square to its forearm (the user's: "el cuchillo
+     * atraviesta el brazo y el mango esta por fuera de la mano atravesando unicamente el filo": it was turned well past
+     * half a turn, folded back towards its elbow, to point ahead from a forearm that went back to its fist; so turned it
+     * went through its fist cornerwise, its butt out of one corner of it, its blade out of the back of its forearm). A
+     * little past half a turn as it is held up (its point lower than its fist), a little short of it as it is driven in
+     * (its point further on than its fist). And a quarter turn about its forearm ({@link Pose#twist}): out of the side of
+     * its fist that looks ahead as its arm is held up beside its head, not out to its side.
+     */
+    static final float WRIST_OVER = (float) Math.PI + 0.2F, WRIST_IN = (float) Math.PI - 0.4F, TWIST_AHEAD = (float) (Math.PI / 2) + 0.25F;
     /**
      * Its knife held the other way round before its neck: out of the bottom of its fist and folded back along its forearm
      * (a little off it: seen apart from its arm), opened out from it as its arm is swept through who struck, and after;
@@ -96,10 +106,28 @@ public final class SadMotion {
         return torso(v).transform(new Vector3f(x, y - 12, z)).add(0, 12, 0);
     }
 
-    /** Which way its knife points in that pose (the model's own space): out of its fist, cocked as its wrist says, its arm turned about itself as it is. */
+    /** Its forearm's own space in that pose, as the model's has it: its arm turned about itself as it is, its elbow bent. */
+    private static Quaternionf forearm(float[] v) {
+        return torso(v).mul(new Quaternionf().rotationZYX(v[R_ARM_ROLL], v[R_ARM_YAW], v[R_ARM_PITCH])).rotateY(v[R_ARM_SPIN]).rotateX(-v[R_ELBOW]);
+    }
+
+    /**
+     * Which way its knife points in that pose (the model's own space): out of its fist, cocked as its wrist says and turned
+     * about its forearm as its twist says (FollowUpMotion.inFist's), its arm turned about itself as it is.
+     */
     static Vector3f blade(float[] v) {
-        Vector3f out = new Vector3f(0, (float) Math.sin(v[R_WRIST]), -(float) Math.cos(v[R_WRIST]));
-        return torso(v).mul(new Quaternionf().rotationZYX(v[R_ARM_ROLL], v[R_ARM_YAW], v[R_ARM_PITCH])).rotateY(v[R_ARM_SPIN]).rotateX(-v[R_ELBOW]).transform(out);
+        float wrist = v[R_WRIST], twist = v[R_TWIST];
+        Vector3f out = new Vector3f(-(float) (Math.cos(wrist) * Math.sin(twist)), (float) Math.sin(wrist), -(float) (Math.cos(wrist) * Math.cos(twist)));
+        return forearm(v).transform(out);
+    }
+
+    /** A point of its knife as the game holds it (FollowUpMotion.TIP, BOLSTER: its knife arm's own space) where it is in that pose (the model's own space). */
+    static Vector3f onKnife(float[] v, float x, float y, float z) {
+        Vector3f held = FollowUpMotion.inFist(x, y, z, v[R_WRIST], v[R_TWIST]);
+        // (About its elbow, four pixels down its arm, as FollowUpMotion.hand has its fist.)
+        Vector3f shoulder = torso(v).transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
+        float e = -v[R_ELBOW], dy = held.y - 4, c = (float) Math.cos(e), s = (float) Math.sin(e);
+        return FollowUpMotion.armWay(v, v[R_ARM_SPIN]).transform(new Vector3f(held.x, 4 + dy * c - held.z * s, dy * s + held.z * c)).add(shoulder);
     }
 
     /**
@@ -285,41 +313,76 @@ public final class SadMotion {
 
     // ---------------------------------------------------------------- STABBING STANCE
 
-    /** Its knife arm bent and up, its fist beside its head, its knife out of the bottom of its fist; its other arm let down at its side; its head and its chest to the front. */
-    private static final Pose RAISED = raising(0, Float.NaN);
-    /** ...and all the way charged: drawn back that much further, tighter (its arm turned about itself as it is there: nothing of it turns as it is drawn). */
-    private static final Pose TAUT = raising(1, RAISED.v[R_ARM_SPIN]);
+    /**
+     * Its knife arm bent and up: its upper arm out to its side and a little up, its forearm standing on it, its fist beside
+     * its head; its knife out of the bottom of its fist, ahead and a little down; its other arm let down at its side; its
+     * head and its chest to the front.
+     */
+    private static final Pose RAISED = raising(0);
+    /** ...and all the way charged: drawn that much higher and further back, its forearm upright, its knife level. */
+    private static final Pose TAUT = raising(1);
 
-    private static Pose raising(float taut, float spin) {
+    private static Pose raising(float taut) {
         // (Its chest hardly turned, and its head not at all: it looks at what it is about to stab. Its other arm hangs,
         // a little bent, a little back as its knife is drawn tight: it was held out before it.)
-        Pose p = pose().torso(0.05F + 0.03F * taut, 0.1F + 0.08F * taut, -0.02F).head(0.03F, 0, 0)
-                .rArm(-2.6F, 0.45F, 0.2F, 1.7F).lArm(0.1F + 0.08F * taut, 0.05F, -0.12F, 0.28F + 0.1F * taut)
-                .rLeg(0.2F, 0.22F, 0.03F, 0.3F).lLeg(-0.24F, -0.14F, -0.03F, 0.38F).root(0, 0, -0.02F).wrist(WRIST_OVER);
-        // (Its fist beside its head, over its shoulder; higher and further back as it is drawn tight; its knife straight
-        // before it from there, a little down.)
-        Vector3f to = onChest(p.v, -7.0F, -4.6F - 0.8F * taut, 0.6F + 1.4F * taut);
-        return Float.isNaN(spin) ? aimed(p, to, new Vector3f(0, 0.2F, -0.98F), 0) : reach(p.spin(spin), false, to);
+        // Its knife arm: lifted out to its side (its roll: a little over a quarter turn, its elbow higher than its
+        // shoulder) and turned about itself for its elbow to fold upwards (its spin: a quarter turn), its forearm up from
+        // there, a little in towards its head and a little forward; drawn tight: its elbow higher and back, its forearm
+        // upright.
+        return pose().torso(0.05F + 0.03F * taut, 0.1F + 0.08F * taut, -0.02F).head(0.03F, 0, 0)
+                .rArm(-0.05F + 0.17F * taut, 0, 2.05F + 0.1F * taut, 1.22F - 0.12F * taut).spin(1.4F + 0.17F * taut)
+                .lArm(0.1F + 0.08F * taut, 0.05F, -0.12F, 0.28F + 0.1F * taut)
+                .rLeg(0.2F, 0.22F, 0.03F, 0.3F).lLeg(-0.24F, -0.14F, -0.03F, 0.38F).root(0, 0, -0.02F).wrist(WRIST_OVER).twist(TWIST_AHEAD);
     }
 
     /**
-     * That pose's knife arm put so that its fist is at {@code to} and its knife points along {@code way} as nearly as it
-     * can (the model's space): its arm turned about itself for that, as little from {@code near} as does it, and the rest of
-     * it moved to have its fist there all the same.
+     * That pose's knife arm moved by little from how it is put (its pitch, its roll and its elbow in turn: never the long
+     * way round from there) until its fist is at {@code to} (the model's space). The pose.
      */
-    private static Pose aimed(Pose p, Vector3f to, Vector3f way, float near) {
+    private static Pose brought(Pose at, Vector3f to) {
+        float[] v = at.v;
+        int[] moves = {R_ARM_PITCH, R_ARM_ROLL, R_ELBOW};
+        float off = FollowUpMotion.hand(v).distance(to);
+        for (float step = 0.3F; step > 0.003F; step *= 0.6F) {
+            for (int round = 0; round < 10; round++) {
+                boolean better = false;
+                for (int move : moves) {
+                    for (int way = -1; way <= 1; way += 2) {
+                        float was = v[move];
+                        v[move] = move == R_ELBOW ? Math.max(0.05F, Math.min(2.4F, was + way * step)) : was + way * step;
+                        float now = FollowUpMotion.hand(v).distance(to);
+                        if (now < off - 1e-4F) {
+                            off = now;
+                            better = true;
+                        } else {
+                            v[move] = was;
+                        }
+                    }
+                }
+                if (!better) {
+                    break;
+                }
+            }
+        }
+        return at;
+    }
+
+    /**
+     * ...and turned about itself, as little from how it is put as does it, for its knife to point along {@code way} as
+     * nearly as it can (the model's space), its fist at {@code to} all the same.
+     */
+    private static Pose aimed(Pose p, Vector3f to, Vector3f way) {
         way.normalize();
-        float best = near, least = Float.MAX_VALUE;
-        for (float spin = near - 1.4F; spin <= near + 1.4F; spin += 0.05F) {
-            Pose tried = p.copy().spin(spin);
-            reach(tried, false, to);
-            float off = (1 - blade(tried.v).dot(way)) + 0.08F * Math.abs(spin - near) + 0.2F * FollowUpMotion.hand(tried.v).distance(to);
+        float near = p.v[R_ARM_SPIN], best = near, least = Float.MAX_VALUE;
+        for (float spin = near - 1.2F; spin <= near + 1.2F; spin += 0.04F) {
+            Pose tried = brought(p.copy().spin(spin), to);
+            float off = (1 - blade(tried.v).dot(way)) + 0.04F * Math.abs(spin - near) + 0.2F * FollowUpMotion.hand(tried.v).distance(to);
             if (off < least) {
                 least = off;
                 best = spin;
             }
         }
-        return reach(p.spin(best), false, to);
+        return brought(p.spin(best), to);
     }
 
     /**
@@ -335,27 +398,34 @@ public final class SadMotion {
         float breath = (float) Math.sin(t * 0.2F), tense = k * k * (float) Math.sin(t * 2.9F);
         v[TORSO_PITCH] += 0.015F * breath;
         v[L_ARM_PITCH] += 0.025F * breath;
-        v[R_ARM_PITCH] += 0.012F * breath + 0.012F * tense;
-        v[R_ARM_ROLL] += 0.01F * tense;
+        v[R_ARM_ROLL] += 0.012F * breath + 0.012F * tense;
+        v[R_ARM_PITCH] += 0.01F * tense;
         v[ROOT_Y] += 0.004F * breath;
     }
 
     /**
      * A stab of its STABBING STANCE (it lands on tick {@code at}; {@code length} ticks in all): from up beside its head
-     * its knife is drawn a little further back, then driven forward and down into what is before it, point first, its
-     * shoulder and a stride behind it; pressed in a moment more; drawn out; and back up beside its head.
+     * its knife is drawn a little further back; then its elbow comes up and over its shoulder and its fist is brought
+     * down before it as a hammer is, its point first, into what stands there from above, its shoulder and a stride behind
+     * it; pressed in a moment more; drawn out; and back up beside its head.
      */
     public static Clip stab(float at, float length) {
         Pose wound = TAUT.copy();
         wound.v[TORSO_YAW] += 0.14F;
-        wound.v[R_ARM_PITCH] -= 0.1F;
-        Pose driven = pose().torso(0.4F, -0.5F, 0.05F).head(-0.2F, 0, 0).rArm(-1.5F, -0.15F, 0.06F, 0.5F).lArm(0.5F, -0.12F, -0.4F, 0.85F)
-                .rLeg(0.5F, 0.22F, 0.02F, 0.16F).lLeg(-0.6F, -0.12F, -0.02F, 0.74F).root(0, 0, 0.22F).wrist(WRIST_IN);
-        // (Its fist out before it at its own shoulders' height: its knife down and forward into the chest of what stands there.)
-        aimed(driven, new Vector3f(-0.8F, 0.4F, -11.6F), new Vector3f(0, 0.8F, -0.6F), RAISED.v[R_ARM_SPIN]);
+        wound.v[R_ARM_PITCH] += 0.1F;
+        wound.v[R_ARM_ROLL] += 0.08F;
+        // (Brought down as a hammer is: its chest thrown forward and round, its right shoulder first, takes its arm there;
+        // of its arm itself, its elbow stays up and out at its side, as it was held, and its forearm comes over from
+        // standing up on it to lying across before its chest, turned about its upper arm, its fist a little under its
+        // own shoulders' height before it, the side of its fist its knife is out of looking down: its point down and
+        // forward into the chest of what stands before it.)
+        Pose driven = pose().torso(0.4F, -0.5F, 0.05F).head(-0.2F, 0, 0).rArm(0.1F, 0, 2.1F, 1.7F).spin(0.6F).lArm(0.5F, -0.12F, -0.4F, 0.85F)
+                .rLeg(0.5F, 0.22F, 0.02F, 0.16F).lLeg(-0.6F, -0.12F, -0.02F, 0.74F).root(0, 0, 0.22F).wrist(WRIST_IN).twist(TWIST_AHEAD);
+        aimed(driven, new Vector3f(-1.0F, 1.0F, -12.4F), new Vector3f(0, 0.85F, -0.52F));
         Pose pressed = driven.copy();
+        // (Pressed in: its chest further over, its forearm a little further down about its upper arm.)
         pressed.v[TORSO_PITCH] += 0.07F;
-        pressed.v[R_ARM_PITCH] += 0.14F;
+        pressed.v[R_ARM_SPIN] -= 0.14F;
         pressed.v[R_ELBOW] = Math.max(0.1F, pressed.v[R_ELBOW] - 0.1F);
         pressed.root(0, -0.01F, 0.26F);
         Pose out = pressed.towards(RAISED, 0.5F);
@@ -363,31 +433,56 @@ public final class SadMotion {
                 .clip(length, 0, 0, true, false).blows(new float[]{at}, 1.0F, 1.0F);
     }
 
+
     /**
      * For tests: that pose's hold of its knife in numbers (the model's own space: pixels, x to its left, y down from its
      * neck, z back): where its knife hand is (0 to 2), its elbow (3 to 5), its other hand (6 to 8); which way its blade
-     * points (9 to 11) and which way its edge looks (12 to 14); and how deep inside its own forearm the worst of its blade
-     * is (15: pixels; none: all of it outside its arm).
+     * points (9 to 11) and which way its edge looks (12 to 14); how deep inside its own forearm the worst of its blade
+     * is (15: pixels; none: all of it outside its arm); how much of its handle is inside its fist (16: pixels of it within
+     * the last three pixels of its forearm; a fist is four across); how far outside its arm its blade begins (17: pixels;
+     * negative: that deep inside it); and how far out of its fist its handle's butt is (18: pixels; negative: inside it).
      */
     public static float[] holdForTests(float[] v) {
         Vector3f fist = FollowUpMotion.hand(v), elbow = FollowUpMotion.elbow(v), other = AngryMotion.leftHand(v), blade = blade(v);
-        float wrist = v[R_WRIST], over = v[FollowUpMotion.R_FLIP];
-        // (Its edge: down its arm as it holds it, turned over about its own length, then with its knife in its fist.)
-        Vector3f edge = new Vector3f(-(float) Math.sin(over), (float) Math.cos(over), 0).rotateX(wrist);
-        torso(v).mul(new Quaternionf().rotationZYX(v[R_ARM_ROLL], v[R_ARM_YAW], v[R_ARM_PITCH])).rotateY(v[R_ARM_SPIN]).rotateX(-v[R_ELBOW]).transform(edge);
+        float wrist = v[R_WRIST], twist = v[R_TWIST], over = v[FollowUpMotion.R_FLIP];
+        // (Its edge: down its arm as it holds it, turned over about its own length, then with its knife in its fist and
+        // about its forearm.)
+        Vector3f edge = new Vector3f(-(float) Math.sin(over), (float) Math.cos(over), 0).rotateX(wrist).rotateY(twist);
+        forearm(v).transform(edge);
+        float[] tip = FollowUpMotion.TIP, heel = FollowUpMotion.BOLSTER, butt = FollowUpMotion.BUTT;
         // Its blade, from where it begins to its point, in its forearm's own space (a box from its elbow, four pixels down
         // its arm, to its end at ten, two pixels to each side of its middle): how far in from the nearest face of that.
-        float out = FollowUpMotion.gripOut(wrist), from = FollowUpMotion.GRIP_Z - FollowUpMotion.BOLSTER[2], to = FollowUpMotion.GRIP_Z - FollowUpMotion.TIP[2];
         float inside = 0;
         for (int i = 0; i <= 12; i++) {
-            float s = from + (to - from) * i / 12F;
-            float y = FollowUpMotion.GRIP_Y + s * (float) Math.sin(wrist), z = FollowUpMotion.GRIP_Z + out - s * (float) Math.cos(wrist);
-            inside = Math.max(inside, Math.min(Math.min(2 - Math.abs(z), 10 - y), y - 4));
+            float k = i / 12F;
+            inside = Math.max(inside, depth(FollowUpMotion.inFist(heel[0] + (tip[0] - heel[0]) * k, heel[1] + (tip[1] - heel[1]) * k, heel[2] + (tip[2] - heel[2]) * k,
+                    wrist, twist), 4));
         }
-        return new float[]{fist.x, fist.y, fist.z, elbow.x, elbow.y, elbow.z, other.x, other.y, other.z, blade.x, blade.y, blade.z, edge.x, edge.y, edge.z, inside};
+        // Its handle, from its butt to where its blade begins: how much of it is inside its fist.
+        float handle = new Vector3f(heel[0] - butt[0], heel[1] - butt[1], heel[2] - butt[2]).length(), held = 0;
+        int pieces = 60;
+        for (int i = 0; i < pieces; i++) {
+            float k = (i + 0.5F) / pieces;
+            if (depth(FollowUpMotion.inFist(butt[0] + (heel[0] - butt[0]) * k, butt[1] + (heel[1] - butt[1]) * k, butt[2] + (heel[2] - butt[2]) * k, wrist, twist), 7) > 0) {
+                held += handle / pieces;
+            }
+        }
+        float heelOut = -depth(FollowUpMotion.inFist(heel[0], heel[1], heel[2], wrist, twist), 4);
+        float buttOut = -depth(FollowUpMotion.inFist(butt[0], butt[1], butt[2], wrist, twist), 7);
+        return new float[]{fist.x, fist.y, fist.z, elbow.x, elbow.y, elbow.z, other.x, other.y, other.z, blade.x, blade.y, blade.z, edge.x, edge.y, edge.z, inside,
+                held, heelOut, buttOut};
+    }
+
+    /**
+     * How deep a point is inside its forearm's box from {@code top} pixels down its arm to its end (its forearm's own
+     * space: four pixels across, from three to its right of its shoulder's joint to one to its left; two to each side of
+     * its middle from front to back); negative: that far outside it.
+     */
+    private static float depth(Vector3f p, float top) {
+        return Math.min(Math.min(p.x + 3, 1 - p.x), Math.min(Math.min(p.z + 2, 2 - p.z), Math.min(10 - p.y, p.y - top)));
     }
 
     /** Its knife arm's and its chest's things: what of a pose is its hold of its knife, whatever its legs do. */
-    static final int[] UPPER = {TORSO_PITCH, TORSO_YAW, TORSO_ROLL, R_ARM_PITCH, R_ARM_YAW, R_ARM_ROLL, R_ELBOW, R_ARM_SPIN, R_WRIST, FollowUpMotion.R_FLIP,
+    static final int[] UPPER = {TORSO_PITCH, TORSO_YAW, TORSO_ROLL, R_ARM_PITCH, R_ARM_YAW, R_ARM_ROLL, R_ELBOW, R_ARM_SPIN, R_WRIST, FollowUpMotion.R_FLIP, R_TWIST,
             L_ARM_PITCH, L_ARM_YAW, L_ARM_ROLL, L_ELBOW};
 }

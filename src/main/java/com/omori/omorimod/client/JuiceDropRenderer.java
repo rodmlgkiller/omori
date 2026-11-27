@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.juice.JuiceDropEntity;
 import com.omori.omorimod.juice.JuiceEntities;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -15,10 +16,15 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A drop of JUICE on the ground (juice/JuiceDropEntity; the user's: "tendra un tamaño variado ligeramente segun cuanto
@@ -38,6 +44,9 @@ import org.joml.Vector3f;
  * Its trail (the user's: "que tengan una trail de su mismo color al caer y al recogerse"): where it has been over its last
  * ticks ({@link JuiceDropEntity#been}), a square beam of its own colour from it back along its way, narrower and fainter
  * towards its end; only where it went fast enough (as it falls, as it is drawn in), nothing where it lies.
+ * <p>
+ * Drawn after the level's block entities, not with its creatures ({@link #onRenderLevel}): over the ground it lies on
+ * where that ground is drawn then, as the Vast Forest's is.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
@@ -62,6 +71,8 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
     /** For tests: how many have been drawn so far, how wide the last one was (blocks), and how many pieces of trail have been drawn. */
     private static int drawn, trailed;
     private static float lastWide;
+    /** How many are kept to be drawn in a frame at the most (juice/JuiceDrops lets forty lie at a time). */
+    private static final int MOST_LATER = 256;
 
     public JuiceDropRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -91,6 +102,18 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
         return SMALLEST + PER_POINT * (Mth.clamp(amount, 1, JuiceDropEntity.MOST) - 1);
     }
 
+    /**
+     * A drop as the game gave it to be drawn, kept until the rest of the level's things are (see {@link #onRenderLevel}):
+     * where ({@code at}: its own place before the camera, as the game had it then), which, at what moment of its tick, how
+     * wide and tall, how old, how long it still has; in which frame.
+     */
+    private record Later(PoseStack.Pose at, JuiceDropEntity drop, float partialTick, float wide, float tall, float age, float left, long frame) {
+    }
+
+    private static final List<Later> LATER = new ArrayList<>();
+    /** For tests: drawn at once, with the level's creatures, as they were (to see what that did: under the Vast Forest's ground). */
+    public static boolean atOnceForTests;
+
     @Override
     public void render(JuiceDropEntity drop, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         float age = drop.age() + partialTick, side = wide(drop.amount());
@@ -103,22 +126,61 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
         if (size <= 0.01F) {
             return;
         }
-        wide *= size;
-        tall *= size;
-        // (Its own light: nothing of the place's, nor of which way a face looks.)
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE));
-        trail(drop, partialTick, pose, out, wide, tall);
+        // Not drawn now, with the level's creatures, but after what is drawn after them (the user's: "las gotas de juice
+        // del suelo se renderizan por debajo de cosas como el suelo del vast forest"): what glows as it does is drawn
+        // without a word to the game of how near it is (RenderType.entityTranslucentEmissive writes no depth), so whatever
+        // is drawn later where it is goes over it, be it nearer or further; and the Vast Forest's ground, BLACK SPACE's
+        // floors and the like are drawn later: with the level's block entities (client/HeadspaceAnchorRenderer), which come
+        // after its creatures. A drop lying on such ground was painted over by the ground under it.
+        Later later = new Later(pose.last().copy(), drop, partialTick, wide * size, tall * size, age, left, Minecraft.getInstance().getFrameTimeNs());
+        if (atOnceForTests) {
+            draw(later, buffers.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE)));
+        } else if (LATER.size() < MOST_LATER) {
+            LATER.add(later);
+        }
+        super.render(drop, yaw, partialTick, pose, buffers, light);
+    }
+
+    /**
+     * The drops this frame gave to be drawn, drawn: after the level's block entities (and after what else of the mod's is
+     * drawn then: last of all that is), before its water and its glass, which still go over a drop behind them as they
+     * should. (One kept from another frame is of a camera that is not this one any more: let go.)
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || LATER.isEmpty()) {
+            return;
+        }
+        long frame = Minecraft.getInstance().getFrameTimeNs();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        // (Its own light: nothing of the place's, nor of which way a face looks. Asking for it here also has what was
+        // being drawn until now drawn first.)
+        RenderType type = RenderType.entityTranslucentEmissive(TEXTURE);
+        VertexConsumer out = buffers.getBuffer(type);
+        for (Later later : LATER) {
+            if (later.frame == frame && !later.drop.isRemoved()) {
+                draw(later, out);
+            }
+        }
+        buffers.endBatch(type);
+        LATER.clear();
+    }
+
+    private static void draw(Later later, VertexConsumer out) {
+        JuiceDropEntity drop = later.drop;
+        float wide = later.wide, tall = later.tall;
+        PoseStack.Pose at = later.at;
+        trail(drop, later.partialTick, at, out, wide, tall);
         // (Its inside first: seen through its outside.)
-        box(pose, out, wide * CORE, tall * CORE, (tall - tall * CORE) / 2, 0.5F, 1F, 0, 1, 0xFFFFFFFF);
-        box(pose, out, wide, tall, 0, 0, 0.5F, 0, 1, 0xB4FFFFFF);
+        box(at, out, wide * CORE, tall * CORE, (tall - tall * CORE) / 2, 0.5F, 1F, 0, 1, 0xFFFFFFFF);
+        box(at, out, wide, tall, 0, 0, 0.5F, 0, 1, 0xB4FFFFFF);
         // Its halo: about it, of its solid colour, hardly there, breathing.
-        float swell = 0.5F + 0.5F * Mth.sin(age * HALO_SWELLS + drop.getId() * 1.7F);
-        int haze = Math.round(HALO_ALPHA * (0.6F + 0.4F * swell) * Mth.clamp(left / JuiceDropEntity.GOES, 0, 1));
+        float swell = 0.5F + 0.5F * Mth.sin(later.age * HALO_SWELLS + drop.getId() * 1.7F);
+        int haze = Math.round(HALO_ALPHA * (0.6F + 0.4F * swell) * Mth.clamp(later.left / JuiceDropEntity.GOES, 0, 1));
         float haloWide = wide * (HALO + 0.12F * swell), haloTall = tall * (HALO + 0.12F * swell);
-        box(pose, out, haloWide, haloTall, (tall - haloTall) / 2, SOLID_U, SOLID_U, SOLID_V, SOLID_V, haze << 24 | 0xFFFFFF);
+        box(at, out, haloWide, haloTall, (tall - haloTall) / 2, SOLID_U, SOLID_U, SOLID_V, SOLID_V, haze << 24 | 0xFFFFFF);
         drawn++;
         lastWide = wide;
-        super.render(drop, yaw, partialTick, pose, buffers, light);
     }
 
     /**
@@ -126,7 +188,7 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
      * the last two of them at this moment: as long whatever the moment), a square beam, each piece of it only as clear as
      * it went fast there.
      */
-    private static void trail(JuiceDropEntity drop, float partialTick, PoseStack pose, VertexConsumer out, float wide, float tall) {
+    private static void trail(JuiceDropEntity drop, float partialTick, PoseStack.Pose at, VertexConsumer out, float wide, float tall) {
         Vec3[] been = drop.been();
         if (been == null) {
             return;
@@ -137,13 +199,12 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
         float[] fast = new float[n + 1];
         points[0] = new Vector3f(0, tall / 2, 0);
         for (int k = 1; k <= n; k++) {
-            Vec3 at = k < n ? been[k] : been[n + 1].lerp(been[n], partialTick);
-            points[k] = new Vector3f((float) (at.x - here.x), (float) (at.y - here.y) + tall / 2, (float) (at.z - here.z));
+            Vec3 was = k < n ? been[k] : been[n + 1].lerp(been[n], partialTick);
+            points[k] = new Vector3f((float) (was.x - here.x), (float) (was.y - here.y) + tall / 2, (float) (was.z - here.z));
             // (How fast it went there: over the tick that ended there.)
             fast[k] = Mth.clamp(((float) been[k - 1].distanceTo(been[k]) - TRAIL_SLOW) / (TRAIL_FAST - TRAIL_SLOW), 0, 1);
         }
         fast[0] = fast[1];
-        PoseStack.Pose at = pose.last();
         for (int k = 0; k < n; k++) {
             float near = 1 - (float) k / n, far = 1 - (float) (k + 1) / n;
             float a0 = TRAIL_ALPHA * near * fast[k], a1 = TRAIL_ALPHA * far * fast[k + 1];
@@ -184,9 +245,8 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
      * {@code u1} of the texture's width, {@code v0} to {@code v1} of its height), each as bright as a face that looks that
      * way is of itself.
      */
-    private static void box(PoseStack pose, VertexConsumer out, float wide, float tall, float up, float u0, float u1, float v0, float v1, int colour) {
+    private static void box(PoseStack.Pose at, VertexConsumer out, float wide, float tall, float up, float u0, float u1, float v0, float v1, int colour) {
         float h = wide / 2, y0 = up, y1 = up + tall;
-        PoseStack.Pose at = pose.last();
         // Up, down, north, south, west, east.
         face(out, at, -h, y1, -h, -h, y1, h, h, y1, h, h, y1, -h, 0, 1, 0, u0, u1, v0, v1, shade(colour, TOP));
         face(out, at, -h, y0, h, -h, y0, -h, h, y0, -h, h, y0, h, 0, -1, 0, u0, u1, v0, v1, shade(colour, UNDER));

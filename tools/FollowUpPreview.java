@@ -127,8 +127,8 @@ public class FollowUpPreview {
             }
             float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : clip.length;
             float step = a.length > 4 ? Float.parseFloat(a[4]) : 1;
-            for (float view : new float[]{90, 35}) {
-                sheet(new File(out, name + (view == 90 ? "_side" : "_front") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
+            for (float view : views()) {
+                sheet(new File(out, name + viewName(view) + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
                         clip::sample, (int[]) c[2], (int[]) c[3], first, last, step, view);
             }
             System.out.println(name + ": " + clip.length + " ticks");
@@ -138,8 +138,8 @@ public class FollowUpPreview {
             float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : 46;
             float step = a.length > 4 ? Float.parseFloat(a[4]) : 2;
             Motion guard = (t, v) -> AngryMotion.guard(t, Math.min(1, t / 40F), v);
-            for (float view : new float[]{90, 35}) {
-                sheet(new File(out, "guard" + (view == 90 ? "_side" : "_front") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
+            for (float view : views()) {
+                sheet(new File(out, "guard" + viewName(view) + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
                         guard, new int[0], null, first, last, step, view);
             }
             System.out.println("guard");
@@ -163,8 +163,8 @@ public class FollowUpPreview {
             if (only == null || only.equals(name)) {
                 float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : 28;
                 float step = a.length > 4 ? Float.parseFloat(a[4]) : 4;
-                for (float view : new float[]{90, 35}) {
-                    sheet(new File(out, name + (view == 90 ? "_side" : "_front") + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
+                for (float view : views()) {
+                    sheet(new File(out, name + viewName(view) + (a.length > 2 ? "_" + (int) first + "_" + (int) last : "") + ".png"),
                             (Motion) hold[1], new int[0], null, first, last, step, view);
                 }
                 System.out.println(name);
@@ -200,6 +200,27 @@ public class FollowUpPreview {
                         drive, marks, null, first, last, step, view);
             }
         }
+    }
+
+    /**
+     * From where each sheet is drawn (degrees round to its right from before it): from its right side and from before it;
+     * or as -Dviews=90,35,180,270 says (180: from behind it; 270: from its left); -Dabove=30 looks down on it by that much.
+     */
+    static float[] views() {
+        String said = System.getProperty("views");
+        if (said == null) {
+            return new float[]{90, 35};
+        }
+        String[] each = said.split(",");
+        float[] views = new float[each.length];
+        for (int i = 0; i < each.length; i++) {
+            views[i] = Float.parseFloat(each[i].trim());
+        }
+        return views;
+    }
+
+    static String viewName(float view) {
+        return view == 90 ? "_side" : view == 35 ? "_front" : view == 180 ? "_behind" : "_v" + Math.round(view);
     }
 
     static void sheet(File file, Motion clip, int[] marks, int[] jolts, float first, float last, float step, float view) throws Exception {
@@ -255,7 +276,7 @@ public class FollowUpPreview {
         Matrix4f root = new Matrix4f()
                 .translate(v[FollowUpMotion.ROOT_X] * 16, (v[FollowUpMotion.ROOT_Y] - FollowUpMotion.drop(v)) * 16, v[FollowUpMotion.ROOT_Z] * 16)
                 .rotateY(v[FollowUpMotion.ROOT_YAW]).rotateX(v[FollowUpMotion.ROOT_PITCH]);
-        Matrix4f seen = new Matrix4f().rotateY((float) Math.toRadians(view)).mul(root)
+        Matrix4f seen = new Matrix4f().rotateX((float) Math.toRadians(Float.parseFloat(System.getProperty("above", "0")))).rotateY((float) Math.toRadians(view)).mul(root)
                 // (The model's own space, its y down and its z back, into that: left, up, forward.)
                 .translate(0, 24, 0).scale(1, -1, -1);
         Color skin = new Color(0xE9C9A6), hair = new Color(0x22222A), shirt = new Color(0xF2F2F4), shirtDark = new Color(0xC9CAD2),
@@ -281,7 +302,10 @@ public class FollowUpPreview {
                 // Its knife as it holds it (FollowUpMotion.GRIP_*, TIP, BOLSTER: its pictures as the game holds them), cocked
                 // in its fist as the motion says: its handle, its blade (out past its handle on its edge's side, down its arm), its point (red); its edge marked (cyan).
                 Matrix4f knife = knife(lower, v);
-                box(faces, new Matrix4f(knife), -1.3F, 9.1F, -3.0F, -0.7F, 10.1F, 1.2F, new Color(0x2A2A2E));
+                // (Its handle as its pictures have it, from its butt, marked orange, behind where it is held, to where its
+                // blade begins: longer than a fist is wide, so one end of it or the other is always to be seen.)
+                box(faces, new Matrix4f(knife), -1.3F, 9.3F, -4.1F, -0.7F, 10.7F, 1.3F, new Color(0x2A2A2E));
+                box(faces, new Matrix4f(knife), -1.35F, 9.5F, 1.3F, -0.65F, 11.0F, 1.9F, new Color(0xF08A24));
                 box(faces, new Matrix4f(knife), -1.4F, 9.0F, -11.6F, -0.6F, 11.6F, -3.2F, blade);
                 box(faces, new Matrix4f(knife), -1.5F, 11.6F, -11.6F, -0.5F, 12.05F, -4.4F, new Color(0x35D6E8));
                 box(faces, new Matrix4f(knife), -1.5F, 9.0F, -12.8F, -0.5F, 10.2F, -11.6F, new Color(0xE23A3A));
@@ -307,11 +331,12 @@ public class FollowUpPreview {
 
     /**
      * Its knife's own space: its forearm's, turned at its wrist about where it holds it (FollowUpMotion.GRIP_*), out of the
-     * back of its fist as it is folded back (FollowUpMotion.gripOut), turned over about its own length (its flip): as
-     * client/BentLimbs.toForearm draws it.
+     * back of its fist as it is folded back (FollowUpMotion.gripOut), turned over about its own length (its flip); all of
+     * that turned about its forearm's own length (its twist): as client/BentLimbs.toForearm draws it.
      */
     static Matrix4f knife(Matrix4f forearm, float[] v) {
-        return new Matrix4f(forearm).translate(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(v[FollowUpMotion.R_WRIST]))
+        return new Matrix4f(forearm).translate(FollowUpMotion.GRIP_X, 0, 0).rotateY(v[FollowUpMotion.R_TWIST]).translate(-FollowUpMotion.GRIP_X, 0, 0)
+                .translate(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(v[FollowUpMotion.R_WRIST]) + FollowUpMotion.heldOut(v[FollowUpMotion.R_WRIST]))
                 .rotateX(v[FollowUpMotion.R_WRIST]).rotateZ(v[FollowUpMotion.R_FLIP])
                 .translate(-FollowUpMotion.GRIP_X, -FollowUpMotion.GRIP_Y, -FollowUpMotion.GRIP_Z);
     }

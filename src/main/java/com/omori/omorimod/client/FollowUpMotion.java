@@ -34,7 +34,7 @@ public final class FollowUpMotion {
             HEAD_PITCH = 8, HEAD_YAW = 9, HEAD_ROLL = 10, R_ARM_PITCH = 11, R_ARM_YAW = 12, R_ARM_ROLL = 13, R_ELBOW = 14,
             L_ARM_PITCH = 15, L_ARM_YAW = 16, L_ARM_ROLL = 17, L_ELBOW = 18, R_LEG_PITCH = 19, R_LEG_YAW = 20, R_LEG_ROLL = 21, R_KNEE = 22,
             L_LEG_PITCH = 23, L_LEG_YAW = 24, L_LEG_ROLL = 25, L_KNEE = 26, GROUND = 27, R_ARM_SPIN = 28, L_ARM_SPIN = 29, R_WRIST = 30,
-            R_FLIP = 31, CHANNELS = 32;
+            R_FLIP = 31, R_TWIST = 32, CHANNELS = 33;
     /**
      * How far a head goes from the chest it stands on (radians): back (its face up), forward (its chin down), round to
      * either side, tilted to either shoulder. About what a neck does: half of a right angle at most, a little more round.
@@ -185,6 +185,18 @@ public final class FollowUpMotion {
          */
         Pose flip(float turned) {
             v[R_FLIP] = turned;
+            return this;
+        }
+
+        /**
+         * Its knife turned about its forearm's own length, fist and all (none: as it holds it, its blade in the plane its
+         * arm bends in): which side of its fist its blade comes out of. A fist has no say in that as the game draws an arm
+         * (a square post, the same from each side), and an arm bent up beside its head has its knife, out of the bottom of
+         * its fist, pointing along its own upper arm: out to its side. A quarter turn: out of its fist's inner side
+         * instead, which is what looks ahead there ({@link #inFist}).
+         */
+        Pose twist(float turned) {
+            v[R_TWIST] = turned;
             return this;
         }
 
@@ -418,6 +430,13 @@ public final class FollowUpMotion {
      */
     public static final float GRIP_X = -1, GRIP_Y = 9.6F, GRIP_Z = -1;
     public static final float[] TIP = {-1, 9.46F, -12.61F}, BOLSTER = {-1, 9.66F, -4.23F};
+    /**
+     * Its handle's own end, behind where it is held (its held pictures' lower left end, as the game puts them in a hand):
+     * a little over six pixels from where its blade begins, which is more than a fist is across (four), so that some of
+     * its handle is always to be seen out of a fist: its butt behind it as the game holds it; out of the other side of
+     * its fist from its blade, held the other way round.
+     */
+    public static final float[] BUTT = {-1, 10.46F, 1.87F};
     /** Its edge's way as it holds it (its knife arm's own space). */
     public static final float[] EDGE = {0, 1, 0};
     /** How far its knife is cocked in its fist: drawn back for a cut, as it cuts, after (radians: a quarter turn, straight out). */
@@ -441,6 +460,39 @@ public final class FollowUpMotion {
         // middle to its back; its blade's own back, a little over half a pixel from its middle line.)
         float bolster = GRIP_Z - BOLSTER[2];
         return Math.max(0, 2.3F - GRIP_Z - bolster * (float) Math.cos(folded) + 0.6F * (float) Math.sin(folded));
+    }
+
+    /**
+     * How much further towards its blade a knife is held that is out of the bottom of its fist, square to its forearm or
+     * about (pixels; cocked about half a turn: none much short of that, and none folded back along its forearm, which is
+     * {@link #gripOut}'s). Its handle is longer than a fist is across ({@link #BUTT}): turned about where it is held
+     * alone, its blade begins at its fist's very side and all that is over of its handle is out of the other side of it,
+     * a third of it; so much of it is let out on its blade's side instead (its handle's light band, as a guard before
+     * its fist), about as much each way.
+     */
+    public static float heldOut(float wrist) {
+        float in = Math.max(0, Math.min(1, (wrist - 2.45F) / 0.25F)), out = Math.max(0, Math.min(1, (wrist - (float) Math.PI - 0.3F) / 0.4F));
+        return HELD_OUT * in * in * (3 - 2 * in) * (1 - out * out * (3 - 2 * out));
+    }
+
+    private static final float HELD_OUT = 0.75F;
+
+    /**
+     * A point of its knife as the game holds it (pixels, its knife arm's own space) where it is with its knife cocked
+     * {@code wrist} in its fist (about where it holds it), held out of the back of its fist as far as that asks
+     * ({@link #gripOut}, {@link #heldOut}), and turned {@code twist} about its forearm's own length ({@link Pose#twist}:
+     * about the middle of its fist): in its forearm's own space still (its elbow not bent yet). What draws its knife and
+     * what says where it is all go by this (client/BentLimbs.toForearm does the same to what the game draws).
+     */
+    public static Vector3f inFist(float x, float y, float z, float wrist, float twist) {
+        float gy = y - GRIP_Y, gz = z - GRIP_Z, wc = (float) Math.cos(wrist), ws = (float) Math.sin(wrist);
+        float py = GRIP_Y + gy * wc - gz * ws, pz = GRIP_Z + gripOut(wrist) + heldOut(wrist) + gy * ws + gz * wc, px = x;
+        if (twist != 0) {
+            float dx = px - GRIP_X, tc = (float) Math.cos(twist), ts = (float) Math.sin(twist);
+            px = GRIP_X + dx * tc + pz * ts;
+            pz = -dx * ts + pz * tc;
+        }
+        return new Vector3f(px, py, pz);
     }
 
     /** Its knife arm's elbow in that pose (pixels, the model's own space): the middle of its arm, where it bends. */
@@ -504,10 +556,9 @@ public final class FollowUpMotion {
         Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
         Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
         // (As client/FollowUpClient.onForearm: turned at its wrist about where it holds it, then at its elbow.)
-        float gy = TIP[1] - GRIP_Y, gz = TIP[2] - GRIP_Z, wc = (float) Math.cos(v[R_WRIST]), ws = (float) Math.sin(v[R_WRIST]);
-        float y = GRIP_Y + gy * wc - gz * ws, z = GRIP_Z + gripOut(v[R_WRIST]) + gy * ws + gz * wc;
-        float dy = y - 4, c = (float) Math.cos(-v[R_ELBOW]), s = (float) Math.sin(-v[R_ELBOW]);
-        Vector3f point = armWay(v, v[R_ARM_SPIN]).transform(new Vector3f(TIP[0], 4 + dy * c - z * s, dy * s + z * c)).add(shoulder);
+        Vector3f tip = inFist(TIP[0], TIP[1], TIP[2], v[R_WRIST], v[R_TWIST]);
+        float dy = tip.y - 4, c = (float) Math.cos(-v[R_ELBOW]), s = (float) Math.sin(-v[R_ELBOW]);
+        Vector3f point = armWay(v, v[R_ARM_SPIN]).transform(new Vector3f(tip.x, 4 + dy * c - tip.z * s, dy * s + tip.z * c)).add(shoulder);
         return 24 - point.y - (drop(v) - v[ROOT_Y]) * 16;
     }
 

@@ -206,6 +206,44 @@ final class SadTests {
         }
     }
 
+    /** The colour in the very middle of the screen as it is drawn now (a small square of it: its red, green and blue, of 255). */
+    static float[] middleColour(Minecraft mc) {
+        try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            int w = image.getWidth(), h = image.getHeight(), box = Math.max(3, h / 120);
+            float r = 0, g = 0, b = 0;
+            for (int y = h / 2 - box; y < h / 2 + box; y++) {
+                for (int x = w / 2 - box; x < w / 2 + box; x++) {
+                    int abgr = image.getPixelRGBA(x, y);
+                    r += abgr & 255;
+                    g += abgr >> 8 & 255;
+                    b += abgr >> 16 & 255;
+                }
+            }
+            int n = 4 * box * box;
+            return new float[]{r / n, g / n, b / n};
+        }
+    }
+
+    /**
+     * How many of the screen's pixels, as it is drawn now, within that box of the GUI's own pixels ({@code x0}, {@code y0} to
+     * {@code x1}, {@code y1}) are that colour (each of its red, green and blue within {@code near} of it).
+     */
+    static int pixelsOf(Minecraft mc, int x0, int y0, int x1, int y1, int rgb, int near) {
+        try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            double scale = mc.getWindow().getGuiScale();
+            int count = 0;
+            for (int y = Math.max(0, (int) (y0 * scale)); y < Math.min(image.getHeight(), (int) (y1 * scale)); y++) {
+                for (int x = Math.max(0, (int) (x0 * scale)); x < Math.min(image.getWidth(), (int) (x1 * scale)); x++) {
+                    int abgr = image.getPixelRGBA(x, y), r = abgr & 255, g = abgr >> 8 & 255, b = abgr >> 16 & 255;
+                    if (Math.abs(r - (rgb >> 16 & 255)) <= near && Math.abs(g - (rgb >> 8 & 255)) <= near && Math.abs(b - (rgb & 255)) <= near) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+    }
+
     static float lightOf(com.mojang.blaze3d.platform.NativeImage image, int x0, int y0, int box) {
         float sum = 0;
         for (int y = y0; y < y0 + box; y++) {
@@ -1411,6 +1449,274 @@ final class SadTests {
         });
         step(10, () -> {
         });
+
+        // STABBING STANCE's hold of its knife, looked at from all round, close (the user's, with a picture of it from behind
+        // its right side: "el stabbing stance el cuchillo esta mal colocado y rotado el cuchillo atraviesta el brazo y el
+        // mango esta por fuera de la mano atravesando unicamente el filo").
+        section("sad.grip");
+        serverUntil(200, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.SadFollowUps.goingForTests(player) == null
+                && com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null && com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
+        commands(1, "emotion @s sad", clear, noDrops, "testplayer remove", arena, "effect clear @s", "followup energy 10", "time set noon", "kill @e[type=item,distance=..160]",
+                "summon minecraft:husk 1000.5 -60 1002.9 {NoAI:1b," + still + "}");
+        step(10, () -> {
+            own.run();
+            keysUp.run();
+        });
+        serverCheck(2, "(STABBING STANCE begun)", player -> restart.apply(player, stabbingStance));
+        until(40, "(this client knows: its knife up beside its head)", () -> {
+            int[] state = com.omori.omorimod.client.SadClient.stateForTests(mc.player);
+            return state != null && state[0] == 1 && state[2] >= 100;
+        });
+        until(160, "(its next stab charged all the way: its knife drawn tight)", () -> mc.player.getAttackStrengthScale(0) >= 1);
+        // As its own player sees it: from behind it (F5), and through its own eyes.
+        step(2, () -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            mc.options.hideGui = false;
+        });
+        step(6, () -> screenshot("omoritest_sad_grip_f5.png"));
+        step(1, () -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        step(6, () -> screenshot("omoritest_sad_grip_own.png"));
+        // From all round its fist, close: drawn tight (charged), and loose (its charge just begun).
+        Vec3 fist = new Vec3(1000.1, -58.38, 1000.75);
+        Object[][] round = {{"right", new Vec3(-1.3, 0.05, 0)}, {"back_right", new Vec3(-0.9, 0.2, -0.95)}, {"back", new Vec3(0.1, 0.15, -1.4)},
+                {"front", new Vec3(-0.1, 0.05, 1.5)}, {"front_right", new Vec3(-0.95, 0.1, 0.9)}, {"front_left", new Vec3(1.0, 0.15, 0.9)}, {"above", new Vec3(-0.05, 1.3, -0.25)}};
+        for (String charge : new String[]{"taut", "loose"}) {
+            if (charge.equals("loose")) {
+                step(1, () -> mc.player.resetAttackStrengthTicker());
+            }
+            step(1, () -> {
+                mc.options.hideGui = true;
+                com.omori.omorimod.client.KnifeSparkles.watchHeld = true;
+                seen[0] = com.omori.omorimod.client.KnifeSparkles.heldDrawn;
+            });
+            for (Object[] from : round) {
+                step(1, () -> {
+                    if (charge.equals("loose")) {
+                        mc.player.resetAttackStrengthTicker();
+                    }
+                    cameraAt(fist.add((Vec3) from[1]), fist);
+                });
+                step(3, () -> screenshot("omoritest_sad_grip_" + charge + "_" + from[0] + ".png"));
+            }
+            // Its hold in numbers: as its motion has it, and as the game draws its knife.
+            step(1, () -> {
+                float[] shown = com.omori.omorimod.client.SadClient.shownForTests(mc.player);
+                float[] hold = shown == null ? null : com.omori.omorimod.client.SadMotion.holdForTests(shown);
+                var drawnBlade = new org.joml.Vector3f(com.omori.omorimod.client.KnifeSparkles.heldTip).sub(com.omori.omorimod.client.KnifeSparkles.heldHandle).normalize();
+                // (Its motion's own ways, x to its left, y down, z back, are the world's east, down and north as it faces south.)
+                var saidBlade = hold == null ? new org.joml.Vector3f() : new org.joml.Vector3f(hold[9], -hold[10], -hold[11]);
+                LOGGER.info("[OMORITEST] STABBING STANCE's hold ({}): {} pixels of its handle inside its fist; its blade begins {} pixels outside its arm, the worst of it {} inside; "
+                                + "its butt {} out of its fist; its blade goes {} east, {} up, {} south as its motion says, {} {} {} as the game draws it; its edge looks {} up; "
+                                + "its fist {} to its right of its middle, {} over its neck, {} before it",
+                        charge, hold == null ? "-" : hold[16], hold == null ? "-" : hold[17], hold == null ? "-" : hold[15], hold == null ? "-" : hold[18], saidBlade.x, saidBlade.y,
+                        saidBlade.z, drawnBlade.x, drawnBlade.y, drawnBlade.z, hold == null ? "-" : -hold[13], hold == null ? "-" : -hold[0], hold == null ? "-" : -hold[1],
+                        hold == null ? "-" : -hold[2]);
+                check("its knife up beside its head (" + charge + "): its handle through its fist (three pixels of it or more inside, its butt out of the other side), its blade "
+                                + "beginning at its fist's side, none of it inside its arm",
+                        hold != null && hold[16] >= 3 && hold[17] >= 0 && hold[17] < 1.6F && hold[15] <= 0.01F && hold[18] > 0.3F && hold[18] < 1.6F);
+                check("...its blade ahead and a little down, out of the side of its fist that looks ahead; its edge down",
+                        hold != null && saidBlade.z > 0.85F && saidBlade.y < 0.05F && saidBlade.y > -0.55F && Math.abs(saidBlade.x) < 0.3F && hold[13] > 0.7F);
+                check("...and the game draws it so: its blade as its motion says it is (within a few degrees)",
+                        com.omori.omorimod.client.KnifeSparkles.heldDrawn > seen[0] && drawnBlade.dot(saidBlade) > 0.97F);
+                check("...its fist beside its head, over its shoulder: clear of its head's side, between its chin and its crown",
+                        hold != null && -hold[0] > 6.4F && -hold[0] < 9 && -hold[1] > 3.5F && -hold[1] < 7.5F && Math.abs(hold[2]) < 3);
+                com.omori.omorimod.client.KnifeSparkles.watchHeld = false;
+            });
+        }
+        // A stab of it, from its right side and from before it, moment by moment.
+        for (String from : new String[]{"right", "front_right"}) {
+            until(160, "(charged again)", () -> mc.player.getAttackStrengthScale(0) >= 1);
+            step(1, () -> cameraAt(from.equals("right") ? new Vec3(997.6, -58.6, 1001.4) : new Vec3(998.3, -58.5, 1003.2), new Vec3(1000.4, -58.9, 1001.3)));
+            serverCheck(1, "(a stab, seen from its " + from.replace('_', ' ') + ")", player -> {
+                done[0] = angryHusk(player, 1000.5, 1002.9);
+                done[0].invulnerableTime = 0;
+                fullSwing(player);
+                player.attack(done[0]);
+                return true;
+            });
+            for (int at : new int[]{1, 2, 3, 4, 6}) {
+                until(20, "(" + at + " ticks into its stab)", () -> com.omori.omorimod.client.SadClient.momentForTests(mc.player) >= at
+                        || com.omori.omorimod.client.SadClient.momentForTests(mc.player) < 0);
+                step(1, () -> {
+                    if (at == 2 && from.equals("right")) {
+                        float[] shown = com.omori.omorimod.client.SadClient.shownForTests(mc.player);
+                        float[] hold = shown == null ? null : com.omori.omorimod.client.SadMotion.holdForTests(shown);
+                        LOGGER.info("[OMORITEST] STABBING STANCE's stab, in: {} pixels of its handle inside its fist; its blade begins {} outside its arm, the worst of it {} inside; "
+                                        + "its blade goes {} down, {} forward", hold == null ? "-" : hold[16], hold == null ? "-" : hold[17], hold == null ? "-" : hold[15],
+                                hold == null ? "-" : hold[10], hold == null ? "-" : -hold[11]);
+                        check("its stab, driven in: its handle still through its fist, its blade out of the bottom of it, none of it inside its arm; its point down and forward",
+                                hold != null && hold[16] >= 2.6F && hold[17] >= 0 && hold[15] <= 0.01F && hold[10] > 0.6F && hold[11] < 0);
+                    }
+                    screenshot("omoritest_sad_grip_stab_" + from + "_" + at + ".png");
+                });
+            }
+        }
+        step(6, own);
+        serverCheck(2, "(STABBING STANCE over)", player -> {
+            com.omori.omorimod.followup.SadFollowUps.expireForTests(player);
+            return true;
+        });
+        step(10, () -> {
+        });
+
+        // JUICE lying on the Vast Forest's ground (the user's: "las gotas de juice del suelo se renderizan por debajo de cosas
+        // como el suelo del vast forest"): seen on it, not painted over by it.
+        section("sad.ground");
+        serverUntil(200, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.SadFollowUps.goingForTests(player) == null);
+        commands(1, "emotion @s sad", noDrops, "effect clear @s", "gamemode creative");
+        commands(30, forestTp(92, 30, 30, 1, 180, 20));
+        until(400, "(the Vast Forest there to be seen)", () -> mc.screen == null && mc.level != null && mc.level.dimension() == Headspace.LEVEL);
+        step(60, () -> {
+        });
+        Vec3[] lies = new Vec3[3];
+        // (What is seen in the middle of the screen from straight over each of three places on its ground: with nothing there,
+        // with a drop there drawn as they were, and drawn as they are now.)
+        float[][][] colours = new float[3][3][];
+        String[] ways = {"bare", "before", "now"};
+        serverCheck(2, "(three places on the Vast Forest's ground, before its feet)", player -> {
+            JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+            for (int i = 0; i < 3; i++) {
+                lies[i] = new Vec3(player.getX() + (i - 1) * 1.2, player.getY(), player.getZ() - 2.5);
+            }
+            return true;
+        });
+        for (int w = 0; w < ways.length; w++) {
+            int which = w;
+            String way = ways[w];
+            if (way.equals("before")) {
+                serverCheck(40, "(a drop of JUICE let fall on each: of one, of three and of five)", player -> {
+                    for (int i = 0; i < 3; i++) {
+                        com.omori.omorimod.juice.JuiceDropEntity.spawn(player.serverLevel(), lies[i].add(0, 0.6, 0), Vec3.ZERO, 1 + 2 * i, player.getUUID());
+                    }
+                    return true;
+                });
+                serverCheck(40, "...lying there, on it", player -> {
+                    var drops = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.juice.JuiceDropEntity.class, player.getBoundingBox().inflate(8));
+                    LOGGER.info("[OMORITEST] JUICE on the Vast Forest's ground: {} drops, at {} (the player's feet at {})", drops.size(),
+                            drops.stream().map(drop -> drop.position().toString()).toList(), player.position());
+                    return drops.size() == 3 && drops.stream().allMatch(drop -> drop.lain() > 0 && Math.abs(drop.getY() - player.getY()) < 0.3
+                            && java.util.Arrays.stream(lies).anyMatch(place -> place.distanceTo(drop.position()) < 0.35));
+                });
+            }
+            step(1, () -> {
+                mc.options.hideGui = true;
+                com.omori.omorimod.client.JuiceDropRenderer.atOnceForTests = way.equals("before");
+                seen[1] = com.omori.omorimod.client.JuiceDropRenderer.drawnForTests()[0];
+            });
+            for (int i = 0; i < 3; i++) {
+                int nth = i;
+                step(1, () -> cameraAt(lies[nth].add(0, 1.3, 0.01), lies[nth]));
+                step(4, () -> {
+                    colours[which][nth] = middleColour(mc);
+                    if (nth == 2) {
+                        screenshot("omoritest_sad_ground_" + way + "_above.png");
+                    }
+                });
+            }
+            step(1, () -> cameraAt(lies[1].add(0.3, 1.1, 2.4), lies[1]));
+            step(4, () -> screenshot("omoritest_sad_ground_" + way + "_seen.png"));
+            if (which > 0) {
+                step(1, () -> {
+                    boolean drawn = com.omori.omorimod.client.JuiceDropRenderer.drawnForTests()[0] > seen[1];
+                    float least = Float.MAX_VALUE, most = 0;
+                    for (int i = 0; i < 3; i++) {
+                        float[] c = colours[which][i], bare = colours[0][i];
+                        float apart = Math.abs(c[0] - bare[0]) + Math.abs(c[1] - bare[1]) + Math.abs(c[2] - bare[2]);
+                        least = Math.min(least, apart);
+                        most = Math.max(most, apart);
+                        LOGGER.info("[OMORITEST] JUICE on the Vast Forest's ground ({}), drop {}: where it is the screen is ({}, {}, {}); its ground alone was ({}, {}, {}): {} apart",
+                                way, i, c[0], c[1], c[2], bare[0], bare[1], bare[2], apart);
+                    }
+                    if (way.equals("before")) {
+                        check("drawn with the level's creatures, as they were: drawn, and painted over by the ground they lie on (where each is, the screen is as its ground alone was)",
+                                drawn && most < 12);
+                    } else {
+                        check("drawn after the level's block entities, as they are now: each seen on the ground it lies on (where it is, the screen is JUICE's, not its ground's)",
+                                drawn && least > 60);
+                    }
+                });
+            }
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.JuiceDropRenderer.atOnceForTests = false;
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        commands(1, noDrops, "gamemode survival", arena);
+        step(20, own);
+
+        // What a follow-up takes, written by its bubble on its wheel, in its emotion's own colour; and the ENERGY there is not
+        // said there any more (the user's: "la energia en el menu de skills tiene el texto en amarillo, haz que en su lugar tenga
+        // el texto del mismo color que la emocion actual del jugador y quita el indicador de: energy --/-- ya que la energy ya se
+        // muestra en otro sitio").
+        section("sad.cost");
+        serverUntil(200, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.SadFollowUps.goingForTests(player) == null);
+        commands(1, arena, "effect clear @s", "time set noon");
+        step(10, () -> {
+            own.run();
+            mc.player.setXRot(55);
+        });
+        int[][] emotionColours = {{0xFFFFFF}, {0xFFF07A}, {0xFFE552}, {0xFFD42E}, {0x8FBCFF}, {0x6F9BFF}, {0x5578F2}, {0xFF8A75}, {0xFF6450}, {0xF23D30}};
+        String[] emotions = {"neutral", "happy", "ecstatic", "manic", "sad", "depressed", "miserable", "angry", "enraged", "furious"};
+        for (int e = 0; e < emotions.length; e++) {
+            String emotion = emotions[e];
+            int colour = emotionColours[e][0];
+            commands(1, "emotion @s " + emotion, "followup energy 10");
+            step(6, () -> mc.setScreen(new SkillWheelScreen()));
+            step(6, () -> {
+                SkillWheelScreen wheel = (SkillWheelScreen) mc.screen;
+                Emotion feels = EmotionUtil.get(mc.player);
+                int[] drawn = wheel.costColoursForTests();
+                var first = com.omori.omorimod.followup.FollowUp.of(feels)[0];
+                int[] at = SkillWheelScreen.bubbleOffsetForTests(first);
+                int cx = mc.screen.width / 2 + at[0], cy = mc.screen.height / 2 + at[1];
+                int written = pixelsOf(mc, cx - 46, cy - 24 - 13, cx + 46, cy - 24 - 1, colour, 3);
+                // (Where the ENERGY there is was said: down on the left, between its skills.)
+                int ex = mc.screen.width / 2 - 92, ey = mc.screen.height / 2 + 47;
+                int yellow = pixelsOf(mc, ex - 36, ey - 12, ex + 36, ey + 12, 0xF4D35E, 3), white = pixelsOf(mc, ex - 36, ey - 12, ex + 36, ey + 12, 0xFFFFFF, 3);
+                LOGGER.info("[OMORITEST] wheel, {}: what its follow-ups take is written in {} {} {} (its emotion's: {}); {} of the screen's pixels by its first bubble are that; "
+                                + "where its ENERGY was said: {} yellow, {} white", emotion, Integer.toHexString(drawn[0]), Integer.toHexString(drawn[1]), Integer.toHexString(drawn[2]),
+                        Integer.toHexString(colour), written, yellow, white);
+                check(emotion.toUpperCase(java.util.Locale.ROOT) + ": what each of its follow-ups takes is written in its emotion's own colour, and seen so on the screen",
+                        feels.id().equals(emotion) && drawn[0] == (0xFF000000 | colour) && drawn[1] == drawn[0] && drawn[2] == drawn[0]
+                                && SkillWheelScreen.costColour(feels, true, false) == drawn[0] && written > 12);
+                check("...and the ENERGY there is is not said on its wheel any more (nothing written down on its left)", yellow == 0 && white == 0);
+                screenshot("omoritest_sad_cost_" + emotion + ".png");
+            });
+            if (emotion.equals("sad") || emotion.equals("furious")) {
+                // Without ENERGY enough: the same colour, dim (as its bubble is); the one ready: white.
+                step(1, () -> mc.setScreen(null));
+                commands(1, "followup energy 4");
+                step(6, () -> mc.setScreen(new SkillWheelScreen()));
+                step(6, () -> {
+                    SkillWheelScreen wheel = (SkillWheelScreen) mc.screen;
+                    Emotion feels = EmotionUtil.get(mc.player);
+                    int[] drawn = wheel.costColoursForTests();
+                    int dim = SkillWheelScreen.costColour(feels, false, false);
+                    LOGGER.info("[OMORITEST] wheel, {} with 4 ENERGY: written in {} {} {} (dim: {})", emotion, Integer.toHexString(drawn[0]), Integer.toHexString(drawn[1]),
+                            Integer.toHexString(drawn[2]), Integer.toHexString(dim));
+                    check("..." + emotion.toUpperCase(java.util.Locale.ROOT) + " with 4 ENERGY: what takes 3 in its colour, what takes 6 and 10 in the same, dim",
+                            drawn[0] == (0xFF000000 | colour) && drawn[1] == dim && drawn[2] == dim && dim != drawn[0]
+                                    && (dim >> 16 & 255) < (colour >> 16 & 255) && SkillWheelScreen.costColour(feels, true, true) == 0xFFFFFFFF);
+                    screenshot("omoritest_sad_cost_" + emotion + "_short.png");
+                });
+            }
+            step(1, () -> mc.setScreen(null));
+        }
+        step(1, () -> {
+            for (String language : new String[]{"en_us", "es_es"}) {
+                try (var in = mc.getResourceManager().open(ResourceLocation.fromNamespaceAndPath("omori", "lang/" + language + ".json"));
+                     var reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
+                    var texts = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+                    check("its wheel's word for the ENERGY there is is gone (" + language + "); what a follow-up takes still has its own",
+                            !texts.has("menu.omori.skills.followup.energy") && texts.has("menu.omori.skills.followup.cost"));
+                } catch (java.io.IOException e) {
+                    check("(reading " + language + ")", false);
+                }
+            }
+        });
+        commands(1, "emotion @s sad", "followup energy 10");
+        step(2, own);
 
         section("sad.end");
         step(1, () -> {

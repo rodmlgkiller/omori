@@ -2,7 +2,6 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.battle.BattleState;
 import com.omori.omorimod.battle.OmoriBattle;
 import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.emotion.EmotionUtil;
@@ -42,7 +41,9 @@ import java.util.Locale;
  * <p>
  * Once OMORI has its follow-ups (followup/FollowUps; the user's): their three bubbles too, as OMORI's own follow-up
  * bubbles (textures/gui/followup, tools/FollowUpArt), between its skills: ATTACK AGAIN up on the left, TRIP up on the
- * right, FINAL STRIKE down on the right, each with the ENERGY it takes; down on the left, the ENERGY there is. Pointed at
+ * right, FINAL STRIKE down on the right, each with the ENERGY it takes, written in its emotion's colour
+ * ({@link #costColour}). The ENERGY there is is not said here (it was, down on the left; the user's: "quita el
+ * indicador de: energy --/-- ya que la energy ya se muestra en otro sitio": its own bar, client/EnergyBar). Pointed at
  * with the mouse over them (or 5, 6, 7) and chosen as a skill is: made ready (the one ready already: put away). They can't
  * be used while its ENERGY bar is hidden, or without ENERGY enough: drawn half see-through then. Their colour is by what
  * OMORI feels ({@link #tint}).
@@ -57,14 +58,15 @@ public class SkillWheelScreen extends Screen {
     private static final double DEAD_ZONE = 18;
     private static final ResourceLocation HAND = OmoriSprites.rl("textures/menu/hand.png");
     private static final int HAND_W = 29, HAND_H = 14;
-    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF6F6F6F, JUICE_COLOR = 0xFF7FE0D8, RED = 0xFFE03C3C, ENERGY_COLOR = 0xFFF4D35E;
+    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF6F6F6F, JUICE_COLOR = 0xFF7FE0D8, RED = 0xFFE03C3C;
+    /** How bright what a follow-up takes is written while it can't be used (of its emotion's colour: 1). */
+    private static final float UNUSABLE = 0.45F;
     private static final long WARNING_MS = 1500;
     /** Its follow-ups' bubbles: their pictures' pixels; how big they are drawn; how near one the mouse points at it. */
     static final int BUBBLE_PX_W = 128, BUBBLE_PX_H = 96;
     private static final int BUBBLE_W = 64, BUBBLE_H = 48, BUBBLE_REACH = 6;
-    /** From the center to the middle of each (FollowUp's order), and to the ENERGY there is. */
+    /** From the center to the middle of each (FollowUp's order). */
     private static final int[][] BUBBLE_OFFSETS = {{-92, -47}, {92, -47}, {92, 47}};
-    private static final int[] ENERGY_OFFSET = {-92, 47};
     /**
      * What the follow-up pointed at does, in a box along the bottom: how wide at most, how much is left free at each
      * side of the screen (OMORI's portrait is down on the left), a line's height, and how tall at least (the hotbar under it
@@ -103,6 +105,8 @@ public class SkillWheelScreen extends Screen {
     /** The box last drawn with what a follow-up does (see {@link #describedForTests}). */
     @Nullable
     private int[] described;
+    /** The colours what its follow-ups take was last written in (see {@link #costColoursForTests}). */
+    private final int[] costDrawn = new int[BUBBLE_OFFSETS.length];
 
     public SkillWheelScreen() {
         super(Component.translatable(KEY + "wheel"));
@@ -364,8 +368,8 @@ public class SkillWheelScreen extends Screen {
     /**
      * Its follow-ups' bubbles between its skills: each its colour by what OMORI feels, half see-through if it can't be
      * used now (its ENERGY bar hidden, or not ENERGY enough), bigger pointed at, beating if it is the one ready; by each,
-     * the ENERGY it takes (ready: that it is); the ENERGY there is, down on the left; along the bottom, what the one
-     * pointed at does ({@link #describe}).
+     * the ENERGY it takes (ready: that it is), in its emotion's colour ({@link #costColour}); along the bottom, what the
+     * one pointed at does ({@link #describe}).
      */
     private void drawFollowUps(GuiGraphics graphics, LocalPlayer player, int cx, int cy) {
         described = null;
@@ -383,18 +387,34 @@ public class SkillWheelScreen extends Screen {
             graphics.blit(bubble(followUp, EmotionUtil.get(player)), x - w / 2, y - h / 2, w, h, 0, 0, BUBBLE_PX_W, BUBBLE_PX_H, BUBBLE_PX_W, BUBBLE_PX_H);
             graphics.setColor(1, 1, 1, 1);
             Component label = isReady ? Component.translatable(KEY + "followup.ready") : Component.translatable(KEY + "followup.cost", followUp.energy(player));
-            centered(graphics, text(label.copy()), x, BUBBLE_OFFSETS[i][1] < 0 ? y - BUBBLE_H / 2 - 11 : y + BUBBLE_H / 2 + 3,
-                    isReady ? WHITE : !bar ? GREY : enough ? ENERGY_COLOR : RED);
+            costDrawn[i] = costColour(EmotionUtil.get(player), bar && enough, isReady);
+            centered(graphics, text(label.copy()), x, BUBBLE_OFFSETS[i][1] < 0 ? y - BUBBLE_H / 2 - 11 : y + BUBBLE_H / 2 + 3, costDrawn[i]);
             if (pointed) {
                 RenderSystem.enableBlend();
                 graphics.blit(HAND, x - w / 2 - HAND_W + 10, y - HAND_H / 2, 0, 0, HAND_W, HAND_H, HAND_W, HAND_H);
                 describe(graphics, text(followUp.description().copy()));
             }
         }
-        int x = cx + ENERGY_OFFSET[0], y = cy + ENERGY_OFFSET[1];
-        centered(graphics, text(Component.translatable(KEY + "followup.energy")), x, y - 10, bar ? ENERGY_COLOR : GREY);
-        centered(graphics, text(Component.literal(bar ? String.format(Locale.ROOT, "%02d / %02d", energy, BattleState.MAX_ENERGY) : "-- / --")),
-                x, y + 1, bar ? WHITE : GREY);
+    }
+
+    /**
+     * The colour of what a follow-up takes, written by its bubble: its emotion's own ({@link #tint(Emotion)}; the user's:
+     * "la energia en el menu de skills tiene el texto en amarillo, haz que en su lugar tenga el texto del mismo color que
+     * la emocion actual del jugador"); as dim as its bubble is if it can't be used now (its ENERGY bar hidden, or not
+     * ENERGY enough: it was grey, and red); the one that is ready: white.
+     */
+    public static int costColour(Emotion emotion, boolean usable, boolean ready) {
+        if (ready) {
+            return WHITE;
+        }
+        int colour = tint(emotion);
+        float lit = usable ? 1 : UNUSABLE;
+        return 0xFF000000 | Math.round((colour >> 16 & 255) * lit) << 16 | Math.round((colour >> 8 & 255) * lit) << 8 | Math.round((colour & 255) * lit);
+    }
+
+    /** For tests: the colours what its follow-ups take was last written in, by their slots. */
+    public int[] costColoursForTests() {
+        return costDrawn.clone();
     }
 
     /**

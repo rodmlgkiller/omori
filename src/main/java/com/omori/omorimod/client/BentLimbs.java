@@ -83,11 +83,19 @@ public final class BentLimbs {
         // Its knife cocked in its fist (FollowUpMotion's wrist: in a follow-up's cut, out along its forearm), turned about
         // where its fist holds it; held the other way round (past half a turn: back along its forearm), out of the back of
         // its fist as far as keeps its blade outside its arm (FollowUpMotion.gripOut); and turned over about its own length
-        // (FollowUpMotion's flip: its edge to the other side).
+        // (FollowUpMotion's flip: its edge to the other side). All of that turned about its forearm's own length, about the
+        // middle of its fist (FollowUpMotion's twist: which side of its fist its blade comes out of). As
+        // FollowUpMotion.inFist says where its knife is.
         float wrist = bends == null || bends.length < 6 || arm != HumanoidArm.RIGHT ? 0 : bends[5];
         float flip = bends == null || bends.length < 7 || arm != HumanoidArm.RIGHT ? 0 : bends[6];
+        float twist = bends == null || bends.length < 8 || arm != HumanoidArm.RIGHT ? 0 : bends[7];
+        if (twist != 0) {
+            pose.translate(FollowUpMotion.GRIP_X / 16, 0, 0);
+            pose.mulPose(Axis.YP.rotation(twist));
+            pose.translate(-FollowUpMotion.GRIP_X / 16, 0, 0);
+        }
         if (wrist != 0 || flip != 0) {
-            pose.translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, (FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(wrist)) / 16);
+            pose.translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, (FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(wrist) + FollowUpMotion.heldOut(wrist)) / 16);
             pose.mulPose(Axis.XP.rotation(wrist));
             if (flip != 0) {
                 pose.mulPose(Axis.ZP.rotation(flip));

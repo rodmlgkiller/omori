@@ -724,9 +724,10 @@ public final class FollowUpClient {
         if (model instanceof PlayerModel<?> player) {
             player.rightPants.visible = player.leftPants.visible = player.rightSleeve.visible = player.leftSleeve.visible = false;
         }
-        // (Its knife cocked in its fist as its cuts have it, and turned over about its own length: BentLimbs.toForearm.)
+        // (Its knife cocked in its fist as its cuts have it, turned over about its own length, and turned about its forearm's:
+        // BentLimbs.toForearm.)
         return new float[]{v[R_KNEE] * legs, v[L_KNEE] * legs, -v[R_ELBOW] * w, -v[L_ELBOW] * w, 1, v[FollowUpMotion.R_WRIST] * w,
-                v[FollowUpMotion.R_FLIP] * w};
+                v[FollowUpMotion.R_FLIP] * w, v[FollowUpMotion.R_TWIST] * w};
     }
 
     /** An arm: from its shoulder, where its chest has it; turned as its chest is, and its own way in that (from how it was, {@code w} of the way). */
@@ -798,8 +799,8 @@ public final class FollowUpClient {
             Quaternionf torso = new Quaternionf().rotationZYX(v[TORSO_ROLL], v[TORSO_YAW], v[TORSO_PITCH]);
             Vector3f shoulder = torso.transform(new Vector3f(-5, -10, 0)).add(0, 12, 0);
             Quaternionf arm = torso.mul(new Quaternionf().rotationZYX(v[R_ARM_PITCH + 2], v[R_ARM_PITCH + 1], v[R_ARM_PITCH])).rotateY(v[FollowUpMotion.R_ARM_SPIN]);
-            from[s] = onForearm(BLADE_FROM, v[R_ELBOW], v[FollowUpMotion.R_WRIST], arm, shoulder);
-            to[s] = onForearm(BLADE_TO, v[R_ELBOW], v[FollowUpMotion.R_WRIST], arm, shoulder);
+            from[s] = onForearm(BLADE_FROM, v[R_ELBOW], v[FollowUpMotion.R_WRIST], v[FollowUpMotion.R_TWIST], arm, shoulder);
+            to[s] = onForearm(BLADE_TO, v[R_ELBOW], v[FollowUpMotion.R_WRIST], v[FollowUpMotion.R_TWIST], arm, shoulder);
             // (All of it turned about itself since then, a spin: where its blade was is that much round from where the
             // model is now. The model's own space is the other way up: the other way round.)
             if (v[ROOT_YAW] != turned) {
@@ -838,14 +839,13 @@ public final class FollowUpClient {
 
     /**
      * A point of its knife (pixels, its arm's own space: from by its fist to its tip) where it is, its knife cocked so at
-     * its wrist (about where its fist holds it) and its forearm bent so at its elbow (4 pixels down its arm): in its
-     * model's own space (blocks).
+     * its wrist (about where its fist holds it), turned so about its forearm's own length (FollowUpMotion.inFist) and its
+     * forearm bent so at its elbow (4 pixels down its arm): in its model's own space (blocks).
      */
-    private static Vector3f onForearm(Vector3f point, float elbow, float wrist, Quaternionf arm, Vector3f shoulder) {
-        float gy = point.y - FollowUpMotion.GRIP_Y, gz = point.z - FollowUpMotion.GRIP_Z, wc = Mth.cos(wrist), ws = Mth.sin(wrist);
-        float y = FollowUpMotion.GRIP_Y + gy * wc - gz * ws, z = FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(wrist) + gy * ws + gz * wc;
-        float dy = y - 4, cos = Mth.cos(-elbow), sin = Mth.sin(-elbow);
-        return arm.transform(new Vector3f(point.x, 4 + dy * cos - z * sin, dy * sin + z * cos)).add(shoulder).div(16);
+    private static Vector3f onForearm(Vector3f point, float elbow, float wrist, float twist, Quaternionf arm, Vector3f shoulder) {
+        Vector3f held = FollowUpMotion.inFist(point.x, point.y, point.z, wrist, twist);
+        float dy = held.y - 4, cos = Mth.cos(-elbow), sin = Mth.sin(-elbow);
+        return arm.transform(new Vector3f(held.x, 4 + dy * cos - held.z * sin, dy * sin + held.z * cos)).add(shoulder).div(16);
     }
 
     private static void trailPoint(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f at, Vector3f p, int colour, float alpha) {
