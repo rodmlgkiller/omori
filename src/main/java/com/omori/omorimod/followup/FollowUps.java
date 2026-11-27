@@ -117,10 +117,21 @@ public final class FollowUps {
      */
     public static final int DOWN_HIGH_TICKS = 62, DOWN_HIGH_LANDS = 20;
     /**
-     * FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard (the user's: "ampliados un 50%"); and each
-     * of them, timed by its player or not, a quarter more or a fifth of that ({@link StrikeTiming}).
+     * FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard; and each of them, timed by its player or
+     * not, a quarter more or a fifth of that ({@link StrikeTiming}).
+     * <p>
+     * It was half as much again (the user's, at first: "ampliados un 50%"). Then, with what all twelve deal set side by
+     * side (docs/FOLLOWUP_DAMAGE.md), the user's: "Final strike deberia llegar a almenos un 70 % del daño medio de otros
+     * follow up 3". The other emotions' third ones, each at its emotion's strongest, by their rules (tools/FollowUpDamage,
+     * G a knife hit): FRENZY with every key hit, 11 G + 29.2; TERMINATE, 9.225 G times its wrath + 1.2 (its wrath has no
+     * one number: taken at 1, what it begins with, and at 3, as that table has it; the two together, as at 2); MEMENTO
+     * MORI, 15 G + 20. Their mean, each of those four one: 15.725 G + 12.9. FINAL STRIKE with every cut timed is this
+     * times 4.393 G, + 1.4. Seven tenths of the one is the other at 2.51 + 1.74 / G: 2.82 for an OMORI of level 1 with
+     * its SHINY KNIFE (G 5.5: what is no part of G, a critical's two HEART on each of FRENZY's many cuts, weighs most on
+     * the weakest), 2.68 at level 30, 2.63 at level 50. So: 2.85, which is seven tenths at the least at every level (74
+     * hundredths at level 30). The test fdmg.setup reckons it again at levels 1, 30 and 50.
      */
-    static final float FINAL_STRIKE_TIMES = 1.5F;
+    public static final float FINAL_STRIKE_TIMES = 2.85F;
     /**
      * FINAL STRIKE: its last cut is what ends it for its target (thrown, let go);
      * OMORI itself is over this long after it (its last cut's pose held as its target flies, and back up: nothing hurts
@@ -639,8 +650,8 @@ public final class FollowUps {
     // ---------------------------------------------------------------- FINAL STRIKE
 
     /**
-     * FINAL STRIKE's cuts on whom OMORI just hit, half as much again (skill/SkillEffects.finalStrikeCut), neither of them
-     * moving or doing anything meanwhile (a mob's mind off; a player's client holds it), nothing hurting OMORI; its last
+     * FINAL STRIKE's cuts on whom OMORI just hit, {@link #FINAL_STRIKE_TIMES} times as hard (skill/SkillEffects.finalStrikeCut),
+     * neither of them moving or doing anything meanwhile (a mob's mind off; a player's client holds it), nothing hurting OMORI; its last
      * cut throws its target four blocks, and that is the end of it.
      * <p>
      * Each cut is its player's to time ({@link StrikeTiming}; the user's): timed, a quarter more; mistimed, a fifth, never

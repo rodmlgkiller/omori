@@ -278,6 +278,9 @@ final class AngryTests {
      * (its charge, its lines, what it takes; its wrath kept; what it ends in, on a husk, a weak one and a test player).
      */
     static void sectionsAngry(Minecraft mc) {
+        // (What is left of one's HEART each time it loses some to BLEEDING: the user's tenth of it, since 2026-11-27; fifteen
+        // hundredths before.)
+        final float bleedLeft = 1 - com.omori.omorimod.effect.Bleeding.SHARE;
         var attackAgain = com.omori.omorimod.followup.FollowUp.ATTACK_AGAIN;
         var cripplingStab = com.omori.omorimod.followup.FollowUp.CRIPPLING_STAB;
         var laceration = com.omori.omorimod.followup.FollowUp.LACERATION;
@@ -669,15 +672,15 @@ final class AngryTests {
             check("an omori player sees BLEEDING's heart over the three that bleed (this client knows for how long), over none of the others",
                     hearts && com.omori.omorimod.client.BleedingMarkers.drawnForTests() > count[6]);
         });
-        serverUntil(50, "two seconds on: each has lost 15% of the HEART it had left, the one in netherite with Protection IV and Resistance V the same", player -> {
+        serverUntil(50, "two seconds on: each has lost a tenth of the HEART it had left (Bleeding.SHARE), the one in netherite with Protection IV and Resistance V the same", player -> {
             float[] husk = com.omori.omorimod.effect.Bleeding.bledForTests(done[0]), test = com.omori.omorimod.effect.Bleeding.bledForTests(done[5]);
             if (husk[0] < 1 || test[0] < 1) {
                 return false;
             }
             LOGGER.info("[OMORITEST] BLEEDING: the husk had {} HEART, lost {}, has {}; the test player in netherite had {}, lost {}, has {}", heart[1], husk[1],
                     done[0].getHealth(), heart[2], test[1], done[5].getHealth());
-            return Math.abs(husk[1] - heart[1] * 0.15F) < 0.01 && Math.abs(done[0].getHealth() - heart[1] * 0.85F) < 0.01
-                    && Math.abs(test[1] - heart[2] * 0.15F) < 0.01 && Math.abs(done[5].getHealth() - heart[2] * 0.85F) < 0.01;
+            return Math.abs(husk[1] - heart[1] * com.omori.omorimod.effect.Bleeding.SHARE) < 0.01 && Math.abs(done[0].getHealth() - heart[1] * bleedLeft) < 0.01
+                    && Math.abs(test[1] - heart[2] * com.omori.omorimod.effect.Bleeding.SHARE) < 0.01 && Math.abs(done[5].getHealth() - heart[2] * bleedLeft) < 0.01;
         });
         step(1, () -> {
             cameraAt(new Vec3(1003.4, -58.4, 1000.4), new Vec3(1000.9, -59.2, 1003.0));
@@ -688,9 +691,9 @@ final class AngryTests {
             count[5] = (int) com.omori.omorimod.effect.Bleeding.bledForTests(done[1])[0];
             return true;
         });
-        serverUntil(50, "two seconds more: 15% again, of what each has left now", player -> {
+        serverUntil(50, "two seconds more: a tenth again, of what each has left now", player -> {
             float[] husk = com.omori.omorimod.effect.Bleeding.bledForTests(done[0]);
-            return husk[0] >= 2 && Math.abs(done[0].getHealth() - heart[1] * 0.85F * 0.85F) < 0.01 && Math.abs(done[5].getHealth() - heart[2] * 0.85F * 0.85F) < 0.01;
+            return husk[0] >= 2 && Math.abs(done[0].getHealth() - heart[1] * bleedLeft * bleedLeft) < 0.01 && Math.abs(done[5].getHealth() - heart[2] * bleedLeft * bleedLeft) < 0.01;
         });
         step(2, () -> screenshot("omoritest_angry_bleeding_1.png"));
         step(3, () -> screenshot("omoritest_angry_bleeding_2.png"));
@@ -698,10 +701,10 @@ final class AngryTests {
             screenshot("omoritest_angry_bleeding_3.png");
             check("blood out of those that bleed, falling to the ground", com.omori.omorimod.client.BloodParticle.madeForTests() > count[2] + 10);
         });
-        serverCheck(1, "the one with hardly any HEART left has lost 15% of that, and lives: nobody dies of bleeding alone", player -> {
+        serverCheck(1, "the one with hardly any HEART left has lost a tenth of that, and lives: nobody dies of bleeding alone", player -> {
             int times = (int) com.omori.omorimod.effect.Bleeding.bledForTests(done[1])[0] - count[5];
             LOGGER.info("[OMORITEST] BLEEDING: with 0.2 HEART left, {} times on: {}", times, done[1].getHealth());
-            return done[1].isAlive() && times >= 1 && Math.abs(done[1].getHealth() - 0.2F * (float) Math.pow(0.85, times)) < 0.001;
+            return done[1].isAlive() && times >= 1 && Math.abs(done[1].getHealth() - 0.2F * (float) Math.pow(bleedLeft, times)) < 0.001;
         });
         // BLEEDING's heart, near: a husk that bleeds, one that does not; and one that is no omori player sees none.
         step(1, () -> cameraAt(new Vec3(1001.7, -57.9, 1000.6), new Vec3(1000.6, -57.6, 1002.5)));

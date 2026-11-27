@@ -26,9 +26,10 @@ import javax.annotation.Nullable;
  * TRIP at its best: (ATK + LUCK) - DEF, a stage sadder, its SPEED greatly down); a player is down until it has got
  * up again.</li>
  * <li>FINAL STRIKE (in RELEASE ENERGY's place): OMORI's next knife hit on someone is followed by FINAL STRIKE's cuts on
- * it, half as much again, neither of them moving meanwhile, OMORI unhurt; its last cut throws it four blocks. Each cut
- * is its player's to time, a click as its mark is in the middle of a bar ({@link StrikeTiming}, client/StrikeBar): timed,
- * it deals a quarter more; mistimed, a fifth, never critical, shown in grey.</li>
+ * it, nearly three times as hard (FollowUps.FINAL_STRIKE_TIMES), neither of them moving meanwhile, OMORI unhurt; its
+ * last cut throws it four blocks. Each cut is its player's to time, a click as its mark is in the middle of a bar
+ * ({@link StrikeTiming}, client/StrikeBar): timed, it deals a quarter more; mistimed, a fifth, never critical, shown in
+ * grey.</li>
  * </ul>
  * HAPPY's (the user's: "las habilidades de follow up con omori al tener la emocion feliz o superiores";
  * {@link HappyFollowUps}):

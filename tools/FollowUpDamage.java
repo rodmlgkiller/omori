@@ -87,6 +87,14 @@ public class FollowUpDamage {
                 String formula, String also, Parts parts) {
     }
 
+    /**
+     * The mod's own numbers these rules go by, written out again: how many times as hard as the skill's the follow-up FINAL
+     * STRIKE's cuts are (followup/FollowUps.FINAL_STRIKE_TIMES: the user's "Final strike deberia llegar a almenos un 70 %
+     * del daño medio de otros follow up 3"; half as much again before), and what share of the HEART it has left one loses to
+     * BLEEDING each time (effect/Bleeding.SHARE: the user's "debe hacer un 10%de la vida actual como daño"; 0.15 before).
+     */
+    static final double STRIKE_TIMES = 2.85, BLEEDS = 0.1;
+
     static double luckTenth(Stat stat) {
         return stat.luck / 10;
     }
@@ -115,13 +123,16 @@ public class FollowUpDamage {
                     "G + LUCK/10", "Lanza 7 bloques; el objetivo queda un nivel más SAD y con la SPEED muy bajada. Cuesta 6 de ENERGY si OMORI no está NEUTRAL.",
                     (stat, uses) -> List.of(new Part(1, 1, luckTenth(stat), SKILL))),
             new Spec("final_strike", "final_strike", false, false, "FINAL STRIKE (todos los cortes a tiempo)", "neutral", 10, "4,7 s", List.of("skill_armor_applied", "skill_mistimed"),
-                    "14 cortes tras el golpe que lo activa (el último vale por 3)", "3·G × 1,5 × (16/14) × 1,25 = 6,43·G",
+                    "14 cortes tras el golpe que lo activa (el último vale por 3)",
+                    "3·G × " + n2(STRIKE_TIMES) + " × (16/14) × 1,25 = " + n2(3 * STRIKE_TIMES * 16 / 14 * 1.25) + "·G",
                     "OMORI no recibe daño mientras dura; el último corte lanza 4 bloques.",
-                    (stat, uses) -> List.of(new Part(13, 4.5 / 14 * 1.25, 0, SKILL), new Part(1, 4.5 / 14 * 3 * 1.25, 0, SKILL))),
+                    (stat, uses) -> List.of(new Part(13, 3 * STRIKE_TIMES / 14 * 1.25, 0, SKILL), new Part(1, 3 * STRIKE_TIMES / 14 * 3 * 1.25, 0, SKILL))),
             new Spec("final_strike_mistimed", "final_strike_mistimed", false, false, "FINAL STRIKE (ningún corte a tiempo)", "neutral", 10, "4,7 s",
                     List.of("skill_armor_applied", "skill_mistimed"), "14 cortes; sólo el 1.º (que no se cronometra) cuenta como acertado",
-                    "3·G × 1,5 / 14 × (1,25 + 12 × 0,2 + 3 × 0,2) = 1,37·G", "Los cortes fuera de tiempo hacen un 20 %, nunca son críticos y salen en gris.",
-                    (stat, uses) -> List.of(new Part(1, 4.5 / 14 * 1.25, 0, SKILL), new Part(12, 4.5 / 14 * 0.2, 0, NEVER), new Part(1, 4.5 / 14 * 3 * 0.2, 0, NEVER))),
+                    "3·G × " + n2(STRIKE_TIMES) + " / 14 × (1,25 + 12 × 0,2 + 3 × 0,2) = " + n2(3 * STRIKE_TIMES / 14 * 4.25) + "·G",
+                    "Los cortes fuera de tiempo hacen un 20 %, nunca son críticos y salen en gris.",
+                    (stat, uses) -> List.of(new Part(1, 3 * STRIKE_TIMES / 14 * 1.25, 0, SKILL), new Part(12, 3 * STRIKE_TIMES / 14 * 0.2, 0, NEVER),
+                            new Part(1, 3 * STRIKE_TIMES / 14 * 3 * 0.2, 0, NEVER))),
             new Spec("sprint_one", "sprint", true, false, "SPRINT (una pasada)", "manic", 3, "0,45 s la pasada", List.of("skill"), "1 corte por pasada (dash)",
                     "2·G por pasada", "Durante 5 s corre hasta un 40 % más rápido; a tope, el cuchillo alcanza el doble y cada golpe es una pasada; nada le hace daño durante la pasada.",
                     (stat, uses) -> List.of(new Part(1, 2, 0, SKILL))),
@@ -148,7 +159,8 @@ public class FollowUpDamage {
                     "3·G", "Deja VULNERABLE 60 s: el siguiente golpe que reciba (o la siguiente skill entera) hace ×1,5.",
                     (stat, uses) -> List.of(new Part(1, 3, 0, SKILL))),
             new Spec("laceration", "laceration", false, false, "LACERATION (por objetivo)", "furious", 6, "1,3 s", List.of("skill"), "1 corte a todo lo que haya en 4 × 4 bloques delante",
-                    "4·G a cada objetivo", "BLEEDING 30 s: cada 2 s pierde el 15 % del HEART que le quede, ignorando armadura y resistencias (nunca mata).",
+                    "4·G a cada objetivo",
+                    "BLEEDING 30 s: cada 2 s pierde el " + n(BLEEDS * 100) + " % del HEART que le quede, ignorando armadura y resistencias (nunca mata).",
                     (stat, uses) -> List.of(new Part(1, 4, 0, SKILL))),
             new Spec("terminate_x1", "terminate_x1", false, false, "TERMINATE (wrath ×1,0: sin cargar)", "furious", 10, "hasta 10 s de carga + 3,6 s", List.of("skill_frenzy"),
                     "puñalada (20 %) + 10 giros (1 % c/u) + corte final (70 %)", "5·G × wrath",
@@ -192,7 +204,19 @@ public class FollowUpDamage {
     public static void main(String[] a) throws Exception {
         Map<String, Stat> stats = new LinkedHashMap<>();
         Map<String, List<Use>> uses = new LinkedHashMap<>();
+        // (FINAL STRIKE against the other emotions' third follow-ups, level by level, as the test reckoned it: FRULE's lines.)
+        Map<Integer, double[]> rule = new java.util.TreeMap<>();
         for (String line : Files.readAllLines(Path.of(a[0]), StandardCharsets.ISO_8859_1)) {
+            int ruled = line.indexOf("[OMORITEST] FRULE;");
+            if (ruled >= 0) {
+                String[] p = line.substring(ruled + 18).trim().split(";");
+                double[] numbers = new double[p.length - 1];
+                for (int i = 1; i < p.length; i++) {
+                    numbers[i - 1] = Double.parseDouble(p[i]);
+                }
+                rule.put(Integer.parseInt(p[0]), numbers);
+                continue;
+            }
             int at = line.indexOf("[OMORITEST] FSTAT;");
             if (at >= 0) {
                 String[] p = line.substring(at + 18).split(";");
@@ -320,6 +344,20 @@ public class FollowUpDamage {
         out.append("\n- «× golpe normal»: cuántos golpes normales de cuchillo de esa misma emoción (con sus fallos y críticos) vale.\n")
                 .append("- «= segundos de golpes normales»: cuánto tiempo golpeando normal, en cuanto se recarga el cuchillo, hace falta para igualarlo con esa emoción ")
                 .append("(compáralo con lo que dura el follow-up, en la tabla de fórmulas).\n");
+        if (!rule.isEmpty()) {
+            out.append("\n## FINAL STRIKE frente a los otros terceros follow-ups\n\n");
+            out.append("La regla pedida: FINAL STRIKE (con todos los cortes a tiempo) debe valer **al menos un 70 %** de la media de los terceros follow-ups de las otras ")
+                    .append("emociones (FRENZY con todas las teclas, TERMINATE y MEMENTO MORI), cada uno con su emoción al máximo. El wrath de TERMINATE no tiene un valor único: ")
+                    .append("se cuentan sus dos filas de la tabla (×1,0 y ×3,0; entre las dos, como un ×2,0). Por eso los cortes de FINAL STRIKE valen **×")
+                    .append(n2(STRIKE_TIMES)).append("** los de la skill (antes ×1,5). Media esperada, con el SHINY KNIFE y sin CHARM:\n\n");
+            out.append("| Nivel | G | FINAL STRIKE | FRENZY | TERMINATE ×1 | TERMINATE ×3 | MEMENTO MORI | Media de los otros | FINAL STRIKE / media |\n|---|---|---|---|---|---|---|---|---|\n");
+            for (Map.Entry<Integer, double[]> one : rule.entrySet()) {
+                double[] v = one.getValue();
+                out.append("| ").append(one.getKey()).append(" | ").append(n2(v[0])).append(" | **").append(n(v[1])).append("** | ").append(n(v[2])).append(" | ").append(n(v[3]))
+                        .append(" | ").append(n(v[4])).append(" | ").append(n(v[5])).append(" | ").append(n(v[6])).append(" | **").append(n(v[7] * 100)).append(" %** |\n");
+            }
+            out.append("\nEl nivel 1 es el caso más justo: lo que no depende de G (los 2 de HEART de cada crítico, que FRENZY reparte entre muchos cortes) pesa más cuanto más flojo es OMORI.\n");
+        }
         out.append("\n## Lo que no es daño directo\n\n");
         java.util.Set<String> told = new java.util.LinkedHashSet<>();
         for (List<Use> its : uses.values()) {
@@ -330,8 +368,9 @@ public class FollowUpDamage {
                     String[] p = use.note.replace("bled=", "").replace("of=", "").split(",");
                     double bled = Double.parseDouble(p[0]), of = Double.parseDouble(p[1]);
                     out.append("- **BLEEDING de LACERATION** (medido): en sus 30 s el husk perdió **").append(n(bled)).append(" de ").append(n(of)).append(" de HEART** (")
-                            .append(n(100 * bled / of)).append(" %). Por la regla: 15 veces un 15 % de lo que le queda = 1 − 0,85^15 = 91,3 %. Es un porcentaje: ")
-                            .append("contra objetivos con mucho HEART vale muchísimo más que cualquier golpe (aunque nunca mata por sí solo).\n");
+                            .append(n(100 * bled / of)).append(" %). Por la regla: 15 veces un ").append(n(BLEEDS * 100)).append(" % de lo que le queda = 1 − ")
+                            .append(n2(1 - BLEEDS)).append("^15 = ").append(n(100 * (1 - Math.pow(1 - BLEEDS, 15)))).append(" %. Es un porcentaje: ")
+                            .append("contra objetivos con mucho HEART vale mucho más que cualquier golpe (aunque nunca mata por sí solo).\n");
                 } else if (use.note.startsWith("healed=")) {
                     Map<String, String> v = new LinkedHashMap<>();
                     for (String one : use.note.split(",")) {

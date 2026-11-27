@@ -17,7 +17,9 @@ import java.util.WeakHashMap;
  * BLEEDING ({@link ModEffects#BLEEDING}; the user's, of LACERATION, followup/AngryFollowUps: "las entidades golpeadas por
  * el ataque recibiran el efecto bleeding por 30 segundos que hara con sonidos custon a tu eleccion que cada 2 segundos
  * pierda un 15% de su vida actual ignorando encantamientos de proteccion y cualquier otra resistencia y salgan particulas
- * de sangrado con gravedad de la entidad cayendo al suelo de diferentes angulos").
+ * de sangrado con gravedad de la entidad cayendo al suelo de diferentes angulos"; and later, with what LACERATION's took
+ * of a husk measured, 913 of its 1000 HEART in its thirty seconds: "El efecto de bleeding debe hacer un 10%de la vida
+ * actual como daño": a tenth each time, which is 79 hundredths of it in thirty seconds).
  * <p>
  * Every {@link #EVERY} ticks of it, whoever has it loses {@link #SHARE} of the HEART it has left, and nothing stands in
  * the way of that: it is taken from it as it is (no armor, no enchantment, no effect, none of OMORI's own rules of what
@@ -29,7 +31,7 @@ public final class Bleeding {
 
     /** How often it loses HEART (ticks), and how much of what it has left. */
     public static final int EVERY = 40;
-    public static final float SHARE = 0.15F;
+    public static final float SHARE = 0.1F;
     /** Between those: a drop from it this often (ticks). */
     private static final int DRIPS_EVERY = 5;
     /** For tests: how many times each has lost HEART to it so far, and how much the last time. */

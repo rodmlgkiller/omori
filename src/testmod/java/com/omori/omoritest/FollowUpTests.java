@@ -1023,13 +1023,13 @@ final class FollowUpTests {
         step(1, () -> check("...held where it was since (its key to go forward down all along)", mc.player.position().distanceTo(was[1]) < 0.3));
         serverUntil(60, "its last cut: over", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
         step(1, () -> alongside = null);
-        serverCheck(1, "...its target's mind back on; FINAL STRIKE's cuts, half as much again, and every one timed: a quarter more", player -> {
+        serverCheck(1, "...its target's mind back on; FINAL STRIKE's cuts, as many times as hard as it has them (FollowUps.FINAL_STRIKE_TIMES), and every one timed: a quarter more", player -> {
             Husk husk = followUpHusk(player);
             float took = heart[0] - husk.getHealth();
-            double whole = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * 1.5 * 16 / 14 * 1.25;
+            double times = com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_TIMES, whole = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * times * 16 / 14 * 1.25;
             int[] fell = com.omori.omorimod.followup.FollowUps.lastStrikeForTests(player);
             LOGGER.info("[OMORITEST] FINAL STRIKE as a follow-up took {} (plain, all timed: {}; the skill's own would be {}); its cuts fell {}", took, whole,
-                    whole / 1.5 / 1.25, java.util.Arrays.toString(fell));
+                    whole / times / 1.25, java.util.Arrays.toString(fell));
             return !husk.isNoAi() && took > whole * 0.7 && took < whole * 1.6 && !com.omori.omorimod.followup.FollowUps.held(player)
                     && fell != null && java.util.Arrays.stream(fell).allMatch(how -> how == 1);
         });
@@ -1180,7 +1180,7 @@ final class FollowUpTests {
         serverCheck(1, "the server dealt each cut as it was timed, in turn: a timed one a quarter more than a cut dealt, a mistimed one a fifth of it and never"
                 + " critical; its last, three cuts' worth", player -> {
             int[] fell = com.omori.omorimod.followup.FollowUps.lastStrikeForTests(player);
-            double cut = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * 1.5 / 14;
+            double cut = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 3 * com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_TIMES / 14;
             boolean ok = java.util.Arrays.equals(fell, fall) && STRIKE_HITS.size() == strikeCuts.length;
             StringBuilder said = new StringBuilder();
             double total = 0;
@@ -1240,7 +1240,7 @@ final class FollowUpTests {
         serverUntil(80, "its last cut: over", player -> com.omori.omorimod.followup.FollowUps.running(player) == null);
         serverCheck(1, "every cut but its first mistimed: a fifth of a cut each, not one of them critical for all its LUCK (the ones that MISS: nothing)", player -> {
             int[] fell = com.omori.omorimod.followup.FollowUps.lastStrikeForTests(player);
-            double cut = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + 3) * 1.5 / 14;
+            double cut = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * (3 + 3) * com.omori.omorimod.followup.FollowUps.FINAL_STRIKE_TIMES / 14;
             boolean ok = fell != null && fell[0] == 1;
             for (int i = 1; fell != null && i < fell.length; i++) {
                 ok &= fell[i] == 2;
