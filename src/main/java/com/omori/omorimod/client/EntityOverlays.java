@@ -25,7 +25,8 @@ import java.util.function.Predicate;
 /**
  * Drawn over other living entities, as a camera-facing billboard just above the head (below
  * the name tag): the entity's damage props (for every player) and an OMORI heart bar: over everyone for omori players,
- * over omori players for everyone.
+ * over omori players for everyone. Its props begin right over its bar; or, where something else is drawn over its head
+ * for whoever looks (OBSERVE's eye, its effects' marks), over that.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class EntityOverlays {
@@ -80,8 +81,31 @@ public final class EntityOverlays {
                     entity.getHealth() / entity.getMaxHealth(), Mth.ceil(entity.getHealth()), Mth.ceil(entity.getMaxHealth()));
             popupBottom = -OmoriSprites.SLOT_H - POPUP_GAP;
         }
+        // Its props begin over what else is drawn over its head, if anything is (OBSERVE's eye, its effects' marks:
+        // BleedingMarkers.reach), not in among it (the user's: "aparezcan mas arriva si el jugador tiene effectos que se
+        // muestren encima de su cabeza como juice leak o observed ya que si no se solapan en esos casos").
+        float marks = overMarksForTests ? BleedingMarkers.reach(entity) : 0;
+        double base = barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
+        if (marks > 0 && popups) {
+            double over = DrawnOver.of(entity, event.getPartialTick(), true).top() + marks + MARKS_GAP;
+            popupBottom = Math.min(popupBottom, -Mth.ceil((over - base) / BLOCKS_PER_PIXEL));
+        }
+        if (popups) {
+            lastProps = new float[]{entity.getId(), (float) (base - popupBottom * BLOCKS_PER_PIXEL), marks};
+        }
         DamagePopups.drawOn(sink, entity.getId(), 0, popupBottom, shown);
         pose.popPose();
+    }
+
+    /** How far over the marks over its head its props begin (blocks). */
+    private static final double MARKS_GAP = 0.06;
+    /** For tests: off, its props begin where they did whatever is over its head (to see what that was like). */
+    public static boolean overMarksForTests = true;
+    /** For tests: the props last drawn over someone: {its id, how high over where it stands they begin (blocks), how high over its head's top what else is drawn over it reaches (0: nothing)}. */
+    private static float[] lastProps = new float[3];
+
+    public static float[] lastPropsForTests() {
+        return lastProps.clone();
     }
 
     /**

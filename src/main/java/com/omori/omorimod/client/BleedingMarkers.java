@@ -146,6 +146,25 @@ public final class BleedingMarkers {
         return count <= 1 ? 0 : (place - (count - 1) / 2F) * 2 * ASIDE;
     }
 
+    /** How far over their own middle the tallest of the marks reaches at its biggest (blocks: JUICE LEAK's drop, as it jumps). */
+    private static final float ROW_OVER = 0.3F;
+
+    /**
+     * How high over the top of that one's head what is drawn over it for this client's player reaches (blocks), or 0
+     * (nothing is): OBSERVE's eye (client/ObservedMarkers), and the row of its effects' marks (this one's heart,
+     * VULNERABLE's, JUICE LEAK's drop, JUICE EXHAUSTION's heart), which is over that eye where it is there too. The numbers
+     * of what it loses and gets begin over that (client/EntityOverlays; the user's: "haz que los props numericos (curacion
+     * daño juice etc) aparezcan mas arriva si el jugador tiene effectos que se muestren encima de su cabeza como juice leak
+     * o observed ya que si no se solapan en esos casos").
+     */
+    static float reach(LivingEntity entity) {
+        boolean eye = ObservedMarkers.shown(entity);
+        if (shown(entity) || VulnerableMarkers.there(entity) || JuiceLeakMarkers.shown(entity) || JuiceExhaustionMarkers.shown(entity)) {
+            return (eye ? OVER_EYE : OVER_HEAD) + ROW_OVER;
+        }
+        return eye ? ObservedMarkers.TOP : 0;
+    }
+
     private static void placeAt(PoseStack pose, LivingEntity entity, float partialTick, float aside) {
         // (Over most: over its head. Over ABBI: over what of her is before one's eyes.)
         DrawnOver.Spot spot = DrawnOver.of(entity, partialTick, true);

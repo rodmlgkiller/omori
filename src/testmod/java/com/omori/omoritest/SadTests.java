@@ -1718,6 +1718,99 @@ final class SadTests {
         commands(1, "emotion @s sad", "followup energy 10");
         step(2, own);
 
+        // What a creature loses and gets, said over its head, begins over what else is drawn there (the user's: "haz que los
+        // props numericos (curacion daño juice etc) aparezcan mas arriva si el jugador tiene effectos que se muestren encima de
+        // su cabeza como juice leak o observed ya que si no se solapan en esos casos").
+        section("sad.props");
+        serverUntil(200, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.SadFollowUps.goingForTests(player) == null);
+        commands(1, "emotion @s sad", clear, noDrops, "testplayer remove", arena, "effect clear @s", "time set noon", "kill @e[type=item,distance=..160]",
+                "summon minecraft:husk 1000.5 -60 1003.5 {NoAI:1b," + still + "}");
+        step(10, () -> {
+            own.run();
+            keysUp.run();
+            mc.options.hideGui = true;
+        });
+        step(1, () -> cameraAt(new Vec3(1000.9, -58.0, 1000.7), new Vec3(1000.5, -56.95, 1003.5)));
+        String[] over = {"none", "leak", "observed", "both"};
+        // (Where its props begin, over where it stands: [what is over it][as they did, as they do].)
+        float[][] begins = new float[over.length][2];
+        float[] reaches = new float[over.length];
+        for (int c = 0; c < over.length; c++) {
+            int which = c;
+            String what = over[c];
+            boolean leak = what.equals("leak") || what.equals("both"), observed = what.equals("observed") || what.equals("both");
+            serverCheck(3, "(a husk with " + (what.equals("none") ? "nothing" : what.equals("both") ? "JUICE LEAK's drop over OBSERVE's eye" : leak ? "JUICE LEAK's drop"
+                    : "OBSERVE's eye") + " over its head)", player -> {
+                Husk husk = angryHusk(player, 1000.5, 1003.5);
+                if (husk == null) {
+                    return false;
+                }
+                done[0] = husk;
+                husk.removeAllEffects();
+                husk.setHealth(husk.getMaxHealth());
+                if (leak) {
+                    com.omori.omorimod.effect.JuiceLeak.give(husk, player, 900);
+                }
+                if (observed) {
+                    husk.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.omori.omorimod.effect.ModEffects.OBSERVED, 900, 0), player);
+                }
+                return true;
+            });
+            until(30, "(this client knows what is over it)", () -> {
+                Husk husk = huskAhead(mc);
+                return husk != null && com.omori.omorimod.client.JuiceLeakMarkers.shown(husk) == leak
+                        && com.omori.omorimod.client.ObservedMarkers.isObserved(husk.getId()) == observed;
+            });
+            for (int way = 0; way < 2; way++) {
+                int how = way;
+                // (Whatever was said over it before is gone by now: a prop lasts a little over a second.)
+                step(30, () -> com.omori.omorimod.client.EntityOverlays.overMarksForTests = how == 1);
+                serverCheck(1, "(what it loses said over it)", player -> {
+                    com.omori.omorimod.popup.Popups.showAround(done[0], com.omori.omorimod.popup.Popup.HP_DAMAGE, 37);
+                    return true;
+                });
+                serverCheck(3, "(...what it gets)", player -> {
+                    com.omori.omorimod.popup.Popups.showAround(done[0], com.omori.omorimod.popup.Popup.HP_HEAL, 12);
+                    return true;
+                });
+                serverCheck(3, "(...and its JUICE)", player -> {
+                    com.omori.omorimod.popup.Popups.showAround(done[0], com.omori.omorimod.popup.Popup.JUICE_DAMAGE, 5);
+                    return true;
+                });
+                step(10, () -> {
+                    float[] last = com.omori.omorimod.client.EntityOverlays.lastPropsForTests();
+                    Husk husk = huskAhead(mc);
+                    begins[which][how] = husk != null && last[0] == husk.getId() ? last[1] : Float.NaN;
+                    if (how == 1) {
+                        reaches[which] = last[2];
+                    }
+                    screenshot("omoritest_sad_props_" + what + (how == 0 ? "_before" : "_now") + ".png");
+                });
+            }
+            step(1, () -> {
+                Husk husk = huskAhead(mc);
+                float head = husk == null ? 0 : husk.getBbHeight(), began = begins[which][0] - head, is = begins[which][1] - head;
+                // (Over its head's top: its marks' own middle one block up, 1.45 with OBSERVE's eye under them; that eye's top 1.17.)
+                float marks = what.equals("none") ? 0 : what.equals("leak") ? 1.0F + 0.24F : what.equals("observed") ? 1.17F : 1.45F + 0.24F;
+                LOGGER.info("[OMORITEST] props over a husk with {} over its head: they began {} blocks over its head's top, now {} (what is over it reaches {}: its top at the least {})",
+                        what, began, is, reaches[which], marks);
+                if (what.equals("none")) {
+                    check("nothing over its head: its props begin where they did, right over its HEART bar", Math.abs(is - began) < 0.001F && reaches[which] == 0);
+                } else {
+                    check((what.equals("both") ? "JUICE LEAK's drop over OBSERVE's eye" : leak ? "JUICE LEAK's drop" : "OBSERVE's eye")
+                                    + " over its head: its props began in among it (under its top); now they begin over it",
+                            began < marks && is >= marks && reaches[which] >= marks && is - reaches[which] < 0.15F);
+                }
+            });
+        }
+        step(1, () -> {
+            com.omori.omorimod.client.EntityOverlays.overMarksForTests = true;
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        commands(1, clear, noDrops);
+        step(5, own);
+
         section("sad.end");
         step(1, () -> {
             alongside = null;

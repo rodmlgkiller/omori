@@ -69,12 +69,20 @@ public final class ObservedMarkers {
         return until != null && until > Util.getMillis();
     }
 
+    /** How high over the top of its head its eye reaches (blocks). */
+    static final float TOP = CENTER_ABOVE_HEAD + FRAME_H * SCALE / 2;
+
+    /** Whether this client's player sees its eye over that one now: an omori player, of another that is OBSERVED. */
+    static boolean shown(LivingEntity entity) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && entity != mc.player && isObserved(entity.getId()) && ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI);
+    }
+
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
         Minecraft mc = Minecraft.getInstance();
         LivingEntity entity = event.getEntity();
-        if (mc.player == null || entity == mc.player || !isObserved(entity.getId())
-                || !ClassUtil.hasClass(mc.player, OmoriClassRules.OMORI)) {
+        if (!shown(entity)) {
             return;
         }
         // Each entity's eye loops on its own phase, so a group doesn't blink in sync.
