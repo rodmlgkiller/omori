@@ -224,6 +224,32 @@ final class SadTests {
         }
     }
 
+    /** The middle of the screen as it is drawn now: a square of twice {@code half} pixels each way about its very middle, each pixel as the game has it. */
+    static int[] middlePixels(Minecraft mc, int half) {
+        try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            int w = image.getWidth(), h = image.getHeight(), side = 2 * half;
+            int[] out = new int[side * side];
+            for (int y = 0; y < side; y++) {
+                for (int x = 0; x < side; x++) {
+                    out[y * side + x] = image.getPixelRGBA(w / 2 - half + x, h / 2 - half + y);
+                }
+            }
+            return out;
+        }
+    }
+
+    /** How many of those pixels are not the same in the two (their red, their green or their blue more than {@code by} apart, of 255): of all of them, 0 to 1. */
+    static float changed(int[] a, int[] b, int by) {
+        int count = 0;
+        for (int i = 0; i < a.length; i++) {
+            int p = a[i], q = b[i];
+            if (Math.abs((p & 255) - (q & 255)) > by || Math.abs((p >> 8 & 255) - (q >> 8 & 255)) > by || Math.abs((p >> 16 & 255) - (q >> 16 & 255)) > by) {
+                count++;
+            }
+        }
+        return (float) count / a.length;
+    }
+
     /**
      * How many of the screen's pixels, as it is drawn now, within that box of the GUI's own pixels ({@code x0}, {@code y0} to
      * {@code x1}, {@code y1}) are that colour (each of its red, green and blue within {@code near} of it).
@@ -1452,7 +1478,10 @@ final class SadTests {
 
         // STABBING STANCE's hold of its knife, looked at from all round, close (the user's, with a picture of it from behind
         // its right side: "el stabbing stance el cuchillo esta mal colocado y rotado el cuchillo atraviesta el brazo y el
-        // mango esta por fuera de la mano atravesando unicamente el filo").
+        // mango esta por fuera de la mano atravesando unicamente el filo"; and later, of how that was put right: "podrias
+        // mover el cuchillo mas acia delante ya que desde fuera no se ve que este agarrando el cuchillo del mango si no que
+        // parece que salga el filo del brazo directamente"; and of four holds tried, each further out: "el que marcaste
+        // como 1.8 me parece el mas correcto").
         section("sad.grip");
         serverUntil(200, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.SadFollowUps.goingForTests(player) == null
                 && com.omori.omorimod.followup.AngryFollowUps.goingForTests(player) == null && com.omori.omorimod.followup.HappyFollowUps.goingForTests(player) == null);
@@ -1479,7 +1508,9 @@ final class SadTests {
         // From all round its fist, close: drawn tight (charged), and loose (its charge just begun).
         Vec3 fist = new Vec3(1000.1, -58.38, 1000.75);
         Object[][] round = {{"right", new Vec3(-1.3, 0.05, 0)}, {"back_right", new Vec3(-0.9, 0.2, -0.95)}, {"back", new Vec3(0.1, 0.15, -1.4)},
-                {"front", new Vec3(-0.1, 0.05, 1.5)}, {"front_right", new Vec3(-0.95, 0.1, 0.9)}, {"front_left", new Vec3(1.0, 0.15, 0.9)}, {"above", new Vec3(-0.05, 1.3, -0.25)}};
+                {"front", new Vec3(-0.1, 0.05, 1.5)}, {"front_right", new Vec3(-0.95, 0.1, 0.9)}, {"front_left", new Vec3(1.0, 0.15, 0.9)}, {"above", new Vec3(-0.05, 1.3, -0.25)},
+                // (And from further off, as another player sees it.)
+                {"far_right", new Vec3(-3.2, 0.2, 0.6)}, {"far_back", new Vec3(0.4, 0.5, -3.6)}};
         for (String charge : new String[]{"taut", "loose"}) {
             if (charge.equals("loose")) {
                 step(1, () -> mc.player.resetAttackStrengthTicker());
@@ -1511,9 +1542,11 @@ final class SadTests {
                         charge, hold == null ? "-" : hold[16], hold == null ? "-" : hold[17], hold == null ? "-" : hold[15], hold == null ? "-" : hold[18], saidBlade.x, saidBlade.y,
                         saidBlade.z, drawnBlade.x, drawnBlade.y, drawnBlade.z, hold == null ? "-" : -hold[13], hold == null ? "-" : -hold[0], hold == null ? "-" : -hold[1],
                         hold == null ? "-" : -hold[2]);
-                check("its knife up beside its head (" + charge + "): its handle through its fist (three pixels of it or more inside, its butt out of the other side), its blade "
-                                + "beginning at its fist's side, none of it inside its arm",
-                        hold != null && hold[16] >= 3 && hold[17] >= 0 && hold[17] < 1.6F && hold[15] <= 0.01F && hold[18] > 0.3F && hold[18] < 1.6F);
+                // (OMORI's fist is three pixels across. Its blade began one pixel before it, its butt two out behind: "parece que
+                // salga el filo del brazo directamente".)
+                check("its knife up beside its head (" + charge + "): its fist round its handle (all three pixels of it across), two pixels of its handle before its fist "
+                                + "before its blade begins, a pixel of its butt out behind, none of its blade inside its arm",
+                        hold != null && hold[16] >= 2.9F && hold[17] > 1.6F && hold[17] < 2.5F && hold[15] <= 0.01F && hold[18] > 0.5F && hold[18] < 1.3F);
                 check("...its blade ahead and a little down, out of the side of its fist that looks ahead; its edge down",
                         hold != null && saidBlade.z > 0.85F && saidBlade.y < 0.05F && saidBlade.y > -0.55F && Math.abs(saidBlade.x) < 0.3F && hold[13] > 0.7F);
                 check("...and the game draws it so: its blade as its motion says it is (within a few degrees)",
@@ -1544,8 +1577,9 @@ final class SadTests {
                         LOGGER.info("[OMORITEST] STABBING STANCE's stab, in: {} pixels of its handle inside its fist; its blade begins {} outside its arm, the worst of it {} inside; "
                                         + "its blade goes {} down, {} forward", hold == null ? "-" : hold[16], hold == null ? "-" : hold[17], hold == null ? "-" : hold[15],
                                 hold == null ? "-" : hold[10], hold == null ? "-" : -hold[11]);
-                        check("its stab, driven in: its handle still through its fist, its blade out of the bottom of it, none of it inside its arm; its point down and forward",
-                                hold != null && hold[16] >= 2.6F && hold[17] >= 0 && hold[15] <= 0.01F && hold[10] > 0.6F && hold[11] < 0);
+                        check("its stab, driven in: its handle still through its fist, its blade beginning a pixel or more out of it, none of it inside its arm; its point down "
+                                        + "and forward",
+                                hold != null && hold[16] >= 2.2F && hold[17] >= 1.2F && hold[17] < 2.5F && hold[15] <= 0.01F && hold[10] > 0.6F && hold[11] < 0);
                     }
                     screenshot("omoritest_sad_grip_stab_" + from + "_" + at + ".png");
                 });
@@ -1642,6 +1676,155 @@ final class SadTests {
             cameraAt(null, null);
             mc.options.hideGui = false;
         });
+        commands(1, noDrops, "gamemode survival", arena);
+        step(20, own);
+
+        // JUICE lying on the ground does not flicker against it (the user's: "el juice dropeado al suelo parece estar haciendo z
+        // fighting con el propio suelo"): its underside lay in the very plane of the ground's top, and of two faces in one plane
+        // the game shows now the one, now the other, in stripes, another way with every step of the camera. Not from right
+        // by it: within a block of it the game still tells the two apart, by the few hundred-millionths of a block its sums
+        // put between them, and the one or the other has all of it (looked at from a quarter of a block, as this did at
+        // first, there was nothing to see). From where one who plays stands, it cannot. So, seen from there: its eyes' height
+        // over the ground, two blocks and a half from it and five, the game's view at its narrowest (to see it as big as
+        // may be); all of it held still (the game's ticks frozen); what is in the very middle of the screen, where it lies;
+        // the camera in five places a hair apart (hundred-thousandths of a block: not a tenth of a pixel on the screen),
+        // each drawn three ways: its underside in the ground's plane (as it was), a hair over it (as it is), and with none
+        // (what is seen of an underside is what is other than that). In the ground's plane it is seen in more of a drop from
+        // one place and in less from the next, what is drawn there other each time; a hair over it, in as much of it from
+        // all five, the same to the pixel. On grass, and on the Vast Forest's ground (drawn another way:
+        // client/HeadspaceAnchorRenderer).
+        section("sad.fight");
+        serverUntil(200, "(nothing of these going on from before)", player -> com.omori.omorimod.followup.SadFollowUps.goingForTests(player) == null);
+        Vec3[] fought = new Vec3[3];
+        Vec3[] nudges = {Vec3.ZERO, new Vec3(0.00002, 0.00001, 0.00001), new Vec3(0.00007, 0.00003, 0.00005), new Vec3(-0.00005, 0.0001, 0.00002), new Vec3(0.00003, -0.00006, -0.00004)};
+        String[] fightViews = {"near", "far"};
+        double[] fightAway = {2.5, 5};
+        int[] fovWas = {70};
+        // (For each way of drawing, each drop, each view, each place of the camera: what was in its middle.)
+        int[][][][][] frames = new int[3][3][2][nudges.length][];
+        String[] grounds = {"grass", "forest"};
+        for (int g = 0; g < grounds.length; g++) {
+            String on = grounds[g];
+            if (on.equals("grass")) {
+                commands(1, "emotion @s sad", noDrops, clear, "effect clear @s", "gamemode creative", arena, "time set noon", "kill @e[type=item,distance=..160]");
+                step(20, own);
+            } else {
+                commands(1, noDrops, "effect clear @s", "gamemode creative");
+                commands(30, forestTp(92, 30, 30, 1, 180, 20));
+                until(400, "(the Vast Forest there to be seen)", () -> mc.screen == null && mc.level != null && mc.level.dimension() == Headspace.LEVEL);
+                step(60, () -> {
+                });
+            }
+            serverCheck(2, "(a drop of JUICE let fall on three places of the " + on + " before its feet: of one, of three and of five)", player -> {
+                JuiceUtil.setAndSync(player, JuiceUtil.get(player).refilled(), false);
+                for (int i = 0; i < 3; i++) {
+                    fought[i] = on.equals("grass") ? new Vec3(1000.5 + (i - 1) * 1.5, -60, 1004.5) : new Vec3(player.getX() + (i - 1) * 1.2, player.getY(), player.getZ() - 2.5);
+                    com.omori.omorimod.juice.JuiceDropEntity.spawn(player.serverLevel(), fought[i].add(0, 0.6, 0), Vec3.ZERO, 1 + 2 * i, player.getUUID());
+                }
+                return true;
+            });
+            serverCheck(40, "...lying there, on it", player -> {
+                var drops = player.serverLevel().getEntitiesOfClass(com.omori.omorimod.juice.JuiceDropEntity.class, player.getBoundingBox().inflate(10));
+                for (var drop : drops) {
+                    for (int i = 0; i < 3; i++) {
+                        if (fought[i].distanceTo(drop.position()) < 0.35) {
+                            fought[i] = drop.position();
+                        }
+                    }
+                }
+                LOGGER.info("[OMORITEST] JUICE lying on the {}: {} drops, at {}", on, drops.size(), drops.stream().map(drop -> drop.position().toString()).toList());
+                return drops.size() == 3 && drops.stream().allMatch(drop -> drop.lain() > 4 && java.util.Arrays.stream(fought).anyMatch(place -> place.distanceTo(drop.position()) < 0.01));
+            });
+            // (All of it still from here on: no tremble of a drop, no breath of its halo between one look and the next.)
+            commands(1, "tick freeze");
+            step(10, () -> {
+                mc.options.hideGui = true;
+                fovWas[0] = mc.options.fov().get();
+                mc.options.fov().set(30);
+            });
+            // (The camera out of its player's eyes, and come to rest where it is put, before anything is looked at: the game
+            // brings a camera's height down from its player's eyes' to what it is put on by halves, tick by tick, and how
+            // wide it sees to another's: a look taken in the first of those ticks was from well over where it was put, and
+            // each one after from a little lower. No hair's move, that: the first drop's looks, taken so, said nothing.)
+            step(1, () -> cameraAt(fought[0].add(-1.8, 1.62, 1.8), fought[0]));
+            step(40, () -> {
+            });
+            // (Three ways: its underside in the ground's plane, as it was; a hair over it, as it is; and none, to see beside each
+            // of those what of it its underside is seen in.)
+            for (int w = 0; w < 3; w++) {
+                int which = w;
+                String way = w == 0 ? "was" : w == 1 ? "now" : "bare";
+                step(1, () -> {
+                    com.omori.omorimod.client.JuiceDropRenderer.underForTests = which == 0 ? com.omori.omorimod.client.JuiceDropRenderer.UNDER_AS_WAS
+                            : which == 2 ? com.omori.omorimod.client.JuiceDropRenderer.UNDER_NONE : 0;
+                    seen[1] = com.omori.omorimod.client.JuiceDropRenderer.drawnForTests()[0];
+                });
+                for (int i = 0; i < 3; i++) {
+                    int nth = i;
+                    for (int v = 0; v < fightViews.length; v++) {
+                        int view = v;
+                        // (From its south, off to the side its player and the other two are not on: nothing between it and the
+                        // camera. Where it lies, in the middle of the screen, the least of them is fifty pixels deep from two
+                        // blocks and a half, sixteen from five: the square looked at is well inside each.)
+                        double along = fightAway[v] * Math.sqrt(0.5);
+                        Vec3 off = new Vec3(i == 0 ? -along : along, 1.62, along);
+                        int half = v == 0 ? 12 : 6;
+                        for (int n = 0; n < nudges.length; n++) {
+                            int moved = n;
+                            step(1, () -> cameraAt(fought[nth].add(off).add(nudges[moved]), fought[nth]));
+                            step(3, () -> {
+                                frames[which][nth][view][moved] = middlePixels(mc, half);
+                                screenshot("omoritest_sad_fight_" + on + "_" + way + "_" + fightViews[view] + "_" + (1 + 2 * nth) + "_" + moved + ".png");
+                            });
+                        }
+                    }
+                }
+                step(1, () -> check("(drops drawn, their underside " + (which == 0 ? "in the ground's plane, as they were" : which == 1 ? "a hair over it, as they are now" : "left out")
+                        + ")", com.omori.omorimod.client.JuiceDropRenderer.drawnForTests()[0] > seen[1]));
+            }
+            step(1, () -> {
+                float wasMost = 0, nowMost = 0, wasVaried = 0, nowVaried = 0, nowSeen = 0;
+                for (int i = 0; i < 3; i++) {
+                    for (int v = 0; v < 2; v++) {
+                        float asWas = 0, asNow = 0, wasLeast = 1, wasMostSeen = 0, nowLeast = 1, nowMostSeen = 0;
+                        for (int a = 0; a < nudges.length; a++) {
+                            // (How much of its middle its underside is seen in: with it and with none, from the very same place.
+                            // Not all of it even when it is drawn all over: its picture is clear in places.)
+                            float sawWas = changed(frames[0][i][v][a], frames[2][i][v][a], 12), sawNow = changed(frames[1][i][v][a], frames[2][i][v][a], 12);
+                            wasLeast = Math.min(wasLeast, sawWas);
+                            wasMostSeen = Math.max(wasMostSeen, sawWas);
+                            nowLeast = Math.min(nowLeast, sawNow);
+                            nowMostSeen = Math.max(nowMostSeen, sawNow);
+                            for (int b = a + 1; b < nudges.length; b++) {
+                                asWas = Math.max(asWas, changed(frames[0][i][v][a], frames[0][i][v][b], 12));
+                                asNow = Math.max(asNow, changed(frames[1][i][v][a], frames[1][i][v][b], 12));
+                            }
+                        }
+                        wasMost = Math.max(wasMost, asWas);
+                        nowMost = Math.max(nowMost, asNow);
+                        wasVaried = Math.max(wasVaried, wasMostSeen - wasLeast);
+                        nowVaried = Math.max(nowVaried, nowMostSeen - nowLeast);
+                        nowSeen = Math.max(nowSeen, nowLeast);
+                        LOGGER.info("[OMORITEST] JUICE lying on the {}, the drop of {} from {}: between two of the camera's five places, a hair apart, up to {} of its middle changed "
+                                        + "with its underside in the ground's plane, {} with it a hair over; its underside was seen in {} to {} of its middle, is seen in {} to {}",
+                                on, 1 + 2 * i, fightViews[v], asWas, asNow, wasLeast, wasMostSeen, nowLeast, nowMostSeen);
+                    }
+                }
+                LOGGER.info("[OMORITEST] FIGHT;{};{};{};{};{};{}", on, wasMost, nowMost, wasVaried, nowVaried, nowSeen);
+                check("on the " + on + ", as they were: its underside in the ground's own plane, seen in more of a drop from one place and in less of it from another a hair away, "
+                        + "what is in its middle other with that hair's move of the camera (a flicker)", wasMost > 0.05F && wasVaried > 0.05F);
+                check("on the " + on + ", as they are now: the same to the pixel, all but, with a hair's move of the camera (no flicker): from near and from further, each of the three",
+                        nowMost < 0.03F);
+                check("...its underside seen, a hair over the ground (a drop with its floor), and in as much of it from each of those places", nowSeen > 0.05F && nowVaried < 0.03F);
+                com.omori.omorimod.client.JuiceDropRenderer.underForTests = 0;
+                mc.options.fov().set(fovWas[0]);
+            });
+            commands(1, "tick unfreeze");
+            step(5, () -> {
+                cameraAt(null, null);
+                mc.options.hideGui = false;
+            });
+        }
         commands(1, noDrops, "gamemode survival", arena);
         step(20, own);
 

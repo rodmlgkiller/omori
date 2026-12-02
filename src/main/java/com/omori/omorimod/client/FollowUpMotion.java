@@ -464,18 +464,23 @@ public final class FollowUpMotion {
 
     /**
      * How much further towards its blade a knife is held that is out of the bottom of its fist, square to its forearm or
-     * about (pixels; cocked about half a turn: none much short of that, and none folded back along its forearm, which is
-     * {@link #gripOut}'s). Its handle is longer than a fist is across ({@link #BUTT}): turned about where it is held
-     * alone, its blade begins at its fist's very side and all that is over of its handle is out of the other side of it,
-     * a third of it; so much of it is let out on its blade's side instead (its handle's light band, as a guard before
-     * its fist), about as much each way.
+     * about (pixels along its own length; cocked about half a turn: none much short of that, and none folded back along
+     * its forearm, which is {@link #gripOut}'s). Its handle is longer than a fist is across ({@link #BUTT}): turned about
+     * where it is held alone, its blade begins at its fist's very side and all that is over of its handle is out of the
+     * other side of it. Three quarters of a pixel of it were let out on its blade's side at first, as much each way on an
+     * arm four across; but OMORI's arms are three across (the slim ones: client/AvatarSkins), and on those that left two
+     * pixels of its butt out behind its fist and one of its handle before it, which its fist hides from most sides (the
+     * user's: "desde fuera no se ve que este agarrando el cuchillo del mango si no que parece que salga el filo del brazo
+     * directamente"). Of four tried in the game (0.75, 1.8, 2.6 and 3.4) this is the user's ("el que marcaste como 1.8 me
+     * parece el mas correcto"): two pixels of its handle before its fist, its light band clear of it, and a pixel of its
+     * butt still out behind.
      */
     public static float heldOut(float wrist) {
         float in = Math.max(0, Math.min(1, (wrist - 2.45F) / 0.25F)), out = Math.max(0, Math.min(1, (wrist - (float) Math.PI - 0.3F) / 0.4F));
         return HELD_OUT * in * in * (3 - 2 * in) * (1 - out * out * (3 - 2 * out));
     }
 
-    private static final float HELD_OUT = 0.75F;
+    private static final float HELD_OUT = 1.8F;
 
     /**
      * A point of its knife as the game holds it (pixels, its knife arm's own space) where it is with its knife cocked
@@ -485,8 +490,9 @@ public final class FollowUpMotion {
      * what says where it is all go by this (client/BentLimbs.toForearm does the same to what the game draws).
      */
     public static Vector3f inFist(float x, float y, float z, float wrist, float twist) {
-        float gy = y - GRIP_Y, gz = z - GRIP_Z, wc = (float) Math.cos(wrist), ws = (float) Math.sin(wrist);
-        float py = GRIP_Y + gy * wc - gz * ws, pz = GRIP_Z + gripOut(wrist) + heldOut(wrist) + gy * ws + gz * wc, px = x;
+        // (Slid along its own length towards its blade first, as far as heldOut says: whichever way it is then turned.)
+        float gy = y - GRIP_Y, gz = z - GRIP_Z - heldOut(wrist), wc = (float) Math.cos(wrist), ws = (float) Math.sin(wrist);
+        float py = GRIP_Y + gy * wc - gz * ws, pz = GRIP_Z + gripOut(wrist) + gy * ws + gz * wc, px = x;
         if (twist != 0) {
             float dx = px - GRIP_X, tc = (float) Math.cos(twist), ts = (float) Math.sin(twist);
             px = GRIP_X + dx * tc + pz * ts;

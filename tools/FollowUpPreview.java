@@ -336,9 +336,9 @@ public class FollowUpPreview {
      */
     static Matrix4f knife(Matrix4f forearm, float[] v) {
         return new Matrix4f(forearm).translate(FollowUpMotion.GRIP_X, 0, 0).rotateY(v[FollowUpMotion.R_TWIST]).translate(-FollowUpMotion.GRIP_X, 0, 0)
-                .translate(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(v[FollowUpMotion.R_WRIST]) + FollowUpMotion.heldOut(v[FollowUpMotion.R_WRIST]))
+                .translate(FollowUpMotion.GRIP_X, FollowUpMotion.GRIP_Y, FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(v[FollowUpMotion.R_WRIST]))
                 .rotateX(v[FollowUpMotion.R_WRIST]).rotateZ(v[FollowUpMotion.R_FLIP])
-                .translate(-FollowUpMotion.GRIP_X, -FollowUpMotion.GRIP_Y, -FollowUpMotion.GRIP_Z);
+                .translate(-FollowUpMotion.GRIP_X, -FollowUpMotion.GRIP_Y, -FollowUpMotion.GRIP_Z - FollowUpMotion.heldOut(v[FollowUpMotion.R_WRIST]));
     }
 
     /**

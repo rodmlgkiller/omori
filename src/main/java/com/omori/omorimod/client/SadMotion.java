@@ -84,7 +84,10 @@ public final class SadMotion {
      * went through its fist cornerwise, its butt out of one corner of it, its blade out of the back of its forearm). A
      * little past half a turn as it is held up (its point lower than its fist), a little short of it as it is driven in
      * (its point further on than its fist). And a quarter turn about its forearm ({@link Pose#twist}): out of the side of
-     * its fist that looks ahead as its arm is held up beside its head, not out to its side.
+     * its fist that looks ahead as its arm is held up beside its head, not out to its side. Held so it is let out towards
+     * its blade (FollowUpMotion.heldOut: the user's, later: "podrias mover el cuchillo mas acia delante ya que desde fuera
+     * no se ve que este agarrando el cuchillo del mango"): two pixels of its handle before its fist, not its blade
+     * beginning right at it.
      */
     static final float WRIST_OVER = (float) Math.PI + 0.2F, WRIST_IN = (float) Math.PI - 0.4F, TWIST_AHEAD = (float) (Math.PI / 2) + 0.25F;
     /**
@@ -439,8 +442,9 @@ public final class SadMotion {
      * neck, z back): where its knife hand is (0 to 2), its elbow (3 to 5), its other hand (6 to 8); which way its blade
      * points (9 to 11) and which way its edge looks (12 to 14); how deep inside its own forearm the worst of its blade
      * is (15: pixels; none: all of it outside its arm); how much of its handle is inside its fist (16: pixels of it within
-     * the last three pixels of its forearm; a fist is four across); how far outside its arm its blade begins (17: pixels;
-     * negative: that deep inside it); and how far out of its fist its handle's butt is (18: pixels; negative: inside it).
+     * the last three pixels of its forearm; OMORI's fist is three across, four from front to back); how far outside its
+     * arm its blade begins (17: pixels; negative: that deep inside it); and how far out of its fist its handle's butt is
+     * (18: pixels; negative: inside it).
      */
     public static float[] holdForTests(float[] v) {
         Vector3f fist = FollowUpMotion.hand(v), elbow = FollowUpMotion.elbow(v), other = AngryMotion.leftHand(v), blade = blade(v);
@@ -451,7 +455,7 @@ public final class SadMotion {
         forearm(v).transform(edge);
         float[] tip = FollowUpMotion.TIP, heel = FollowUpMotion.BOLSTER, butt = FollowUpMotion.BUTT;
         // Its blade, from where it begins to its point, in its forearm's own space (a box from its elbow, four pixels down
-        // its arm, to its end at ten, two pixels to each side of its middle): how far in from the nearest face of that.
+        // its arm, to its end at ten: depth's): how far in from the nearest face of that.
         float inside = 0;
         for (int i = 0; i <= 12; i++) {
             float k = i / 12F;
@@ -475,11 +479,13 @@ public final class SadMotion {
 
     /**
      * How deep a point is inside its forearm's box from {@code top} pixels down its arm to its end (its forearm's own
-     * space: four pixels across, from three to its right of its shoulder's joint to one to its left; two to each side of
-     * its middle from front to back); negative: that far outside it.
+     * space; OMORI's arm, the slim one (client/AvatarSkins): three pixels across, from two to its right of its shoulder's
+     * joint to one to its left; two to each side of its middle from front to back); negative: that far outside it. (It
+     * was reckoned four across at first, as the game's other arms are: a pixel of its knife's butt that was out behind
+     * its fist went unseen in these numbers, though not in the game.)
      */
     private static float depth(Vector3f p, float top) {
-        return Math.min(Math.min(p.x + 3, 1 - p.x), Math.min(Math.min(p.z + 2, 2 - p.z), Math.min(10 - p.y, p.y - top)));
+        return Math.min(Math.min(p.x + 2, 1 - p.x), Math.min(Math.min(p.z + 2, 2 - p.z), Math.min(10 - p.y, p.y - top)));
     }
 
     /** Its knife arm's and its chest's things: what of a pose is its hold of its knife, whatever its legs do. */

@@ -113,6 +113,19 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
     private static final List<Later> LATER = new ArrayList<>();
     /** For tests: drawn at once, with the level's creatures, as they were (to see what that did: under the Vast Forest's ground). */
     public static boolean atOnceForTests;
+    /**
+     * For tests: one that lies on the ground drawn with its underside in the ground's own plane, as it was ({@link #UNDER_AS_WAS}:
+     * to see what that did: a flicker), or with none ({@link #UNDER_NONE}: to see, beside it, what is seen of its underside as
+     * it is drawn now); 0: as it is.
+     */
+    public static int underForTests;
+    public static final int UNDER_AS_WAS = 1, UNDER_NONE = 2;
+    /**
+     * How far over the ground the underside of one lying on it is drawn (blocks): a quarter of one of the ground's own
+     * pixels: nothing to the eye, its sides standing on the ground all the same, and thousands of times what the game needs
+     * between two faces to tell which is the nearer from as far as a drop is seen at all.
+     */
+    private static final float UNDER_UP = 1 / 256F;
 
     @Override
     public void render(JuiceDropEntity drop, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
@@ -171,14 +184,24 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
         float wide = later.wide, tall = later.tall;
         PoseStack.Pose at = later.at;
         trail(drop, later.partialTick, at, out, wide, tall);
+        // Lying on the ground, its underside is drawn a hair over it, not on it (the user's: "el juice dropeado al suelo
+        // parece estar haciendo z fighting con el propio suelo"): it lay in the very plane of the ground's own top, and of
+        // two faces in one plane the game shows now the one, now the other, in stripes, differently with every step of the
+        // camera: from within a block of it the game still tells them apart, from where one who plays stands it does not
+        // (its underside, seen through the rest of it, over the ground here and under it there: a flicker all over where
+        // it lay). A hair over the ground it is the nearer of the two from everywhere: a drop is seen with its floor, as it
+        // was meant, always. (Falling, and drawn in, it is a whole cube where it is.)
+        // (Never over its own top: going out, it is next to nothing.)
+        float under = !lies(drop) || underForTests == UNDER_AS_WAS ? 0 : underForTests == UNDER_NONE ? Float.NaN : Math.min(UNDER_UP, tall / 4);
         // (Its inside first: seen through its outside.)
-        box(at, out, wide * CORE, tall * CORE, (tall - tall * CORE) / 2, 0.5F, 1F, 0, 1, 0xFFFFFFFF);
-        box(at, out, wide, tall, 0, 0, 0.5F, 0, 1, 0xB4FFFFFF);
-        // Its halo: about it, of its solid colour, hardly there, breathing.
+        box(at, out, wide * CORE, tall * CORE, (tall - tall * CORE) / 2, 0.5F, 1F, 0, 1, 0xFFFFFFFF, 0);
+        box(at, out, wide, tall, 0, 0, 0.5F, 0, 1, 0xB4FFFFFF, under);
+        // Its halo: about it, of its solid colour, hardly there, breathing. (Lying, what of it is lower than the ground is
+        // under it, not in its plane: not seen, and no flicker of it.)
         float swell = 0.5F + 0.5F * Mth.sin(later.age * HALO_SWELLS + drop.getId() * 1.7F);
         int haze = Math.round(HALO_ALPHA * (0.6F + 0.4F * swell) * Mth.clamp(later.left / JuiceDropEntity.GOES, 0, 1));
         float haloWide = wide * (HALO + 0.12F * swell), haloTall = tall * (HALO + 0.12F * swell);
-        box(at, out, haloWide, haloTall, (tall - haloTall) / 2, SOLID_U, SOLID_U, SOLID_V, SOLID_V, haze << 24 | 0xFFFFFF);
+        box(at, out, haloWide, haloTall, (tall - haloTall) / 2, SOLID_U, SOLID_U, SOLID_V, SOLID_V, haze << 24 | 0xFFFFFF, 0);
         drawn++;
         lastWide = wide;
     }
@@ -240,16 +263,24 @@ public class JuiceDropRenderer extends EntityRenderer<JuiceDropEntity> {
                 .setNormal(at, 0, 1, 0);
     }
 
+    /** Whether it lies on the ground now: landed, not on its way to anyone. */
+    private static boolean lies(JuiceDropEntity drop) {
+        return drop.lain() > 0 && !drop.drawnIn();
+    }
+
     /**
      * A box {@code wide} by {@code tall} standing {@code up} over where it is, each face that picture ({@code u0} to
      * {@code u1} of the texture's width, {@code v0} to {@code v1} of its height), each as bright as a face that looks that
-     * way is of itself.
+     * way is of itself; its underside {@code under} over the foot of its sides (not a number: no underside).
      */
-    private static void box(PoseStack.Pose at, VertexConsumer out, float wide, float tall, float up, float u0, float u1, float v0, float v1, int colour) {
+    private static void box(PoseStack.Pose at, VertexConsumer out, float wide, float tall, float up, float u0, float u1, float v0, float v1, int colour, float under) {
         float h = wide / 2, y0 = up, y1 = up + tall;
-        // Up, down, north, south, west, east.
+        // Up, down (if it has an underside), north, south, west, east.
         face(out, at, -h, y1, -h, -h, y1, h, h, y1, h, h, y1, -h, 0, 1, 0, u0, u1, v0, v1, shade(colour, TOP));
-        face(out, at, -h, y0, h, -h, y0, -h, h, y0, -h, h, y0, h, 0, -1, 0, u0, u1, v0, v1, shade(colour, UNDER));
+        if (!Float.isNaN(under)) {
+            float yu = y0 + under;
+            face(out, at, -h, yu, h, -h, yu, -h, h, yu, -h, h, yu, h, 0, -1, 0, u0, u1, v0, v1, shade(colour, UNDER));
+        }
         face(out, at, h, y1, -h, h, y0, -h, -h, y0, -h, -h, y1, -h, 0, 0, -1, u0, u1, v0, v1, shade(colour, NORTH_SOUTH));
         face(out, at, -h, y1, h, -h, y0, h, h, y0, h, h, y1, h, 0, 0, 1, u0, u1, v0, v1, shade(colour, NORTH_SOUTH));
         face(out, at, -h, y1, -h, -h, y0, -h, -h, y0, h, -h, y1, h, -1, 0, 0, u0, u1, v0, v1, shade(colour, WEST_EAST));

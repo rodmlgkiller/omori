@@ -95,12 +95,14 @@ public final class BentLimbs {
             pose.translate(-FollowUpMotion.GRIP_X / 16, 0, 0);
         }
         if (wrist != 0 || flip != 0) {
-            pose.translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, (FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(wrist) + FollowUpMotion.heldOut(wrist)) / 16);
+            pose.translate(FollowUpMotion.GRIP_X / 16, FollowUpMotion.GRIP_Y / 16, (FollowUpMotion.GRIP_Z + FollowUpMotion.gripOut(wrist)) / 16);
             pose.mulPose(Axis.XP.rotation(wrist));
             if (flip != 0) {
                 pose.mulPose(Axis.ZP.rotation(flip));
             }
-            pose.translate(-FollowUpMotion.GRIP_X / 16, -FollowUpMotion.GRIP_Y / 16, -FollowUpMotion.GRIP_Z / 16);
+            // (Slid along its own length towards its blade, as far as FollowUpMotion.heldOut says: its handle out before
+            // its fist.)
+            pose.translate(-FollowUpMotion.GRIP_X / 16, -FollowUpMotion.GRIP_Y / 16, (-FollowUpMotion.GRIP_Z - FollowUpMotion.heldOut(wrist)) / 16);
         }
     }
 
