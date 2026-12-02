@@ -779,6 +779,157 @@ final class MementoTests {
         shotAt.accept(last + 2F, "omoritest_memento_pig_last.png");
         serverUntil(60, "(over)", player -> MementoMori.phaseForTests(player) == -1);
 
+        // Whom it is done to, level with its OMORI as it begins (the user's: "que la animacion de memento mori nivele al
+        // objetivo a la altura de omori al entrar en animacion"): hit in the air, brought down to it; lower than it, up to
+        // it and kept there; on higher ground, left there, OMORI getting up onto it; OMORI itself in the air as its knife
+        // hits (it jumped at it): where it is coming down to.
+        section("memento.level");
+        String air = "execute in minecraft:overworld run fill 996 -60 996 1004 -57 1006 air", floating = "NoGravity:1b," + still;
+        // {which; what is built first (or nothing); how high OMORI stands; how high the husk is put, and how it is; how much
+        // higher than its OMORI it is once its knife has hit; how far up onto it OMORI is drawn}
+        Object[][] levels = {
+                {"was", null, -60.0, -58.0, floating, 2F, 0F},
+                {"above", null, -60.0, -58.0, floating, 0F, 0F},
+                {"below", "execute in minecraft:overworld run fill 999 -60 998 1001 -60 1001 stone", -59.0, -60.0, still, 0F, 0F},
+                {"ledge", "execute in minecraft:overworld run fill 999 -60 1002 1001 -60 1004 stone", -60.0, -59.0, still, 1F, 1F}};
+        String[] said = {"as it was: hit two blocks up in the air, the husk is left there, OMORI under it",
+                "hit two blocks up in the air: the husk is brought down level with its OMORI as its knife hits",
+                "lower than its OMORI (which stands on a step): the husk is put up level with it as its knife hits, in the air",
+                "on higher ground than its OMORI (a step up): the husk cannot be brought down to it, and is left on its step"};
+        for (int i = 0; i < levels.length; i++) {
+            Object[] level = levels[i];
+            String which = (String) level[0], about = said[i];
+            float over = (float) level[5], up = (float) level[6];
+            settle.run();
+            commands(1, "emotion @s sad", clear, noPigs, "testplayer remove", air);
+            if (level[1] != null) {
+                commands(1, (String) level[1]);
+            }
+            commands(1, "execute in minecraft:overworld run tp @s 1000.5 " + level[2] + " 1000.5 0 0", "effect clear @s", "followup energy 10",
+                    "summon minecraft:husk 1000.5 " + level[3] + " 1002.6 {" + level[4] + "}");
+            step(10, own);
+            primed.run();
+            serverUntil(40, about, player -> {
+                done[0] = angryHusk(player, 1000.5, 1002.6);
+                if (done[0] == null) {
+                    return false;
+                }
+                if (MementoMori.phaseForTests(player) == 1) {
+                    MementoMori.levelOffForTests = which.equals("was");
+                    num[4] = (float) (done[0].getY() - player.getY());
+                    done[0].invulnerableTime = 0;
+                    fullSwing(player);
+                    player.attack(done[0]);
+                    num[5] = (float) (done[0].getY() - player.getY());
+                    LOGGER.info("[OMORITEST] LEVEL;{};the husk {} over its OMORI as its knife hits, {} once it has", which, num[4], num[5]);
+                }
+                return MementoMori.phaseForTests(player) == 2 && Math.abs(num[5] - over) < 1e-3;
+            });
+            until(20, "(this client: what it ends in)", () -> MementoClient.actForTests(mc.player) == MementoActPayload.EXECUTE);
+            shotAt.accept(2F, "omoritest_memento_level_" + which + "_begins.png");
+            shotAt.accept((float) cut, "omoritest_memento_level_" + which + "_cut.png");
+            step(1, () -> {
+                LivingEntity husk = (LivingEntity) mc.level.getEntity(done[0].getId());
+                num[6] = husk == null ? 99 : (float) (husk.getY() - mc.player.getY());
+                LOGGER.info("[OMORITEST] LEVEL;{};as its cut lands this client has the husk {} over its OMORI", which, num[6]);
+                check("..." + which + ": and this client sees it there by the time its cut lands", Math.abs(num[6] - over) < 0.06F);
+            });
+            shotAt.accept(first - 3F, "omoritest_memento_level_" + which + "_on.png");
+            step(1, () -> {
+                float on = MementoClient.onItForTests(mc.player), upNow = MementoClient.upOnItForTests(mc.player);
+                LOGGER.info("[OMORITEST] LEVEL;{};OMORI drawn {} forward onto it and {} up", which, on, upNow);
+                check("..." + which + ": OMORI drawn onto it " + (up > 0 ? "and up, as high as it lies: not into the ground before it" : "no higher than it stands"),
+                        on > 0.5F && Math.abs(upNow - up) < 0.06F);
+            });
+            serverCheck(1, "..." + which + ": kept at that height while it is held", player -> Math.abs(done[0].getY() - player.getY() - over) < 1e-3 && ((Mob) done[0]).isNoAi());
+            shotAt.accept(last - 4F, "omoritest_memento_level_" + which + "_raised.png");
+            serverCheck(1, "..." + which + ": until its last stab", player -> Math.abs(done[0].getY() - player.getY() - over) < 1e-3);
+            serverUntil(60, "(its last stab fallen)", player -> {
+                float[] now = MementoMori.lastForTests(player);
+                return now != null && now[3] == 1;
+            });
+            if (which.equals("below")) {
+                serverUntil(60, "...below: let go of after its last stab, it comes down to its own ground", player -> done[0].onGround() && Math.abs(done[0].getY() + 60) < 1e-3);
+            }
+            serverUntil(60, "(over)", player -> {
+                MementoMori.levelOffForTests = false;
+                return MementoMori.phaseForTests(player) == -1;
+            });
+        }
+        // OMORI itself in the air as its knife hits: whom it is done to is where OMORI is coming down to, not lifted to where
+        // it only passes.
+        settle.run();
+        commands(1, "emotion @s sad", clear, noPigs, "testplayer remove", air, arena, "effect clear @s", "followup energy 10",
+                "summon minecraft:husk 1000.5 -60 1002.6 {" + still + "}");
+        step(10, own);
+        primed.run();
+        step(1, () -> mc.options.keyJump.setDown(true));
+        serverUntil(40, "OMORI in the air as its knife hits (it jumped at it): it is taken for on the ground it is coming down to, and the husk is not lifted off that", player -> {
+            done[0] = angryHusk(player, 1000.5, 1002.6);
+            if (done[0] == null) {
+                return false;
+            }
+            if (MementoMori.phaseForTests(player) == 1 && !player.onGround() && player.getY() > -59.6) {
+                num[4] = (float) (player.getY() + 60);
+                num[5] = (float) (MementoMori.stands(player) + 60);
+                done[0].invulnerableTime = 0;
+                fullSwing(player);
+                player.attack(done[0]);
+                num[6] = (float) (done[0].getY() + 60);
+                LOGGER.info("[OMORITEST] LEVEL;jump;OMORI {} over the ground as its knife hits, taken to stand {} over it; the husk {} over it once it has", num[4], num[5],
+                        num[6]);
+            }
+            return MementoMori.phaseForTests(player) == 2 && num[4] > 0.4F && Math.abs(num[5]) < 1e-3 && Math.abs(num[6]) < 1e-3;
+        });
+        step(1, () -> mc.options.keyJump.setDown(false));
+        shotAt.accept(cut + 1.5F, "omoritest_memento_level_jump_cut.png");
+        serverCheck(1, "...jump: OMORI down by its cut, the two of them on the same ground", player -> player.onGround() && Math.abs(player.getY() + 60) < 1e-3
+                && Math.abs(done[0].getY() + 60) < 1e-3);
+        shotAt.accept(first - 3F, "omoritest_memento_level_jump_on.png");
+        serverUntil(80, "(its last stab fallen)", player -> {
+            float[] now = MementoMori.lastForTests(player);
+            return now != null && now[3] == 1;
+        });
+        serverUntil(60, "(over)", player -> MementoMori.phaseForTests(player) == -1);
+        // A player, lower than its OMORI: up level with it, and kept there in the air though it would come down of itself.
+        settle.run();
+        commands(1, "emotion @s sad", clear, noPigs, "testplayer remove", air, "execute in minecraft:overworld run fill 999 -60 998 1001 -60 1001 stone",
+                "execute in minecraft:overworld run tp @s 1000.5 -59 1000.5 0 0", "effect clear @s", "followup energy 10");
+        step(10, own);
+        serverCheck(2, "(a test player before it, on the ground under its step)", player -> {
+            done[1] = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), new Vec3(1000.5, -60, 1002.6), 180, 1024, false);
+            return done[1] != null;
+        });
+        primed.run();
+        serverUntil(40, "a player lower than its OMORI (which stands on a step): put up level with it as its knife hits", player -> {
+            if (MementoMori.phaseForTests(player) == 1) {
+                num[4] = (float) (done[1].getY() - player.getY());
+                done[1].invulnerableTime = 0;
+                fullSwing(player);
+                player.attack(done[1]);
+                num[5] = (float) (done[1].getY() - player.getY());
+                LOGGER.info("[OMORITEST] LEVEL;player;the player {} over its OMORI as its knife hits, {} once it has", num[4], num[5]);
+            }
+            return MementoMori.phaseForTests(player) == 2 && Math.abs(num[5]) < 1e-3 && Math.abs(player.getY() + 59) < 1e-3;
+        });
+        shotAt.accept(first - 3F, "omoritest_memento_level_player_on.png");
+        step(1, () -> {
+            LivingEntity other = (LivingEntity) mc.level.getEntity(done[1].getId());
+            num[6] = other == null ? 99 : (float) (other.getY() - mc.player.getY());
+            LOGGER.info("[OMORITEST] LEVEL;player;this client has it {} over its OMORI, OMORI drawn {} up onto it", num[6], MementoClient.upOnItForTests(mc.player));
+            check("...player: as this client sees it too, OMORI on it no higher than it stands", Math.abs(num[6]) < 0.06F && Math.abs(MementoClient.upOnItForTests(mc.player)) < 0.06F);
+        });
+        serverCheck(1, "...player: kept there in the air, though it would come down of itself", player -> Math.abs(done[1].getY() - player.getY()) < 1e-3);
+        shotAt.accept(last - 4F, "omoritest_memento_level_player_raised.png");
+        serverCheck(1, "...player: until its last stab", player -> Math.abs(done[1].getY() - player.getY()) < 1e-3);
+        serverUntil(80, "...player: let go of after its last stab, it comes down to its own ground", player -> {
+            float[] now = MementoMori.lastForTests(player);
+            return now != null && now[3] == 1 && Math.abs(done[1].getY() + 60) < 1e-3;
+        });
+        serverUntil(120, "(over, that player up again)", player -> !FollowUps.held((ServerPlayer) done[1]) && MementoMori.phaseForTests(player) == -1);
+        commands(1, "testplayer remove", clear, air, arena);
+        step(4, own);
+
         // Each stage of its gloom on another, from near: a player sat with its words, its shadow from before it, from its
         // corner and from its side; up with all of them typed: stood bowed, and going about.
         section("memento.seen");

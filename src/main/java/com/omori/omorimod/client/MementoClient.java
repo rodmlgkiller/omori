@@ -156,6 +156,8 @@ public final class MementoClient {
     /** This tick's way along the ground for this client's player's body ({@link #onPlayerTick}); null: left to itself. */
     @Nullable
     private static Vec3 steers;
+    /** Whether this client's player's body is not to come down this tick, in the air as it may be (done to it: {@link #put}). */
+    private static boolean hovers;
     /** Whether the camera is out of its head for it; where it is put for what it ends in (to one side of the two of them). */
     private static boolean chasing;
     @Nullable
@@ -454,6 +456,27 @@ public final class MementoClient {
     }
 
     /**
+     * How far up from where it stands that OMORI is drawn now, on whom it is done to (blocks; down, under none): none as a
+     * rule, that one being put level with it as it begins (MementoMori#level); but one that could not be brought down to
+     * it (the ground it lies on is higher than OMORI's: a step up, a ledge) OMORI gets up onto, as far as it gets onto it
+     * at all ({@link #onIt}), not into the ground before it.
+     */
+    private static float upOnIt(Act act, LivingEntity entity, float partial) {
+        Entity other = act.other < 0 ? null : entity.level().getEntity(act.other);
+        if (!(other instanceof LivingEntity whom)) {
+            return 0;
+        }
+        return (float) (MementoMotion.onIt(act.time(), MementoMori.EXEC_CUT, MementoMori.EXEC_FIRST_STAB, MementoMori.EXEC_LAST, MementoMori.EXEC_TICKS)
+                * over(entity, whom, partial));
+    }
+
+    /** How much higher whom it is done to is than its OMORI (blocks; lower: under none): none to speak of, level as they are put. */
+    private static double over(Entity omori, Entity whom, float partial) {
+        double over = Mth.lerp(partial, whom.yo, whom.getY()) - Mth.lerp(partial, omori.yo, omori.getY());
+        return Math.abs(over) < 0.02 || MementoMori.levelOffForTests ? 0 : over;
+    }
+
+    /**
      * How far down that one is put now by the MEMENTO MORI done to it (0: on its feet; 1: all the way), or -1 (none is):
      * down as its cut lands, a little up off the ground and back as it does; up again after its last stab, if it lives.
      */
@@ -543,11 +566,12 @@ public final class MementoClient {
         }
         float stands = standing(act, entity, event.getPartialTick()) * w;
         float on = act.act == MementoActPayload.EXECUTE ? onIt(act, entity) * w : 0;
+        float up = act.act == MementoActPayload.EXECUTE ? upOnIt(act, entity, event.getPartialTick()) * w : 0;
         pose.pushPose();
         MOVED.add(entity.getId());
         float yaw = Mth.rotLerp(event.getPartialTick(), entity.yBodyRotO, entity.yBodyRot);
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-        pose.translate(v[ROOT_X] * stands, v[ROOT_Y] * w - FollowUpMotion.drop(v) * stands, v[ROOT_Z] * stands + on);
+        pose.translate(v[ROOT_X] * stands, v[ROOT_Y] * w - FollowUpMotion.drop(v) * stands + up, v[ROOT_Z] * stands + on);
         pose.mulPose(Axis.YP.rotation(v[ROOT_YAW] * w));
         pose.mulPose(Axis.XP.rotation(v[ROOT_PITCH] * w));
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
@@ -597,7 +621,7 @@ public final class MementoClient {
         }
         float on = onIt(act, living) * EXECUTE.weight(act.time());
         Entity other = act.other < 0 ? null : entity.level().getEntity(act.other);
-        return on <= 0 || other == null ? Vec3.ZERO : MementoMori.away(entity, other).scale(on);
+        return on <= 0 || other == null ? Vec3.ZERO : MementoMori.away(entity, other).scale(on).add(0, upOnIt(act, living, 1) * EXECUTE.weight(act.time()), 0);
     }
 
     // ---------------------------------------------------------------- tick by tick
@@ -773,11 +797,15 @@ public final class MementoClient {
         return fast > STEP_FASTEST ? to.scale(STEP_FASTEST / fast) : to;
     }
 
-    /** This tick's way put on its body: along the ground just that, and never up. */
+    /**
+     * This tick's way put on its body: along the ground just that, and never up; nor down, done to it and held (its server
+     * has put it level with its OMORI, MementoMori#level: in the air it may be, and it is not to come down from there
+     * until it is let go of).
+     */
     private static void put(LocalPlayer me) {
         if (steers != null) {
             double up = me.getDeltaMovement().y;
-            me.setDeltaMovement(steers.x, up >= 0 ? (me.onGround() ? -0.0784 : 0) : up, steers.z);
+            me.setDeltaMovement(steers.x, up >= 0 || hovers ? (me.onGround() ? -0.0784 : 0) : up, steers.z);
         }
     }
 
@@ -800,6 +828,7 @@ public final class MementoClient {
             return;
         }
         steers = null;
+        hovers = false;
         Act mine = mine();
         if (mine == null || !locks(mine)) {
             return;
@@ -808,6 +837,8 @@ public final class MementoClient {
         Entity target = mine.other < 0 ? null : me.level().getEntity(mine.other);
         Vec3 goes = Vec3.ZERO;
         switch (mine.act) {
+            // (Done to it: held at the height it is put at until its last stab has fallen; cut short: let go of at once.)
+            case MementoActPayload.PINNED -> hovers = !mine.cutShort && t < MementoMori.EXEC_LAST + 1;
             case MementoActPayload.HUDDLE -> look(me, mine.faces, 25);
             case MementoActPayload.EXECUTE -> {
                 float left = MementoMori.EXEC_CUT - 0.5F - t;
@@ -884,15 +915,19 @@ public final class MementoClient {
         }
         Vec3 from = omori.getPosition(partial), to = whom.getPosition(partial), away = MementoMori.away(omori, whom), wound = MementoMori.wound(omori, whom);
         double all = MementoMori.astride(omori, whom);
-        Vec3 knelt = from.add(away.scale(all * MementoMotion.onIt(t, MementoMori.EXEC_CUT, MementoMori.EXEC_FIRST_STAB, MementoMori.EXEC_LAST, MementoMori.EXEC_TICKS)));
+        // (Onto it: forward, and up where it could not be put level with its OMORI: #upOnIt.)
+        double onto = MementoMotion.onIt(t, MementoMori.EXEC_CUT, MementoMori.EXEC_FIRST_STAB, MementoMori.EXEC_LAST, MementoMori.EXEC_TICKS);
+        double rise = over(omori, whom, partial) * onto;
+        Vec3 knelt = from.add(away.scale(all * onto)).add(0, rise, 0);
         Vec3 chest = knelt.add(0, 0.9, 0), between = knelt.add(0, 0.6, 0).lerp(wound, 0.45);
         if (sideEye == null) {
             // From one side of the two of them: as near as shows both, where the place lets it.
             double both = 2.1 + whom.getBbWidth() * 0.5;
             sideEye = SideShot.of(me, from.add(away.scale(all)).add(0, 1.0, 0), wound.add(0, 0.4, 0), from.y + 1.05, 0.1, both, both * 1.3, both * 0.75);
         }
-        Vec3 side = sideEye, out = side.subtract(between).multiply(1, 0, 1);
-        Vec3 low = new Vec3(between.x + out.x * 0.62, from.y + 0.35, between.z + out.z * 0.62);
+        // (Up with it as it gets up onto one that lies higher than it stands: not left looking along the ground that one is on.)
+        Vec3 side = sideEye.add(0, rise, 0), out = side.subtract(between).multiply(1, 0, 1);
+        Vec3 low = new Vec3(between.x + out.x * 0.62, knelt.y + 0.35, between.z + out.z * 0.62);
         Vec3 eye, looks;
         float last = MementoMori.EXEC_LAST;
         if (t < MementoMori.EXEC_CUT + 1) {
@@ -953,6 +988,7 @@ public final class MementoClient {
         ACTS.clear();
         MementoScreen.light();
         steers = null;
+        hovers = false;
         sideEye = null;
         if (MementoScreen.on()) {
             MementoScreen.over();
@@ -1018,6 +1054,12 @@ public final class MementoClient {
     public static float onItForTests(LivingEntity entity) {
         Act act = ACTS.get(entity.getId());
         return act == null || act.over() || act.act != MementoActPayload.EXECUTE ? 0 : onIt(act, entity);
+    }
+
+    /** For tests: how far up from where it stands that OMORI is drawn now, on whom it is done to (blocks: none, level with it). */
+    public static float upOnItForTests(LivingEntity entity) {
+        Act act = ACTS.get(entity.getId());
+        return act == null || act.over() || act.act != MementoActPayload.EXECUTE ? 0 : upOnIt(act, entity, 1);
     }
 
     /**

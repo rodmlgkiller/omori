@@ -20,6 +20,7 @@ import com.omori.omorimod.stats.OmoriCombat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -49,6 +50,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -69,7 +71,8 @@ import java.util.UUID;
  * its aura bigger).</li>
  * <li>All of them typed, it gets up ({@link #primed}), and for {@link #PRIMED_TICKS} ticks (going about bowed, its head
  * hung, its arms let fall, dragging its feet: client/MementoMotion#trudge) whom its knife hits first is
- * whom it is done to ({@link #knifeLanded}, {@link #execute}): cut down onto the ground, OMORI on it, its knife in both
+ * whom it is done to ({@link #knifeLanded}, {@link #execute}): put level with its OMORI, wherever it was hit, in the air
+ * or lower down ({@link #level}), cut down there, OMORI on it, its knife in both
  * hands: {@link #QUICK_STABS} stabs, quickly, and a last one, slower and far harder. All of it {@link #HARD} critical
  * knife hits' worth, its target's armor having its say once (as FINAL STRIKE's and TERMINATE's): {@link #CUT_SHARE} of it
  * the cut, {@link #QUICK_SHARE} each quick stab, the rest the last; none of them can MISS, each is shown and heard as the
@@ -121,6 +124,13 @@ public final class MementoMori {
     public static final int PINNED_TICKS = EXEC_LAST + 40;
     /** How near its target OMORI cuts it down from (blocks between the two: its own client takes it there). */
     public static final double EXEC_NEAR = 0.6;
+    /**
+     * An OMORI in the air as its knife hits (it jumped at it) is as good as on the ground it is coming down to, if that is
+     * no further under it than this (blocks: more than a jump is high); further than that, it is at the height it is at.
+     */
+    public static final double COMES_DOWN = 2;
+    /** A player with a client of its own is put at its OMORI's height as it begins only if it is further from it than this (blocks). */
+    private static final double LEVEL_SLACK = 0.05;
     /** Its last stab leaves whom it is done to JUICE EXHAUSTION for this long (ticks: the user's sixty seconds). */
     public static final int EXHAUSTION_TICKS = 1200;
 
@@ -282,6 +292,57 @@ public final class MementoMori {
         return Math.max(0, apart + (lies(target) == 2 ? 0 : target.getBbHeight() * CHEST_ALONG) - STAB_REACH);
     }
 
+    // ---------------------------------------------------------------- whom it is done to, level with its OMORI
+
+    /**
+     * The height its OMORI is at for what it ends in: where it stands; in the air as its knife hits and coming down (it
+     * jumped at it), the ground it is coming down to, if that is within {@link #COMES_DOWN} under it (where it will be by
+     * its cut: whom it is done to is not lifted to where it only passes); else where it is (one that flies, swims or
+     * climbs; one falling a long way: followed down).
+     */
+    public static double stands(Player omori) {
+        if (omori.onGround() || omori.getAbilities().flying || omori.isFallFlying() || omori.isInWater() || omori.isInLava() || omori.onClimbable() || omori.isPassenger()) {
+            return omori.getY();
+        }
+        Vec3 falls = Entity.collideBoundingBox(omori, new Vec3(0, -COMES_DOWN, 0), omori.getBoundingBox(), omori.level(), List.of());
+        return falls.y > -COMES_DOWN + 1e-4 ? omori.getY() + falls.y : omori.getY();
+    }
+
+    /**
+     * The height nearest {@code level} that one can be put at from where it is, straight up or down: as far as nothing is
+     * in its way (the ground it stands on, when that is higher than {@code level}; what is over its head, lower).
+     */
+    public static double reach(Entity who, double level) {
+        double by = level - who.getY();
+        if (Math.abs(by) < 1e-4) {
+            return who.getY();
+        }
+        return who.getY() + Entity.collideBoundingBox(who, new Vec3(0, by, 0), who.getBoundingBox(), who.level(), List.of()).y;
+    }
+
+    /**
+     * Whom it is done to, level with its OMORI (the user's: "que la animacion de memento mori nivele al objetivo a la altura
+     * de omori al entrar en animacion"): its feet at the height its OMORI's are at ({@link #stands}), as near that as there
+     * is room for it ({@link #reach}), and kept there ({@link Pin#level}): hit in the air (one that flies, or was jumping,
+     * or thrown up), it is brought down to it; lower than its OMORI, up to it, though nothing is under it there. From the
+     * moment its knife hits ({@code first}) and tick by tick after, for as long as it is held: its OMORI come down from a
+     * jump, or gone up a step on its way to it, it is level with it still. Not one that rides something: that is where
+     * what it rides has it.
+     */
+    private static void level(ServerPlayer omori, Going going, boolean first) {
+        LivingEntity target = going.target;
+        Pin pin = going.pin;
+        if (target == null || pin == null || levelOffForTests || target.isPassenger() || target.level() != omori.level() || !SkillEffects.stillThere(target)) {
+            return;
+        }
+        double y = reach(target, stands(omori));
+        pin.level(y);
+        if (first && target instanceof ServerPlayer other && Pin.ownClient(other) && Math.abs(y - other.getY()) > LEVEL_SLACK) {
+            // (One with a client of its own: put there at once; its client keeps it there, in the air too: client/MementoClient.)
+            other.teleportTo(other.getX(), y, other.getZ());
+        }
+    }
+
     /** Blood and JUICE out of where OMORI's knife goes into that one, every way: so many drops, thrown so fast. */
     private static void spill(Entity omori, LivingEntity from, int drops, double fast) {
         if (from.level() instanceof ServerLevel level) {
@@ -416,26 +477,35 @@ public final class MementoMori {
         }
     }
 
-    /** Whoever is kept where it is (OMORI sat down; whom it is done to): as each tick begins and once it is done ({@link Pin}). */
+    /**
+     * Whoever is kept where it is (OMORI sat down; whom it is done to, level with its OMORI: {@link #level}): as each tick
+     * begins and once it is done ({@link Pin}).
+     */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        keepAll(event.getServer().getTickCount());
+        keepAll(event.getServer());
     }
 
     @SubscribeEvent
     public static void onServerTickBegins(ServerTickEvent.Pre event) {
-        keepAll(event.getServer().getTickCount());
+        keepAll(event.getServer());
     }
 
-    private static void keepAll(long now) {
+    private static void keepAll(MinecraftServer server) {
         if (GOING.isEmpty()) {
             return;
         }
-        for (Going going : GOING.values()) {
+        long now = server.getTickCount();
+        for (Map.Entry<UUID, Going> entry : GOING.entrySet()) {
+            Going going = entry.getValue();
             if (going.self != null && going.phase == HUDDLED) {
                 going.self.keep(now);
             }
             if (going.pin != null && !going.letGo) {
+                ServerPlayer omori = going.phase == EXECUTING ? server.getPlayerList().getPlayer(entry.getKey()) : null;
+                if (omori != null) {
+                    level(omori, going, false);
+                }
                 going.pin.keep(now);
             }
         }
@@ -542,6 +612,9 @@ public final class MementoMori {
         }
         target.setDeltaMovement(Vec3.ZERO);
         going.pin = new Pin(target, now);
+        // (Level with its OMORI from the first: put there now, not a tick on.)
+        level(player, going, true);
+        going.pin.keep(now);
         player.resetAttackStrengthTicker();
         act(player, target, MementoActPayload.EXECUTE, EXEC_TICKS, 0);
         // (The knife hit that set it off and all its blows: one hit to VULNERABLE, over with its last stab.)
@@ -747,6 +820,9 @@ public final class MementoMori {
     }
 
     // ---------------------------------------------------------------- for tests
+
+    /** For tests: whom it is done to left at the height it was hit at, as it was (to see what that did: OMORI under it, or over it). */
+    public static boolean levelOffForTests;
 
     /** For tests: what moment of it that player's is at (0 sat down, 1 up with all its words typed, 2 what it ends in; -1: none going on). */
     public static int phaseForTests(ServerPlayer player) {
