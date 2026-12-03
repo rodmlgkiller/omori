@@ -1,4 +1,5 @@
 import com.omori.omorimod.client.AngryMotion;
+import com.omori.omorimod.client.DefeatMotion;
 import com.omori.omorimod.client.FollowUpMotion;
 import com.omori.omorimod.client.HappyMotion;
 import com.omori.omorimod.client.MementoMotion;
@@ -48,6 +49,11 @@ public class FollowUpPreview {
     interface Motion {
         void sample(float t, float[] v);
     }
+
+    /** Whether its knife is drawn in its hand. */
+    static boolean armed = true;
+    /** A defeated OMORI taken where it fell, by battle/OmoriDefeat's ticks (client/DefeatClient's own). */
+    static final DefeatMotion.Taken TAKEN = DefeatMotion.taken(28, 44, 54, 6, 5.6F);
 
     /** What is drawn of FRENZY's drive: its first cuts, as its marks have them (followup/FrenzyChart's own count of them). */
     static final int FLURRY_CUTS = 30;
@@ -157,9 +163,18 @@ public class FollowUpPreview {
                 {"memento_swing", (Motion) (t, v) -> {
                     MementoMotion.trudge(0, 0, 1, t, v);
                     MementoMotion.swing(v, t / 6F, 0, false);
-                }}};
+                }},
+                // A defeated OMORI taken back to WHITE SPACE (client/DefeatMotion; battle/OmoriDefeat's own ticks): where it
+                // fell, with its door (open at 28, the red hand out at 44, its hand in it at 54, flown in by 59.6) and with
+                // none; and falling into the void, its door thirty ticks under it, and only eight.
+                {"defeat_ground", (Motion) (t, v) -> TAKEN.sample(t, true, v)},
+                {"defeat_alone", (Motion) (t, v) -> TAKEN.sample(t, false, v)},
+                {"defeat_fall", (Motion) (t, v) -> DefeatMotion.fall(t, 30, v)},
+                {"defeat_fall_near", (Motion) (t, v) -> DefeatMotion.fall(t, 8, v)}};
         for (Object[] hold : holds) {
             String name = (String) hold[0];
+            // (Taken back to WHITE SPACE: its body alone is looked at here, drawn without its knife.)
+            armed = !name.startsWith("defeat_");
             if (only == null || only.equals(name)) {
                 float first = a.length > 2 ? Float.parseFloat(a[2]) : 0, last = a.length > 3 ? Float.parseFloat(a[3]) : 28;
                 float step = a.length > 4 ? Float.parseFloat(a[4]) : 4;
@@ -298,7 +313,7 @@ public class FollowUpPreview {
             box(faces, upper, x0, -2, -2, x1, 4, 2, right ? shirt : shirtDark);
             Matrix4f lower = new Matrix4f(upper).translate(0, 4, 0).rotateX(-v[arm + 3]).translate(0, -4, 0);
             box(faces, lower, x0, 4, -2, x1, 10, 2, right ? skin : legSkin);
-            if (right) {
+            if (right && armed) {
                 // Its knife as it holds it (FollowUpMotion.GRIP_*, TIP, BOLSTER: its pictures as the game holds them), cocked
                 // in its fist as the motion says: its handle, its blade (out past its handle on its edge's side, down its arm), its point (red); its edge marked (cyan).
                 Matrix4f knife = knife(lower, v);

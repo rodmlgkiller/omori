@@ -239,6 +239,24 @@ public class WhiteDoorEntity extends Entity {
         level.sendParticles(new DustParticleOptions(new Vector3f(1, 1, 1), 1.2F), getX(), getY() + 1, getZ(), count, 0.3, 0.9, 0.3, 0.02);
     }
 
+    /**
+     * The OMORI it came for gone in at it, taken back (battle/OmoriDefeat: dragged in by the red hand, or fallen into it
+     * as it lies under it; nothing said that it had: it was there, and then it was not): heard as anyone going through it
+     * is, and white specks thrown out of its doorway.
+     */
+    public void took(ServerLevel level) {
+        DustParticleOptions white = new DustParticleOptions(new Vector3f(1, 1, 1), 1.4F);
+        if (lying()) {
+            // (Its doorway flat, facing up: over all of it, thrown up a little.)
+            level.playSound(null, getX(), getY(), getZ(), ModSounds.DEFEAT_DOOR_ENTER.get(), SoundSource.NEUTRAL, 1, 1);
+            level.sendParticles(white, getX(), getY() + 0.2, getZ(), 40, 0.55, 0.12, 0.55, 0.06);
+        } else {
+            Vec3 at = front(0.3);
+            level.playSound(null, getX(), getY() + 1, getZ(), ModSounds.DEFEAT_DOOR_ENTER.get(), SoundSource.NEUTRAL, 1, 1);
+            level.sendParticles(white, at.x, getY() + 1, at.z, 32, 0.25, 0.6, 0.25, 0.06);
+        }
+    }
+
     /** Used (right click): through it, while open. */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {

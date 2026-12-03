@@ -1002,6 +1002,7 @@ final class CoastPyreflyChaseTests {
         sectionsAngry(mc);
         sectionsSad(mc);
         sectionsMemento(mc);
+        EscapeTests.sectionsEscape(mc);
         sectionsDps(mc);
         FollowUpDamageTests.sectionsFollowUpDamage(mc);
     }

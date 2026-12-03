@@ -34,6 +34,14 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity> {
         return DefeatClient.light(entity, light);
     }
 
+    /** Going in at its door: all that is drawn of it cut at its doorway (DefeatClient.throughDoor). */
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private MultiBufferSource omori$throughDoor(MultiBufferSource buffers, T entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource same,
+                                                int light) {
+        return DefeatClient.throughDoor(entity, partialTick, buffers);
+    }
+
     @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;getRenderType(Lnet/minecraft/world/entity/LivingEntity;ZZZ)Lnet/minecraft/client/renderer/RenderType;"))
     private RenderType omori$seeThrough(LivingEntityRenderer<T, ?> renderer, T entity, boolean bodyVisible, boolean translucent,

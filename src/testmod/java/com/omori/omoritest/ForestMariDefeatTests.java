@@ -2572,15 +2572,100 @@ final class ForestMariDefeatTests {
             }
             check("escape: OMORI's hand and the red hand get there together (no waiting)", together);
         });
+        // Taken where it fell, by its numbers alone (client/DefeatMotion's poses and DefeatClient's way to its door,
+        // whatever the game draws of them).
+        step(0, () -> {
+            var taken = com.omori.omorimod.client.DefeatClient.TAKEN;
+            float grab = com.omori.omorimod.battle.OmoriDefeat.GRAB, handsOut = com.omori.omorimod.battle.OmoriDefeat.HANDS_OUT;
+            float[] v = new float[com.omori.omorimod.client.FollowUpMotion.CHANNELS];
+            // On its hands and knees its hands stay on the floor, where they came down, until it pushes itself back up
+            // off them (shortly before the red hand comes out). (With its chest up a little more as it looked at its door
+            // they were 2 px over the floor: arms no longer than that.)
+            taken.sample(12, true, v);
+            org.joml.Vector3f[] cameDown = {com.omori.omorimod.client.DefeatMotion.hand(v, true), com.omori.omorimod.client.DefeatMotion.hand(v, false)};
+            float high = 0, astray = 0;
+            for (float at = 12; at <= handsOut - 10; at += 0.25F) {
+                taken.sample(at, true, v);
+                for (int side = 0; side < 2; side++) {
+                    org.joml.Vector3f hand = com.omori.omorimod.client.DefeatMotion.hand(v, side == 0);
+                    high = Math.max(high, hand.y);
+                    astray = Math.max(astray, (float) Math.hypot(hand.x - cameDown[side].x, hand.z - cameDown[side].z));
+                }
+            }
+            LOGGER.info("[OMORITEST] escape: on its hands and knees, its hands at most {} px over the floor, {} px from where they came down", high, astray);
+            check("escape: on its hands and knees its hands stay on the floor where they came down (at most 1.2 px over it, 0.6 px astray)",
+                    high <= 1.2F && astray <= 0.6F);
+            // Nothing of it jumps from one moment to the next, down to the floor and back up to the red hand: its hands
+            // (the fastest of it: thrown down at the floor, 2.2 px in a quarter of a tick) never more than 3 px in one.
+            float jump = 0;
+            taken.sample(0, true, v);
+            org.joml.Vector3f[] was = {com.omori.omorimod.client.DefeatMotion.hand(v, true), com.omori.omorimod.client.DefeatMotion.hand(v, false)};
+            for (float at = 0.25F; at <= grab; at += 0.25F) {
+                taken.sample(at, true, v);
+                for (int side = 0; side < 2; side++) {
+                    org.joml.Vector3f hand = com.omori.omorimod.client.DefeatMotion.hand(v, side == 0);
+                    jump = Math.max(jump, hand.distance(was[side]));
+                    was[side] = hand;
+                }
+            }
+            LOGGER.info("[OMORITEST] escape: its hands at most {} px in a quarter of a tick, up to the red hand", jump);
+            check("escape: no jump in it, down to the floor and up to the red hand (its hands at most 3 px in a quarter of a tick)", jump > 0.5F && jump <= 3);
+            // In the red hand, its left hand goes level and straight at its door, never back: never behind where it had got
+            // to by more than what no eye sees (a quarter of a pixel; between two of its poses, taut in the half tick before
+            // all of it goes, it is under a fifth of one behind: 0.18).
+            taken.sample(grab, true, v);
+            org.joml.Vector3f taking = com.omori.omorimod.client.DefeatMotion.hand(v, true);
+            float off = 0, back = 0, furthest = taking.z;
+            for (float at = grab; at <= grab + 6; at += 0.125F) {
+                taken.sample(at, true, v);
+                org.joml.Vector3f hand = com.omori.omorimod.client.DefeatMotion.hand(v, true);
+                off = Math.max(off, Math.max(Math.abs(hand.x - taking.x), Math.abs(hand.y - taking.y)));
+                furthest = Math.max(furthest, hand.z);
+                back = Math.max(back, furthest - hand.z);
+            }
+            LOGGER.info("[OMORITEST] escape: yanked, its left hand at most {} px off its line, {} px behind where it had got to; {} blocks before it, flown",
+                    off, back, taken.flown);
+            check("escape: yanked, its left hand goes level and straight at its door (within 0.5 px), never back (a quarter of a pixel at the most); flown, 1.5 to 2.2 blocks before it",
+                    off <= 0.5F && back <= 0.25F && taken.flown >= 1.5F && taken.flown <= 2.2F);
+            // The yank's way, its door 5, 6 or 9 blocks from it: nowhere until it is off the floor (two ticks after it is
+            // taken: its arm and its chest go first); then as fast at its first moment as the yank always was (twice the
+            // way to where its hand is at its door, in the yank's own 5.6 ticks: within a tenth), never back, never under
+            // half that (it slowed to a stop before its door); and all of it in through its doorway within 7 ticks of
+            // being taken, whatever the way (it was gone at once, 1.9 blocks before it, no more than its hand in).
+            boolean way = true;
+            for (double gap : new double[]{5, 6, 9}) {
+                var s = new com.omori.omorimod.client.DefeatClient.Sequence(0, Vec3.ZERO, true, new Vec3(0, 0, gap), 180,
+                        com.omori.omorimod.battle.DefeatKind.GROUND, 30);
+                double first = 2 * (gap - taken.flown) / 5.6, slowest = Double.MAX_VALUE;
+                float step = 0.1F, in = 0;
+                for (float at = grab + 2; at < grab + 6.45F; at += step) {
+                    slowest = Math.min(slowest, (s.position(at + step).z - s.position(at).z) / step);
+                }
+                for (float at = grab; at < grab + 8 && in == 0; at += 0.05F) {
+                    in = s.gone(at) ? at - grab : 0;
+                }
+                double began = (s.position(grab + 2.1F).z - s.position(grab + 2).z) / 0.1;
+                LOGGER.info("[OMORITEST] escape: door {} blocks off: still for 2 ticks {}, then {} blocks a tick (the yank's {}), {} at its slowest; all in {} ticks after it is taken, {} past its doorway",
+                        gap, s.position(grab + 1.95F).z, began, first, slowest, in, s.position(grab + in).z - gap);
+                way &= Math.abs(s.position(grab + 1.95F).z) < 1e-6 && Math.abs(began - first) <= first * 0.1 && slowest >= first * 0.5
+                        && in > 4 && in <= 7 && s.position(grab + in).z - gap >= 0.3 && !s.gone(grab + in - 0.2F);
+            }
+            check("escape: the yank goes as fast as it did from its first moment, never slows to a stop, and takes all of it in through its doorway", way);
+        });
         // Kind, with a door, time, name; how much its knees and elbows bend then at least (negative: elbows forward, at most).
         Object[][] escapes = {
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 16F, "ground_fours", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 30F, "ground_head_up", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 38F, "ground_pushing_up", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 43F, "ground_sat_back", 1.5F, 0F},
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 46F, "ground_startled", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 51F, "ground_reaching", 1.5F, -0.3F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 54F, "ground_holding", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 55.5F, "ground_yanked", 0.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 56.75F, "ground_tipping", 0.5F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 59F, "ground_dragged", 0.2F, 0F},
+                // (Dragged: a moment at which all of it is still this side of its door, here 4 blocks before it; it was
+                // 59, by which what is seen of it now has its hand in at its doorway.)
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 58F, "ground_dragged", 0.2F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.FALL, false, 12F, "fall", 0.3F, -0.1F},
                 {com.omori.omorimod.battle.DefeatKind.FALL, false, 21F, "fall_later", 0.3F, -0.1F},
                 {com.omori.omorimod.battle.DefeatKind.STAB, false, 120F, "stab_knees", 1.5F, 0F},
@@ -2595,13 +2680,19 @@ final class ForestMariDefeatTests {
                 com.omori.omorimod.client.DefeatClient.timeForTests = (Float) escape[2];
                 com.omori.omorimod.client.DefeatClient.showForTests(mc.player, kind, (Boolean) escape[1]);
             });
+            // (Where it is seen: yanked, that is where the yank has it then, not where its own body is kept.)
+            java.util.function.Supplier<Vec3> seen = () -> {
+                var s = com.omori.omorimod.client.DefeatClient.of(mc.player);
+                Float held = com.omori.omorimod.client.DefeatClient.timeForTests;
+                return (s == null || held == null || !s.hasDoor() ? mc.player.position() : s.position(held)).add(0, 0.6, 0);
+            };
             step(3, () -> {
-                Vec3 hips = mc.player.position().add(0, 0.6, 0);
+                Vec3 hips = seen.get();
                 com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(hips.add(Vec3.directionFromRotation(0, mc.player.getYRot() + 90).scale(2.6)), hips));
             });
             step(3, () -> screenshot("omoritest_escape_" + name + "_side.png"));
             step(1, () -> {
-                Vec3 hips = mc.player.position().add(0, 0.6, 0);
+                Vec3 hips = seen.get();
                 com.omori.omorimod.client.CameraFix.cameraOn(lookCamera(hips.add(Vec3.directionFromRotation(0, mc.player.getYRot() + 35).scale(2.8)).add(0, 0.7, 0), hips));
             });
             step(3, () -> {

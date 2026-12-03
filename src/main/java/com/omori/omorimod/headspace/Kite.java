@@ -157,10 +157,11 @@ public final class Kite {
 
     /**
      * Whether it can be held up: an OMORI that has it, falling free (not flying, gliding, riding, in water, climbing),
-     * where it may be.
+     * where it may be; and not one being taken back to WHITE SPACE (battle/OmoriDefeat: fallen into the void, it falls
+     * free into its door, which comes under it reckoning so; held up, it floated down and never got to it).
      */
     private static boolean canHold(ServerPlayer player) {
-        return player.isAlive() && !player.isSpectator() && !player.getAbilities().flying && !player.isFallFlying() && !player.isPassenger()
+        return player.isAlive() && !player.isSpectator() && !com.omori.omorimod.battle.OmoriDefeat.active(player) && !player.getAbilities().flying && !player.isFallFlying() && !player.isPassenger()
                 && !player.isInWater() && !player.isInLava() && !player.onClimbable() && JuiceUtil.isOmori(player) && has(player)
                 && mayHoldThere(player);
     }
@@ -177,6 +178,13 @@ public final class Kite {
         BlockHitResult hit = player.level().clip(new ClipContext(from, from.subtract(0, FALL * 4, 0), ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.ANY, player));
         return hit.getType() == HitResult.Type.MISS ? FALL * 4 : from.y - hit.getLocation().y;
+    }
+
+    /** Folded away at once, if it is out (battle/OmoriDefeat: its door has come under an OMORI falling into the void). */
+    public static void foldNow(ServerPlayer player) {
+        if (out(player)) {
+            fold(player);
+        }
     }
 
     private static void open(ServerPlayer player) {

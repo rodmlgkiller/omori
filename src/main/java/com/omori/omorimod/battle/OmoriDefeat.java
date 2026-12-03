@@ -16,12 +16,15 @@ import com.omori.omorimod.sound.ModSounds;
 import com.omori.omorimod.whitespace.WhiteSpace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -31,6 +34,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -46,9 +51,11 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -300,6 +307,7 @@ public final class OmoriDefeat {
             return;
         }
         long now = level.getGameTime();
+        KNEES_DOWN.remove(player.getUUID());
         player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
         dropLosses(player, null);
         Vec3 spot = doorSpot(level, player, origin);
@@ -344,13 +352,24 @@ public final class OmoriDefeat {
         Ground ground = lastGround(player, level);
         dropLosses(player, ground.at);
         Vec3 origin = player.position();
-        Vec3 moved = LAST_MOTION.getOrDefault(player.getUUID(), Vec3.ZERO);
+        FELL_IN.remove(player.getUUID());
+        // The way it went in its last tick, as its own client told it, one of its ticks at a time. (What the server saw it
+        // move in a tick of its own is now and then two of its client's ticks together: its door then came where something
+        // falling twice as fast would be, and it got there a third of a second after it was told to, in the dark.)
+        Vec3 told = player.getKnownMovement();
+        Vec3 moved = told.lengthSqr() > 1e-8 ? told : LAST_MOTION.getOrDefault(player.getUUID(), Vec3.ZERO);
         Vec3 heading = moved.multiply(1, 0, 1);
         float yaw = heading.lengthSqr() > 1e-4 ? yawTowards(Vec3.ZERO, heading) : player.getYRot();
+        // In free fall from here on: its KITE, if it was floating down under it, folded away (headspace/Kite keeps it so
+        // while it is being taken). Held up, it never got to its door: that comes where a free fall takes it.
+        com.omori.omorimod.headspace.Kite.foldNow(player);
         // Where it will be, falling straight down from where it is (its client keeps it from going on sideways, see
         // client/DefeatClient; gravity pulls it, the air slows it), when it gets low enough or after FALL_MOST ticks: the
-        // door there, right under it.
+        // door there, right under it. (Gravity as the game applies it: all but none to what falls slowly by a potion.)
         double lowest = level.getMinBuildHeight() - FALL_DOOR_LOWEST, gravity = player.getGravity();
+        if (player.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) {
+            gravity = Math.min(gravity, 0.01);
+        }
         double fall = (moved.y - gravity) * 0.98;
         Vec3 spot = origin;
         int fallIn = 0;
@@ -513,6 +532,68 @@ public final class OmoriDefeat {
 
     // ---------------------------------------------------------------- meanwhile
 
+    /**
+     * When each taken OMORI's knees come down on the ground (ticks from its blow): KNEES_HIT after it, as its motion has
+     * it (client/DefeatMotion), or a little after it has come down to the ground, if it was off its feet (its motion waits
+     * for that: client/DefeatClient.groundTime); its hands, HANDS_HIT after its knees.
+     */
+    private static final Map<UUID, Long> KNEES_DOWN = new HashMap<>();
+    private static final int KNEES_HIT = 8, HANDS_HIT = 3;
+    /**
+     * The falling OMORIs gone into their doors already (said once each): in as its feet are this near over its doorway
+     * (blocks); or, were it never seen to get there, this many ticks after it was reckoned to.
+     */
+    private static final Set<UUID> FELL_IN = new HashSet<>();
+    private static final double FELL_IN_OVER = 0.3;
+    private static final int FELL_IN_LATE = 4;
+
+    /**
+     * Taken where it fell: what is heard and seen of it besides its door and the red hand. Its knees coming down on the
+     * ground, then its hands: as what lands on that ground sounds, softer, a little of it thrown up. The red hand yanking
+     * it off the floor (GRAB): the air it is pulled through, and what its knees drag up of the ground in the moment before
+     * they leave it. In at its door (as its client stops drawing it, the tick before DRAG_END): {@link WhiteDoorEntity#took}.
+     */
+    private static void taken(ServerPlayer player, Sequence s, long t) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        Long knees = KNEES_DOWN.get(player.getUUID());
+        if (knees == null && (player.onGround() || player.getY() <= s.origin.y + 0.08)) {
+            knees = Math.max(KNEES_HIT, t + 3);
+            KNEES_DOWN.put(player.getUUID(), knees);
+        }
+        Vec3 facing = Vec3.directionFromRotation(0, s.yaw);
+        BlockPos under = BlockPos.containing(s.origin.x, s.origin.y - 0.2, s.origin.z);
+        BlockState ground = level.getBlockState(under);
+        if (knees != null && t < GRAB && (t == knees || t == knees + HANDS_HIT)) {
+            // (Its knees come down a little before where it stood, its hands a block before it.)
+            boolean hands = t != knees;
+            Vec3 at = s.origin.add(facing.scale(hands ? 1.0 : 0.4));
+            if (!hands) {
+                level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_SMALL_FALL, SoundSource.PLAYERS, 0.45F, 0.85F);
+            }
+            if (!ground.isAir()) {
+                SoundType sound = ground.getSoundType(level, under, player);
+                level.playSound(null, at.x, at.y, at.z, hands ? sound.getStepSound() : sound.getFallSound(), SoundSource.PLAYERS,
+                        sound.getVolume() * (hands ? 0.3F : 0.5F), sound.getPitch() * (hands ? 1 : 0.75F));
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), at.x, at.y + 0.05, at.z, hands ? 3 : 6, 0.2, 0.02, 0.2, 0.02);
+            }
+        }
+        if (s.door == null) {
+            return;
+        }
+        if (t == GRAB) {
+            level.playSound(null, player.getX(), player.getY() + 0.8, player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6F, 0.7F);
+        }
+        if ((t == GRAB || t == GRAB + 1) && !ground.isAir()) {
+            Vec3 at = s.origin.add(facing.scale(0.4 + 0.5 * (t - GRAB)));
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), at.x, at.y + 0.08, at.z, 9, 0.22, 0.03, 0.22, 0.04);
+        }
+        if (t == DRAG_END - 1 && level.getEntity(s.door) instanceof WhiteDoorEntity door) {
+            door.took(level);
+        }
+    }
+
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
@@ -546,6 +627,15 @@ public final class OmoriDefeat {
             if (!s.fall() && s.door != null && t == HANDS_OUT) {
                 player.level().playSound(null, s.doorPos.x, s.doorPos.y + 1.2, s.doorPos.z, ModSounds.DEFEAT_RED_HANDS.get(),
                         SoundSource.NEUTRAL, 1, 1);
+            }
+            if (s.kind == DefeatKind.GROUND) {
+                taken(player, s, t);
+            } else if (s.fall() && s.door != null && (player.getY() <= s.doorPos.y + FELL_IN_OVER || t >= s.fallIn + FELL_IN_LATE)
+                    && FELL_IN.add(player.getUUID()) && player.level() instanceof ServerLevel fallsIn
+                    && fallsIn.getEntity(s.door) instanceof WhiteDoorEntity door) {
+                // Fallen into its door, lying under it: heard and seen to go in, as it does (where its client has it by
+                // now, not when it was reckoned to: never before it is there).
+                door.took(fallsIn);
             }
             if (s.stand()) {
                 stand(player, s, t);
@@ -583,6 +673,8 @@ public final class OmoriDefeat {
             }
         }
         ACTIVE.putAll(next);
+        KNEES_DOWN.keySet().retainAll(ACTIVE.keySet());
+        FELL_IN.retainAll(ACTIVE.keySet());
         // WHITE SPACE's way back, for whoever's arrival never said it was over.
         for (Iterator<Map.Entry<UUID, WayBack>> it = WAYS_BACK.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, WayBack> entry = it.next();

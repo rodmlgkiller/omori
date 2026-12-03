@@ -24,6 +24,15 @@ public class DefeatScreen extends Screen {
 
     /** RISE: all black this long before the dark lifts. */
     private static final int RISE_BLACK = 8;
+    /** For tests: no dark over it (what it does seen as it is, to its end). */
+    public static boolean noDarkForTests;
+    /**
+     * For tests: another way of showing an OMORI taken on the ground, to be filmed beside the way it is shown (0) for
+     * the user to pick from. 1: the shot of it and its door both, from not so far back (it is small in that one). 2: that,
+     * and from the first moment from behind its left shoulder, past it at where its door comes (its door comes while the
+     * camera is before it, looking back at it: it is not seen coming).
+     */
+    public static int stagingForTests;
 
     private final DefeatClient.Sequence sequence;
     @Nullable
@@ -82,9 +91,9 @@ public class DefeatScreen extends Screen {
         placeCamera(time, partialTick);
     }
 
-    /** Where its OMORI is drawn at {@code t}: a tick behind (its client moves it at the end of each tick). */
+    /** Where its OMORI is drawn at {@code t}: where its yank has it at that very moment (DefeatClient draws it there). */
     private Vec3 drawnAt(float t) {
-        return sequence.position(Math.max(0, t - 1));
+        return sequence.position(t);
     }
 
     private void placeCamera(float t, float partialTick) {
@@ -110,10 +119,17 @@ public class DefeatScreen extends Screen {
         Vec3 side = new Vec3(dir.z, 0, -dir.x);
         Vec3 body = drawnAt(t);
         double gap = sequence.hasDoor() ? door.distanceTo(origin) : 5;
+        int staging = sequence.hasDoor() ? stagingForTests : 0;
         // Close on OMORI, from beside and a little ahead, slowly closer as it sinks.
         float close = OmoriDefeat.ease(t / 26);
         Vec3 near = origin.add(side.scale(2.6 - 0.4 * close)).add(dir.scale(1.3)).add(0, 1.25 - 0.2 * close, 0);
-        Vec3 nearLook = origin.add(0, 0.65, 0);
+        // (Its middle, down on its knees and its hands: its knees go forward from where it stood, its hands before them.)
+        Vec3 nearLook = origin.add(dir.scale(0.45 * OmoriDefeat.ease(t / 12))).add(0, 0.65, 0);
+        if (staging == 2) {
+            // (A trial: from behind its left shoulder, past it at where its door comes.)
+            near = origin.add(side.scale(2.1 - 0.3 * close)).add(dir.scale(-2.3)).add(0, 1.55 - 0.15 * close, 0);
+            nearLook = origin.add(dir.scale(1.5 + 0.8 * OmoriDefeat.ease(t / 12))).add(0, 0.8, 0);
+        }
         Vec3 eye, look;
         if (!sequence.hasDoor()) {
             // No door: drawing slowly back from it as it goes dark.
@@ -125,6 +141,11 @@ public class DefeatScreen extends Screen {
             Vec3 middle = origin.add(door).scale(0.5);
             Vec3 wide = middle.add(side.scale(gap * 0.7 + 2.2)).add(dir.scale(-0.8)).add(0, 1.9, 0);
             Vec3 wideLook = middle.add(0, 1.0, 0);
+            if (staging != 0) {
+                // (Trials: not so far back from the two of them.)
+                wide = middle.add(side.scale(gap * 0.45 + 1.6)).add(dir.scale(-0.6)).add(0, 1.6, 0);
+                wideLook = middle.add(0, 0.9, 0);
+            }
             float toWide = OmoriDefeat.ease((t - 24) / 14);
             eye = near.lerp(wide, toWide);
             look = nearLook.lerp(wideLook, toWide);
@@ -197,9 +218,24 @@ public class DefeatScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         float t = time;
         float end = sequence.end();
-        // Darker and darker; all black as it goes through (falling, fast: just as it goes in).
-        float into = sequence.fall() ? sequence.fallIn() - 3 : end - 18, intoTicks = sequence.fall() ? end - 3 - into : 14;
-        float dark = (sequence.fall() ? 0.15F : 0.42F) * OmoriDefeat.ease(t / 30) + 0.58F * OmoriDefeat.ease((t - into) / intoTicks);
+        // Darker and darker; all black as it goes through (falling, fast: just as it goes in). Taken by the red hand: the
+        // last of the dark only once it is off the floor, so that its yank and its going into its door are seen (it came
+        // from before its hand went out, and the whole of the yank went by all but in the dark), black a little before
+        // the end.
+        float into = sequence.hasDoor() ? OmoriDefeat.GRAB + 3 : end - 18, intoTicks = sequence.hasDoor() ? end - 2 - into : 14;
+        // (How dark it gets before that last of it: falling, hardly: it is seen against the dark of the void as it is.)
+        float first = sequence.fall() ? 0.15F : 0.42F;
+        if (sequence.fall()) {
+            // Falling: by when its own eyes see it go into its door (DefeatClient.fallsIn; the server's reckoning of that
+            // was the clock, and it went in now in the light, now with the dark all but closed), the dark closing from a
+            // little before that, black FALL_AFTER less a little after it; never later than a moment before the end.
+            Minecraft mc = Minecraft.getInstance();
+            float in = mc.player == null ? sequence.fallIn() : DefeatClient.fallsIn(mc.player, sequence);
+            intoTicks = OmoriDefeat.FALL_AFTER;
+            into = Math.min(in + OmoriDefeat.FALL_AFTER - 3, end - 1) - intoTicks;
+        }
+        // (All of what is left of the light, that last of it: falling it left a quarter of it, and never was black.)
+        float dark = first * OmoriDefeat.ease(t / 30) + (1 - first) * OmoriDefeat.ease((t - into) / intoTicks);
         if (sequence.stab()) {
             // Dark coming over it as it lies there; black when it is taken.
             dark = 0.15F * OmoriDefeat.ease(t / 30)
@@ -208,7 +244,7 @@ public class DefeatScreen extends Screen {
             // WHITE SPACE: black a moment, then the dark lifts.
             dark = 1 - OmoriDefeat.ease((t - RISE_BLACK) / (OmoriDefeat.RISE_LIGHT - RISE_BLACK));
         }
-        if (dark > 0) {
+        if (dark > 0 && !noDarkForTests) {
             graphics.fill(0, 0, width, height, Math.round(Mth.clamp(dark, 0, 1) * 255) << 24);
         }
     }

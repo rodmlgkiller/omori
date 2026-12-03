@@ -11,14 +11,17 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** A defeated OMORI gone into its door (client/DefeatClient: not drawn): no shadow left of it on the ground either. */
+/**
+ * A defeated OMORI gone into its door (client/DefeatClient: not drawn): no shadow left of it on the ground either; nor
+ * once the middle of it is in at its doorway (DefeatClient.shadowless).
+ */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
 
     @Inject(method = "renderShadow", at = @At("HEAD"), cancellable = true)
     private static void omori$goneIn(PoseStack pose, MultiBufferSource buffers, Entity entity, float weight, float partialTick, LevelReader level,
                                      float size, CallbackInfo ci) {
-        if (DefeatClient.alpha(entity, partialTick) <= 0) {
+        if (DefeatClient.shadowless(entity, partialTick)) {
             ci.cancel();
         }
     }

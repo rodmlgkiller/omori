@@ -37,13 +37,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A defeated OMORI being taken back to WHITE SPACE (battle/OmoriDefeat), as everyone sees it: it sinks to its knees
- * (legs folded under it, slumped, its head hanging, trembling more and more), looks up as the WHITE DOOR opens, one of
- * OMORI's red hands reaches out of the doorway, seizes its hands (its arms pulled straight out; no more trembling) and
- * drags it in on its knees;
- * it is gone once in the door. Its own player also gets DefeatScreen (the camera,
- * the dark, the skip button) and is moved along the drag here. Falling into the void, it falls instead, arms up, into
- * its door lying under it (on the way it was going), and on through it.
+ * A defeated OMORI being taken back to WHITE SPACE (battle/OmoriDefeat), as everyone sees it: knocked back by the blow,
+ * its legs give way and it goes down onto its knees and then its hands, panting; as the WHITE DOOR comes it lifts its
+ * head, pushes itself back up onto its knees and watches it open; one of OMORI's red hands reaches out of the doorway,
+ * OMORI's left hand goes out to it, and it is yanked off the floor and in (client/DefeatMotion: how it moves through
+ * all of that); it is gone once in the door. Its own player also gets DefeatScreen (the camera, the dark) and is moved
+ * along the drag here. Falling into the void, it falls instead, arms up, into its door lying under it (on the way it
+ * was going), and on through it, the air streaking past it.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class DefeatClient {
@@ -65,8 +65,6 @@ public final class DefeatClient {
     static final float KNEEL_BACK_THIGH = 0.2F, KNEEL_BACK_KNEE = Mth.HALF_PI - KNEEL_BACK_THIGH;
     static final float KNEEL_HIPS = 6 * Mth.cos(KNEEL_BACK_THIGH) + 2;
     static final float KNEEL_FRONT_THIGH = -(float) Math.acos((KNEEL_HIPS - 6) / 6), KNEEL_FRONT_KNEE = -KNEEL_FRONT_THIGH;
-    /** Pulled to its door: its thighs going forward this much more (its shins still on the floor). */
-    private static final float PULLED_LEAN = 0.3F;
 
     /** A defeat as the server told it (DefeatPayload). */
     public record Sequence(long start, Vec3 origin, boolean hasDoor, Vec3 door, float doorYaw, DefeatKind kind, int fallIn) {
@@ -104,9 +102,34 @@ public final class DefeatClient {
             return new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
         }
 
-        /** Where OMORI ends up being dragged: off its feet before the doorway, its hands (ahead of it) in it. */
+        /** Where OMORI is, dragged, as its left hand (ahead of it) gets to its doorway: off its feet before it. */
         Vec3 dragEnd() {
-            return door.add(doorFacing().scale(HAND_FLYING));
+            return door.add(doorFacing().scale(TAKEN.flown));
+        }
+
+        /**
+         * How far it has gone on its way to its door and in at it (blocks), {@code t} ticks from its blow: none until
+         * the yank has it off the floor (LAUNCH after GRAB); then as fast, from that first moment, as the yank always was
+         * (twice the way to where its hand is at its door in DRAG_TICKS), and kept up: all of it through its doorway FLIGHT
+         * ticks later, whatever the way.
+         */
+        double travel(float t) {
+            double first = dragEnd().subtract(origin).horizontalDistance(), all = first + TAKEN.flown + IN;
+            float d = Mth.clamp((t - OmoriDefeat.GRAB - LAUNCH) / FLIGHT, 0, 1);
+            double kept = 2 * first * FLIGHT / DRAG_TICKS;
+            return kept * d + (all - kept) * d * d;
+        }
+
+        /** Where it is that far along: on its way to where its hand is at its door (up or down to its door's own ground on the way), then straight in. */
+        private Vec3 along(double far) {
+            Vec3 end = dragEnd();
+            double first = end.subtract(origin).horizontalDistance();
+            return far <= first ? origin.add(end.subtract(origin).scale(first < 1e-4 ? 1 : far / first)) : end.subtract(doorFacing().scale(far - first));
+        }
+
+        /** The way from where it all happens to its door (degrees, as a body faces). */
+        float towardsDoor() {
+            return (float) Math.toDegrees(Math.atan2(-(door.x - origin.x), door.z - origin.z));
         }
 
         float time(float partialTick) {
@@ -117,13 +140,37 @@ public final class DefeatClient {
             return mc.level == null ? 0 : mc.level.getGameTime() - start + partialTick;
         }
 
-        /** Where it is (on its knees, being dragged) at {@code t}. (Falling, its client just lets it fall on.) */
-        Vec3 position(float t) {
+        /** Where it is seen (on its knees; dragged; going in at its door) at {@code t}. (Falling, its client just lets it fall on.) */
+        public Vec3 position(float t) {
+            return !hasDoor || t < OmoriDefeat.GRAB ? origin : along(travel(t));
+        }
+
+        /**
+         * Where its own body is meanwhile (what the game has of it: what its shadow lies under, what is in the way of
+         * things): with what is seen of it, but never nearer its door than BODY_CLEAR (what is seen of it goes on through
+         * its doorway; its body does not go into whatever its door stands before).
+         */
+        Vec3 body(float t) {
             if (!hasDoor || t < OmoriDefeat.GRAB) {
                 return origin;
             }
-            float d = dragProgress(t);
-            return origin.add(dragEnd().subtract(origin).scale(d));
+            double first = dragEnd().subtract(origin).horizontalDistance();
+            return along(Math.min(travel(t), Math.max(0, first + TAKEN.flown - BODY_CLEAR)));
+        }
+
+        /**
+         * Whether the middle of it is in at its doorway already (its own body stays where that was, BODY_CLEAR before its
+         * door, and the last of it goes on in): no shadow under it any more (it lay there alone on the floor before its
+         * door, with nothing over it, for the last tick of it: seen in the game).
+         */
+        boolean halfIn(float t) {
+            return hasDoor && kind == DefeatKind.GROUND && t >= OmoriDefeat.GRAB
+                    && travel(t) >= dragEnd().subtract(origin).horizontalDistance() + TAKEN.flown - BODY_CLEAR;
+        }
+
+        /** Whether it is all in at its door: nothing of it to be seen any more. */
+        public boolean gone(float t) {
+            return hasDoor && kind == DefeatKind.GROUND && t >= OmoriDefeat.GRAB + LAUNCH + FLIGHT;
         }
     }
 
@@ -146,6 +193,11 @@ public final class DefeatClient {
     private static void handle(DefeatPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         boolean mine = mc.player != null && payload.playerId() == mc.player.getId();
+        // (When it came down to the ground, if it was off its feet, and when it falls into its door: of this defeat only.)
+        LANDED.remove(payload.playerId());
+        FALLS_IN.remove(payload.playerId());
+        THROUGH.remove(payload.playerId());
+        STRIDE.remove(payload.playerId());
         if (payload.active()) {
             Sequence sequence = new Sequence(payload.start(), payload.origin(), payload.hasDoor(), payload.door(), payload.doorYaw(),
                     payload.kind(), payload.fallIn());
@@ -171,6 +223,9 @@ public final class DefeatClient {
      * one, 4 blocks before it), its time held at timeForTests; null: none.
      */
     public static void showForTests(Entity entity, @Nullable DefeatKind kind, boolean hasDoor) {
+        LANDED.remove(entity.getId());
+        FALLS_IN.remove(entity.getId());
+        THROUGH.remove(entity.getId());
         if (kind == null) {
             ACTIVE.remove(entity.getId());
             return;
@@ -187,105 +242,179 @@ public final class DefeatClient {
 
     // ---------------------------------------------------------------- the timeline
 
-    /** On its knees: 0 standing to 1 (coming down onto them softly: no bounce). */
-    static float kneel(float t) {
-        return OmoriDefeat.ease(t / 14);
-    }
-
     /**
-     * Taken on the ground, after the blow (OmoriDefeat's timeline): on its knees and hands, its head hanging, breathing
-     * hard; its head up at its door (LOOK_UP_AT, over LOOK_UP_TICKS) before it opens; its left hand up off the floor to
-     * the red hand coming out, reaching it just as the red hand does (over REACH_TICKS, up to GRAB), its right let hang;
-     * yanked in at once.
+     * Taken on the ground, after the blow (OmoriDefeat's timeline): down onto its knees and its hands, panting; its head
+     * up at its door as that comes, kept on it as it opens, and back up onto its knees just before the red hand comes out;
+     * its left hand out to that, reaching it just as the red hand does (over REACH_TICKS, up to GRAB), its right let hang;
+     * yanked in at once (over DRAG_TICKS). How all of it moves through that: client/DefeatMotion.
      */
-    private static final float LOOK_UP_AT = 17, LOOK_UP_TICKS = 8, REACH_TICKS = 6;
+    private static final float REACH_TICKS = 6;
     /**
-     * How far over it is bent at its waist on its knees and hands (its hands just on the floor, its arms straight down),
-     * and reaching out to the red hand; how far in its left arm goes then (its hand before its face, a little to its left:
-     * LEFT_HAND blocks).
+     * The yank's own time (ticks), as the user set it ("haz mas rapido el tiron", "un 25% mas rapido": seven ticks, then
+     * these): how long OMORI takes from kneeling to flying flat behind its hand (client/DefeatMotion), and how fast it goes
+     * (Sequence.travel: twice the way to where its hand is at its door, in this long, from the first moment).
      */
-    static final float FOURS_HUNCH = 1.3F, GRAB_HUNCH = 0.55F, LEFT_IN = 0.15F, LEFT_HAND = 0.22F;
+    static final float DRAG_TICKS = 5.6F;
+    /**
+     * How the yank goes, in what is seen of it. For LAUNCH ticks from GRAB only its arm and its chest go, where it kneels
+     * (it always was so: its body was moved by its own client at the end of a tick, and seen two ticks behind its pose;
+     * now it is said, and the same for whoever looks). Then all of it goes, and FLIGHT ticks later the last of it is
+     * through its doorway. It used to slow down on its way and stop before its door, and was gone there all at once, with
+     * no more than its hand in it; now it never slows, and goes in: what of it is through its doorway is not seen
+     * (throughDoor), the rest is, until none is left.
+     */
+    static final float LAUNCH = 2, FLIGHT = 4.6F;
+    /** How far past its doorway where it stands is taken (blocks): the last of it, its feet trailing after it, in. */
+    private static final float IN = 0.45F;
+    /** Its own body is kept this far before its door, at the least (blocks). */
+    private static final float BODY_CLEAR = 0.9F;
+    /** The red hand's fingers: this far back along OMORI's left forearm from its hand's end and lower, under it and round it to the wrist. */
+    private static final float GRIP_BACK = 0.45F, GRIP_UNDER = 0.1F, GRIP_UP = 0.9F;
+    /** Its motion, taken where it fell (client/DefeatMotion), by OmoriDefeat's own ticks. */
+    public static final DefeatMotion.Taken TAKEN = DefeatMotion.taken(OmoriDefeat.DOOR_OPENS, OmoriDefeat.HANDS_OUT, OmoriDefeat.GRAB, REACH_TICKS, DRAG_TICKS);
+    /** How long its motion takes to have all of it, from however it was at the blow (ticks). */
+    private static final float TAKES_OVER = 1.5F;
 
-    /** Its head up at its door: 0 hanging to 1 up. */
-    static float lookUp(float t) {
-        return OmoriDefeat.ease((t - LOOK_UP_AT) / LOOK_UP_TICKS);
-    }
-
-    /** Its left arm up off the floor to the red hand: 0 on the floor to 1 out to it, just as the red hand gets there. */
+    /** Its left arm up to the red hand: 0 on its knee to 1 out to it, just as the red hand gets there. */
     public static float reach(float t) {
         return OmoriDefeat.ease((t - (OmoriDefeat.GRAB - REACH_TICKS)) / REACH_TICKS);
     }
 
-    /** Taken by the red hand, pulled: 0 to 1 (the yank). */
-    static float pulled(float t) {
-        return OmoriDefeat.ease((t - OmoriDefeat.GRAB) / FLIGHT_TICKS);
+    /**
+     * Struck off its feet (mid-jump, thrown up), it comes down to the ground under it first (battle/OmoriDefeat), and only
+     * there do its legs give way: up in the air its motion goes no further than the blow itself (AIRBORNE ticks of it:
+     * knocked back, its arms and legs loose), and goes on from there, twice as fast, once it is down, until it is where
+     * the time has it (never later than CAUGHT_UP: its hand goes out to the red hand when that comes, whatever). When each
+     * came down (ticks from its blow).
+     */
+    private static final float AIRBORNE = 3, CAUGHT_UP = OmoriDefeat.GRAB - 8;
+    private static final Map<Integer, Float> LANDED = new HashMap<>();
+
+    /** How far into its motion a taken OMORI is, {@code t} ticks from its blow: {@code t}, but held back while it is still coming down to the ground. */
+    static float groundTime(Entity entity, Sequence s, float t, float partial) {
+        if (timeForTests != null) {
+            return t;
+        }
+        Float landed = LANDED.get(entity.getId());
+        if (landed == null && (entity.onGround() || entity.getPosition(partial).y <= s.origin.y + 0.08)) {
+            landed = Math.max(0, t);
+            LANDED.put(entity.getId(), landed);
+        }
+        float held = landed == null ? AIRBORNE : AIRBORNE + (t - landed) * 2;
+        return Math.min(t, Math.max(held, 2 * t - CAUGHT_UP));
     }
 
     /**
-     * Yanked in: from GRAB, over FLIGHT_TICKS, tipped forward round its knees (flightTilt: about FLIGHT_TILT degrees,
-     * rocking a little once it is flying) and, from a tick on, up off the floor (FLIGHT_LIFT blocks, flightLift): its legs
-     * straightening, then kicking; its left arm kept pointing at the red hand all along (so up over its head once it is
-     * flying), its right trailing along it, swinging.
+     * The way a taken OMORI is drawn facing (degrees): its door, turned to it from however its body was in the first
+     * moments (its door comes before its body wherever that can be, battle/OmoriDefeat.doorSpot; where it could not, its
+     * hand would go out to one side of the red hand that takes it).
      */
-    static final float FLIGHT_TICKS = 5, FLIGHT_TILT = 75, FLIGHT_LIFT = 0.5F;
-    /** Its left arm out to the red hand (radians forward off straight down: all but level). */
-    static final float LEFT_OUT = Mth.HALF_PI - 0.05F;
-    /** The red hand's fingers: this far back along OMORI's left arm from its hand's end and lower, under it and round it to the wrist. */
-    private static final float GRIP_BACK = 0.45F, GRIP_UNDER = 0.1F, GRIP_UP = 0.9F;
-    /** How long the drag takes, from the yank to its door (ticks; OmoriDefeat.DRAG_END is the tick after). */
-    static final float DRAG_TICKS = 5.6F;
-
-    /** Tipped forward, flying in: 0 (on its knees) to 1. */
-    static float flight(float t) {
-        return OmoriDefeat.ease((t - OmoriDefeat.GRAB) / FLIGHT_TICKS);
-    }
-
-    /** Up off the floor: 0 to 1 (from a tick after the yank, as it is tipped over). */
-    static float flightLift(float t) {
-        return OmoriDefeat.ease((t - OmoriDefeat.GRAB - 1) / (FLIGHT_TICKS - 1));
-    }
-
-    /** How far forward it is tipped once flying in (degrees): rocking a little as it goes. */
-    static float rockedTilt(float t) {
-        return FLIGHT_TILT + 5 * Mth.sin((t - OmoriDefeat.GRAB) * 0.8F);
-    }
-
-    /** How far forward it is tipped, flying in (degrees; 0 on its knees). */
-    static float flightTilt(float t) {
-        return rockedTilt(t) * flight(t);
-    }
-
-    /** How far it is bent at its waist, taken on the ground (its breath aside: none once it reaches out). */
-    static float groundHunch(Sequence s, float t) {
-        float k = kneel(t), r = s.hasDoor ? reach(t) : 0, up = s.hasDoor ? lookUp(t) : 0;
-        return Mth.lerp(s.hasDoor ? flight(t) : 0, Mth.lerp(r, FOURS_HUNCH - 0.12F * up, GRAB_HUNCH) * k, 0);
-    }
-
-    /** Its left arm, taken on the ground: radians forward off straight down, as the world sees it (its body's tilt aside). */
-    static float groundLeftArm(Sequence s, float t) {
-        return Mth.lerp(s.hasDoor ? reach(t) : 0, 0.1F * kneel(t), LEFT_OUT);
+    static float groundYaw(Entity entity, Sequence s, float t, float partial) {
+        float body = entity instanceof LivingEntity living ? Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot) : entity.getYRot();
+        return s.hasDoor ? body + Mth.wrapDegrees(s.towardsDoor() - body) * OmoriDefeat.ease(t / 8) : body;
     }
 
     /**
-     * Where its left hand's end is (blocks: out before its feet, up), bent {@code hunch} at its waist, its left arm
-     * {@code arm} radians forward off straight down as the world sees it, sunk {@code drop}, tipped {@code tilt} radians
-     * forward round its feet and {@code lift} up (as onRenderLivingPre does it): its hips 12 pixels up, its shoulder 10
-     * over them along its body, its arm 10 long.
+     * The game throws about the arms and legs of whatever is hurt for a few ticks (its walk made as wide as a walk goes,
+     * all at once): of an OMORI struck down where it stood, that was its legs flung apart, one out before it and one
+     * behind, for the first tick of being taken, before its own motion has all of it (TAKES_OVER); seen in the game.
+     * None of that: while its motion takes it over, its walk is no wider than it was walking as the blow came (how far it
+     * went in its last tick, as the game itself reckons a walk's width from that), dying away as a walk does that stops.
+     * STRIDE: how wide each one's was. Called before each frame of it is posed.
      */
-    static float[] leftHand(float hunch, float arm, float drop, float tilt, float lift) {
-        float shoulderOut = 0.625F * Mth.sin(hunch), shoulderUp = 0.75F + 0.625F * Mth.cos(hunch);
-        // (In its body the arm is turned by its tilt as well: arm + tilt.)
-        float out = shoulderOut + 0.625F * Mth.sin(arm + tilt), up = shoulderUp - 0.625F * Mth.cos(arm + tilt) - drop;
-        return new float[]{out * Mth.cos(tilt) + up * Mth.sin(tilt), lift + up * Mth.cos(tilt) - out * Mth.sin(tilt)};
+    private static final Map<Integer, Float> STRIDE = new HashMap<>();
+    private static final float STRIDE_DIES = 0.6F;
+
+    private static void steady(LivingEntity entity, float t) {
+        if (timeForTests != null || t > TAKES_OVER + 0.5F) {
+            return;
+        }
+        Float stride = STRIDE.get(entity.getId());
+        if (stride == null) {
+            double dx = entity.getX() - entity.xo, dz = entity.getZ() - entity.zo;
+            stride = Math.min(1, (float) Math.sqrt(dx * dx + dz * dz) * 4);
+            STRIDE.put(entity.getId(), stride);
+        }
+        float most = stride * (float) Math.pow(STRIDE_DIES, Math.max(0, Mth.floor(t)));
+        if (entity.walkAnimation.speed() > most + 1e-3F || entity.walkAnimation.speed(0) > most + 1e-3F) {
+            // (Both what it is and what it was a tick ago: it is drawn between the two.)
+            entity.walkAnimation.setSpeed(most);
+            entity.walkAnimation.update(most, 1);
+        }
     }
 
-    /** Its left hand flying (blocks out before its feet): how far before its door it is dragged to, its hand in the doorway. */
-    static final float HAND_FLYING = leftHand(0, LEFT_OUT, 0, FLIGHT_TILT * Mth.DEG_TO_RAD, FLIGHT_LIFT)[0];
+    /** Its pose at this moment, taken where it fell or falling into the void (client/FollowUpMotion's things). */
+    static float[] motion(Entity entity, Sequence s, float t, float partial) {
+        float[] v = new float[FollowUpMotion.CHANNELS];
+        if (s.fall()) {
+            DefeatMotion.fall(t, s.fallIn, fallsIn(entity, s), v);
+        } else {
+            TAKEN.sample(groundTime(entity, s, t, partial), s.hasDoor, v);
+        }
+        return v;
+    }
 
-    /** How far along the drag: a yank, fast from the start, to its door. */
-    static float dragProgress(float t) {
-        float d = Mth.clamp((t - OmoriDefeat.GRAB) / DRAG_TICKS, 0, 1);
-        return 1 - (1 - d) * (1 - d);
+    /** Falling into the void: its arms up, 0 to 1, at once as it starts falling. */
+    static float fallRaise(Sequence s, float t) {
+        return OmoriDefeat.ease(t / DefeatMotion.raiseTicks(s.fallIn));
+    }
+
+    /**
+     * Falling into the void: when each one goes through its doorway (ticks from its start, parts of a tick too), as THIS
+     * client has it falling: reckoned again every tick from where it is and how fast it falls, the way the game itself
+     * makes a body fall, until it is through; kept from then on. The server says when it reckoned it would
+     * (Sequence.fallIn), by its own clock and its own word of where OMORI was: a tick or two off what is seen here at the
+     * best, more through a slow line. What is seen of it going in goes by this one: its knees drawn up for the landing,
+     * the air's streaks gone, the dark closing over its own eyes. THROUGH: those that are through already.
+     */
+    private static final Map<Integer, Float> FALLS_IN = new HashMap<>();
+    private static final Set<Integer> THROUGH = new HashSet<>();
+    /** One seen from another client (its place comes in steps, a little late): its time moved no more than this a tick. */
+    private static final float FALLS_IN_STEP = 0.25F;
+
+    /** When {@code entity}, falling, goes through its doorway as this client has it (ticks from its start); until reckoned, the server's own word. */
+    public static float fallsIn(Entity entity, Sequence s) {
+        Float in = FALLS_IN.get(entity.getId());
+        return in != null ? in : s.fallIn;
+    }
+
+    private static void reckonFalls(Minecraft mc) {
+        if (mc.level == null || ACTIVE.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<Integer, Sequence> entry : ACTIVE.entrySet()) {
+            Sequence s = entry.getValue();
+            Entity entity = s.fall() && s.hasDoor && !THROUGH.contains(entry.getKey()) ? mc.level.getEntity(entry.getKey()) : null;
+            if (entity == null) {
+                continue;
+            }
+            // (Drawn at where it was a tick ago as this tick's frames begin, at where it is now as they end.)
+            float now = mc.level.getGameTime() - s.start;
+            double y = entity.getY(), was = entity.yOld, door = s.door.y;
+            float in;
+            if (y <= door) {
+                in = now + (was > door && was > y ? (float) ((was - door) / (was - y)) : 0);
+                THROUGH.add(entry.getKey());
+            } else {
+                double gravity = entity instanceof LivingEntity living ? living.getGravity() : 0.08, fall = y - was, before = y;
+                if (entity instanceof LivingEntity living && living.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) {
+                    gravity = Math.min(gravity, 0.01);
+                }
+                int ticks = 0;
+                while (y > door && ticks < 400) {
+                    fall = (fall - gravity) * 0.98;
+                    before = y;
+                    y += fall;
+                    ticks++;
+                }
+                in = now + ticks + (before > y ? (float) ((before - door) / (before - y)) : 0);
+            }
+            Float had = FALLS_IN.get(entry.getKey());
+            if (had != null && entity != mc.player && !THROUGH.contains(entry.getKey())) {
+                in = had + Mth.clamp(in - had, -FALLS_IN_STEP, FALLS_IN_STEP);
+            }
+            FALLS_IN.put(entry.getKey(), in);
+        }
     }
 
     /** The red hand out of the doorway: 0 to 1, faster and faster (still coming as it takes OMORI's hand at GRAB). */
@@ -295,8 +424,8 @@ public final class DefeatClient {
     }
 
     /**
-     * Its opacity: never see-through; just gone once it is in its door (dragged up to the doorway, or fallen through
-     * it far enough not to be seen under it).
+     * Its opacity: never see-through; just gone once it is in its door (dragged in through its doorway, all of it, or
+     * fallen through it far enough not to be seen under it).
      */
     public static float alpha(Entity entity, float partialTick) {
         Sequence s = of(entity);
@@ -305,16 +434,57 @@ public final class DefeatClient {
         }
         float t = s.time(partialTick);
         if (s.fall()) {
-            // All of it under its doorway: gone in.
-            return entity.getPosition(partialTick).y + entity.getBbHeight() < s.door.y ? 0 : 1;
+            // All of it under its doorway (its hands too, up over its head): gone in. (Until then what of it is under it
+            // is left out: throughDoor.)
+            return entity.getPosition(partialTick).y + FALL_TALL < s.door.y ? 0 : 1;
         }
-        return s.hasDoor && t >= OmoriDefeat.GRAB + DRAG_TICKS ? 0 : 1;
+        return s.gone(t) ? 0 : 1;
+    }
+
+    /** Whether it has no shadow on the ground now (EntityRenderDispatcherMixin): gone into its door, or the middle of it in at its doorway already. */
+    public static boolean shadowless(Entity entity, float partialTick) {
+        Sequence s = of(entity);
+        return s != null && (alpha(entity, partialTick) <= 0 || s.halfIn(s.time(partialTick)));
     }
 
     /** Its light: falling into the void (no light there), lit as if by its door. */
     public static int light(Entity entity, int light) {
         Sequence s = of(entity);
         return s != null && s.fall() ? LightTexture.FULL_BRIGHT : light;
+    }
+
+    /**
+     * Falling into the void: from this far over its door (blocks) what is drawn of it is cut at its doorway; and how
+     * high it is, its arms up over its head (turning a little as it falls).
+     */
+    private static final double FALL_CUT_FROM = 4, FALL_TALL = 2.8;
+
+    /**
+     * What a taken OMORI is drawn into (LivingEntityRendererMixin: its model, its limbs that bend, what it holds): as it
+     * goes in at its door, buffers that leave out what of it is through its doorway (client/CutBuffers), so that it is
+     * seen going in, less and less of it left this side, from wherever one looks; else those given. Dragged in by the red
+     * hand: its door's own plane, what is before it drawn. Fallen into the void: the door lying under it, what is over it
+     * drawn (all of it was seen until all of it was under its door, and what was under it showed beside its door's edge).
+     */
+    public static MultiBufferSource throughDoor(Entity entity, float partialTick, MultiBufferSource buffers) {
+        Sequence s = of(entity);
+        if (s == null || buffers instanceof CutBuffers) {
+            return buffers;
+        }
+        Vec3 kept;
+        if (s.fall()) {
+            if (entity.getPosition(partialTick).y > s.door.y + FALL_CUT_FROM) {
+                return buffers;
+            }
+            kept = new Vec3(0, 1, 0);
+        } else if (s.kind == DefeatKind.GROUND && s.hasDoor && s.time(partialTick) >= OmoriDefeat.GRAB) {
+            kept = s.doorFacing();
+        } else {
+            return buffers;
+        }
+        // (Vertices are put in buffers as they are from the camera, the world's own way round.)
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return new CutBuffers(buffers, s.door.subtract(camera), kept);
     }
 
     // ---------------------------------------------------------------- its pose
@@ -395,15 +565,22 @@ public final class DefeatClient {
         float t = s.time(partial);
         // (Nothing left over from another pose of the shared model: bent at the waist or not, each puts its own.)
         unposed(model);
+        if (s.fall() || s.kind == DefeatKind.GROUND) {
+            // Taken where it fell, or falling into the void: all of it as its motion has it (client/DefeatMotion), from
+            // however it was at the blow; its head too, wherever its player looks.
+            float w = OmoriDefeat.ease(t / TAKES_OVER);
+            model.head.xRot *= 1 - w;
+            model.head.yRot *= 1 - w;
+            float[] bends = FollowUpClient.posed(model, motion(entity, s, t, partial), w, w);
+            BENDS.put(entity.getId(), bends);
+            posedBends = bends;
+            return;
+        }
         float[] legs = legs(s, t), elbows = new float[2];
-        if (s.fall()) {
-            fallPose(model, s, t, elbows);
-        } else if (s.stand()) {
+        if (s.stand()) {
             standPose(model, t, ageInTicks);
-        } else if (s.stab() || s.rise()) {
-            stabPose(model, s, t, ageInTicks, elbows);
         } else {
-            groundPose(model, s, t, ageInTicks, elbows);
+            stabPose(model, s, t, ageInTicks, elbows);
         }
         model.rightLeg.xRot = legs[0];
         model.leftLeg.xRot = legs[2];
@@ -431,32 +608,18 @@ public final class DefeatClient {
 
     /**
      * Its legs at {@code t}: right thigh (from the hip), right knee, left thigh, left knee (radians; a knee bending its
-     * foot back). Taken: down on its knees, its thighs going forward as it is pulled to its door. Falling: its knees a
-     * little bent, ready to land. WHITE SPACE: on one knee. STAB: on its knees, straightening as it falls on its face;
-     * RISE: the other way, then onto one knee, then up.
+     * foot back). WHITE SPACE: on one knee. STAB: on its knees, straightening as it falls on its face; RISE: the other
+     * way, then onto one knee, then up. (Taken where it fell, and falling into the void: its motion has them,
+     * client/DefeatMotion.)
      */
     static float[] legs(Sequence s, float t) {
-        if (s.fall()) {
-            float raise = fallRaise(s, t);
-            // (Drifting a little, one leg then the other.)
-            float drift = Mth.sin(t * 0.3F);
-            return new float[]{(-0.3F + 0.08F * drift) * raise, (0.6F + 0.15F * drift) * raise, (0.12F - 0.08F * drift) * raise,
-                    (0.35F - 0.15F * drift) * raise};
-        }
         if (s.stand()) {
             float a = standKneel(t);
             return new float[]{a * KNEEL_BACK_THIGH, a * KNEEL_BACK_KNEE, a * KNEEL_FRONT_THIGH, a * KNEEL_FRONT_KNEE};
         }
-        if (s.stab() || s.rise()) {
-            float fold = stabKneel(s, t) * (1 - lying(s, t)), one = s.rise() ? riseOneKnee(t) : 0;
-            return new float[]{fold * Mth.lerp(one, KNEES_THIGH, KNEEL_BACK_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_BACK_KNEE),
-                    fold * Mth.lerp(one, KNEES_THIGH, KNEEL_FRONT_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_FRONT_KNEE)};
-        }
-        float k = kneel(t), lean = s.hasDoor ? PULLED_LEAN * pulled(t) : 0, f = s.hasDoor ? flight(t) : 0;
-        // (Off the floor: its legs trailing, kicking, one then the other, its feet up behind it.)
-        float kick = Mth.sin((t - OmoriDefeat.GRAB) * 0.9F);
-        return new float[]{Mth.lerp(f, (KNEES_THIGH - lean) * k, 0.1F + 0.15F * kick), Mth.lerp(f, (KNEES_KNEE + lean) * k, 0.45F + 0.3F * kick),
-                Mth.lerp(f, (KNEES_THIGH - lean) * k, 0.1F - 0.15F * kick), Mth.lerp(f, (KNEES_KNEE + lean) * k, 0.45F - 0.3F * kick)};
+        float fold = stabKneel(s, t) * (1 - lying(s, t)), one = s.rise() ? riseOneKnee(t) : 0;
+        return new float[]{fold * Mth.lerp(one, KNEES_THIGH, KNEEL_BACK_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_BACK_KNEE),
+                fold * Mth.lerp(one, KNEES_THIGH, KNEEL_FRONT_THIGH), fold * Mth.lerp(one, KNEES_KNEE, KNEEL_FRONT_KNEE)};
     }
 
     /** How far under where it stands its hips are (blocks), its legs so bent ({@link #legs}): as low as the leg reaching lowest lets them. */
@@ -470,97 +633,8 @@ public final class DefeatClient {
         return 6 * Mth.cos(thigh) + Math.max(0, 6 * Mth.cos(shin)) + 2 * Math.abs(Mth.sin(shin));
     }
 
-    /**
-     * Taken where it fell: down on its knees and hands (bent far over them, its arms straight down to the floor), its
-     * head hanging, looking at the floor, breathing hard, tired (slow and deep, its back rising and falling, its head
-     * nodding with it; no trembling); its head up at its door before it opens; its left hand up off the floor to the red
-     * hand coming out, getting to it just as it does (its elbow bending on the way up), its right let hang, relaxed;
-     * then at once yanked off its feet and in, its legs kicking, its right arm swinging, its head bobbing.
-     */
-    private static void groundPose(HumanoidModel<?> model, Sequence s, float t, float ageInTicks, float[] elbows) {
-        float k = kneel(t), r = s.hasDoor ? reach(t) : 0, up = s.hasDoor ? lookUp(t) : 0;
-        float f = s.hasDoor ? flight(t) : 0, tilt = s.hasDoor ? flightTilt(t) * Mth.DEG_TO_RAD : 0;
-        // Breathing hard, tired: slow and deep, in quicker than out; held as it reaches out to the red hand.
-        float phase = ageInTicks * 0.24F;
-        float breath = (Mth.sin(phase) + 0.3F * Mth.sin(2 * phase)) * k * (1 - r);
-        float swing = Mth.sin((t - OmoriDefeat.GRAB) * 0.7F + 1);
-
-        // Legs: on its knees (legs), a little apart; trailing, off the floor, kicking.
-        model.rightLeg.yRot = 0;
-        model.leftLeg.yRot = 0;
-        model.rightLeg.zRot = 0.08F * k;
-        model.leftLeg.zRot = -0.08F * k;
-        // Body: bent far over its hands on the floor, its back rising as it breathes in (a little less bent, its head up);
-        // up some, reaching out to the red hand; straight, yanked off the floor (onRenderLivingPre tips it all forward).
-        bend(model, groundHunch(s, t) - 0.05F * breath);
-        // Head: hanging, looking at the floor, nodding with its breath; up at its door, kept on it; flying in, up at it,
-        // over its arms, bobbing.
-        model.head.xRot = Mth.lerp(f, Mth.lerp(up, 1.0F, -0.25F) * k + 0.04F * breath, -0.25F) - 0.6F * tilt + 0.1F * swing * f;
-        model.head.yRot = 0;
-        model.head.zRot = 0;
-        // Arms: straight down, its hands on the floor; then its left out to the red hand, a little in (before its face),
-        // taken by it, its right let hang, relaxed, a little bent; flying in, its left up over its head, ahead of it, its
-        // right trailing along it, swinging.
-        float floor = -0.1F * k;
-        // (Its left kept pointing where the red hand is, its body tipping over: up over its head once flying.)
-        model.leftArm.xRot = -(groundLeftArm(s, t) + tilt);
-        model.leftArm.yRot = Mth.lerp(r, 0, LEFT_IN);
-        model.leftArm.zRot = Mth.lerp(r, -0.06F * k, 0);
-        model.rightArm.xRot = Mth.lerp(f, Mth.lerp(r, floor, -0.15F), 0.25F + 0.35F * swing);
-        model.rightArm.yRot = 0;
-        model.rightArm.zRot = Mth.lerp(f, Mth.lerp(r, 0.06F * k, 0.1F), 0.15F);
-        // (Its elbows giving a little on the floor as it breathes out; its left bending as its hand comes up off the
-        // floor, straight again, taken; its right a little bent.)
-        float floorElbow = -(0.07F - 0.04F * breath) * k;
-        elbows[0] = Mth.lerp(f, Mth.lerp(r, floorElbow, -0.35F), -0.3F + 0.15F * swing);
-        elbows[1] = (Mth.lerp(r, floorElbow, 0) - 0.6F * Mth.sin(r * Mth.PI)) * (1 - f);
-        model.hat.copyFrom(model.head);
-    }
-
-    /** Falling: its arms up and its knees bent (ready to land): 0 to 1, at once as it starts falling. */
-    static float fallRaise(Sequence s, float t) {
-        return OmoriDefeat.ease(t / Math.min(6, Math.max(2, s.fallIn / 2F)));
-    }
-
-    /**
-     * Falling, its arms up: turned out from its sides only so far round z (radians), close by its head but never into it
-     * (its sleeves' inner side just outside its hat's at its ears, 4.25 pixels from its middle); fluttering a little more
-     * or less than that.
-     */
-    static final float FALL_ARMS_OUT = 0.28F, FALL_FLUTTER = 0.05F;
     /** Its middle, where it turns a little round, falling (blocks up from its feet). */
     private static final float FALL_MIDDLE = 0.9F;
-
-    /**
-     * Falling into the void: in free fall, both arms raised up in the air as it starts falling and kept there, close by
-     * its head, bent a little at the elbows, its legs held ready to land, its knees a little bent, looking down at the door
-     * it falls into; all of it fluttering a little in the air rushing past, each its own way (onRenderLivingPre turns it a
-     * little too, slowly).
-     */
-    private static void fallPose(HumanoidModel<?> model, Sequence s, float t, float[] elbows) {
-        float raise = fallRaise(s, t);
-        float right = Mth.sin(t * 0.35F), left = Mth.sin(t * 0.4F + 2), drift = Mth.sin(t * 0.25F + 1);
-        model.rightArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F + 0.06F * right);
-        model.leftArm.xRot = Mth.lerp(raise, 0, -Mth.PI + 0.3F + 0.06F * left);
-        model.rightArm.yRot = 0;
-        model.leftArm.yRot = 0;
-        // (Raised, turning round z takes its right arm out the other way than hanging: towards -x, its left to +x.)
-        model.rightArm.zRot = Mth.lerp(raise, 0.1F, -FALL_ARMS_OUT - FALL_FLUTTER * left);
-        model.leftArm.zRot = Mth.lerp(raise, -0.1F, FALL_ARMS_OUT + FALL_FLUTTER * right);
-        elbows[0] = (-0.2F + 0.08F * right) * raise;
-        elbows[1] = (-0.2F + 0.08F * left) * raise;
-        // Legs ready to land (legs): one a little forward, the other a little back, apart, drifting.
-        model.rightLeg.yRot = 0;
-        model.leftLeg.yRot = 0;
-        model.rightLeg.zRot = Mth.lerp(raise, 0, 0.14F + 0.03F * drift);
-        model.leftLeg.zRot = Mth.lerp(raise, 0, -0.14F + 0.03F * drift);
-        model.body.xRot = 0;
-        model.head.xRot = 0.6F + 0.05F * drift * raise;
-        // (Not turned aside: its head's corners would go into its arms, so close by it.)
-        model.head.yRot = 0;
-        model.head.zRot = 0;
-        model.hat.copyFrom(model.head);
-    }
 
     // ---------------------------------------------------------------- STAB (OmoriDefeat.STAB_*, RISE_*)
 
@@ -661,6 +735,8 @@ public final class DefeatClient {
 
     /** STAB: how much further over it slumps before it goes over (radians at its waist; its head this much lower). */
     private static final float SLUMP_HUNCH = 0.25F, SLUMP_HEAD = 0.15F;
+    /** RISE: how far over it is bent at its waist on its knees and hands, pushing itself up (its hands just on the floor, its arms straight down). */
+    private static final float FOURS_HUNCH = 1.3F;
 
     /**
      * OMORI's STAB (OmoriSource's DW_OMORI frames): it draws its knife and holds it low, hesitating, head down; grips it
@@ -792,6 +868,9 @@ public final class DefeatClient {
         }
         event.getPoseStack().pushPose();
         float t = s.time(event.getPartialTick());
+        if (s.fall() || s.kind == DefeatKind.GROUND) {
+            steady(event.getEntity(), t);
+        }
         if (s.fall()) {
             // Turning a little in the air as it falls, round its middle: pitching and rolling, slowly, each its own way.
             float raise = fallRaise(s, t);
@@ -816,18 +895,30 @@ public final class DefeatClient {
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90 * l));
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
             pose.translate(0, -drop(legs(s, t)), 0);
-        } else {
-            // Yanked off the floor, dragged in: tipped forward round its feet, up off the floor.
-            float f = s.hasDoor ? flight(t) : 0;
-            if (f > 0) {
-                float yaw = Mth.rotLerp(event.getPartialTick(), event.getEntity().yBodyRotO, event.getEntity().yBodyRot);
-                PoseStack pose = event.getPoseStack();
-                pose.translate(0, FLIGHT_LIFT * flightLift(t), 0);
-                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
-                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(flightTilt(t)));
-                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
-            }
+        } else if (s.stand()) {
+            // On one knee in WHITE SPACE: as low as its legs so bent take it.
             event.getPoseStack().translate(0, -drop(legs(s, t)), 0);
+        } else {
+            // Taken where it fell: the whole of it where its motion has it at this moment (client/DefeatMotion: down as far
+            // as its legs so bent take it, forward as its knees go, its feet where they stood; tipped over and up off the
+            // floor, yanked in), in the way it faces: its door (groundYaw).
+            LivingEntity entity = event.getEntity();
+            float[] v = motion(entity, s, t, event.getPartialTick());
+            float w = OmoriDefeat.ease(t / TAKES_OVER);
+            float body = Mth.rotLerp(event.getPartialTick(), entity.yBodyRotO, entity.yBodyRot);
+            PoseStack pose = event.getPoseStack();
+            if (s.hasDoor && t >= OmoriDefeat.GRAB) {
+                // Yanked: seen where the yank has it at this very moment (Sequence.position), wherever its own body is
+                // by now (a little behind that on its own client, more for whoever else looks; kept before its door
+                // while this goes in at it). (Nothing of it is seen that is through its doorway: throughDoor.)
+                Vec3 has = entity.getPosition(event.getPartialTick()), is = s.position(t);
+                pose.translate(is.x - has.x, is.y - has.y, is.z - has.z);
+            }
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-groundYaw(entity, s, t, event.getPartialTick())));
+            pose.translate(v[FollowUpMotion.ROOT_X] * w, v[FollowUpMotion.ROOT_Y] * w, v[FollowUpMotion.ROOT_Z] * w);
+            pose.mulPose(com.mojang.math.Axis.YP.rotation(v[FollowUpMotion.ROOT_YAW] * w));
+            pose.mulPose(com.mojang.math.Axis.XP.rotation(v[FollowUpMotion.ROOT_PITCH] * w));
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(body));
         }
         LOWERED.add(event.getEntity().getId());
     }
@@ -907,7 +998,7 @@ public final class DefeatClient {
             return;
         }
         float t = s.time(0);
-        float yaw = (float) Math.toDegrees(Math.atan2(-(s.door.x - s.origin.x), s.door.z - s.origin.z));
+        float yaw = s.towardsDoor();
         if (s.stand()) {
             // On one knee where it is.
             player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
@@ -934,7 +1025,8 @@ public final class DefeatClient {
                     player.getX(), player.getY(), player.getZ(), player.onGround()));
         }
         if (s.hasDoor && t >= OmoriDefeat.GRAB) {
-            Vec3 at = s.position(t);
+            // (Moved here, at the end of its tick, it is seen where this puts it only two ticks from now: where it is to be then.)
+            Vec3 at = s.body(t + 2);
             player.setPos(at.x, at.y, at.z);
             player.setYRot(yaw);
             player.setYBodyRot(yaw);
@@ -957,21 +1049,108 @@ public final class DefeatClient {
         Vec3 camera = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        boolean drew = false;
+        boolean drew = false, streaked = false;
         for (Map.Entry<Integer, Sequence> entry : ACTIVE.entrySet()) {
             Sequence s = entry.getValue();
             float t = s.time(partial);
-            if (s.fall() || !s.hasDoor || t < OmoriDefeat.HANDS_OUT || t > OmoriDefeat.END + 2) {
+            if (s.fall()) {
+                // Falling into the void: the air streaking past it.
+                Entity falling = mc.level.getEntity(entry.getKey());
+                if (falling != null && t < fallsIn(falling, s) + STREAKS_GONE) {
+                    drawStreaks(pose, buffers, camera, s, falling, partial, t);
+                    streaked = true;
+                }
+                continue;
+            }
+            if (!s.hasDoor || t < OmoriDefeat.HANDS_OUT || t > OmoriDefeat.END + 2) {
                 continue;
             }
             Entity entity = mc.level.getEntity(entry.getKey());
-            Vec3 body = entity != null ? entity.getPosition(partial) : s.position(t);
+            // (Where it is seen: yanked, where the yank has it, as its model is drawn.)
+            Vec3 body = entity != null && t < OmoriDefeat.GRAB ? entity.getPosition(partial) : s.position(t);
             float alpha = Mth.clamp((t - OmoriDefeat.HANDS_OUT) / 4, 0, 1) * (1 - Mth.clamp((t - (OmoriDefeat.END - 6)) / 8, 0, 1));
-            drawHands(pose, buffers, camera, s, body, t, alpha);
+            // (Its pose and the way it faces: as it is drawn. Not there to be seen: as the time alone has it, facing its door.)
+            float[] v = new float[FollowUpMotion.CHANNELS];
+            TAKEN.sample(entity != null ? groundTime(entity, s, t, partial) : t, true, v);
+            drawHands(pose, buffers, camera, s, body, v, entity != null ? groundYaw(entity, s, t, partial) : s.towardsDoor(), t, alpha);
             drew = true;
         }
         if (drew) {
             buffers.endBatch(RenderType.entityTranslucent(ARM));
+        }
+        if (streaked) {
+            buffers.endBatch(RenderType.debugQuads());
+        }
+    }
+
+    /**
+     * Falling into the void, nothing there says that it falls: it hung in the dark while its door grew under it. So the
+     * air it falls through is seen: thin pale streaks standing in the dark round the way it falls (STREAKS of them, each
+     * in its own place round that way, one above another every STREAK_EVERY blocks, as long as it has length), still
+     * where they are, so that OMORI, and its own eyes after it, go down past them as fast as it falls; only those near
+     * it are seen, the fainter the further above or under it they are, and the slower it falls; gone as it is in its
+     * door (over STREAKS_GONE ticks). Thin to whoever looks, however near them it is (as wide as STREAK_THIN of its way
+     * to them, never under STREAK_LEAST nor over STREAK_WIDTH: of one width whatever the way, those by OMORI's own eyes,
+     * which fall after it in among them, were bars across its screen), and none right by those eyes (within
+     * STREAKS_BY_EYES, coming over STREAKS_BY_EYES_FADE more).
+     */
+    private static final int STREAKS = 34;
+    private static final float STREAK_EVERY = 11, STREAKS_NEAR = 1.7F, STREAKS_FAR = 6.5F, STREAKS_SEEN = 10, STREAK_WIDTH = 0.035F, STREAKS_GONE = 4;
+    private static final float STREAK_THIN = 0.0026F, STREAK_LEAST = 0.004F, STREAKS_BY_EYES = 1.2F, STREAKS_BY_EYES_FADE = 1.8F;
+
+    /** A number from 0 to 1 that is always the same for the same two (a streak's own, and which of its things). */
+    private static float chance(int i, int what) {
+        float x = Mth.sin(i * 12.9898F + what * 78.233F) * 43758.547F;
+        return x - Mth.floor(x);
+    }
+
+    private static void drawStreaks(PoseStack pose, MultiBufferSource buffers, Vec3 camera, Sequence s, Entity entity, float partial, float t) {
+        Vec3 body = entity.getPosition(partial);
+        // (How fast it falls, blocks a tick: nothing to see of the air round what hardly moves.)
+        float speed = (float) Math.abs(entity.getY() - entity.yOld);
+        float seen = Mth.clamp(speed / 1.2F, 0, 1) * OmoriDefeat.ease(t / 3) * (1 - Mth.clamp((t - fallsIn(entity, s)) / STREAKS_GONE, 0, 1));
+        if (seen <= 0.01F) {
+            return;
+        }
+        VertexConsumer consumer = buffers.getBuffer(RenderType.debugQuads());
+        Matrix4f m = pose.last().pose();
+        for (int i = 0; i < STREAKS; i++) {
+            float angle = i * 2.39996F + chance(i, 1), far = Mth.lerp(Mth.sqrt(chance(i, 2)), STREAKS_NEAR, STREAKS_FAR);
+            double x = s.door.x + Mth.cos(angle) * far, z = s.door.z + Mth.sin(angle) * far;
+            float length = 1.2F + 2.2F * chance(i, 3), from = chance(i, 4) * STREAK_EVERY, bright = 0.45F + 0.55F * chance(i, 5);
+            // Turned to face whoever looks, about its own length (straight up).
+            double ax = z - camera.z, az = -(x - camera.x), across = Math.sqrt(ax * ax + az * az);
+            if (across < 1e-4) {
+                continue;
+            }
+            ax /= across;
+            az /= across;
+            int first = Mth.floor((body.y - STREAKS_SEEN - from) / STREAK_EVERY), last = Mth.floor((body.y + STREAKS_SEEN + 2 - from) / STREAK_EVERY);
+            for (int k = first; k <= last; k++) {
+                double low = from + k * STREAK_EVERY, high = low + length;
+                // (Its middle's height off OMORI's own middle.)
+                float off = (float) Math.abs((low + high) / 2 - (body.y + 0.9));
+                // (How near whoever looks the nearest of it is.)
+                double over = Math.max(0, Math.max(low - camera.y, camera.y - high));
+                float near = (float) Math.sqrt(across * across + over * over);
+                float alpha = seen * bright * 0.5F * Mth.clamp(1 - off / STREAKS_SEEN, 0, 1) * Mth.clamp((near - STREAKS_BY_EYES) / STREAKS_BY_EYES_FADE, 0, 1);
+                if (alpha <= 0.01F) {
+                    continue;
+                }
+                int a = (int) (alpha * 255);
+                float half = Mth.clamp(STREAK_THIN * near, STREAK_LEAST, STREAK_WIDTH), wx = (float) ax * half, wz = (float) az * half;
+                float lx = (float) (x - camera.x), lz = (float) (z - camera.z), ly = (float) (low - camera.y), hy = (float) (high - camera.y);
+                // (Sharp at its ends: brightest along its middle, nothing at its tips.)
+                float my = (ly + hy) / 2;
+                consumer.addVertex(m, lx - wx, ly, lz - wz).setColor(255, 255, 255, 0);
+                consumer.addVertex(m, lx + wx, ly, lz + wz).setColor(255, 255, 255, 0);
+                consumer.addVertex(m, lx + wx, my, lz + wz).setColor(255, 255, 255, a);
+                consumer.addVertex(m, lx - wx, my, lz - wz).setColor(255, 255, 255, a);
+                consumer.addVertex(m, lx - wx, my, lz - wz).setColor(255, 255, 255, a);
+                consumer.addVertex(m, lx + wx, my, lz + wz).setColor(255, 255, 255, a);
+                consumer.addVertex(m, lx + wx, hy, lz + wz).setColor(255, 255, 255, 0);
+                consumer.addVertex(m, lx - wx, hy, lz - wz).setColor(255, 255, 255, 0);
+            }
         }
     }
 
@@ -979,24 +1158,30 @@ public final class DefeatClient {
      * A red arm out of the doorway to OMORI's wrists (in front of it, at its arms' height once they
      * are pulled out): stretched as far as it needs, the hand keeping its size, a slow wave along it.
      */
-    private static void drawHands(PoseStack pose, MultiBufferSource buffers, Vec3 camera, Sequence s, Vec3 body, float t, float alpha) {
-        Vec3 facing = s.doorFacing(), side = new Vec3(facing.z, 0, -facing.x);
-        Vec3 towardDoor = s.door.subtract(body).multiply(1, 0, 1);
-        towardDoor = towardDoor.lengthSqr() < 1e-4 ? facing.scale(-1) : towardDoor.normalize();
-        Vec3 bodySide = new Vec3(towardDoor.z, 0, -towardDoor.x);
+    private static void drawHands(PoseStack pose, MultiBufferSource buffers, Vec3 camera, Sequence s, Vec3 body, float[] v, float yaw, float t,
+                                  float alpha) {
+        Vec3 facing = s.doorFacing();
         float e = t >= OmoriDefeat.GRAB ? 1 : handsOut(t);
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(ARM));
         // One arm, low out of the doorway, to OMORI's left hand held out to it.
         Vec3 from = s.door.add(facing.scale(0.04)).add(0, GRIP_UP, 0);
-        // (Where its left hand is, as its pose has it at every moment (leftHand): on its knees, out to it, a little to its
-        // left (LEFT_IN); tipped over, lifted, flying in. The red fingers under it and round it to the wrist.)
-        float arm = groundLeftArm(s, t);
-        float[] hand = leftHand(groundHunch(s, t), arm, drop(legs(s, t)), flightTilt(t) * Mth.DEG_TO_RAD, FLIGHT_LIFT * flightLift(t));
-        Vec3 up = new Vec3(0, 1, 0), along = towardDoor.scale(Mth.sin(arm)).add(up.scale(-Mth.cos(arm)));
-        Vec3 wrist = body.add(towardDoor.scale(hand[0])).add(up.scale(hand[1])).add(bodySide.scale(LEFT_HAND))
-                .subtract(along.scale(GRIP_BACK)).subtract(up.scale(GRIP_UNDER));
+        // (Where its left hand's end is and the way its forearm goes, as its pose has them at this very moment
+        // (DefeatMotion.hand, forearm: the same pose its model is drawn in): on its knee, out to the red hand, yanked,
+        // flying in. The red fingers under it and round it to the wrist.)
+        Vec3 hand = body.add(inWorld(DefeatMotion.hand(v, true).div(16), yaw)), along = inWorld(DefeatMotion.forearm(v, true), yaw);
+        Vec3 wrist = hand.subtract(along.scale(GRIP_BACK)).subtract(0, GRIP_UNDER, 0);
+        if (wrist.subtract(from).dot(facing) <= 0) {
+            // Back in at its door with what it holds: no more of it out here.
+            return;
+        }
         Vec3 to = from.add(wrist.subtract(from).scale(Math.min(1, e)));
         drawArm(consumer, pose, camera, from, to, t, alpha, true);
+    }
+
+    /** A way in a body's own frame (to its left, up, forward), that body facing {@code yaw} degrees: in the world. */
+    private static Vec3 inWorld(org.joml.Vector3f own, float yaw) {
+        float sin = Mth.sin(yaw * Mth.DEG_TO_RAD), cos = Mth.cos(yaw * Mth.DEG_TO_RAD);
+        return new Vec3(own.x * cos - own.z * sin, own.y, own.x * sin + own.z * cos);
     }
 
     /** One arm from the doorway to {@code to}, facing the camera around its own length. */
@@ -1055,6 +1240,7 @@ public final class DefeatClient {
     @SubscribeEvent
     public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        reckonFalls(mc);
         if (mc.player == null || mc.getConnection() == null) {
             return;
         }
@@ -1069,6 +1255,10 @@ public final class DefeatClient {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         sentBodyYaw = Float.NaN;
         ACTIVE.clear();
+        LANDED.clear();
+        FALLS_IN.clear();
+        THROUGH.clear();
+        STRIDE.clear();
         LOWERED.clear();
         BENDS.clear();
         posedBends = null;
