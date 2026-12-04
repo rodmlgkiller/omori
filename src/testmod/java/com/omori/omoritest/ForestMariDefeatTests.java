@@ -2610,6 +2610,36 @@ final class ForestMariDefeatTests {
             }
             LOGGER.info("[OMORITEST] escape: its hands at most {} px in a quarter of a tick, up to the red hand", jump);
             check("escape: no jump in it, down to the floor and up to the red hand (its hands at most 3 px in a quarter of a tick)", jump > 0.5F && jump <= 3);
+            // Up off its hands onto its heels in one go (the user's "un pequeño movimiento hacia delante y atras que hace
+            // omori al levantar la manos del suelo y ponerse de rodillas, podrias cambiar eso?"): from as its hands leave
+            // the floor until its left hand goes out to the red hand, nothing of it comes forward again once it has been
+            // further back (its chest did by 0.14 rad, the top of its head by 2.6 px, its hands by 2 px out before where
+            // they had been on the floor), its head never nods back down (it did by 0.19 rad); and never is all of it
+            // still on the way (the user's "que no haya un intervalo en el que omori se queda quieto").
+            String[] parts = {"chest", "hips", "top of its head", "left hand", "right hand", "head"};
+            float[] least = new float[parts.length], again = new float[parts.length];
+            java.util.Arrays.fill(least, Float.MAX_VALUE);
+            float[] before = null;
+            float still = 0, stillest = 0;
+            for (float at = handsOut - 9.6F; at <= grab - taken.reaching + 0.001F; at += 0.125F) {
+                taken.sample(at, true, v);
+                float[] now = {v[com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH], com.omori.omorimod.client.DefeatMotion.hips(v).z,
+                        com.omori.omorimod.client.DefeatMotion.crown(v).z, com.omori.omorimod.client.DefeatMotion.hand(v, true).z,
+                        com.omori.omorimod.client.DefeatMotion.hand(v, false).z, v[com.omori.omorimod.client.FollowUpMotion.HEAD_PITCH]};
+                boolean moves = before == null;
+                for (int i = 0; i < now.length; i++) {
+                    least[i] = Math.min(least[i], now[i]);
+                    again[i] = Math.max(again[i], now[i] - least[i]);
+                    moves |= before != null && Math.abs(now[i] - before[i]) > (i == 0 || i == 5 ? 0.0015F : 0.03F);
+                }
+                still = moves ? 0 : still + 0.125F;
+                stillest = Math.max(stillest, still);
+                before = now;
+            }
+            LOGGER.info("[OMORITEST] escape: up onto its heels, forward again at most: its chest {} rad, its hips {} px, the top of its head {} px, its hands {} {} px, its head down again {} rad; still for {} ticks at most",
+                    again[0], again[1], again[2], again[3], again[4], again[5], stillest);
+            check("escape: up off its hands onto its heels in one go: nothing of it forward again (its chest and its head within 0.01 rad, its hips, the top of its head and its hands within 0.25 px), never all still for a tick",
+                    again[0] <= 0.01F && again[5] <= 0.01F && again[1] <= 0.25F && again[2] <= 0.25F && again[3] <= 0.25F && again[4] <= 0.25F && stillest < 1);
             // In the red hand, its left hand goes level and straight at its door, never back: never behind where it had got
             // to by more than what no eye sees (a quarter of a pixel; between two of its poses, taut in the half tick before
             // all of it goes, it is under a fifth of one behind: 0.18).
@@ -2658,7 +2688,8 @@ final class ForestMariDefeatTests {
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 30F, "ground_head_up", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 38F, "ground_pushing_up", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 43F, "ground_sat_back", 1.5F, 0F},
-                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 46F, "ground_startled", 1.5F, 0F},
+                // (On its heels, the red hand out of its door: it started back from it there, and leant to it again.)
+                {com.omori.omorimod.battle.DefeatKind.GROUND, true, 46F, "ground_watching", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 51F, "ground_reaching", 1.5F, -0.3F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 54F, "ground_holding", 1.5F, 0F},
                 {com.omori.omorimod.battle.DefeatKind.GROUND, true, 55.5F, "ground_yanked", 0.5F, 0F},

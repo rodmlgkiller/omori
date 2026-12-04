@@ -10,6 +10,8 @@ import org.joml.Vector3f;
 
 import static com.omori.omorimod.client.FollowUpMotion.GROUND;
 import static com.omori.omorimod.client.FollowUpMotion.HEAD_PITCH;
+import static com.omori.omorimod.client.FollowUpMotion.HEAD_ROLL;
+import static com.omori.omorimod.client.FollowUpMotion.HEAD_YAW;
 import static com.omori.omorimod.client.FollowUpMotion.L_ARM_PITCH;
 import static com.omori.omorimod.client.FollowUpMotion.L_ARM_ROLL;
 import static com.omori.omorimod.client.FollowUpMotion.L_ARM_SPIN;
@@ -137,6 +139,17 @@ public final class DefeatMotion {
         float bend = v[left ? L_ELBOW : R_ELBOW];
         Vector3f end = arm(v, left).transform(new Vector3f(left ? 0.5F : -0.5F, 4 + 6 * cos(bend), -6 * sin(bend)));
         return placed(v).transformPosition(end.add(shoulder(v, left)));
+    }
+
+    /** Where its hips are in that pose (pixels from where it stands: to its left, up, forward). */
+    public static Vector3f hips(float[] v) {
+        return placed(v).transformPosition(new Vector3f(0, 12, 0));
+    }
+
+    /** Where the top of its head is in that pose (pixels from where it stands: to its left, up, forward): eight pixels up its head from its neck. */
+    public static Vector3f crown(float[] v) {
+        Vector3f neck = chest(v).transform(new Vector3f(0, -12, 0)).add(0, 12, 0);
+        return placed(v).transformPosition(new Quaternionf().rotationZYX(v[HEAD_ROLL], v[HEAD_YAW], v[HEAD_PITCH]).transform(new Vector3f(0, -8, 0)).add(neck));
     }
 
     /** The way a forearm goes in that pose, from its elbow to its hand (to its left, up, forward). */
@@ -271,7 +284,7 @@ public final class DefeatMotion {
     private static final float HANDS_DOWN = 10.6F, HANDS_COMING = 2.1F;
     /** How far down its left thigh its hand rests, sat back (pixels from its hip). */
     private static final float ON_THIGH = 3.1F;
-    /** How long before the red hand comes out of its door it pushes itself back up off its hands (ticks): sat back on its heels only a moment before that. */
+    /** How long before the red hand comes out of its door it is half way back up off its hands (ticks): on its heels as that comes, still coming upright. */
     private static final float UP_BEFORE = 6.6F;
     /**
      * Where the red hand has its left hand (pixels from where it is: to its left, up): before its face, at the height the
@@ -294,10 +307,13 @@ public final class DefeatMotion {
      * settled on its hands and knees: its head hanging, its back heaving as it pants (tired: no trembling; its hands where
      * they came down, its elbows giving with each breath), sagging.</li>
      * <li>Its door there: its head up at it as far as a neck goes, and kept on it as it opens, its weight going back off
-     * its hands; then it pushes itself back up off them onto its heels, a hand on its thigh, the other let hang. (It did
-     * that as soon as its door opened, and then knelt there with nothing to do until the red hand came: seen in the game,
-     * sixteen ticks of standing still. Now it is hardly up when that comes.)</li>
-     * <li>The red hand out of its door: it starts back from it, its head up; then its left hand out to it, there just as
+     * its hands; then it pushes itself back up off them onto its heels in one go (its hips back, its chest up after them,
+     * its hands brought back with it: nothing of it ever forward again on the way, the user's "un pequeño movimiento hacia
+     * delante y atras que hace omori al levantar la manos del suelo y ponerse de rodillas, podrias cambiar eso?"), a hand
+     * on its thigh, the other let hang. (It did that as soon as its door opened, and then knelt there with nothing to do
+     * until the red hand came: seen in the game, sixteen ticks of standing still. Now it is hardly up when that comes.)</li>
+     * <li>The red hand out of its door: its eyes on it, still coming upright as it breathes in (it started back from it
+     * and leant to it again: the rest of that movement forward and back); then its left hand out to it, there just as
      * it is (not waited for: as before); and yanked: its arm taut and
      * level at its door, its shoulder dragged round after it, its head left behind, its hips over its knees and past them;
      * tipped over, off the floor; and flown in on its face, its legs after it, kicking. As fast as it was (the user's
@@ -334,18 +350,28 @@ public final class DefeatMotion {
             // off the floor as it looked, a pixel or two over it: measured.)
             Pose lifting = knelt(fours.copy().torso(1.38F, 0, 0).head(0.95F, 0, 0), -0.13F, -0.13F);
             Pose staring = knelt(fours.copy().torso(1.37F, 0, 0).head(0.7F, 0, 0), -0.15F, -0.15F);
-            Pose stared = knelt(fours.copy().torso(1.36F, 0.03F, 0).head(0.7F, 0, 0), -0.2F, -0.22F);
-            // Back up off its hands (they leave the floor), onto its heels: past upright a little, and settled.
-            Pose pushing = knelt(pose().torso(0.95F, 0, 0).head(0.42F, 0, 0).rArm(-1.2F, 0, 0.1F, 0.35F).lArm(-1.3F, 0, -0.1F, 0.45F), -0.4F, -0.42F);
-            Pose satOver = knelt(pose().torso(0.4F, 0, 0).head(-0.08F, 0, 0).rArm(-0.42F, 0, 0.1F, 0.36F).lArm(-0.7F, 0.1F, -0.05F, 0.8F), -0.6F, -0.64F);
-            Pose sat = knelt(pose().torso(0.5F, 0, 0).head(0.03F, 0, 0).rArm(-0.46F, 0, 0.1F, 0.38F).lArm(-0.75F, 0.1F, -0.05F, 0.85F), -0.58F, -0.62F);
-            // The red hand out of its door: it starts back from it, its chest up and back, its head after it, its right arm
-            // a little out from its side; and leans to it again.
-            Pose startled = knelt(sat.copy().torso(0.33F, 0.04F, 0).head(-0.14F, 0, 0).rArm(-0.3F, 0, 0.2F, 0.5F), -0.63F, -0.67F);
-            Pose ready = knelt(sat.copy().torso(0.46F, 0.06F, 0).head(0.05F, 0, 0), -0.6F, -0.63F);
+            // (Its arms said as its hands on the floor have them just then: what they are let go to as they leave it, so they
+            // go on from where they were. Said as on all fours, hands a pixel and more before that, they went out to there
+            // first.)
+            Pose stared = knelt(fours.copy().torso(1.36F, 0.03F, 0).head(0.7F, 0, 0).rArm(-1.37F, -0.05F, 0.42F, 0.18F).lArm(-1.31F, 0, -0.38F, 0.18F),
+                    -0.2F, -0.22F);
+            // Back up off its hands (they leave the floor), onto its heels, in one go: its hips back, its chest up after
+            // them and slowing as it comes upright, its head coming up with it, its hands let go of the floor and brought
+            // back under its shoulders as those go back. Nothing of it ever the other way on the way there. (It went past
+            // upright and settled forward again, then started back from the red hand and leant to it again: seen in the
+            // game, the user's "un pequeño movimiento hacia delante y atras que hace omori al levantar la manos del suelo
+            // y ponerse de rodillas": its chest 0.42, 0.56, 0.40, 0.46 in eight ticks, its hands two pixels out before
+            // where they had been on the floor as they left it.)
+            Pose pushing = knelt(pose().torso(0.99F, 0.035F, 0).head(0.43F, 0, 0).rArm(-1.08F, 0, 0.09F, 0.3F).lArm(-1.09F, 0, -0.09F, 0.31F), -0.39F, -0.41F);
+            Pose rising = knelt(pose().torso(0.66F, 0.045F, 0).head(0.18F, 0, 0).rArm(-0.7F, 0, 0.1F, 0.36F).lArm(-0.76F, 0.06F, -0.07F, 0.58F), -0.52F, -0.55F);
+            Pose settling = knelt(pose().torso(0.515F, 0.055F, 0).head(0.08F, 0, 0).rArm(-0.5F, 0, 0.1F, 0.38F).lArm(-0.77F, 0.1F, -0.05F, 0.83F),
+                    -0.585F, -0.615F);
+            // On its heels, the red hand out of its door before it: its eyes on that, its left hand on its thigh, its right
+            // let hang; still coming upright, slowly, as it breathes in.
+            Pose ready = knelt(pose().torso(0.46F, 0.06F, 0).head(0.05F, 0, 0).rArm(-0.46F, 0, 0.1F, 0.38F).lArm(-0.75F, 0.1F, -0.05F, 0.85F), -0.6F, -0.63F);
             // Its left hand out to the red hand: its arm all but straight, level, a little in before its face; its left
             // shoulder forward with it, up off its heels a little; its right let hang, relaxed, a little bent.
-            Pose reached = holding(knelt(pose().torso(0.56F, 0.26F, 0).head(0.04F, 0, 0).rArm(-0.44F, 0, 0.12F, 0.4F), -0.36F, -0.3F), REACHED, sat);
+            Pose reached = holding(knelt(pose().torso(0.56F, 0.26F, 0).head(0.04F, 0, 0).rArm(-0.44F, 0, 0.12F, 0.4F), -0.36F, -0.3F), REACHED, ready);
             // Yanked: its arm taut at its door; its shoulder dragged round, its chest down after it, its head left behind,
             // its hips over its knees and past them, its shins dragging.
             Pose pulled = holding(knelt(pose().turned(0, 0.16F).torso(0.92F, 0.44F, -0.06F).head(0.42F, 0.08F, 0).rArm(-0.5F, 0, 0.2F, 0.45F), 0.3F, 0.42F),
@@ -362,8 +388,8 @@ public final class DefeatMotion {
             float length = grab + yanked + 2;
             door = new Maker().rest(0, stood).pass(2.2F, struck).pass(5.2F, buckling).pass(8, knees).pass(HANDS_DOWN, caught).pass(13, pushed)
                     .rest(15.5F, fours).rest(22.5F, sagging).pass(opens - 3.5F, lifting).rest(opens + 1.5F, staring).rest(hands - UP_BEFORE - 3.2F, stared)
-                    .pass(hands - UP_BEFORE, pushing).pass(hands - UP_BEFORE + 2.8F, satOver).rest(hands - UP_BEFORE + 5.2F, sat)
-                    .pass(hands + 2, startled).rest(grab - reaching, ready).rest(grab, reached)
+                    .pass(hands - UP_BEFORE, pushing).pass(hands - UP_BEFORE + 2.8F, rising).pass(hands - UP_BEFORE + 6.2F, settling)
+                    .rest(grab - reaching, ready).rest(grab, reached)
                     .pass(grab + yanked * 0.2F, pulled).pass(grab + yanked * 0.4F, tipping).pass(grab + yanked * 0.65F, flying).rest(grab + yanked, flew)
                     .clip(length, 0, 0, false, false);
             // No door: on its hands and knees to the end, sinking lower, its head hanging further.
