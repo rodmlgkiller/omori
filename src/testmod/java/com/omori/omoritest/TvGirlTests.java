@@ -1215,7 +1215,10 @@ final class TvGirlTests {
         });
         // Her house seen (in this world): its own screen shows what the player sees on its own, her menu too.
         long[] copied = {0};
+        int[] houseWas = {-1};
         step(10, () -> {
+            houseWas[0] = mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, mc.player.getBoundingBox().inflate(16))
+                    .stream().findFirst().map(net.minecraft.world.entity.Entity::getId).orElse(-1);
             copied[0] = com.omori.omorimod.client.TvStreamClient.mirrorCopiesForTests();
             long ago = net.minecraft.Util.getMillis() - com.omori.omorimod.client.TvHouseRenderer.mirroredAtForTests();
             LOGGER.info("[OMORITEST] frames copied for her screen {}, her screen showing them {} ms ago", copied[0], ago);
@@ -1226,16 +1229,16 @@ final class TvGirlTests {
         step(1, () -> com.omori.omorimod.client.TvStreamScreen.optionForTests(0));
         step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(0));
         step(2, () -> check("1ST: its eyes", mc.options.getCameraType() == CameraType.FIRST_PERSON));
-        // Its inventory, as its own: the SHINY KNIFE under the mouse, described.
+        // Its inventory, as its own: the SHINY KNIFE under the mouse, described. (The mouse is put there again each tick it
+        // waits: the real one, moved over this window meanwhile, takes it away: seen on 2026-12-04, nothing described.)
         step(1, () -> com.omori.omorimod.client.TvStreamScreen.optionForTests(2));
-        step(2, () -> {
+        until(20, "its inventory shown, the SHINY KNIFE under the mouse described", () -> {
+            boolean described = KnifeRules.isKnife(com.omori.omorimod.client.TvStreamScreen.hoveredForTests());
             int[] at = com.omori.omorimod.client.TvStreamScreen.slotForTests(0);
             mouseAt(at[0], at[1]);
+            return described;
         });
-        step(5, () -> {
-            check("its inventory shown, the SHINY KNIFE under the mouse described", KnifeRules.isKnife(com.omori.omorimod.client.TvStreamScreen.hoveredForTests()));
-            screenshot("omoritest_tvstream_inventory.png");
-        });
+        step(1, () -> screenshot("omoritest_tvstream_inventory.png"));
         step(1, () -> {
             com.omori.omorimod.client.TvStreamScreen.optionForTests(2);
             mouseAt(4, 4);
@@ -1283,6 +1286,26 @@ final class TvGirlTests {
         until(200, "...her TV again, the camera in its eyes", () -> mc.level != null && mc.level.dimension() == Headspace.LEVEL
                 && mc.screen instanceof com.omori.omorimod.client.TvStreamScreen && mc.getCameraEntity() == mc.player
                 && com.omori.omorimod.client.TvStreamClient.readyForTests());
+        // Back on its own channel after going along with someone in another world: her house's own screen shows what the
+        // player sees again. (Her house is put away with its world while nobody is in it, and is another number as it
+        // comes back: told by that number, her screen showed its colour bars again, as with nobody at it. The user's "al
+        // espectear a otra persona y luego volver a espectearse a si mismo el monitos pasa a tener la textura que tiene
+        // cuando nadie interactua con el".)
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(2));
+        step(20, () -> {
+            copied[0] = com.omori.omorimod.client.TvStreamClient.mirrorCopiesForTests();
+            var houses = mc.level.getEntitiesOfClass(com.omori.omorimod.headspace.TvHouseEntity.class, mc.player.getBoundingBox().inflate(16));
+            LOGGER.info("[OMORITEST] back on its own channel: her house here is number {} (it was {} as it looked into it)",
+                    houses.isEmpty() ? -1 : houses.get(0).getId(), houseWas[0]);
+        });
+        step(10, () -> {
+            long ago = net.minecraft.Util.getMillis() - com.omori.omorimod.client.TvHouseRenderer.mirroredAtForTests();
+            long since = com.omori.omorimod.client.TvStreamClient.mirrorCopiesForTests() - copied[0];
+            LOGGER.info("[OMORITEST] back on its own channel: {} frames copied for her screen in 10 ticks, her screen showing them {} ms ago", since, ago);
+            check("back on its own channel after another world's: her house's own screen showing what the player sees again", since > 5 && ago < 500);
+            screenshot("omoritest_tvstream_mirror_again.png");
+        });
+        step(1, () -> com.omori.omorimod.client.TvStreamScreen.cameraForTests(0));
         // Off.
         step(1, () -> com.omori.omorimod.client.TvStreamScreen.optionForTests(4));
         step(5, () -> check("off: no TV, the camera back in its eyes, as it was", mc.screen == null && !com.omori.omorimod.client.TvStreamClient.on()

@@ -54,7 +54,19 @@ public final class TvStreamClient {
     /** Her house looked into (its id), her scene still to end; -1: none. Whether the camera is gliding up to her screen. */
     private static int pending = -1;
     private static boolean zooming;
-    /** Her house it looked into (its id; -1: none): its screen showing what the player sees, while it is on. */
+    /**
+     * Her house it looked into (where it stands: its world and its place; none: null): its screen showing what the player
+     * sees, while it is on. Told by where it stands, not by its number: gone along with someone in another world, nobody
+     * is left in her house's, which is put away with it, and comes back another number (seen in the game, the user's "al
+     * espectear a otra persona y luego volver a espectearse a si mismo el monitos pasa a tener la textura que tiene cuando
+     * nadie interactua con el": back on its own channel, the number kept was no one's, and her screen showed what it does
+     * with nobody at it: its colour bars, or her).
+     */
+    @Nullable
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> houseWorld;
+    @Nullable
+    private static net.minecraft.world.phys.Vec3 houseAt;
+    /** That house's number here, as last seen (-1: none): what is asked for each frame, to copy it only with her house there. */
     private static int house = -1;
     @Nullable
     private static com.mojang.blaze3d.pipeline.TextureTarget mirror;
@@ -81,10 +93,17 @@ public final class TvStreamClient {
         zooming = true;
     }
 
-    /** Her house's screen looked into (its id): her TV once her scene is over. */
-    static void lookInto(int tv) {
-        pending = tv;
-        house = tv;
+    /** Her house's screen looked into: her TV once her scene is over. */
+    static void lookInto(com.omori.omorimod.headspace.TvHouseEntity tv) {
+        pending = tv.getId();
+        house = tv.getId();
+        houseWorld = tv.level().dimension();
+        houseAt = tv.position();
+    }
+
+    /** Whether that house is the one it looked into: the one standing there (within a block: it is never moved). */
+    private static boolean lookedInto(Entity entity) {
+        return houseAt != null && entity.level().dimension() == houseWorld && entity.position().distanceToSqr(houseAt) < 1;
     }
 
     /** Whether her TV is on (or about to be): the HUD hidden, her TV over everything. */
@@ -141,6 +160,8 @@ public final class TvStreamClient {
         pending = -1;
         zooming = false;
         house = -1;
+        houseWorld = null;
+        houseAt = null;
         last = null;
         showing = null;
         if (mc.screen instanceof TvStreamScreen) {
@@ -317,7 +338,8 @@ public final class TvStreamClient {
     @SubscribeEvent
     public static void onRenderFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!on || house < 0 || mc.level == null || !(mc.level.getEntity(house) instanceof com.omori.omorimod.headspace.TvHouseEntity)) {
+        if (!on || houseAt == null || mc.level == null || !(mc.level.getEntity(house) instanceof com.omori.omorimod.headspace.TvHouseEntity there)
+                || !lookedInto(there)) {
             return;
         }
         com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
@@ -341,9 +363,16 @@ public final class TvStreamClient {
         copies++;
     }
 
-    /** Whether that house's screen shows what the player sees (it is the one it looked into, its TV on, a frame copied). */
+    /**
+     * Whether that house's screen shows what the player sees (it is the one it looked into, its TV on, a frame copied).
+     * Asked as her house is drawn: its number here is kept from it, whatever that is now.
+     */
     public static boolean mirrors(com.omori.omorimod.headspace.TvHouseEntity entity) {
-        return on && entity.getId() == house && mirror != null;
+        if (!on || !lookedInto(entity)) {
+            return false;
+        }
+        house = entity.getId();
+        return mirror != null;
     }
 
     /**
@@ -376,6 +405,8 @@ public final class TvStreamClient {
         pending = -1;
         zooming = false;
         house = -1;
+        houseWorld = null;
+        houseAt = null;
         last = null;
         showing = null;
         if (cameraBefore != null) {

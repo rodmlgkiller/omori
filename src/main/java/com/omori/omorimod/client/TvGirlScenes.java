@@ -337,7 +337,7 @@ final class TvGirlScenes extends SceneScreen {
                     TvStreamClient.zoom();
                     ForestStoryClient.cinematic(player.getEyePosition(), TvHouseRenderer.world(tv, TV_ZOOM_TO), screen, TV_ZOOM * 1000L / 60);
                 }
-            }), wait(TV_ZOOM), call(() -> TvStreamClient.lookInto(tv.getId())));
+            }), wait(TV_ZOOM), call(() -> TvStreamClient.lookInto(tv)));
         }));
     }
 
