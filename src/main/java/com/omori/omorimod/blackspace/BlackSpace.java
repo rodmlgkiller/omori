@@ -549,8 +549,39 @@ public final class BlackSpace {
         if (sequence == null) {
             return;
         }
-        BlackSpaceSequence.Event event = sequence.talkerAt(Mth.floor(Headspace.tileX(map, pos.getX() + 0.5)),
-                Mth.floor(Headspace.tileY(map, pos.getZ() + 0.5)));
+        int tx = Mth.floor(Headspace.tileX(map, pos.getX() + 0.5)), ty = Mth.floor(Headspace.tileY(map, pos.getZ() + 0.5));
+        com.omori.omorimod.headspace.HsMap tiles = Headspace.map(map);
+        HsWorld.Placement at = HsWorld.placement(map);
+        BlackSpaceSequence.Event event = null;
+        // What is up a wall (the CHURCH OF SOMETHING's far one, SOMETHING on it): which of its tiles, by how high the block is.
+        int row = tiles.wallRow(pos.getY() - at.y() - 1);
+        if (row >= 0 && pos.getZ() == at.blockZ(0) + tiles.wallZ()) {
+            event = sequence.talkerAt(tx, row);
+        }
+        if (event == null) {
+            event = sequence.talkerAt(tx, ty);
+        }
+        if (event == null && tiles.built) {
+            // (A door as wide as its way in: its other tiles are its first one's.)
+            for (com.omori.omorimod.headspace.HsMap.Transfer t : tiles.transfers) {
+                if (event == null && t.y0() == t.y1() && ty == t.y0() && tx >= t.x0() && tx <= t.x1()) {
+                    event = sequence.talkerAt(t.x0(), t.y0());
+                }
+            }
+            // (What OMORI draws off its tile is used where it is drawn: the FLOWER CROWN, before the middle of the doors.)
+            for (int dx = -1; dx <= 1 && event == null; dx++) {
+                for (int dy = -1; dy <= 1 && event == null; dy++) {
+                    float[] shift = tiles.shift(tx + dx, ty + dy);
+                    if (shift == null || tiles.onWall(tx + dx, ty + dy)) {
+                        continue;
+                    }
+                    int x0 = at.blockX(tx + dx) + Math.round(shift[0]), z0 = at.blockZ(ty + dy) + Math.round(shift[1]);
+                    if (pos.getX() >= x0 && pos.getX() < x0 + 2 && pos.getZ() >= z0 && pos.getZ() < z0 + 2) {
+                        event = sequence.talkerAt(tx + dx, ty + dy);
+                    }
+                }
+            }
+        }
         if (event != null) {
             act(player, sequence, event);
         }

@@ -1251,6 +1251,16 @@ public final class OmoriTestMod {
     }
 
     /**
+     * How many ticks after being put over a map's tile a screenshot shows the place: off its ground (nothing there: a
+     * view from outside it) the screen stays black for four seconds and then fades in over one (HeadspaceClient's
+     * "arriving": no map there to wait for).
+     */
+    static int seenAfter(int map, int tx, int ty) {
+        var at = com.omori.omorimod.headspace.HsWorld.placement(map);
+        return com.omori.omorimod.headspace.HsWorld.mapAt(at.blockX(tx) + 1, at.blockZ(ty) + 1) == map ? 20 : 115;
+    }
+
+    /**
      * The tiles of a sequence's map walked to from where OMORI comes in, in the world as laid out: onto a tile with room
      * for OMORI over its floor (in one of its four block columns: round a tree's trunk, not through a wall or what
      * stands solid there); across level ground, up and down stairs (a level a row, north and south), up and down a

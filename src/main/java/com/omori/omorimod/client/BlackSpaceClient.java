@@ -455,6 +455,16 @@ public final class BlackSpaceClient {
         pose.popPose();
     }
 
+    /** Something flat against a wall that faces south, its foot's middle at {@code at}: as drawn, not turned to anyone. */
+    private static void against(PoseStack pose, Vec3 camera, Vec3 at, Runnable draw) {
+        pose.pushPose();
+        pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
+        float pixel = 1 / PIXELS_PER_BLOCK;
+        pose.scale(pixel, pixel, pixel);
+        draw.run();
+        pose.popPose();
+    }
+
     /**
      * Its events' drawings, standing where they are, stepping through their frames if they do; once used, what they are
      * after (or gone, maybe fading away); those that fade away as OMORI comes near doing so.
@@ -462,7 +472,14 @@ public final class BlackSpaceClient {
     private static void drawEvents(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, BlackSpaceSequence sequence, long now) {
         Minecraft mc = Minecraft.getInstance();
         int map = sequence.map();
+        int order = -1;
+        HsMap tiles = Headspace.map(map);
         for (BlackSpaceSequence.Event event : sequence.events()) {
+            order++;
+            if (tiles.later(event.x(), event.y())) {
+                // (What only comes there later in OMORI's story: the RED HANDS that come to be steps, BASIL inside SOMETHING.)
+                continue;
+            }
             BlackSpaceSequence.Sprite sprite = event.sprite();
             // (Drawn see-through: TIME's light, over its phone.)
             float alpha = event.opacity() / 255F;
@@ -519,8 +536,20 @@ public final class BlackSpaceClient {
             if (alpha <= 0) {
                 continue;
             }
-            // (On what is built there: the church's landing.)
-            Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()}).add(0, Headspace.map(map).raised(event.x(), event.y()), 0);
+            // (On what is built there: the stoop before the church's doors. Off its tile as OMORI draws it: so far east,
+            // so far down the screen, which on the ground is south.)
+            float[] shift = tiles.shift(event.x(), event.y());
+            float east = shift == null ? 0 : shift[0], down = shift == null ? 0 : shift[1];
+            Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()}).add(east, tiles.raised(event.x(), event.y()), down);
+            boolean hung = tiles.onWall(event.x(), event.y());
+            if (hung) {
+                // Up its wall (the CHURCH OF SOMETHING's far one), where OMORI draws it: flat against it, a character's six
+                // pixels over its tile's foot (and as far down the wall as OMORI draws it down the screen); what OMORI draws
+                // below the rest nearest the wall, what is seen through over them, each a hair before the one before.
+                HsWorld.Placement place = HsWorld.placement(map);
+                at = new Vec3(place.blockX(event.x()) + 1 + east, place.y() + 1 + tiles.wallBase(event.y()) + 6 / PIXELS_PER_BLOCK - down,
+                        place.blockZ(0) + tiles.wallZ() + 0.04 + (flat ? 0 : 0.07) + (event.opacity() < 255 ? 0.07 : 0) + order * 0.001);
+            }
             if (event.chase() != null) {
                 // (Chasing OMORI: there only once so many of those are used.)
                 at = chaser(mc, sequence, event, at);
@@ -528,7 +557,7 @@ public final class BlackSpaceClient {
                     continue;
                 }
             }
-            if (event.opacity() < 255) {
+            if (event.opacity() < 255 && !hung) {
                 // (A little towards the camera: over what stands where it is, the phone, not in it.)
                 at = at.add(camera.subtract(at).multiply(1, 0, 1).normalize().scale(0.3));
             }
@@ -540,15 +569,18 @@ public final class BlackSpaceClient {
                     ? new int[]{0, 1, 2, 1}[(int) (now / STEP_MS % 4)] % drawn.frames().length
                     : Mth.clamp(drawn.pattern(), 0, drawn.frames().length - 1);
             ResourceLocation texture = OmoriSprites.rl("textures/blackspace/characters/" + drawn.sheet() + ".png");
-            RenderType type = alpha < 1 ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
+            // (On a wall, with whatever of it is drawn see-through: the light over SOMETHING, fading down.)
+            RenderType type = alpha < 1 || hung ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
             VertexConsumer consumer = buffers.getBuffer(type);
             int[] uv = drawn.frames()[frame];
             int color = Math.round(alpha * 255) << 24 | 0xFFFFFF;
             HsMap.Thing table = tableUnder(map, event);
             boolean lies = flat;
             Runnable draw = () -> CutOutSprites.draw(consumer, pose, texture, drawn.sw(), drawn.sh(), uv[0], uv[1],
-                    drawn.fw(), drawn.fh(), lies || table != null ? 1 : 2, color);
-            if (table != null) {
+                    drawn.fw(), drawn.fh(), lies || table != null || hung ? 1 : 2, color);
+            if (hung) {
+                against(pose, camera, at, draw);
+            } else if (table != null) {
                 // (On a table: lying in the middle of its top (over its thickness), MEWO.)
                 HsWorld.Placement place = HsWorld.placement(map);
                 Vec3 middle = new Vec3(place.blockX(0) + (table.left() + table.w() / 2F) / PIXELS_PER_BLOCK, at.y,

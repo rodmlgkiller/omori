@@ -149,11 +149,6 @@ public final class HsMap {
             return (h - tableTopRows()) / 16F;
         }
 
-        /** SNOWY HILL's church (BLACK SPACE's last sequence): built in 3D (client HeadspaceAnchorRenderer.Church). */
-        public boolean church() {
-            return style == 17;
-        }
-
         /**
          * NORTH COAST's pier ladder (tools/headspace/PierLadder): standing at the pier's end, its rails up over the planks
          * and down into the sea.
@@ -164,25 +159,73 @@ public final class HsMap {
     }
 
     /**
-     * A church's landing before its doors (HeadspaceAnchorRenderer.Church: so wide either side of its middle, from so far
-     * north of where it stands to so far), pixels; and how high it is (blocks).
+     * How high the ground is raised over tile (tx, ty) by what is built on it (a built map's "raised": the stoop before
+     * SNOWY HILL's church's doors), blocks; or 0. What stands or is used on that tile is that much higher.
      */
-    private static final float LANDING_HALF = 34, LANDING_NORTH = 54, LANDING_SOUTH = 22;
-    public static final float LANDING_HEIGHT = 0.5F;
-
-    /** How high the ground is raised over tile (tx, ty) by what is built on it (a church's landing), blocks; or 0. */
     public float raised(int tx, int ty) {
-        float px = tx * 32 + 16, pz = ty * 32 + 16;
-        for (Thing t : things) {
-            if (t.church() && Math.abs(px - (t.left() + t.w() / 2F)) < LANDING_HALF
-                    && pz > t.planeZ() - LANDING_NORTH && pz < t.planeZ() - LANDING_SOUTH) {
-                return LANDING_HEIGHT;
-            }
+        return raised == null || tx < 0 || ty < 0 || tx >= width || ty >= height ? 0 : raised[ty * width + tx] / 16F;
+    }
+
+    /**
+     * Whether tile (x, y) is not ground but a cell of a wall's face (a built map's "onWall": the CHURCH OF SOMETHING's
+     * back wall, drawn by OMORI over its platform, which OMORI climbs): what OMORI puts on that tile is on the wall.
+     */
+    public boolean onWall(int x, int y) {
+        return onWall != null && x >= onWall[0] && x <= onWall[2] && y >= onWall[1] && y <= onWall[3];
+    }
+
+    /** That wall's plane: how many blocks south of the map's north side it stands (what is on it, just south of it). */
+    public int wallZ() {
+        return onWall[4];
+    }
+
+    /** How high the bottom of the wall's cells of row y is, blocks over the map's lowest ground (each cell two blocks). */
+    public int wallBase(int y) {
+        return onWall[5] + 2 * (onWall[3] - y);
+    }
+
+    /** The wall's row of cells at that height (blocks over the map's lowest ground), or -1: none there. */
+    public int wallRow(double height) {
+        if (onWall == null || height < onWall[5]) {
+            return -1;
         }
-        return 0;
+        int row = onWall[3] - (int) Math.floor((height - onWall[5]) / 2);
+        return row < onWall[1] ? -1 : row;
+    }
+
+    /**
+     * How far off its tile OMORI draws what it puts on tile (x, y) (a built map's "shifts": that event's own
+     * {@code <Sprite Offset>}), in blocks: how far east, and how far down the screen (south over the ground, down a
+     * wall). Null: where its tile is.
+     */
+    @javax.annotation.Nullable
+    public float[] shift(int x, int y) {
+        return x < 0 || y < 0 || x >= width || y >= height ? null : shifts.get(y * width + x);
+    }
+
+    /**
+     * Whether what OMORI puts on tile (x, y) only comes there later in its story (a built map's "later": its first
+     * page waits for a variable of the story's, and using it does nothing): not there to be seen.
+     */
+    public boolean later(int x, int y) {
+        return x >= 0 && y >= 0 && x < width && y < height && later.contains(y * width + x);
     }
 
     public final int id, width, height, atlasWidth, atlasHeight;
+    /**
+     * Whether its look is a model built for it (HsBuilt, tools/church) and not its tiles' picture: its tiles then only
+     * say where one walks and how high; its things stand where they are without being in anybody's way (what is in the
+     * way is its solid tiles and its model's solids).
+     */
+    public final boolean built;
+    /** Sixteenths of a block each tile's ground is raised by what is built on it, or null: none is. */
+    private final byte[] raised;
+    /** Its wall's cells: tiles x0, y0 .. x1, y1; the wall's plane (blocks south of the map's north side); its lowest cells' bottom (blocks over the lowest ground); or null. */
+    private final int[] onWall;
+    /** Where OMORI draws what it puts on a tile, off that tile (tile -> blocks east, blocks down the screen). */
+    private final java.util.Map<Integer, float[]> shifts = new java.util.HashMap<>();
+    /** The tiles of what only comes later in OMORI's story. */
+    private final java.util.Set<Integer> later = new java.util.HashSet<>();
     /** OMORI's music there (a sounds' music.<name>), "" none, "-" whatever plays. */
     public final String bgm;
     /** A cliff face's tile (for the sides of raised ground), or -1. */
@@ -227,6 +270,37 @@ public final class HsMap {
         atlasWidth = json.get("atlasWidth").getAsInt();
         atlasHeight = json.get("atlasHeight").getAsInt();
         bgm = json.has("bgm") ? json.get("bgm").getAsString() : "-";
+        built = json.has("built") && json.get("built").getAsBoolean();
+        if (json.has("raised")) {
+            raised = new byte[width * height];
+            for (JsonElement e : json.getAsJsonArray("raised")) {
+                JsonArray a = e.getAsJsonArray();
+                raised[a.get(1).getAsInt() * width + a.get(0).getAsInt()] = a.get(2).getAsByte();
+            }
+        } else {
+            raised = null;
+        }
+        if (json.has("onWall")) {
+            JsonArray a = json.getAsJsonArray("onWall");
+            onWall = new int[6];
+            for (int k = 0; k < 6; k++) {
+                onWall[k] = a.get(k).getAsInt();
+            }
+        } else {
+            onWall = null;
+        }
+        if (json.has("shifts")) {
+            for (JsonElement e : json.getAsJsonArray("shifts")) {
+                JsonArray a = e.getAsJsonArray();
+                shifts.put(a.get(1).getAsInt() * width + a.get(0).getAsInt(), new float[]{a.get(2).getAsInt() / 16F, a.get(3).getAsInt() / 16F});
+            }
+        }
+        if (json.has("later")) {
+            for (JsonElement e : json.getAsJsonArray("later")) {
+                JsonArray a = e.getAsJsonArray();
+                later.add(a.get(1).getAsInt() * width + a.get(0).getAsInt());
+            }
+        }
         cells = new char[width * height];
         JsonArray rows = json.getAsJsonArray("cells");
         for (int y = 0; y < height; y++) {

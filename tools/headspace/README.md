@@ -33,6 +33,11 @@ same way (Hs: in `BLACK_SPACE`, its back wall a `STAND` backdrop) and written by
 `assets/omori/blackspace/insides.json` (their events, no key, no RED HANDS); the mod lets the ways between a sequence
 and its inside through (headspace/Headspace: walked into, facing them, when their tiles can't be stepped on).
 
+SNOWY HILL (455) and the CHURCH OF SOMETHING's inside (456) are no longer drawn from what this generator writes for
+them: they are built as 3D models by `tools/church` (see its README), which rewrites their `headspace/<id>.json` and
+`_things.png` and keeps only the `transfers` and `bgm` written here. If `Hs` is run again for either, run those
+generators after it (and its flat ground pictures `textures/headspace/455.png` / `456.png` are not used: delete them).
+
 ## Flat cliff faces (`Unface.java`)
 
 The purple cliff faces OMORI draws on the ground (water's banks, drops the mod has no height for) lie flat in 3D: a

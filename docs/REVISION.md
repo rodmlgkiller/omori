@@ -460,3 +460,75 @@ Decisions taken without the user while adding skills. Each entry: the skill, wha
   of heights is overcome (/fear <targets> <drowning|heights|spiders> overcome|afraid; attachment omori:fears_overcome,
   synced): then no fear overlay or push there. The island lies one row behind the ladder's top; its edge there is at
   its ground. Under every map, an earth base (its cliff face's picture) and sides where the map ends.
+
+## The CHURCH OF SOMETHING in 3D (OmoriSource maps 455 and 456; the user was away: every decision here is mine)
+
+Asked 2026-12-05: BLACK SPACE's last section rebuilt in 3D from OMORI's own 2D tiles, outside (SNOWY HILL, 455) and
+inside (456); the version the mod had was not to be a reference. How the flat maps are read and checked:
+`tools/church/README.md`. The report's four sheets (the mod before, the 3D now and OMORI's 2D; the check) are in
+`docs/church`.
+
+- Skill search (asked for first): nothing fitting (a plugin for porting Minecraft mods; a maker of AI sprites, against
+  the art rule). Nothing installed.
+- The plan is OMORI's grid, two blocks a tile: every tile OMORI walks on keeps its place. Collision is OMORI's, but
+  for: its one-way arrows on flat ground at the stairs' heads (no walls there); and a top that goes on over the rows
+  where OMORI draws its face (the terraces' rims, the platform's two cheeks inside), which is walked on and shut at
+  its edges.
+
+Outside (455):
+- Heights from the flights of steps, two blocks a row of them: terraces at 0, 10, 18, 26, 36 and 68 blocks. A cliff
+  stands sheer where its foot is drawn; its picture is its rim, rows of rock cut or repeated to that height, its foot:
+  34 tiles of plain rock are on no face (OMORI draws its cliffs a row longer than its stairs make them high). It is
+  the only part of the map's picture left out; of the inside's, nothing.
+- Made up from what is drawn, OMORI never drawing it: the hill's west, east and north sides (rock, going dark
+  downwards; a cliff over the void has no foot); the long stair runs between two banks at the top's level.
+- The church: front wall, porch and its roof, big roof, belfry, spire, stoop, beds of bushes from its drawing; its
+  depth (porch front at row 13, front wall at row 11.5, back wall at row 8), its two sides and its back made up (the
+  same boards, the front's window made shorter); roofs as rows of slabs, belfry and spire as square slices; the stoop
+  a block high with three quarter steps. The 2D porch roof's outline and shadow, which the drawing lays on the front
+  wall, are not on it; that shadow is kept beside the porch's side.
+- Pines turn to whoever looks (as the mod's trees do). The stone figures are solids of square slices with the picture
+  on their front only (sides, back and top: its own stone, row by row).
+- The picnic basket at (23,33) is drawn and does nothing (OMORI: where one saves). "Lil Basil" (three events copied
+  from map 266) is not in the mod.
+- The tiles round the hill are "nothing" (they were forest): from off the hill's ground the sky's picture and the
+  snow are not drawn.
+- The FLOWER CROWN lies where OMORI draws it (16 px east of its tile: before the middle of the two doors), is walked
+  through and used at its two blocks. In OMORI it is in the way until taken, and is only there on the second visit
+  (kept: it is used).
+- The doors: both leaves, a block up (met from the stoop); "locked", then walked into, as before.
+
+Inside (456):
+- The platform is 10 blocks high (its drawn front: 160 px), its front where OMORI's collision stops one (the north
+  edge of row 24); its stair 20 half-block steps sunk between two cheeks. The cheeks' tops, the platform's two sides
+  and the stairwell's walls are made up (the platform's planks, its front's wallpaper).
+- The back wall is one elevation standing at the platform's back: its middle on the platform, its two side parts two
+  blocks before it, from the floor (their lowest 8 blocks made up: wallpaper, the baseboard moved down).
+- The runner up that wall is a stair drawn on it: climbed as a ladder (heights 10 to 20). What OMORI puts on the
+  wall's tiles hangs flat on the wall: SOMETHING (64 px lower than its tile, as its note says), the red light over it
+  (121 px lower), drawn see-through. SOMETHING is used from the ladder's top.
+- Not there when OMORI first comes, so not drawn (rule: the event's first page waits for a variable of the story's
+  and shows no text): the 12 RED HANDS that come to be steps, "Eyes" (BASIL inside SOMETHING), the light at the top.
+  The STRANGER on the stair is drawn always (OMORI: from the scene on), half a block lower, on its step.
+- OMORI draws no side walls: a low wall 4 blocks high round the nave (made up), black beyond it, no ceiling. Piers
+  and pilasters are boxes with their drawn fronts; the two pilasters without a pier, square pillars; the two giant
+  columns square, in slices, 21 blocks tall; pots, urns and statues in square slices; chandeliers two crossed
+  pictures, their chains lengthened upwards.
+- The pews are read as seen from behind; their figures are busts sitting on the seats (the mod's things, 3 drawings).
+- OMORI's dark layers and glows are baked into the pictures (made-up and moved pieces darkened by the same); the
+  light column's pulsing is not done.
+
+The mod:
+- A built map draws its model instead of its tiles' ground; its boxes are unseen shaped blocks; its things make no
+  collision; it clears its columns up to 84 blocks (an existing world's old terraces go).
+- The two maps' flat ground pictures are deleted. `tools/headspace/Hs.java` and `Bs.java` still know these maps as
+  flat ones: `tools/church` must be run after them.
+
+Found and not touched (the events' logic as `Bs.java` converted it; proposals):
+- In OMORI the first visit's scene at the ladder's foot is the STRANGER appearing on the stair and speaking
+  (bs_basils_shadow 30, 31, 33); black_space_rev.message_250 (BASIL) is the second visit's line. The mod says 250 the
+  first time and nothing after.
+- SOMETHING, on the first visit, is used five times (messages 194, 195, bs_basils_shadow 34, 35, then a yes / no and
+  the end), its picture changing each time and flipping every 45 frames. The mod: one line, one still picture.
+- The second visit (the hands as steps, BASIL inside SOMETHING, the way out at the top to map 496) is not in the mod.
+- The doors in OMORI: used with the action button, a text, then in.

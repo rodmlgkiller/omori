@@ -299,6 +299,7 @@ public final class Headspace {
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         BlockState floor = HeadspaceBlocks.FLOOR.get().defaultBlockState(), wall = HeadspaceBlocks.WALL.get().defaultBlockState();
         boolean[] mine = new boolean[(map.width + 2) * (map.height + 2)];
+        int highest = 2 * maxLevel(map);
         for (int ty = -1; ty <= map.height; ty++) {
             for (int tx = -1; tx <= map.width; tx++) {
                 boolean own = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && HsWorld.owns(id, tx, ty);
@@ -346,7 +347,7 @@ public final class Headspace {
                         }
                         if (solid) {
                             // (Up over the highest ground walked beside it: nobody walks off a deck or a terrace.)
-                            int beside = edge ? 2 * maxLevel(map) : Math.max(0, highestBeside(id, map, tx, ty) - ground);
+                            int beside = edge ? highest : Math.max(0, highestBeside(id, map, tx, ty) - ground);
                             for (int y = ground + 1; y <= ground + beside + WALL_HEIGHT; y++) {
                                 blocks.put(new BlockPos(x, y, z), wall);
                             }
@@ -355,30 +356,43 @@ public final class Headspace {
                 }
             }
         }
+        // A map built as a model (HsBuilt): what of it is solid that its tiles cannot say (a stoop, the walls round a
+        // ladder), shaped as built (builtShape), wherever nothing of the tiles' is; its ladders, climbed.
+        HsBuilt model = HsBuilt.of(id);
+        if (model != null) {
+            for (float[] b : model.solids) {
+                for (int x = Mth.floor(b[0]); x < b[3] - 1e-4; x++) {
+                    for (int y = Mth.floor(b[1]); y < b[4] - 1e-4; y++) {
+                        for (int z = Mth.floor(b[2]); z < b[5] - 1e-4; z++) {
+                            if (Math.min(b[3], x + 1) - Math.max(b[0], x) < 1e-4 || Math.min(b[4], y + 1) - Math.max(b[1], y) < 1e-4
+                                    || Math.min(b[5], z + 1) - Math.max(b[2], z) < 1e-4) {
+                                continue;
+                            }
+                            blocks.putIfAbsent(new BlockPos(at.blockX(0) + x, y, at.blockZ(0) + z), HeadspaceBlocks.BUILT.get().defaultBlockState());
+                        }
+                    }
+                }
+            }
+            for (float[] b : model.ladders) {
+                for (int x = Mth.floor(b[0]); x < b[3] - 1e-4; x++) {
+                    for (int y = Mth.floor(b[1]); y < b[4] - 1e-4; y++) {
+                        for (int z = Mth.floor(b[2]); z < b[5] - 1e-4; z++) {
+                            blocks.put(new BlockPos(at.blockX(0) + x, y, at.blockZ(0) + z), HeadspaceBlocks.LADDER.get().defaultBlockState());
+                        }
+                    }
+                }
+            }
+        }
         // The trunks (and things' feet): boxes round where they stand.
         for (int index = 0; index < map.things.size(); index++) {
             HsMap.Thing thing = map.things.get(index);
-            if (thing.decor() || thing.sky()) {
-                // Grass and flowers: walked through; clouds: up in the sky.
+            if (thing.decor() || thing.sky() || map.built) {
+                // Grass and flowers: walked through; clouds: up in the sky. A built map's things: in nobody's way (what is,
+                // is its solid tiles and its model's solids).
                 continue;
             }
             int tileX = Mth.clamp(Math.floorDiv(thing.left() + thing.w() / 2, 32), 0, map.width - 1);
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), 32), 0, map.height - 1);
-            if (thing.church()) {
-                // Its walls are where OMORI's are (solid tiles); before its doors, its landing, half a block up.
-                for (int ty = 0; ty < map.height; ty++) {
-                    for (int tx = 0; tx < map.width; tx++) {
-                        if (map.raised(tx, ty) <= 0 || !HsWorld.owns(id, tx, ty)) continue;
-                        for (int dx = 0; dx < 2; dx++) {
-                            for (int dz = 0; dz < 2; dz++) {
-                                blocks.put(new BlockPos(at.blockX(tx) + dx, 2 * map.level(tx, ty) + 1, at.blockZ(ty) + dz),
-                                        HeadspaceBlocks.STAGE.get().defaultBlockState());
-                            }
-                        }
-                    }
-                }
-                continue;
-            }
             if (thing.bench() && HsWorld.owns(id, tileX, tileY)) {
                 // Its seat, sat on (its picture's lower half lies flat 0.55 up, north of where it stands).
                 double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, w = thing.w() / 16.0;
@@ -506,8 +520,9 @@ public final class Headspace {
                     int sides = mask & ((dz == 0 ? 1 : 4) | (dx == 0 ? 8 : 2));
                     if (sides != 0) {
                         BlockPos edgeAt = new BlockPos(at.blockX(tx) + dx, 1 + 2 * map.level(tx, ty), at.blockZ(ty) + dz);
-                        // (Not over a stage's planks: they are its edge; nor a ladder's foot.)
-                        if (!(blocks.get(edgeAt) instanceof BlockState s && (s.is(HeadspaceBlocks.STAGE.get()) || s.is(HeadspaceBlocks.LADDER.get())))) {
+                        // (Not over a stage's planks: they are its edge; nor a ladder's foot; nor what a built map has there.)
+                        if (!(blocks.get(edgeAt) instanceof BlockState s && (s.is(HeadspaceBlocks.STAGE.get()) || s.is(HeadspaceBlocks.LADDER.get())
+                                || s.is(HeadspaceBlocks.BUILT.get())))) {
                             blocks.put(edgeAt, HeadspaceBlocks.EDGE.get().withSides(sides));
                         }
                     }
@@ -516,18 +531,45 @@ public final class Headspace {
         }
         com.omori.omorimod.blackspace.BlackSpaceSequence sequence = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(id);
         for (var event : sequence == null ? java.util.List.<com.omori.omorimod.blackspace.BlackSpaceSequence.Event>of() : sequence.events()) {
+            if (map.later(event.x(), event.y())) {
+                // (What only comes later in OMORI's story: not there.)
+                continue;
+            }
+            if (map.onWall(event.x(), event.y())) {
+                // On a wall OMORI climbs (not ground): what says something is used where it is on the wall, its cell's two
+                // blocks, just before the wall (BlackSpace.talk tells it by how high it is).
+                if (event.talks() && event.trigger() == 0) {
+                    for (int dx = 0; dx < 2; dx++) for (int dy = 0; dy < 2; dy++) {
+                        blocks.put(new BlockPos(at.blockX(event.x()) + dx, 1 + map.wallBase(event.y()) + dy, at.blockZ(0) + map.wallZ()),
+                                HeadspaceBlocks.TALK_WALL.get().defaultBlockState());
+                    }
+                }
+                continue;
+            }
             if (!HsWorld.owns(id, event.x(), event.y())) {
                 continue;
             }
-            int ground = 2 * map.level(event.x(), event.y());
+            // (On what is built on its tile: the stoop before the church's doors.)
+            int ground = 2 * map.level(event.x(), event.y()) + Mth.ceil(map.raised(event.x(), event.y()));
             double cx = at.blockX(event.x()) + 1, cz = at.blockZ(event.y()) + 1;
             if (event.talks() && event.trigger() == 0) {
                 // What says something: used where it stands (its tile's blocks, two high); walked through, but in a wall
                 // or someone standing there.
-                boolean inWay = map.solid(event.x(), event.y()) || event.solid() && event.sprite() != null;
+                // (In a built map, not what is gone once used: its blocks could not go with it. The FLOWER CROWN.)
+                boolean inWay = map.solid(event.x(), event.y()) || event.solid() && event.sprite() != null && !(map.built && event.goesOnceUsed());
+                // (Where OMORI draws it, if off its tile: the crown, before the middle of the doors.)
+                float[] shift = map.shift(event.x(), event.y());
+                int sx = shift == null ? 0 : Math.round(shift[0]), sz = shift == null ? 0 : Math.round(shift[1]);
                 BlockState talk = (inWay ?HeadspaceBlocks.TALK_WALL : HeadspaceBlocks.TALK).get().defaultBlockState();
-                for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + 2; y++) {
-                    blocks.put(new BlockPos(at.blockX(event.x()) + dx, y, at.blockZ(event.y()) + dz), talk);
+                // (A built map's door: as wide as its way in is, OMORI's hitbox.)
+                int last = event.x();
+                for (HsMap.Transfer t : map.built ? map.transfers : java.util.List.<HsMap.Transfer>of()) {
+                    if (t.x0() == event.x() && t.y0() == event.y() && t.y1() == t.y0()) {
+                        last = Math.max(last, t.x1());
+                    }
+                }
+                for (int tx = event.x(); tx <= last; tx++) for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + 2; y++) {
+                    blocks.put(new BlockPos(at.blockX(tx) + dx + sx, y, at.blockZ(event.y()) + dz + sz), talk);
                 }
             } else if (event.solid() && event.sprite() != null && !map.solid(event.x(), event.y())) {
                 // Someone standing there: in the way, as a tree's trunk.
@@ -580,6 +622,16 @@ public final class Headspace {
         com.omori.omorimod.melon.ForestMelons.place(blocks, level.getServer(), id);
         // ABBI's pools there, one of her TENTACLES in each (what it brings once she is forgiven: abyss/AbbiPools).
         com.omori.omorimod.abyss.AbbiPools.place(blocks, id, at, map);
+        // How high it is laid out: over its highest ground, and whatever a built map has higher (a ladder up a wall, what
+        // is used up there); a built map also clears what stood there before it was built this way (SNOWY HILL's old
+        // terraces, in a world that had them).
+        int top = WALL_HEIGHT + highest;
+        if (map.built) {
+            top = Math.max(top, BUILT_CLEARS);
+            for (BlockPos p : blocks.keySet()) {
+                top = Math.max(top, p.getY());
+            }
+        }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int ty = -1; ty <= map.height; ty++) {
             for (int tx = -1; tx <= map.width; tx++) {
@@ -587,7 +639,7 @@ public final class Headspace {
                 for (int dx = 0; dx < 2; dx++) {
                     for (int dz = 0; dz < 2; dz++) {
                         int x = at.blockX(tx) + dx, z = at.blockZ(ty) + dz;
-                        for (int y = 0; tile && y <= WALL_HEIGHT + 2 * maxLevel(map); y++) {
+                        for (int y = 0; tile && y <= top; y++) {
                             // (Laid out from the ground's 0; a map in the sky, at.y higher.)
                             pos.set(x, y, z);
                             BlockState wanted = blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState());
@@ -606,6 +658,53 @@ public final class Headspace {
                 }
             }
         }
+    }
+
+    /** A map built as a model is laid out (and what was there before, cleared) at least this high over its own height. */
+    private static final int BUILT_CLEARS = 84;
+
+    /** Each block's shape where a built map's solids are (by block, packed BlockPos), built at first need. */
+    private static volatile Map<Long, net.minecraft.world.phys.shapes.VoxelShape> builtShapes;
+
+    /**
+     * A built map's solid's block's shape (HeadspaceBlocks.BUILT): the parts of its model's solids there (HsBuilt.solids),
+     * cut to the block; empty if none. The same for the client as for the server: both read it from the model.
+     */
+    public static net.minecraft.world.phys.shapes.VoxelShape builtShape(BlockPos pos) {
+        Map<Long, net.minecraft.world.phys.shapes.VoxelShape> shapes = builtShapes;
+        if (shapes == null) {
+            Map<Long, java.util.List<net.minecraft.world.phys.shapes.VoxelShape>> pieces = new HashMap<>();
+            for (int id : MAPS) {
+                HsBuilt model = HsBuilt.of(id);
+                if (model == null) continue;
+                HsWorld.Placement at = HsWorld.placement(id);
+                for (float[] b : model.solids) {
+                    double x0 = at.blockX(0) + b[0], y0 = at.y() + b[1], z0 = at.blockZ(0) + b[2];
+                    double x1 = at.blockX(0) + b[3], y1 = at.y() + b[4], z1 = at.blockZ(0) + b[5];
+                    for (int x = Mth.floor(x0); x < x1; x++) {
+                        for (int y = Mth.floor(y0); y < y1; y++) {
+                            for (int z = Mth.floor(z0); z < z1; z++) {
+                                double a0 = Math.max(0, x0 - x), a1 = Math.min(1, x1 - x), b0 = Math.max(0, y0 - y), b1 = Math.min(1, y1 - y);
+                                double c0 = Math.max(0, z0 - z), c1 = Math.min(1, z1 - z);
+                                if (a1 - a0 < 1e-4 || b1 - b0 < 1e-4 || c1 - c0 < 1e-4) continue;
+                                pieces.computeIfAbsent(BlockPos.asLong(x, y, z), k -> new java.util.ArrayList<>())
+                                        .add(net.minecraft.world.phys.shapes.Shapes.box(a0, b0, c0, a1, b1, c1));
+                            }
+                        }
+                    }
+                }
+            }
+            Map<Long, net.minecraft.world.phys.shapes.VoxelShape> built = new HashMap<>();
+            pieces.forEach((key, list) -> {
+                net.minecraft.world.phys.shapes.VoxelShape shape = net.minecraft.world.phys.shapes.Shapes.empty();
+                for (var piece : list) {
+                    shape = net.minecraft.world.phys.shapes.Shapes.joinUnoptimized(shape, piece, net.minecraft.world.phys.shapes.BooleanOp.OR);
+                }
+                built.put(key, shape.optimize());
+            });
+            builtShapes = shapes = built;
+        }
+        return shapes.getOrDefault(pos.asLong(), net.minecraft.world.phys.shapes.Shapes.empty());
     }
 
     /** The highest ground walked on round that tile (its eight neighbours of this map's, not solid), in blocks; or 0. */
@@ -764,7 +863,8 @@ public final class Headspace {
      */
     private static boolean trunksOnly(HsMap map, int tx, int ty) {
         char c = map.cell(tx, ty);
-        if (c == '~' || inWay(map, tx, ty) || tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
+        // (Never in a map built as a model: its solid tiles are what stands there, as built.)
+        if (c == '~' || map.built || inWay(map, tx, ty) || tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
             return false;
         }
         if (c == 'o') {
@@ -910,7 +1010,9 @@ public final class Headspace {
         player.resetFallDistance();
         // Direction 0: as the player was facing.
         HsWorld.Placement at = HsWorld.placement(id);
-        player.teleportTo(level, at.blockX(tx) + 1, at.y() + 1 + 2 * map(id).level(tx, ty), at.blockZ(ty) + 1, dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
+        // (Onto what is built on that tile: the stoop before the church's doors.)
+        player.teleportTo(level, at.blockX(tx) + 1, at.y() + 1 + 2 * target.level(tx, ty) + target.raised(tx, ty), at.blockZ(ty) + 1,
+                dir == 0 ? player.getYRot() : yaw(dir), player.getXRot());
     }
 
     @SubscribeEvent

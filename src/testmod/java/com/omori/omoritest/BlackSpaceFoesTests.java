@@ -1232,38 +1232,43 @@ final class BlackSpaceFoesTests {
                 player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
                 return true;
             });
-            step(20, () -> screenshot("omoritest_bs19_" + view[0] + "_" + view[1] + ".png"));
+            step(seenAfter(455, view[0], view[1]), () -> screenshot("omoritest_bs19_" + view[0] + "_" + view[1] + ".png"));
         }
-        // Its church, built in 3D: seen from before it, either side, its sides, behind, close under its tower.
-        step(1, () -> check("SNOWY HILL's church built in 3D (style 17)", com.omori.omorimod.headspace.Headspace.map(455).things.stream()
-                .anyMatch(com.omori.omorimod.headspace.HsMap.Thing::church)));
-        for (int[] view : new int[][]{{20, 17, 180, 0, 2}, {15, 15, 230, 5, 3}, {25, 15, 130, 5, 3}, {25, 10, 90, 8, 3}, {14, 10, 270, 8, 3},
-                {20, 4, 0, 30, 90}, {20, 15, 180, -25, 2}, {34, 22, 125, 20, 90}}) {
+        // Its church, built in 3D (the hill and all, a model: tools/church): seen from before it, either side, its sides,
+        // behind, close under its tower, over it. (Heights over its terrace's snow.)
+        step(1, () -> check("SNOWY HILL built as a model (its church in 3D)", com.omori.omorimod.headspace.Headspace.map(455).built
+                && com.omori.omorimod.headspace.HsBuilt.of(455) != null && com.omori.omorimod.headspace.HsBuilt.of(455).quads.length > 1000));
+        // (From 20, 23 and 20, 27: from over its stairs, looking down at it as OMORI's own drawing does.)
+        for (int[] view : new int[][]{{20, 16, 180, -8, 2}, {20, 21, 180, -12, 2}, {14, 17, 220, 0, 4}, {27, 17, 140, 0, 4}, {28, 10, 90, 5, 5},
+                {12, 10, 270, 5, 5}, {20, 3, 0, 15, 14}, {20, 14, 180, -50, 2}, {32, 20, 125, 25, 30}, {20, 15, 180, 12, 2},
+                {20, 23, 180, 40, 22}, {20, 27, 180, 45, 34}, {9, 13, 250, 10, 8}, {31, 13, 110, 10, 8}}) {
             serverCheck(1, "the church from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, 20, 14) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
                 return true;
             });
-            step(20, () -> screenshot("omoritest_bs19_church_" + view[0] + "_" + view[1] + ".png"));
+            step(seenAfter(455, view[0], view[1]), () -> screenshot("omoritest_bs19_church_" + view[0] + "_" + view[1] + ".png"));
         }
         commands(1, "gamemode survival");
-        serverCheck(1, "onto the landing before its doors", player -> {
+        serverCheck(1, "before the steps up to its doors", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
             player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 14), at.blockZ(14) + 1, 180, 10);
             return true;
         });
-        step(2, () -> mc.options.keyUp.setDown(true));
-        step(8, () -> mc.options.keyUp.setDown(false));
+        step(5, () -> mc.options.keyUp.setDown(true));
+        serverUntil(40, "...up its three steps onto the stoop before them, a block over the snow", player -> player.onGround()
+                && Math.abs(player.getY() - (floorY(455, 20, 13) + 1)) < 0.05 && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
+        step(6, () -> mc.options.keyUp.setDown(false));
         // (Walking on, into its doors: inside the church now, see bs_church.)
-        serverCheck(15, "...up its steps and on into its doors: inside the CHURCH OF SOMETHING", player ->
+        serverUntil(60, "...and on into its doors: inside the CHURCH OF SOMETHING", player ->
                 com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 456);
-        serverCheck(1, "(back on the landing, its back to the doors)", player -> {
+        serverCheck(1, "(back on the stoop, its back to the doors)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 1, at.blockZ(13) + 1, 0, 10);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 2, at.blockZ(13) + 1, 0, 10);
             return true;
         });
-        serverCheck(15, "...standing on it, half a block up", player -> player.onGround()
-                && Math.abs(player.getY() - (floorY(455, 20, 13) + com.omori.omorimod.headspace.HsMap.LANDING_HEIGHT)) < 0.05
+        serverCheck(15, "...standing on it, a block up", player -> player.onGround()
+                && Math.abs(player.getY() - (floorY(455, 20, 13) + 1)) < 0.05
                 && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
         step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "a statue", player -> {
@@ -1281,10 +1286,14 @@ final class BlackSpaceFoesTests {
             serverCheck(1, "the FLOWER CROWN", player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(455);
                 player.connection.teleport(at.blockX(19) + 1, floorY(455, 19, 15), at.blockZ(15) + 1, 180, 10);
-                BlockPos pos = new BlockPos(at.blockX(19), floorY(455, 19, 13), at.blockZ(13));
+                // (It lies on the stoop, a block up, before the middle of the two doors as OMORI draws it: half a tile east
+                // of its own; used there, by either of its two blocks, and walked through: it goes once taken.)
+                BlockPos pos = new BlockPos(at.blockX(19) + (answer == 0 ? 2 : 1), floorY(455, 19, 13) + 1, at.blockZ(13));
                 var state = player.level().getBlockState(pos);
+                boolean there = state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get())
+                        && !(player.level().getBlockState(new BlockPos(at.blockX(19), pos.getY(), pos.getZ())).getBlock() instanceof com.omori.omorimod.headspace.HsBlock);
                 state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-                return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+                return there;
             });
             step(8, () -> check("...\"A FLOWER CROWN. It has been preserved by the cold.\"", sceneLineIs("blackspace.omori.black_space_rev.message_190")));
             if (answer == 0) {
@@ -1297,13 +1306,16 @@ final class BlackSpaceFoesTests {
                     com.omori.omorimod.client.BlackSpaceClient.switched(455, crown) == (answer == 0)));
             step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         }
-        serverCheck(1, "the church's door", player -> {
+        // The church's doors, two tiles wide, met from the stoop (a block up, as it is): its second tile says it too
+        // (OMORI's event is on the first, its hitbox a tile wider).
+        serverCheck(1, "the church's door (its right leaf)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(19) + 1, floorY(455, 19, 13), at.blockZ(13) + 1, 180, 10);
-            BlockPos pos = new BlockPos(at.blockX(19), floorY(455, 19, 12), at.blockZ(12));
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 1, at.blockZ(13) + 1.5, 0, 10);
+            BlockPos pos = new BlockPos(at.blockX(20), floorY(455, 20, 12) + 1, at.blockZ(12) + 1);
             var state = player.level().getBlockState(pos);
-            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-            return state.getBlock() instanceof com.omori.omorimod.headspace.HsBlock;
+            boolean both = player.level().getBlockState(pos.west(2)).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false));
+            return both && state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
         });
         step(8, () -> check("...\"The door is locked.\"", sceneLineIs("blackspace.omori.black_space_flavor_text.message_301")));
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
@@ -1401,14 +1413,15 @@ final class BlackSpaceFoesTests {
                 player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
                 return true;
             });
-            step(20, () -> screenshot("omoritest_bs19v_" + view[0] + "_" + view[1] + ".png"));
+            step(seenAfter(455, view[0], view[1]), () -> screenshot("omoritest_bs19v_" + view[0] + "_" + view[1] + ".png"));
         }
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_church");
-        // SNOWY HILL's church open: walking up into its doors, OMORI is inside the CHURCH OF SOMETHING (map 456), its back
-        // wall standing, its pews, its altar and BASIL's SOMETHING; walking out of its doors, back before the church.
+        // SNOWY HILL's church open: walking up into its doors, OMORI is inside the CHURCH OF SOMETHING (map 456), built in
+        // 3D (a model: tools/church): its nave and pews, the stairs up onto its platform, its far wall standing over it
+        // with the ladder up it and BASIL's SOMETHING on it; walking out of its doors, back before the church.
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         commands(20, "blackspace @s sequence 19");
         serverCheck(40, "(in SNOWY HILL)", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
@@ -1419,16 +1432,14 @@ final class BlackSpaceFoesTests {
             return true;
         });
         step(10, () -> { });
-        serverCheck(1, "(at the doors, facing them)", player -> {
+        serverCheck(1, "(on the stoop at the doors, facing them)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13), at.blockZ(13) + 0.6, 180, 0);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 1, at.blockZ(13) + 0.6, 180, 0);
             return true;
         });
         // (The screen fading to black first: Headspace.WAY_FADE_TICKS.)
-        step(35, () -> { });
-        serverCheck(1, "into the church: inside the CHURCH OF SOMETHING (map 456), still in BLACK SPACE", player -> {
+        serverUntil(80, "into the church: inside the CHURCH OF SOMETHING (map 456), still in BLACK SPACE", player -> {
             int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
-            LOGGER.info("[OMORITEST] church: on map {} at {}", map, player.position());
             return map == 456 && com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level());
         });
         serverCheck(1, "the church's inside: BASIL's SOMETHING at the altar, its pews' scribbles, no RED HANDS", player -> {
@@ -1437,20 +1448,93 @@ final class BlackSpaceFoesTests {
                     && inside.events().stream().anyMatch(e -> e.name().equals("Something") && e.talks())
                     && inside.events().stream().filter(e -> e.name().equals("Scribble")).count() > 10;
         });
+        step(1, () -> {
+            var inside = com.omori.omorimod.headspace.Headspace.map(456);
+            var model = com.omori.omorimod.headspace.HsBuilt.of(456);
+            check("the CHURCH OF SOMETHING built as a model: its far wall's cells (SOMETHING's one), one ladder up it",
+                    inside.built && model != null && model.ladders.size() == 1 && inside.onWall(10, 8) && !inside.onWall(10, 14));
+            // (OMORI's own events' notes: SOMETHING drawn 64 px lower than its tile, the light 121; BASIL inside it and the
+            // RED HANDS that come to be steps only later in its story.)
+            check("...what OMORI draws on that wall where OMORI draws it: SOMETHING four blocks down, its light, nothing of later",
+                    inside.shift(10, 8) != null && inside.shift(10, 8)[1] == 4 && inside.shift(10, 5) != null && inside.shift(10, 5)[1] == 121 / 16F
+                            && inside.later(11, 8) && inside.later(9, 8) && inside.later(12, 3) && !inside.later(10, 8) && !inside.later(10, 5));
+        });
         step(20, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
         step(1, () -> mc.options.hideGui = true);
-        for (int[] view : new int[][]{{10, 46, 180, 0, 2}, {10, 36, 180, 5, 2}, {10, 26, 180, 0, 2}, {10, 20, 180, -10, 2}, {10, 15, 180, -5, 2}, {10, 11, 180, 0, 2},
-                {5, 30, 250, 10, 3}, {15, 30, 110, 10, 3}, {10, 42, 180, 25, 12}, {7, 24, 200, 0, 2}}) {
+        for (int[] view : new int[][]{{10, 46, 180, 0, 2}, {10, 38, 180, 0, 2}, {10, 30, 180, -8, 2}, {10, 25, 180, -20, 2}, {10, 17, 180, -30, 2},
+                {10, 15, 180, -55, 2}, {10, 15, 0, 20, 2}, {10, 31, 90, 5, 3}, {10, 31, 270, 5, 3}, {10, 44, 180, 15, 14}, {7, 16, 315, 15, 3},
+                {10, 34, 180, -25, 2}, {13, 16, 135, -10, 2}, {10, 40, 180, -5, 22}, {10, 30, 180, 45, 20}, {10, 23, 180, 25, 22},
+                {10, 44, 180, 50, 24}, {10, 19, 180, -20, 2}}) {
             serverCheck(1, "the church from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(456);
                 player.connection.teleport(at.blockX(view[0]) + 1, floorY(456, view[0], view[1]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
                 return true;
             });
-            step(20, () -> screenshot("omoritest_church_" + view[0] + "_" + view[1] + ".png"));
+            step(20, () -> screenshot("omoritest_church_" + view[0] + "_" + view[1] + "_" + view[2] + "_" + view[4] + ".png"));
         }
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
+        // Up its stairs from the nave, onto its platform (five tiles up).
+        serverCheck(1, "(in the nave, at the foot of its stairs)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 25), at.blockZ(25) + 1, 180, 0);
+            return true;
+        });
+        step(10, () -> mc.options.keyUp.setDown(true));
+        serverUntil(160, "...walked up them onto its platform", player -> player.onGround()
+                && Math.abs(player.getY() - floorY(456, 10, 17)) < 0.01 && floorY(456, 10, 17) - floorY(456, 10, 25) == 10
+                && com.omori.omorimod.headspace.Headspace.tileY(456, player.getZ()) < 18.6);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        // The platform's top goes on over its face beside the stairs (where OMORI draws that face): stood on, not walked off.
+        serverCheck(10, "(onto the platform beside its stairs, turned to the aisle below)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(7) + 1, floorY(456, 7, 21) + 0.1, at.blockZ(21) + 1, 90, 0);
+            return true;
+        });
+        serverCheck(10, "...stood on, as high as the platform", player -> player.onGround()
+                && Math.abs(player.getY() - floorY(456, 10, 17)) < 0.01 && floorY(456, 7, 21) == floorY(456, 10, 17));
+        step(1, () -> mc.options.keyUp.setDown(true));
+        step(30, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "...its side not walked off, down into the aisle", player -> Math.abs(player.getY() - floorY(456, 10, 17)) < 0.01
+                && com.omori.omorimod.headspace.Headspace.tileX(456, player.getX()) >= 6);
+        // The ladder up its far wall: at its foot what BASIL says there (OMORI's scene, stepped on); climbed, as far up as
+        // BASIL's SOMETHING hangs; SOMETHING used from there (looked up at: its block on the wall, over the ladder).
+        var hung = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(456).events().stream().filter(e -> e.name().equals("Something")).findFirst().orElseThrow();
+        step(1, () -> SceneScreen.speed = 10);
+        serverCheck(1, "(on its platform, before the ladder up its far wall)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 15), at.blockZ(15) + 1, 180, 0);
+            return true;
+        });
+        step(10, () -> mc.options.keyUp.setDown(true));
+        until(60, "...at its foot, BASIL speaks", () -> scene() != null && scene().line() != null);
+        step(1, () -> screenshot("omoritest_church_ladder_foot.png"));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(5, () -> mc.options.keyUp.setDown(true));
+        serverUntil(240, "...climbed, eight blocks up it: under BASIL's SOMETHING", player -> player.getY() > floorY(456, 10, 14) + 8
+                && player.onClimbable());
+        serverCheck(1, "(looking up at it)", player -> {
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(), 180, -75);
+            return true;
+        });
+        step(10, () -> mc.options.hideGui = true);
+        step(3, () -> screenshot("omoritest_church_ladder_top.png"));
+        step(1, () -> mc.options.hideGui = false);
+        serverCheck(1, "BASIL's SOMETHING used from the ladder's top (its block on the wall, over the ladder)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(456);
+            var inside = com.omori.omorimod.headspace.Headspace.map(456);
+            BlockPos pos = new BlockPos(at.blockX(10), at.y() + 1 + inside.wallBase(8), at.blockZ(0) + inside.wallZ());
+            var state = player.level().getBlockState(pos);
+            double far = player.getEyePosition().distanceTo(Vec3.atCenterOf(pos));
+            LOGGER.info("[OMORITEST] SOMETHING's block {} is {} from OMORI's eyes at {}", pos, far, player.position());
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.DOWN, pos, false));
+            return far < 3 && state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+        });
+        step(8, () -> check("...it says what it says (" + hung.lines().get(0)[1] + ")", sceneLineIs(hung.lines().get(0)[1])));
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        step(1, () -> SceneScreen.speed = 1);
         serverCheck(1, "(at the church's doors inside, a step in)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(456);
             player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 45), at.blockZ(45) + 1, 180, 0);
@@ -1462,12 +1546,9 @@ final class BlackSpaceFoesTests {
             player.connection.teleport(at.blockX(10) + 1, floorY(456, 10, 46), at.blockZ(46) + 1.4, 0, 0);
             return true;
         });
-        step(35, () -> { });
-        serverCheck(1, "out of the church's doors: before the church again (SNOWY HILL)", player -> {
-            int map = com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ());
-            LOGGER.info("[OMORITEST] out of the church: on map {} at {}", map, player.position());
-            return map == 455;
-        });
+        serverUntil(80, "out of the church's doors: on the stoop before the church again (SNOWY HILL), a block over its snow", player ->
+                com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455 && player.onGround()
+                        && Math.abs(player.getY() - (floorY(455, 20, 13) + 1)) < 0.05);
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("headspace_decor");

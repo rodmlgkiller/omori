@@ -26,7 +26,9 @@ public class HsBlock extends Block {
     public enum Kind {
         PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE, PIER,
         /** The playground's frames (PlaygroundFrames): shaped as built there (Headspace.frameShape); the slide gone up and down. */
-        FRAME
+        FRAME,
+        /** What is solid in a map built as a model (HsBuilt): shaped as built there (Headspace.builtShape); looked through. */
+        BUILT
     }
 
     private final Kind kind;
@@ -56,7 +58,7 @@ public class HsBlock extends Block {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
-            case PLAIN, PIER -> Shapes.empty();
+            case PLAIN, PIER, BUILT -> Shapes.empty();
             case MIRROR, MAILBOX, TALK_WALL, RECYCLE -> Shapes.block();
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, false), POST);
             case PICNIC, TALK -> FOOD;
@@ -76,6 +78,7 @@ public class HsBlock extends Block {
             case STAGE -> PLANKS;
             case PIER -> FoggyPier.wall(context, pos);
             case FRAME -> Headspace.frameShape(pos);
+            case BUILT -> Headspace.builtShape(pos);
             default -> Shapes.block();
         };
     }
@@ -97,11 +100,11 @@ public class HsBlock extends Block {
     /**
      * A signpost's shape is where its picture is drawn (Headspace.signShape: by its block); KITE KID's kite's, there only
      * for an OMORI that hasn't taken it (Kite.shape); a pier's walkway's, a wall for whoever it isn't there for
-     * (FoggyPier.wall): never cached as one.
+     * (FoggyPier.wall); a playground frame's and a built map's solid's, as built where it is: never cached as one.
      */
     @Override
     public boolean hasDynamicShape() {
-        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || super.hasDynamicShape();
+        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || kind == Kind.BUILT || super.hasDynamicShape();
     }
 
     @Override
@@ -111,7 +114,7 @@ public class HsBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (kind == Kind.PLAIN) {
+        if (kind == Kind.PLAIN || kind == Kind.BUILT) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {

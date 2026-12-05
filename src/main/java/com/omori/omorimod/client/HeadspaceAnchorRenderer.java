@@ -15,6 +15,7 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.headspace.HsAnchorBlockEntity;
+import com.omori.omorimod.headspace.HsBuilt;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
 import net.minecraft.client.Minecraft;
@@ -813,6 +814,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     /**
      * Coordinates relative to tile (cx, cy)'s corner, and the world's y (the map's own ground at 1); its ground's picture
      * as it is for the variant (HeadspaceGrounds: the FOGGY BRIDGE's pier without some of its walkways).
+     * <p>
+     * A map built as a model (HsBuilt: the CHURCH OF SOMETHING, outside and inside) is drawn as that instead of its
+     * tiles' ground: each of its quads with the part its middle is over (off the map's sides, the nearest); its things
+     * (what turns to whoever looks: the hill's pines) as any map's.
      */
     private static Chunk build(HsMap map, int cx, int cy, Tiles tiles, int variant) {
         float tw = map.width * T, th = map.height * T;
@@ -820,7 +825,22 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads(), water = new Quads(), moving = new Quads();
         // (Sunk water's banks, from the things atlas.)
         Quads banks = new Quads();
-        for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
+        HsBuilt model = HsBuilt.of(map.id);
+        Quads built = new Quads();
+        if (model != null) {
+            float[] q = model.quads;
+            for (int i = 0; i < q.length; i += HsBuilt.QUAD) {
+                float mx = (q[i] + q[i + 5] + q[i + 10] + q[i + 15]) / 4, mz = (q[i + 2] + q[i + 7] + q[i + 12] + q[i + 17]) / 4;
+                if (!inChunk(cx, cy, Mth.clamp(Mth.floor(mx / 2), 0, map.width - 1), Mth.clamp(Mth.floor(mz / 2), 0, map.height - 1))) {
+                    continue;
+                }
+                built.shade = q[i + 20];
+                for (int k = i; k < i + 20; k += 5) {
+                    built.add(bx + q[k], q[k + 1], bz + q[k + 2], q[k + 3] / model.atlasWidth, q[k + 4] / model.atlasHeight);
+                }
+            }
+        }
+        for (int ty = cy; model == null && ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                 if (!tiles.own(tx, ty)) {
                     continue;
@@ -1025,9 +1045,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         Quads quads = new Quads();
                         if (drawing.picket()) {
                             addPicket(quads, map, drawing, pmask);
-                        } else if (drawing.church()) {
-                            Church.build(quads, map, drawing, THING_PIXELS.computeIfAbsent(map.id,
-                                    id -> readPixels(texture(id, "_things"), map.atlasWidth, map.atlasHeight)));
                         } else if (drawing.sign()) {
                             addSign(quads, mask, map, drawing);
                         } else if (drawing.stand()) {
@@ -1073,6 +1090,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (mv != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceWater.movingTexture(map.id)), mv));
         VertexBuffer g = ground.upload();
         if (g != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceGrounds.of(map, variant)), g));
+        VertexBuffer bt = built.upload();
+        if (bt != null) parts.add(new Part(HeadspaceShaders.cutout(texture(map.id, "_built")), bt));
         VertexBuffer e = earth.upload();
         if (e != null) parts.add(new Part(HeadspaceShaders.cutout(EARTH), e));
         VertexBuffer c = cliff.upload();
@@ -1420,406 +1439,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
     }
 
-    // ---------------------------------------------------------------- SNOWY HILL's church, in 3D
-
-    /**
-     * SNOWY HILL's church (map 455, at the top of the hill; its picture, 384 x 359, a thing of style 17), built in 3D
-     * out of that picture: its hall (its front the picture's, windows and all; its sides and back of its white boards,
-     * a window or two along them; its gables), its roof (its shingles, overhanging), the porch before its doors (the
-     * picture's, with its little roof), the landing and steps up to them, its tower on the ridge (the picture's belfry
-     * all round) and its spire; the hedges along its front, the four little statues before them and the two snowy
-     * pines beside it cut out of the picture and given depth. Laid out on the map's tiles: the doors where OMORI's are
-     * (the door at 19, 12), the landing on the row before them (where the crown lies), the statues on theirs.
-     * <p>
-     * Its own space: x east from the picture's middle, y up from the ground, z south from where it stands (its foot,
-     * the steps' bottom); blocks.
-     */
-    private static final class Church {
-
-        /** The picture's middle (x) and the facade's foot (where y = 0 is on it), its pixels. */
-        private static final float MID_X = 192, FOOT_Y = 300;
-        /** The hall: half its width, its eaves, its ridge, its front and back. */
-        private static final float HALF = 7.375F, EAVE = 4.875F, RIDGE = 8.75F, FRONT = -5.0F, BACK = -9.8F;
-        /** The porch: half its width, its front, its eaves, its ridge; the landing's height. */
-        private static final float PORCH_HALF = 2.625F, PORCH_FRONT = -3.375F, PORCH_EAVE = 5.6F, PORCH_RIDGE = 6.85F, LANDING = HsMap.LANDING_HEIGHT;
-        /** The landing and steps: half their width; where the steps start (their foot is at z 0). */
-        private static final float STEPS_HALF = 2.125F, STEPS_TOP = -1.375F;
-        /** The tower: half its width, its front, the bottom of its belfry, its top; the spire's apex. */
-        private static final float TOWER_HALF = 1.75F, TOWER_FRONT = -5.9F, BELFRY = 8.9F, TOWER_TOP = 11.9F, APEX = 16.1F;
-        /** The pines' fronts: the north edge of the ways beside the church (OMORI's row 10, as drawn standing on it). */
-        private static final float PINES = -9.4F;
-
-        private final Quads q;
-        private final HsMap map;
-        private final HsMap.Thing t;
-        private final int[] pixels;
-
-        private Church(Quads q, HsMap map, HsMap.Thing t, int[] pixels) {
-            this.q = q;
-            this.map = map;
-            this.t = t;
-            this.pixels = pixels;
-        }
-
-        /** A patch of the picture repeated over a surface: its pixels (x, y, w, h), so many blocks across. */
-        private record Patch(int x, int y, int w, int h, float blocks) {
-        }
-
-        /** White boards; shingles; the steps' treads and risers; the plinth; the trim. */
-        private static final Patch BOARDS = new Patch(78, 240, 16, 16, 1), SHINGLES = new Patch(72, 164, 32, 32, 2);
-        private static final int[] TREAD = {190, 330}, RISER = {190, 334}, PLINTH = {60, 300}, TRIM = {86, 248}, DARK = {150, 320};
-
-        static void build(Quads q, HsMap map, HsMap.Thing t, int[] pixels) {
-            new Church(q, map, t, pixels).build();
-        }
-
-        private float u(float x) {
-            return (t.u() + x) / map.atlasWidth;
-        }
-
-        private float v(float y) {
-            return (t.v() + y) / map.atlasHeight;
-        }
-
-        private void build() {
-            float slope = (RIDGE - EAVE) / HALF;
-            // The hall's front: the picture's, either side of the porch, up to the gable; boards behind the porch.
-            q.shade = 1;
-            facadePart(-HALF, -PORCH_HALF);
-            facadePart(PORCH_HALF, HALF);
-            boards((a, y) -> new float[]{a, y, FRONT + 0.001F}, -PORCH_HALF, PORCH_HALF, 0, a -> RIDGE - Math.abs(a) * slope);
-            // Its sides, the light from the south-west: boards, two windows along each.
-            q.shade = 0.84F;
-            boards((a, y) -> new float[]{-HALF, y, a}, BACK, FRONT, 0, a -> EAVE);
-            q.shade = 0.72F;
-            boards((a, y) -> new float[]{HALF, y, a}, BACK, FRONT, 0, a -> EAVE);
-            for (float z : new float[]{-6.3F, -8.5F}) {
-                q.shade = 0.84F;
-                picture(-HALF - 0.02F, z + 0.7F, -HALF - 0.02F, z - 0.7F, 0.7F, 4.2F, 102, 208, 134, 297);
-                q.shade = 0.72F;
-                picture(HALF + 0.02F, z - 0.7F, HALF + 0.02F, z + 0.7F, 0.7F, 4.2F, 102, 208, 134, 297);
-            }
-            // Its back, a gable as the front's.
-            q.shade = 0.62F;
-            boards((a, y) -> new float[]{a, y, BACK}, -HALF, HALF, 0, a -> RIDGE - Math.abs(a) * slope);
-            // The roof: shingles over it all, a little over its walls; white edges along its gables, dark under it.
-            roof(HALF + 0.5F, slope, EAVE, RIDGE, FRONT + 0.3F, BACK - 0.3F, 0.22F);
-            // The tower on the ridge: the picture's belfry on all its sides, boards under it (in the roof); its spire.
-            tower();
-            // The porch: its front the picture's (its doors, its little gable), boards at its sides, its own roof.
-            q.shade = 1;
-            picture(-PORCH_HALF, PORCH_FRONT, PORCH_HALF, PORCH_FRONT, LANDING, PORCH_EAVE, 150, 245, 234, 322);
-            boards((a, y) -> new float[]{a, y, PORCH_FRONT}, -PORCH_HALF, PORCH_HALF, 0, a -> LANDING);
-            float porchSlope = (PORCH_RIDGE - PORCH_EAVE) / PORCH_HALF;
-            facadeGable();
-            q.shade = 0.84F;
-            boards((a, y) -> new float[]{-PORCH_HALF, y, a}, FRONT, PORCH_FRONT, 0, a -> PORCH_EAVE);
-            q.shade = 0.72F;
-            boards((a, y) -> new float[]{PORCH_HALF, y, a}, FRONT, PORCH_FRONT, 0, a -> PORCH_EAVE);
-            roof(PORCH_HALF + 0.2F, porchSlope, PORCH_EAVE, PORCH_RIDGE, PORCH_FRONT + 0.2F, FRONT, 0.16F);
-            // The landing before the doors and the steps up to it (OMORI's three).
-            q.shade = 1;
-            slab(-STEPS_HALF, STEPS_TOP - 2, STEPS_HALF, STEPS_TOP, 0, LANDING, TREAD, RISER);
-            for (int i = 0; i < 3; i++) {
-                float front = STEPS_TOP * i / 3, top = LANDING * (i + 1) / 3;
-                slab(-STEPS_HALF, STEPS_TOP, STEPS_HALF, front, 0, top, TREAD, RISER);
-            }
-            // The plinth along its front, the hedges on it, the statues before them.
-            slab(-HALF - 1, FRONT, HALF + 1, -3.45F, 0, 0.12F, PLINTH, PLINTH);
-            java.util.function.IntPredicate hedge = c -> (c >>> 24) >= 128 && luma(c) < 200;
-            for (int[] h : new int[][]{{66, 150}, {234, 318}}) {
-                cutout(h[0], 294, h[1], 318, hedge, false, (h[0] - MID_X) / PX, 0.1F, -3.55F, 1.35F);
-            }
-            for (int x : new int[]{104, 136, 234, 266}) {
-                cutout(x, 302, x + 24, 336, this::statue, true, (x - MID_X) / PX, 0, -2.2F, 0.45F);
-            }
-            // The snowy pines either side of it, at the back of the ways beside it (not in them).
-            java.util.function.IntPredicate drawn = c -> (c >>> 24) >= 128;
-            cutout(2, 146, 64, 212, drawn, false, (2 - MID_X) / PX, 0, PINES, 0.4F);
-            cutout(322, 146, 384, 212, drawn, false, (322 - MID_X) / PX, 0, PINES, 0.4F);
-            q.shade = 1;
-        }
-
-        /** A part of the hall's front (x0..x1), the picture's, up to its gable. */
-        private void facadePart(float x0, float x1) {
-            float slope = (RIDGE - EAVE) / HALF;
-            float y0 = RIDGE - Math.abs(x0) * slope, y1 = RIDGE - Math.abs(x1) * slope;
-            float X0 = MID_X + x0 * PX, X1 = MID_X + x1 * PX;
-            q.add(x0, 0, FRONT, u(X0), v(FOOT_Y));
-            q.add(x1, 0, FRONT, u(X1), v(FOOT_Y));
-            q.add(x1, y1, FRONT, u(X1), v(FOOT_Y - y1 * PX));
-            q.add(x0, y0, FRONT, u(X0), v(FOOT_Y - y0 * PX));
-        }
-
-        /** The porch's little gable over its front (the picture's, its white trim), as far up as its ridge. */
-        private void facadeGable() {
-            float topY = 245 - (PORCH_RIDGE - PORCH_EAVE) * PX;
-            q.add(-PORCH_HALF, PORCH_EAVE, PORCH_FRONT, u(150), v(245));
-            q.add(PORCH_HALF, PORCH_EAVE, PORCH_FRONT, u(234), v(245));
-            q.add(0, PORCH_RIDGE, PORCH_FRONT, u(MID_X), v(topY));
-            q.add(0, PORCH_RIDGE, PORCH_FRONT, u(MID_X), v(topY));
-        }
-
-        /** A rectangle of the picture (X0, Y0 to X1, Y1) upright from (x0, z0) to (x1, z1), y0..y1. */
-        private void picture(float x0, float z0, float x1, float z1, float y0, float y1, float X0, float Y0, float X1, float Y1) {
-            q.upright(x0, z0, x1, z1, y0, y1, u(X0), v(Y0), u(X1), v(Y1));
-        }
-
-        /** Where a wall's (a, y) is. */
-        private interface Place {
-            float[] at(float a, float y);
-        }
-
-        /**
-         * A wall of white boards from a0 to a1 along it, from y0 up to its top there (straight or a gable): the patch
-         * once a block, cut along its top.
-         */
-        private void boards(Place place, float a0, float a1, float y0, java.util.function.DoubleUnaryOperator top) {
-            Patch p = BOARDS;
-            float size = p.blocks();
-            float high = 0;
-            for (float a = a0; a <= a1; a += 0.25F) high = Math.max(high, (float) top.applyAsDouble(a));
-            for (float ca0 = a0; ca0 < a1 - 0.001F; ca0 += size) {
-                float ca1 = Math.min(a1, ca0 + size);
-                for (float cy0 = y0; cy0 < high - 0.001F; cy0 += size) {
-                    float cy1 = cy0 + size;
-                    float tl = Math.min(cy1, (float) top.applyAsDouble(ca0)), tr = Math.min(cy1, (float) top.applyAsDouble(ca1));
-                    if (tl <= cy0 + 0.001F && tr <= cy0 + 0.001F) continue;
-                    tl = Math.max(tl, cy0);
-                    tr = Math.max(tr, cy0);
-                    vertex(place.at(ca0, cy0), p, 0, 0);
-                    vertex(place.at(ca1, cy0), p, ca1 - ca0, 0);
-                    vertex(place.at(ca1, tr), p, ca1 - ca0, tr - cy0);
-                    vertex(place.at(ca0, tl), p, 0, tl - cy0);
-                }
-            }
-        }
-
-        /** A vertex of a patch, (da, dy) blocks into it from its picture's bottom left. */
-        private void vertex(float[] at, Patch p, float da, float dy) {
-            q.add(at[0], at[1], at[2], u(p.x() + da / p.blocks() * p.w()), v(p.y() + p.h() - dy / p.blocks() * p.h()));
-        }
-
-        /**
-         * A gable roof: its eaves half apart either side of x 0 at {@code eave} less the overhang's drop, its ridge at
-         * x 0, from z0 to z1 (south to north); shingles over it, its edges white, dark under it, so thick.
-         */
-        private void roof(float half, float slope, float eave, float ridge, float z0, float z1, float thick) {
-            float low = ridge - half * slope;
-            for (int side = -1; side <= 1; side += 2) {
-                float s = side;
-                q.shade = side < 0 ? 0.95F : 0.78F;
-                shingles(new float[]{s * half, low, z0}, new float[]{0, ridge, z0}, new float[]{0, ridge, z1}, new float[]{s * half, low, z1});
-                // Under it.
-                q.shade = 0.42F;
-                shingles(new float[]{s * half, low - thick, z0}, new float[]{0, ridge - thick, z0}, new float[]{0, ridge - thick, z1},
-                        new float[]{s * half, low - thick, z1});
-                // Its edges: along the eave dark, along the gables (front and back) the white trim.
-                q.shade = 0.6F;
-                texel(DARK, new float[]{s * half, low, z0}, new float[]{s * half, low, z1}, new float[]{s * half, low - thick, z1},
-                        new float[]{s * half, low - thick, z0});
-                q.shade = 1;
-                for (float z : new float[]{z0, z1}) {
-                    texel(TRIM, new float[]{s * half, low, z}, new float[]{0, ridge, z}, new float[]{0, ridge - thick, z},
-                            new float[]{s * half, low - thick, z});
-                }
-            }
-        }
-
-        /** Shingles over a sloping quad (a, b along its eave to its ridge... a eave south, b ridge south, c ridge north, d eave north). */
-        private void shingles(float[] a, float[] b, float[] c, float[] d) {
-            Patch p = SHINGLES;
-            float along = dist(a, b), across = dist(a, d);
-            int ns = Math.max(1, (int) Math.ceil(along / p.blocks() - 0.01F)), nt = Math.max(1, (int) Math.ceil(across / p.blocks() - 0.01F));
-            for (int i = 0; i < ns; i++) {
-                float s0 = i * p.blocks() / along, s1 = Math.min(1, (i + 1) * p.blocks() / along);
-                for (int j = 0; j < nt; j++) {
-                    float t0 = j * p.blocks() / across, t1 = Math.min(1, (j + 1) * p.blocks() / across);
-                    // (The patch's top toward the ridge.)
-                    float pu0 = p.x(), pu1 = p.x() + (t1 - t0) * across / p.blocks() * p.w();
-                    float pv1 = p.y() + p.h(), pv0 = pv1 - (s1 - s0) * along / p.blocks() * p.h();
-                    float[] p00 = lerp(a, b, c, d, s0, t0), p10 = lerp(a, b, c, d, s1, t0), p11 = lerp(a, b, c, d, s1, t1), p01 = lerp(a, b, c, d, s0, t1);
-                    q.add(p00[0], p00[1], p00[2], u(pu0), v(pv1));
-                    q.add(p10[0], p10[1], p10[2], u(pu0), v(pv0));
-                    q.add(p11[0], p11[1], p11[2], u(pu1), v(pv0));
-                    q.add(p01[0], p01[1], p01[2], u(pu1), v(pv1));
-                }
-            }
-        }
-
-        /** The point s along a to b (and d to c), t along a to d. */
-        private static float[] lerp(float[] a, float[] b, float[] c, float[] d, float s, float t) {
-            float[] out = new float[3];
-            for (int k = 0; k < 3; k++) {
-                float south = a[k] + (b[k] - a[k]) * s, north = d[k] + (c[k] - d[k]) * s;
-                out[k] = south + (north - south) * t;
-            }
-            return out;
-        }
-
-        private static float dist(float[] a, float[] b) {
-            return (float) Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
-        }
-
-        /** A quad all one colour (a pixel of the picture). */
-        private void texel(int[] at, float[] a, float[] b, float[] c, float[] d) {
-            float tu = u(at[0] + 0.5F), tv = v(at[1] + 0.5F);
-            for (float[] p : new float[][]{a, b, c, d}) {
-                q.add(p[0], p[1], p[2], tu, tv);
-            }
-        }
-
-        /** A box x0..x1, y0..y1, z0..z1 (z0 north): its top one colour, its sides another. */
-        private void slab(float x0, float z0, float x1, float z1, float y0, float y1, int[] top, int[] side) {
-            float shade = q.shade;
-            texel(top, new float[]{x0, y1, z0}, new float[]{x1, y1, z0}, new float[]{x1, y1, z1}, new float[]{x0, y1, z1});
-            texel(side, new float[]{x0, y0, z1}, new float[]{x1, y0, z1}, new float[]{x1, y1, z1}, new float[]{x0, y1, z1});
-            q.shade = shade * 0.8F;
-            texel(side, new float[]{x0, y0, z0}, new float[]{x0, y0, z1}, new float[]{x0, y1, z1}, new float[]{x0, y1, z0});
-            texel(side, new float[]{x1, y0, z0}, new float[]{x1, y0, z1}, new float[]{x1, y1, z1}, new float[]{x1, y1, z0});
-            q.shade = shade * 0.65F;
-            texel(side, new float[]{x0, y0, z0}, new float[]{x1, y0, z0}, new float[]{x1, y1, z0}, new float[]{x0, y1, z0});
-            q.shade = shade;
-        }
-
-        /** The tower: its belfry (the picture's, on all four sides) over boards, down into the roof; its spire. */
-        private void tower() {
-            float x0 = -TOWER_HALF, x1 = TOWER_HALF, zf = TOWER_FRONT, zb = TOWER_FRONT - 2 * TOWER_HALF, low = EAVE + 1.2F;
-            float[][] sides = {{x0, zf, x1, zf, 1}, {x1, zb, x0, zb, 0.62F}, {x0, zb, x0, zf, 0.84F}, {x1, zf, x1, zb, 0.72F}};
-            for (float[] s : sides) {
-                q.shade = s[4];
-                picture(s[0], s[1], s[2], s[3], BELFRY, TOWER_TOP, 165, 78, 221, 126);
-                float length = 2 * TOWER_HALF;
-                boards((a, y) -> new float[]{s[0] + (s[2] - s[0]) * a / length, y, s[1] + (s[3] - s[1]) * a / length}, 0, length, low, a -> BELFRY);
-            }
-            // Its spire: a skirt a little wider than the tower, then on up to its point.
-            float cz = (zf + zb) / 2, skirt = TOWER_HALF + 0.45F, waist = TOWER_HALF * 0.75F, waistY = TOWER_TOP + 1.3F;
-            q.shade = 0.5F;
-            texel(DARK, new float[]{-skirt, TOWER_TOP, cz - skirt}, new float[]{skirt, TOWER_TOP, cz - skirt},
-                    new float[]{skirt, TOWER_TOP, cz + skirt}, new float[]{-skirt, TOWER_TOP, cz + skirt});
-            float[][] corners = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
-            float[] shades = {1, 0.72F, 0.62F, 0.84F};
-            for (int i = 0; i < 4; i++) {
-                float[] c0 = corners[i], c1 = corners[(i + 1) % 4];
-                q.shade = shades[i] * 0.9F;
-                shinglesQuad(new float[]{c0[0] * skirt, TOWER_TOP, cz + c0[1] * skirt}, new float[]{c1[0] * skirt, TOWER_TOP, cz + c1[1] * skirt},
-                        new float[]{c1[0] * waist, waistY, cz + c1[1] * waist}, new float[]{c0[0] * waist, waistY, cz + c0[1] * waist});
-                shinglesQuad(new float[]{c0[0] * waist, waistY, cz + c0[1] * waist}, new float[]{c1[0] * waist, waistY, cz + c1[1] * waist},
-                        new float[]{0, APEX, cz}, new float[]{0, APEX, cz});
-            }
-            q.shade = 1;
-        }
-
-        /** A quad of shingles, the patch once over it (a, b its bottom edge; c, d its top). */
-        private void shinglesQuad(float[] a, float[] b, float[] c, float[] d) {
-            Patch p = SHINGLES;
-            q.add(a[0], a[1], a[2], u(p.x()), v(p.y() + p.h()));
-            q.add(b[0], b[1], b[2], u(p.x() + p.w()), v(p.y() + p.h()));
-            q.add(c[0], c[1], c[2], u(p.x() + p.w()), v(p.y()));
-            q.add(d[0], d[1], d[2], u(p.x()), v(p.y()));
-        }
-
-        /** Light (0 to 255) of an ARGB pixel. */
-        private static int luma(int c) {
-            return ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10;
-        }
-
-        /** A pixel of a statue (light) or its outline (dark, beside light). */
-        private boolean statue(int c) {
-            return (c >>> 24) >= 128 && luma(c) >= 90;
-        }
-
-        /**
-         * A part of the picture (X0, Y0 to X1, Y1) cut out where {@code keep} says (and, for statues, their outline
-         * round it), standing with its bottom at y0, its front at z, so deep: its front and back the picture, its sides
-         * the colour at its edges.
-         */
-        private void cutout(int X0, int Y0, int X1, int Y1, java.util.function.IntPredicate keep, boolean outline, float left, float y0,
-                            float z, float depth) {
-            int w = X1 - X0, h = Y1 - Y0;
-            boolean[] in = new boolean[w * h];
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    in[y * w + x] = keep.test(pixel(X0 + x, Y0 + y));
-                }
-            }
-            if (outline) {
-                // (The dark outline round what is kept, if drawn there.)
-                boolean[] grown = in.clone();
-                for (int y = 0; y < h; y++) {
-                    for (int x = 0; x < w; x++) {
-                        if (in[y * w + x] || (pixel(X0 + x, Y0 + y) >>> 24) < 128) continue;
-                        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                            int nx = x + d[0], ny = y + d[1];
-                            if (nx >= 0 && ny >= 0 && nx < w && ny < h && in[ny * w + nx] && luma(pixel(X0 + x, Y0 + y)) < 70) {
-                                grown[y * w + x] = true;
-                            }
-                        }
-                    }
-                }
-                in = grown;
-            }
-            float front = z, back = z - depth, shade = q.shade;
-            for (int y = 0; y < h; y++) {
-                float yt = y0 + (h - y) / PX, yb = yt - 1 / PX;
-                int x = 0;
-                while (x < w) {
-                    if (!in[y * w + x]) {
-                        x++;
-                        continue;
-                    }
-                    int end = x;
-                    while (end + 1 < w && in[y * w + end + 1]) end++;
-                    float xl = left + x / PX, xr = left + (end + 1) / PX;
-                    q.shade = shade;
-                    q.upright(xl, front, xr, front, yb, yt, u(X0 + x), v(Y0 + y), u(X0 + end + 1), v(Y0 + y + 1));
-                    q.shade = shade * 0.62F;
-                    q.upright(xr, back, xl, back, yb, yt, u(X0 + end + 1), v(Y0 + y), u(X0 + x), v(Y0 + y + 1));
-                    x = end + 1;
-                }
-                for (x = 0; x < w; x++) {
-                    if (!in[y * w + x]) continue;
-                    float xl = left + x / PX, xr = xl + 1 / PX, cu = u(X0 + x + 0.5F), cv = v(Y0 + y + 0.5F);
-                    q.shade = shade * 0.8F;
-                    if (x == 0 || !in[y * w + x - 1]) q.upright(xl, back, xl, front, yb, yt, cu, cv, cu, cv);
-                    if (x == w - 1 || !in[y * w + x + 1]) q.upright(xr, front, xr, back, yb, yt, cu, cv, cu, cv);
-                    q.shade = shade;
-                    if (y == 0 || !in[(y - 1) * w + x]) q.flat(xl, back, xr, front, yt, cu, cv, cu, cv);
-                    q.shade = shade * 0.5F;
-                    if (y == h - 1 || !in[(y + 1) * w + x]) q.flat(xl, back, xr, front, yb, cu, cv, cu, cv);
-                }
-            }
-            q.shade = shade;
-        }
-
-        private int pixel(int x, int y) {
-            int ax = t.u() + x, ay = t.v() + y;
-            return ax < 0 || ay < 0 || ax >= map.atlasWidth || ay >= map.atlasHeight ? 0 : pixels[ay * map.atlasWidth + ax];
-        }
-    }
-
-    /** A things atlas's pixels (ARGB), for what is cut out of it by colour (Church). */
-    private static final Map<Integer, int[]> THING_PIXELS = new HashMap<>();
-
-    private static int[] readPixels(ResourceLocation texture, int w, int h) {
-        int[] pixels = new int[w * h];
-        Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
-        if (resource.isPresent()) {
-            try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
-                for (int y = 0; y < Math.min(h, image.getHeight()); y++) {
-                    for (int x = 0; x < Math.min(w, image.getWidth()); x++) {
-                        // (NativeImage: ABGR.)
-                        int c = image.getPixelRGBA(x, y);
-                        pixels[y * w + x] = c & 0xFF00FF00 | (c & 255) << 16 | c >> 16 & 255;
-                    }
-                }
-            } catch (Exception e) {
-                LogUtils.getLogger().warn("Couldn't read {}", texture, e);
-            }
-        }
-        return pixels;
-    }
-
     /** A picture u, v, w, h in a texture aw x ah. */
     private record Pic(int u, int v, int w, int h, int aw, int ah) {
     }
@@ -1951,7 +1570,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         MESHES.values().forEach(VertexBuffer::close);
         MESHES.clear();
         THING_MASKS.clear();
-        THING_PIXELS.clear();
     }
 
     /** The anchor is under the floor; its part of the map is above (the ladder to OTHERWORLD goes 120 blocks up). */
