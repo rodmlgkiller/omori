@@ -1437,7 +1437,9 @@ final class BlackSpaceFoesTests {
         // {tile, tile, yaw, pitch, blocks over the ground of tile, tile}
         int[][] put = {{16, 46, 141, 2, 1, 16, 46}, {21, 47, 180, 2, 1, 21, 47}, {13, 50, 180, 55, 6, 13, 50}, {23, 39, 180, 55, 7, 23, 39},
                 {23, 59, 180, 50, 8, 23, 59}, {17, 40, 180, 55, 6, 15, 40}, {17, 15, 180, 5, 1, 17, 15}, {15, 13, 270, 5, 1, 17, 15},
-                {19, 64, 180, 0, 1, 19, 64}, {18, 73, 180, 0, 1, 18, 73}};
+                {19, 64, 180, 0, 1, 19, 64}, {18, 73, 180, 0, 1, 18, 73},
+                // (A cliff's west end, the user's seventh picture: one flat face to its corner, nothing of it sunk in the dark.)
+                {14, 58, 180, 0, 1, 14, 58}, {16, 55, 130, -8, 1, 16, 55}};
         for (int k = 0; k < put.length; k++) {
             int[] view = put[k];
             int n = k + 1;

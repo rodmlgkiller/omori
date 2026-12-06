@@ -347,7 +347,8 @@ final class Outside {
      */
     private Img faceStrip(int x, int y0, int y1) {
         // (An inner end's rock has a line of see-through dots down its side: black there, as OMORI lays under it.)
-        Img rock = rockOf(x, y0, y1).onto(0);
+        boolean plain = inner(x, y0, y1);
+        Img rock = (plain ? m.tile("SnowForest", 955) : rockOf(x, y0, y1)).onto(0);
         for (int y = y0; y <= y1; y++) {
             Img tile = new Img(32, 32);
             boolean face = false;
@@ -363,16 +364,47 @@ final class Outside {
                     }
                     continue;
                 }
+                if (m.set(g).name().contains("general_use")) {
+                    // (The dark OMORI lets a round cliff's end sink into: the model's face is flat and stands on snow.)
+                    continue;
+                }
                 if (classed(layer, x, y, FOOT) != 0) {
                     // (A foot's curve stands on its rock whatever OMORI lays under it, the dark too.)
                     tile.blit(rock, 0, 0);
                 }
-                tile.blit(m.tile(g), 0, 0);
+                tile.blit(plain && snowForest(g) ? m.tile("SnowForest", plainOf((int) (g - m.set(g).first()))) : m.tile(g), 0, 0);
                 face |= classed(layer, x, y, ROCK, RIM, FOOT) != 0;
             }
             redraw(x, y, tile);
         }
         return ground.sub(x * 32, y0 * 32, 32, (y1 - y0 + 1) * 32);
+    }
+
+    /** An end's tile as the middle of a face has it. */
+    static int plainOf(int local) {
+        return switch (local) {
+            case 922, 924, 957, 959 -> 923;
+            case 954, 956, 989, 991 -> 955;
+            default -> local;
+        };
+    }
+
+    /**
+     * Whether a face's column is drawn as the end of a round cliff's front (its rim turning down, its rock dark at the
+     * side) though the face goes on beside it: OMORI draws a round cliff's last column a row further back, as round a
+     * tower; the model's face is flat, so there that column is the middle of a face.
+     */
+    private boolean inner(int x, int y0, int y1) {
+        int side = 0;
+        for (int y = y0; y <= y1 && side == 0; y++) {
+            for (String layer : LAYERS) {
+                long g = classed(layer, x, y, ROCK, RIM);
+                int local = g == 0 ? 0 : (int) (g - m.set(g).first());
+                side = local == 922 || local == 954 ? -1 : local == 924 || local == 956 ? 1 : side;
+            }
+        }
+        int nx = x + side;
+        return side != 0 && nx >= 0 && nx < w && face[nx][y1] != null && face[nx][y1][1] == y1 && top[nx][y1] == top[x][y1];
     }
 
     int cls(int x, int y) {

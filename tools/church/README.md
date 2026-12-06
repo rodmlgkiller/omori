@@ -127,6 +127,10 @@ into: the blocks used there stand `HsMap.usedTall` high, and `BlackSpace.talk` s
 - A cliff's foot has no see-through corners: where OMORI shows the lower terrace's snow under a face (outside its
   foot's curve, under its end columns) the model draws that column's own rock, and the foot's curve, tufts and streaks
   over it (28 tiles). The rest of each face is OMORI's picture.
+- A cliff's end drawn a row further back is one flat face with the rest (the cliff under the second terrace, at its
+  west end): the column beside it, which OMORI draws as the front's own end (rim turning down, rock dark at its side
+  over black), is the middle of a face (`inner()`, `plainOf()`), and the dark OMORI lets that end sink into (the
+  see-through shading of `general_use`) is not laid on a face: it stands on snow, plain rock to its foot.
 - The stoop before the church's doors is a block high with three quarter steps (the drawing's steps, in blocks).
 - The drawing lays the porch's roof over the front wall and gives it an outline and a 3 px shadow east of it: on the
   model the wall behind is boards, and that shadow is kept where the 3D porch's side meets the wall.

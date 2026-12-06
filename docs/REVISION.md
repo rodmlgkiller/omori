@@ -569,3 +569,14 @@ offline camera and in the game (`bs_sequence_19`, `bs19_views`: 86 checks, none 
 What it taught: a model that gives OMORI's picture back in OMORI's own view can still be wrong from every other one.
 The coverage cannot see it; floors from above and faces from low and from the sides can. That, with the rest of how
 a flat map is read into 3D, is in the skill the user asked for (`omori-map-2d-to-3d`, among the user's own skills).
+
+### "queda este error" (the same day, a seventh screenshot)
+
+The west end of the cliff under the second terrace: its last column stood apart as a pillar, a dark groove beside it
+and a dark box at its foot. The same round-cliff art, at a face's END: OMORI draws that column a row further back,
+sinking into a see-through dark at its foot, and the column beside it as the front's own end (its rim turning down,
+its rock dark at the side over black). [On the model both are one flat face: the inner column is drawn as the middle
+of a face (plain rim and rock), and OMORI's see-through shading is not laid on a face that stands on snow; the end
+column is its own rock to its foot. Only this cliff has that pattern; the others' ends were looked at and left.]
+Coverage: 34,492 px on no face as before; 32,041 px drawn otherwise on purpose. `bs_sequence_19`, `bs19_views`: 88
+checks, none failed. Sheet: `docs/church/8_revision_extremo_del_risco.png`.
