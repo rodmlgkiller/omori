@@ -19,12 +19,28 @@ two blocks a tile, 16 px a block.
   things (they turn to whoever looks). `ChurchOut.java` is the church itself, from its drawing (layer "GROUND- III"): its
   front an elevation, its roofs rows of slabs, its belfry and spire in square slices; its sides and back, which OMORI
   never draws, made of the same boards.
+
+  OMORI draws each cliff as a round tower: its end columns a row further back, its foot curving up at both ends with
+  see-through corners over the lower terrace's snow, and the snow shaded as an edge wherever the 2D has something else
+  beside it. The model's cliff is a sheer flat face and its top a flat floor, so two things of that art are drawn anew
+  (`snowEdges()`, `faceStrip()`; the map's pixels changed are kept in `altered`): every quarter of a snow tile has the
+  edge the model's floor really has there (none where it goes on or meets a wall's foot, one where it ends), and a
+  face's column has its own rock where the 2D shows the snow under it, its foot's curve drawn over that rock.
 - `Inside.java` (456): the nave's floor where it is drawn; the platform as high as its drawn front (10 blocks), with its
   20-step stair sunk between two cheeks; the back wall one elevation over it (windows, columns, chandeliers), with the
   runner OMORI climbs up it as a ladder; pews, pots and pillars as boxes with their drawn fronts and tops; OMORI's own
   light (its dark layers and glows) baked into the pictures.
 - `Kit.java`: what both use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
-  offline camera). `Data.java`: the map as the mod's tile engine reads it. `Look.java`: the offline camera, by hand.
+  offline camera). `Data.java`: the map as the mod's tile engine reads it.
+- To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'
+  numbers and the events; or what every layer lays on given tiles) and `Legend.java` (the distinct tiles of a layer and
+  the layer as a grid of them: the list to sort into roles).
+- To check a model before any game run: `Look.java` (the offline camera, by hand), `Tops.java` (its floors from
+  straight above) and `Diff.java` (the tiles in which two pictures differ: a change's before and after).
+
+`coverage()` cannot see everything: it looks at the model as OMORI looks at its map, and there what OMORI shades for
+that view only is right. The marks the art leaves on a floor that goes on (the round cliffs' edges, above) only show
+from other places: from above (`Tops`), from low and from the sides (`Look`, then in the game).
 
 ## Running them
 
@@ -36,18 +52,34 @@ and `img/tilesets/*.png` those maps name, and the maps' events `data/Map455.json
     java -cp "cls;gson.jar" Outside <omoriFiles> <outDir> src/main/resources/assets/omori
     java -cp "cls;gson.jar" Inside  <omoriFiles> <outDir> src/main/resources/assets/omori
     java -cp "cls;gson.jar" Look <inside|outside> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
+    java -cp "cls;gson.jar" Tops <inside|outside> <omoriFiles> <out.png>
+    java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]
+    java -cp "cls;gson.jar" Legend <omoriFiles> <mapId> <layer> <out.png> [x0 y0 x1 y1]
+    java tools/church/Diff.java <a.png> <b.png>
 
 `Look.java` draws the model from chosen places with the offline camera, to look a change over before any game run
-(blocks; x east, z south, y up; the outside's top terrace at 68, the inside's nave floor at 0; `bright` multiplies the
-colours, 1 as they are).
+(blocks; x east, z south, y up; yaw 180 looks north, 90 west, 270 east; a pitch over 0 looks down; the outside's top
+terrace at 68, the inside's nave floor at 0; `bright` multiplies the colours, 1 as they are). A tile (x, y) of the
+outside is at blocks (2x, 2y); a place inside a pine or a wall shows nothing: move it.
+
+`Outside` prints its terraces as a grid of tiles (each row after five characters of row number: a digit or letter the
+terrace, `^` steps, `:` a top gone on over its face's rows), how many snow tiles it drew anew (`-Dedges=true` lists
+them, quarter by quarter), and with its coverage three counts: the pixels of OMORI's picture that are not on the model
+(34,492: plain rock, the cliffs being drawn a row longer than their stairs make them high), those the model draws
+otherwise on purpose (28,278), and the black on no face of it (the dark round the hill). In the coverage picture: green
+on the model once, yellow more than once, red not at all, blue drawn otherwise on purpose.
+
+To see what a change did, compile the generators of the commit before into another folder (`git show
+HEAD:tools/church/<file>` for each) and draw both with the same `Tops` / `Look` arguments.
 
 With the third argument they write, for each map:
 
 - `headspace/<id>.json`: the tiles the engine walks by (where one walks, what is solid, heights, steps, the sides
   nobody crosses), the things, and `"built": true`, `"raised"` (tiles whose ground something built raises or lowers, in
   sixteenths of a block: the stoop before the doors), `"onWall"` (456: the back wall's cells, tiles OMORI treats as
-  ground that are really up the wall), `"shifts"` and `"later"` (below). The file's `transfers` and `bgm` are kept
-  from the one already there.
+  ground that are really up the wall), `"doors"` (`[[x, y, blocks]]`: how tall the doors drawn at a way's first tile
+  are over what one stands on before them; they are used, gone through, anywhere up them), `"shifts"` and `"later"`
+  (below). The file's `transfers` and `bgm` are kept from the one already there.
 - `headspace/<id>_built.bin`: the model. Big-endian: int `0x4F424D31`; ints atlas width, atlas height, quads; each
   quad 4 x (x, y, z, u, v) floats + a float shade + a byte; int standing (none) x (4 ints, 3 floats); then floors, walls
   and ladders, each an int count x 6 floats (a box). Blocks from the map's north-west corner; y over the map's own
@@ -77,8 +109,10 @@ from `data/Map<id>.json` into `headspace/<id>.json`:
 `headspace/HsBuilt` reads the model; `client/HeadspaceAnchorRenderer.build` draws it instead of the tiles' ground;
 `Headspace.ensureMap` lays its boxes out as `hs_built` blocks (shaped as built: `Headspace.builtShape`) and its ladders
 as ladder blocks; `HsMap.raised` / `onWall` / `shift` / `later` put what stands or is used on such tiles where it is
-(BLACK SPACE's events: `BlackSpace.talk`, `BlackSpaceClient.drawEvents`). The tests are the sections
-`bs_sequence_19`, `bs19_views` and `bs_church`.
+(BLACK SPACE's events: `BlackSpace.talk`, `BlackSpaceClient.drawEvents`). A way's doors are used as well as walked
+into: the blocks used there stand `HsMap.usedTall` high, and `BlackSpace.talk` sends whoever uses them through
+(`Headspace.useWay`: the same way, the screen going black first). The tests are the sections `bs_sequence_19`,
+`bs19_views` and `bs_church`.
 
 ## Where it is not OMORI's picture, and why
 
@@ -86,12 +120,23 @@ as ladder blocks; `HsMap.raised` / `onWall` / `shift` / `later` put what stands 
   the inside's side walls (only pilasters are drawn).
 - A terrace's (and the platform's) top goes on over the rows where OMORI draws its face, and is walked on there; the
   sides it ends at are shut as OMORI's are.
+- The snow's edges are where the model's floor ends, not where OMORI's flat picture has something else beside the
+  snow: 39 tiles of 455 are drawn anew from OMORI's own edge tiles, quarter by quarter (the slivers beside the cliffs'
+  end columns, the bands along the walls' feet and at the head of the alcove at the hill's foot gone; a nook's bit
+  added at the hill's two top corners, where two edges meet).
+- A cliff's foot has no see-through corners: where OMORI shows the lower terrace's snow under a face (outside its
+  foot's curve, under its end columns) the model draws that column's own rock, and the foot's curve, tufts and streaks
+  over it (28 tiles). The rest of each face is OMORI's picture.
 - The stoop before the church's doors is a block high with three quarter steps (the drawing's steps, in blocks).
 - The drawing lays the porch's roof over the front wall and gives it an outline and a 3 px shadow east of it: on the
   model the wall behind is boards, and that shadow is kept where the 3D porch's side meets the wall.
 - The stone figures (before the church, at the hill's foot, at the stair's foot inside) are solids of square slices
   with OMORI's picture on their front only: their sides, back and top are that picture's own stone, row by row, with
-  nothing of what is drawn on it (`ChurchOut.lathe`, `faced`); or each would have four faces.
+  nothing of what is drawn on it (`ChurchOut.lathe`, `faced`); or each would have four faces. Their slices are two
+  rows of the picture high, outside as inside: with four a figure's neck and feet are lost in a block.
+- The church's doors are open: walked into or used (right-clicked, anywhere on the two leaves as drawn: three blocks
+  over the stoop), they lead inside. OMORI's own event there says "The door is locked." until the FLOWER CROWN is
+  taken; here that is said only if the way is shut.
 - What OMORI puts on the back wall's tiles (SOMETHING, the red light over it) is drawn flat on the wall, where OMORI
   draws it; SOMETHING is used from the ladder's top. What comes there later in OMORI's story is not drawn (above).
 - The FLOWER CROWN, which in OMORI is in the way until taken, is walked through (a block could not go with it).

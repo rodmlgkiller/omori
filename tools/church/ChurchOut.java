@@ -12,6 +12,8 @@
 final class ChurchOut {
     /** The drawing's ground line (px of the map's picture, the row under the door's stoop: 16 px high). */
     static final int Y0 = 447;
+    /** The rows of the drawing where its doors' frame begins and where the stoop's top does (the doors stand on it). */
+    static final int DOOR_TOP = 381, STOOP_TOP = 431;
     /** Where it stands (blocks): its porch's front, its own front wall, its back wall. */
     static final double ZP = 26, ZM = 23, ZB = 16;
     static final double PX = Mesh.PX;

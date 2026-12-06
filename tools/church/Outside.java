@@ -3,7 +3,9 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 
 /**
@@ -26,8 +28,13 @@ final class Outside {
     final Tmap m;
     final int w, h;
     final Mesh mesh;
-    /** The map's own picture of its ground: all but its trees, its statues and the church; see-through where nothing is drawn. */
+    /**
+     * The map's own picture of its ground: all but its trees, its statues and the church; see-through where nothing is drawn.
+     * (Its snow's edges put right for the model by snowEdges(), once the heights are known.)
+     */
     final Img ground;
+    /** Where the model's picture is not OMORI's (map pixels): what a flat drawing of round cliffs leaves where no edge is. */
+    final boolean[] altered;
     final int[][] cls;
     /** Each tile's ground (blocks over the lowest terrace): NaN none. For steps: their highest (northmost) one. */
     final double[][] top;
@@ -53,6 +60,7 @@ final class Outside {
         top = new double[w][h];
         face = new int[w][h][];
         drop = new int[w][h][];
+        altered = new boolean[w * 32 * h * 32];
         ground = ground();
         snow = m.tile("SnowForest", 894);
         snowLeft = m.tile("SnowForest", 893).onto(0);
@@ -99,27 +107,272 @@ final class Outside {
         return gid != 0 && m.set(gid).name().contains("SnowForest");
     }
 
+    /** The layers the ground's picture is made of, the undermost first. */
+    static final String[] LAYERS = {L1, L2, L3, L4, L5, L8};
+
+    /** Whether a layer's tile is part of the ground's picture (0: none there). */
+    private boolean inGround(String layer, long g) {
+        if (g == 0) {
+            return false;
+        }
+        String set = m.set(g).name();
+        int local = (int) (g - m.set(g).first());
+        return layer.equals(L1) || layer.equals(L2) || set.contains("SnowForest") && !pine(local) || set.contains("general_use");
+    }
+
+    /** A layer's tile there if it is one of the snow forest's of that class, or 0. */
+    private long classed(String layer, int x, int y, int... classes) {
+        long g = m.gid(layer, x, y);
+        if (snowForest(g)) {
+            int c = classOf((int) (g - m.set(g).first()));
+            for (int k : classes) {
+                if (c == k) {
+                    return g;
+                }
+            }
+        }
+        return 0;
+    }
+
     private Img ground() {
         Img out = new Img(w * 32, h * 32);
         out.sx = 0;
         out.sy = 0;
-        for (String layer : new String[]{L1, L2, L3, L4, L5, L8}) {
-            boolean under = layer.equals(L1) || layer.equals(L2);
+        for (String layer : LAYERS) {
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
                     long g = m.gid(layer, x, y);
-                    if (g == 0) {
-                        continue;
-                    }
-                    String set = m.set(g).name();
-                    int local = (int) (g - m.set(g).first());
-                    if (under || set.contains("SnowForest") && !pine(local) || set.contains("general_use")) {
+                    if (inGround(layer, g)) {
                         out.blit(m.tile(g), x * 32, y * 32);
                     }
                 }
             }
         }
         return out;
+    }
+
+    /** A tile of the ground's picture drawn again (the model's own), and where it is no longer OMORI's noted. */
+    private void redraw(int x, int y, Img tile) {
+        for (int j = 0; j < 32; j++) {
+            for (int i = 0; i < 32; i++) {
+                int at = (y * 32 + j) * ground.w + x * 32 + i;
+                if (ground.p[at] != tile.p[j * 32 + i]) {
+                    ground.p[at] = tile.p[j * 32 + i];
+                    altered[at] = true;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- a flat drawing of round cliffs, put right
+
+    /*
+     * OMORI draws each cliff as a round tower: its end columns stand a row further back, its foot curves up at its two
+     * ends, and its tiles are see-through there, the lower terrace's snow showing; the snow on its top ends in an edge
+     * (scallops, an outline, nothing beyond) wherever the drawing has something else beside it, a face too. Here a cliff
+     * is a sheer flat face and its top a flat floor that goes on over the rows where the face is drawn: so the snow's
+     * edges are drawn again from where the model's floor really ends (snowEdges), and a face is drawn over its own rock
+     * and not over the ground OMORI lays under it (faceStrip). The user's word (2026-12-06), on seeing dark slivers lying
+     * on the snow and white corners at the cliffs' feet: where a texture stands for something round and lets the ground
+     * show, the part of it that is plain goes on there instead.
+     */
+
+    static final int PLAIN = 0, EDGE_N = 1, EDGE_W = 2, EDGE_E = 3, CORNER_NW = 4, CORNER_NE = 5, NOOK_NW = 6, NOOK_NE = 7, OTHER = 8;
+
+    /** What each quarter (north-west, north-east, south-west, south-east) of one of OMORI's snow tiles shows. */
+    static int[] quarters(int local) {
+        return switch (local) {
+            case 894 -> new int[]{PLAIN, PLAIN, PLAIN, PLAIN};
+            case 862 -> new int[]{EDGE_N, EDGE_N, PLAIN, PLAIN};
+            case 861 -> new int[]{CORNER_NW, EDGE_N, EDGE_W, PLAIN};
+            case 863 -> new int[]{EDGE_N, CORNER_NE, PLAIN, EDGE_E};
+            case 893 -> new int[]{EDGE_W, PLAIN, EDGE_W, PLAIN};
+            case 895 -> new int[]{PLAIN, EDGE_E, PLAIN, EDGE_E};
+            case 700 -> new int[]{NOOK_NW, PLAIN, PLAIN, PLAIN};
+            case 701 -> new int[]{PLAIN, NOOK_NE, PLAIN, PLAIN};
+            // (The snow beside a cliff's end column: a west / an east edge with a deeper shade to it.)
+            case 732 -> new int[]{EDGE_W, PLAIN, EDGE_W, PLAIN};
+            case 733 -> new int[]{PLAIN, EDGE_E, PLAIN, EDGE_E};
+            default -> new int[]{OTHER, OTHER, OTHER, OTHER};
+        };
+    }
+
+    /** The tile whose quarter q shows that kind. */
+    static int tileOf(int kind) {
+        return switch (kind) {
+            case EDGE_N -> 862;
+            case EDGE_W -> 893;
+            case EDGE_E -> 895;
+            case CORNER_NW -> 861;
+            case CORNER_NE -> 863;
+            case NOOK_NW -> 700;
+            case NOOK_NE -> 701;
+            default -> 894;
+        };
+    }
+
+    /** Whether the ground there is lower than `than` (or none): the floor ends on that side. */
+    private boolean lower(int x, int y, double than) {
+        return !(low(x, y) >= than);
+    }
+
+    /**
+     * What each quarter of a snow tile of the model's floor must show: an edge only where the floor ends. (The bit in a
+     * corner the floor turns round: only where the floor goes on, level, on both sides of it. Against a wall there, the
+     * neighbour's edge ends at the wall and nothing is owed in this tile.)
+     */
+    private int[] wanted(int x, int y) {
+        double t = top[x][y];
+        boolean n = lower(x, y - 1, t), w = lower(x - 1, y, t), e = lower(x + 1, y, t);
+        boolean on = low(x, y - 1) == t, ow = low(x - 1, y) == t, oe = low(x + 1, y) == t;
+        return new int[]{
+                n && w ? CORNER_NW : n ? EDGE_N : w ? EDGE_W : on && ow && lower(x - 1, y - 1, t) ? NOOK_NW : PLAIN,
+                n && e ? CORNER_NE : n ? EDGE_N : e ? EDGE_E : on && oe && lower(x + 1, y - 1, t) ? NOOK_NE : PLAIN,
+                w ? EDGE_W : PLAIN, e ? EDGE_E : PLAIN};
+    }
+
+    static final String[] KINDS = {"plain", "N", "W", "E", "NW", "NE", "nook NW", "nook NE", "other"};
+
+    /** The snow tiles whose edges were drawn again, each "x,y tile: quarter was -> is ..." (to read them over). */
+    final List<String> edged = new ArrayList<>();
+
+    /**
+     * The snow tiles' edges as the model's floor has them: each quarter of a snow tile that shows an edge where the
+     * floor goes on (under a higher terrace's face, beside a top gone on over its face), or none where it ends, is
+     * drawn with the quarter of OMORI's tile that fits. The rest of the tile, and what lies over and under it, as drawn.
+     */
+    private void snowEdges() {
+        int changed = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (cls[x][y] != SNOW) {
+                    continue;
+                }
+                int[] want = wanted(x, y);
+                Img tile = new Img(32, 32);
+                boolean redrawn = false;
+                for (String layer : LAYERS) {
+                    long g = m.gid(layer, x, y);
+                    if (!inGround(layer, g)) {
+                        continue;
+                    }
+                    Img part = m.tile(g);
+                    if (classed(layer, x, y, SNOW) != 0) {
+                        int local = (int) (g - m.set(g).first());
+                        int[] has = quarters(local);
+                        boolean plain = want[0] == PLAIN && want[1] == PLAIN && want[2] == PLAIN && want[3] == PLAIN;
+                        // (An edge tile's own snow is a hair darker than the plain tile's: a quarter of it made plain
+                        // takes its own; a tile with no edge left is the plain tile.)
+                        int own = common(part);
+                        part = part.copy();
+                        StringBuilder said = new StringBuilder(x + "," + y + " " + local + ":");
+                        for (int q = 0; q < 4; q++) {
+                            if (has[q] != want[q]) {
+                                Img from = m.tile("SnowForest", tileOf(want[q]));
+                                for (int j = 0; j < 16; j++) {
+                                    for (int i = 0; i < 16; i++) {
+                                        part.set(q % 2 * 16 + i, q / 2 * 16 + j, want[q] == PLAIN && !plain ? own : from.get(q % 2 * 16 + i, q / 2 * 16 + j));
+                                    }
+                                }
+                                redrawn = true;
+                                said.append(' ').append(new String[]{"nw", "ne", "sw", "se"}[q]).append(' ').append(KINDS[has[q]]).append(" -> ").append(KINDS[want[q]]);
+                            }
+                        }
+                        if (said.charAt(said.length() - 1) != ':') {
+                            edged.add(said.toString());
+                            if (plain) {
+                                part = m.tile("SnowForest", 894);
+                            }
+                        }
+                    }
+                    tile.blit(part, 0, 0);
+                }
+                if (redrawn) {
+                    redraw(x, y, tile);
+                    changed++;
+                }
+            }
+        }
+        System.out.println(changed + " snow tiles' edges drawn as the floor ends" + (Boolean.getBoolean("edges") ? ":" : " (-Dedges=true lists them)"));
+        if (Boolean.getBoolean("edges")) {
+            edged.forEach(line -> System.out.println("  " + line));
+        }
+    }
+
+    /** The colour most of a picture is of (of what is not see-through in it). */
+    static int common(Img img) {
+        Map<Integer, Integer> count = new HashMap<>();
+        int best = 0, most = 0;
+        for (int c : img.p) {
+            if ((c >>> 24) >= 128) {
+                int n = count.merge(c, 1, Integer::sum);
+                if (n > most) {
+                    most = n;
+                    best = c;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** A face's own plain rock in a column (its rows y0..y1): the rock tile drawn in it, or the one its rim or foot goes with. */
+    private Img rockOf(int x, int y0, int y1) {
+        int kind = 955;
+        for (int y = y1; y >= y0; y--) {
+            for (String layer : LAYERS) {
+                long g = classed(layer, x, y, ROCK, RIM, FOOT);
+                if (g == 0) {
+                    continue;
+                }
+                int local = (int) (g - m.set(g).first());
+                if (classOf(local) == ROCK) {
+                    return m.tile(g);
+                }
+                kind = switch (local) {
+                    case 957, 986 -> 989;
+                    case 959, 988 -> 991;
+                    case 922 -> 954;
+                    case 924 -> 956;
+                    default -> kind;
+                };
+            }
+        }
+        return m.tile("SnowForest", kind);
+    }
+
+    /**
+     * A face's picture (a column of it: the rows y0..y1 of the map's) for the model: as OMORI draws it, but for the
+     * lower terrace's snow that OMORI lays under it (seen round the foot's curve and beside the face's ends), which is
+     * its own rock over again here; and its foot's curve stands on that rock all along.
+     */
+    private Img faceStrip(int x, int y0, int y1) {
+        // (An inner end's rock has a line of see-through dots down its side: black there, as OMORI lays under it.)
+        Img rock = rockOf(x, y0, y1).onto(0);
+        for (int y = y0; y <= y1; y++) {
+            Img tile = new Img(32, 32);
+            boolean face = false;
+            for (String layer : LAYERS) {
+                long g = m.gid(layer, x, y);
+                if (!inGround(layer, g)) {
+                    continue;
+                }
+                if (classed(layer, x, y, SNOW) != 0) {
+                    // (The lower terrace's snow under the face: its rock there. Snow over the face: not the face's.)
+                    if (!face) {
+                        tile.blit(rock, 0, 0);
+                    }
+                    continue;
+                }
+                if (classed(layer, x, y, FOOT) != 0) {
+                    // (A foot's curve stands on its rock whatever OMORI lays under it, the dark too.)
+                    tile.blit(rock, 0, 0);
+                }
+                tile.blit(m.tile(g), 0, 0);
+                face |= classed(layer, x, y, ROCK, RIM, FOOT) != 0;
+            }
+            redraw(x, y, tile);
+        }
+        return ground.sub(x * 32, y0 * 32, 32, (y1 - y0 + 1) * 32);
     }
 
     int cls(int x, int y) {
@@ -292,6 +545,7 @@ final class Outside {
                 }
             }
         }
+        snowEdges();
     }
 
     private boolean rocky(int x, int y) {
@@ -383,7 +637,7 @@ final class Outside {
                     }
                 } else if (!Double.isNaN(b) && face[x][y] != null) {
                     int[] rows = face[x][y];
-                    Img strip = ground.sub(x * 32, rows[0] * 32, 32, (rows[1] - rows[0] + 1) * 32);
+                    Img strip = faceStrip(x, rows[0], rows[1]);
                     int tall = Mesh.px(a - b), above = Math.min(tall, strip.h) - 32;
                     if (above > 0) {
                         mesh.south(strip.sub(0, 0, 32, above).onto(0), 2 * x, z, a);
@@ -706,7 +960,8 @@ final class Outside {
                     }
                     Img img = m.tile(g);
                     int[] box = img.bounds();
-                    ChurchOut.lathe(mesh, img.sub(box[0], box[1], box[2], box[3]), 2 * x + (box[0] + box[2] / 2.0) * Mesh.PX, top[x][y], 2 * y + 1.25, 4, 0.6, true);
+                    // (Slices two rows high, as the inside's figures: with four its neck and feet were lost in a block.)
+                    ChurchOut.lathe(mesh, img.sub(box[0], box[1], box[2], box[3]), 2 * x + (box[0] + box[2] / 2.0) * Mesh.PX, top[x][y], 2 * y + 1.25, 2, 0.6, true);
                     used(x * 32, y * 32, 32, 32);
                     count++;
                 }
@@ -764,6 +1019,8 @@ final class Outside {
             d.raised.add(new int[]{x, 13, 16});
             d.raised.add(new int[]{x, 12, 16});
         }
+        // The doors as tall as drawn, used (gone through) anywhere up them: their frame's top down to the stoop's.
+        d.doors.add(new int[]{19, 12, Math.round((ChurchOut.STOOP_TOP - ChurchOut.DOOR_TOP) / 16F)});
         d.sides(m);
         d.events(omori);
         System.out.print(d.grid());
@@ -808,12 +1065,15 @@ final class Outside {
         View.sheet(out, 4, names, shots);
     }
 
-    /** OMORI's own picture of the map with what of it is on the model: green once, yellow more than once, red not at all. */
+    /**
+     * OMORI's own picture of the map with what of it is on the model: green once, yellow more than once, red not at all,
+     * blue where the model draws something else on purpose.
+     */
     void coverage(Path out) throws IOException {
         Img all = m.layer(L1, L2, L3, L4, L5, L8);
         Img o = new Img(all.w, all.h);
         // (Black that is on no face of the model: the dark OMORI lays round the hill and under its cliffs. Not counted.)
-        int missing = 0, dark = 0;
+        int missing = 0, dark = 0, redrawn = 0;
         for (int k = 0; k < o.p.length; k++) {
             int c = all.p[k];
             if ((c >>> 24) < 128) {
@@ -822,6 +1082,12 @@ final class Outside {
             }
             int grey = ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3;
             int n = mesh.used[k];
+            if (altered[k] && n > 0) {
+                // (What the model draws otherwise there on purpose, snowEdges() and faceStrip(): not OMORI's picture on it.)
+                redrawn++;
+                o.p[k] = 0xFF000000 | grey / 3 << 16 | grey / 3 << 8 | Math.min(255, grey / 2 + 120);
+                continue;
+            }
             if (n == 0 && grey <= 2) {
                 dark++;
                 o.p[k] = 0xFF000000;
@@ -832,7 +1098,8 @@ final class Outside {
                     : n == 1 ? 0xFF000000 | grey / 2 << 16 | Math.min(255, grey / 2 + 90) << 8 | grey / 2
                     : 0xFF000000 | Math.min(255, grey / 2 + 110) << 16 | Math.min(255, grey / 2 + 110) << 8 | grey / 3;
         }
-        System.out.println(missing + " px of OMORI's picture not on the model (and " + dark + " px of black on no face of it: the dark round the hill)");
+        System.out.println(missing + " px of OMORI's picture not on the model; " + redrawn + " px of it drawn otherwise on purpose (the snow's edges where the floor"
+                + " goes on, the cliffs' feet over their own rock); " + dark + " px of black on no face of it: the dark round the hill");
         o.write(out);
     }
 

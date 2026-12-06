@@ -1306,18 +1306,33 @@ final class BlackSpaceFoesTests {
                     com.omori.omorimod.client.BlackSpaceClient.switched(455, crown) == (answer == 0)));
             step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         }
-        // The church's doors, two tiles wide, met from the stoop (a block up, as it is): its second tile says it too
-        // (OMORI's event is on the first, its hitbox a tile wider).
-        serverCheck(1, "the church's door (its right leaf)", player -> {
+        // The church's doors, two tiles wide (OMORI's event is on the first, its hitbox a tile wider) and three blocks tall
+        // over the stoop (as drawn), used from the stoop, its back to them (not walking into them): gone through as when
+        // walked into, the screen black first; nothing said. (OMORI's own event says "The door is locked." till the
+        // FLOWER CROWN is taken; here they are open, walked into or used: the user's word, 2026-12-06.)
+        serverCheck(1, "the church's doors: used all over (two tiles wide, three blocks up over the stoop)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
             player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 13) + 1, at.blockZ(13) + 1.5, 0, 10);
-            BlockPos pos = new BlockPos(at.blockX(20), floorY(455, 20, 12) + 1, at.blockZ(12) + 1);
-            var state = player.level().getBlockState(pos);
-            boolean both = player.level().getBlockState(pos.west(2)).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
-            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false));
-            return both && state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get());
+            var door = com.omori.omorimod.headspace.HeadspaceBlocks.TALK_WALL.get();
+            boolean all = true;
+            for (int dx = -2; dx <= 1; dx++) {
+                for (int dy = 1; dy <= 4; dy++) {
+                    all &= player.level().getBlockState(new BlockPos(at.blockX(20) + dx, floorY(455, 20, 12) + dy, at.blockZ(12) + 1)).is(door) == (dy <= 3);
+                }
+            }
+            return all;
         });
-        step(8, () -> check("...\"The door is locked.\"", sceneLineIs("blackspace.omori.black_space_flavor_text.message_301")));
+        serverCheck(1, "...its right leaf used, at its top", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            BlockPos pos = new BlockPos(at.blockX(20) + 1, floorY(455, 20, 12) + 3, at.blockZ(12) + 1);
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false));
+            return com.omori.omorimod.headspace.Headspace.taking(player);
+        });
+        step(8, () -> check("...nothing said (not \"The door is locked.\")", scene() == null || scene().line() == null));
+        serverUntil(60, "...through them: inside the CHURCH OF SOMETHING (map 456)", player ->
+                com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 456
+                        && com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level()));
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         serverCheck(1, "the BLACK KEY", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
@@ -1414,6 +1429,24 @@ final class BlackSpaceFoesTests {
                 return true;
             });
             step(seenAfter(455, view[0], view[1]), () -> screenshot("omoritest_bs19v_" + view[0] + "_" + view[1] + ".png"));
+        }
+        // Where its flat drawing of round cliffs was put right (the user's six pictures, 2026-12-06): two cliffs' feet,
+        // their corners no longer the snow's white; the snow by three flights' tops and under a cliff's east end, from over
+        // them, nothing dark lying on it; the statues before the church, from before them and along their row; the
+        // lowest cliff's foot and its nook with the lone statue.
+        // {tile, tile, yaw, pitch, blocks over the ground of tile, tile}
+        int[][] put = {{16, 46, 141, 2, 1, 16, 46}, {21, 47, 180, 2, 1, 21, 47}, {13, 50, 180, 55, 6, 13, 50}, {23, 39, 180, 55, 7, 23, 39},
+                {23, 59, 180, 50, 8, 23, 59}, {17, 40, 180, 55, 6, 15, 40}, {17, 15, 180, 5, 1, 17, 15}, {15, 13, 270, 5, 1, 17, 15},
+                {19, 64, 180, 0, 1, 19, 64}, {18, 73, 180, 0, 1, 18, 73}};
+        for (int k = 0; k < put.length; k++) {
+            int[] view = put[k];
+            int n = k + 1;
+            serverCheck(1, "SNOWY HILL put right, " + n + ": from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+                player.connection.teleport(at.blockX(view[0]) + 1, floorY(455, view[5], view[6]) - 1 + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(seenAfter(455, view[0], view[1]), () -> screenshot("omoritest_bs19fix_" + n + ".png"));
         }
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");

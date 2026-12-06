@@ -8,22 +8,29 @@ import java.util.List;
  * bright: what the picture's colours are multiplied by (to look it over; 1 as it is).
  */
 public class Look {
-    public static void main(String[] a) throws Exception {
-        Mesh mesh;
-        if (a[0].equals("inside")) {
-            Inside in = new Inside(Tmap.load(Path.of(a[1]), "456"));
-            in.build(true);
-            mesh = in.mesh;
-        } else {
-            Outside o = new Outside(Tmap.load(Path.of(a[1]), "455"));
-            o.heights();
-            o.terrain();
-            o.pines();
-            o.baskets();
-            o.statues();
-            new ChurchOut(o).build();
-            mesh = o.mesh;
+    /**
+     * The church's inside or SNOWY HILL as its generator builds it. `figures`: with what the mod draws itself standing in
+     * it (the pines, those in the pews), to look at; without, the model as the mod gets it.
+     */
+    static Mesh model(String which, Path dl, boolean figures) throws Exception {
+        if (which.equals("inside")) {
+            Inside in = new Inside(Tmap.load(dl, "456"));
+            in.build(figures);
+            return in.mesh;
         }
+        Outside o = new Outside(Tmap.load(dl, "455"));
+        o.preview = figures;
+        o.heights();
+        o.terrain();
+        o.pines();
+        o.baskets();
+        o.statues();
+        new ChurchOut(o).build();
+        return o.mesh;
+    }
+
+    public static void main(String[] a) throws Exception {
+        Mesh mesh = model(a[0], Path.of(a[1]), true);
         double bright = Double.parseDouble(a[3]);
         int columns = Integer.parseInt(a[4]);
         List<String> names = new ArrayList<>();

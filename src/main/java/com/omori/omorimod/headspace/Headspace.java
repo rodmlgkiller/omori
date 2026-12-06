@@ -561,14 +561,14 @@ public final class Headspace {
                 float[] shift = map.shift(event.x(), event.y());
                 int sx = shift == null ? 0 : Math.round(shift[0]), sz = shift == null ? 0 : Math.round(shift[1]);
                 BlockState talk = (inWay ?HeadspaceBlocks.TALK_WALL : HeadspaceBlocks.TALK).get().defaultBlockState();
-                // (A built map's door: as wide as its way in is, OMORI's hitbox.)
-                int last = event.x();
+                // (A built map's door: as wide as its way in is, OMORI's hitbox; and as tall as it is drawn.)
+                int last = event.x(), tall = map.usedTall(event.x(), event.y());
                 for (HsMap.Transfer t : map.built ? map.transfers : java.util.List.<HsMap.Transfer>of()) {
                     if (t.x0() == event.x() && t.y0() == event.y() && t.y1() == t.y0()) {
                         last = Math.max(last, t.x1());
                     }
                 }
-                for (int tx = event.x(); tx <= last; tx++) for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + 2; y++) {
+                for (int tx = event.x(); tx <= last; tx++) for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + tall; y++) {
                     blocks.put(new BlockPos(at.blockX(tx) + dx + sx, y, at.blockZ(event.y()) + dz + sz), talk);
                 }
             } else if (event.solid() && event.sprite() != null && !map.solid(event.x(), event.y())) {
@@ -1093,10 +1093,7 @@ public final class Headspace {
                 float ax = x + (facing == 4 ? -0.6F : facing == 6 ? 0.6F : 0), ay = y + (facing == 8 ? -0.6F : facing == 2 ? 0.6F : 0);
                 on = facing == face && t.contains(Mth.floor(ax), Mth.floor(ay));
             }
-            // Where maps meet, the way is walked; up a ladder, climbed.
-            // (Not in BLACK SPACE's sequences: their ways out are their own, RAFT's raft asking first.)
-            if (on && !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) && ForestSegments.open(player.server, t.map()) || t.map() == NEIGHBORS_ROOM)
-                    && (inside || !com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level()))) {
+            if (on && wayOpen(player, id, t)) {
                 way = t;
             }
         }
@@ -1108,6 +1105,36 @@ public final class Headspace {
             return;
         }
         afraid(player, id, x, y);
+    }
+
+    /**
+     * Whether a way of a map is one that is gone through from it now. Where maps meet, the way is walked; up a ladder,
+     * climbed. (Not in BLACK SPACE's sequences: their ways out are their own, RAFT's raft asking first; but between a
+     * sequence and the place inside it, SNOWY HILL's church doors.)
+     */
+    private static boolean wayOpen(ServerPlayer player, int id, HsMap.Transfer t) {
+        boolean inside = com.omori.omorimod.blackspace.BlackSpaceSequence.linked(id, t.map());
+        return !HsWorld.seam(id, t.map()) && !HsWorld.climbed(id, t.map()) && (known(t.map()) && ForestSegments.open(player.server, t.map()) || t.map() == NEIGHBORS_ROOM)
+                && (inside || !com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level()));
+    }
+
+    /**
+     * A way used where it stands (its doors right-clicked: SNOWY HILL's church's) and not walked into: gone through
+     * the same, the screen going black first. Whether there is one on that tile, open (or one being gone through).
+     */
+    public static boolean useWay(ServerPlayer player, int id, int tx, int ty) {
+        if (TAKING.containsKey(player.getUUID())) {
+            return true;
+        }
+        HsMap map = map(id);
+        for (HsMap.Transfer t : map == null ? java.util.List.<HsMap.Transfer>of() : map.transfers) {
+            if (t.contains(tx, ty) && wayOpen(player, id, t)) {
+                TAKING.put(player.getUUID(), new Taking(id, t, player.level().getGameTime() + WAY_FADE_TICKS));
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.ScreenFadePayload(WAY_FADE_TICKS));
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

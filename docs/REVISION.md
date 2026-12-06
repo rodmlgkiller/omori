@@ -496,7 +496,7 @@ Outside (455):
 - The FLOWER CROWN lies where OMORI draws it (16 px east of its tile: before the middle of the two doors), is walked
   through and used at its two blocks. In OMORI it is in the way until taken, and is only there on the second visit
   (kept: it is used).
-- The doors: both leaves, a block up (met from the stoop); "locked", then walked into, as before.
+- The doors: both leaves; walked into or used, they lead inside (the review below; at first: used, "locked").
 
 Inside (456):
 - The platform is 10 blocks high (its drawn front: 160 px), its front where OMORI's collision stops one (the north
@@ -532,3 +532,40 @@ Found and not touched (the events' logic as `Bs.java` converted it; proposals):
   the end), its picture changing each time and flipping every 45 frames. The mod: one line, one still picture.
 - The second visit (the hands as steps, BASIL inside SOMETHING, the way out at the top to map 496) is not in the mod.
 - The doors in OMORI: used with the action button, a text, then in.
+
+## The CHURCH OF SOMETHING in 3D: the user's review (2026-12-06)
+
+The user went over SNOWY HILL in the game ("por lo general es un trabajo bien hecho", "extremadamente bueno y
+cuidado") and marked four things, with six screenshots. Done as asked; what I decided on the way is in brackets.
+
+- "el error que mas se repite [...] es una textura que en el juego original en 2d sirve para representar una
+  estructura redondeada dejando ver partes en blanco que corresponderian a la nieve del suelo, en este caso creo que
+  lo mejor sera que edites la texutura para que en vez de eso loopee la parte de la textura que es uniforme para
+  cubrir ese fragmento": the cliffs' feet. Where OMORI shows the lower terrace's snow under a face (the see-through
+  corners outside its foot's curve, under its end columns), the model draws that column's own plain rock, and the foot
+  over it: 28 tiles. [The foot's curved line, its tufts and streaks are kept, as OMORI's art, now on rock; a straight
+  foot, the middle tile all along, is the other way to do it. Where OMORI lays black under an end column's foot: rock
+  too.]
+- The dark fragments lying on the terraces' snow (four of the screenshots) are the same round-cliff art, on the
+  floors: OMORI shades the snow as an edge wherever its flat picture has something else beside it (a cliff's end
+  column a row further back, a wall's foot), and the model's floor goes on there. [Every snow tile's edges are drawn
+  anew from where the model's floor ends, a quarter of a tile at a time, out of OMORI's own edge tiles: 39 tiles.
+  Gone: the slivers, the bands along the walls' feet and at the head of the alcove at the hill's foot. Added: a nook's
+  bit at the hill's two top corners, where two edges meet. Kept: every edge where the floor really ends, the short
+  ones at the notches of the cliffs' tops among them.]
+- "el recortado de el modelo de las estatuas de el exterior podria ser como las del interior": the five stone figures
+  outside are cut in slices two rows of their picture high, as the inside's (they were four: neck and feet lost in a
+  block).
+- "al interactuar con el click derecho en la zona de la puerta tambien lleve al jugador al interior como ocurre cuando
+  se acerca": the church's doors, used, lead inside as walking into them does. [At once, the screen going black as for
+  any way; OMORI's "The door is locked." and its sound are said only if the way is shut. What is used is the two
+  leaves as drawn, three blocks over the stoop (it was two): `"doors"` in headspace/455.json, read from the drawing.
+  A world already made gets those blocks when its server next starts.]
+
+The coverage's count is as it was (34,492 px of OMORI's picture on no face: plain rock); 28,278 px are now drawn
+otherwise on purpose and counted apart (blue in its picture). Checked from above (`tools/church/Tops.java`), with the
+offline camera and in the game (`bs_sequence_19`, `bs19_views`: 86 checks, none failed).
+
+What it taught: a model that gives OMORI's picture back in OMORI's own view can still be wrong from every other one.
+The coverage cannot see it; floors from above and faces from low and from the sides can. That, with the rest of how
+a flat map is read into 3D, is in the skill the user asked for (`omori-map-2d-to-3d`, among the user's own skills).

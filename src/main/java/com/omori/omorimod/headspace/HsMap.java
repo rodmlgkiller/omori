@@ -167,6 +167,14 @@ public final class HsMap {
     }
 
     /**
+     * How many blocks up what is used on tile (x, y) is used (a built map's "doors": SNOWY HILL's church's, as tall as
+     * they are drawn over the stoop before them); two, a tile's height, where none is told.
+     */
+    public int usedTall(int x, int y) {
+        return doors.getOrDefault(y * width + x, 2);
+    }
+
+    /**
      * Whether tile (x, y) is not ground but a cell of a wall's face (a built map's "onWall": the CHURCH OF SOMETHING's
      * back wall, drawn by OMORI over its platform, which OMORI climbs): what OMORI puts on that tile is on the wall.
      */
@@ -226,6 +234,8 @@ public final class HsMap {
     private final java.util.Map<Integer, float[]> shifts = new java.util.HashMap<>();
     /** The tiles of what only comes later in OMORI's story. */
     private final java.util.Set<Integer> later = new java.util.HashSet<>();
+    /** How tall the doors drawn at a way's first tile are (tile -> blocks over what OMORI stands on before them). */
+    private final java.util.Map<Integer, Integer> doors = new java.util.HashMap<>();
     /** OMORI's music there (a sounds' music.<name>), "" none, "-" whatever plays. */
     public final String bgm;
     /** A cliff face's tile (for the sides of raised ground), or -1. */
@@ -299,6 +309,12 @@ public final class HsMap {
             for (JsonElement e : json.getAsJsonArray("later")) {
                 JsonArray a = e.getAsJsonArray();
                 later.add(a.get(1).getAsInt() * width + a.get(0).getAsInt());
+            }
+        }
+        if (json.has("doors")) {
+            for (JsonElement e : json.getAsJsonArray("doors")) {
+                JsonArray a = e.getAsJsonArray();
+                doors.put(a.get(1).getAsInt() * width + a.get(0).getAsInt(), a.get(2).getAsInt());
             }
         }
         cells = new char[width * height];

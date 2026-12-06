@@ -558,6 +558,11 @@ public final class BlackSpace {
         if (row >= 0 && pos.getZ() == at.blockZ(0) + tiles.wallZ()) {
             event = sequence.talkerAt(tx, row);
         }
+        if (event == null && tiles.built && Headspace.useWay(player, map, tx, ty)) {
+            // A built map's doors used (SNOWY HILL's church's): gone through, as when walked into. (OMORI's own event there
+            // says they are locked till the FLOWER CROWN is taken; here they are open: said only were their way shut.)
+            return;
+        }
         if (event == null) {
             event = sequence.talkerAt(tx, ty);
         }

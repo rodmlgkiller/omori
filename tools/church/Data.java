@@ -33,6 +33,8 @@ final class Data {
     final List<int[]> shifts = new ArrayList<>();
     /** {x, y}: tiles of what OMORI's own events only bring later in its story. */
     final List<int[]> later = new ArrayList<>();
+    /** {x, y, blocks}: how tall the doors drawn at a way's first tile are, over what OMORI stands on before them: used that high. */
+    final List<int[]> doors = new ArrayList<>();
     final Atlas atlas = new Atlas();
     final List<String> notes = new ArrayList<>();
 
@@ -229,6 +231,9 @@ final class Data {
         }
         if (!later.isEmpty()) {
             sb.append("\"later\":").append(lists(later)).append(",\n");
+        }
+        if (!doors.isEmpty()) {
+            sb.append("\"doors\":").append(lists(doors)).append(",\n");
         }
         List<int[]> placed = new ArrayList<>();
         for (int[] t : things) {
