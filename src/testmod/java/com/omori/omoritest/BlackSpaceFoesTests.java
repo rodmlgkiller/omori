@@ -245,7 +245,7 @@ final class BlackSpaceFoesTests {
                 && com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(458).events().stream().noneMatch(e -> e.name().equals("Basil")));
         step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
-        for (int[] view : new int[][]{{9, 22, -90, 8, 3}, {40, 23, -90, 6, 3}, {63, 17, 180, -55, 2}, {31, 27, 180, 25, 2}}) {
+        for (int[] view : new int[][]{{9, 22, -90, 8, 3}, {40, 23, -90, 6, 3}, {63, 17, 180, -55, 2}, {31, 27, 180, 25, 2}, {16, 24, 180, 0, 2}, {30, 23, 180, -5, 2}, {20, 31, 180, -8, 3}}) {
             serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(458);
                 player.connection.teleport(at.blockX(view[0]) + 1, at.y() + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
@@ -1255,8 +1255,30 @@ final class BlackSpaceFoesTests {
             player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 14), at.blockZ(14) + 1, 180, 10);
             return true;
         });
+        step(1, () -> SceneScreen.speed = 10);
         step(5, () -> mc.options.keyUp.setDown(true));
-        serverUntil(40, "...up its three steps onto the stoop before them, a block over the snow", player -> player.onGround()
+        // (The FLOWER CROWN lies on the stoop before the doors: asked about by itself as OMORI comes up to it; the user's,
+        // 2026-12-10. No: it stays, and is not asked about again until OMORI has gone away from it.)
+        until(40, "...up its steps: the FLOWER CROWN asked about by itself (\"It has been preserved by the cold.\")",
+                () -> sceneLineIs("blackspace.omori.black_space_rev.message_190"));
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(8, () -> scene().confirm());
+        step(8, () -> check("...asked", sceneLineIs("blackspace.omori.black_space_rev.message_189") && scene().choices().size() == 2));
+        step(1, () -> scene().choose(1));
+        step(10, () -> check("...no: still there", !com.omori.omorimod.client.BlackSpaceClient.switched(455, crown)));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        serverCheck(1, "...nothing to use where it lies (its blocks stood before the doors)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            boolean none = true;
+            for (int dx = 0; dx < 4; dx++) {
+                for (int dy = 1; dy <= 2; dy++) {
+                    none &= !player.level().getBlockState(new BlockPos(at.blockX(19) + dx, floorY(455, 19, 13) + dy, at.blockZ(13))).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get());
+                }
+            }
+            return none;
+        });
+        step(2, () -> mc.options.keyUp.setDown(true));
+        serverUntil(40, "...on the stoop before them, a block over the snow", player -> player.onGround()
                 && Math.abs(player.getY() - (floorY(455, 20, 13) + 1)) < 0.05 && com.omori.omorimod.headspace.Headspace.tileY(455, player.getZ()) < 14);
         step(6, () -> mc.options.keyUp.setDown(false));
         // (Walking on, into its doors: inside the church now, see bs_church.)
@@ -1281,31 +1303,43 @@ final class BlackSpaceFoesTests {
         });
         step(8, () -> check("...\"A statue of a religious figure.\"", sceneLineIs("blackspace.omori.fa_map_flavor.message_12")));
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
-        // The FLOWER CROWN: no, then yes.
-        for (int answer : new int[]{1, 0}) {
-            serverCheck(1, "the FLOWER CROWN", player -> {
-                var at = com.omori.omorimod.headspace.HsWorld.placement(455);
-                player.connection.teleport(at.blockX(19) + 1, floorY(455, 19, 15), at.blockZ(15) + 1, 180, 10);
-                // (It lies on the stoop, a block up, before the middle of the two doors as OMORI draws it: half a tile east
-                // of its own; used there, by either of its two blocks, and walked through: it goes once taken.)
-                BlockPos pos = new BlockPos(at.blockX(19) + (answer == 0 ? 2 : 1), floorY(455, 19, 13) + 1, at.blockZ(13));
-                var state = player.level().getBlockState(pos);
-                boolean there = state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get())
-                        && !(player.level().getBlockState(new BlockPos(at.blockX(19), pos.getY(), pos.getZ())).getBlock() instanceof com.omori.omorimod.headspace.HsBlock);
-                state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-                return there;
-            });
-            step(8, () -> check("...\"A FLOWER CROWN. It has been preserved by the cold.\"", sceneLineIs("blackspace.omori.black_space_rev.message_190")));
-            if (answer == 0) {
-                step(1, () -> screenshot("omoritest_bs19_crown.png"));
+        // The FLOWER CROWN again, after going away from it: yes.
+        serverCheck(1, "(away from the FLOWER CROWN)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20) + 1, floorY(455, 20, 17), at.blockZ(17) + 1, 180, 10);
+            return true;
+        });
+        serverCheck(10, "(and up to it again)", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.connection.teleport(at.blockX(20), floorY(455, 20, 13) + 1, at.blockZ(13) + 1.5, 180, 10);
+            return true;
+        });
+        until(20, "...asked about again", () -> sceneLineIs("blackspace.omori.black_space_rev.message_190"));
+        step(8, () -> screenshot("omoritest_bs19_crown.png"));
+        step(1, () -> scene().confirm());
+        step(8, () -> check("...asked", sceneLineIs("blackspace.omori.black_space_rev.message_189") && scene().choices().size() == 2));
+        step(1, () -> scene().choose(0));
+        step(10, () -> check("...yes: taken", com.omori.omorimod.client.BlackSpaceClient.switched(455, crown)));
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
+        // The picnic basket (the user's, 2026-12-10): used, HEART and JUICE whole again, as at ABBI's.
+        serverCheck(1, "the picnic basket: used", player -> {
+            var map = com.omori.omorimod.headspace.Headspace.map(455);
+            if (map.rests.isEmpty()) {
+                return false;
             }
-            step(1, () -> scene().confirm());
-            step(8, () -> check("...asked", sceneLineIs("blackspace.omori.black_space_rev.message_189") && scene().choices().size() == 2));
-            step(1, () -> scene().choose(answer));
-            step(10, () -> check(answer == 0 ? "...yes: taken" : "...no: still there",
-                    com.omori.omorimod.client.BlackSpaceClient.switched(455, crown) == (answer == 0)));
-            step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
-        }
+            int[] rest = map.rests.get(0);
+            var at = com.omori.omorimod.headspace.HsWorld.placement(455);
+            player.setHealth(3);
+            com.omori.omorimod.juice.JuiceUtil.setCurrentAndSync(player, 1);
+            BlockPos pos = new BlockPos(at.blockX(rest[0]), floorY(455, rest[0], rest[1]) + 1, at.blockZ(rest[1]));
+            player.connection.teleport(pos.getX() + 1, pos.getY() - 1, pos.getZ() + 3.5, 180, 10);
+            var state = player.level().getBlockState(pos);
+            state.useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return state.is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get());
+        });
+        serverCheck(3, "...HEART and JUICE whole again", player -> player.getHealth() == player.getMaxHealth()
+                && com.omori.omorimod.juice.JuiceUtil.get(player).current() == com.omori.omorimod.juice.JuiceUtil.get(player).max());
+        step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         // The church's doors, two tiles wide (OMORI's event is on the first, its hitbox a tile wider) and three blocks tall
         // over the stoop (as drawn), used from the stoop, its back to them (not walking into them): gone through as when
         // walked into, the screen black first; nothing said. (OMORI's own event says "The door is locked." till the

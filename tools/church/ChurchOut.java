@@ -208,11 +208,49 @@ final class ChurchOut {
         return out;
     }
 
-    /** The drawing's front window made shorter (a row of its panes left out), to go under the lower side eaves. */
+    /**
+     * The drawing's front window made shorter (a row of its panes left out), to go under the lower side eaves: the
+     * window alone (its glass, the light gap and the thin frame line round it, its sill), nothing of the front wall
+     * drawn in the corners of its rectangle (those boards and the eaves' shadow across them broke the side wall's own
+     * lines; the user's, 2026-12-10: "no estan recortados adecuadamente y rompen el patron de las lineas de la pared").
+     */
     private Img sideWindow() {
         Img win = new Img(38, 62);
         win.blit(pic.sub(546, 317, 38, 33).loose(), 0, 0);
         win.blit(pic.sub(546, 377, 38, 29).loose(), 0, 33);
+        int sill = 55, line = pic.get(546, 385);
+        // (Its glass: the dark that hangs together from its middle; not the boards' lines, as dark in the eaves' shadow.)
+        boolean[][] glass = new boolean[win.w][win.h];
+        java.util.ArrayDeque<int[]> open = new java.util.ArrayDeque<>();
+        open.add(new int[]{win.w / 2, 30});
+        while (!open.isEmpty()) {
+            int[] p = open.poll();
+            if (p[0] < 0 || p[0] >= win.w || p[1] < 0 || p[1] >= sill || glass[p[0]][p[1]] || (win.get(p[0], p[1]) >> 16 & 255) >= 0x40) {
+                continue;
+            }
+            glass[p[0]][p[1]] = true;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                open.add(new int[]{p[0] + d[0], p[1] + d[1]});
+            }
+        }
+        for (int j = 0; j < sill; j++) {
+            for (int i = 0; i < win.w; i++) {
+                if (glass[i][j]) {
+                    continue;
+                }
+                double near = 99;
+                for (int dj = -4; dj <= 4; dj++) {
+                    for (int di = -4; di <= 4; di++) {
+                        int a = i + di, b = Math.min(j + dj, sill - 1);
+                        if (a >= 0 && a < win.w && b >= 0 && glass[a][b]) {
+                            near = Math.min(near, Math.hypot(di, dj));
+                        }
+                    }
+                }
+                // (Its frame line three px out from the glass; the wall's light between them; beyond it nothing.)
+                win.set(i, j, near > 3.5 ? 0 : near >= 2.9 ? line : 0xFFEDEDED);
+            }
+        }
         return win;
     }
 

@@ -580,3 +580,19 @@ of a face (plain rim and rock), and OMORI's see-through shading is not laid on a
 column is its own rock to its foot. Only this cliff has that pattern; the others' ends were looked at and left.]
 Coverage: 34,492 px on no face as before; 32,041 px drawn otherwise on purpose. `bs_sequence_19`, `bs19_views`: 88
 checks, none failed. Sheet: `docs/church/8_revision_extremo_del_risco.png`.
+
+### The user's review of 2026-12-10
+
+- "en la puerta tiene 8 cajas de interaccion que bloquean la interaccion con la puerta ... haz que la corona de flores se
+  interactue sola al acercarte a ella": the FLOWER CROWN has no blocks to use any more; it is asked about by itself as
+  OMORI comes within a tile of it, and again only after going two tiles away (`BlackSpace.metByComingNear`). The doors
+  behind it are free to use from the front.
+- "haz que el picnic que hay en blanco y negro cure y recupere juice como el de la pelea contra abbi": the basket
+  (generator: `"rests"`) is used: HEART and JUICE whole again, ABBI's picnic's sound and words. [It does not set where
+  OMORI comes back to, as ABBI's does.]
+- "las vidrieras de los laterales de la iglesia por fuera ... no estan recortados adecuadamente y rompen el patron de las
+  lineas de la pared": the side windows were the front window's whole rectangle, with the front wall's boards and the
+  eaves' shadow in its corners. Now only the window is cut (`ChurchOut.sideWindow`: its glass, the gap and frame line
+  round it, its sill); the side wall's own boards run up to it.
+- "tambien cambia el cielo de la church of something con el mismo formato": its backdrop is drawn as the Vast Forest's
+  sky is (`client/SkyBox.wide`), as the other sequences'.

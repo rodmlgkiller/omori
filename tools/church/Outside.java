@@ -1045,6 +1045,8 @@ final class Outside {
             Img img = (Img) p[0];
             int x = (int) p[1], y = (int) p[2], plane = 32 * y + 16;
             d.things.add(new int[]{d.picture(img), 0, img.w, img.h, 32 * x, plane - img.h, plane, 6, 0, 0});
+            // (Rested at, as ABBI's: the user's, 2026-12-10.)
+            d.rests.add(new int[]{x, y});
         }
         // The stoop before the doors: a block over the snow; the doors themselves are met from on it.
         for (int x = 19; x <= 20; x++) {

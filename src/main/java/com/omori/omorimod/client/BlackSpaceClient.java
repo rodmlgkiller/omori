@@ -396,7 +396,16 @@ public final class BlackSpaceClient {
                 BlackSpaceSequence.Parallax p = sequence.parallax();
                 float ticks = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
                 ResourceLocation texture = OmoriSprites.rl("textures/blackspace/parallax/" + p.name() + ".png");
-                SkyBox.draw(pose, buffers, texture, PIXELS_PER_BLOCK, ticks * 1.5F * p.sx() / 512, ticks * 1.5F * p.sy() / 512);
+                float du = ticks * 1.5F * p.sx() / 512, dv = ticks * 1.5F * p.sy() / 512;
+                if (sequence.map() == 458) {
+                    // WATERMELON's: a view (a sky over a far wood), its wood's foot at the eye's height; twice round.
+                    SkyBox.horizon(pose, buffers, texture, 2, 600);
+                } else if (sequence.map() == 464) {
+                    SkyBox.draw(pose, buffers, texture, PIXELS_PER_BLOCK, du, dv);
+                } else {
+                    // (As the Vast Forest's sky: its picture some four times as big as it was: scrolled as much slower.)
+                    SkyBox.wide(pose, buffers, texture, du * 0.25F, dv * 0.25F);
+                }
             }
             return;
         }

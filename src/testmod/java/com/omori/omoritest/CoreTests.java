@@ -2120,6 +2120,25 @@ final class CoreTests {
                 && player.getZ() < -6);
         step(1, () -> SceneScreen.speed = 1);
 
+        section("forest_sky");
+        // The Vast Forest's sky going by (the user's, 2026-12-10: "que en el vast forest el cielo este animado como esta
+        // tambien en el blackspace").
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(89, 10.5F, 27.5F, 12, 0, -25));
+        float[] sky = new float[1];
+        step(60, () -> {
+            sky[0] = com.omori.omorimod.client.NeighborsRoomEffects.driftForTests();
+            screenshot("omoritest_forest_sky_1.png");
+        });
+        step(100, () -> {
+            float now = com.omori.omorimod.client.NeighborsRoomEffects.driftForTests();
+            LOGGER.info("[OMORITEST] the sky's drift: {} then {}", sky[0], now);
+            check("the Vast Forest's sky has gone by in five seconds", Math.abs(now - sky[0]) > 0.03F && Math.abs(now - sky[0]) < 0.2F);
+            screenshot("omoritest_forest_sky_2.png");
+        });
+        commands(1, "gamemode survival");
+
         section("forest_spots");
         // Only the places being worked on: the playground's entrance (walked through), its ledges, its picnic and
         // bench, the stairs to OTHERWORLD, the stump.

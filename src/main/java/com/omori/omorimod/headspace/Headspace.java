@@ -552,7 +552,10 @@ public final class Headspace {
             // (On what is built on its tile: the stoop before the church's doors.)
             int ground = 2 * map.level(event.x(), event.y()) + Mth.ceil(map.raised(event.x(), event.y()));
             double cx = at.blockX(event.x()) + 1, cz = at.blockZ(event.y()) + 1;
-            if (event.talks() && event.trigger() == 0) {
+            if (com.omori.omorimod.blackspace.BlackSpace.metByComingNear(map, event)) {
+                // (Nothing to use: it is met by coming up to it. The FLOWER CROWN before the church's doors, whose blocks
+                // were in the way of the doors behind it.)
+            } else if (event.talks() && event.trigger() == 0) {
                 // What says something: used where it stands (its tile's blocks, two high); walked through, but in a wall
                 // or someone standing there.
                 // (In a built map, not what is gone once used: its blocks could not go with it. The FLOWER CROWN.)
@@ -574,6 +577,13 @@ public final class Headspace {
             } else if (event.solid() && event.sprite() != null && !map.solid(event.x(), event.y())) {
                 // Someone standing there: in the way, as a tree's trunk.
                 box(blocks, cx - 0.4, ground + 1, cz - 0.4, cx + 0.4, ground + 3, cz + 0.4);
+            }
+        }
+        for (int[] rest : map.rests) {
+            // A picnic rested at (SNOWY HILL's basket): used on its tile, two blocks up.
+            int ground = 2 * map.level(rest[0], rest[1]);
+            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + 2; y++) {
+                blocks.put(new BlockPos(at.blockX(rest[0]) + dx, y, at.blockZ(rest[1]) + dz), HeadspaceBlocks.TALK.get().defaultBlockState());
             }
         }
         for (int[] p : PICNICS) {

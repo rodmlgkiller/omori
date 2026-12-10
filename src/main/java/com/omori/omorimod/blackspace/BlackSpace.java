@@ -521,6 +521,21 @@ public final class BlackSpace {
                 act(player, sequence, touched);
             }
         }
+        // Come up to what is met so (the FLOWER CROWN): asked about once, and again only after going away from it.
+        com.omori.omorimod.headspace.HsMap tiles = Headspace.map(map);
+        for (BlackSpaceSequence.Event event : tiles.built ? sequence.events() : List.<BlackSpaceSequence.Event>of()) {
+            if (!metByComingNear(tiles, event) || !stillThere(player, sequence, event)) {
+                continue;
+            }
+            float[] shift = tiles.shift(event.x(), event.y());
+            double far = Math.hypot(x - (event.x() + 0.5 + (shift == null ? 0 : shift[0] / 2)), y - (event.y() + 0.5 + (shift == null ? 0 : shift[1] / 2)));
+            Set<String> came = CAME_NEAR.computeIfAbsent(player.getUUID(), u -> new HashSet<>());
+            if (far > GONE_AWAY) {
+                came.remove(event.key(sequence.map()));
+            } else if (far < COME_NEAR && came.add(event.key(sequence.map()))) {
+                act(player, sequence, event);
+            }
+        }
         BlackSpaceProgress progress = progress(player);
         if (keyThere(progress, sequence) && !sequence.keyGiven() && near(x, y, sequence.key(), KEY_REACH)) {
             set(player, progress.withKeyFound(sequence.index()));
@@ -542,6 +557,33 @@ public final class BlackSpace {
         return false;
     }
 
+    /**
+     * Whether that event of a built map is met by coming up to it, not used: what is asked about and gone once taken
+     * (SNOWY HILL's FLOWER CROWN, before the middle of the church's doors: the blocks it was used by stood in the way
+     * of the doors behind it; the user's, 2026-12-10: "haz que la corona de flores se interactue sola al acercarte a ella").
+     */
+    public static boolean metByComingNear(com.omori.omorimod.headspace.HsMap map, BlackSpaceSequence.Event event) {
+        return map.built && event.trigger() == 0 && event.talks() && event.goesOnceUsed() && event.ask() != null;
+    }
+
+    /** Who has come up to what (an event's key) and not gone away from it since: it is not asked about again until then. */
+    private static final Map<UUID, Set<String>> CAME_NEAR = new HashMap<>();
+    /** How near such a thing is come to (tiles), and how far gone away from. */
+    private static final double COME_NEAR = 0.95, GONE_AWAY = 1.8;
+
+    /**
+     * A picnic rested at (SNOWY HILL's basket; the user's: "haz que el picnic que hay en blanco y negro cure y recupere
+     * juice como el de la pelea contra abbi"): HEART and JUICE whole again, its sound, its words (abyss/AbyssFigure.rest's).
+     */
+    private static void rest(ServerPlayer player) {
+        player.setHealth(player.getMaxHealth());
+        if (JuiceUtil.isOmori(player)) {
+            JuiceUtil.setCurrentAndSync(player, JuiceUtil.get(player).max());
+        }
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.PICNIC.get(), SoundSource.PLAYERS, 1, 0.8F);
+        OmoriMessages.show(player, Component.translatable("abyss." + OmoriMod.MOD_ID + ".picnic"));
+    }
+
     /** Something in a sequence used (headspace/HsBlock TALK, on its tile): what it says. */
     public static void talk(ServerPlayer player, BlockPos pos) {
         int map = Headspace.mapAt(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
@@ -552,6 +594,12 @@ public final class BlackSpace {
         int tx = Mth.floor(Headspace.tileX(map, pos.getX() + 0.5)), ty = Mth.floor(Headspace.tileY(map, pos.getZ() + 0.5));
         com.omori.omorimod.headspace.HsMap tiles = Headspace.map(map);
         HsWorld.Placement at = HsWorld.placement(map);
+        for (int[] rest : tiles.rests) {
+            if (rest[0] == tx && rest[1] == ty) {
+                rest(player);
+                return;
+            }
+        }
         BlackSpaceSequence.Event event = null;
         // What is up a wall (the CHURCH OF SOMETHING's far one, SOMETHING on it): which of its tiles, by how high the block is.
         int row = tiles.wallRow(pos.getY() - at.y() - 1);

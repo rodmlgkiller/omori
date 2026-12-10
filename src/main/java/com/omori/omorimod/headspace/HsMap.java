@@ -236,6 +236,8 @@ public final class HsMap {
     private final java.util.Set<Integer> later = new java.util.HashSet<>();
     /** How tall the doors drawn at a way's first tile are (tile -> blocks over what OMORI stands on before them). */
     private final java.util.Map<Integer, Integer> doors = new java.util.HashMap<>();
+    /** The tiles where a picnic stands that is rested at (a built map's "rests": SNOWY HILL's basket). */
+    public final java.util.List<int[]> rests = new java.util.ArrayList<>();
     /** OMORI's music there (a sounds' music.<name>), "" none, "-" whatever plays. */
     public final String bgm;
     /** A cliff face's tile (for the sides of raised ground), or -1. */
@@ -309,6 +311,12 @@ public final class HsMap {
             for (JsonElement e : json.getAsJsonArray("later")) {
                 JsonArray a = e.getAsJsonArray();
                 later.add(a.get(1).getAsInt() * width + a.get(0).getAsInt());
+            }
+        }
+        if (json.has("rests")) {
+            for (JsonElement e : json.getAsJsonArray("rests")) {
+                JsonArray a = e.getAsJsonArray();
+                rests.add(new int[]{a.get(0).getAsInt(), a.get(1).getAsInt()});
             }
         }
         if (json.has("doors")) {

@@ -179,3 +179,18 @@ To make them the maps' own, `BakeLevels.java` writes each tile's `level` and `ki
 then run `Unface.java` on those maps (a cliff lowered to the ground shows its face flat, a raised corner its edge). A
 game running meanwhile reads the emptied file again (its maps already as they are now); its grounds' pictures are the
 new ones once it is started again.
+
+## BLACK SPACE's sequences gone over (2026-12-10)
+
+- `NoBlack.java`: a sequence's ground without the black round what is drawn on it (the black that hangs together from
+  the picture's edges made see-through), so its place floats in its parallax. Run on CAT DISSECTION (451). Run it again
+  after `Hs` for that map:
+
+      java tools/headspace/NoBlack.java <omori/src/main/resources/assets/omori> 451
+
+- `Watermelon.java`: WATERMELON (458) cut again: every tree OMORI's own stamp, by itself, its inside black; its tufts
+  standing; nothing drawn on its ground; its clouds kept. It rewrites `headspace/458.json`'s things and
+  `458_things.png` / `458.png`. Run it after `Hs` for that map (it needs `maps/map458.json`, `maps/BS_BasilDeathTrap.json`
+  and that tileset's picture in the work dir):
+
+      java -cp gson.jar tools/headspace/Watermelon.java <workDir> <omori/src/main/resources/assets/omori>

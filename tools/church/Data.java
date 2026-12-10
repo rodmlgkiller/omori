@@ -35,6 +35,8 @@ final class Data {
     final List<int[]> later = new ArrayList<>();
     /** {x, y, blocks}: how tall the doors drawn at a way's first tile are, over what OMORI stands on before them: used that high. */
     final List<int[]> doors = new ArrayList<>();
+    /** {x, y}: tiles where a picnic stands that is rested at (used: HEART and JUICE whole again). */
+    final List<int[]> rests = new ArrayList<>();
     final Atlas atlas = new Atlas();
     final List<String> notes = new ArrayList<>();
 
@@ -234,6 +236,9 @@ final class Data {
         }
         if (!doors.isEmpty()) {
             sb.append("\"doors\":").append(lists(doors)).append(",\n");
+        }
+        if (!rests.isEmpty()) {
+            sb.append("\"rests\":").append(lists(rests)).append(",\n");
         }
         List<int[]> placed = new ArrayList<>();
         for (int[] t : things) {

@@ -25,6 +25,13 @@ public class NeighborsRoomEffects extends DimensionSpecialEffects {
     private static final ResourceLocation SPACE = OmoriSprites.rl("textures/neighbors/space.png");
     /** Half the sky box's side; the picture (1023 x 397) across each side, repeated up and down. */
     private static final float SIZE = 100, REPEAT_V = 1023 / 397F;
+    /** How fast it goes by (pictures a tick: as BLACK SPACE's PLAYGROUND scrolls this same picture, OMORI's -1, on a box as big) and how far it has gone. */
+    private static final float DRIFT = -1.5F / 512 * 0.25F;
+    private static float drift;
+    /** For tests. */
+    public static float driftForTests() {
+        return drift;
+    }
 
     public NeighborsRoomEffects() {
         super(Float.NaN, false, SkyType.NONE, false, false);
@@ -51,6 +58,9 @@ public class NeighborsRoomEffects extends DimensionSpecialEffects {
         RenderSystem.setShaderColor(1, 1, 1, 1);
         RenderSystem.depthMask(false);
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        // Going by, as OMORI's own does (its parallax scrolls sideways; the user's, 2026-12-10: "que en el vast forest el
+        // cielo este animado como esta tambien en el blackspace"): round the four sides, and across the top and the bottom.
+        drift = 1 + (level.getGameTime() % 1_000_000L + partialTick) * DRIFT % 1;
         float s = SIZE;
         // Four sides (seen from inside), then the top and the bottom.
         face(buffer, m, -s, -s, -s, s, -s, -s, s, s, -s, -s, s, -s);
@@ -83,10 +93,10 @@ public class NeighborsRoomEffects extends DimensionSpecialEffects {
     /** A side from its bottom-left corner, counter-clockwise; the picture once across, its height kept. */
     private static void face(BufferBuilder buffer, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1,
                              float x2, float y2, float z2, float x3, float y3, float z3) {
-        buffer.addVertex(m, x0, y0, z0).setUv(0, REPEAT_V);
-        buffer.addVertex(m, x1, y1, z1).setUv(1, REPEAT_V);
-        buffer.addVertex(m, x2, y2, z2).setUv(1, 0);
-        buffer.addVertex(m, x3, y3, z3).setUv(0, 0);
+        buffer.addVertex(m, x0, y0, z0).setUv(drift, REPEAT_V);
+        buffer.addVertex(m, x1, y1, z1).setUv(drift + 1, REPEAT_V);
+        buffer.addVertex(m, x2, y2, z2).setUv(drift + 1, 0);
+        buffer.addVertex(m, x3, y3, z3).setUv(drift, 0);
     }
 
     @Override
