@@ -197,6 +197,14 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
         pose.translate(0, 0, -0.01F);
         font.drawInBatch(text, x, 0, main, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0x80000000, LightTexture.FULL_BRIGHT);
         if (fast) {
+            // (Its dark ground on under its sign too: the sign on it as its figures are, not out over whatever is behind.)
+            org.joml.Matrix4f under = pose.last().pose();
+            com.mojang.blaze3d.vertex.VertexConsumer ground = buffers.getBuffer(RenderType.textBackground());
+            float g0 = x + wide + 1, g1 = x + wide + 3 + FAST_W + 2;
+            ground.addVertex(under, g0, 9, 0.01F).setColor(0x80000000).setLight(LightTexture.FULL_BRIGHT);
+            ground.addVertex(under, g1, 9, 0.01F).setColor(0x80000000).setLight(LightTexture.FULL_BRIGHT);
+            ground.addVertex(under, g1, -1, 0.01F).setColor(0x80000000).setLight(LightTexture.FULL_BRIGHT);
+            ground.addVertex(under, g0, -1, 0.01F).setColor(0x80000000).setLight(LightTexture.FULL_BRIGHT);
             // (Its pink over its dark ground, not under it, where the ground, drawn last of all, dims it: the ground drawn
             // now, then its figures once more, a hair nearer (towards the eye is up this way), as its sign is.)
             if (buffers instanceof MultiBufferSource.BufferSource all) {
