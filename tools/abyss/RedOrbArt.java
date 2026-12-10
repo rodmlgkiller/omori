@@ -15,6 +15,8 @@ import java.util.Random;
  * little off its place; a cell is what is nearest its point), the web where two cells' points are about as near
  * (thicker here, thinner there), each cell dark red at its rim to bright red in its middle (OMORI's reds), some
  * cells brighter than others;</li>
+ * <li>red_orb_shell.png: that skin's web alone, nothing where its cells are (the user's, 2026-12-10: "rehacerlo para
+ * que sea hueco y dentro tenga una esfera roja"): the cage the ball is now, what glows inside it seen through it;</li>
  * <li>red_orb_halo.png (128 x 128): a round glow, bright in its middle, nothing at its edge (added to what is behind it);</li>
  * <li>red_orb_root.png (16 x 16): its roots' black, a little red in it.</li>
  * </ul>
@@ -49,7 +51,8 @@ public class RedOrbArt {
             reach[i] = APART * (0.40 + 0.22 * random.nextDouble());
         }
         BufferedImage orb = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
-        int web = 0;
+        BufferedImage shell = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
+        int web = 0, cage = 0;
         for (int py = 0; py < H; py++) {
             double polar = (py + 0.5) / H * Math.PI, sy = Math.cos(polar), sr = Math.sin(polar);
             for (int px = 0; px < W; px++) {
@@ -94,9 +97,20 @@ public class RedOrbArt {
                     b = (int) (4 + 10 * glow + 14 * hot);
                 }
                 orb.setRGB(px, py, 0xFF000000 | r << 16 | g << 8 | b);
+                // Its cage alone (the ball hollow: nothing where a cell is): its strands black, red at their edges, where
+                // the light of what is inside it falls on them.
+                // (Thinner than the skin's web: only where two cells meet, so more is seen through it.)
+                double lip = (between - thick * 0.55) / (thick * 0.5);
+                if (lip <= 1) {
+                    lip = Math.max(0, lip);
+                    cage++;
+                    shell.setRGB(px, py, 0xFF000000 | (int) (12 + 150 * lip * lip) << 16 | (int) (2 + 10 * lip) << 8 | (int) (4 + 8 * lip));
+                }
             }
         }
         ImageIO.write(orb, "png", new File(dir, "red_orb.png"));
+        ImageIO.write(shell, "png", new File(dir, "red_orb_shell.png"));
+        System.out.printf(java.util.Locale.ROOT, "red_orb_shell.png: %.0f%% of it cage%n", 100.0 * cage / (W * H));
         System.out.printf(java.util.Locale.ROOT, "red_orb.png: %d cells, %.0f%% of it web%n", CELLS, 100.0 * web / (W * H));
 
         BufferedImage halo = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);

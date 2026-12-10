@@ -212,6 +212,7 @@
   "abyss.bs_loop7": {"sounds": [{"name": "omori:abyss/bs_loop7", "stream": true}]},
   "abyss.ba_roar": {"sounds": ["omori:abyss/ba_roar"]},
   "abyss.se_evil9": {"sounds": ["omori:abyss/se_evil9"]},
+  "abyss.orb_heartbeat": {"sounds": ["omori:abyss/orb_heartbeat"]},
   "abyss.se_little_basil1": {"sounds": ["omori:abyss/se_little_basil1"]},
   "abyss.ft_gloop": {"sounds": ["omori:abyss/ft_gloop"]},
   "abyss.gen_poke": {"sounds": ["omori:abyss/gen_poke"]},

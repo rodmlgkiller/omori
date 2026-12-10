@@ -43,7 +43,7 @@ public final class RedOrb {
     public static final AbyssLayout.Floor FLOOR = AbyssLayout.Floor.LOWER_3;
     /** Its middle (blocks; how far over the floor's top), and how big it is. */
     public static final double X = 13.5, Z = 55.0, UP = 2.1;
-    public static final float RADIUS = 1.35F;
+    public static final float RADIUS = 0.945F;
     /** How near (blocks, along the floor) an OMORI comes before it is drawn into it. */
     public static final double NEAR = 5.5;
     /** Its scene never over (its client gone silent): let go after this long all the same (ticks). */

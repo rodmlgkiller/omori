@@ -29,12 +29,20 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
 /**
- * THE ABYSS's red sphere (abyss/RedOrb), drawn for whoever has not absorbed it: a smooth ball (the user's: "esta si que
- * no tiene que seguir el estilo de minecraft"), its skin OMORI's FACES OF OMORI sphere's manner all the way round it
- * (tools/abyss/RedOrbArt: a black web, the cells between its strands glowing red), turning slowly, breathing, its cells
- * flickering; brighter where it faces whoever looks (a ball, not a disc); its red glow round it and on the floor under
- * it (added to what is behind: seen in the dark); black roots out of it into the rock round it.
+ * THE ABYSS's red sphere (abyss/RedOrb), drawn for whoever has not absorbed it. As the user had it remade (2026-12-10:
+ * "rehacerlo para que sea hueco y dentro tenga una esfera roja emitiendo luz roja brillante, sea un 30% mas pequeño y lata
+ * como un corazon haciendo ruidos de corazon y generando ondas de pulsaciones al latir", "conectado mediante arterias
+ * negras a las superficies cercanas goteando liquido negro"): a hollow cage (the black web of OMORI's FACES OF OMORI
+ * sphere, tools/abyss/RedOrbArt, nothing between its strands), turning slowly; inside it a ball of bright red light, its
+ * glow round it and on the floor; it beats as a heart (two thumps a beat: the ball swells, the cage a little, the light
+ * flares), heard (OMORI's own heartbeat, one beat of it, slow), each thump sending a wave of light out along the floor
+ * and round it; black arteries from it to whatever really stands round it (found once, by looking: {@link #fit}), each
+ * beat's push going out along them; black drips off them, falls, and stains what it lands on.
  * <p>
  * Absorbed ({@link #absorb}, its scene's: client/AbyssScenes; the user's: "el orbe mejor haz que explote en
  * particulas y estas sean absorvidas por omori"; where each piece is at each moment: client/OrbBurst): it gathers itself
@@ -48,6 +56,7 @@ import org.joml.Vector3f;
 public final class RedOrbRenderer {
 
     private static final ResourceLocation SKIN = OmoriSprites.rl("textures/entity/abyss/red_orb.png");
+    private static final ResourceLocation SHELL = OmoriSprites.rl("textures/entity/abyss/red_orb_shell.png");
     private static final ResourceLocation HALO = OmoriSprites.rl("textures/entity/abyss/red_orb_halo.png");
     private static final ResourceLocation ROOT = OmoriSprites.rl("textures/entity/abyss/red_orb_root.png");
     /** The ball's faces: so many round it, so many from its top to its bottom (client/OrbBurst's, whose shards they become). */
@@ -166,7 +175,11 @@ public final class RedOrbRenderer {
         }
         // Whole. (Being absorbed: gathering itself for its bursting.)
         float c = since < 0 ? 0 : Math.min(1, since / OrbBurst.CHARGE_MS);
-        float radius = RedOrb.RADIUS * (1 + 0.02F * Mth.sin(time * 1.3F) * (1 - c)) * OrbBurst.chargeSize(c);
+        long now = Freeze.now();
+        float phase = (float) (now % BEAT_MS) / BEAT_MS, beat = beat(phase);
+        heard(mc, now, middle);
+        fit(mc.level, cam, middle);
+        float radius = RedOrb.RADIUS * (1 + 0.045F * beat) * OrbBurst.chargeSize(c);
         float spin = since < 0 ? time * 0.16F : spinStart + 0.16F * since / 1000F + OrbBurst.chargeSpin(c);
         if (since >= 0) {
             Vector3f shake = OrbBurst.chargeShake(since, new Vector3f());
@@ -174,51 +187,260 @@ public final class RedOrbRenderer {
             cy += shake.y;
             cz += shake.z;
         }
+        float floor = (float) (RedOrb.FLOOR.y + 1.04 - cam.y);
 
-        roots(buffers, pose, cx, cy, cz);
-        // Its skin (each point of it where the ball has it now), lit from the camera; then its cells' glow over it.
+        roots(buffers, pose, cx, cy, cz, phase);
+        drips(buffers, pose, cx, cy, cz, time, right, up);
+        // Its cage (each point of it where the ball has it now): black strands, nothing between them; redder with each beat.
         Vector3f[][] at = new Vector3f[DOWN + 1][AROUND + 1];
-        float[][] lit = new float[DOWN + 1][AROUND + 1];
-        Vector3f toCam = new Vector3f(-cx, -cy, -cz).normalize();
         float cos = Mth.cos(spin), sin = Mth.sin(spin);
         for (int j = 0; j <= DOWN; j++) {
             for (int i = 0; i <= AROUND; i++) {
                 float[] u = UNIT[j][i];
-                Vector3f n = new Vector3f(u[0] * cos - u[2] * sin, u[1], u[0] * sin + u[2] * cos);
-                float flicker = 0.9F + 0.1F * Mth.sin(time * 2.1F + 5 * u[0] + 3 * u[1] + 4 * u[2]);
-                lit[j][i] = Math.min(1.25F, (0.56F + 0.44F * Math.max(0, n.dot(toCam))) * flicker + 0.45F * c * c);
-                at[j][i] = n.mul(radius).add(cx, cy, cz);
+                at[j][i] = new Vector3f(u[0] * cos - u[2] * sin, u[1], u[0] * sin + u[2] * cos).mul(radius).add(cx, cy, cz);
             }
         }
-        VertexConsumer out = buffers.getBuffer(RenderType.text(SKIN));
+        RenderType cage = RenderType.entityCutoutNoCull(SHELL);
+        VertexConsumer out = buffers.getBuffer(cage);
+        float lit = Math.min(1, 0.6F + 0.4F * beat + 0.4F * c * c);
         for (int j = 0; j < DOWN; j++) {
             for (int i = 0; i < AROUND; i++) {
-                skin(out, pose, at[j][i], lit[j][i], i, j);
-                skin(out, pose, at[j][i + 1], lit[j][i + 1], i + 1, j);
-                skin(out, pose, at[j + 1][i + 1], lit[j + 1][i + 1], i + 1, j + 1);
-                skin(out, pose, at[j + 1][i], lit[j + 1][i], i, j + 1);
+                shell(out, pose, at[j][i], lit, i, j);
+                shell(out, pose, at[j][i + 1], lit, i + 1, j);
+                shell(out, pose, at[j + 1][i + 1], lit, i + 1, j + 1);
+                shell(out, pose, at[j + 1][i], lit, i, j + 1);
                 drawnForTests++;
             }
         }
-        buffers.endBatch(RenderType.text(SKIN));
-        float pulse = 0.55F + 0.2F * Mth.sin(time * 1.7F) + 1.3F * c * c;
-        out = buffers.getBuffer(RenderType.eyes(SKIN));
-        for (int j = 0; j < DOWN; j++) {
-            for (int i = 0; i < AROUND; i++) {
-                glow(out, pose, at[j][i], cx, cy, cz, pulse * lit[j][i], i, j);
-                glow(out, pose, at[j][i + 1], cx, cy, cz, pulse * lit[j][i + 1], i + 1, j);
-                glow(out, pose, at[j + 1][i + 1], cx, cy, cz, pulse * lit[j + 1][i + 1], i + 1, j + 1);
-                glow(out, pose, at[j + 1][i], cx, cy, cz, pulse * lit[j + 1][i], i, j + 1);
+        buffers.endBatch(cage);
+
+        // What is inside it: a ball of red light, swelling with each beat (white-hot in its middle); its glow round it
+        // and on the floor under it, brighter with each beat (and as it gathers itself); the waves each beat sends out.
+        out = buffers.getBuffer(RenderType.eyes(HALO));
+        float core = RedOrb.RADIUS * CORE * (1 + 0.24F * beat) * OrbBurst.chargeSize(c), hot = 0.75F + 0.25F * beat + 0.5F * c * c;
+        ball(out, pose, cx, cy, cz, core, 0.6F * hot, RED, GREEN, BLUE);
+        ball(out, pose, cx, cy, cz, core * 0.7F, 0.5F * hot, 255, 70, 45);
+        billboard(out, pose, cx, cy, cz, right, up, core * 1.15F, hot, 255, 190, 150);
+        billboard(out, pose, cx, cy, cz, right, up, core * 2.6F, hot, 255, 60, 40);
+        billboard(out, pose, cx, cy, cz, right, up, RedOrb.RADIUS * (4.3F + 0.9F * beat + 1.5F * c), 0.7F + 0.35F * beat + 0.45F * c, RED, GREEN, BLUE);
+        floorGlow(out, pose, cx, floor, cz, 5.6F + 0.9F * beat + 1.2F * c, 0.5F + 0.3F * beat + 0.3F * c);
+        int waves = 0;
+        for (int k = 0; k < 3; k++) {
+            // (Its beat's two thumps: the second a fainter wave.)
+            for (int thump = 0; thump < 2; thump++) {
+                float age = ((phase + k) * BEAT_MS - (thump == 0 ? LUB_MS : DUB_MS)) / 1000F;
+                if (age < 0 || age > WAVE_S) {
+                    continue;
+                }
+                float f = age / WAVE_S, far = core + WAVE_SPEED * age * (1 - 0.25F * f), strong = (thump == 0 ? 0.8F : 0.4F) * (float) Math.pow(1 - f, 1.5);
+                float wide = 0.25F + 0.9F * f;
+                ring(out, pose, cx, floor + 0.01F, cz, new Vector3f(1, 0, 0), new Vector3f(0, 0, 1), far, wide, strong);
+                ring(out, pose, cx, cy, cz, right, up, far, wide, strong * 0.55F);
+                waves++;
             }
         }
-        buffers.endBatch(RenderType.eyes(SKIN));
-
-        // Its glow: round it, and on the floor under it (both more as it gathers itself).
-        out = buffers.getBuffer(RenderType.eyes(HALO));
-        float breath = 0.82F + 0.18F * Mth.sin(time * 1.3F);
-        billboard(out, pose, cx, cy, cz, right, up, RedOrb.RADIUS * (3.1F + 1.1F * c), breath * 0.75F + 0.45F * c, RED, GREEN, BLUE);
-        floorGlow(out, pose, cx, (float) (RedOrb.FLOOR.y + 1.04 - cam.y), cz, 4.6F + 1.2F * c, 0.5F * breath + 0.3F * c);
+        wavesForTests = waves;
         buffers.endBatch(RenderType.eyes(HALO));
+    }
+
+    /** Its heart's beat: how long one takes, when in it its two thumps come (as its sound has them, played so slow), and how its waves go. */
+    public static final int BEAT_MS = 1300, LUB_MS = 85, DUB_MS = 500;
+    private static final float WAVE_S = 2.2F, WAVE_SPEED = 3.4F, CORE = 0.52F, HEART_PITCH = 0.6F;
+    private static long lastBeat = -1;
+    /** For tests: how many beats of it were heard, how many of its waves were drawn last frame, how many of its drops. */
+    public static int beatsForTests, wavesForTests, dripsForTests, arteriesForTests;
+
+    /** How far swollen it is (0 to 1) so far into a beat (0 to 1): a thump, then a lesser one. */
+    static float beat(float phase) {
+        return Math.min(1, thump((phase * BEAT_MS - LUB_MS) / 1000F) + 0.6F * thump((phase * BEAT_MS - DUB_MS) / 1000F));
+    }
+
+    /** A thump begun so long ago (s): up at once, then let go. */
+    private static float thump(float s) {
+        if (s < -0.04F) {
+            return 0;
+        }
+        return s < 0 ? (s + 0.04F) / 0.04F : (float) Math.exp(-s / 0.11F);
+    }
+
+    /** Its beat heard (once a beat, by whoever is near it). */
+    private static void heard(Minecraft mc, long now, Vec3 middle) {
+        long index = now / BEAT_MS;
+        if (index != lastBeat && lastBeat >= 0 && mc.level != null && mc.player != null && mc.player.position().distanceToSqr(middle) < 30 * 30) {
+            mc.level.playLocalSound(middle.x, middle.y, middle.z, TheAbyss.sound("abyss.orb_heartbeat"), net.minecraft.sounds.SoundSource.AMBIENT, 1.8F, HEART_PITCH, false);
+            beatsForTests++;
+        }
+        lastBeat = index;
+    }
+
+    // ---------------------------------------------------------------- its arteries
+
+    /** A place one of its arteries drips from (from its middle), how far down its drop falls, how often (s), when, how big. */
+    private record Drip(Vector3f from, float fall, float every, float first, float size) {
+    }
+
+    private static final List<OrbBurst.Root> DRAWN_ROOTS = List.copyOf(OrbBurst.ROOTS);
+    private static final List<Drip> DRIPS = new ArrayList<>();
+    @Nullable
+    private static ClientLevel fittedIn;
+
+    /**
+     * Its arteries led to what is really round it (once, seen from near: the rock there is loaded then): each goes its
+     * own way out of it to the first thing it meets (none within reach: down, or up), sagging on the way; and where
+     * along them its black drips from, and how far it falls.
+     */
+    private static void fit(@Nullable ClientLevel level, Vec3 cam, Vec3 middle) {
+        if (level == null || fittedIn == level || cam.distanceToSqr(middle) > 24 * 24) {
+            return;
+        }
+        if (met(level, middle, new Vector3f(0, -1, 0), 8) == null) {
+            // (Its floor is not there yet: the rock round it has not come from the server.)
+            return;
+        }
+        fittedIn = level;
+        Random random = new Random(298);
+        List<OrbBurst.Root> fitted = new ArrayList<>();
+        DRIPS.clear();
+        for (OrbBurst.Root root : DRAWN_ROOTS) {
+            Vector3f way = new Vector3f(root.from());
+            Vec3 end = met(level, middle, way, 8);
+            if (end == null) {
+                way.set(way.x * 0.35F, way.y > 0.15F ? 1 : -1, way.z * 0.35F).normalize();
+                end = met(level, middle, way, 14);
+            }
+            if (end == null) {
+                way.set(way.x * 0.15F, -1, way.z * 0.15F).normalize();
+                end = met(level, middle, way, 8);
+            }
+            if (end == null) {
+                continue;
+            }
+            Vector3f to = new Vector3f((float) (end.x - middle.x), (float) (end.y - middle.y), (float) (end.z - middle.z)).add(new Vector3f(way).mul(0.3F));
+            float far = to.length();
+            Vector3f via = new Vector3f(to).mul(0.5F).add((random.nextFloat() - 0.5F) * 0.3F * far, -0.1F * far - random.nextFloat() * 0.12F * far,
+                    (random.nextFloat() - 0.5F) * 0.3F * far);
+            OrbBurst.Root artery = new OrbBurst.Root(new Vector3f(root.from()), via, to, root.thick() * 1.15F);
+            fitted.add(artery);
+            for (int k = 0; k < 2; k++) {
+                float t = 0.3F + 0.3F * k + 0.2F * random.nextFloat();
+                Vector3f from = artery.at(t, RedOrb.RADIUS, new Vector3f()).sub(0, thick(artery, t), 0);
+                Vec3 a = middle.add(from.x, from.y, from.z);
+                BlockHitResult hit = level.clip(new ClipContext(a, a.add(0, -16, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+                if (hit.getType() != HitResult.Type.MISS && a.y - hit.getLocation().y > 0.4) {
+                    DRIPS.add(new Drip(from, (float) (a.y - hit.getLocation().y), 2.6F + 3.4F * random.nextFloat(), 6 * random.nextFloat(), 0.09F + 0.06F * random.nextFloat()));
+                }
+            }
+        }
+        OrbBurst.ROOTS.clear();
+        OrbBurst.ROOTS.addAll(fitted);
+        arteriesForTests = fitted.size();
+        com.mojang.logging.LogUtils.getLogger().info("[red orb] {} arteries to what is round it, {} places they drip from", fitted.size(), DRIPS.size());
+    }
+
+    /** Where something stands that way from there, within so far (null: nothing). */
+    @Nullable
+    private static Vec3 met(ClientLevel level, Vec3 from, Vector3f way, float within) {
+        BlockHitResult hit = level.clip(new ClipContext(from, from.add(way.x * within, way.y * within, way.z * within), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, CollisionContext.empty()));
+        return hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
+    }
+
+    /** How thick an artery is so far along it (thick all its way, a little less into what it holds on to). */
+    private static float thick(OrbBurst.Root root, float t) {
+        return root.thick() * (1 - 0.5F * t);
+    }
+
+    /**
+     * Its black, dripping off its arteries: each drop swells under its artery, lets go, falls (longer the faster), and
+     * is a blot on what it lands on, spreading and then gone; where they keep landing, a stain.
+     */
+    private static void drips(MultiBufferSource.BufferSource buffers, Matrix4f pose, float cx, float cy, float cz, float time, Vector3f right, Vector3f up) {
+        RenderType type = RenderType.entityCutoutNoCull(ROOT);
+        VertexConsumer out = buffers.getBuffer(type);
+        int falling = 0;
+        for (Drip drip : DRIPS) {
+            float x = cx + drip.from.x, y = cy + drip.from.y, z = cz + drip.from.z, ground = y - drip.fall + 0.02F;
+            float u = (time + drip.first) % drip.every, swells = drip.every * 0.55F, size = drip.size;
+            flat(out, pose, x, ground - 0.005F, z, size * 1.4F);
+            if (u < swells) {
+                float s = size * (0.25F + 0.75F * u / swells);
+                upright(out, pose, x, y - s, z, right, up, s, s);
+                continue;
+            }
+            float t = u - swells, fallen = 8 * t * t;
+            if (fallen < drip.fall - size) {
+                upright(out, pose, x, y - size - fallen, z, right, up, size * 0.8F, size * (1 + Math.min(1.6F, 16 * t * 0.12F)));
+                falling++;
+            } else {
+                float landed = t - Mth.sqrt((drip.fall - size) / 8), spread = Math.min(1, landed / 0.18F), left = 1 - Mth.clamp((landed - 0.5F) / 0.6F, 0, 1);
+                flat(out, pose, x, ground, z, size * (1.2F + 3.2F * spread) * left);
+            }
+        }
+        dripsForTests = DRIPS.isEmpty() ? 0 : DRIPS.size() * 1000 + falling;
+        buffers.endBatch(type);
+    }
+
+    /** A black bit facing the camera, its middle there, so wide and so tall (halves). */
+    private static void upright(VertexConsumer out, Matrix4f pose, float x, float y, float z, Vector3f right, Vector3f up, float wide, float tall) {
+        rootBit(out, pose, x - right.x * wide, y - tall, z - right.z * wide, 0, 1);
+        rootBit(out, pose, x + right.x * wide, y - tall, z + right.z * wide, 1, 1);
+        rootBit(out, pose, x + right.x * wide, y + tall, z + right.z * wide, 1, 0);
+        rootBit(out, pose, x - right.x * wide, y + tall, z - right.z * wide, 0, 0);
+    }
+
+    /** A black blot lying there, so big (half its side). */
+    private static void flat(VertexConsumer out, Matrix4f pose, float x, float y, float z, float half) {
+        if (half <= 0.005F) {
+            return;
+        }
+        rootBit(out, pose, x - half, y, z - half, 0, 0);
+        rootBit(out, pose, x - half, y, z + half, 0, 1);
+        rootBit(out, pose, x + half, y, z + half, 1, 1);
+        rootBit(out, pose, x + half, y, z - half, 1, 0);
+    }
+
+    /** A ball of light there (the round glow's middle all over it), so big, so bright; added to what is behind it. */
+    private static void ball(VertexConsumer out, Matrix4f pose, float cx, float cy, float cz, float radius, float bright, int r, int g, int b) {
+        for (int j = 0; j < DOWN; j += 2) {
+            for (int i = 0; i < AROUND; i += 2) {
+                int[][] corners = {{j, i}, {j, i + 2}, {j + 2, i + 2}, {j + 2, i}};
+                for (int side = 0; side < 2; side++) {
+                    for (int k = 0; k < 4; k++) {
+                        float[] u = UNIT[corners[side == 0 ? k : 3 - k][0]][corners[side == 0 ? k : 3 - k][1]];
+                        lightPoint(out, pose, cx + u[0] * radius, cy + u[1] * radius, cz + u[2] * radius, 0.5F, 0.5F, bright, r, g, b);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A ring of light round there, in the plane of those two ways: so far out, so wide, so bright at its crest (nothing at its edges). */
+    private static void ring(VertexConsumer out, Matrix4f pose, float cx, float cy, float cz, Vector3f a, Vector3f b, float far, float wide, float bright) {
+        if (bright <= 0.004F) {
+            return;
+        }
+        int parts = 48;
+        float[] at = {Math.max(0, far - wide), far, far + wide * 0.5F};
+        for (int band = 0; band < 2; band++) {
+            float r0 = at[band], r1 = at[band + 1], b0 = band == 0 ? 0 : bright, b1 = band == 0 ? bright : 0;
+            for (int k = 0; k < parts; k++) {
+                float a0 = Mth.TWO_PI * k / parts, a1 = Mth.TWO_PI * (k + 1) / parts;
+                float[][] p = {{r0, a0, b0}, {r1, a0, b1}, {r1, a1, b1}, {r0, a1, b0}};
+                for (int side = 0; side < 2; side++) {
+                    for (int q = 0; q < 4; q++) {
+                        float[] v = p[side == 0 ? q : 3 - q];
+                        float ca = Mth.cos(v[1]) * v[0], sa = Mth.sin(v[1]) * v[0];
+                        lightPoint(out, pose, cx + a.x * ca + b.x * sa, cy + a.y * ca + b.y * sa, cz + a.z * ca + b.z * sa, 0.5F, 0.5F, v[2], RED, GREEN, BLUE);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void shell(VertexConsumer out, Matrix4f pose, Vector3f p, float lit, int i, int j) {
+        int c = (int) (255 * Mth.clamp(lit, 0, 1));
+        out.addVertex(pose, p.x, p.y, p.z).setColor(c, c, c, 255).setUv((float) i / AROUND, (float) j / DOWN).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
     }
 
     /**
@@ -254,10 +476,10 @@ public final class RedOrbRenderer {
         // Its shards: its own faces, each block of them where it is now, tumbling, smaller as it goes into OMORI; red
         // outside (lit from the camera, brighter as they go in), dark inside. Then their cells' glow over their outsides.
         for (int pass = 0; pass < 2; pass++) {
-            RenderType type = pass == 0 ? RenderType.text(SKIN) : RenderType.eyes(SKIN);
+            RenderType type = pass == 0 ? RenderType.entityCutoutNoCull(SHELL) : RenderType.eyes(SKIN);
             out = buffers.getBuffer(type);
             for (OrbBurst.Piece p : burst.pieces) {
-                if (p.kind != OrbBurst.SHARD || OrbBurst.gone(p, ms)) {
+                if (pass == 1 || p.kind != OrbBurst.SHARD || OrbBurst.gone(p, ms)) {
                     continue;
                 }
                 float e = OrbBurst.drawn(p, ms), size = 1 - 0.82F * (float) Math.pow(e, 1.5);
@@ -283,16 +505,11 @@ public final class RedOrbRenderer {
                     for (int a = 0; a < wide; a++) {
                         int i = p.i0 + a, j = p.j0 + b;
                         if (pass == 0) {
-                            skin(out, pose, at[b][a], lit[b][a], i, j);
-                            skin(out, pose, at[b][a + 1], lit[b][a + 1], i + 1, j);
-                            skin(out, pose, at[b + 1][a + 1], lit[b + 1][a + 1], i + 1, j + 1);
-                            skin(out, pose, at[b + 1][a], lit[b + 1][a], i, j + 1);
-                            // (Its other side: what is seen of it from inside.)
-                            float dark = 0.2F + 0.2F * e;
-                            skin(out, pose, at[b + 1][a], dark, i, j + 1);
-                            skin(out, pose, at[b + 1][a + 1], dark, i + 1, j + 1);
-                            skin(out, pose, at[b][a + 1], dark, i + 1, j);
-                            skin(out, pose, at[b][a], dark, i, j);
+                            // (Its cage's pieces: seen from either side.)
+                            shell(out, pose, at[b][a], lit[b][a], i, j);
+                            shell(out, pose, at[b][a + 1], lit[b][a + 1], i + 1, j);
+                            shell(out, pose, at[b + 1][a + 1], lit[b + 1][a + 1], i + 1, j + 1);
+                            shell(out, pose, at[b + 1][a], lit[b + 1][a], i, j + 1);
                         } else {
                             float hot = 1.15F + 1.0F * e;
                             glowPoint(out, pose, at[b][a], hot * lit[b][a], i, j);
@@ -387,16 +604,6 @@ public final class RedOrbRenderer {
         return far < by + 0.1F ? at : at.mul((far - by) / far);
     }
 
-    private static void skin(VertexConsumer out, Matrix4f pose, Vector3f p, float lit, int i, int j) {
-        int c = (int) (255 * Mth.clamp(lit, 0, 1));
-        out.addVertex(pose, p.x, p.y, p.z).setColor(c, c, c, 255).setUv((float) i / AROUND, (float) j / DOWN).setLight(LightTexture.FULL_BRIGHT);
-    }
-
-    /** (A little out from its skin, so the glow lies over it.) */
-    private static void glow(VertexConsumer out, Matrix4f pose, Vector3f p, float cx, float cy, float cz, float bright, int i, int j) {
-        glowPoint(out, pose, new Vector3f(cx + (p.x - cx) * 1.012F, cy + (p.y - cy) * 1.012F, cz + (p.z - cz) * 1.012F), bright, i, j);
-    }
-
     /** A point of its skin's own light (added to what is behind it), so bright. */
     private static void glowPoint(VertexConsumer out, Matrix4f pose, Vector3f p, float bright, int i, int j) {
         int c = (int) (255 * Mth.clamp(bright * 0.6F, 0, 1));
@@ -465,7 +672,7 @@ public final class RedOrbRenderer {
     }
 
     /** Its roots: each a tube bending from its skin out to its end in the rock, thinner the further out. */
-    private static void roots(MultiBufferSource.BufferSource buffers, Matrix4f pose, float cx, float cy, float cz) {
+    private static void roots(MultiBufferSource.BufferSource buffers, Matrix4f pose, float cx, float cy, float cz, float phase) {
         RenderType type = RenderType.entityCutoutNoCull(ROOT);
         VertexConsumer out = buffers.getBuffer(type);
         int along = 12, sides = 6;
@@ -479,7 +686,7 @@ public final class RedOrbRenderer {
                 Vector3f way = new Vector3f(middle[s + 1]).sub(middle[s]).normalize();
                 Vector3f a = Math.abs(way.y) > 0.9F ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
                 Vector3f u = new Vector3f(way).cross(a).normalize(), v = new Vector3f(way).cross(u).normalize();
-                float r0 = root.thick() * (1 - 0.8F * t0), r1 = root.thick() * (1 - 0.8F * t1);
+                float r0 = thick(root, t0) * swell(t0, phase), r1 = thick(root, t1) * swell(t1, phase);
                 for (int k = 0; k < sides; k++) {
                     float a0 = Mth.TWO_PI * k / sides, a1 = Mth.TWO_PI * (k + 1) / sides;
                     Vector3f n0 = new Vector3f(u).mul(Mth.cos(a0)).add(new Vector3f(v).mul(Mth.sin(a0)));
@@ -492,6 +699,12 @@ public final class RedOrbRenderer {
             }
         }
         buffers.endBatch(type);
+    }
+
+    /** An artery's swelling so far along it: each beat's push going out along it, less and less. */
+    private static float swell(float t, float phase) {
+        float behind = phase * BEAT_MS / 1000F * 1.6F - 0.1F - t;
+        return 1 + 0.5F * (1 - 0.6F * t) * (behind < 0 ? 0 : (float) Math.exp(-behind / 0.14F)) * (behind < 0 ? 0 : Math.min(1, behind / 0.05F));
     }
 
     private static void rootPoint(VertexConsumer out, Matrix4f pose, float cx, float cy, float cz, Vector3f middle, Vector3f n, float r, float u, float v) {
@@ -509,6 +722,11 @@ public final class RedOrbRenderer {
         absorbStart = -1;
         burst = null;
         lastStage = 0;
+        fittedIn = null;
+        lastBeat = -1;
+        DRIPS.clear();
+        OrbBurst.ROOTS.clear();
+        OrbBurst.ROOTS.addAll(DRAWN_ROOTS);
         FollowUpStatePayload.forget();
     }
 }

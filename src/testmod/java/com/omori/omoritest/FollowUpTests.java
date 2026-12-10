@@ -387,6 +387,23 @@ final class FollowUpTests {
         step(8, () -> screenshot("omoritest_orb_close.png"));
         step(1, () -> cameraAt(new Vec3(orb.x + 3.4, orbFloor + 1.6, orb.z + 0.3), orb));
         step(8, () -> screenshot("omoritest_orb_from_the_neck.png"));
+        // Hollow, a heart in it (the user's, 2026-12-10): its beat heard, the waves it sends out, its arteries' black dripping.
+        int[] beats = {0};
+        step(1, () -> beats[0] = com.omori.omorimod.client.RedOrbRenderer.beatsForTests);
+        step(1, () -> cameraAt(new Vec3(orb.x - 5.2, orbFloor + 2.4, orb.z + 1.2), orb));
+        for (int k = 0; k < 8; k++) {
+            int n = k;
+            step(4, () -> screenshot("omoritest_orb_beat_" + n + ".png"));
+        }
+        until(80, "its heart is heard beating (its own sound), each beat sending its waves out", () -> com.omori.omorimod.client.RedOrbRenderer.beatsForTests >= beats[0] + 2
+                && com.omori.omorimod.client.RedOrbRenderer.wavesForTests >= 2
+                && mc.getSoundManager().getAvailableSounds().contains(ResourceLocation.fromNamespaceAndPath("omori", "abyss.orb_heartbeat")));
+        until(200, "its arteries reach what is round it; black drips off them, drops falling", () -> com.omori.omorimod.client.RedOrbRenderer.dripsForTests >= 4000
+                && com.omori.omorimod.client.RedOrbRenderer.dripsForTests % 1000 > 0);
+        step(1, () -> cameraAt(new Vec3(orb.x - 1.9, orbFloor + 1.2, orb.z + 1.6), orb));
+        step(8, () -> screenshot("omoritest_orb_inside.png"));
+        step(1, () -> cameraAt(new Vec3(orb.x - 6.5, orbFloor + 4.2, orb.z - 2.5), orb));
+        step(8, () -> screenshot("omoritest_orb_arteries.png"));
         step(1, () -> cameraAt(null, null));
         // Something after it: a husk beside it, coming.
         serverCheck(1, "(a husk by it, after it)", player -> {
