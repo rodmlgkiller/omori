@@ -22,12 +22,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
  * entrance's flag set down standing at {@code pos} (WORLD ENTRANCE MANIPULATOR's building), flag {@code index} renamed
  * {@code text} or taken away (her menu of hacks); BLOCK SCANNER on, looking for block {@code text} (empty: off); STRUCTURE
  * CRACKER run for {@code text} (her console), what it can look for asked, structure {@code index} of its list renamed
- * {@code text} or taken off it.
+ * {@code text} or taken off it; PASSIVE CLEANUP turned on ({@code index} 1) or off (0).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public record ExecutorActionPayload(Action action, int index, String text, BlockPos pos) implements CustomPacketPayload {
 
-    public enum Action { EQUIP, UNEQUIP, PLACE_FLAG, RENAME_FLAG, DELETE_FLAG, SCAN, CRACK, STRUCTURES, RENAME_STRUCTURE, DELETE_STRUCTURE }
+    public enum Action { EQUIP, UNEQUIP, PLACE_FLAG, RENAME_FLAG, DELETE_FLAG, SCAN, CRACK, STRUCTURES, RENAME_STRUCTURE, DELETE_STRUCTURE, CLEANUP }
 
     public static final Type<ExecutorActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "executor_action"));
 
@@ -75,6 +75,7 @@ public record ExecutorActionPayload(Action action, int index, String text, Block
                 case STRUCTURES -> StructureCracker.sendList(player);
                 case RENAME_STRUCTURE -> StructureCracker.rename(player, payload.index(), payload.text());
                 case DELETE_STRUCTURE -> StructureCracker.delete(player, payload.index());
+                case CLEANUP -> com.omori.omorimod.tvgirl.PassiveCleanup.set(player, payload.index() == 1);
             }
         });
     }

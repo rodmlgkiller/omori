@@ -26,16 +26,23 @@ import java.util.Random;
  * OMORI's windows, its letters slipping into the glitch's now and then, its rows twitching, static over it. Each CHARM he
  * can find, and each lost thing (as many as there are), with how long he would take; the one the hand is on, its words
  * (a CHARM's), how many of it (← →; shift: ten at a time) and how long for them. Z asks for it (he says goodbye), X leaves.
+ * What an OMORI's PASSIVE CLEANUP took (tvgirl/PassiveCleanup): "(cleanup)" by its name, in TV GIRL's pink; for one he is
+ * quicker for (DaddyLongLegs.fast), its times (a quarter of them, as sent) in that pink, the "quicker" sign by the one asked.
  */
 public class DaddyScreen extends Screen {
 
     private static final String KEY = "headspace." + OmoriMod.MOD_ID + ".daddy.menu.";
     private static final int W = 640, H = 480, ROW = 30, ROWS = 9, LIST_X = 20, LIST_Y = 62, LIST_W = 600;
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF9A9A9A, RED = 0xFFFF2B4E, CYAN = 0xFF2BF6FF;
+    /** TV GIRL's pink (her "(cleanup)" mark, the times she sped up), and it dimmed (a row the hand is not on). */
+    private static final int PINK = 0xFFFF6EC7, PINK_DIM = 0xFFB23C8E;
+    private static final String CLEANUP = "(cleanup)";
     private static final float TEXT = 1.35F;
     private static final String GLYPHS = "#$%&@!?/\\|<>*+=~^_0123456789";
 
     private final List<DaddyMenuPayload.Entry> entries;
+    /** Whether he is quicker for this OMORI (its times as sent are a quarter already). */
+    private final boolean fast;
     private int selected;
     private long how = 1;
     private float scale = 1, originX, originY;
@@ -43,7 +50,7 @@ public class DaddyScreen extends Screen {
     static {
         DaddyMenuPayload.clientHandler = payload -> {
             Minecraft mc = Minecraft.getInstance();
-            mc.setScreen(new DaddyScreen(payload.entries()));
+            mc.setScreen(new DaddyScreen(payload.entries(), payload.fast()));
             play(ModSounds.MENU_OPEN);
         };
     }
@@ -52,9 +59,10 @@ public class DaddyScreen extends Screen {
     public static void init0() {
     }
 
-    DaddyScreen(List<DaddyMenuPayload.Entry> entries) {
+    DaddyScreen(List<DaddyMenuPayload.Entry> entries, boolean fast) {
         super(Component.translatable(KEY + "title"));
         this.entries = entries;
+        this.fast = fast;
     }
 
     /** How long (ticks) he takes for {@code how} of that one. */
@@ -131,12 +139,15 @@ public class DaddyScreen extends Screen {
             }
             Component name = glitchy(name(e).getString(), now, i + 7);
             text(graphics, name, LIST_X + 74 + dx, y + 5, WHITE);
+            if (e.cleanup()) {
+                text(graphics, Component.literal(CLEANUP), LIST_X + 74 + dx + width(name) + 8, y + 5, PINK);
+            }
             if (e.kind() == DaddyLongLegs.ITEM) {
                 Component count = Component.literal("x" + e.count());
                 text(graphics, count, LIST_X + 440 - width(count) + dx, y + 5, GREY);
             }
             Component time = Component.literal(clock(ticks(e, i == selected ? how : 1)));
-            text(graphics, time, LIST_X + LIST_W - 14 - width(time) + dx, y + 5, i == selected ? WHITE : GREY);
+            text(graphics, time, LIST_X + LIST_W - 14 - width(time) + dx, y + 5, fast ? i == selected ? PINK : PINK_DIM : i == selected ? WHITE : GREY);
             if (i == selected) {
                 OmoriMenuScreen.hand(graphics, LIST_X + 8, y + 6, true);
             }
@@ -145,7 +156,11 @@ public class DaddyScreen extends Screen {
         OmoriMenuScreen.box(graphics, 20, 356, 600, 110);
         if (!entries.isEmpty()) {
             DaddyMenuPayload.Entry e = entries.get(selected);
-            text(graphics, glitchy(name(e).getString(), now, 3), 34, 366, WHITE);
+            Component named = glitchy(name(e).getString(), now, 3);
+            text(graphics, named, 34, 366, WHITE);
+            if (e.cleanup()) {
+                text(graphics, Component.literal(CLEANUP), 34 + width(named) + 8, 366, PINK);
+            }
             if (e.kind() == DaddyLongLegs.CHARM) {
                 Charm charm = Charms.get(e.charm());
                 if (charm != null) {
@@ -156,7 +171,15 @@ public class DaddyScreen extends Screen {
                 text(graphics, many, 34, 392, how > 1 ? WHITE : GREY);
             }
             Component time = glitchy(Component.translatable(KEY + "time", clock(ticks(e, how))).getString(), now, 5);
-            text(graphics, time, 606 - width(time), 392, WHITE);
+            text(graphics, time, 606 - width(time), 392, fast ? PINK : WHITE);
+            if (fast) {
+                // (The "quicker" sign before it, twice its size: two plain arrows.)
+                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                graphics.setColor(1, 0x6E / 255F, 0xC7 / 255F, 1);
+                graphics.blit(DaddyLongLegsRenderer.FAST, 606 - width(time) - 30, 389, 22, 18, 0, 0, DaddyLongLegsRenderer.FAST_W, DaddyLongLegsRenderer.FAST_H,
+                        DaddyLongLegsRenderer.FAST_W, DaddyLongLegsRenderer.FAST_H);
+                graphics.setColor(1, 1, 1, 1);
+            }
             text(graphics, Component.translatable(KEY + "keys"), 34, 432, GREY);
         }
         graphics.pose().popPose();
@@ -280,6 +303,10 @@ public class DaddyScreen extends Screen {
         play(ModSounds.MENU_SELECT);
         PacketDistributor.sendToServer(new DaddyRequestPayload(e.kind(), e.charm(), e.item(), how));
         onClose();
+    }
+
+    public boolean fast() {
+        return fast;
     }
 
     public List<DaddyMenuPayload.Entry> entries() {

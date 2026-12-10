@@ -400,10 +400,9 @@ public final class BlackSpaceClient {
                 if (sequence.map() == 458) {
                     // WATERMELON's: a view (a sky over a far wood), its wood's foot at the eye's height; twice round.
                     SkyBox.horizon(pose, buffers, texture, 2, 600);
-                } else if (sequence.map() == 464) {
-                    SkyBox.draw(pose, buffers, texture, PIXELS_PER_BLOCK, du, dv);
                 } else {
-                    // (As the Vast Forest's sky: its picture some four times as big as it was: scrolled as much slower.)
+                    // (As the Vast Forest's sky: its picture some four times as big as it was: scrolled as much slower.
+                    // PLAYGROUND's too, the user's, 2026-12-10: "la secuencia 18 debe no ser una caja el cielo".)
                     SkyBox.wide(pose, buffers, texture, du * 0.25F, dv * 0.25F);
                 }
             }

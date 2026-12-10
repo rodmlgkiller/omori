@@ -181,6 +181,17 @@
       {"for": 26},
       {"for": 40, "bubble": "sweat", "hold": 12, "shake": 1},
       {"for": 30, "bubble": "blush", "hold": 10}
+    ],
+    "tv_girl.followups.5": [
+      {"face": "down", "for": 20, "bubble": "idea", "hold": 8, "hops": 1, "hop": 8},
+      {"to": [36, 60], "for": 22},
+      {"face": "up", "for": 30, "shake": 1},
+      {"to": [64, 60], "for": 22},
+      {"face": "down", "for": 34, "bubble": "pleased", "hold": 12}
+    ],
+    "tv_girl.followups.6": [
+      {"face": "left", "for": 18, "bubble": "exclamation", "hold": 6},
+      {"face": "down", "for": 30, "bubble": "sparkle", "hold": 12, "hops": 2, "hop": 5}
     ]
   }
 }

@@ -398,6 +398,135 @@ final class DaddyTests {
         serverCheck(5, "...the CHARM given", player -> !charm[0].isEmpty() && com.omori.omorimod.charm.CharmUtil.get(player).has(charm[0]));
         through("headspace.omori.daddy.back");
         commands(1, "effect clear @s", "difficulty normal");
+
+        section("cleanup");
+        // TV GIRL's new thingy (the user's, 2026-12-10): PASSIVE CLEANUP on her REMOTE EXECUTOR, off until turned on. On: what
+        // lies about, no longer seen by anyone, goes to what he can be asked for, marked "(cleanup)"; never what was dropped
+        // in a defeat. He is four times as quick for that OMORI: its times and his countdown in her pink.
+        var ITEM = net.minecraft.world.item.Items.EMERALD;
+        commands(1, "class @s omori", "gamemode creative", "difficulty peaceful", "time set noon", "vastforest unlock all", "clear @s", "followup stage unlocked");
+        step(1, () -> SceneScreen.speed = 10);
+        serverCheck(5, "her REMOTE EXECUTOR talked through, OMORI's follow-ups got: its PASSIVE CLEANUP there, off", player -> {
+            com.omori.omorimod.headspace.DaddyLongLegs.resetForTests(player.server);
+            com.omori.omorimod.headspace.DaddyLongLegs.offBridgeForTests(player.server);
+            if (com.omori.omorimod.pocket.PocketUtil.get(player).count(com.omori.omorimod.pocket.PocketItem.REMOTE_EXECUTOR) == 0) {
+                com.omori.omorimod.pocket.PocketUtil.add(player, com.omori.omorimod.pocket.PocketItem.REMOTE_EXECUTOR, 1);
+            }
+            com.omori.omorimod.tvgirl.RemoteExecutor.set(player, com.omori.omorimod.tvgirl.RemoteExecutor.data(player).withTalked(true).withCleanup(false));
+            return com.omori.omorimod.tvgirl.PassiveCleanup.has(player) && !com.omori.omorimod.tvgirl.PassiveCleanup.on(player);
+        });
+        net.minecraft.world.entity.item.ItemEntity[] lying = {null, null};
+        for (int round = 0; round < 2; round++) {
+            boolean on = round == 1;
+            commands(20, vastTp(spot.add(-3, 0, 0.5), -90, -15));
+            if (on) {
+                step(10, () -> mc.setScreen(new com.omori.omorimod.client.RemoteExecutorScreen()));
+                step(5, () -> screenshot("omoritest_cleanup_executor_off.png"));
+                step(1, () -> {
+                    int[] at = com.omori.omorimod.client.RemoteExecutorScreen.cleanupForTests();
+                    check("...its row in her menu of hacks clicked", mc.screen instanceof com.omori.omorimod.client.RemoteExecutorScreen s && s.mouseClicked(at[0], at[1], 0));
+                });
+                serverUntil(40, "...turned on", player -> com.omori.omorimod.tvgirl.PassiveCleanup.on(player));
+                step(5, () -> screenshot("omoritest_cleanup_executor_on.png"));
+                step(1, () -> mc.setScreen(null));
+            }
+            serverCheck(10, "3 EMERALDS lying about, and 2 GOLD INGOTS dropped in a defeat", player -> {
+                for (var old : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(spot, spot).inflate(16))) old.discard();
+                lying[0] = new net.minecraft.world.entity.item.ItemEntity(player.serverLevel(), spot.x + 6, spot.y + 1, spot.z + 6, new net.minecraft.world.item.ItemStack(ITEM, 3));
+                lying[1] = new net.minecraft.world.entity.item.ItemEntity(player.serverLevel(), spot.x + 6, spot.y + 1, spot.z + 3,
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 2));
+                com.omori.omorimod.tvgirl.PassiveCleanup.keep(lying[1]);
+                for (var item : lying) item.setPickUpDelay(32767);
+                return player.serverLevel().addFreshEntity(lying[0]) && player.serverLevel().addFreshEntity(lying[1]);
+            });
+            serverUntil(60, "...seen by OMORI", player -> com.omori.omorimod.tvgirl.PassiveCleanup.seenForTests(lying[0])
+                    && com.omori.omorimod.tvgirl.PassiveCleanup.seenForTests(lying[1]));
+            commands(5, "execute in minecraft:overworld run tp @s 0 200 0");
+            if (on) {
+                serverUntil(60, "OMORI gone elsewhere, its PASSIVE CLEANUP on: the 3 EMERALDS lost, marked as cleaned up", player ->
+                        com.omori.omorimod.headspace.DaddyLongLegs.lostForTests(player.server, new net.minecraft.world.item.ItemStack(ITEM)) == 3
+                                && com.omori.omorimod.headspace.DaddyLongLegs.cleanupForTests(player.server, new net.minecraft.world.item.ItemStack(ITEM)));
+            } else {
+                serverCheck(40, "OMORI gone elsewhere, its PASSIVE CLEANUP off: nothing lost", player ->
+                        com.omori.omorimod.headspace.DaddyLongLegs.lostForTests(player.server, new net.minecraft.world.item.ItemStack(ITEM)) == 0);
+            }
+            serverCheck(1, "...the GOLD INGOTS of a defeat not lost", player -> com.omori.omorimod.headspace.DaddyLongLegs.lostForTests(player.server,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT)) == 0);
+            commands(20, vastTp(spot.add(-3, 0, 0.5), -90, -15));
+            serverUntil(500, "...back there: " + (on ? "the EMERALDS gone from the ground, the GOLD INGOTS still there" : "both still on the ground"), player -> {
+                var there = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(spot, spot).inflate(16));
+                boolean emeralds = there.stream().anyMatch(i -> i.getItem().is(ITEM)), gold = there.stream().anyMatch(i -> i.getItem().is(net.minecraft.world.item.Items.GOLD_INGOT));
+                return gold && emeralds != on && daddyAt(player) != null && daddyAt(player).tickCount > 40;
+            });
+        }
+        // His menu: the EMERALDS marked, 5 DIAMONDS lost as ever not; every time a quarter of what it is, in her pink.
+        serverCheck(1, "(5 DIAMONDS lost as ever; talked to)", player -> {
+            com.omori.omorimod.headspace.DaddyLongLegs.lose(player.server, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+            daddyAt(player).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return com.omori.omorimod.headspace.DaddyLongLegs.ASK.equals(com.omori.omorimod.headspace.ForestStory.playingForTests(player));
+        });
+        through("headspace.omori.daddy.ask");
+        until(100, "his menu: he is quicker for this OMORI; the EMERALDS marked (cleanup), the DIAMONDS not", () -> mc.screen instanceof com.omori.omorimod.client.DaddyScreen d
+                && d.fast()
+                && d.entries().stream().anyMatch(e -> e.kind() == com.omori.omorimod.headspace.DaddyLongLegs.ITEM && e.item().is(ITEM) && e.count() == 3 && e.cleanup())
+                && d.entries().stream().anyMatch(e -> e.kind() == com.omori.omorimod.headspace.DaddyLongLegs.ITEM && e.item().is(net.minecraft.world.item.Items.DIAMOND) && !e.cleanup()));
+        long[] takes = {0};
+        step(1, () -> {
+            if (!(mc.screen instanceof com.omori.omorimod.client.DaddyScreen d)) return;
+            boolean quarter = true;
+            int row = 0;
+            for (int i = 0; i < d.entries().size(); i++) {
+                var e = d.entries().get(i);
+                if (e.kind() == com.omori.omorimod.headspace.DaddyLongLegs.CHARM) {
+                    long whole = com.omori.omorimod.headspace.DaddyLongLegs.charmTicks(com.omori.omorimod.charm.Charms.get(e.charm()));
+                    quarter &= e.oneTicks() == Math.round(whole / 4.0);
+                } else if (e.item().is(ITEM)) {
+                    row = i;
+                }
+            }
+            check("...each CHARM's time a quarter of what it takes him", quarter);
+            d.choose(row);
+            d.many(2);
+            takes[0] = com.omori.omorimod.headspace.DaddyLongLegs.scaled(d.entries().get(row).oneTicks(), 3);
+        });
+        step(10, () -> screenshot("omoritest_cleanup_menu.png"));
+        step(1, () -> {
+            if (mc.screen instanceof com.omori.omorimod.client.DaddyScreen d) d.ask();
+        });
+        serverUntil(60, "the 3 EMERALDS asked for: found in a quarter of the time, for one he is quicker for", player ->
+                com.omori.omorimod.headspace.DaddyLongLegs.findingFastForTests(player.server)
+                        && com.omori.omorimod.headspace.DaddyLongLegs.findingTicksForTests(player.server) == takes[0]);
+        through("headspace.omori.daddy.goodbye");
+        serverUntil(200, "...away: his countdown a quicker one's", player -> daddyAt(player).doing(player.serverLevel().getGameTime()) == com.omori.omorimod.headspace.DaddyLongLegsEntity.Doing.AWAY
+                && daddyAt(player).fast());
+        until(200, "...(scene over)", () -> scene() == null);
+        step(1, () -> mc.options.hideGui = true);
+        step(10, () -> screenshot("omoritest_cleanup_countdown.png"));
+        step(1, () -> cameraAt(spot.add(-4, 2.6, 0), spot.add(0, 2.2, 0)));
+        step(10, () -> screenshot("omoritest_cleanup_countdown_near.png"));
+        step(1, () -> {
+            cameraAt(null, null);
+            mc.options.hideGui = false;
+        });
+        serverCheck(1, "(what he takes, over)", player -> {
+            com.omori.omorimod.headspace.DaddyLongLegs.hurryForTests(player.server);
+            return true;
+        });
+        serverUntil(200, "...back, there", player -> daddyAt(player).doing(player.serverLevel().getGameTime()) == com.omori.omorimod.headspace.DaddyLongLegsEntity.Doing.THERE);
+        serverCheck(1, "(talked to)", player -> {
+            daddyAt(player).interact(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        serverCheck(5, "...the 3 EMERALDS given; nothing of a quicker one's left on him", player -> player.getInventory().countItem(ITEM) == 3
+                && !com.omori.omorimod.headspace.DaddyLongLegs.findingFastForTests(player.server) && !daddyAt(player).fast());
+        through("headspace.omori.daddy.back");
+        step(1, () -> {
+            for (String key : List.of("headspace.omori.story.tv_girl.followups.5", "headspace.omori.story.tv_girl.followups.6", "executor.omori.cleanup",
+                    "executor.omori.cleanup.tip", "executor.omori.panel.passive")) {
+                check("its words there: " + key, net.minecraft.client.resources.language.I18n.exists(key));
+            }
+        });
+        commands(1, "followup stage none", "difficulty normal");
     }
 
     /**

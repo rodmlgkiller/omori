@@ -34,6 +34,8 @@ public class DaddyLongLegsEntity extends Entity {
     private static final EntityDataAccessor<Long> BACK = SynchedEntityData.defineId(DaddyLongLegsEntity.class, EntityDataSerializers.LONG);
     /** Down in the DEEP WELL for a word (deepwell/DeepWellDaddy): not the playground's (coming and going as he does there). */
     private static final EntityDataAccessor<Boolean> VISIT = SynchedEntityData.defineId(DaddyLongLegsEntity.class, EntityDataSerializers.BOOLEAN);
+    /** What he is away finding is for one he is quicker for (TV GIRL's: DaddyLongLegs.fast): his countdown says so. */
+    private static final EntityDataAccessor<Boolean> FAST = SynchedEntityData.defineId(DaddyLongLegsEntity.class, EntityDataSerializers.BOOLEAN);
 
     public DaddyLongLegsEntity(EntityType<? extends DaddyLongLegsEntity> type, Level level) {
         super(type, level);
@@ -48,6 +50,7 @@ public class DaddyLongLegsEntity extends Entity {
         builder.define(LEFT, -1L);
         builder.define(BACK, -1L);
         builder.define(VISIT, false);
+        builder.define(FAST, false);
     }
 
     /** He is down in the DEEP WELL for a word (DeepWellDaddy). */
@@ -78,6 +81,14 @@ public class DaddyLongLegsEntity extends Entity {
 
     public long back() {
         return entityData.get(BACK);
+    }
+
+    public boolean fast() {
+        return entityData.get(FAST);
+    }
+
+    public void fast(boolean fast) {
+        if (fast() != fast) entityData.set(FAST, fast);
     }
 
     /** What he is doing, told (DaddyLongLegs; deepwell/DeepWellDaddy). */

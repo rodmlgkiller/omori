@@ -17,32 +17,41 @@ import java.util.Optional;
  * talked the player through it (before that it can't be used), the world entrances set down with it (at most
  * {@link #MAX_FLAGS}), the block BLOCK SCANNER is looking for now (none: off; not kept: off again on a new login) and the
  * structures STRUCTURE CRACKER cracked (at most {@link #MAX_STRUCTURES}, the oldest first); how far TV GIRL's talk has gone
- * since ({@link #stage}: it used, her word on it said: then her offer of others' gameplay, TvStream).
+ * since ({@link #stage}: it used, her word on it said: then her offer of others' gameplay, TvStream); whether its PASSIVE CLEANUP is on
+ * (PassiveCleanup: off until turned on).
  */
 public record ExecutorData(boolean equipped, boolean talked, List<EntranceFlag> flags, Optional<ResourceLocation> scan,
-                           List<CrackedStructure> structures, int stage) {
+                           List<CrackedStructure> structures, int stage, boolean cleanup) {
 
     public static final int MAX_FLAGS = 3, MAX_STRUCTURES = 10;
     /** Its stages after TV GIRL talked it through: used once (her menu of hacks opened), her word on how cool it is said. */
     public static final int USED = 1, BRAGGED = 2;
-    public static final ExecutorData EMPTY = new ExecutorData(false, false, List.of(), Optional.empty(), List.of(), 0);
+    public static final ExecutorData EMPTY = new ExecutorData(false, false, List.of(), Optional.empty(), List.of(), 0, false);
 
     public static final Codec<ExecutorData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("equipped", false).forGetter(ExecutorData::equipped),
             Codec.BOOL.optionalFieldOf("talked", false).forGetter(ExecutorData::talked),
             EntranceFlag.CODEC.listOf().optionalFieldOf("flags", List.of()).forGetter(ExecutorData::flags),
             CrackedStructure.CODEC.listOf().optionalFieldOf("structures", List.of()).forGetter(ExecutorData::structures),
-            Codec.INT.optionalFieldOf("stage", 0).forGetter(ExecutorData::stage)
-    ).apply(instance, (equipped, talked, flags, structures, stage) -> new ExecutorData(equipped, talked, flags, Optional.empty(), structures, stage)));
+            Codec.INT.optionalFieldOf("stage", 0).forGetter(ExecutorData::stage),
+            Codec.BOOL.optionalFieldOf("cleanup", false).forGetter(ExecutorData::cleanup)
+    ).apply(instance, (equipped, talked, flags, structures, stage, cleanup) -> new ExecutorData(equipped, talked, flags, Optional.empty(), structures, stage, cleanup)));
 
-    public static final StreamCodec<ByteBuf, ExecutorData> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, ExecutorData::equipped,
-            ByteBufCodecs.BOOL, ExecutorData::talked,
-            EntranceFlag.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_FLAGS)), ExecutorData::flags,
-            ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), ExecutorData::scan,
-            CrackedStructure.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_STRUCTURES)), ExecutorData::structures,
-            ByteBufCodecs.VAR_INT, ExecutorData::stage,
-            ExecutorData::new);
+    private static final StreamCodec<ByteBuf, List<EntranceFlag>> FLAGS = EntranceFlag.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_FLAGS));
+    private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> SCAN = ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
+    private static final StreamCodec<ByteBuf, List<CrackedStructure>> STRUCTURES = CrackedStructure.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_STRUCTURES));
+
+    /** (Seven things of it: one more than a composite codec takes.) */
+    public static final StreamCodec<ByteBuf, ExecutorData> STREAM_CODEC = StreamCodec.of((buf, d) -> {
+        buf.writeBoolean(d.equipped);
+        buf.writeBoolean(d.talked);
+        FLAGS.encode(buf, d.flags);
+        SCAN.encode(buf, d.scan);
+        STRUCTURES.encode(buf, d.structures);
+        ByteBufCodecs.VAR_INT.encode(buf, d.stage);
+        buf.writeBoolean(d.cleanup);
+    }, buf -> new ExecutorData(buf.readBoolean(), buf.readBoolean(), FLAGS.decode(buf), SCAN.decode(buf), STRUCTURES.decode(buf),
+            ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean()));
 
     public ExecutorData {
         flags = List.copyOf(flags.size() > MAX_FLAGS ? flags.subList(0, MAX_FLAGS) : flags);
@@ -50,28 +59,32 @@ public record ExecutorData(boolean equipped, boolean talked, List<EntranceFlag> 
     }
 
     public ExecutorData withEquipped(boolean equipped) {
-        return new ExecutorData(equipped, talked, flags, scan, structures, stage);
+        return new ExecutorData(equipped, talked, flags, scan, structures, stage, cleanup);
     }
 
     public ExecutorData withTalked(boolean talked) {
-        return new ExecutorData(equipped, talked, flags, scan, structures, stage);
+        return new ExecutorData(equipped, talked, flags, scan, structures, stage, cleanup);
     }
 
     public ExecutorData withFlags(List<EntranceFlag> flags) {
-        return new ExecutorData(equipped, talked, flags, scan, structures, stage);
+        return new ExecutorData(equipped, talked, flags, scan, structures, stage, cleanup);
     }
 
     public ExecutorData withScan(Optional<ResourceLocation> scan) {
-        return new ExecutorData(equipped, talked, flags, scan, structures, stage);
+        return new ExecutorData(equipped, talked, flags, scan, structures, stage, cleanup);
     }
 
     public ExecutorData withStructures(List<CrackedStructure> structures) {
-        return new ExecutorData(equipped, talked, flags, scan, structures, stage);
+        return new ExecutorData(equipped, talked, flags, scan, structures, stage, cleanup);
+    }
+
+    public ExecutorData withCleanup(boolean cleanup) {
+        return new ExecutorData(equipped, talked, flags, scan, structures, stage, cleanup);
     }
 
     /** At least that far ({@link #USED}, {@link #BRAGGED}): never back. */
     public ExecutorData atLeast(int stage) {
-        return new ExecutorData(equipped, talked, flags, scan, structures, Math.max(this.stage, stage));
+        return new ExecutorData(equipped, talked, flags, scan, structures, Math.max(this.stage, stage), cleanup);
     }
 
     /** Whether it has been used once (TV GIRL's menu of hacks opened). */

@@ -502,7 +502,11 @@ public final class OmoriDefeat {
             ItemStack dropped = stack.split(take);
             inventory.setChanged();
             if (at == null) {
-                player.drop(dropped, true, false);
+                // (Dropped defeated by damage: never taken by a PASSIVE CLEANUP, the user's. What falls with it into the void can be.)
+                net.minecraft.world.entity.item.ItemEntity item = player.drop(dropped, true, false);
+                if (item != null) {
+                    com.omori.omorimod.tvgirl.PassiveCleanup.keep(item);
+                }
             } else {
                 net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(player.serverLevel(), at.x, at.y + 0.5, at.z, dropped);
                 item.setDefaultPickUpDelay();

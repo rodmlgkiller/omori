@@ -435,12 +435,16 @@ final class TvGirlScenes extends SceneScreen {
 
     /** Her lines at her TV about what she made of the red sphere (LadderStory, "tv_girl_followups"). */
     private static final int FOLLOW_UPS_LINES = 5;
+    /** ...and those she adds for one that has her REMOTE EXECUTOR (what she did to it, and to DADDY LONGLEGS's search). */
+    private static final int FOLLOW_UPS_EXECUTOR_LINES = 2;
 
     /**
      * TV GIRL's house touched with the red sphere absorbed (LadderStory.touchTv; the user's): finally, she waited for
      * ages; she analysed all the code OMORI recovered; that ENERGY bar that charges when it gets hit was supposed to be
      * for strong follow-ups; their format was corrupted, so she remade them with what she had; they are used as its other
-     * skills are, with no conventional outcome. Over: OMORI has its follow-ups (LadderStory.finished), her sign gone.
+     * skills are, with no conventional outcome. To one that has her REMOTE EXECUTOR, two more (the user's, word for word but
+     * for their spelling): the new thingy she added to it to go with "the weirdo" (PASSIVE CLEANUP, tvgirl/PassiveCleanup), and
+     * his search timer sped up by 4 (DaddyLongLegs.fast). Over: OMORI has its follow-ups (LadderStory.finished), her sign gone.
      */
     private void tvGirlFollowUps() {
         boxLow = true;
@@ -451,6 +455,12 @@ final class TvGirlScenes extends SceneScreen {
         girlComes();
         for (int i = 0; i < FOLLOW_UPS_LINES; i++) {
             then(message(Component.literal("TV GIRL"), storyLine("tv_girl.followups." + i)));
+        }
+        var player = Minecraft.getInstance().player;
+        if (player != null && com.omori.omorimod.tvgirl.RemoteExecutor.has(player)) {
+            for (int i = FOLLOW_UPS_LINES; i < FOLLOW_UPS_LINES + FOLLOW_UPS_EXECUTOR_LINES; i++) {
+                then(message(Component.literal("TV GIRL"), storyLine("tv_girl.followups." + i)));
+            }
         }
         then(sound(ModSounds.ITEM_GET, 1), message(storyLine("tv_girl.followups.got")), call(ForestStoryClient::unfocus));
     }

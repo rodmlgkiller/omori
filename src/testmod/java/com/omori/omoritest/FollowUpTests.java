@@ -510,6 +510,10 @@ final class FollowUpTests {
         serverCheck(5, "(her house there, its cord plugged in, her monitors' scene been; the red sphere absorbed)", player -> {
             com.omori.omorimod.headspace.LadderStory.readyForExecutorForTests(player);
             tvAt[0] = com.omori.omorimod.headspace.LadderStory.tvSpot();
+            // (With her REMOTE EXECUTOR: her two lines more, about what she added to it and DADDY LONGLEGS's search.)
+            if (com.omori.omorimod.pocket.PocketUtil.get(player).count(com.omori.omorimod.pocket.PocketItem.REMOTE_EXECUTOR) == 0) {
+                com.omori.omorimod.pocket.PocketUtil.add(player, com.omori.omorimod.pocket.PocketItem.REMOTE_EXECUTOR, 1);
+            }
             return com.omori.omorimod.followup.FollowUps.stage(player) == com.omori.omorimod.followup.FollowUps.ABSORBED;
         });
         serverCheck(1, "(\"Mari?\" not with it)", player -> {
@@ -542,8 +546,9 @@ final class FollowUpTests {
         serverUntil(20, "her house touched: what she made of it (beat tv_girl_followups), before anything else of hers", player ->
                 "tv_girl_followups".equals(com.omori.omorimod.headspace.ForestStory.playing(player)));
         String[] says = {"Finally! I waited for ages.", "I analyzed all the code you recovered...", "Do you know about that ENERGY bar...?",
-                "The original format of said skills was corrupted...", "And now you should be able to use them..."};
-        String[] bubbles = {"exclamation", "silence", "question", "sweat", "heart"};
+                "The original format of said skills was corrupted...", "And now you should be able to use them...",
+                "Also, I managed to add a new thingy to your executor...", "Oh yeah, and I also sped up his search timer by 4."};
+        String[] bubbles = {"exclamation", "silence", "question", "sweat", "heart", "idea", "exclamation"};
         // (Her word on DADDY LONGLEGS first, if it is due in this world: on from it.)
         until(200, "(her own word first, if any: on from it)", () -> {
             if (sceneLineIs(story + "daddy")) {

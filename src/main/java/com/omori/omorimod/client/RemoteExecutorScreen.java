@@ -50,6 +50,8 @@ import java.util.Random;
  *     <li>SCAN: STRUCTURE CRACKER opens her console (CrackerConsoleScreen: /locate structure); its settings, the
  *     structures cracked (at most ExecutorData.MAX_STRUCTURES, a few shown at a time: the wheel scrolls them; renamed,
  *     taken off the list).</li>
+ *     <li>PASSIVE (once TV GIRL has added it, with OMORI's follow-ups: tvgirl/PassiveCleanup.has): PASSIVE CLEANUP, clicked,
+ *     on or off; it costs nothing.</li>
  * </ul>
  */
 public class RemoteExecutorScreen extends Screen {
@@ -65,10 +67,14 @@ public class RemoteExecutorScreen extends Screen {
     /** Where its panels are (kept between openings): WORLD, SCAN; whether each hack's settings show. */
     private static int panelX = 28, panelY = 46, scanX = 28 + PANEL_W + PANEL_GAP, scanY = 46;
     private static boolean expanded = true, scannerOpen = true, crackerOpen = true;
+    /** Where its PASSIVE panel is (under WORLD at first); whether PASSIVE CLEANUP's word shows. */
+    private static int passX = 28, passY = 46 + HEADER_H + ROW_H + 3 * FLAG_H + FOOTER_H + PANEL_GAP;
+    private static boolean cleanupOpen = true;
+    private static final int CLEANUP_H = 15;
     /** The first of the structures shown (the list scrolled). */
     private static int structureScroll;
 
-    /** Which panel is being dragged (-1: none): WORLD 0, SCAN 1. */
+    /** Which panel is being dragged (-1: none): WORLD 0, SCAN 1, PASSIVE 2. */
     private int dragging = -1;
     private double dragX, dragY;
     /** The flag or structure being renamed (-1: none), its name being typed. */
@@ -116,6 +122,27 @@ public class RemoteExecutorScreen extends Screen {
         panelY = Math.max(0, Math.min(height - HEADER_H, panelY));
         scanX = Math.max(0, Math.min(width - PANEL_W, scanX));
         scanY = Math.max(0, Math.min(height - HEADER_H, scanY));
+        passX = Math.max(0, Math.min(width - PANEL_W, passX));
+        passY = Math.max(0, Math.min(height - HEADER_H - ROW_H - FOOTER_H, passY));
+    }
+
+    /** Whether this OMORI's executor has its PASSIVE panel (TV GIRL has given it its follow-ups: PassiveCleanup.has). */
+    private boolean passive() {
+        return minecraft != null && minecraft.player != null && RemoteExecutor.usable(minecraft.player)
+                && com.omori.omorimod.network.FollowUpStatePayload.unlocked();
+    }
+
+    private int cleanupY() {
+        return passY + HEADER_H;
+    }
+
+    private int passFooterY() {
+        return cleanupY() + ROW_H + (cleanupOpen ? CLEANUP_H : 0);
+    }
+
+    /** For tests: where PASSIVE CLEANUP's row is (its middle). */
+    public static int[] cleanupForTests() {
+        return new int[]{passX + PANEL_W / 2, passY + HEADER_H + ROW_H / 2};
     }
 
     private ExecutorData data() {
@@ -240,6 +267,9 @@ public class RemoteExecutorScreen extends Screen {
         drawWatermark(graphics);
         drawWorldPanel(graphics, mouseX, mouseY);
         drawScanPanel(graphics, mouseX, mouseY);
+        if (passive()) {
+            drawPassivePanel(graphics, mouseX, mouseY);
+        }
         if (nameBox != null) {
             nameBox.render(graphics, mouseX, mouseY, partialTick);
         }
@@ -251,7 +281,8 @@ public class RemoteExecutorScreen extends Screen {
         // A hack's tip, a flag's or structure's buttons' (rename, take away), pointed at.
         String tip = in(mouseX, mouseY, panelX, hackY(), panelX + PANEL_W, hackY() + ROW_H) ? "manipulator.tip"
                 : in(mouseX, mouseY, scanX, scannerY(), scanX + PANEL_W, scannerY() + ROW_H) ? "scanner.tip"
-                : in(mouseX, mouseY, scanX, crackerY(), scanX + PANEL_W, crackerY() + ROW_H) ? "cracker.tip" : null;
+                : in(mouseX, mouseY, scanX, crackerY(), scanX + PANEL_W, crackerY() + ROW_H) ? "cracker.tip"
+                : passive() && in(mouseX, mouseY, passX, cleanupY(), passX + PANEL_W, cleanupY() + ROW_H) ? "cleanup.tip" : null;
         if (tip != null) {
             graphics.renderTooltip(font, font.split(mono(Component.translatable(KEY + tip)), 220), mouseX, mouseY);
         }
@@ -417,6 +448,20 @@ public class RemoteExecutorScreen extends Screen {
         graphics.drawString(font, right, x1 - 6 - font.width(right), fy + 3, refused ? RED : GREY, false);
     }
 
+    /** PASSIVE: PASSIVE CLEANUP, on or not; under it, that it costs nothing; whether it is on, said. */
+    private void drawPassivePanel(GuiGraphics graphics, int mouseX, int mouseY) {
+        boolean on = data().cleanup();
+        int x0 = passX, x1 = passX + PANEL_W, y = cleanupY();
+        drawFrame(graphics, x0, passY, passFooterY() + FOOTER_H, "passive");
+        drawHack(graphics, x0, y, "cleanup", on, cleanupOpen, mouseX, mouseY);
+        if (cleanupOpen) {
+            graphics.fill(x0, y + ROW_H, x1, y + ROW_H + CLEANUP_H, FLAG_ROW);
+            graphics.drawString(font, mono(Component.translatable(KEY + "cleanup.cost")), x0 + 10, y + ROW_H + 4, GREY, false);
+        }
+        int fy = passFooterY();
+        graphics.drawString(font, mono(Component.translatable(KEY + (on ? "cleanup.on" : "cleanup.off"))), x0 + 6, fy + 3, on ? PINK : LILAC, false);
+    }
+
     /** A block's item (none: a pink "?"), small. */
     static void drawIcon(GuiGraphics graphics, Block block, int x, int y) {
         ItemStack stack = new ItemStack(block.asItem());
@@ -493,7 +538,11 @@ public class RemoteExecutorScreen extends Screen {
             startDrag(1, mx - scanX, my - scanY);
             return true;
         }
-        return clickWorld(mx, my, button) || clickScan(mx, my, button) || super.mouseClicked(mx, my, button);
+        if (button == 0 && passive() && in(mx, my, passX, passY, passX + PANEL_W, passY + HEADER_H)) {
+            startDrag(2, mx - passX, my - passY);
+            return true;
+        }
+        return clickWorld(mx, my, button) || clickScan(mx, my, button) || clickPassive(mx, my, button) || super.mouseClicked(mx, my, button);
     }
 
     private void startDrag(int panel, double dx, double dy) {
@@ -529,6 +578,23 @@ public class RemoteExecutorScreen extends Screen {
             }
         }
         return false;
+    }
+
+    private boolean clickPassive(double mx, double my, int button) {
+        int x1 = passX + PANEL_W, y = cleanupY();
+        if (!passive() || !in(mx, my, passX, y, x1, y + ROW_H)) {
+            return false;
+        }
+        if (button == 1 || mx >= x1 - 14) {
+            cleanupOpen = !cleanupOpen;
+            play(ModSounds.MENU_CURSOR, 1);
+        } else if (button == 0) {
+            // PASSIVE CLEANUP clicked: on, or off again.
+            boolean on = !data().cleanup();
+            PacketDistributor.sendToServer(ExecutorActionPayload.of(ExecutorActionPayload.Action.CLEANUP, on ? 1 : 0, ""));
+            play(on ? ModSounds.MENU_SELECT : ModSounds.MENU_CANCEL, 1);
+        }
+        return true;
     }
 
     private boolean clickScan(double mx, double my, int button) {
@@ -597,6 +663,10 @@ public class RemoteExecutorScreen extends Screen {
         } else if (dragging == 1) {
             scanX = (int) Math.max(0, Math.min(width - PANEL_W, mx - dragX));
             scanY = (int) Math.max(0, Math.min(height - HEADER_H, my - dragY));
+            return true;
+        } else if (dragging == 2) {
+            passX = (int) Math.max(0, Math.min(width - PANEL_W, mx - dragX));
+            passY = (int) Math.max(0, Math.min(height - HEADER_H, my - dragY));
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);

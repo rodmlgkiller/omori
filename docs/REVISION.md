@@ -596,3 +596,23 @@ checks, none failed. Sheet: `docs/church/8_revision_extremo_del_risco.png`.
   round it, its sill); the side wall's own boards run up to it.
 - "tambien cambia el cielo de la church of something con el mismo formato": its backdrop is drawn as the Vast Forest's
   sky is (`client/SkyBox.wide`), as the other sequences'.
+
+### The same day, after seeing it
+
+- "la secuencia 18 debe no ser una caja el cielo": PLAYGROUND's backdrop is drawn as the others' now (`SkyBox.wide`); the
+  old box (`SkyBox.draw`) is gone.
+- TV GIRL, as she gives OMORI its follow-ups, says two lines more (the user's words; their spelling put right:
+  "brought" for "bought", "sped up" for "speed up"), to an OMORI that has her REMOTE EXECUTOR: the "new thingy" she
+  added to it, and DADDY LONGLEGS's search timer sped up by 4.
+- PASSIVE CLEANUP (`tvgirl/PassiveCleanup`): a third panel of her menu of hacks, PASSIVE, there once OMORI has its
+  follow-ups and she has talked it through her executor. Clicked on or off; it costs nothing. On: a thing lying on the
+  ground that its OMORI stops seeing (out of reach of its sight, or its OMORI gone to another place), with no one else
+  seeing it, goes straight to what DADDY LONGLEGS can be asked for, its kind marked "(cleanup)" in her pink in his menu.
+  Never what an OMORI drops defeated by damage (nor what any player drops dying). [Not as its OMORI leaves the game or
+  dies. What falls with an OMORI into the void can be cleaned up: the user said "por daño". The mark is the kind's: all
+  of a kind are counted together, as before.]
+- He is four times as quick for such an OMORI (`DaddyLongLegs.fast`, whether or not the passive is on): its menu's times
+  are a quarter of what they were, in her pink; the countdown he leaves is in that pink, two plain arrows beside it
+  (`tools/DaddyFast.java`). [CHARMS as well as lost things: "his search timer".]
+
+Screenshots (test section `cleanup`, `bs_sequence_18`): `docs/cleanup/`. `cleanup`, `followups.tv`, `bs_sequence_18`: 117 checks, none failed.

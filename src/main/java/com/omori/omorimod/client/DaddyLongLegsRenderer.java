@@ -33,6 +33,9 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
     /** His sheet: 3 x 4 frames of 64 x 96 (rows: facing down, left, right, up); OMORI's pixels, 16 a block. */
     static final int SHEET_W = 192, SHEET_H = 384, FRAME_W = 64, FRAME_H = 96, STANDING = 1;
     static final float PIXEL = 1 / 16F, HIGH = FRAME_H * PIXEL;
+    /** The "quicker" sign (two plain arrows, tools/DaddyFast), its size; TV GIRL's pink, a countdown she sped up shown in it. */
+    static final ResourceLocation FAST = OmoriSprites.rl("textures/headspace/daddy_fast.png");
+    static final int FAST_W = 11, FAST_H = 9, FAST_PINK = 0xFFFF6EC7;
 
     public DaddyLongLegsRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -166,7 +169,10 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
         return glitched;
     }
 
-    /** Where he stood, while he is away: how long till he is back (hours, minutes, seconds), glitching. */
+    /**
+     * Where he stood, while he is away: how long till he is back (hours, minutes, seconds), glitching. For one he is
+     * quicker for (DaddyLongLegsEntity.fast): in TV GIRL's pink, the "quicker" sign beside it.
+     */
     private void countdown(DaddyLongLegsEntity daddy, long now, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         long left = Math.max(0, daddy.back() - now);
         long seconds = (left + 19) / 20;
@@ -175,7 +181,9 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
         String shown = glitched(time, moment);
         Font font = Minecraft.getInstance().font;
         net.minecraft.network.chat.Component text = OmoriMenuScreen.text(net.minecraft.network.chat.Component.literal(shown));
-        float x = -font.width(text) / 2F;
+        boolean fast = daddy.fast();
+        int wide = font.width(text), main = fast ? FAST_PINK : 0xFFFFFFFF;
+        float x = -(wide + (fast ? 3 + FAST_W : 0)) / 2F;
         pose.pushPose();
         pose.translate((h(moment, 522) - 0.5F) * 0.04, HIGH * 0.45 + Mth.sin((now + partialTick) / 30F) * 0.05, 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
@@ -187,7 +195,23 @@ public class DaddyLongLegsRenderer extends EntityRenderer<DaddyLongLegsEntity> {
             font.drawInBatch(text, x + 1, 0, 0xFF2BF6FF, false, m, buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
         }
         pose.translate(0, 0, -0.01F);
-        font.drawInBatch(text, x, 0, 0xFFFFFFFF, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0x80000000, LightTexture.FULL_BRIGHT);
+        font.drawInBatch(text, x, 0, main, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0x80000000, LightTexture.FULL_BRIGHT);
+        if (fast) {
+            // (Its pink over its dark ground, not under it, where the ground, drawn last of all, dims it: the ground drawn
+            // now, then its figures once more, a hair nearer (towards the eye is up this way), as its sign is.)
+            if (buffers instanceof MultiBufferSource.BufferSource all) {
+                all.endBatch();
+            }
+            pose.translate(0, 0, 0.04F);
+            org.joml.Matrix4f at = pose.last().pose();
+            font.drawInBatch(text, x, 0, main, false, at, buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+            com.mojang.blaze3d.vertex.VertexConsumer out = buffers.getBuffer(RenderType.text(FAST));
+            float x0 = x + wide + 3, y0 = -1, x1 = x0 + FAST_W, y1 = y0 + FAST_H;
+            out.addVertex(at, x0, y0, 0).setColor(main).setUv(0, 0).setLight(LightTexture.FULL_BRIGHT);
+            out.addVertex(at, x0, y1, 0).setColor(main).setUv(0, 1).setLight(LightTexture.FULL_BRIGHT);
+            out.addVertex(at, x1, y1, 0).setColor(main).setUv(1, 1).setLight(LightTexture.FULL_BRIGHT);
+            out.addVertex(at, x1, y0, 0).setColor(main).setUv(1, 0).setLight(LightTexture.FULL_BRIGHT);
+        }
         pose.popPose();
     }
 

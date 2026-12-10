@@ -141,6 +141,19 @@ public final class DaddyLongLegs {
         return Math.round(minutes * 60 * 20);
     }
 
+    /** By how much he is quicker for an OMORI whose REMOTE EXECUTOR TV GIRL has sped him up with (the user's: "by 4"). */
+    public static final int FAST = 4;
+
+    /** Whether he is that much quicker for that player (tvgirl/PassiveCleanup.has: its passive on or not). */
+    public static boolean fast(net.minecraft.world.entity.player.Player player) {
+        return com.omori.omorimod.tvgirl.PassiveCleanup.has(player);
+    }
+
+    /** How long (ticks) something takes him for one he is quicker for, or not. */
+    static long quick(long ticks, boolean fast) {
+        return fast ? Math.max(1, Math.round(ticks / (double) FAST)) : ticks;
+    }
+
     // ---------------------------------------------------------------- the bridge
 
     @SubscribeEvent
@@ -245,6 +258,7 @@ public final class DaddyLongLegs {
             daddy.moveTo(spot.x, spot.y, spot.z, 90, 0);
         }
         daddy.times(data.came, data.left, data.back);
+        daddy.fast(data.pending() && data.fast);
     }
 
     /** Each second of his: not the world's one, gone; told what he is doing; a goodbye never over, left anyway. */
@@ -262,6 +276,7 @@ public final class DaddyLongLegs {
             leave(level.getServer());
         }
         daddy.times(data.came, data.left, data.back);
+        daddy.fast(data.pending() && data.fast);
     }
 
     /** No copy of him but the world's one comes in (one saved with its chunk before he was placed again). */
@@ -306,7 +321,7 @@ public final class DaddyLongLegs {
     /** One of his scenes over (ForestStory.finished): the menu after his question; gone after his goodbye; off the bridge. Whether it was his. */
     static boolean finished(ServerPlayer player, String beat) {
         switch (beat) {
-            case ASK -> PacketDistributor.sendToPlayer(player, new DaddyMenuPayload(menu(player)));
+            case ASK -> PacketDistributor.sendToPlayer(player, new DaddyMenuPayload(menu(player), fast(player)));
             case GOODBYE -> leave(player.server);
             case BRIDGE -> leaveBridge(player.server);
             case BACK, BUSY, NOTHING -> {
@@ -332,16 +347,20 @@ public final class DaddyLongLegs {
 
     // ---------------------------------------------------------------- what can be asked of him
 
-    /** What that player can ask of him: the CHARMS it hasn't got (quickest first), then what was lost (the newest first). */
+    /**
+     * What that player can ask of him: the CHARMS it hasn't got (quickest first), then what was lost (the newest first);
+     * how long each takes him for that player (a quarter of it for one he is quicker for: {@link #fast}).
+     */
     public static List<DaddyMenuPayload.Entry> menu(ServerPlayer player) {
         List<DaddyMenuPayload.Entry> out = new ArrayList<>();
+        boolean fast = fast(player);
         CharmData has = CharmUtil.get(player);
         CHARMS.stream().map(Charms::get).filter(c -> c != null && !has.has(c.id())).sorted(Comparator.comparingLong(DaddyLongLegs::charmTicks))
-                .forEach(c -> out.add(new DaddyMenuPayload.Entry(CHARM, c.id(), ItemStack.EMPTY, 1, charmTicks(c))));
+                .forEach(c -> out.add(new DaddyMenuPayload.Entry(CHARM, c.id(), ItemStack.EMPTY, 1, quick(charmTicks(c), fast), false)));
         Data data = data(player.server);
         for (int i = 0; i < data.lost.size() && i < SHOWN_MOST; i++) {
             Lost lost = data.lost.get(i);
-            out.add(new DaddyMenuPayload.Entry(ITEM, "", lost.stack.copyWithCount(1), lost.count, oneTicks(player.server, lost.stack)));
+            out.add(new DaddyMenuPayload.Entry(ITEM, "", lost.stack.copyWithCount(1), lost.count, quick(oneTicks(player.server, lost.stack), fast), lost.cleanup));
         }
         return out;
     }
@@ -368,7 +387,7 @@ public final class DaddyLongLegs {
             data.charm = charmId;
             data.item = ItemStack.EMPTY;
             data.count = 1;
-            data.finding = charmTicks(charm);
+            data.finding = quick(charmTicks(charm), fast(player));
         } else {
             Lost lost = find(data, item);
             if (lost == null || count < 1) {
@@ -382,8 +401,9 @@ public final class DaddyLongLegs {
             data.charm = "";
             data.item = lost.stack.copyWithCount(1);
             data.count = n;
-            data.finding = scaled(oneTicks(player.server, lost.stack), n);
+            data.finding = scaled(quick(oneTicks(player.server, lost.stack), fast(player)), n);
         }
+        data.fast = fast(player);
         data.requester = player.getUUID();
         data.asked = now;
         data.left = -1;
@@ -442,6 +462,7 @@ public final class DaddyLongLegs {
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.ITEM_GET.get(), SoundSource.PLAYERS, 1, 1);
         data.charm = "";
         data.item = ItemStack.EMPTY;
+        data.fast = false;
         data.count = 0;
         data.requester = null;
         data.left = -1;
@@ -502,6 +523,11 @@ public final class DaddyLongLegs {
 
     /** That, lost (kept: as many as there were). */
     public static void lose(MinecraftServer server, ItemStack stack) {
+        lose(server, stack, false);
+    }
+
+    /** That, lost; {@code cleanup}: taken by an OMORI's PASSIVE CLEANUP (tvgirl/PassiveCleanup), its kind marked so from then on. */
+    public static void lose(MinecraftServer server, ItemStack stack, boolean cleanup) {
         Data data = data(server);
         Lost lost = find(data, stack);
         if (lost == null) {
@@ -510,6 +536,7 @@ public final class DaddyLongLegs {
             data.lost.remove(lost);
         }
         lost.count += stack.getCount();
+        lost.cleanup |= cleanup;
         data.lost.add(0, lost);
         data.setDirty();
     }
@@ -541,6 +568,22 @@ public final class DaddyLongLegs {
         return lost == null ? 0 : lost.count;
     }
 
+    /** For tests: whether that thing, lost, is marked as taken by a PASSIVE CLEANUP. */
+    public static boolean cleanupForTests(MinecraftServer server, ItemStack stack) {
+        Lost lost = find(data(server), stack);
+        return lost != null && lost.cleanup;
+    }
+
+    /** For tests: how long (ticks) what he is finding takes him; whether he is finding it for one he is quicker for. */
+    public static long findingTicksForTests(MinecraftServer server) {
+        return data(server).finding;
+    }
+
+    public static boolean findingFastForTests(MinecraftServer server) {
+        Data data = data(server);
+        return data.pending() && data.fast;
+    }
+
     public static boolean findingForTests(MinecraftServer server) {
         return data(server).pending();
     }
@@ -566,6 +609,7 @@ public final class DaddyLongLegs {
         data.item = ItemStack.EMPTY;
         data.count = 0;
         data.requester = null;
+        data.fast = false;
         data.left = data.back = -1;
         data.lost.clear();
         data.girlAsked.clear();
@@ -585,10 +629,11 @@ public final class DaddyLongLegs {
         return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Data::new, Data::load, null), "omori_daddy_long_legs");
     }
 
-    /** Something lost: one of it (its kind, as it was), and how many. */
+    /** Something lost: one of it (its kind, as it was), and how many; whether any of it was taken by a PASSIVE CLEANUP. */
     static final class Lost {
         final ItemStack stack;
         long count;
+        boolean cleanup;
 
         Lost(ItemStack stack, long count) {
             this.stack = stack;
@@ -609,6 +654,8 @@ public final class DaddyLongLegs {
         String charm = "";
         ItemStack item = ItemStack.EMPTY;
         long count, finding, asked = -1, left = -1, back = -1;
+        /** Whether what he is finding is for one he is quicker for (his countdown shows it: DaddyLongLegsEntity.fast). */
+        boolean fast;
         final List<Lost> lost = new ArrayList<>();
         /** The players TV GIRL has asked about him (tvGirlAsks). */
         final java.util.Set<UUID> girlAsked = new java.util.HashSet<>();
@@ -628,6 +675,7 @@ public final class DaddyLongLegs {
             d.item = tag.contains("Item") ? ItemStack.parseOptional(registries, tag.getCompound("Item")) : ItemStack.EMPTY;
             d.count = tag.getLong("Count");
             d.finding = tag.getLong("Finding");
+            d.fast = tag.getBoolean("Fast");
             d.asked = tag.contains("Asked") ? tag.getLong("Asked") : -1;
             d.left = tag.contains("Left") ? tag.getLong("Left") : -1;
             d.back = tag.contains("Back") ? tag.getLong("Back") : -1;
@@ -635,7 +683,9 @@ public final class DaddyLongLegs {
                 CompoundTag c = (CompoundTag) t;
                 ItemStack stack = ItemStack.parseOptional(registries, c.getCompound("Item"));
                 if (!stack.isEmpty()) {
-                    d.lost.add(new Lost(stack, c.getLong("Count")));
+                    Lost lost = new Lost(stack, c.getLong("Count"));
+                    lost.cleanup = c.getBoolean("Cleanup");
+                    d.lost.add(lost);
                 }
             }
             for (Tag t : tag.getList("GirlAsked", Tag.TAG_INT_ARRAY)) {
@@ -655,6 +705,7 @@ public final class DaddyLongLegs {
             if (!item.isEmpty()) tag.put("Item", item.save(registries));
             tag.putLong("Count", count);
             tag.putLong("Finding", finding);
+            tag.putBoolean("Fast", fast);
             tag.putLong("Asked", asked);
             tag.putLong("Left", left);
             tag.putLong("Back", back);
@@ -663,6 +714,7 @@ public final class DaddyLongLegs {
                 CompoundTag c = new CompoundTag();
                 c.put("Item", lost.stack.save(registries));
                 c.putLong("Count", lost.count);
+                if (lost.cleanup) c.putBoolean("Cleanup", true);
                 list.add(c);
             }
             tag.put("Lost", list);

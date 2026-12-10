@@ -16,22 +16,23 @@ import java.util.function.Consumer;
 
 /**
  * Server -> client: what can be asked of DADDY LONGLEGS (headspace/DaddyLongLegs; client/DaddyScreen opens on it): each a
- * CHARM (its id) or a lost thing (one of it), how many of it there are, how long (ticks) he takes to find one.
+ * CHARM (its id) or a lost thing (one of it), how many of it there are, how long (ticks) he takes to find one (for whoever asks: a quarter of it for one he is quicker
+ * for, {@code fast}), whether any of it was taken by a PASSIVE CLEANUP.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
-public record DaddyMenuPayload(List<Entry> entries) implements CustomPacketPayload {
+public record DaddyMenuPayload(List<Entry> entries, boolean fast) implements CustomPacketPayload {
 
     /** {@code kind}: DaddyLongLegs.CHARM or ITEM. */
-    public record Entry(int kind, String charm, ItemStack item, long count, long oneTicks) {
+    public record Entry(int kind, String charm, ItemStack item, long count, long oneTicks, boolean cleanup) {
         static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Entry::kind,
                 ByteBufCodecs.STRING_UTF8, Entry::charm, ItemStack.OPTIONAL_STREAM_CODEC, Entry::item, ByteBufCodecs.VAR_LONG, Entry::count,
-                ByteBufCodecs.VAR_LONG, Entry::oneTicks, Entry::new);
+                ByteBufCodecs.VAR_LONG, Entry::oneTicks, ByteBufCodecs.BOOL, Entry::cleanup, Entry::new);
     }
 
     public static final Type<DaddyMenuPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "daddy_menu"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, DaddyMenuPayload> STREAM_CODEC = StreamCodec.composite(
-            Entry.CODEC.apply(ByteBufCodecs.list()), DaddyMenuPayload::entries, DaddyMenuPayload::new);
+            Entry.CODEC.apply(ByteBufCodecs.list()), DaddyMenuPayload::entries, ByteBufCodecs.BOOL, DaddyMenuPayload::fast, DaddyMenuPayload::new);
 
     /** Set by the client (DaddyScreen); never called on a dedicated server. */
     public static Consumer<DaddyMenuPayload> clientHandler = payload -> {
