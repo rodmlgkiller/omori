@@ -57,7 +57,11 @@ public final class ForestSegments {
         WINDMILLS(99, 100),
         /** The train station's (west of the crossroads). */
         TRAIN(103, 105),
-        /** The bridges between the pinwheels and the train station's (and the pier past the east one, in the fog). */
+        /**
+         * The bridges between the pinwheels and the train station's (and the pier past the east one, in the fog). No
+         * request of their own: they come with the first of the two they join ({@link #joined}; the user's, 2026-12-12:
+         * "la zona de los bridges se debe desbloquear junto la zona que esta conectada a esta").
+         */
         BRIDGES(101, 102, 104, 326);
 
         final int[] maps;
@@ -121,10 +125,18 @@ public final class ForestSegments {
         if (open ? d.open.add(segment) : d.open.remove(segment)) {
             if (open) {
                 anew(server, segment);
+                if (joined(segment) && d.open.add(Segment.BRIDGES)) {
+                    anew(server, Segment.BRIDGES);
+                }
             }
             d.setDirty();
             changed(server);
         }
+    }
+
+    /** Whether the bridges join that segment (the pinwheels at their east end, the train station's at their west). */
+    static boolean joined(Segment segment) {
+        return segment == Segment.TRAIN || segment == Segment.WINDMILLS;
     }
 
     public static void setAll(MinecraftServer server, boolean open) {
@@ -253,6 +265,10 @@ public final class ForestSegments {
             for (int i = 0; i < list.size(); i++) {
                 Segment s = Segment.byId(list.getString(i));
                 if (s != null) d.open.add(s);
+            }
+            // (A world whose train station's or pinwheels came back before the bridges came with them: there now.)
+            if (d.open.stream().anyMatch(ForestSegments::joined)) {
+                d.open.add(Segment.BRIDGES);
             }
             return d;
         }

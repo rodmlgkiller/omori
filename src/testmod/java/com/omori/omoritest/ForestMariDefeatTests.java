@@ -567,7 +567,8 @@ final class ForestMariDefeatTests {
         section("forest_segments");
         // The Vast Forest a piece at a time: all locked, only the stump and the playground; glitches where the rest
         // would begin; walking on there, walled; brought into a part that isn't there, back at the stump. The beach
-        // unlocked, walked onto. The pinwheels and the train station's there, not the bridges: glitches where they meet.
+        // unlocked, walked onto. The bridges come with the first of the two they join (the pinwheels, the train
+        // station's): none of their own to ask for.
         commands(1, "class @s omori", "gamemode spectator", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
         useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
         commands(20, "vastforest lock all");
@@ -609,18 +610,28 @@ final class ForestMariDefeatTests {
             return at == 90;
         });
         step(10, () -> screenshot("omoritest_segments_beach_open.png"));
-        commands(1, "vastforest unlock crops", "vastforest unlock windmills", "vastforest unlock train", "gamemode spectator",
-                forestTp(99, 78, 38.5F, 4, -90, 8));
+        commands(1, "vastforest unlock crops", "gamemode spectator", forestTp(99, 78, 38.5F, 4, -90, 8));
+        step(10, () -> check("the crossroads back, neither of the two the bridges join: no bridges",
+                !com.omori.omorimod.headspace.ForestSegments.clientOpen(101) && !com.omori.omorimod.headspace.ForestSegments.clientOpen(326)));
+        commands(1, "vastforest unlock windmills");
         step(1, () -> mc.options.hideGui = true);
-        step(60, () -> screenshot("omoritest_segments_bridges_locked.png"));
-        commands(1, "vastforest unlock bridges");
         step(60, () -> screenshot("omoritest_segments_bridges_open.png"));
+        step(1, () -> check("the pinwheels back: the bridges with them (the client's)",
+                com.omori.omorimod.headspace.ForestSegments.clientOpen(101) && com.omori.omorimod.headspace.ForestSegments.clientOpen(102)
+                        && com.omori.omorimod.headspace.ForestSegments.clientOpen(104) && com.omori.omorimod.headspace.ForestSegments.clientOpen(326)
+                        && !com.omori.omorimod.headspace.ForestSegments.clientOpen(103)));
+        serverCheck(1, "the pinwheels back: the bridges with them (the server's), the train station's not", player ->
+                com.omori.omorimod.headspace.ForestSegments.open(player.server, 101) && !com.omori.omorimod.headspace.ForestSegments.open(player.server, 103));
+        commands(1, "vastforest lock all", "vastforest unlock train");
+        serverCheck(10, "the train station's back alone: the bridges with it too", player ->
+                com.omori.omorimod.headspace.ForestSegments.open(player.server, 102) && !com.omori.omorimod.headspace.ForestSegments.open(player.server, 99));
+        commands(1, "vastforest unlock crops", "vastforest unlock beach", "vastforest unlock windmills");
         step(1, () -> {
             mc.options.hideGui = false;
             LOGGER.info("[OMORITEST] glitch edges, all but the stump's three and BASIL's: {}", com.omori.omorimod.client.ForestGlitchTraces.edges().size());
         });
         commands(1, "vastforest unlock all", "gamemode survival");
-        step(5, () -> check("all unlocked: no glitches", com.omori.omorimod.client.ForestGlitchTraces.edges().isEmpty()));
+        step(40, () -> check("all unlocked: no glitches", com.omori.omorimod.client.ForestGlitchTraces.edges().isEmpty()));
 
         section("forest_story");
         // The Vast Forest's story: at first no RECYCLING MACHINE; "Mari?" there, the glitches spread round the parts
