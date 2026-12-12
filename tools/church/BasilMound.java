@@ -11,21 +11,36 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The mound before the OLD SHOE in the Vast Forest (OMORI's map 96, "Path to Basil I", tiles 8..13 x 63..67) in 3D,
  * from its own tiles: the user's "en la seccion llamada basil ajustar el diseño de la cueva para que parezca una
- * interpretacion 3d adecuada a la de esta imagen" (2026-12-12, with OMORI's picture of the clearing).
+ * interpretacion 3d adecuada a la de esta imagen" (2026-12-12, with OMORI's picture of the clearing); then, on seeing
+ * it in the game as a flat lilac box, "estamos construyendo las partes del terreno con unas formas cubicas con
+ * texturas adaptadas a ellas, las puedes ver a los lados como referencia [...] puedes usar cubos mas pequeños con
+ * tamaños variados para crear la estructura" (the same day); then, on the hill's first views, "has usado texturas de
+ * bordes de la piedra que no debes usar ya que estas no encajan con la vista 3d, usa las que tienen el resto de
+ * bloques de tierra del vast forest" (2026-12-13).
  *
  * How OMORI's flat picture is read: a terrace of TerrainTiles' grass (its lilac face one tile tall: two blocks),
  * shaped as a U round a way in two tiles wide; the pink steps (DW_VastForest 82/84 over 114/116, drawn two rows tall
  * as a one-tile rise is in OMORI's view) climb from the clearing's pink path up to the terrace's height in the row of
  * the face; up there, between the trunks of the two trees that stand on the terrace's arms, OMORI draws only dark
  * (DW_VastForest 78/79): the way in under the trees' tops, which the mod keeps as the first tile north of the steps,
- * where OMORI's own transfer to the OLD SHOE is. The terrace's top goes on over the row where its face is drawn; its
- * sides and back, which OMORI never draws, are its own face tile; its top under the trees, plain grass. The trees are
- * left to the mod as things (they turn to whoever looks), standing on the terrace. The rest of the map stays the tile
- * engine's: the model covers these tiles only ("builtArea" in headspace/96.json).
+ * where OMORI's own transfer to the OLD SHOE is.
+ *
+ * The mound itself is made of the blocks the mod makes the forest's own raised ground of, as the user asked: a hill
+ * of blocks of varied sizes (HILL: each block column's height, in halves) rising from the terrace's two blocks at its
+ * front and sides to six and a half behind the way in; every face the mod's cliff picture (textures/headspace/cliff.png,
+ * what the forest's ledges show: a face two blocks tall is the whole of it, its grass lip over its lilac down to its
+ * dark foot; a taller one has the lip once, the lilac going on, the foot at the bottom; a lower one the lilac and the
+ * foot, as the mod's stairs' sides), every top the map's own plain grass tile. Nothing of OMORI's drawing of the
+ * terrace's edges is on the model (its rim quarters lying on a top, its face tile on the front: a flat drawing's edges,
+ * the user's "texturas de bordes de la piedra [...] no encajan con la vista 3d"); its steps and its dark are OMORI's.
+ * The trees are left to the mod as things (they turn to whoever looks), standing up the hill where their feet are
+ * ("raised" in headspace/96.json, by tile). The rest of the map stays the tile engine's: the model covers these tiles
+ * only ("builtArea").
  */
 final class BasilMound {
     static final String L1 = "GROUND - I", L2 = "GROUND - II", L3 = "GROUND - III", L4 = "GROUND - IV", L5 = "GROUND - V", L6 = "ABOVE ALL - I";
@@ -33,41 +48,64 @@ final class BasilMound {
     static final int X0 = 8, X1 = 13, Y0 = 63, Y1 = 67;
     /** The way in: its columns, the row of its steps, the rows of the dark under the trees (the first is OMORI's transfer). */
     static final int WX0 = 10, WX1 = 11, STEPS = 67, IN0 = 65, IN1 = 66;
-    /** The terrace's height (blocks), and how high the way in is under its roof. */
-    static final double TOP = 2, ROOM = 2, ROOF = 0.5;
+    /** The terrace's height (blocks), how high the way in is under its roof, how thick the roof is: the hill's slab over it. */
+    static final double TOP = 2, ROOM = 2, ROOF = 1, ROOM_TOP = TOP + ROOM, ROOF_TOP = ROOM_TOP + ROOF;
     /** OMORI's dark between the trunks (DW_VastForest 78). */
     static final int DARK = 0xFF213B8A;
     /** The steps' own pink (DW_VastForest 114), under the scalloped top of their drawing. */
     static final int STEP_PINK = 0xFFFBCBFD;
+    /** The hill's block columns: x from BX0, z from BZ0, COLS by ROWS. */
+    static final int BX0 = 2 * X0, BZ0 = 2 * Y0, COLS = 2 * (X1 - X0 + 1), ROWS = 2 * (Y1 - Y0 + 1);
+    /** In HILL: a column of the way in's room (its roof's top at ROOF_TOP), a column of the steps. */
+    static final double R = -1, S = -2;
+    /**
+     * The hill: each block column's height in blocks (rows north to south, z 126..135; columns west to east, x 16..27):
+     * the terrace's two at the front and the outer sides (OMORI's face), rising in halves and wholes, unevenly, to the
+     * crest behind the way in; the trees' feet where the mod's data has them (data: "raised"). Either side of the way
+     * in a block stays at the terrace's height: the two trees that flank it in OMORI's picture stand there, their roots
+     * over the dark's edge as OMORI draws them (a tree is the mod's picture turned to whoever looks: stood higher up
+     * the hill, its roots would hang in the dark of the way in).
+     */
+    static final double[][] HILL = {
+            {3, 4, 4, 5, 5.5, 6.5, 6, 5.5, 5, 4, 3.5, 3},
+            {3, 3.5, 4.5, 4.5, 5.5, 6, 6, 5.5, 4.5, 4.5, 3.5, 3},
+            {2.5, 3, 3.5, 4.5, 5, 5, 5, 5, 4.5, 3.5, 3, 2.5},
+            {2.5, 3, 4, 4, 5, 5, 5, 5, 4, 4, 3, 2.5},
+            {2, 2.5, 3, 2, R, R, R, R, 2, 3.5, 2.5, 2},
+            {2, 3, 3, 2, R, R, R, R, 2, 3, 2.5, 2},
+            {2, 2, 2.5, 2, R, R, R, R, 2, 2.5, 2.5, 2},
+            {2, 2, 2.5, 2, R, R, R, R, 2, 2, 2, 2},
+            {2, 2, 2, 2, S, S, S, S, 2, 2, 2, 2},
+            {2, 2, 2, 2, S, S, S, S, 2, 2, 2, 2},
+    };
 
     final Tmap m;
     final int w, h;
     final Mesh mesh;
     /** The map's own picture of its ground (its grass, the terrace, the steps, the path): layers I to III. */
     final Img ground;
-    /** Where the model's picture is not OMORI's on purpose (map pixels): the top under the trees made plain, the steps cut into risers and treads, the dark. */
+    /** Where the model's picture is not OMORI's on purpose (map pixels): the whole terrace (the hill's tops and faces), the steps cut into risers and treads, the dark. */
     final boolean[] altered;
-    /** Map pixels on the model where drawn, over the face's own fill (counted by hand: composed pieces lose their place). */
-    final boolean[] claimed;
-    final Img plain, edge, face, dark;
-    /** The map's picture without its third layer (for the one tile whose third layer draws a corner the top has not). */
-    final Img under;
+    /** OMORI's own: the dark. The mod's own: its cliff picture, the map's grass tile. */
+    final Img dark, cliff, grass;
     final List<String> notes = new ArrayList<>();
 
-    BasilMound(Tmap map) {
+    /**
+     * @param assets the mod's assets/omori: its cliff picture (textures/headspace/cliff.png, the faces of the forest's raised
+     *               ground) and the map's own grass tile (headspace/96.json "grass" in textures/headspace/96.png).
+     */
+    BasilMound(Tmap map, Path assets) throws IOException {
         m = map;
         w = m.w;
         h = m.h;
         mesh = new Mesh(w, h);
         ground = m.layer(L1, L2, L3);
         altered = new boolean[w * 32 * h * 32];
-        claimed = new boolean[w * 32 * h * 32];
-        under = m.layer(L1, L2);
-        // The terrace's plain grass and its top's north edge (TerrainTiles' own pieces: the plain green is the forest floor's too).
-        plain = m.tile("TerrainTiles", 784);
-        edge = m.tile("TerrainTiles", 752);
-        face = m.tile("TerrainTiles", 816);
         dark = Img.flat(32, 32, DARK);
+        cliff = Img.read(assets.resolve("textures/headspace/cliff.png"));
+        JsonObject json = JsonParser.parseString(Files.readString(assets.resolve("headspace/96.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonArray g = json.getAsJsonArray("grass");
+        grass = Img.read(assets.resolve("textures/headspace/96.png")).sub(g.get(0).getAsInt() * 32, g.get(1).getAsInt() * 32, 32, 32).loose();
     }
 
     static boolean terrace(int x, int y) {
@@ -77,18 +115,32 @@ final class BasilMound {
         return x < WX0 || x > WX1 || y < IN0;
     }
 
-    /** The model: the terrace, its faces, the steps, the way in. With figures, what the mod draws itself (the trees) and the ground round it, to look at. */
-    void build(boolean figures) {
-        terrace();
+    /** HILL's entry for the block column (bx, bz), or 0 off the hill (the clearing's ground). */
+    static double hill(int bx, int bz) {
+        int c = bx - BX0, r = bz - BZ0;
+        return c < 0 || r < 0 || c >= COLS || r >= ROWS ? 0 : HILL[r][c];
+    }
+
+    /** How high the hill's top is over the block column (bx, bz): the room's roof over the way in; 0 at the steps and off the hill. */
+    static double top(int bx, int bz) {
+        double v = hill(bx, bz);
+        return v == R ? ROOF_TOP : v == S ? 0 : v;
+    }
+
+    /** The height of the ground a thing standing on the block column (bx, bz) has under its feet (the room's floor in the way in). */
+    static double standing(int bx, int bz) {
+        double v = hill(bx, bz);
+        return v == R || v == S ? TOP : v;
+    }
+
+    /** The model: the hill, its faces, the steps, the way in. With figures, what the mod draws itself (the trees) and the ground round it, to look at. */
+    void build(boolean figures) throws IOException {
+        hill();
         steps();
         wayIn();
         if (figures) {
             around();
         }
-    }
-
-    private Img piece(int x, int y) {
-        return ground.sub(x * 32, y * 32, 32, 32);
     }
 
     private void alter(int x, int y) {
@@ -102,59 +154,170 @@ final class BasilMound {
         }
     }
 
-    private void claim(int x, int y) {
-        for (int j = 0; j < 32; j++) {
-            for (int i = 0; i < 32; i++) {
-                int k = (y * 32 + j) * w * 32 + x * 32 + i;
-                if ((ground.p[k] >>> 24) >= 128) {
-                    claimed[k] = true;
+    /**
+     * The cliff picture's rows for a face n px tall, as the mod shows it on the forest's raised ground: a face two
+     * blocks tall (32 px) the whole picture; a lower one its lower rows (the lilac and its dark foot, as the mod's
+     * stairs' sides); a taller one its lip (the top rows, grass turning down into the lilac) once, its lilac repeated
+     * as far as needed, its dark foot as the last row.
+     */
+    static int[] cliffRows(int n) {
+        int[] rows = new int[n];
+        if (n <= 32) {
+            for (int k = 0; k < n; k++) {
+                rows[k] = 32 - n + k;
+            }
+            return rows;
+        }
+        for (int k = 0; k < n - 1; k++) {
+            rows[k] = k < 31 ? k : 16 + (k - 31) % 15;
+        }
+        rows[n - 1] = 31;
+        return rows;
+    }
+
+    /** A cliff face w px across and h px tall, its lilac's streaks going on across faces (cut from the picture repeated, from px phase). */
+    Img cliffFace(int phase, int wPx, int hPx) {
+        return Outside.rows(cliff, cliffRows(hPx)).tile(wPx + 32, hPx).sub(Math.floorMod(phase, 32), 0, wPx, hPx);
+    }
+
+    /** The grass top w px by d px, from phase (px) across and down. */
+    Img grassTop(int phaseX, int phaseZ, int wPx, int dPx) {
+        return grass.tile(wPx + 32, dPx + 32).sub(Math.floorMod(phaseX, 32), Math.floorMod(phaseZ, 32), wPx, dPx);
+    }
+
+    /**
+     * The hill: each block column's top at its height, the faces where it stands over a lower neighbour (the clearing's
+     * ground, the steps, the way in's opening), merged along runs of the same heights so that a step is one quad.
+     */
+    private void hill() {
+        // The tops: the map's own plain grass tile over every column (as the mod tops the forest's raised ground; nothing
+        // of OMORI's rim and corner tiles, a flat drawing's edges), in rectangles of one height, each solid up to its top.
+        // The room's columns: their roof's slab only (the room is open under it), never in a rectangle with the hill's.
+        for (int x = X0; x <= X1; x++) {
+            for (int y = Y0; y <= Y1; y++) {
+                if (terrace(x, y)) {
+                    alter(x, y);
                 }
+            }
+        }
+        boolean[] done = new boolean[COLS * ROWS];
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                if (done[r * COLS + c] || hill(BX0 + c, BZ0 + r) == S) {
+                    continue;
+                }
+                double t = top(BX0 + c, BZ0 + r);
+                boolean room = hill(BX0 + c, BZ0 + r) == R;
+                int c1 = c;
+                while (c1 + 1 < COLS && !done[r * COLS + c1 + 1] && alike(BX0 + c1 + 1, BZ0 + r, t, room)) {
+                    c1++;
+                }
+                int r1 = r;
+                outer:
+                while (r1 + 1 < ROWS) {
+                    for (int k = c; k <= c1; k++) {
+                        if (done[(r1 + 1) * COLS + k] || !alike(BX0 + k, BZ0 + r1 + 1, t, room)) {
+                            break outer;
+                        }
+                    }
+                    r1++;
+                }
+                for (int rr = r; rr <= r1; rr++) {
+                    for (int k = c; k <= c1; k++) {
+                        done[rr * COLS + k] = true;
+                    }
+                }
+                int bx = BX0 + c, bz = BZ0 + r, wPx = (c1 - c + 1) * 16, dPx = (r1 - r + 1) * 16;
+                mesh.floor(grassTop(bx * 16, bz * 16, wPx, dPx), bx, bz, t);
+                if (room) {
+                    mesh.solid(bx, ROOM_TOP, bz, bx + c1 - c + 1, ROOF_TOP, bz + r1 - r + 1);
+                } else {
+                    mesh.solid(bx, 0, bz, bx + c1 - c + 1, t, bz + r1 - r + 1);
+                }
+            }
+        }
+        // The faces along the lines between columns (x = bx, between bx - 1 and bx), north to south, and along the lines
+        // between rows (z = bz), west to east: wherever one side stands higher, its face down to the other, merged along
+        // runs of the same two heights. The way in's columns show only their roof's slab towards the steps.
+        for (int bx = BX0; bx <= BX0 + COLS; bx++) {
+            for (int bz = BZ0; bz < BZ0 + ROWS; ) {
+                double[] f = faceBetween(bx - 1, bz, bx, bz);
+                int end = bz;
+                while (end + 1 < BZ0 + ROWS && same(f, faceBetween(bx - 1, end + 1, bx, end + 1))) {
+                    end++;
+                }
+                if (f != null) {
+                    int len = end - bz + 1, hPx = Mesh.px(f[1] - f[0]), wPx = 16 * len;
+                    Img pic = cliffFace(bz * 16, wPx, hPx);
+                    mesh.shade = 0.82F;
+                    if (f[2] > 0) {
+                        // (The west column is the higher: its east face, seen from the east.)
+                        mesh.east(pic, bx, bz + len, f[1]);
+                    } else {
+                        mesh.west(pic, bx, bz, f[1]);
+                    }
+                    mesh.shade = 1;
+                }
+                bz = end + 1;
+            }
+        }
+        for (int bz = BZ0; bz <= BZ0 + ROWS; bz++) {
+            for (int bx = BX0; bx < BX0 + COLS; ) {
+                double[] f = faceBetween(bx, bz - 1, bx, bz);
+                int end = bx;
+                while (end + 1 < BX0 + COLS && same(f, faceBetween(end + 1, bz - 1, end + 1, bz))) {
+                    end++;
+                }
+                if (f != null) {
+                    int len = end - bx + 1, hPx = Mesh.px(f[1] - f[0]), wPx = 16 * len;
+                    Img pic = cliffFace(bx * 16, wPx, hPx);
+                    if (f[2] > 0) {
+                        // (The north column is the higher: its south face.)
+                        mesh.south(pic, bx, bz, f[1]);
+                    } else {
+                        mesh.shade = 0.7F;
+                        mesh.north(pic, bx + len, bz, f[1]);
+                    }
+                    mesh.shade = 1;
+                }
+                bx = end + 1;
             }
         }
     }
 
-    /** The terrace: its top two blocks up, its faces standing where it ends. */
-    private void terrace() {
-        // The top. Its outer columns and its northmost row as drawn (the rim's lips along its real edges); the rest plain:
-        // under the trees OMORI draws no ground, and the lips it draws along the way in and at its south row are a flat
-        // drawing's (the top goes on level to its face's row, and the way in's walls go up from it).
-        for (int y = Y0; y <= Y1; y++) {
-            for (int x = X0; x <= X1; x++) {
-                if (!terrace(x, y)) {
-                    continue;
-                }
-                boolean drawn = (x == X0 || x == X1) && y < Y1;
-                if (drawn) {
-                    // (Over its own plain grass: the rim's rounded corners and the edge of its lips are see-through in the drawing.
-                    // At 8,65 the third layer draws the U's inner corner, a flat drawing's: the side's lip alone, as under it.)
-                    Img top = x == X0 && y == 65 ? under.sub(x * 32, y * 32, 32, 32) : piece(x, y);
-                    mesh.floor(plain.with(top), 2 * x, 2 * y, TOP);
-                    claim(x, y);
-                } else if (y == Y0) {
-                    // (The back row under the trees: the rim's edge between its two drawn corners, gone straight on; OMORI
-                    // draws a second corner at 9,63 where its trees hide the rest.)
-                    mesh.floor(edge, 2 * x, 2 * y, TOP);
-                    alter(x, y);
-                } else {
-                    mesh.floor(plain, 2 * x, 2 * y, TOP);
-                    alter(x, y);
-                }
+    /** Whether column (bx, bz) goes in a rectangle of top t: that height, of the room or not as the rectangle is, not the steps'. */
+    static boolean alike(int bx, int bz, double t, boolean room) {
+        double v = hill(bx, bz);
+        return v != S && top(bx, bz) == t && (v == R) == room;
+    }
+
+    /**
+     * The face between two block columns, the first west or north of the second: {its bottom, its top, +1 if the first
+     * stands higher (its face, looking the second's way) or -1}, or null if neither does. The steps' columns count as
+     * the ground beside them (their neighbours' cheeks go down to it; the risers stand in front). The room's columns
+     * show their roof's slab only (from the room's ceiling up) on the side of the opening (south, over the steps):
+     * elsewhere their faces are the hill's, from the neighbour's top up (the way in's walls are the hill's sides).
+     */
+    static double[] faceBetween(int ax, int az, int bx, int bz) {
+        double a = top(ax, az), b = top(bx, bz);
+        if (a == b) {
+            return null;
+        }
+        boolean aHigher = a > b;
+        int hx = aHigher ? ax : bx, hz = aHigher ? az : bz;
+        double lo = Math.min(a, b), hi = Math.max(a, b);
+        if (hill(hx, hz) == R && hill(aHigher ? bx : ax, aHigher ? bz : az) == S) {
+            // (Its room is open from TOP to ROOM_TOP towards the steps: only the slab over it shows there.)
+            lo = Math.max(lo, ROOM_TOP);
+            if (lo >= hi) {
+                return null;
             }
         }
-        // Its south face, as drawn (the lilac corners and the steps' cheeks, TerrainTiles 815/817 and DW_VastForest 113/117),
-        // over its own plain face where the drawing lets the path show at a rounded corner.
-        for (int x : new int[]{X0, X0 + 1, X1 - 1, X1}) {
-            mesh.south(face.with(piece(x, Y1)), 2 * x, 2 * (Y1 + 1), TOP);
-            claim(x, Y1);
-        }
-        // Its west and east sides and its back, which OMORI never draws: its face tile all along.
-        int rows = Y1 - Y0 + 1;
-        mesh.west(face.tile(32 * rows, 32), 2 * X0, 2 * Y0, TOP);
-        mesh.east(face.tile(32 * rows, 32), 2 * (X1 + 1), 2 * (Y1 + 1), TOP);
-        mesh.north(face.tile(32 * (X1 - X0 + 1), 32), 2 * (X1 + 1), 2 * Y0, TOP);
-        // The steps' cheeks: the terrace's face beside them (seen from the steps).
-        mesh.east(face, 2 * WX0, 2 * (STEPS + 1), TOP);
-        mesh.west(face, 2 * (WX1 + 1), 2 * STEPS, TOP);
+        return new double[]{lo, hi, aHigher ? 1 : -1};
+    }
+
+    static boolean same(double[] f, double[] g) {
+        return f == null ? g == null : g != null && f[0] == g[0] && f[1] == g[1] && f[2] == g[2];
     }
 
     /**
@@ -213,47 +376,28 @@ final class BasilMound {
 
     /**
      * The way in: two tiles wide and two deep at the terrace's height, dark as OMORI draws it (its floor, its two
-     * walls, its back, its roof two blocks up, the roof's edges), the terrace's grass over its roof; the walls and
-     * roof solid (the mod's hs_built blocks), the terrace's own tiles being the rest.
+     * walls, its back, its ceiling two blocks up, flush with the slab's face over the opening), a hair inside the hill's
+     * columns round it, whose faces are the hill's (hill); its walls solid, thin, in the hill's own blocks (nobody walks
+     * from the way in onto the hill, nor past its back); its roof is the hill's slab (hill: solid from the ceiling up).
      */
     private void wayIn() {
-        double x0 = 2 * WX0, x1 = 2 * (WX1 + 1), z0 = 2 * IN0, z1 = 2 * (IN1 + 1), y0 = TOP, y1 = TOP + ROOM, y2 = y1 + ROOF;
-        int wide = Mesh.px(x1 - x0), deep = Mesh.px(z1 - z0), tall = Mesh.px(y1 - y0), lip = Mesh.px(ROOF);
+        double in = 0.02;
+        double x0 = 2 * WX0, x1 = 2 * (WX1 + 1), z0 = 2 * IN0, z1 = 2 * (IN1 + 1), y0 = TOP, y1 = ROOM_TOP;
+        int wide = Mesh.px(x1 - x0), deep = Mesh.px(z1 - z0), tall = Mesh.px(y1 - y0);
         mesh.floor(dark.tile(wide, deep), x0, z0, y0 + 0.001);
-        mesh.east(dark.tile(deep, tall), x0, z1, y1);
-        mesh.west(dark.tile(deep, tall), x1, z0, y1);
-        mesh.south(dark.tile(wide, tall), x0, z0, y1);
+        mesh.east(dark.tile(deep, tall), x0 + in, z1, y1);
+        mesh.west(dark.tile(deep, tall), x1 - in, z0, y1);
+        mesh.south(dark.tile(wide, tall), x0, z0 + in, y1);
         ceiling(dark.tile(wide, deep), x0, z1, y1);
-        // Over the terrace the way in is a higher tier of it: its outer sides the terrace's face (its lip at the top, its
-        // lilac down to the terrace), the way in's edge over the steps that lip, the terrace's grass over its roof.
-        double thin = 0.1;
-        Img tier = Outside.rows(face, tierRows(Mesh.px(y2 - y0)));
-        mesh.south(face.sub(0, 0, 32, lip).loose().tile(wide, lip), x0, z1, y2);
-        mesh.north(tier.tile(wide + 2 * Mesh.px(thin), tier.h), x1 + thin, z0 - thin, y2);
-        mesh.west(tier.tile(deep + Mesh.px(thin), tier.h), x0 - thin, z0 - thin, y2);
-        mesh.east(tier.tile(deep + Mesh.px(thin), tier.h), x1 + thin, z1, y2);
-        mesh.floor(plain.tile(wide + 2 * Mesh.px(thin), deep + Mesh.px(thin)), x0 - thin, z0 - thin, y2);
         for (int y = IN0; y <= IN1; y++) {
             for (int x = WX0; x <= WX1; x++) {
                 alter(x, y);
             }
         }
-        // Solid: the roof; the walls either side, from the top of the steps to the back, and the back itself (thin, in the
-        // terrace's own blocks, over the tiles' ground: nobody walks from the way in onto the terrace, nor past its back).
-        mesh.solid(x0, y1, z0, x1, y2, z1);
-        double zSteps = 2 * (STEPS + 1);
-        mesh.wall(x0 - thin, y0, z0, x0, y2, zSteps);
-        mesh.wall(x1, y0, z0, x1 + thin, y2, zSteps);
-        mesh.wall(x0, y0, z0 - thin, x1, y2, z0);
-    }
-
-    /** The rows of the face tile for a face n px tall: its lip (the top eight rows) then its lilac, repeated down. */
-    private static int[] tierRows(int n) {
-        int[] rows = new int[n];
-        for (int k = 0; k < n; k++) {
-            rows[k] = k < 8 ? k : 8 + (k - 8) % 24;
-        }
-        return rows;
+        double thin = 0.1, zSteps = 2 * (STEPS + 1);
+        mesh.wall(x0 - thin, y0, z0, x0, ROOF_TOP, zSteps);
+        mesh.wall(x1, y0, z0, x1 + thin, ROOF_TOP, zSteps);
+        mesh.wall(x0, y0, z0 - thin, x1, ROOF_TOP, z0);
     }
 
     /** A picture lying face down at height y (seen from under it): its top left at (x0, z1), its rows going north. */
@@ -275,20 +419,93 @@ final class BasilMound {
         }
     }
 
-    /** The trees and cones the mod's data has round the mound, stood in the model to look at (not in the mod's model: they are its things). */
+    /** The mod's data's things (headspace/96.json), each as {u, v, w, h, left, top, planeZ, trunk, style}. */
+    static List<int[]> things(JsonObject json) {
+        List<int[]> out = new ArrayList<>();
+        for (JsonElement e : json.getAsJsonArray("things")) {
+            JsonArray t = e.getAsJsonArray();
+            int[] v = new int[9];
+            for (int k = 0; k < 9; k++) {
+                v[k] = t.get(k).getAsInt();
+            }
+            out.add(v);
+        }
+        return out;
+    }
+
+    /**
+     * The tree OMORI stands on the way in's west edge (its feet at 9,65, its trunk's middle on the line x = 20 where the
+     * way in's west wall is): in OMORI's flat picture its trunk and the left of its crown lie over the dark; as the
+     * mod's thing, a picture turned to whoever looks, standing there it would stand half inside the way in, its crown
+     * and trunk seen in the dark. It is stood a tile west (MOVED_WEST px), on the terrace's west arm beside the way in,
+     * where the two trees north and south of it stand (their trunks' middles on x = 18): from the front its crown still
+     * reaches the opening's edge, as OMORI's does.
+     */
+    static final int MOVED_LEFT = 289, MOVED_PLANE = 2104, MOVED_WEST = 32;
+
+    /** A thing's place in the mod's data as the model has it (the moved tree moved). */
+    static int[] placed(int[] t) {
+        if (t[4] == MOVED_LEFT && t[6] == MOVED_PLANE && t[8] == 0) {
+            int[] m = t.clone();
+            m[4] -= MOVED_WEST;
+            return m;
+        }
+        return t;
+    }
+
+    /** The block column a thing's feet are on (its feet's row planeZ, its middle). */
+    static int[] feet(int[] t) {
+        return new int[]{Math.floorDiv(t[4] + t[2] / 2, 16), Math.floorDiv(t[6], 16)};
+    }
+
+    /**
+     * How much higher than the terrace each of the model's tiles stands, by what stands on it (sixteenths of a block, for
+     * "raised" in headspace/96.json: the mod stands its things that much higher there): the hill's height under the
+     * feet of the first tree on the tile; another thing on the same tile whose feet are on a column of another height
+     * is noted (a tile has one value).
+     */
+    List<int[]> raised(JsonObject json) {
+        List<int[]> out = new ArrayList<>();
+        java.util.Map<Integer, int[]> byTile = new java.util.TreeMap<>();
+        for (int[] t0 : things(json)) {
+            int[] t = placed(t0);
+            int[] f = feet(t);
+            int tx = Math.floorDiv(f[0], 2), ty = Math.floorDiv(f[1], 2);
+            if (tx < X0 || tx > X1 || ty < Y0 || ty > Y1 || hill(f[0], f[1]) == 0) {
+                continue;
+            }
+            int up = (int) Math.round((standing(f[0], f[1]) - TOP) * 16);
+            int[] had = byTile.get(ty * w + tx);
+            String what = t[8] == 14 ? "a tuft or flower" : t[2] >= 60 ? "a tree" : "a thing " + t[2] + "x" + t[3];
+            if (had == null) {
+                byTile.put(ty * w + tx, new int[]{tx, ty, up});
+                notes.add(String.format(Locale.ROOT, "%s stands at %d,%d (block %d,%d) %.1f blocks up: raised %d", what, tx, ty, f[0], f[1], standing(f[0], f[1]), up));
+            } else if (had[2] != up) {
+                notes.add(String.format(Locale.ROOT, "ANOTHER on %d,%d: %s at block %d,%d would be %d, the tile's is %d", tx, ty, what, f[0], f[1], up, had[2]));
+            }
+        }
+        for (int[] r : byTile.values()) {
+            if (r[2] != 0) {
+                out.add(r);
+            }
+        }
+        return out;
+    }
+
+    /** The trees and cones the mod's data has round the mound, stood in the model to look at (not in the mod's model: they are its things), up the hill where they stand on it. */
     void things(Path assets) throws IOException {
         JsonObject json = JsonParser.parseString(Files.readString(assets.resolve("headspace/96.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         Img sheet = Img.read(assets.resolve("textures/headspace/96_things.png"));
         int n = 0;
-        for (JsonElement e : json.getAsJsonArray("things")) {
-            JsonArray t = e.getAsJsonArray();
-            int u = t.get(0).getAsInt(), v = t.get(1).getAsInt(), tw = t.get(2).getAsInt(), th = t.get(3).getAsInt();
-            int left = t.get(4).getAsInt(), top = t.get(5).getAsInt(), planeZ = t.get(6).getAsInt(), style = t.get(8).getAsInt();
+        for (int[] t0 : things(json)) {
+            int[] t = placed(t0);
+            int u = t[0], v = t[1], tw = t[2], th = t[3], left = t[4], top = t[5], planeZ = t[6], style = t[8];
             if (style != 0 || planeZ < (Y0 - 4) * 32 || planeZ > (Y1 + 5) * 32) {
                 continue;
             }
-            int tx = Math.floorDiv(left + tw / 2, 32), ty = Math.floorDiv(planeZ, 32);
-            double y = terrace(tx, ty) ? TOP : 0;
+            int[] f = feet(t);
+            int tx = Math.floorDiv(f[0], 2), ty = Math.floorDiv(f[1], 2);
+            double y = terrace(tx, ty) ? standing(f[0], f[1]) : 0;
             // (As the mod draws a thing: its feet's row planeZ, its picture's bottom 6 px below them.)
             mesh.stand(sheet.sub(u, v, tw, th), (left + tw / 2.0) / 16, y - (top + th - planeZ) / 16.0, planeZ / 16.0);
             n++;
@@ -296,17 +513,18 @@ final class BasilMound {
         notes.add(n + " trees stood to look at");
     }
 
-    /** Views from where a player stands: before the steps, up them, from each side, from behind, from above. */
+    /** Views from where a player stands: before the steps, up them, from each side, from behind, from above, from the corners. */
     void views(Path file) throws IOException {
         double[][] eyes = {
                 {22, 1.6, 146, 180, 5, 70}, {22, 1.6, 141, 180, 0, 70}, {22, 3.6, 135.5, 180, 10, 80}, {22, 3.6, 133, 180, 5, 90},
-                {8, 1.6, 142, 230, 5, 70}, {36, 1.6, 142, 130, 5, 70}, {22, 1.6, 118, 0, 5, 70}, {22, 14, 134, 180, 70, 70},
+                {8, 1.6, 142, 230, 5, 70}, {36, 1.6, 142, 130, 5, 70}, {22, 1.6, 118, 0, 5, 70}, {22, 16, 134, 180, 70, 70},
                 {13, 2.0, 139, 200, 0, 70}, {30, 2.0, 139, 160, 0, 70}, {22, 1.0, 137.5, 180, -10, 90}, {22, 1.6, 150, 180, 2, 50},
+                {6, 6, 122, 225, 20, 70}, {40, 6, 122, 135, 20, 70}, {4, 1.6, 131, 270, 5, 70}, {40, 1.6, 131, 90, 5, 70},
         };
         List<String> names = new ArrayList<>();
         List<BufferedImage> shots = new ArrayList<>();
         for (double[] v : eyes) {
-            names.add(String.format("eye %.1f %.1f %.1f yaw %.0f pitch %.0f", v[0], v[1], v[2], v[3], v[4]));
+            names.add(String.format(Locale.ROOT, "eye %.1f %.1f %.1f yaw %.0f pitch %.0f", v[0], v[1], v[2], v[3], v[4]));
             shots.add(View.look(mesh, new double[]{v[0], v[1], v[2]}, v[3], v[4], v[5], 640, 400));
         }
         View.sheet(file, 4, names, shots);
@@ -325,7 +543,7 @@ final class BasilMound {
                     colour = 0xFF000000;
                 } else {
                     int grey = ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3;
-                    int n = mesh.used[k] + (claimed[k] ? 1 : 0);
+                    int n = mesh.used[k];
                     if (altered[k] && n == 0) {
                         redrawn++;
                         colour = 0xFF000000 | grey / 3 << 16 | grey / 3 << 8 | Math.min(255, grey / 2 + 120);
@@ -346,14 +564,14 @@ final class BasilMound {
             }
         }
         System.out.println(used + " px of OMORI's picture of these tiles on the model where drawn; " + missing + " px not on it; " + redrawn
-                + " px drawn otherwise on purpose (the top under the trees, the steps as risers and treads, the dark of the way in)");
+                + " px drawn otherwise on purpose (the terrace and the hill with the forest's own blocks' pictures, the user's; the steps as risers and treads; the dark of the way in)");
         o.write(file);
     }
 
     /**
      * The mod's data: headspace/96.json's cells, levels and kinds of the model's tiles (the terrace solid and two blocks up,
-     * the steps 'r', the way in walked at the terrace's height), "builtArea", and the row south of them back at the
-     * ground; everything else as it is. Then the model (Mesh.write).
+     * the steps 'r', the way in walked at the terrace's height), "builtArea", "raised" (the hill under the trees), the
+     * moved tree, and the row south of them back at the ground; everything else as it is. Then the model (Mesh.write).
      */
     void data(Path assets) throws IOException {
         Path file = assets.resolve("headspace/96.json");
@@ -385,6 +603,42 @@ final class BasilMound {
             area.add(v);
         }
         json.add("builtArea", area);
+        // (The moved tree: placed.)
+        JsonArray things = new JsonArray();
+        int moved = 0;
+        for (int[] t0 : things(json)) {
+            int[] t = placed(t0);
+            moved += t == t0 ? 0 : 1;
+            JsonArray a = new JsonArray();
+            for (int v : t) {
+                a.add(v);
+            }
+            things.add(a);
+        }
+        json.add("things", things);
+        notes.add(moved + " tree moved west out of the way in");
+        // (The hill under the things on the model's tiles; any other map's tiles' values kept.)
+        JsonArray raised = new JsonArray();
+        if (json.has("raised")) {
+            for (JsonElement e : json.getAsJsonArray("raised")) {
+                JsonArray a = e.getAsJsonArray();
+                int x = a.get(0).getAsInt(), y = a.get(1).getAsInt();
+                if (x < X0 || x > X1 || y < Y0 || y > Y1) {
+                    raised.add(a);
+                }
+            }
+        }
+        for (int[] r : raised(json)) {
+            JsonArray a = new JsonArray();
+            a.add(r[0]);
+            a.add(r[1]);
+            a.add(r[2]);
+            raised.add(a);
+        }
+        json.remove("raised");
+        if (!raised.isEmpty()) {
+            json.add("raised", raised);
+        }
         for (JsonElement e : json.getAsJsonArray("edges")) {
             JsonArray a = e.getAsJsonArray();
             int x = a.get(0).getAsInt(), y = a.get(1).getAsInt();
@@ -396,21 +650,23 @@ final class BasilMound {
         for (int y = Y0; y <= Y1 + 1; y++) {
             System.out.println(y + " " + cells.get(y).getAsString().substring(X0, X1 + 1) + " " + levels.get(y).getAsString().substring(X0, X1 + 1) + " " + kinds.get(y).getAsString().substring(X0, X1 + 1));
         }
+        System.out.println("raised " + raised);
         mesh.write(assets, 96, 256);
     }
 
+    /** BasilMound <omoriFiles> <outDir> [assets] [write]: assets is the mod's assets/omori (src/main/resources/assets/omori if left out); with "write", its data is written there, else views and coverage into outDir. */
     public static void main(String[] args) throws IOException {
         Path dl = Path.of(args[0]), out = Path.of(args[1]);
-        // (With a third argument, the mod's assets/omori: its data written there, the trees left to the mod.)
-        Path assets = args.length > 2 && !args[2].isEmpty() ? Path.of(args[2]) : null;
-        BasilMound b = new BasilMound(Tmap.load(dl, "96"));
-        b.build(assets == null);
-        if (assets != null) {
+        Path assets = args.length > 2 && !args[2].isEmpty() ? Path.of(args[2]) : Path.of("src/main/resources/assets/omori");
+        boolean write = args.length > 3 && args[3].equals("write");
+        BasilMound b = new BasilMound(Tmap.load(dl, "96"), assets);
+        b.build(!write);
+        if (write) {
             b.data(assets);
         } else {
-            if (args.length > 3) {
-                b.things(Path.of(args[3]));
-            }
+            b.things(assets);
+            JsonObject json = JsonParser.parseString(Files.readString(assets.resolve("headspace/96.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+            b.raised(json);
             b.views(out.resolve("basil_views.png"));
             b.coverage(out.resolve("basil_coverage.png"));
             System.out.println(b.mesh.quads.size() + " quads, " + b.mesh.atlas.imgs.size() + " pictures, " + b.mesh.floors.size() + " floors, " + b.mesh.walls.size() + " walls");

@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The model looked at from chosen places, large: Look <inside|outside|basil> <dl> <out.png> <bright> <columns> (x y z yaw pitch fov)...
- * bright: what the picture's colours are multiplied by (to look it over; 1 as it is).
+ * The model looked at from chosen places, large: Look <inside|outside|basil|cave> <dl> <out.png> <bright> <columns> (x y z yaw pitch fov)...
+ * bright: what the picture's colours are multiplied by (to look it over; 1 as it is). The mound and the cave read the
+ * mod's own pictures from src/main/resources/assets/omori (run from the repository's root).
  */
 public class Look {
     /**
@@ -18,11 +19,24 @@ public class Look {
             in.build(figures);
             return in.mesh;
         }
+        Path assets = Path.of("src/main/resources/assets/omori");
         if (which.equals("basil")) {
             // (The mound before the OLD SHOE, map 96: with the ground round it to look at; its trees are the mod's things.)
-            BasilMound b = new BasilMound(Tmap.load(dl, "96"));
+            BasilMound b = new BasilMound(Tmap.load(dl, "96"), assets);
             b.build(figures);
+            if (figures) {
+                b.things(assets);
+            }
             return b.mesh;
+        }
+        if (which.equals("cave")) {
+            // (The OLD SHOE's clearing as a cave, map 97: with its ground and trees to look at.)
+            BasilCave c = new BasilCave(Tmap.load(dl, "97"), assets);
+            c.build(figures);
+            if (figures) {
+                c.things(assets);
+            }
+            return c.mesh;
         }
         Outside o = new Outside(Tmap.load(dl, "455"));
         o.preview = figures;

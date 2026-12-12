@@ -116,9 +116,19 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
     }
 
-    /** A part of a map: its ground, and its things (they turn to the camera). */
-    private record Chunk(List<Part> ground, RenderType things, List<Standing> standing) {
+    /**
+     * A part of a map: its ground, its things (they turn to the camera), and its model's lights if it has any (HsBuilt.glow:
+     * see-through, drawn after everything: drawLate), else null.
+     */
+    private record Chunk(List<Part> ground, RenderType things, List<Standing> standing, Part glow) {
     }
+
+    /** A part's lights, where it is drawn this frame. */
+    private record Late(Part part, Matrix4f modelView) {
+    }
+
+    /** The lights of the parts drawn this frame (drawLate). */
+    private static final List<Late> LATE = new ArrayList<>();
 
     private static final Map<Long, Chunk> CHUNKS = new HashMap<>();
     /** Each thing's picture with its depth, once per map: "map:u,v". */
@@ -176,7 +186,23 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 buffers.endBatch();
             }
         }
+        drawLate();
         DRAWN.clear();
+    }
+
+    /**
+     * The lights of the parts drawn this frame (the OLD SHOE's cave's beams and pools of light): see-through, so after
+     * everything of the maps is drawn, over it all (HeadspaceShaders.translucent writes no depth: they blend in any order).
+     */
+    private static void drawLate() {
+        for (Late late : LATE) {
+            late.part.type.setupRenderState();
+            late.part.buffer.bind();
+            late.part.buffer.drawWithShader(late.modelView, RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+            VertexBuffer.unbind();
+            late.part.type.clearRenderState();
+        }
+        LATE.clear();
     }
 
     /** The part of a map whose anchor is at pos (pose at pos). */
@@ -272,6 +298,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             }
             VertexBuffer.unbind();
             chunk.things.clearRenderState();
+        }
+        if (chunk.glow != null) {
+            LATE.add(new Late(chunk.glow, new Matrix4f(modelView)));
         }
         int x0 = at.blockX(0) - pos.getX(), z0 = at.blockZ(0) - pos.getZ();
         if (id == Headspace.PLAYGROUND && inChunk(cx, cy, Headspace.MIRROR_X, Headspace.MIRROR_Y)) {
@@ -662,6 +691,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         int size;
         /** How lit what is added now is (1 as drawn; less, darker: a 3D thing's sides away from the light). */
         float shade = 1;
+        /** How lit all of it is, on top of each vertex's shade: the map's (HsMap.tint). */
+        float tint = 1;
         /** Each vertex's shade (by vertex: data's size / 5). */
         float[] shades = new float[1024 / 5];
 
@@ -704,7 +735,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             try (ByteBufferBuilder bytes = new ByteBufferBuilder(size / 5 * DefaultVertexFormat.NEW_ENTITY.getVertexSize() + 64)) {
                 BufferBuilder builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
                 for (int i = 0; i < size; i += 5) {
-                    int grey = Math.round(Mth.clamp(shades[i / 5], 0, 1) * 255);
+                    int grey = Math.round(Mth.clamp(shades[i / 5] * tint, 0, 1) * 255);
                     builder.addVertex(data[i], data[i + 1], data[i + 2]).setColor(grey, grey, grey, 255).setUv(data[i + 3], data[i + 4])
                             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
                 }
@@ -827,19 +858,15 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         // (Sunk water's banks, from the things atlas.)
         Quads banks = new Quads();
         HsBuilt model = HsBuilt.of(map.id);
-        Quads built = new Quads();
+        Quads built = new Quads(), glow = new Quads();
         if (model != null) {
-            float[] q = model.quads;
-            for (int i = 0; i < q.length; i += HsBuilt.QUAD) {
-                float mx = (q[i] + q[i + 5] + q[i + 10] + q[i + 15]) / 4, mz = (q[i + 2] + q[i + 7] + q[i + 12] + q[i + 17]) / 4;
-                if (!inChunk(cx, cy, Mth.clamp(Mth.floor(mx / 2), 0, map.width - 1), Mth.clamp(Mth.floor(mz / 2), 0, map.height - 1))) {
-                    continue;
-                }
-                built.shade = q[i + 20];
-                for (int k = i; k < i + 20; k += 5) {
-                    built.add(bx + q[k], q[k + 1], bz + q[k + 2], q[k + 3] / model.atlasWidth, q[k + 4] / model.atlasHeight);
-                }
-            }
+            modelQuads(built, model.quads, model, map, cx, cy, bx, bz);
+            // (Its lights: as bright as drawn whatever the map's tint, see-through, drawn after everything: drawLate.)
+            modelQuads(glow, model.glow, model, map, cx, cy, bx, bz);
+        }
+        // A dim map (HsMap.tint: the OLD SHOE's cave): everything of it, but its lights.
+        for (Quads q : new Quads[]{ground, earth, cliff, dark, water, moving, banks, built}) {
+            q.tint = map.tint;
         }
         for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
@@ -1045,6 +1072,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     HsMap.Thing drawing = thing.frame(k);
                     meshes[k] = MESHES.computeIfAbsent(map.id + ":" + drawing.u() + "," + drawing.v() + (drawing.picket() ? ":" + pmask : ""), key -> {
                         Quads quads = new Quads();
+                        quads.tint = map.tint;
                         if (drawing.picket()) {
                             addPicket(quads, map, drawing, pmask);
                         } else if (drawing.sign()) {
@@ -1067,6 +1095,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addTallLadder(quads, mask, map, drawing);
                         } else if (drawing.pierLadder()) {
                             addPierLadder(quads, map, drawing);
+                        } else if (drawing.decor()) {
+                            addCross(quads, map, drawing);
                         } else {
                             addThing(quads, mask, map, drawing, -drawing.w() / PX / 2, 0, 0);
                         }
@@ -1078,7 +1108,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
                 if (meshes[0] != null) {
                     standing.add(new Standing(meshes, thing, bx + (thing.left() + thing.w() / 2F) / PX,
-                            1 + 2 * map.level(tileX, tileY) + (thing.sky() ? SKY_HEIGHT : 0), bz + thing.planeZ() / PX, thing.fixed() && !thing.sky()));
+                            1 + 2 * map.level(tileX, tileY) + map.raised(tileX, tileY) + (thing.sky() ? SKY_HEIGHT : 0), bz + thing.planeZ() / PX,
+                            thing.fixed() && !thing.sky()));
                 }
             }
         }
@@ -1102,7 +1133,23 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (d != null) parts.add(new Part(HeadspaceShaders.cutout(DARKNESS), d));
         VertexBuffer bk = banks.upload();
         if (bk != null) parts.add(new Part(HeadspaceShaders.cutout(texture(map.id, "_things")), bk));
-        return new Chunk(parts, HeadspaceShaders.cutout(texture(map.id, "_things")), standing);
+        VertexBuffer gl = glow.upload();
+        return new Chunk(parts, HeadspaceShaders.cutout(texture(map.id, "_things")), standing,
+                gl == null ? null : new Part(HeadspaceShaders.translucent(texture(map.id, "_built")), gl));
+    }
+
+    /** The quads of a map's model that are over this part (by their middles; off the map's sides, the nearest part), as the model has them. */
+    private static void modelQuads(Quads into, float[] q, HsBuilt model, HsMap map, int cx, int cy, float bx, float bz) {
+        for (int i = 0; i < q.length; i += HsBuilt.QUAD) {
+            float mx = (q[i] + q[i + 5] + q[i + 10] + q[i + 15]) / 4, mz = (q[i + 2] + q[i + 7] + q[i + 12] + q[i + 17]) / 4;
+            if (!inChunk(cx, cy, Mth.clamp(Mth.floor(mx / 2), 0, map.width - 1), Mth.clamp(Mth.floor(mz / 2), 0, map.height - 1))) {
+                continue;
+            }
+            into.shade = q[i + 20];
+            for (int k = i; k < i + 20; k += 5) {
+                into.add(bx + q[k], q[k + 1], bz + q[k + 2], q[k + 3] / model.atlasWidth, q[k + 4] / model.atlasHeight);
+            }
+        }
     }
 
     /**
@@ -1447,6 +1494,20 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     private static void addThing(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t, float left, float z, float y0) {
         addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0);
+    }
+
+    /**
+     * A tuft of grass or a flower (HsMap.Thing.decor): its picture twice, upright, crossed on the diagonals through where
+     * it stands, as Minecraft's own flowers, seen from both sides and with nothing between them (no thickness): a plant
+     * standing clear of the ground from wherever it is looked at, not a slab lying on it when seen from above (the user's
+     * "recorta bien las texturas de flores y separalas del suelo de manera correcta para que sean 3d", 2026-12-12).
+     */
+    private static void addCross(Quads quads, HsMap map, HsMap.Thing t) {
+        float aw = map.atlasWidth, ah = map.atlasHeight;
+        float u0 = t.u() / aw, v0 = t.v() / ah, u1 = (t.u() + t.w()) / aw, v1 = (t.v() + t.h()) / ah;
+        float half = t.w() / PX / 2 * Mth.SQRT_OF_TWO / 2, height = t.h() / PX;
+        quads.upright(-half, -half, half, half, 0, height, u0, v0, u1, v1);
+        quads.upright(-half, half, half, -half, 0, height, u0, v0, u1, v1);
     }
 
     /**

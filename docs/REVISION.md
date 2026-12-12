@@ -666,3 +666,83 @@ the church was (the skill `omori-map-2d-to-3d`; generator `tools/church/BasilMou
   treads, the dark); offline views from before, up the steps, each side, behind, above; in game the section
   `basil_mound` (views, the roof and walls solid, the steps open to the sky, the way walked from the path into the
   OLD SHOE): 6 checks, none failed. Sheets: `docs/basil/`.
+
+### BASIL's mound, the second round: a hill of blocks, the cave inside, 2026-12-12 (the user away: the decisions marked are mine)
+
+The user, on seeing the mound in the game as a flat lilac box, with OMORI's picture of map 97 (the OLD SHOE's clearing)
+and their own screenshot: "aunque es importante utilizar las texturas originales en el vast forest estamos construyendo
+las partes del terreno con unas formas cubicas con texturas adaptadas a ellas las puedes ver a los lados como referencia
+es cierto que es un poco limitante asique puedes usar cubos mas pequeños con tamaños variados para crear la estructura,
+ahora mismo se ve asi y no queda muy bien por ello, tambien debes hacer el interior, se debe entender como una cueva
+asique dibujalo con una cupula de tierra con menos brillo y rayos de luz en algunas partes con la salida de la cueva en
+oscuro desde dentro, ademas recorta bien las texturas de flores y separalas del suelo de manera correcta para que sean
+3d y que el zapato ya no siga la camara del jugador".
+
+- The mound (`tools/church/BasilMound.java`, map 96): what OMORI never draws, the bulk behind the terrace's face, is a
+  hill of blocks of varied sizes, each block column at its own height in halves (`HILL`), from the terrace's two blocks
+  at the front and the outer sides to six and a half behind the way in, drawn as the mod draws the forest's own raised
+  ground beside it (the user's "las puedes ver a los lados como referencia"): each face the mod's cliff picture
+  (`textures/headspace/cliff.png`; its streaks going on from face to face), each top the map's own plain grass tile.
+  The way in is as before (dark, two tiles deep, OMORI's transfer at its first tile); its walls outside are the hill's
+  faces. [Mine: the heights themselves, there is nothing of OMORI's to read them from; the crest behind the way in,
+  not over it, so that from the front the mound reads as OMORI's picture and the hill shows from the sides and behind.]
+- A first version of the hill kept OMORI's drawing of the terrace's edges (its rim quarters on the outer columns'
+  tops, its face tile on the front) and showed every face, however low, with the cliff picture's grass lip. The user,
+  on its views (2026-12-13): "has usado texturas de bordes de la piedra que no debes usar ya que estas no encajan con la
+  vista 3d, usa las que tienen el resto de bloques de tierra del vast forest". Now nothing of OMORI's edge tiles is
+  on the model, and each face has the cliff picture as the forest's own blocks have it: a face two blocks tall the
+  whole of it (a ledge's), a lower one its lower rows (the lilac and its dark foot, as the mod's stairs' sides), a
+  taller one its lip once, the lilac going on, the foot at the bottom. [Mine: the lip only on faces of two blocks or
+  more; the other way, a lip on every half-block step, was the look the user refused.]
+- Either side of the way in a block stays at the terrace's height: the two trees that flank it in OMORI's picture stand
+  there. [Mine: the tree OMORI stands at tile 9,65, its trunk's middle on the line x = 20 where the way in's west wall
+  is, is moved a tile west (`BasilMound.placed`, `"things"` in the json): a tree is the mod's picture turned to whoever
+  looks, and standing there half of its crown and trunk hung inside the dark of the way in, seen from the front; on
+  the terrace's west arm beside the way in, with the two trees north and south of it, its crown still reaches the
+  opening's edge from the front as OMORI's does. The other way, keeping OMORI's place, is a tree seen in the dark.]
+- The trees stand up the hill where their feet are (`"raised"` per tile, now honoured by the renderer for what stands,
+  and by the trunks' blocks).
+- The cave (`tools/church/BasilCave.java`, map 97, new): the map's tiles, trees and flowers stay the engine's, dimmed
+  by OMORI's own shade (`"tint": 0.7`: its "ABOVE ALL - II" layer is black at alpha 0x4D over the whole map). Over and
+  round them the model: a dome of the mod's earth picture stepped a block at a time, 5 blocks over the ground at the
+  map's sides, 17 over the clearing, a block thick, its walls down to the ground round the map's edge, all solid (the
+  user's "cupula de tierra con menos brillo": the earth under its ceiling is drawn at 0.8 on top of the tint); where
+  OMORI's columns of light end (general_use 227: six), a square shaft of light two blocks wide from the ground up
+  through a hole in the dome, see-through and as bright as drawn whatever the tint, its picture OMORI's own column
+  (225, 227) with its alpha turned into light (the thinner OMORI's black, the brighter); where OMORI thins its shade on
+  the ground (257, 484, 256: eight pools), the ground's own picture again a hair over it, at the brightness the shade
+  lets through; the way out, OMORI's transfer south, a dark opening in the south wall as wide as the path's tiles and
+  four blocks tall, the path darkening into it over its last three rows (the user's "la salida de la cueva en oscuro
+  desde dentro"). [Mine: the dome's heights and shape; the beams' brightness (0.32 where OMORI's black is gone) and
+  width; the column over the shoe's door ends inside the shoe's body: its beam falls before the shoe, where OMORI's
+  pool at its foot is; OMORI's sparkles (Tile Layer 9, BS_Stage) not drawn; what shows through the holes is the
+  forest's sky.]
+- The shoe (the user's "que el zapato ya no siga la camara del jugador"): no longer the mod's picture turned to whoever
+  looks but a body of the model, as the church's statues are made (`ChurchOut.lathe`'s way): slices two rows of its
+  picture tall, each as wide as the picture is there, three blocks deep, its picture on its front and each row's own
+  pink with nothing drawn on it on the other sides and on top (the user's rule for figures); its door in a niche a
+  block deep and the tile wide at OMORI's transfer tile (11,11), so that one walks into the niche and is taken in, as
+  OMORI takes whoever steps onto that tile, and uses it by right-click too (`"doors"`, now also in a map not built as a
+  whole: `HsMap.door`, `Headspace.doorAt`). The shoe's tiles are walkable in the json (the model's solids are what is
+  in the way). [Mine: its depth, three blocks; the niche the tile's width rather than the door's (one must step onto
+  the tile: a narrower niche left no block free of the shoe's solids).]
+- The flowers (the user's "recorta bien las texturas de flores y separalas del suelo de manera correcta para que sean
+  3d"): every flower and tuft a map lays over its ground (`HsMap.Thing.decor`) now stands as two of its picture
+  crossed, fixed, walked through (`HeadspaceAnchorRenderer.addCross`), no longer turning to whoever looks; in every
+  map. [Mine: two crossed pictures, as Minecraft's own plants, rather than one picture fixed facing south, which is
+  seen edge-on from the sides.]
+- New in the mod, generic: `"tint"` (everything of a map dimmed but its lights), the model's `glow` quads (see-through,
+  untinted, drawn after everything else), `"raised"` for what stands, doors in a map not built as a whole, crossed
+  decor. The engine's models and the tile engine's picture are drawn together in one map for the first time (the cave).
+- Checked: nothing of OMORI's picture of the mound's tiles is left out by mistake (0 px not on the model; all 30,720 px
+  drawn otherwise on purpose: the terrace and the hill with the forest's own blocks' pictures, the steps as risers and
+  treads, the dark); the shoe's picture whole on the model's front (7,043 px of 7,043); offline views of both; in game
+  the sections `basil_mound` (views from before, up the steps, each side, behind, above, the hill from the corners and
+  from low; the way in's roof and walls solid, the room and the sky over the steps free, the crest solid up to its
+  height and no further; the way walked up the steps into the OLD SHOE) and `basil_cave` (views of the arrival, the
+  shoe from all sides and close, its door, the dome, a beam, the pools, the way out; the dome's shell, its wall and the
+  shoe solid and the door's niche free; walked out south into the mound's way in, walked into the door, the door used
+  by right-click), all passing (2026-12-13). The first in-game run found the way in's room filled solid (the hill's
+  columns merged with the room's by their height alone) and the crest's blocks not laid (the engine laid a map's
+  blocks only up to its walls' height over its ground; now up to a model's own top): both fixed. Sheets: `docs/basil/`
+  (4: the hill before and after, 5: the cave, 6: the checks).

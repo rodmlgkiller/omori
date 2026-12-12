@@ -45,6 +45,15 @@ public final class HeadspaceShaders {
         return Types.CUTOUT.apply(texture);
     }
 
+    /**
+     * The same, see-through (a picture's alpha blended over what is behind), writing no depth: a model's lights
+     * (HsBuilt.glow), drawn after everything else (HeadspaceAnchorRenderer.drawLate) so that they blend in any order.
+     * (The shader still drops what is under a tenth opaque.)
+     */
+    public static RenderType translucent(ResourceLocation texture) {
+        return Types.TRANSLUCENT.apply(texture);
+    }
+
     /** (A RenderType's own, to make one.) */
     private static final class Types extends RenderType {
         private static final Function<ResourceLocation, RenderType> CUTOUT = Util.memoize(texture -> create(OmoriMod.MOD_ID + "_headspace_cutout",
@@ -56,6 +65,17 @@ public final class HeadspaceShaders {
                         .setLightmapState(LIGHTMAP)
                         .setOverlayState(OVERLAY)
                         .createCompositeState(true)));
+
+        private static final Function<ResourceLocation, RenderType> TRANSLUCENT = Util.memoize(texture -> create(OmoriMod.MOD_ID + "_headspace_translucent",
+                DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false, CompositeState.builder()
+                        .setShaderState(new ShaderStateShard(() -> shader))
+                        .setTextureState(new TextureStateShard(texture, false, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)));
 
         private Types(String name, VertexFormat format, VertexFormat.Mode mode, int size, boolean crumbling, boolean sort, Runnable setup, Runnable clear) {
             super(name, format, mode, size, crumbling, sort, setup, clear);

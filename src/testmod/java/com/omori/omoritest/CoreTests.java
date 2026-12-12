@@ -2218,13 +2218,31 @@ final class CoreTests {
         step(30, () -> screenshot("omoritest_basil_above.png"));
         commands(1, forestTp(96, 11, 68.2F, 3.4F, 180, 12));
         step(30, () -> screenshot("omoritest_basil_steps.png"));
-        serverCheck(1, "the way in's roof and walls are solid (hs_built), the steps open to the sky", player -> {
+        // The hill behind the terrace (the user's, the same day, on seeing a flat box: "puedes usar cubos mas pequeños con
+        // tamaños variados para crear la estructura"): from the corners above, from either side low, from the crest.
+        commands(1, forestTp(96, 5.5F, 61.5F, 6, -45, 25));
+        step(30, () -> screenshot("omoritest_basil_hill_nw.png"));
+        commands(1, forestTp(96, 16.5F, 61.5F, 6, 45, 25));
+        step(30, () -> screenshot("omoritest_basil_hill_ne.png"));
+        commands(1, forestTp(96, 5.5F, 65.5F, 1, -90, 5));
+        step(30, () -> screenshot("omoritest_basil_hill_west_low.png"));
+        commands(1, forestTp(96, 16.5F, 65.5F, 1, 90, 5));
+        step(30, () -> screenshot("omoritest_basil_hill_east_low.png"));
+        commands(1, forestTp(96, 11, 62, 8, 0, 35));
+        step(30, () -> screenshot("omoritest_basil_hill_crest.png"));
+        serverCheck(1, "the way in's roof and walls are solid (hs_built), the steps open to the sky; the hill's crest solid up to its height and no further", player -> {
             HsWorld.Placement at = HsWorld.placement(96);
             var roof = player.level().getBlockState(new BlockPos(at.blockX(10), at.y() + 5, at.blockZ(65)));
             var wall = player.level().getBlockState(new BlockPos(at.blockX(10) - 1, at.y() + 3, at.blockZ(66)));
             var overSteps = player.level().getBlockState(new BlockPos(at.blockX(10), at.y() + 5, at.blockZ(67)));
-            LOGGER.info("[OMORITEST] mound: roof {}, wall {}, over the steps {}", roof, wall, overSteps);
-            return roof.is(com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get()) && wall.is(com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get()) && overSteps.isAir();
+            // (The crest: block column 21, 126, six blocks and a half: BUILT up to the seventh block, air over it.)
+            var crest = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 7, at.blockZ(0) + 126));
+            var overCrest = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 8, at.blockZ(0) + 126));
+            // (The hill's slopes lie inside the engine's own walls over the terrace's solid cells (hs_wall, WALL_HEIGHT over the ground): only the crest stands out of them. The way in's room: air.)
+            var room = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 4, at.blockZ(0) + 131));
+            LOGGER.info("[OMORITEST] mound: roof {}, wall {}, over the steps {}, crest {}, over it {}, room {}", roof, wall, overSteps, crest, overCrest, room);
+            var built = com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get();
+            return roof.is(built) && wall.is(built) && overSteps.isAir() && crest.is(built) && overCrest.isAir() && room.isAir();
         });
         // Walked: from the path up the steps, into the dark, and through OMORI's way to the OLD SHOE (map 97).
         commands(1, "gamemode survival", forestTp(96, 11, 69.5F, 1, 180, 10));
@@ -2233,6 +2251,75 @@ final class CoreTests {
         until(200, "walking north up the steps: into the OLD SHOE (map 97)", () -> Headspace.mapAt(mc.player.getX(), mc.player.getZ()) == 97);
         step(1, () -> mc.options.keyUp.setDown(false));
         step(40, () -> screenshot("omoritest_basil_old_shoe.png"));
+        commands(1, "gamerule sendCommandFeedback true");
+
+        section("basil_cave");
+        // The OLD SHOE's clearing (map 97) as the inside of the mound (the user's, 2026-12-12: "tambien debes hacer el
+        // interior, se debe entender como una cueva asique dibujalo con una cupula de tierra con menos brillo y rayos de
+        // luz en algunas partes con la salida de la cueva en oscuro desde dentro [...] y que el zapato ya no siga la
+        // camara del jugador"): the dome of earth, OMORI's beams of light through holes in it and its pools of light
+        // under them, the way out dark from inside, the shoe a body of its own with its door in a niche.
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(97, 11.5F, 31, 1, 180, 0));
+        step(OmoriTestMod.seenAfter(97, 11, 31) + 210, () -> screenshot("omoritest_cave_arrival.png"));
+        commands(1, forestTp(97, 12, 18, 1, 180, 0));
+        step(30, () -> screenshot("omoritest_cave_shoe_front.png"));
+        commands(1, forestTp(97, 6, 11.5F, 1, -90, 0));
+        step(30, () -> screenshot("omoritest_cave_shoe_west.png"));
+        commands(1, forestTp(97, 19, 11.5F, 1, 90, 0));
+        step(30, () -> screenshot("omoritest_cave_shoe_east.png"));
+        commands(1, forestTp(97, 12, 5, 1, 0, 0));
+        step(30, () -> screenshot("omoritest_cave_shoe_behind.png"));
+        commands(1, forestTp(97, 11.5F, 13.2F, 1, 180, 5));
+        step(30, () -> screenshot("omoritest_cave_door.png"));
+        commands(1, forestTp(97, 12, 15.5F, 1, 180, -50));
+        step(30, () -> screenshot("omoritest_cave_dome.png"));
+        commands(1, forestTp(97, 8, 15, 1, 165, -10));
+        step(30, () -> screenshot("omoritest_cave_beam.png"));
+        commands(1, forestTp(97, 12, 24, 2, 180, 25));
+        step(30, () -> screenshot("omoritest_cave_pools.png"));
+        commands(1, forestTp(97, 11.5F, 25, 1, 0, 0));
+        step(30, () -> screenshot("omoritest_cave_way_out.png"));
+        commands(1, forestTp(97, 11.5F, 30.5F, 1, 0, 0));
+        step(30, () -> screenshot("omoritest_cave_way_out_near.png"));
+        commands(1, forestTp(97, 4, 4, 1, -45, -10));
+        step(30, () -> screenshot("omoritest_cave_corner.png"));
+        serverCheck(1, "the dome's shell and the shoe solid (hs_built), its south wall solid (the map's edge: hs_wall, or hs_built); the air under the dome and in the door's niche free", player -> {
+            HsWorld.Placement at = HsWorld.placement(97);
+            var shell = player.level().getBlockState(new BlockPos(at.blockX(0) + 24, at.y() + 18, at.blockZ(0) + 26));
+            var under = player.level().getBlockState(new BlockPos(at.blockX(0) + 24, at.y() + 16, at.blockZ(0) + 26));
+            var wall = player.level().getBlockState(new BlockPos(at.blockX(0) + 10, at.y() + 3, at.blockZ(0) + 65));
+            var shoe = player.level().getBlockState(new BlockPos(at.blockX(0) + 22, at.y() + 2, at.blockZ(0) + 22));
+            var niche = player.level().getBlockState(new BlockPos(at.blockX(0) + 22, at.y() + 1, at.blockZ(0) + 23));
+            var nicheEast = player.level().getBlockState(new BlockPos(at.blockX(0) + 23, at.y() + 2, at.blockZ(0) + 23));
+            LOGGER.info("[OMORITEST] cave: shell {}, under it {}, south wall {}, shoe {}, niche {} {}", shell, under, wall, shoe, niche, nicheEast);
+            var built = com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get();
+            var edge = com.omori.omorimod.headspace.HeadspaceBlocks.WALL.get();
+            return shell.is(built) && under.isAir() && (wall.is(built) || wall.is(edge)) && shoe.is(built) && niche.isAir() && nicheEast.isAir();
+        });
+        // Walked: south down the path and out of the cave, into the mound's way in (map 96); north into the shoe's door,
+        // into BASIL's house (map 98); the door used by right-click too.
+        commands(1, "gamemode survival", forestTp(97, 11.5F, 29.5F, 1, 0, 10));
+        step(10, () -> mc.options.keyUp.setDown(true));
+        until(200, "walking south out of the cave: the mound's way in (map 96)", () -> Headspace.mapAt(mc.player.getX(), mc.player.getZ()) == 96);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(40, () -> screenshot("omoritest_cave_out.png"));
+        commands(1, forestTp(97, 11.5F, 13.5F, 1, 180, 10));
+        step(10, () -> mc.options.keyUp.setDown(true));
+        step(12, () -> screenshot("omoritest_cave_door_walking.png"));
+        until(200, "walking north into the shoe's door: BASIL's house (map 98)", () -> Headspace.mapAt(mc.player.getX(), mc.player.getZ()) == 98);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(40, () -> screenshot("omoritest_cave_basil_house.png"));
+        commands(1, forestTp(97, 11.5F, 12.6F, 1, 180, 10));
+        step(20, () -> screenshot("omoritest_cave_door_before_use.png"));
+        step(1, () -> {
+            LOGGER.info("[OMORITEST] before the door, aiming at {}", mc.hitResult == null ? "nothing" : mc.hitResult.getType() + " " + (mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b ? b.getBlockPos() + " " + mc.level.getBlockState(b.getBlockPos()) : ""));
+            KeyMapping.click(mc.options.keyUse.getKey());
+            mc.options.keyUse.setDown(true);
+        });
+        step(4, () -> mc.options.keyUse.setDown(false));
+        until(200, "the shoe's door used (right-click): BASIL's house (map 98)", () -> Headspace.mapAt(mc.player.getX(), mc.player.getZ()) == 98);
         commands(1, "gamerule sendCommandFeedback true");
 
         section("web_ladder");

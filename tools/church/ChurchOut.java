@@ -476,7 +476,7 @@ final class ChurchOut {
      * A band of a figure's picture, row by row: {its west end's colour, the colour most of the row between its ends has
      * (the lighter, of two as often), its east end's}; a row with nothing drawn, as the one under it (over it, the last).
      */
-    private static int[][] stone(Img side) {
+    static int[][] stone(Img side) {
         int[][] rows = new int[side.h][];
         for (int j = side.h - 1; j >= 0; j--) {
             int first = -1, last = -1;
@@ -515,7 +515,7 @@ final class ChurchOut {
     }
 
     /** Those rows as a side `wide` px across. */
-    private static Img plain(int[][] stone, int wide) {
+    static Img plain(int[][] stone, int wide) {
         Img out = new Img(wide, stone.length);
         for (int j = 0; j < stone.length; j++) {
             for (int i = 0; i < wide; i++) {
@@ -526,7 +526,7 @@ final class ChurchOut {
     }
 
     /** Such a band's top: the stone of its first row that has any, its ends' colour all round it. */
-    private static Img lid(int[][] stone, int wide, int deep) {
+    static Img lid(int[][] stone, int wide, int deep) {
         int rim = stone[0] == null ? 0 : stone[0][0], in = rim;
         for (int[] row : stone) {
             if (row != null && row[1] != row[0]) {

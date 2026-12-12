@@ -56,9 +56,9 @@ public final class HsMap {
             return frameMs > 0 ? (int) (millis / frameMs % frameCount()) : 0;
         }
 
-        /** Keeps facing south (benches, baskets) rather than turning to the camera (grass and flowers turn). */
+        /** Keeps facing south (benches, baskets; grass and flowers stand crossed) rather than turning to the camera. */
         public boolean fixed() {
-            return style >= 1 && !decor();
+            return style >= 1;
         }
 
         /** The playground's hanging bars, built as a frame. */
@@ -124,7 +124,10 @@ public final class HsMap {
             return style == 2;
         }
 
-        /** A tuft of grass or a flower: standing up and turning like the trees, walked through. */
+        /**
+         * A tuft of grass or a flower: standing up as two of its picture crossed, as Minecraft's own flowers
+         * (HeadspaceAnchorRenderer.addCross), walked through.
+         */
         public boolean decor() {
             return style == 14;
         }
@@ -172,6 +175,14 @@ public final class HsMap {
      */
     public int usedTall(int x, int y) {
         return doors.getOrDefault(y * width + x, 2);
+    }
+
+    /**
+     * Whether a door is listed on tile (x, y) ("doors"): in a map not built as a whole (the OLD SHOE's cave, map 97, its
+     * shoe the model's), that is what makes the model's blocks there a door that is used (HsBlock, Headspace.doorAt).
+     */
+    public boolean door(int x, int y) {
+        return doors.containsKey(y * width + x);
     }
 
     /**
@@ -230,13 +241,18 @@ public final class HsMap {
     private final int[] builtArea;
     /** Sixteenths of a block each tile's ground is raised by what is built on it, or null: none is. */
     private final byte[] raised;
+    /**
+     * How lit the map is drawn, 1 as drawn ("tint": OMORI's shade laid over a whole map, its "ABOVE ALL" layer of
+     * general_use 224: the OLD SHOE's cave, map 97, 0.7): everything of it, but its lights (HsBuilt.glow).
+     */
+    public final float tint;
     /** Its wall's cells: tiles x0, y0 .. x1, y1; the wall's plane (blocks south of the map's north side); its lowest cells' bottom (blocks over the lowest ground); or null. */
     private final int[] onWall;
     /** Where OMORI draws what it puts on a tile, off that tile (tile -> blocks east, blocks down the screen). */
     private final java.util.Map<Integer, float[]> shifts = new java.util.HashMap<>();
     /** The tiles of what only comes later in OMORI's story. */
     private final java.util.Set<Integer> later = new java.util.HashSet<>();
-    /** How tall the doors drawn at a way's first tile are (tile -> blocks over what OMORI stands on before them). */
+    /** How tall the doors drawn at a way's first tile are (tile -> blocks over what OMORI stands on before them); in a map not built as a whole, where its model's blocks are a door that is used. */
     private final java.util.Map<Integer, Integer> doors = new java.util.HashMap<>();
     /** The tiles where a picnic stands that is rested at (a built map's "rests": SNOWY HILL's basket). */
     public final java.util.List<int[]> rests = new java.util.ArrayList<>();
@@ -291,6 +307,7 @@ public final class HsMap {
         } else {
             builtArea = null;
         }
+        tint = json.has("tint") ? json.get("tint").getAsFloat() : 1;
         if (json.has("raised")) {
             raised = new byte[width * height];
             for (JsonElement e : json.getAsJsonArray("raised")) {

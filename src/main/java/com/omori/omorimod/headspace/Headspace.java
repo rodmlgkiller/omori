@@ -476,7 +476,8 @@ public final class Headspace {
                 north = cz - HsMap.STAND_DEPTH;
                 south = cz;
             }
-            int ground = 2 * map.level(tileX, tileY);
+            // (On what is built on its tile: the trees on the mound before the OLD SHOE stand up its hill.)
+            int ground = 2 * map.level(tileX, tileY) + Mth.ceil(map.raised(tileX, tileY));
             for (int x = Mth.floor(west); x < east; x++) {
                 for (int z = Mth.floor(north); z < south; z++) {
                     // Only on OMORI's solid tiles (a tree drawn over a path's edge doesn't stand in the path).
@@ -638,6 +639,9 @@ public final class Headspace {
         int top = WALL_HEIGHT + highest;
         if (map.built) {
             top = Math.max(top, BUILT_CLEARS);
+        }
+        if (map.built || HsBuilt.of(id) != null) {
+            // (A model's solids reach where no tile's blocks do: the mound's crest, the cave's dome.)
             for (BlockPos p : blocks.keySet()) {
                 top = Math.max(top, p.getY());
             }
@@ -1132,6 +1136,19 @@ public final class Headspace {
      * A way used where it stands (its doors right-clicked: SNOWY HILL's church's) and not walked into: gone through
      * the same, the screen going black first. Whether there is one on that tile, open (or one being gone through).
      */
+    /** Whether a map lists a door ("doors") on the tile block pos is in: the OLD SHOE's, a block of its model (HsBuilt). */
+    public static boolean doorAt(BlockPos pos) {
+        int id = mapAt(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        HsMap map = map(id);
+        return map != null && map.door(Mth.floor(tileX(id, pos.getX() + 0.5)), Mth.floor(tileY(id, pos.getZ() + 0.5)));
+    }
+
+    /** Such a door used (right-clicked): its way gone through, as the church's doors are (useWay). */
+    public static void useDoor(ServerPlayer player, BlockPos pos) {
+        int id = mapAt(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        useWay(player, id, Mth.floor(tileX(id, pos.getX() + 0.5)), Mth.floor(tileY(id, pos.getZ() + 0.5)));
+    }
+
     public static boolean useWay(ServerPlayer player, int id, int tx, int ty) {
         if (TAKING.containsKey(player.getUUID())) {
             return true;

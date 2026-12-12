@@ -26,6 +26,11 @@ public final class HsBuilt {
 
     public final int atlasWidth, atlasHeight;
     public final float[] quads;
+    /**
+     * Its lights, the same floats a quad: see-through (their pictures' alpha), as bright as drawn whatever the map's
+     * tint (HsMap.tint), drawn after everything else (the OLD SHOE's cave's beams and the pools of light under them).
+     */
+    public final float[] glow;
     /** What nobody goes through: (x0, y0, z0, x1, y1, z1) each. */
     public final List<float[]> solids = new ArrayList<>();
     /** What is climbed (HsLadderBlock: from its south side): the same. */
@@ -57,13 +62,26 @@ public final class HsBuilt {
         atlasWidth = in.readInt();
         atlasHeight = in.readInt();
         int count = in.readInt();
-        quads = new float[count * QUAD];
+        float[] all = new float[count * QUAD];
+        boolean[] glowing = new boolean[count];
+        int lights = 0;
         for (int q = 0; q < count; q++) {
             for (int k = 0; k < QUAD; k++) {
-                quads[q * QUAD + k] = in.readFloat();
+                all[q * QUAD + k] = in.readFloat();
             }
-            // (Whether it glows: none does.)
-            in.readByte();
+            glowing[q] = in.readByte() != 0;
+            lights += glowing[q] ? 1 : 0;
+        }
+        quads = new float[(count - lights) * QUAD];
+        glow = new float[lights * QUAD];
+        for (int q = 0, a = 0, b = 0; q < count; q++) {
+            if (glowing[q]) {
+                System.arraycopy(all, q * QUAD, glow, b, QUAD);
+                b += QUAD;
+            } else {
+                System.arraycopy(all, q * QUAD, quads, a, QUAD);
+                a += QUAD;
+            }
         }
         // (What stands turned to whoever looks: the map's own things do that; none here.)
         for (int n = in.readInt(); n > 0; n--) {

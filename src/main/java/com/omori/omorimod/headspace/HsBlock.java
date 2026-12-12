@@ -58,7 +58,9 @@ public class HsBlock extends Block {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
-            case PLAIN, PIER, BUILT -> Shapes.empty();
+            case PLAIN, PIER -> Shapes.empty();
+            // (A model's blocks are looked through, but a built door's, aimed at to be used: the OLD SHOE's.)
+            case BUILT -> Headspace.doorAt(pos) ? Headspace.builtShape(pos) : Shapes.empty();
             case MIRROR, MAILBOX, TALK_WALL, RECYCLE -> Shapes.block();
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, false), POST);
             case PICNIC, TALK -> FOOD;
@@ -114,8 +116,19 @@ public class HsBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (kind == Kind.PLAIN || kind == Kind.BUILT) {
+        if (kind == Kind.PLAIN) {
             return InteractionResult.PASS;
+        }
+        if (kind == Kind.BUILT) {
+            // A built map's door, in its model's blocks (the OLD SHOE's: headspace/97.json "doors"): used, its way is gone
+            // through, as the church's doors are. Any other block of a model: nothing.
+            if (!Headspace.doorAt(pos)) {
+                return InteractionResult.PASS;
+            }
+            if (player instanceof ServerPlayer serverPlayer) {
+                Headspace.useDoor(serverPlayer, pos);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
         }
         if (player instanceof ServerPlayer serverPlayer) {
             switch (kind) {

@@ -35,13 +35,37 @@ two blocks a tile, 16 px a block.
   way in two tiles wide; the pink steps (drawn two rows tall, as a one-tile rise is in OMORI's view) climb up the face's
   row to the terrace's height, as the engine's own steps do (four of half a block); up there, between the trunks of
   the two trees on the terrace's arms, OMORI draws only dark: the way in under the trees' tops, two tiles deep, dark
-  as drawn (its floor, walls, back and roof), with OMORI's own transfer to the OLD SHOE at its first tile; over the
-  terrace a higher tier of it (its face outside, its grass over the roof). The top goes on over the face's row and is plain under the trees (where OMORI draws no ground
-  and where the lips it draws along the way in are a flat drawing's); its sides and back, never drawn, are its face
-  tile. The trees stay the mod's things, standing on the terrace. The rest of the map stays the tile engine's: the
-  model covers those tiles only (`"builtArea"` in `headspace/96.json`, `HsMap.builtAt`; the engine draws nothing
-  there and the model's solids, its roof and walls, are `hs_built` blocks over the tiles' own ground). It rewrites the
-  tiles' cells, levels and kinds inside the area (and the row south of it back at the ground), keeps everything else.
+  as drawn (its floor, walls, back and roof), with OMORI's own transfer to the OLD SHOE at its first tile. What OMORI
+  never draws, the mound's bulk behind that face, is a hill of blocks of varied sizes (`HILL`: each block column's
+  height in halves, from the terrace's two blocks at the front and the outer sides to six and a half over the way in;
+  the user's "puedes usar cubos mas pequeños con tamaños variados para crear la estructura"), drawn as the mod draws the
+  forest's own raised ground beside it, the front included: each face the mod's cliff picture (`textures/headspace/
+  cliff.png`: a face two blocks tall the whole of it, as a ledge's; a lower one its lower rows, the lilac and its dark
+  foot, as the mod's stairs' sides; a taller one its grass lip once, its lilac going on, its foot at the bottom; never
+  stretched), each top the map's own plain grass tile. Nothing of OMORI's drawing of the terrace's edges is on the
+  model: the user's "has usado texturas de bordes de la piedra que no debes usar ya que estas no encajan con la vista 3d,
+  usa las que tienen el resto de bloques de tierra del vast forest" (2026-12-13, on a first version that laid OMORI's
+  rim quarters on the outer tops and its face tile on the front). Either side of the way in a block stays at the
+  terrace's height, where the two trees flanking it stand. The trees stay the mod's things, standing up the hill where their
+  feet are (`"raised"` per tile; the one OMORI stands on the way in's west edge is moved a tile west: see REVISION).
+  The rest of the map stays the tile engine's: the model covers those tiles only (`"builtArea"` in
+  `headspace/96.json`, `HsMap.builtAt`; the engine draws nothing there and the model's solids, the hill, the roof and
+  walls of the way in, are `hs_built` blocks over the tiles' own ground). It rewrites the tiles' cells, levels and
+  kinds inside the area (and the row south of it back at the ground), keeps everything else.
+- `BasilCave.java` (97, the OLD SHOE's clearing, the whole map; 2026-12-12): the map's tiles, trees and flowers stay
+  the engine's, dimmed (`"tint": 0.7`: OMORI's shade of black at alpha 0x4D over the whole map, its "ABOVE ALL - II"
+  layer); the model adds the cave round them, the user's "se debe entender como una cueva": a dome of the mod's earth
+  picture, stepped a block at a time from 5 blocks at the map's sides to 17 over the clearing, a block thick, walled
+  down to the ground round the map's edge, all solid; where OMORI's columns of light end (general_use 227), a square
+  shaft of light two blocks wide from the ground up through a hole in the dome, see-through and as bright as drawn
+  whatever the tint (`glow`), its picture OMORI's column's own alpha turned into light; where OMORI thins its shade on
+  the ground (257, 484, 256), the ground's own picture again a hair over it, at the brightness the shade lets through;
+  the way out (the path's last tiles, OMORI's transfer south) a dark opening in the south wall, the path darkening
+  into it; and the shoe, no longer a picture turned to whoever looks but a body: slices two rows of its picture tall,
+  each as wide as the picture is there, three blocks deep, its picture on its front and each row's own pink on the
+  other sides (as the church's statues), its door in a niche a block deep and the tile wide at OMORI's transfer tile,
+  so that one walks into it (and uses it by right-click: `"doors"`). It takes the shoe out of the json's things, makes
+  the shoe's tiles walkable (the model's solids are what is in the way), keeps everything else.
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'
@@ -56,18 +80,20 @@ from other places: from above (`Tops`), from low and from the sides (`Look`, the
 
 ## Running them
 
-They need a folder with OMORI's files as in the repo (`maps/map455.json`, `maps/map456.json`, `maps/map96.json`, the
-tilesets' `maps/*.json` and `img/tilesets/*.png` those maps name, and the maps' events `data/Map455.json`,
-`data/Map456.json`), and gson:
+They need a folder with OMORI's files as in the repo (`maps/map455.json`, `maps/map456.json`, `maps/map96.json`,
+`maps/map97.json`, the tilesets' `maps/*.json` and `img/tilesets/*.png` those maps name, and the maps' events
+`data/Map455.json`, `data/Map456.json`), and gson. The mound and the cave read the mod's own pictures too (the cliff and
+earth pictures, the maps' grass tiles and things), so they are run from the repository's root:
 
     javac -cp gson.jar -d cls tools/church/*.java
     java -cp "cls;gson.jar" Outside <omoriFiles> <outDir>                 # offline views and coverage only
     java -cp "cls;gson.jar" Outside <omoriFiles> <outDir> src/main/resources/assets/omori
     java -cp "cls;gson.jar" Inside  <omoriFiles> <outDir> src/main/resources/assets/omori
-    java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> ["" src/main/resources/assets/omori]   # views and coverage, with the mod's trees stood to look at
-    java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> src/main/resources/assets/omori
-    java -cp "cls;gson.jar" Look <inside|outside|basil> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
-    java -cp "cls;gson.jar" Tops <inside|outside|basil> <omoriFiles> <out.png>
+    java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> [src/main/resources/assets/omori]        # views and coverage, with the mod's trees stood to look at
+    java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> src/main/resources/assets/omori write   # the mod's data
+    java -cp "cls;gson.jar" BasilCave <omoriFiles> <outDir> [src/main/resources/assets/omori] [write]  # the same for map 97
+    java -cp "cls;gson.jar" Look <inside|outside|basil|cave> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
+    java -cp "cls;gson.jar" Tops <inside|outside|basil|cave> <omoriFiles> <out.png>
     java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]
     java -cp "cls;gson.jar" Legend <omoriFiles> <mapId> <layer> <out.png> [x0 y0 x1 y1]
     java tools/church/Diff.java <a.png> <b.png>
@@ -121,13 +147,19 @@ from `data/Map<id>.json` into `headspace/<id>.json`:
 
 ## In the mod
 
-`headspace/HsBuilt` reads the model; `client/HeadspaceAnchorRenderer.build` draws it instead of the tiles' ground;
-`Headspace.ensureMap` lays its boxes out as `hs_built` blocks (shaped as built: `Headspace.builtShape`) and its ladders
-as ladder blocks; `HsMap.raised` / `onWall` / `shift` / `later` put what stands or is used on such tiles where it is
-(BLACK SPACE's events: `BlackSpace.talk`, `BlackSpaceClient.drawEvents`). A way's doors are used as well as walked
-into: the blocks used there stand `HsMap.usedTall` high, and `BlackSpace.talk` sends whoever uses them through
-(`Headspace.useWay`: the same way, the screen going black first). The tests are the sections `bs_sequence_19`,
-`bs19_views` and `bs_church`.
+`headspace/HsBuilt` reads the model; `client/HeadspaceAnchorRenderer.build` draws it instead of the tiles' ground (or
+over it, where a map keeps its tiles: the cave); `Headspace.ensureMap` lays its boxes out as `hs_built` blocks (shaped
+as built: `Headspace.builtShape`) and its ladders as ladder blocks; `HsMap.raised` / `onWall` / `shift` / `later` put
+what stands or is used on such tiles where it is (BLACK SPACE's events: `BlackSpace.talk`, `BlackSpaceClient.drawEvents`;
+the mod's own things too: the mound's trees stand up its hill). A way's doors are used as well as walked into: the
+blocks used there stand `HsMap.usedTall` high, and `BlackSpace.talk` sends whoever uses them through
+(`Headspace.useWay`: the same way, the screen going black first); in a map not built as a whole, a door listed in
+`"doors"` makes the model's blocks on its tile such a door (`HsMap.door`, `Headspace.doorAt`: the OLD SHOE's). A map's
+`"tint"` dims everything of it but the model's `glow` quads (the glow byte of each quad in the model's file:
+see-through, untinted, drawn after everything else, `HeadspaceAnchorRenderer.drawLate`: the cave's beams and pools).
+The flowers and tufts a map lays over its ground (`HsMap.Thing.decor`) stand as two of their picture crossed, fixed
+(`HeadspaceAnchorRenderer.addCross`), no longer turning to whoever looks. The tests are the sections `bs_sequence_19`,
+`bs19_views` and `bs_church` (the church), `basil_mound` and `basil_cave`.
 
 ## Where it is not OMORI's picture, and why
 
