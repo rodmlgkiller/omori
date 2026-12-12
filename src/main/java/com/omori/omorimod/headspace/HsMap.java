@@ -226,6 +226,8 @@ public final class HsMap {
      * way is its solid tiles and its model's solids).
      */
     public final boolean built;
+    /** The tiles x0, y0 .. x1, y1 of a model built for part of it only (the mound before the OLD SHOE, map 96), or null. */
+    private final int[] builtArea;
     /** Sixteenths of a block each tile's ground is raised by what is built on it, or null: none is. */
     private final byte[] raised;
     /** Its wall's cells: tiles x0, y0 .. x1, y1; the wall's plane (blocks south of the map's north side); its lowest cells' bottom (blocks over the lowest ground); or null. */
@@ -283,6 +285,12 @@ public final class HsMap {
         atlasHeight = json.get("atlasHeight").getAsInt();
         bgm = json.has("bgm") ? json.get("bgm").getAsString() : "-";
         built = json.has("built") && json.get("built").getAsBoolean();
+        if (json.has("builtArea")) {
+            JsonArray a = json.getAsJsonArray("builtArea");
+            builtArea = new int[]{a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(), a.get(3).getAsInt()};
+        } else {
+            builtArea = null;
+        }
         if (json.has("raised")) {
             raised = new byte[width * height];
             for (JsonElement e : json.getAsJsonArray("raised")) {
@@ -457,6 +465,15 @@ public final class HsMap {
      */
     public char kind(int x, int y) {
         return x < 0 || y < 0 || x >= width || y >= height ? '.' : kinds[y * width + x];
+    }
+
+    /**
+     * Whether tile (x, y)'s look is a model built for it (HsBuilt): the whole map's (built), or the part of it the model
+     * covers ("builtArea": the mound before the OLD SHOE, tools/church/BasilMound). The tile engine draws nothing there;
+     * its tiles still say where one walks and how high, and the model's solids what else is in the way.
+     */
+    public boolean builtAt(int x, int y) {
+        return built || builtArea != null && x >= builtArea[0] && y >= builtArea[1] && x <= builtArea[2] && y <= builtArea[3];
     }
 
     /** A cave's roof over walkable ground ('c': the mound's top going on over its way in), in tiles; else 0. */

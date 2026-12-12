@@ -631,3 +631,38 @@ Screenshots (test section `cleanup`, `bs_sequence_18`): `docs/cleanup/`. `cleanu
 - "estan bien pero ahora estan demasiado ampliadas las imagenes puedes loopearlas para crear una imagen total mas
   grande" (seen at the screen's GUI scale): a pixel of the picture is a pixel of the screen now, the picture repeated
   till the screen is covered.
+
+### BASIL's mound in 3D, 2026-12-12 (the user away: the decisions marked are mine)
+
+"vale podrias en la seccion llamada basil ajustar el diseño de la cueva para que parezca una interpretacion 3d adecuada
+a la de esta imagen" (OMORI's picture of the clearing of map 96, PATH TO BASIL: the mound before the OLD SHOE). Done as
+the church was (the skill `omori-map-2d-to-3d`; generator `tools/church/BasilMound.java`, which the README describes):
+
+- Read from OMORI's tiles: a terrace of TerrainTiles' grass with its lilac face, one tile tall (two blocks), a U round a
+  way in two tiles wide; the pink steps drawn two rows tall, which is how a one-tile rise is drawn in OMORI's view, so
+  they are one tile deep and climb the face's row to the terrace's height, four steps of half a block as the engine's
+  own; at their top, between the trunks of the two trees that stand on the terrace's arms, OMORI draws only dark
+  (DW_VastForest 78/79): the way in, two tiles deep, with OMORI's own transfer to the OLD SHOE at its first tile.
+- The terrace's top goes on over the face's row (as the hill's did) and is plain grass under the trees; its sides and
+  back, which OMORI never draws, are its own face tile. [Mine: the lips OMORI draws along the way in (TerrainTiles
+  720/721) and along the top's last drawn row are not drawn: the top goes on level there and the way in's walls go up
+  from it; a flat drawing's rounded edge, as the hill's snow edges were.]
+- The way in is dark as OMORI draws it, all of it (floor, two walls, back, roof two blocks up); over the terrace it is
+  a higher tier of it (its outer sides the terrace's own face, its lip at the top; the terrace's grass over its roof,
+  half a block thick; the edge over the steps that lip). [Mine: the inside a flat dark, OMORI's own colour, and not
+  the picture of the arch between the trunks (that picture's trunks are the trees', which stand there as the mod's
+  things); the tier's outside lilac as the terrace, not foliage: the trees' tops round it are the foliage; first
+  tried dark, which read as a dark box from the sides.]
+- The trees stay the mod's things, standing on the terrace where their feet are (the two before the mound, at the
+  ground); the terrace's tiles are solid, two blocks up, the way in walked at that height; the roof and walls of the
+  way in are the model's solids (`hs_built`): nobody walks from it onto the terrace, nor past its back. [Mine: the
+  transfer fires on its first tile as OMORI's does, so the dark is walked into and one is through.]
+- New in the mod, generic: a model may cover part of a map only (`"builtArea"` in its json, `HsMap.builtAt`): the tile
+  engine draws nothing on those tiles, the model's quads are drawn as a built map's are, and its solids laid out; the
+  rest of the map stays as it was. Map 96's old igloo (levels 1 and 2 round a roofed passage, `Hs.java`'s MOUND) is
+  what the data replaced; a world already made gets the change when its server next starts (the old floors cleared).
+- Checked: the model gives back all of OMORI's picture of those tiles that is still true in 3D (13,312 px where drawn,
+  0 not on it, 17,408 px drawn otherwise on purpose: the plain top under the trees, the steps cut into risers and
+  treads, the dark); offline views from before, up the steps, each side, behind, above; in game the section
+  `basil_mound` (views, the roof and walls solid, the steps open to the sky, the way walked from the path into the
+  OLD SHOE): 6 checks, none failed. Sheets: `docs/basil/`.

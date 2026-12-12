@@ -1563,6 +1563,7 @@ public class Hs {
 
     /** Ladders hanging from a map in the sky over the void: map, column, first and last row. */
     /** Mounds: map, x0, y0, x1, y1 (tiles). */
+    /** (Map 96's mound is now a model of its own, tools/church/BasilMound, which rewrites these tiles' data: run it after this for 96.) */
     static final int[][] MOUND = {{96, 8, 63, 13, 68}};
     /** DW_VastForest's picket fence pieces (column,row). */
     static final Set<String> PICKETS = Set.of("5,13", "6,13", "7,13", "8,13", "5,14", "6,14", "7,14", "9,15", "10,15",

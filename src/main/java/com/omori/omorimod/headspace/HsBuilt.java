@@ -10,8 +10,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A map built as a model (tools/church: the CHURCH OF SOMETHING, SNOWY HILL outside and its inside): its look, and what
- * of it is solid or climbed that its tiles cannot say (a stoop, a ladder up a wall), read from
+ * A map built as a model (tools/church: the CHURCH OF SOMETHING, SNOWY HILL outside and its inside), or part of one (the
+ * mound before the OLD SHOE in map 96: HsMap.builtAt): its look, and what of it is solid or climbed that its tiles
+ * cannot say (a stoop, a ladder up a wall, the mound's roof and walls), read from
  * assets/omori/headspace/&lt;id&gt;_built.bin; its pictures are assets/omori/textures/headspace/&lt;id&gt;_built.png.
  * <p>
  * Blocks: x east and z south from the map's tile (0, 0)'s corner, y up from the map's own height (HsWorld.Placement.y):

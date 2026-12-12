@@ -30,8 +30,20 @@ two blocks a tile, 16 px a block.
   20-step stair sunk between two cheeks; the back wall one elevation over it (windows, columns, chandeliers), with the
   runner OMORI climbs up it as a ladder; pews, pots and pillars as boxes with their drawn fronts and tops; OMORI's own
   light (its dark layers and glows) baked into the pictures.
-- `Kit.java`: what both use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
-  offline camera). `Data.java`: the map as the mod's tile engine reads it.
+- `BasilMound.java` (96, the Vast Forest's PATH TO BASIL: the mound before the OLD SHOE, tiles 8..13 x 63..67 only;
+  2026-12-12): a terrace of TerrainTiles' grass with its lilac face (one tile tall: two blocks), shaped as a U round a
+  way in two tiles wide; the pink steps (drawn two rows tall, as a one-tile rise is in OMORI's view) climb up the face's
+  row to the terrace's height, as the engine's own steps do (four of half a block); up there, between the trunks of
+  the two trees on the terrace's arms, OMORI draws only dark: the way in under the trees' tops, two tiles deep, dark
+  as drawn (its floor, walls, back and roof), with OMORI's own transfer to the OLD SHOE at its first tile; over the
+  terrace a higher tier of it (its face outside, its grass over the roof). The top goes on over the face's row and is plain under the trees (where OMORI draws no ground
+  and where the lips it draws along the way in are a flat drawing's); its sides and back, never drawn, are its face
+  tile. The trees stay the mod's things, standing on the terrace. The rest of the map stays the tile engine's: the
+  model covers those tiles only (`"builtArea"` in `headspace/96.json`, `HsMap.builtAt`; the engine draws nothing
+  there and the model's solids, its roof and walls, are `hs_built` blocks over the tiles' own ground). It rewrites the
+  tiles' cells, levels and kinds inside the area (and the row south of it back at the ground), keeps everything else.
+- `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
+  offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'
   numbers and the events; or what every layer lays on given tiles) and `Legend.java` (the distinct tiles of a layer and
   the layer as a grid of them: the list to sort into roles).
@@ -44,15 +56,18 @@ from other places: from above (`Tops`), from low and from the sides (`Look`, the
 
 ## Running them
 
-They need a folder with OMORI's files as in the repo (`maps/map455.json`, `maps/map456.json`, the tilesets' `maps/*.json`
-and `img/tilesets/*.png` those maps name, and the maps' events `data/Map455.json`, `data/Map456.json`), and gson:
+They need a folder with OMORI's files as in the repo (`maps/map455.json`, `maps/map456.json`, `maps/map96.json`, the
+tilesets' `maps/*.json` and `img/tilesets/*.png` those maps name, and the maps' events `data/Map455.json`,
+`data/Map456.json`), and gson:
 
     javac -cp gson.jar -d cls tools/church/*.java
     java -cp "cls;gson.jar" Outside <omoriFiles> <outDir>                 # offline views and coverage only
     java -cp "cls;gson.jar" Outside <omoriFiles> <outDir> src/main/resources/assets/omori
     java -cp "cls;gson.jar" Inside  <omoriFiles> <outDir> src/main/resources/assets/omori
-    java -cp "cls;gson.jar" Look <inside|outside> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
-    java -cp "cls;gson.jar" Tops <inside|outside> <omoriFiles> <out.png>
+    java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> ["" src/main/resources/assets/omori]   # views and coverage, with the mod's trees stood to look at
+    java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> src/main/resources/assets/omori
+    java -cp "cls;gson.jar" Look <inside|outside|basil> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
+    java -cp "cls;gson.jar" Tops <inside|outside|basil> <omoriFiles> <out.png>
     java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]
     java -cp "cls;gson.jar" Legend <omoriFiles> <mapId> <layer> <out.png> [x0 y0 x1 y1]
     java tools/church/Diff.java <a.png> <b.png>

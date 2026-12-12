@@ -815,9 +815,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
      * Coordinates relative to tile (cx, cy)'s corner, and the world's y (the map's own ground at 1); its ground's picture
      * as it is for the variant (HeadspaceGrounds: the FOGGY BRIDGE's pier without some of its walkways).
      * <p>
-     * A map built as a model (HsBuilt: the CHURCH OF SOMETHING, outside and inside) is drawn as that instead of its
-     * tiles' ground: each of its quads with the part its middle is over (off the map's sides, the nearest); its things
-     * (what turns to whoever looks: the hill's pines) as any map's.
+     * A map built as a model (HsBuilt: the CHURCH OF SOMETHING, outside and inside), or the part of one a model covers
+     * (HsMap.builtAt: the mound before the OLD SHOE), is drawn as that instead of its tiles' ground: each of its quads
+     * with the part its middle is over (off the map's sides, the nearest); its things (what turns to whoever looks: the
+     * hill's pines, the mound's trees) as any map's.
      */
     private static Chunk build(HsMap map, int cx, int cy, Tiles tiles, int variant) {
         float tw = map.width * T, th = map.height * T;
@@ -840,9 +841,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
             }
         }
-        for (int ty = cy; model == null && ty < Math.min(map.height, cy + SIZE); ty++) {
+        for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
-                if (!tiles.own(tx, ty)) {
+                // (What a model covers, the whole map or part of it, is drawn as that: nothing of the tiles' there.)
+                if (!tiles.own(tx, ty) || map.builtAt(tx, ty)) {
                     continue;
                 }
                 float x = bx + 2 * tx, z = bz + 2 * ty;

@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The model looked at from chosen places, large: Look <inside|outside> <dl> <out.png> <bright> <columns> (x y z yaw pitch fov)...
+ * The model looked at from chosen places, large: Look <inside|outside|basil> <dl> <out.png> <bright> <columns> (x y z yaw pitch fov)...
  * bright: what the picture's colours are multiplied by (to look it over; 1 as it is).
  */
 public class Look {
@@ -17,6 +17,12 @@ public class Look {
             Inside in = new Inside(Tmap.load(dl, "456"));
             in.build(figures);
             return in.mesh;
+        }
+        if (which.equals("basil")) {
+            // (The mound before the OLD SHOE, map 96: with the ground round it to look at; its trees are the mod's things.)
+            BasilMound b = new BasilMound(Tmap.load(dl, "96"));
+            b.build(figures);
+            return b.mesh;
         }
         Outside o = new Outside(Tmap.load(dl, "455"));
         o.preview = figures;

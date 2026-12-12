@@ -2196,6 +2196,45 @@ final class CoreTests {
         commands(1, forestTp(89, 10.5F, 17.25F, 1, 180, 15));
         step(30, () -> screenshot("omoritest_spot_stump.png"));
 
+        section("basil_mound");
+        // The mound before the OLD SHOE (map 96) in 3D (the user's, 2026-12-12: "en la seccion llamada basil ajustar el
+        // diseño de la cueva para que parezca una interpretacion 3d adecuada a la de esta imagen"): a terrace with its
+        // lilac face, the pink steps up into the dark under its trees, OMORI's own way into the OLD SHOE at their top.
+        // (No command feedback in the chat over the views.)
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(96, 11, 73, 2.6F, 180, 5));
+        // (Ten seconds more: the chat's lines gone from over the view.)
+        step(OmoriTestMod.seenAfter(96, 11, 73) + 210, () -> screenshot("omoritest_basil_front.png"));
+        commands(1, forestTp(96, 11, 70.5F, 2.6F, 180, 0));
+        step(30, () -> screenshot("omoritest_basil_near.png"));
+        commands(1, forestTp(96, 6, 69.5F, 2.6F, 240, 5));
+        step(30, () -> screenshot("omoritest_basil_west.png"));
+        commands(1, forestTp(96, 16, 69.5F, 2.6F, 120, 5));
+        step(30, () -> screenshot("omoritest_basil_east.png"));
+        commands(1, forestTp(96, 11, 59, 2.6F, 0, 5));
+        step(30, () -> screenshot("omoritest_basil_behind.png"));
+        commands(1, forestTp(96, 11, 66, 16, 180, 70));
+        step(30, () -> screenshot("omoritest_basil_above.png"));
+        commands(1, forestTp(96, 11, 68.2F, 3.4F, 180, 12));
+        step(30, () -> screenshot("omoritest_basil_steps.png"));
+        serverCheck(1, "the way in's roof and walls are solid (hs_built), the steps open to the sky", player -> {
+            HsWorld.Placement at = HsWorld.placement(96);
+            var roof = player.level().getBlockState(new BlockPos(at.blockX(10), at.y() + 5, at.blockZ(65)));
+            var wall = player.level().getBlockState(new BlockPos(at.blockX(10) - 1, at.y() + 3, at.blockZ(66)));
+            var overSteps = player.level().getBlockState(new BlockPos(at.blockX(10), at.y() + 5, at.blockZ(67)));
+            LOGGER.info("[OMORITEST] mound: roof {}, wall {}, over the steps {}", roof, wall, overSteps);
+            return roof.is(com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get()) && wall.is(com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get()) && overSteps.isAir();
+        });
+        // Walked: from the path up the steps, into the dark, and through OMORI's way to the OLD SHOE (map 97).
+        commands(1, "gamemode survival", forestTp(96, 11, 69.5F, 1, 180, 10));
+        step(10, () -> mc.options.keyUp.setDown(true));
+        step(22, () -> screenshot("omoritest_basil_climbing.png"));
+        until(200, "walking north up the steps: into the OLD SHOE (map 97)", () -> Headspace.mapAt(mc.player.getX(), mc.player.getZ()) == 97);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(40, () -> screenshot("omoritest_basil_old_shoe.png"));
+        commands(1, "gamerule sendCommandFeedback true");
+
         section("web_ladder");
         // The ladder up to OTHERWORLD in 3D; the spider web: afraid, pushed back before it; it blocks the way; OMORI not
         // afraid cuts it (slash), walks through, and it is back 20 s later.
