@@ -1,8 +1,10 @@
 package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -15,61 +17,60 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * A picture all round the camera, behind everything: BLACK SPACE's sequences' parallaxes.
+ * A picture behind everything: the Vast Forest's sky, BLACK SPACE's sequences' parallaxes.
  * <p>
- * {@link #wide}: as the Vast Forest's sky is: once across each side of a big box (the user's, 2026-12-10: "que el
- * parallax no se vea como una caja"), scrolling as OMORI's does.
+ * {@link #face}: one face before the camera, as OMORI's own parallaxes are (the user's, 2026-12-10: "que el parallax no
+ * se vea como una caja"; 2026-12-12, of a box with the picture across each side: "el cielo se sigue viendo como si fuera
+ * una caja", "no puede ser simplemente una cara?"), scrolling as OMORI's does.
  * <p>
  * {@link #horizon}: a picture that is a view (a sky over a far wood, black under it) once up and down, its black at the
  * eye's height, never scrolled: WATERMELON's (the user's: "el degradado a negro se reinicia en bucle").
  */
 public final class SkyBox {
 
-    /** Half the box's side (blocks). */
+    /** The ball's size, and how far before the camera the face is (blocks). */
     private static final float SIZE = 60;
-    /** Half the wide box's side (the Vast Forest's sky's). */
-    private static final float WIDE = 100;
     /** A ball's faces: so many round, so many from straight down to straight up. */
     private static final int AROUND = 48, UP = 24;
     private static final Map<ResourceLocation, RenderType> TYPES = new HashMap<>(), BLENDED = new HashMap<>();
     private static final Map<ResourceLocation, int[]> SIZES = new HashMap<>();
-    /** For tests: which way the last picture was drawn (0 none since asked, 1 box, 2 dome, 3 horizon). */
+    /** For tests: which way the last picture was drawn (0 none since asked, 1 face, 3 horizon). */
     public static int lastForTests;
 
     private SkyBox() {
     }
 
     /**
-     * The picture on a big box's sides as the Vast Forest's sky is (client/NeighborsRoomEffects; the user's, 2026-12-10:
-     * "que el parallax no se vea como una caja si no que se vea como en el [cielo del vasto forest]"): once across each
-     * side, on round the four of them, its own proportions kept up and down; so big and so far that its sides are not
-     * told apart. Moved along by (du, dv) pictures.
+     * The picture on one face before the camera, filling the screen, as OMORI's own parallaxes are: a pixel of it a
+     * pixel of the screen, over and over till the screen is covered (the user's, 2026-12-12: "estan demasiado ampliadas
+     * las imagenes puedes loopearlas para crear una imagen total mas grande"), gone by as OMORI's does ((dx, dy) of its pixels), and sliding with the camera's turning (as far
+     * across as the camera turns: looked round, it is one picture all round, with no sides to tell apart).
      */
-    public static void wide(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, float du, float dv) {
-        lastForTests = 2;
+    public static void face(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, Camera camera,
+                            Matrix4f projection, float dx, float dy) {
+        lastForTests = 1;
         int[] size = SIZES.computeIfAbsent(texture, SkyBox::size);
+        Window window = Minecraft.getInstance().getWindow();
+        float w = window.getWidth(), h = window.getHeight(), scale = 1;
+        // What the screen shows: so many degrees across and up (from the projection), so the camera's turn in pixels.
+        float tanX = 1 / projection.m00(), tanY = 1 / projection.m11();
+        float fovX = 2 * (float) Math.atan(tanX) * Mth.RAD_TO_DEG, fovY = 2 * (float) Math.atan(tanY) * Mth.RAD_TO_DEG;
+        float ox = camera.getYRot() * w / fovX, oy = camera.getXRot() * h / fovY;
+        // The face a little past the screen's edges; a pixel of the screen so wide at its distance.
+        float pw = w / 2 * 1.02F, ph = h / 2 * 1.02F, perPixel = 2 * SIZE * tanY / h;
+        float u0 = (ox - pw) / (size[0] * scale) + dx / size[0], u1 = (ox + pw) / (size[0] * scale) + dx / size[0];
+        float v0 = (oy - ph) / (size[1] * scale) + dy / size[1], v1 = (oy + ph) / (size[1] * scale) + dy / size[1];
         RenderType type = TYPES.computeIfAbsent(texture, RedSpaceRenderTypes::sky);
         VertexConsumer c = buffers.getBuffer(type);
+        pose.pushPose();
+        pose.mulPose(camera.rotation());
         Matrix4f m = pose.last().pose();
-        // (A small picture more than once across a side, or its pixels would be seen as big as blocks:         // Forest's sky's 1023 px a side.)
-        int reps = Math.max(1, Math.round(512F / size[0]));
-        float s = WIDE, rv = reps * (float) size[0] / size[1], u = du * reps % 1, v = dv * reps % 1;
-        // The four sides, going round (seen from inside, each from its bottom left), then the top and the bottom.
-        float[][][] sides = {
-                {{-s, -s, -s}, {s, -s, -s}, {s, s, -s}, {-s, s, -s}},
-                {{s, -s, -s}, {s, -s, s}, {s, s, s}, {s, s, -s}},
-                {{s, -s, s}, {-s, -s, s}, {-s, s, s}, {s, s, s}},
-                {{-s, -s, s}, {-s, -s, -s}, {-s, s, -s}, {-s, s, s}},
-                {{-s, s, -s}, {s, s, -s}, {s, s, s}, {-s, s, s}},
-                {{-s, -s, s}, {s, -s, s}, {s, -s, -s}, {-s, -s, -s}}};
-        for (int k = 0; k < sides.length; k++) {
-            float[][] p = sides[k];
-            float u0 = u + (k < 4 ? k * reps : 0), u1 = u0 + reps;
-            c.addVertex(m, p[0][0], p[0][1], p[0][2]).setUv(u0, v + rv).setColor(0xFFFFFFFF);
-            c.addVertex(m, p[1][0], p[1][1], p[1][2]).setUv(u1, v + rv).setColor(0xFFFFFFFF);
-            c.addVertex(m, p[2][0], p[2][1], p[2][2]).setUv(u1, v).setColor(0xFFFFFFFF);
-            c.addVertex(m, p[3][0], p[3][1], p[3][2]).setUv(u0, v).setColor(0xFFFFFFFF);
-        }
+        float x = pw * perPixel, y = ph * perPixel;
+        c.addVertex(m, -x, -y, -SIZE).setUv(u0, v1).setColor(0xFFFFFFFF);
+        c.addVertex(m, x, -y, -SIZE).setUv(u1, v1).setColor(0xFFFFFFFF);
+        c.addVertex(m, x, y, -SIZE).setUv(u1, v0).setColor(0xFFFFFFFF);
+        c.addVertex(m, -x, y, -SIZE).setUv(u0, v0).setColor(0xFFFFFFFF);
+        pose.popPose();
         buffers.endBatch(type);
     }
 

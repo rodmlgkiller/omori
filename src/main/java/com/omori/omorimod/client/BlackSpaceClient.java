@@ -392,18 +392,21 @@ public final class BlackSpaceClient {
         PoseStack pose = event.getPoseStack();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
             if (sequence != null && sequence.parallax() != null) {
+                // (At this stage the camera's turn is not yet on the matrices: put on here, or the picture would be stuck
+                // to the screen whichever way the camera looks.)
+                PoseStack sky = new PoseStack();
+                sky.mulPose(event.getModelViewMatrix());
                 // Its parallax all round, scrolling as OMORI's does (sx / 2 px a frame).
                 BlackSpaceSequence.Parallax p = sequence.parallax();
                 float ticks = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
                 ResourceLocation texture = OmoriSprites.rl("textures/blackspace/parallax/" + p.name() + ".png");
-                float du = ticks * 1.5F * p.sx() / 512, dv = ticks * 1.5F * p.sy() / 512;
+                float dx = ticks * 1.5F * p.sx(), dy = ticks * 1.5F * p.sy();
                 if (sequence.map() == 458) {
                     // WATERMELON's: a view (a sky over a far wood), its wood's foot at the eye's height; twice round.
-                    SkyBox.horizon(pose, buffers, texture, 2, 600);
+                    SkyBox.horizon(sky, buffers, texture, 2, 600);
                 } else {
-                    // (As the Vast Forest's sky: its picture some four times as big as it was: scrolled as much slower.
-                    // PLAYGROUND's too, the user's, 2026-12-10: "la secuencia 18 debe no ser una caja el cielo".)
-                    SkyBox.wide(pose, buffers, texture, du * 0.25F, dv * 0.25F);
+                    // One face before the camera, as OMORI's own (the user's, 2026-12-12: "no puede ser simplemente una cara?").
+                    SkyBox.face(sky, buffers, texture, event.getCamera(), event.getProjectionMatrix(), dx, dy);
                 }
             }
             return;

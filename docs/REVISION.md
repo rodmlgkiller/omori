@@ -616,3 +616,18 @@ checks, none failed. Sheet: `docs/church/8_revision_extremo_del_risco.png`.
   (`tools/DaddyFast.java`). [CHARMS as well as lost things: "his search timer".]
 
 Screenshots (test section `cleanup`, `bs_sequence_18`): `docs/cleanup/`. `cleanup`, `followups.tv`, `bs_sequence_18`: 117 checks, none failed.
+
+### The skies, 2026-12-12
+
+- "el cielo se sigue viendo como si fuera una caja puedes arreglar eso?", "no puede ser simplemente una cara?": the Vast
+  Forest's sky and the sequences' parallaxes are no box any more but one face before the camera, filling the screen, as
+  OMORI's own parallaxes are (`client/SkyBox.face`; the box, `SkyBox.wide`, is gone): going by as before, and sliding
+  across as the camera turns (a full turn is as many screens as the view takes
+  to go round: looked round, one picture all the way, with no sides to tell apart). WATERMELON's view (`SkyBox.horizon`)
+  stays as it was, but now turns with the camera as the face does (at the sky's stage the camera's turn is not yet on
+  the matrices; before, its horizon stayed where it was on the screen whichever way one looked). [My decision: the
+  sliding with the camera; a face fixed to the screen would not move at all when one looks round, which is OMORI's 2D
+  but odd in 3D.]
+- "estan bien pero ahora estan demasiado ampliadas las imagenes puedes loopearlas para crear una imagen total mas
+  grande" (seen at the screen's GUI scale): a pixel of the picture is a pixel of the screen now, the picture repeated
+  till the screen is covered.
