@@ -2341,6 +2341,106 @@ final class CoreTests {
         step(40, () -> screenshot("omoritest_cave_basil_house.png"));
         commands(1, "gamerule sendCommandFeedback true");
 
+        section("basil_house");
+        // BASIL's house, the OLD SHOE's inside (map 98), as a 3D room (the user, 2026-12-13: "el interior de el zapato
+        // sera solo esa habitacion debes entenderlo como una habitacion en 3d con sus paredes y su techo que sera como el
+        // suelo, debes interpretar los patrones y hacer modelos 3d de los objetos segun su complegidad por ejemplo la
+        // mesa y la silla seran mas elavorados ya que tendran profundida no como las plantas"): its walls and its
+        // ceiling of the floor's boards, the furniture with its depth (BasilHouse), the plants the map's standing things,
+        // the stove's fire alive (the map's moving tiles on the model: HsBuilt.moving), the way out south of the mat.
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        // In by the shoe's door, walking (map 97 to 98), as a player comes: the room from its mat.
+        commands(20, forestTp(97, 11.5F, 13.5F, 1, 180, 5));
+        step(OmoriTestMod.seenAfter(97, 11, 13) + 60, () -> screenshot("omoritest_house_before_the_door.png"));
+        commands(1, "gamemode survival");
+        step(10, () -> mc.options.keyUp.setDown(true));
+        until(200, "walking north into the shoe's door: BASIL's house (map 98)", () -> Headspace.mapAt(mc.player.getX(), mc.player.getZ()) == 98);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(OmoriTestMod.seenAfter(98, 10, 12) + 60, () -> screenshot("omoritest_house_arrival.png"));
+        commands(1, "gamemode spectator", forestTp(98, 10.5F, 12.7F, 1, 180, 0));
+        step(40, () -> screenshot("omoritest_house_from_the_mat.png"));
+        commands(1, forestTp(98, 10.5F, 10.5F, 1, 180, 2));
+        step(30, () -> screenshot("omoritest_house_north.png"));
+        commands(1, forestTp(98, 9.25F, 9.5F, 1, 150, 2));
+        step(30, () -> screenshot("omoritest_house_stove_bookshelf.png"));
+        commands(1, forestTp(98, 12, 9.5F, 1, -150, 2));
+        step(30, () -> screenshot("omoritest_house_dresser_bed.png"));
+        commands(1, forestTp(98, 9.5F, 7.75F, 1, 180, -8));
+        step(30, () -> screenshot("omoritest_house_shelves_window.png"));
+        commands(1, forestTp(98, 7.5F, 8, 1, 180, 0));
+        step(30, () -> screenshot("omoritest_house_bookshelf_near.png"));
+        commands(1, forestTp(98, 9, 7.6F, 1, 180, 5));
+        // (The fire alive: the upper tile's flames (layer 1 of kind 0) at their third frame, then at their first: two
+        // shots that cannot show the same picture.)
+        step(30, () -> {});
+        until(40, "the stove's fire at its third frame", () -> {
+            int[] s = com.omori.omorimod.client.HeadspaceWater.showingForTests(98, 0);
+            return s != null && s.length > 1 && s[1] == 2;
+        });
+        step(1, () -> screenshot("omoritest_house_fire_near.png"));
+        until(40, "the stove's fire at its first frame (another picture than the shot before)", () -> {
+            int[] s = com.omori.omorimod.client.HeadspaceWater.showingForTests(98, 0);
+            return s != null && s.length > 1 && s[1] == 0;
+        });
+        step(1, () -> screenshot("omoritest_house_fire_later.png"));
+        commands(1, forestTp(98, 11.75F, 11.25F, 1, -145, 12));
+        step(30, () -> screenshot("omoritest_house_desk_chair.png"));
+        commands(1, forestTp(98, 12.5F, 10.25F, 1, -110, 0));
+        step(30, () -> screenshot("omoritest_house_chair_west.png"));
+        commands(1, forestTp(98, 13.5F, 8.5F, 1, 180, -30));
+        step(30, () -> screenshot("omoritest_house_hanging_pot.png"));
+        commands(1, forestTp(98, 8, 9, 1, 45, 3));
+        step(30, () -> screenshot("omoritest_house_sw_corner.png"));
+        commands(1, forestTp(98, 13, 9, 1, -45, 3));
+        step(30, () -> screenshot("omoritest_house_se_corner.png"));
+        commands(1, forestTp(98, 6.75F, 7.75F, 1, -160, 2));
+        step(30, () -> screenshot("omoritest_house_nw_corner.png"));
+        commands(1, forestTp(98, 14.25F, 7.75F, 1, 160, 2));
+        step(30, () -> screenshot("omoritest_house_ne_corner.png"));
+        commands(1, forestTp(98, 10.5F, 8.75F, 1, 0, 3));
+        step(30, () -> screenshot("omoritest_house_door_inside.png"));
+        commands(1, forestTp(98, 10.5F, 12.25F, 3, 180, 25));
+        step(30, () -> screenshot("omoritest_house_from_high.png"));
+        commands(1, forestTp(98, 10.5F, 10, 1, 180, -60));
+        step(30, () -> screenshot("omoritest_house_ceiling.png"));
+        until(5, "the room's plants among the map's things (15 of style 14); its model with the stove's two faces of the map's moving tiles (the fire alive)", () -> {
+            long decor = Headspace.map(98).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).count();
+            var model = com.omori.omorimod.headspace.HsBuilt.of(98);
+            LOGGER.info("[OMORITEST] house: {} things of style 14; model {} quads, {} moving {}", decor, model == null ? -1 : model.quads.length / com.omori.omorimod.headspace.HsBuilt.QUAD,
+                    model == null ? -1 : model.movingKinds.length, model == null ? "" : java.util.Arrays.toString(model.movingKinds));
+            return decor >= 15 && model != null && model.movingKinds.length == 2;
+        });
+        serverCheck(1, "the ceiling's slab and the north wall solid (hs_built); the room's air free; the bed, the desk and the chair solid (the model's own); the mat's tongue and the door's tile free (one walks into the passage), its lintel solid; every plant's pot solid where it stands", player -> {
+            HsWorld.Placement at = HsWorld.placement(98);
+            var ceiling = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 5, at.blockZ(0) + 19));
+            var wall = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 2, at.blockZ(0) + 11));
+            var air = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 2, at.blockZ(0) + 19));
+            var bed = player.level().getBlockState(new BlockPos(at.blockX(0) + 27, at.y() + 1, at.blockZ(0) + 13));
+            var tongue = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 1, at.blockZ(0) + 25));
+            var door = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 1, at.blockZ(0) + 27));
+            var lintel = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 4, at.blockZ(0) + 26));
+            var desk = player.level().getBlockState(new BlockPos(at.blockX(0) + 27, at.y() + 1, at.blockZ(0) + 19));
+            var chair = player.level().getBlockState(new BlockPos(at.blockX(0) + 29, at.y() + 1, at.blockZ(0) + 19));
+            var built = com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get();
+            int pots = 0, potsOpen = 0;
+            for (var thing : Headspace.map(98).things) {
+                if (!thing.decor()) continue;
+                pots++;
+                var pot = player.level().getBlockState(new BlockPos(at.blockX(0) + Math.floorDiv(thing.left() + thing.w() / 2, 16), at.y() + 1, at.blockZ(0) + Math.floorDiv(thing.planeZ() + 1, 16)));
+                potsOpen += pot.is(built) ? 0 : 1;
+            }
+            LOGGER.info("[OMORITEST] house: ceiling {}, north wall {}, air {}, bed {}, tongue {}, door {}, lintel {}, desk {}, chair {}, {} of {} pots not solid", ceiling, wall, air, bed, tongue, door, lintel, desk, chair, potsOpen, pots);
+            return ceiling.is(built) && wall.is(built) && air.isAir() && bed.is(built) && tongue.isAir() && door.isAir() && lintel.is(built) && desk.is(built) && chair.is(built) && pots >= 15 && potsOpen == 0;
+        });
+        // Walked: south from the mat into the door, out to the clearing (map 97).
+        commands(1, "gamemode survival", forestTp(98, 10.5F, 12.3F, 1, 0, 10));
+        step(10, () -> mc.options.keyUp.setDown(true));
+        until(200, "walking south from the mat into the door: the OLD SHOE's clearing (map 97)", () -> Headspace.mapAt(mc.player.getX(), mc.player.getZ()) == 97);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(40, () -> screenshot("omoritest_house_out.png"));
+        commands(1, "gamerule sendCommandFeedback true");
+
         section("web_ladder");
         // The ladder up to OTHERWORLD in 3D; the spider web: afraid, pushed back before it; it blocks the way; OMORI not
         // afraid cuts it (slash), walks through, and it is back 20 s later.

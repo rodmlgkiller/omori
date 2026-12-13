@@ -863,6 +863,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             modelQuads(built, model.quads, model, map, cx, cy, bx, bz);
             // (Its lights: as bright as drawn whatever the map's tint, see-through, drawn after everything: drawLate.)
             modelQuads(glow, model.glow, model, map, cx, cy, bx, bz);
+            // (Its faces of the map's moving tiles: the fire in BASIL's stove, drawn with the moving tiles' texture, alive.)
+            movingModelQuads(moving, model, map, cx, cy, bx, bz);
         }
         // A dim map (HsMap.tint: the OLD SHOE's cave): everything of it, but its lights.
         for (Quads q : new Quads[]{ground, earth, cliff, dark, water, moving, banks, built}) {
@@ -1146,6 +1148,26 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             into.shade = q[i + 20];
             for (int k = i; k < i + 20; k += 5) {
                 into.add(bx + q[k], q[k + 1], bz + q[k + 2], q[k + 3] / model.atlasWidth, q[k + 4] / model.atlasHeight);
+            }
+        }
+    }
+
+    /**
+     * The quads of a map's model drawn with the map's moving tiles' pictures (HsBuilt.moving: the fire in BASIL's stove)
+     * that are over this part: each one's u, v are pixels of its kind's tile, put where that kind is in the moving texture.
+     */
+    private static void movingModelQuads(Quads into, HsBuilt model, HsMap map, int cx, int cy, float bx, float bz) {
+        float[] q = model.moving;
+        for (int n = 0; n < model.movingKinds.length; n++) {
+            int i = n * HsBuilt.QUAD;
+            float mx = (q[i] + q[i + 5] + q[i + 10] + q[i + 15]) / 4, mz = (q[i + 2] + q[i + 7] + q[i + 12] + q[i + 17]) / 4;
+            if (!inChunk(cx, cy, Mth.clamp(Mth.floor(mx / 2), 0, map.width - 1), Mth.clamp(Mth.floor(mz / 2), 0, map.height - 1))) {
+                continue;
+            }
+            float[] uv = HeadspaceWater.uv(map.id, model.movingKinds[n]);
+            into.shade = q[i + 20];
+            for (int k = i; k < i + 20; k += 5) {
+                into.add(bx + q[k], q[k + 1], bz + q[k + 2], uv[0] + q[k + 3] / 32 * (uv[2] - uv[0]), uv[1] + q[k + 4] / 32 * (uv[3] - uv[1]));
             }
         }
     }

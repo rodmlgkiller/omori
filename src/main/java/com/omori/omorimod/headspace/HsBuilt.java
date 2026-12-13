@@ -31,6 +31,12 @@ public final class HsBuilt {
      * tint (HsMap.tint), drawn after everything else (the OLD SHOE's cave's beams and the pools of light under them).
      */
     public final float[] glow;
+    /**
+     * Its faces drawn with the map's moving tiles' pictures (HeadspaceWater: the fire in BASIL's stove, map 98), the same
+     * floats a quad but their u, v pixels of the kind's tile (0 to 32); each one's kind in movingKinds.
+     */
+    public final float[] moving;
+    public final int[] movingKinds;
     /** What nobody goes through: (x0, y0, z0, x1, y1, z1) each. */
     public final List<float[]> solids = new ArrayList<>();
     /** What is climbed (HsLadderBlock: from its south side): the same. */
@@ -63,21 +69,28 @@ public final class HsBuilt {
         atlasHeight = in.readInt();
         int count = in.readInt();
         float[] all = new float[count * QUAD];
-        boolean[] glowing = new boolean[count];
-        int lights = 0;
+        // (Each quad's byte: 0 drawn as it is, 1 a light, 2 and up drawn with the map's moving tiles' kind (the byte less 2).)
+        int[] how = new int[count];
+        int lights = 0, alive = 0;
         for (int q = 0; q < count; q++) {
             for (int k = 0; k < QUAD; k++) {
                 all[q * QUAD + k] = in.readFloat();
             }
-            glowing[q] = in.readByte() != 0;
-            lights += glowing[q] ? 1 : 0;
+            how[q] = in.readByte() & 255;
+            lights += how[q] == 1 ? 1 : 0;
+            alive += how[q] >= 2 ? 1 : 0;
         }
-        quads = new float[(count - lights) * QUAD];
+        quads = new float[(count - lights - alive) * QUAD];
         glow = new float[lights * QUAD];
-        for (int q = 0, a = 0, b = 0; q < count; q++) {
-            if (glowing[q]) {
+        moving = new float[alive * QUAD];
+        movingKinds = new int[alive];
+        for (int q = 0, a = 0, b = 0, c = 0; q < count; q++) {
+            if (how[q] == 1) {
                 System.arraycopy(all, q * QUAD, glow, b, QUAD);
                 b += QUAD;
+            } else if (how[q] >= 2) {
+                System.arraycopy(all, q * QUAD, moving, c * QUAD, QUAD);
+                movingKinds[c++] = how[q] - 2;
             } else {
                 System.arraycopy(all, q * QUAD, quads, a, QUAD);
                 a += QUAD;

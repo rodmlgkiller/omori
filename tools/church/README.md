@@ -81,6 +81,20 @@ two blocks a tile, 16 px a block.
   as the rest; OMORI's own tiles as their pictures, one a tile, in a band under the things atlas), and every standing
   plant painted out of the ground picture (a pixel exactly as the thing's has it, given the nearest colour that stays).
   Run once on the committed files: `java -cp "cls;gson.jar" BasilPlants <omoriFiles> <assets>`.
+- `BasilHouse.java` (98, BASIL's house: the OLD SHOE's inside, its one room, tiles 5..15 x 3..13; 2026-12-13): the floor
+  where OMORI draws it, its two lower corners' black masks read as notches of half a block; the north wall a face four
+  blocks tall (its two drawn rows of paper) at the foot of those rows, a tile further south at the room's two upper
+  corners; the walls OMORI never draws the same paper with its skirting wherever the floor ends, following its outline
+  at half blocks; the ceiling the floor's boards; the furniture against the north wall as deep as its drawn feet say,
+  boxes and square slices with the drawn fronts and tops and the things' own colours on the sides (bookshelf, stove
+  with its hood, pipe and fire, the wall shelves with their pots, dresser and globe, bed, desk on its legs with its
+  cloth and sprout, chair with its back, the hanging pot on its strings); the window and the garland flat on the wall;
+  the plants on the floor the map's things (style 14); the doorway south of the mat with a dark passage behind it.
+  The stove's fire is the map's own moving tiles alive on the model (quads with a `moving` kind, below). What stops a
+  player there is the model's own solids: the walls, each piece of furniture at its drawn size, each plant's pot
+  (inside a built area the engine lays no wall over a shut tile beside walkable ground, `Headspace.trunksOnly`, and
+  things of style 14 are walked through); the door's tile (10, 13) is opened in the json, so that one walks onto
+  OMORI's transfer tile (a way with no `face` fires only standing on its tile).
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'
@@ -107,8 +121,9 @@ earth pictures, the maps' grass tiles and things), so they are run from the repo
     java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> [src/main/resources/assets/omori]        # views and coverage, with the mod's trees stood to look at
     java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> src/main/resources/assets/omori write   # the mod's data
     java -cp "cls;gson.jar" BasilCave <omoriFiles> <outDir> [src/main/resources/assets/omori] [write]  # the same for map 97
-    java -cp "cls;gson.jar" Look <inside|outside|basil|cave> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
-    java -cp "cls;gson.jar" Tops <inside|outside|basil|cave> <omoriFiles> <out.png>
+    java -cp "cls;gson.jar" BasilHouse <omoriFiles> <outDir> [src/main/resources/assets/omori] [write] # the same for map 98
+    java -cp "cls;gson.jar" Look <inside|outside|basil|cave|house> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
+    java -cp "cls;gson.jar" Tops <inside|outside|basil|cave|house> <omoriFiles> <out.png>
     java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]
     java -cp "cls;gson.jar" Legend <omoriFiles> <mapId> <layer> <out.png> [x0 y0 x1 y1]
     java tools/church/Diff.java <a.png> <b.png>
@@ -137,9 +152,10 @@ With the third argument they write, for each map:
   are over what one stands on before them; they are used, gone through, anywhere up them), `"shifts"` and `"later"`
   (below). The file's `transfers` and `bgm` are kept from the one already there.
 - `headspace/<id>_built.bin`: the model. Big-endian: int `0x4F424D31`; ints atlas width, atlas height, quads; each
-  quad 4 x (x, y, z, u, v) floats + a float shade + a byte; int standing (none) x (4 ints, 3 floats); then floors, walls
-  and ladders, each an int count x 6 floats (a box). Blocks from the map's north-west corner; y over the map's own
-  height, its lowest ground's top at 1; u, v in the atlas's pixels.
+  quad 4 x (x, y, z, u, v) floats + a float shade + a byte (0 drawn as it is; 1 a light, `glow`; 2 and up drawn with
+  the map's moving tiles' kind byte - 2, `moving`: its u, v then pixels of that kind's tile, 0 to 32, not the atlas's);
+  int standing (none) x (4 ints, 3 floats); then floors, walls and ladders, each an int count x 6 floats (a box). Blocks
+  from the map's north-west corner; y over the map's own height, its lowest ground's top at 1; u, v in the atlas's pixels.
 - `textures/headspace/<id>_built.png` (the model's atlas) and `<id>_things.png`.
 
 `tools/headspace/Hs.java` and `Bs.java` still know these two maps (as flat ones): if they are run again for 455 or 456,
@@ -172,9 +188,10 @@ blocks used there stand `HsMap.usedTall` high, and `BlackSpace.talk` sends whoev
 `"doors"` makes the model's blocks on its tile such a door (`HsMap.door`, `Headspace.doorAt`: the OLD SHOE's). A map's
 `"tint"` dims everything of it but the model's `glow` quads (the glow byte of each quad in the model's file:
 see-through, untinted, drawn after everything else, `HeadspaceAnchorRenderer.drawLate`: the cave's beams and pools).
-The flowers and tufts a map lays over its ground (`HsMap.Thing.decor`) stand as two of their picture crossed, fixed
-(`HeadspaceAnchorRenderer.addCross`), no longer turning to whoever looks. The tests are the sections `bs_sequence_19`,
-`bs19_views` and `bs_church` (the church), `basil_mound` and `basil_cave`.
+The flowers and tufts a map lays over its ground (`HsMap.Thing.decor`) turn to whoever looks, as the rest of its things
+(crossed and fixed for a day, undone on the user's word). A model's `moving` quads are drawn with the map's moving
+tiles' texture (`HeadspaceAnchorRenderer.movingModelQuads`, `HeadspaceWater.uv`): BASIL's stove's fire. The tests are
+the sections `bs_sequence_19`, `bs19_views` and `bs_church` (the church), `basil_mound`, `basil_cave` and `basil_house`.
 
 ## Where it is not OMORI's picture, and why
 

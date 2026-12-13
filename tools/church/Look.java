@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The model looked at from chosen places, large: Look <inside|outside|basil|cave> <dl> <out.png> <bright> <columns> (x y z yaw pitch fov)...
+ * The model looked at from chosen places, large: Look <inside|outside|basil|cave|house> <dl> <out.png> <bright> <columns> (x y z yaw pitch fov)...
  * bright: what the picture's colours are multiplied by (to look it over; 1 as it is). The mound and the cave read the
  * mod's own pictures from src/main/resources/assets/omori (run from the repository's root).
  */
@@ -28,6 +28,12 @@ public class Look {
                 b.things(assets);
             }
             return b.mesh;
+        }
+        if (which.equals("house")) {
+            // (BASIL's house, the OLD SHOE's inside, map 98: its plants are the mod's things, stood to look at.)
+            BasilHouse h = new BasilHouse(Tmap.load(dl, "98"));
+            h.build(figures);
+            return h.mesh;
         }
         if (which.equals("cave")) {
             // (The OLD SHOE's clearing as a cave, map 97: with its ground and trees to look at.)

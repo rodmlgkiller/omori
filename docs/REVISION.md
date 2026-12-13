@@ -818,3 +818,88 @@ estar hundida un poco adentro de la cueva".
 - Checked: offline views of the mound; in game `basil_mound` (the roof, walls, room, crest as before; the back slope
   solid and the ground before it free; views of the mouth and of the back slope) and `basil_cave` (as before; views of
   the pots and the jars; 134 things of style 14), all passing (2026-12-13). Sheet: `docs/basil/8_plantas_y_escalones.png`.
+
+### BASIL's house: the OLD SHOE's inside as a 3D room, 2026-12-13 (the user away: the decisions marked are mine)
+
+The user, on approving the mound and the clearing ("Perfecto asi es como lo queria"): "ahora el interior de el zapato
+sera solo esa habitacion debes entenderlo como una habitacion en 3d con sus paredes y su techo que sera como el suelo,
+debes interpretar los patrones y hacer modelos 3d de los objetos segun su complegidad por ejemplo la mesa y la silla
+seran mas elavorados ya que tendran profundida no como las plantas, un buen ejemplo de una estructura bien interpretada
+del 2d al 3d fue la church of something pero tengo entendido que esos datos ya estan en una skill que puedes utilizar
+sobre la construccion 3d" (with OMORI's own picture of the room). Done the church's way (the skill `omori-map-2d-to-3d`):
+`tools/church/BasilHouse.java` for OMORI's map 98 (its one pink room, tiles 5..15 x 3..13 as "builtArea"; the green
+room at cols 28..33 is OMORI's cutscene copy and stays as it was, flat), the test section `basil_house`, the sheet
+`docs/basil/9_casa_de_basil.png`.
+
+- The reading. Two blocks a tile, 16 px a block. The floor (DW_Interior 235, pink boards) lies where OMORI draws it: rows
+  6 to 11, the mat's tongue at (10, 12). The north wall is drawn as two rows of paper (233 over 265, the skirting the
+  last six rows): a face four blocks tall at the foot of those rows (z 12), and at the room's two upper corners a tile
+  further south (234 over 266, 232 over 264: z 14), so the room is a tile narrower at its head. The furniture against
+  that wall is as deep as its drawn feet say (a front is drawn down to where it meets the floor): the bookshelf a block,
+  the stove three quarters, the dresser five eighths, the bed two blocks; as tall as its drawn rows (the bookshelf 3,
+  the bed's headboard 1.375, the stove's body 1.25 and its hood 0.75 more, the wall shelves' underside 1.75 up). The
+  hanging pot's drawn foot at the wall's plane puts its bottom 2.5 blocks up. The desk's legs are drawn seven px long
+  and the chair's six: OMORI's low table (its top at nine px) and seat (at eight), its back 1.75 blocks tall.
+- The walls OMORI never draws (the west, east and south ones, the jogs at the upper corners, the bottom corners' steps,
+  the tongue's sides) are the same paper with its skirting, laid wherever the floor ends and following its outline at
+  half blocks, their stripes going on from face to face. [Mine: four blocks everywhere, from the north wall's two drawn
+  rows; the side parts are drawn lower (3.5 blocks) under a black rounding of the wall band's top corners, and the
+  masks that round that band (ABOVE ALL - I at (7, 4), (6, 5), (13, 4), (14, 5)) are a flat silhouette's: ignored, the
+  walls' top is the ceiling's level.]
+- The ceiling: the floor's own boards ("su techo que sera como el suelo"), facing down at four blocks, dimmed to 0.7,
+  with a slab over it nothing goes through; the walls that face east or west at 0.88, the south wall (facing north) at
+  0.78, the north wall as drawn. [Mine: the shades (the room lit from its north wall, as OMORI draws it).]
+- The floor's two lower corners: OMORI rounds them with black quarter circles of 16 px (ABOVE ALL - I at (6, 10),
+  (7, 11), (14, 10), (13, 11), and the tongue's small corners at (10, 12)). At the model's half blocks they are notches
+  of half a block: the one cell of each corner that is more mask than floor is not floor, and the walls step round it.
+  [Mine: the resolution; the tongue's rounding (less than half a cell) ignored; the upper corners square.]
+- The furniture (BasilHouse: `bookshelf`, `stove`, `shelf`, `dresser`, `bed`, `desk`, `chair`, `hangingPot`): boxes
+  with their drawn front and top (the drawn top strip laid on the box's top where OMORI draws one: the dresser's, the
+  shelves', the desk's cloth, the bed's pillow and blanket) and the thing's own colours on the sides OMORI never draws
+  (a column of its front repeated, or a plain face in its colour); round things square slices two rows a band
+  (`ChurchOut.lathe`): the stove's hood (a stepped dome, as deep as 0.6 of its width), the globe lamp, the pots. The
+  stove's pipe is a box 8 px square from the hood into the ceiling, the drawn pipe cut to that length (45 px drawn, 33
+  shown). The bed: headboard a quarter of a block thick, its face the drawn rows gone on down behind the mattress; the
+  mattress half a block high, two blocks long, its foot end the drawn rows 215..223 with the bed's feet in them. The
+  desk: a top two px thick on four legs 4 px square, the cloth with its diamond on it; the little dark sprout drawn on
+  the diamond (rows 297..305) cut out of the cloth and stood up on it, flat; the chair: a seat two px thick on legs,
+  its back a panel as deep as the seat and as thick as its drawn post (4 px), facing the desk. [Mine: every depth and
+  height above, the sprout read as a thing standing on the cloth (it could be embroidery: then it lies flat), the
+  table and the seat kept as low as OMORI draws them (a table a block tall would be Minecraft's, not OMORI's).]
+- The plants: those on the floor (82, 12, 114 in thirteen tiles, the two tall ones in two tiles each) are the map's
+  things, style 14, standing and turning to whoever looks, as the forest's ("no como las plantas"); their pictures cut
+  from OMORI's tiles to what shows, in `98_things.png`. The two wall shelves' four little pots and the hanging pot are
+  pieces of the model instead: the pot square slices, the plant a flat picture standing on it (`potted`). [Mine: a
+  thing on a wall tile would need the engine's `raised` on a tile that is the floor's, where OMORI stands another
+  plant; the hanging pot's three strings go straight up from its rim into the ceiling (OMORI fans them up to a point
+  above the room's drawn top, higher than the ceiling).]
+- The stove's fire burns: OMORI's animated tile is the map's moving tiles (`98_moving.json`, kinds 0 and 1 at (8, 5) and
+  (8, 6)), which the engine draws only on a flat ground, not inside a built area. The model's file now has quads drawn
+  with the map's moving tiles' texture (`Quad.moving` in Kit, the quad's byte 2 and up, `HsBuilt.moving` and
+  `movingKinds`, `HeadspaceAnchorRenderer.movingModelQuads` with `HeadspaceWater.uv`): the stove's front is two such
+  faces, its still picture in the offline views. [Mine: the extension instead of a still fire.]
+- What is flat on the wall stays flat on it: the window (14 over 46) and the garland of lights and photos (GROUND- III)
+  are drawn on the north wall's picture. The mat lies on the tongue. The doorway at the tongue's end (OMORI's transfer
+  tile (10, 13), taken by walking into it) is two blocks wide and three tall with the wall's paper over it, and a
+  dark passage behind it one tile deep (OMORI draws black past the mat). The door's tile is opened in the map's cells,
+  as the shoe's door in map 97 was: a way with no `face` fires only when one stands on its tile, and the engine walls
+  a shut way tile, so in the first run the player walked into an invisible wall at the threshold and never left. [Mine:
+  the passage; the door's height; the tile opened rather than a `face` given to the way, so one walks into the
+  doorway as in OMORI.]
+- What stops a player in the room is the model's own solids: every piece of furniture at its drawn size (the
+  bookshelf, the stove with its hood and pipe, the two wall shelves, the dresser and its globe, the bed's headboard and
+  mattress, the desk as a whole, the chair's seat and back, the hanging pot) and a square box under each of the
+  fifteen plants, as wide as its pot is drawn and a block and a half tall. OMORI's cells are kept otherwise, but they
+  stop nobody there: inside a built area the engine lays no wall over a shut tile that touches walkable ground
+  (`Headspace.trunksOnly`; in the first run the bed's tile was air), and things of style 14 are walked through. [Mine:
+  solids at their TRUE heights, so the low desk (nine px), the chair's seat, the bed and the dresser can be stepped
+  onto, as Minecraft steps up 0.6 of a block; the other way is invisible solids a block tall over them. The plants'
+  boxes a block and a half, over a jump, so that nobody stands inside a plant's picture; the other way is pots one can
+  jump onto.]
+- Left out on purpose: OMORI's layer "GROUND - V" (a black door-shape in the middle of the floor; its layer is not
+  visible in OMORI and the mod's flat picture wrongly showed it), the event pictures of OMORI's story (the PHOTO on the
+  wall, BASIL and the friends: none of it is in the mod's story yet), the masks named above.
+- Checked: offline views from sixteen places (`out98/house_views.png`) and the coverage (OMORI's picture of the eleven
+  by eleven tiles: 70,034 px on the model where drawn, 0 px not on it; 105,977 px made of the map's own paper, floor and
+  colours where OMORI draws nothing: the walls, the ceiling, the furniture's sides); every tile OMORI walks on floor,
+  whole (33). In game `basil_house`: all its checks passed (DONE, 0 failures: in by the shoe's door walking, 38 ticks; the fire shot at its third frame and then at its first, two pictures that differ; 15 things of style 14 and the model's two moving kinds; the ceiling's slab, the north wall, the bed, the desk, the chair and all fifteen pots hs_built, the room's air, the mat's tongue and the door's tile air, the lintel hs_built; out by the door walking, 28 ticks) and its 21 screenshots looked over; a first run before the solids and the door's tile had the bed's tile air and never got out. Sheet: `docs/basil/9_casa_de_basil.png`.

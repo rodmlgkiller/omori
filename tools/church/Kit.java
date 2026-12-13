@@ -422,6 +422,11 @@ final class Quad {
     float shade = 1;
     /** Drawn over the rest, see-through (light). */
     boolean glow;
+    /**
+     * Drawn with one of its map's moving tiles' pictures (that kind, 0 up: the fire in BASIL's stove), its u, v the
+     * tile's own pixels; -1: drawn as the rest, from the model's pictures.
+     */
+    int moving = -1;
 }
 
 /**
@@ -708,11 +713,12 @@ final class Mesh {
                     out.writeFloat(q.v[k * 3]);
                     out.writeFloat(q.v[k * 3 + 1] + 1);
                     out.writeFloat(q.v[k * 3 + 2]);
-                    out.writeFloat(atlas.ax[q.tex] + q.st[k * 2]);
-                    out.writeFloat(atlas.ay[q.tex] + q.st[k * 2 + 1]);
+                    out.writeFloat(q.moving >= 0 ? q.st[k * 2] : atlas.ax[q.tex] + q.st[k * 2]);
+                    out.writeFloat(q.moving >= 0 ? q.st[k * 2 + 1] : atlas.ay[q.tex] + q.st[k * 2 + 1]);
                 }
                 out.writeFloat(q.shade);
-                out.writeByte(q.glow ? 1 : 0);
+                // (0 drawn as it is, 1 a light, 2 and up drawn with the map's moving tiles' kind 0 and up.)
+                out.writeByte(q.glow ? 1 : q.moving >= 0 ? 2 + q.moving : 0);
             }
             out.writeInt(standing.size());
             for (double[] s : standing) {
