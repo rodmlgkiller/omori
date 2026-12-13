@@ -29,6 +29,8 @@ public final class HeadspaceGrounds {
     private static final Map<Integer, ResourceLocation> MADE = new HashMap<>();
     /** Each map's tiles' moving water or tiles under their ground (HeadspaceWater: NONE, LOOSE, a kind; y * width + x). */
     private static final Map<Integer, int[]> UNDER = new HashMap<>();
+    /** How many pixels of grass and flowers were painted out of each map's ground as drawn (tests). */
+    private static final Map<Integer, Integer> ERASED = new HashMap<>();
 
     private HeadspaceGrounds() {
     }
@@ -49,6 +51,11 @@ public final class HeadspaceGrounds {
         of(map, variant);
         int[] tiles = UNDER.get(map.id * 16 + variant);
         return tiles != null && tx >= 0 && ty >= 0 && tx < map.width && ty < map.height ? tiles[ty * map.width + tx] : HeadspaceWater.NONE;
+    }
+
+    /** How many pixels of grass and flowers were painted out of a map's ground as drawn (0 till it is made). */
+    public static int erased(int mapId) {
+        return ERASED.getOrDefault(mapId, 0);
     }
 
     /** Whether a map's tile has the forest's water moving under its ground (HeadspaceWater). */
@@ -89,6 +96,9 @@ public final class HeadspaceGrounds {
                 try (InputStream atlasIn = mc.getResourceManager().open(file(map.id, "_things")); NativeImage atlas = NativeImage.read(atlasIn)) {
                     erased = erase(map, ground, atlas);
                 }
+            }
+            if (variant == 0) {
+                ERASED.put(map.id, erased);
             }
             patch(ground, variant);
             int[] under = forest ? HeadspaceWater.cutOut(map, ground) : null;

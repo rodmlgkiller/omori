@@ -2387,8 +2387,11 @@ public class Hs {
         for (JsonElement e : data.getAsJsonArray("events")) {
             if (e.isJsonNull()) continue;
             JsonObject ev = e.getAsJsonObject();
-            // (DADDY LONGLEGS's: talked to, after the end of the LOST FOREST he takes OMORI back; no way anyone walks into.)
-            if (ev.get("name").getAsString().equals("daddy")) continue;
+            // (DADDY LONGLEGS's: talked to, after the end of the LOST FOREST he takes OMORI back; no way anyone walks into.
+            // MARI's at a picnic and a map's INITIALIZE likewise: talked to, or run as the map starts; map 96's "Mari"
+            // became a way to map 87, which the mod doesn't have, so its tile was sealed: an unseen block on the blanket.)
+            String name = ev.get("name").getAsString();
+            if (name.equals("daddy") || name.equals("Mari") || name.equals("INITIALIZE")) continue;
             for (JsonElement pe : ev.getAsJsonArray("pages")) {
                 JsonObject page = pe.getAsJsonObject();
                 StringBuilder notes = new StringBuilder(ev.get("note").getAsString());

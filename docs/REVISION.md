@@ -978,3 +978,38 @@ structure should be (a pixel-art chair sent as the example); outside, a pink flo
   chair's back from the east and from behind (posts and slats), the candle whole on its whole diamond, the big plant
   by the east wall turned to the camera with no ghost, the shoe from behind and above with nothing in the air, the
   south edge. Sheet: `docs/basil/11_segunda_ronda.png` (the user's seven screenshots beside the same places now).
+
+### The forest's flat flowers, the picnic's unseen block and ABBI's pool by the station: the user's report of 2026-12-13 (the user away: the decisions marked are mine)
+
+The user's words: "y otra cosa que me he dado cuenta las flores y plantas que pedi que se restauraran ayer aunque ahora
+han vuelto a como estaban a ser modelos 2d con profundidad 3d tambien deben seguir la camara del jugador como hacian
+antes y hay algunos que aun siguen siendo parte del suelo asique quedan por convertirlos a 3d" (two screenshots: clumps
+of three flowers lying flat by the ladder to OTHERWORLD, map 99, and in a map with a lamp, a bench and a bridge);
+"el tentaculo de la cordenada /execute in omori:vast_forest run tp @s 3937.27 1.00 16.75 -151.06 36.37 deberia estar
+en /execute in omori:vast_forest run tp @s 3930.39 1.00 48.03 -177.75 76.87"; "hay una colosion invisible bajo la
+cordenada /execute in omori:vast_forest run tp @s 4120.53 4.00 346.82 -132.46 85.43 que no deberia estar ahi".
+
+- Turning to the camera: done the same day in bcf9865 (`HsMap.Thing.fixed` had kept every decor thing facing south
+  since c13f308); the user's game had been started before that was delivered, so they saw them still fixed.
+- The flat ones: `tools/headspace/FlatDecor` (README there). The grounds painted by hand were never written again, so
+  what `Hs` learnt to stand up after they were painted lay flat in them: the three flowers (DW_VastForest 6,20) above
+  all, and tufts and single flowers where the user had painted them in. Every known picture is looked for in each
+  ground pixel for pixel; 433 stood up as things of style 14 in maps 92 (64), 95 (77), 96 (1), 99 (101), 100 (42),
+  102 (15), 103 (80), 104 (11), 105 (39) and 117 (3); nothing it knows is left flat in those ten. MY DECISIONS: the
+  ground files untouched (the mod's loader paints a flat copy out wherever a thing stands on it, as it did for the
+  others; the user's hand-painted grounds stay theirs); the pictures added to each map's own things atlas (102's grown
+  512 -> 1024); PYREFLY FOREST's maps (152..163, 349..354) left as they are, some 320 tufts and flowers lying flat
+  there too: their tileset's pictures (`DW_Pyrefly.png`) are needed to find them all, not downloaded without the user's
+  word; BLACK SPACE's maps left as they are (what lies flat there lies flat on purpose).
+- The unseen block: map 96's tile (11, 24), the middle of MARI's picnic blanket. OMORI's event "Mari" there has a page
+  that sets a transfer (to map 87, the picnic's own cutscene map), which `Hs.transfers` took for a way one walks into;
+  the mod has no map 87, so `Headspace` sealed the way's tile with three unseen wall blocks (the user stood on them:
+  "4.00"). The way is dropped from `96.json` (and `98.json`'s "INITIALIZE" to map 87 likewise), and `Hs.transfers`
+  skips events named "Mari" and "INITIALIZE" as it skips "daddy". The basket's tile (12, 25) stays solid: OMORI's own
+  collision, the basket drawn there (the lying thing stays solid, as the engine has it).
+- ABBI's pool (the CHEF'S HAT's, `AbbiPools`): from map 105's tile (17, 16) to (13, 32), the tile of the user's second
+  coordinate (its block 3930, 49), by the lamp and the flowers south of the station's square. MY DECISION: the tile's
+  first block, as every pool stands; a world already made moves it when its server next starts (every tile's blocks
+  are laid again).
+- Checked: test section flat_decor (CoreTests), 0 failures on 2026-12-13: the views above, the things counts of the ten maps as written, 510 and 187 things of style 14 in 99 and 105 with their grounds painted out at load, the TENTACLE block at 105 (13,32) and none at (17,16), no way to map 87 from 96 and only air over its tile (11,24), the blanket walked across in survival. Sheet: `docs/basil/12_flores_planas.png` (the user's two screenshots beside the same places now, and the other maps).
+

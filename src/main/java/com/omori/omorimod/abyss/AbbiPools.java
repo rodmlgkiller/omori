@@ -89,7 +89,9 @@ public final class AbbiPools {
             new Pool(0, "neighbors_room", "cough_mask", Headspace.NEIGHBORS_ROOM, 9, 22),
             new Pool(1, "east_coast", "headband", 102, 13, 15),
             new Pool(2, "otherworld_ladder", "pretty_bow", 117, 34, 30),
-            new Pool(3, "train_station", "chefs_hat", 105, 17, 16),
+            // (By the lamp and the flowers south of the station's square, where the user put it, 2026-12-13: "el tentaculo
+            // [...] deberia estar en /execute in omori:vast_forest run tp @s 3930.39 1.00 48.03": that block's tile.)
+            new Pool(3, "train_station", "chefs_hat", 105, 13, 32),
             new Pool(4, "pyrefly_forest", RED_KNIFE, 160, 19, 5));
 
     /**

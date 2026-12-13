@@ -2471,6 +2471,79 @@ final class CoreTests {
         step(40, () -> screenshot("omoritest_house_out.png"));
         commands(1, "gamerule sendCommandFeedback true");
 
+        section("flat_decor");
+        // The grass and flowers still lying flat in the hand-painted grounds, stood up (tools/headspace/FlatDecor; the
+        // user, 2026-12-13: "las flores y plantas [...] hay algunos que aun siguen siendo parte del suelo asique quedan por
+        // convertirlos a 3d"); the picnic blanket's unseen block gone (map 96's "Mari" event was read as a way to map 87,
+        // which the mod doesn't have, so its tile was sealed: "hay una colosion invisible bajo la cordenada [...] 4120.53
+        // 4.00 346.82"); ABBI's pool by the station where the user put it ("el tentaculo [...] deberia estar en [...]
+        // 3930.39 1.00 48.03").
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        // Map 99 (the ladder to OTHERWORLD) from above, as the user's screenshot, then its three flowers close.
+        commands(20, forestTp(99, 16, 24, 9, 180, 35));
+        step(OmoriTestMod.seenAfter(99, 16, 24) + 210, () -> screenshot("omoritest_flat_99_above.png"));
+        commands(1, forestTp(99, 22.5F, 18, 1, 180, 15));
+        step(30, () -> screenshot("omoritest_flat_99_flowers.png"));
+        until(5, "map 99: 510 things of style 14 (101 stood up), its ground's flat copies painted out",
+                () -> Headspace.map(99).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).count() == 510
+                        && com.omori.omorimod.client.HeadspaceGrounds.erased(99) > 0);
+        // Map 105 (the station): the flowers by the lamp, and ABBI's TENTACLE now beside them.
+        commands(1, forestTp(105, 11.5F, 22, 1, 180, 10));
+        step(OmoriTestMod.seenAfter(105, 11, 22) + 60, () -> screenshot("omoritest_flat_105_flowers.png"));
+        commands(1, forestTp(105, 13.5F, 35.5F, 1, 180, 10));
+        step(30, () -> screenshot("omoritest_flat_105_tentacle.png"));
+        until(5, "map 105: 187 things of style 14 (39 stood up), its ground painted out",
+                () -> Headspace.map(105).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).count() == 187
+                        && com.omori.omorimod.client.HeadspaceGrounds.erased(105) > 0);
+        serverCheck(1, "ABBI's TENTACLE at map 105's tile 13,32 (the user's spot), none at 17,16", player -> {
+            HsWorld.Placement at = HsWorld.placement(105);
+            var tentacle = com.omori.omorimod.whitespace.WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TENTACLE);
+            return player.level().getBlockState(new BlockPos(at.blockX(13), at.y() + 1, at.blockZ(32))).is(tentacle)
+                    && !player.level().getBlockState(new BlockPos(at.blockX(17), at.y() + 1, at.blockZ(16))).is(tentacle);
+        });
+        // Maps 103, 95, 92, 100, 102, 104: three flowers that lay flat, each seen from before it.
+        commands(1, forestTp(103, 16.5F, 21, 7, 180, 45));
+        step(OmoriTestMod.seenAfter(103, 16, 21) + 60, () -> screenshot("omoritest_flat_103.png"));
+        commands(1, forestTp(95, 13.5F, 27, 1, 180, 15));
+        step(OmoriTestMod.seenAfter(95, 13, 27) + 60, () -> screenshot("omoritest_flat_95.png"));
+        commands(1, forestTp(92, 17.5F, 15, 1, 180, 15));
+        step(OmoriTestMod.seenAfter(92, 17, 15) + 60, () -> screenshot("omoritest_flat_92.png"));
+        commands(1, forestTp(100, 18.5F, 19, 1, 180, 15));
+        step(OmoriTestMod.seenAfter(100, 18, 19) + 60, () -> screenshot("omoritest_flat_100.png"));
+        commands(1, forestTp(102, 20.5F, 9, 1, 180, 15));
+        step(OmoriTestMod.seenAfter(102, 20, 9) + 60, () -> screenshot("omoritest_flat_102.png"));
+        commands(1, forestTp(104, 6.5F, 11, 1, 180, 15));
+        step(OmoriTestMod.seenAfter(104, 6, 11) + 60, () -> screenshot("omoritest_flat_104.png"));
+        until(5, "the ten maps' things as written: 736, 1898, 999, 1810, 521, 185, 2292, 172, 634, 608",
+                () -> Headspace.map(92).things.size() == 736 && Headspace.map(95).things.size() == 1898 && Headspace.map(96).things.size() == 999
+                        && Headspace.map(99).things.size() == 1810 && Headspace.map(100).things.size() == 521 && Headspace.map(102).things.size() == 185
+                        && Headspace.map(103).things.size() == 2292 && Headspace.map(104).things.size() == 172 && Headspace.map(105).things.size() == 634
+                        && Headspace.map(117).things.size() == 608);
+        // Map 96: MARI's picnic blanket, nothing unseen on it, walked across.
+        commands(1, forestTp(96, 11.5F, 22, 1, 0, 25));
+        step(OmoriTestMod.seenAfter(96, 11, 22) + 60, () -> screenshot("omoritest_flat_96_picnic.png"));
+        until(5, "map 96: no way to map 87", () -> Headspace.map(96).transfers.stream().noneMatch(t -> t.map() == 87));
+        serverCheck(1, "map 96: only air over the blanket's tile 11,24 (its sealed way gone)", player -> {
+            HsWorld.Placement at = HsWorld.placement(96);
+            for (int y = 2; y <= 4; y++) {
+                for (int dx = 0; dx < 2; dx++) {
+                    for (int dz = 0; dz < 2; dz++) {
+                        if (!player.level().getBlockState(new BlockPos(at.blockX(11) + dx, at.y() + y, at.blockZ(24) + dz)).isAir()) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        });
+        commands(1, "gamemode survival", forestTp(96, 11.5F, 22.5F, 1, 0, 0));
+        step(10, () -> mc.options.keyUp.setDown(true));
+        until(100, "walked south across the blanket, past its tile 25", () -> mc.player.getZ() > HsWorld.placement(96).blockZ(25) + 1);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        step(20, () -> screenshot("omoritest_flat_96_walked.png"));
+        commands(1, "gamerule sendCommandFeedback true");
+
         section("web_ladder");
         // The ladder up to OTHERWORLD in 3D; the spider web: afraid, pushed back before it; it blocks the way; OMORI not
         // afraid cuts it (slash), walks through, and it is back 20 s later.

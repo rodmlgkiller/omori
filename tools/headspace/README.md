@@ -194,3 +194,26 @@ new ones once it is started again.
   and that tileset's picture in the work dir):
 
       java -cp gson.jar tools/headspace/Watermelon.java <workDir> <omori/src/main/resources/assets/omori>
+
+## Grass and flowers lying flat in the grounds (`FlatDecor.java`)
+
+The grounds painted by hand (`Hs.USER_GROUND`) are never written again, so whatever `Hs` learnt to stand up after they
+were painted (the three flowers of DW_VastForest 6,20, among others) lay flat in them, and the mod paints out of a
+ground only what stands on it already (client/HeadspaceGrounds.erase: a thing's picture where the ground shows it pixel
+for pixel). `FlatDecor.java` looks for every known picture (each DECOR tile's parts, cut as `Hs` cuts them from
+`DW_VastForest.png`, and every style-14 thing's picture of every map) in each map's ground at every offset, pixel for
+pixel, biggest first and never twice over the same pixels, and with `write` adds a thing of style 14 for each match that
+has no thing just there (its picture put at the bottom of the map's things atlas unless the map has it; the atlas grown
+to the next power of two when full). The ground files are not touched: the mod's loader paints the flat copies out
+(`HeadspaceGrounds.erased(id)` says how many pixels, for the tests). Run on 2026-12-13 for 92, 95, 96, 99, 100, 102,
+103, 104, 105 and 117: 433 stood up, nothing it knows left flat. Not run on PYREFLY FOREST's maps (152..163, 349..354:
+their tufts and flowers lie flat too, and DW_Pyrefly's pictures are needed to find them all) nor on BLACK SPACE's (what
+lies flat there lies flat on purpose, `Hs.FLAT_AREAS`). Without ids it looks at every map and only reports (a sheet per
+map with flat ones in `outDir`, boxed in their ground, and `report.txt`).
+
+    javac -cp gson-2.10.jar -d cls FlatDecor.java
+    java -cp "gson-2.10.jar;cls" FlatDecor <omori/src/main/resources/assets/omori> <DW_VastForest.png or -> <outDir> [write] [mapIds...]
+
+`Hs.transfers` skips OMORI's events named "daddy", "Mari" and "INITIALIZE": talked to or run as the map starts, never
+walked into; map 96's "Mari" (the picnic) had become a way to map 87, which the mod doesn't have, and the engine sealed
+its tile with unseen walls in the middle of the blanket (2026-12-13).
