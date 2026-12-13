@@ -45,9 +45,12 @@ two blocks a tile, 16 px a block.
   stretched), each top the map's own plain grass tile. Nothing of OMORI's drawing of the terrace's edges is on the
   model: the user's "has usado texturas de bordes de la piedra que no debes usar ya que estas no encajan con la vista 3d,
   usa las que tienen el resto de bloques de tierra del vast forest" (2026-12-13, on a first version that laid OMORI's
-  rim quarters on the outer tops and its face tile on the front). Either side of the way in a block stays at the
-  terrace's height, where the two trees flanking it stand. The trees stay the mod's things, standing up the hill where their
-  feet are (`"raised"` per tile; the one OMORI stands on the way in's west edge is moved a tile west: see REVISION).
+  rim quarters on the outer tops and its face tile on the front). Either side of the way in the hill stands as high as
+  the room's roof and slopes down outwards: the way in is a tunnel, covered on its sides (the user's "debe estar la
+  entrada cubierta por los lados como una cueva real", 2026-12-13). The trees stay the mod's things, standing up the
+  hill where their feet are (`"raised"` per tile); the two that flank the way in stand on columns over the room's
+  ceiling, so that their pictures, turned to whoever looks, cannot reach into the room (the user's "hay un arbol
+  sobrepuesto en la pared"); the one OMORI stands on the way in's west edge is moved a tile west: see REVISION.
   The rest of the map stays the tile engine's: the model covers those tiles only (`"builtArea"` in
   `headspace/96.json`, `HsMap.builtAt`; the engine draws nothing there and the model's solids, the hill, the roof and
   walls of the way in, are `hs_built` blocks over the tiles' own ground). It rewrites the tiles' cells, levels and
@@ -61,11 +64,12 @@ two blocks a tile, 16 px a block.
   whatever the tint (`glow`), its picture OMORI's column's own alpha turned into light; where OMORI thins its shade on
   the ground (257, 484, 256), the ground's own picture again a hair over it, at the brightness the shade lets through;
   the way out (the path's last tiles, OMORI's transfer south) a dark opening in the south wall, the path darkening
-  into it; and the shoe, no longer a picture turned to whoever looks but a body: slices two rows of its picture tall,
-  each as wide as the picture is there, three blocks deep, its picture on its front and each row's own pink on the
-  other sides (as the church's statues), its door in a niche a block deep and the tile wide at OMORI's transfer tile,
-  so that one walks into it (and uses it by right-click: `"doors"`). It takes the shoe out of the json's things, makes
-  the shoe's tiles walkable (the model's solids are what is in the way), keeps everything else.
+  into it. The shoe stays the mod's own picture among the json's things, where OMORI draws it, but fixed facing south
+  (style 1, `HsMap.Thing.fixed`) instead of turned to whoever looks (the user's "que el zapato ya no siga la camara del
+  jugador", then "el zapato dejalo como antes solo que no siga la camara"); its tiles keep OMORI's collision but its
+  door's tile, open (one walks onto OMORI's transfer tile). (A second round had built it as a body of slices with its
+  door in a niche, used by right-click too: undone at the user's word; `"doors"` in a map not built as a whole stays in
+  the engine.) Everything else of the json is kept.
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'

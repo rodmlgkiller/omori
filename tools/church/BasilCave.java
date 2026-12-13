@@ -37,11 +37,11 @@ import java.util.Set;
  * brightness the shade lets through: at full brightness where OMORI's shade is gone;</li>
  * <li>the way out: the path's last tiles darkening to OMORI's dark (DW_VastForest 78, the same the way in is drawn
  * with outside) into a dark opening in the south wall where OMORI's transfer is;</li>
- * <li>the shoe: no longer a picture turned to whoever looks, a body as deep as a shoe is long is wide (SHOE_DEPTH),
- * in slices two rows of its picture tall, each as wide as the picture is there (ChurchOut.lathe's way): its picture
- * on its south side, its other sides each row's own pink with nothing of what is drawn on it, as the church's statues
- * (the user's rule for figures); its door, the way into BASIL's house, in a niche a block deep where OMORI's transfer
- * tile is, so that one walks in to it.</li>
+ * <li>the shoe: its own picture as the mod's thing, standing where OMORI draws it, but fixed, facing south, no longer
+ * turned to whoever looks (the user's "que el zapato ya no siga la camara del jugador", then, on a version that made it
+ * a body of slices with its door in a niche, "el zapato dejalo como antes solo que no siga la camara del jugador",
+ * 2026-12-13); its tiles OMORI's own collision but its door's, open, so that one walks onto OMORI's transfer tile
+ * through the door's picture into BASIL's house.</li>
  * </ul>
  */
 final class BasilCave {
@@ -54,16 +54,16 @@ final class BasilCave {
     static final Set<Integer> POOLS = Set.of(257, 484, 256);
     /** The dome's ceiling: blocks over the ground at the map's sides and at its crest; the crest's place and the half-widths of the slope (blocks). */
     static final double CMIN = 5, CMAX = 17, CX = 24, CZ = 26, RX = 24, RZ = 28;
-    /**
-     * The shoe: its picture in the map (px); its door's top row in that picture (its arch: rows 63 down, the door itself
-     * columns 36..57), and the columns of the niche it is set in (DOOR_A..DOOR_B): the tile's whole width (OMORI's
-     * transfer tile, 11,11: one steps into the niche and is taken in, as OMORI takes whoever steps onto that tile).
-     */
-    static final int SHOE_LEFT = 320, SHOE_TOP = 289, SHOE_W = 128, SHOE_H = 94, DOOR_A = 32, DOOR_B = 63, DOOR_TOP = 62;
+    /** The shoe: its picture in the map (px), to know it among the json's things (its door is at OMORI's transfer tile, 11,11). */
+    static final int SHOE_LEFT = 320, SHOE_TOP = 289, SHOE_W = 128, SHOE_H = 94;
+    /** Its picture in textures/headspace/97_things.png and the row of the map it stands on (its plane, px), as the flat map's data had them. */
+    static final int SHOE_U = 97, SHOE_V = 73, SHOE_PLANE = 377;
     /** The shoe's tiles in the map (its hitbox in OMORI: x0, y0, x1, y1). */
     static final int SHOE_TX0 = 10, SHOE_TY0 = 10, SHOE_TX1 = 13, SHOE_TY1 = 11;
-    /** Its front (where its picture stands: the south edge of its tiles), how deep its body is, how deep its door's niche. */
-    static final double SHOE_FRONT = 24, SHOE_DEPTH = 3, NICHE = 1;
+    /** The shoe's tiles' cells (rows SHOE_TY0.., columns SHOE_TX0..): OMORI's own collision, but its door's tile (11,11) open. */
+    static final String[] SHOE_CELLS = {".###", "#.##"};
+    /** A thing that keeps facing south instead of turning to whoever looks (HsMap.Thing.fixed). */
+    static final int FIXED = 1;
     /** The way out: the blocks across the path at the south wall (tiles 9..13), how tall its dark opening is, where its dark on the ground begins (z). */
     static final int OUT_X0 = 18, OUT_X1 = 28, OUT_Z0 = 60;
     static final double OUT_TALL = 4;
@@ -149,7 +149,6 @@ final class BasilCave {
             beam(b[0], b[1]);
         }
         pools();
-        shoe();
         if (figures) {
             around();
         }
@@ -444,134 +443,6 @@ final class BasilCave {
         notes.add(n + " pools of light");
     }
 
-    /**
-     * The shoe, as ChurchOut.lathe makes a statue but as deep as SHOE_DEPTH whatever its width: slices two rows of its
-     * picture tall from the ground up, each as wide as the picture is in those rows, its picture on the south side (the
-     * rows' ends going on to the slice's sides), each row's own pink with nothing drawn on it on the other three and on
-     * top; its door in a niche NICHE deep (its back the door's picture, its sides and ceiling the rows' pink). Solid, but
-     * the niche.
-     */
-    private void shoe() {
-        Img pic = m.layer(L4, L6).sub(SHOE_LEFT, SHOE_TOP, SHOE_W, SHOE_H).hard();
-        for (int c : pic.p) {
-            shoePx += (c >>> 24) >= 128 ? 1 : 0;
-        }
-        double x0 = SHOE_LEFT * Mesh.PX, zFront = SHOE_FRONT, zBack = zFront - SHOE_DEPTH;
-        int deepPx = Mesh.px(SHOE_DEPTH), nichePx = Mesh.px(NICHE);
-        float was = mesh.shade;
-        for (int r1 = SHOE_H; r1 > 0; r1 -= 2) {
-            int r0 = Math.max(0, r1 - 2), a = SHOE_W, b = -1;
-            for (int j = r0; j < r1; j++) {
-                for (int i = 0; i < SHOE_W; i++) {
-                    if (pic.opaque(i, j)) {
-                        a = Math.min(a, i);
-                        b = Math.max(b, i);
-                    }
-                }
-            }
-            if (b < 0) {
-                continue;
-            }
-            int wide = b - a + 1;
-            Img side = whole(pic.sub(a, r0, wide, r1 - r0));
-            for (int j = 0; j < side.h; j++) {
-                for (int i = 0; i < wide; i++) {
-                    shoeOn += pic.opaque(a + i, r0 + j) ? 1 : 0;
-                }
-            }
-            int[][] stone = ChurchOut.stone(side);
-            double sx0 = x0 + a * Mesh.PX, sx1 = sx0 + wide * Mesh.PX, top = (SHOE_H - r0) * Mesh.PX, bottom = (SHOE_H - r1) * Mesh.PX;
-            // (The door's columns, where the band has them: the sole's curve under the door is narrower.)
-            int doorA = Math.max(DOOR_A, a), doorB = Math.min(DOOR_B, b);
-            boolean door = r0 >= DOOR_TOP && doorB >= doorA;
-            mesh.shade = was;
-            if (!door) {
-                mesh.south(side, sx0, zFront, top);
-                mesh.solid(sx0, bottom, zBack, sx1, top, zFront);
-            } else {
-                // The door's rows: the front either side of the niche, the door at its back, the niche's sides.
-                int da = doorA - a, db = doorB - a;
-                double dx0 = x0 + doorA * Mesh.PX, dx1 = x0 + (doorB + 1) * Mesh.PX;
-                if (da > 0) {
-                    mesh.south(side.sub(0, 0, da, side.h), sx0, zFront, top);
-                }
-                if (db + 1 < wide) {
-                    mesh.south(side.sub(db + 1, 0, wide - db - 1, side.h), dx1, zFront, top);
-                }
-                mesh.south(side.sub(da, 0, db - da + 1, side.h), dx0, zFront - NICHE, top);
-                mesh.shade = was * 0.82F;
-                Img cheek = ChurchOut.plain(stone, nichePx);
-                mesh.east(cheek, dx0, zFront, top);
-                mesh.west(cheek, dx1, zFront - NICHE, top);
-                mesh.shade = was;
-                if (da > 0) {
-                    mesh.solid(sx0, bottom, zBack, dx0, top, zFront);
-                }
-                mesh.solid(dx0, bottom, zBack, dx1, top, zFront - NICHE);
-                if (db + 1 < wide) {
-                    mesh.solid(dx1, bottom, zBack, sx1, top, zFront);
-                }
-            }
-            if (r1 == DOOR_TOP) {
-                // (The slice over the door: the niche's ceiling, its own pink.)
-                ceilingQuad(ChurchOut.lid(stone, DOOR_B - DOOR_A + 1, nichePx), x0 + DOOR_A * Mesh.PX, zFront, bottom - 0.001);
-            }
-            mesh.west(ChurchOut.plain(stone, deepPx), sx0, zBack, top);
-            mesh.shade = was * 0.8F;
-            mesh.east(ChurchOut.plain(stone, deepPx), sx1, zFront, top);
-            mesh.shade = was * 0.7F;
-            mesh.north(ChurchOut.plain(stone, wide), sx1, zBack, top);
-            mesh.shade = was;
-            if (!door) {
-                mesh.floor(ChurchOut.lid(stone, wide, deepPx), sx0, zBack, top);
-            } else {
-                // (The slice's top but the niche: behind it, and either side of it.)
-                int da = doorA - a, db = doorB - a;
-                mesh.floor(ChurchOut.lid(stone, wide, deepPx - nichePx), sx0, zBack, top);
-                if (da > 0) {
-                    mesh.floor(ChurchOut.lid(stone, da, nichePx), sx0, zFront - NICHE, top);
-                }
-                if (db + 1 < wide) {
-                    mesh.floor(ChurchOut.lid(stone, wide - db - 1, nichePx), x0 + (doorB + 1) * Mesh.PX, zFront - NICHE, top);
-                }
-            }
-        }
-        mesh.shade = was;
-        notes.add("the shoe: " + shoeOn + " of its " + shoePx + " px on the model's front");
-    }
-
-    /** A band of a picture with each row's ends gone on to the band's sides, and a row with nothing drawn as the one under it (ChurchOut.lathe's). */
-    static Img whole(Img band) {
-        Img side = band.copy();
-        int wide = side.w;
-        for (int j = 0; j < side.h; j++) {
-            int first = -1, last = -1;
-            for (int i = 0; i < wide; i++) {
-                if (side.opaque(i, j)) {
-                    first = first < 0 ? i : first;
-                    last = i;
-                }
-            }
-            for (int i = 0; i < wide; i++) {
-                if (first < 0) {
-                    side.set(i, j, j > 0 ? side.get(i, j - 1) : 0);
-                } else if (i < first) {
-                    side.set(i, j, side.get(first, j));
-                } else if (i > last) {
-                    side.set(i, j, side.get(last, j));
-                }
-            }
-        }
-        for (int j = side.h - 2; j >= 0; j--) {
-            for (int i = 0; i < wide; i++) {
-                if (!side.opaque(i, j)) {
-                    side.set(i, j, side.get(i, j + 1));
-                }
-            }
-        }
-        return side;
-    }
-
     /** To look at: the map's ground as OMORI draws it (its first layers, without the trees' layer: they stand), lying at the ground. */
     private void around() {
         Img all = m.layer(E, L2, L4);
@@ -585,14 +456,14 @@ final class BasilCave {
         }
     }
 
-    /** The map's trees as the mod's data has them (headspace/97.json, textures/headspace/97_things.png), stood to look at; not the shoe (the model's). */
+    /** The map's trees and the shoe as the mod's data has them (headspace/97.json, textures/headspace/97_things.png), stood to look at. */
     void things(Path assets) throws IOException {
         JsonObject json = JsonParser.parseString(Files.readString(assets.resolve("headspace/97.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         Img sheet = Img.read(assets.resolve("textures/headspace/97_things.png"));
         int n = 0;
         for (int[] t : BasilMound.things(json)) {
             int u = t[0], v = t[1], tw = t[2], th = t[3], left = t[4], top = t[5], planeZ = t[6], style = t[8];
-            if (style != 0 || tw == SHOE_W && th == SHOE_H) {
+            if (style != 0 && style != FIXED) {
                 continue;
             }
             mesh.stand(sheet.sub(u, v, tw, th), (left + tw / 2.0) / 16, -(top + th - planeZ) / 16.0, planeZ / 16.0);
@@ -618,43 +489,49 @@ final class BasilCave {
     }
 
     /**
-     * The mod's data: headspace/97.json without the shoe among its things (the model's now), its tiles walkable (the
-     * model's solids are the shoe; one walks into the door's niche, onto OMORI's transfer tile), "tint", "doors" (the
-     * door used by right-click too); everything else as it is. Then the model (Mesh.write).
+     * The mod's data: headspace/97.json with the shoe among its things fixed (facing south), its tiles OMORI's own
+     * collision but its door's tile open (SHOE_CELLS: one walks onto OMORI's transfer tile), "tint", no "doors";
+     * everything else as it is. Then the model (Mesh.write).
      */
     void data(Path assets) throws IOException {
         Path file = assets.resolve("headspace/97.json");
         JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
-        JsonArray things = new JsonArray();
         int shoes = 0;
-        for (JsonElement e : json.getAsJsonArray("things")) {
+        JsonArray things = json.getAsJsonArray("things");
+        boolean hasShoe = false;
+        for (JsonElement e : things) {
+            JsonArray t = e.getAsJsonArray();
+            hasShoe |= t.get(2).getAsInt() == SHOE_W && t.get(3).getAsInt() == SHOE_H && t.get(4).getAsInt() == SHOE_LEFT;
+        }
+        if (!hasShoe) {
+            // (A json written by the version that made the shoe a body of the model has it taken out: back where the
+            // flat map's had it: its picture in 97_things.png, its place in the map (px), its plane row, no trunk.)
+            JsonArray shoe = new JsonArray();
+            for (int v : new int[]{SHOE_U, SHOE_V, SHOE_W, SHOE_H, SHOE_LEFT, SHOE_TOP, SHOE_PLANE, 24, 0}) {
+                shoe.add(v);
+            }
+            things.add(shoe);
+            notes.add("the shoe put back among the things");
+        }
+        for (JsonElement e : things) {
             JsonArray t = e.getAsJsonArray();
             if (t.get(2).getAsInt() == SHOE_W && t.get(3).getAsInt() == SHOE_H && t.get(4).getAsInt() == SHOE_LEFT) {
                 shoes++;
-                continue;
+                t.set(8, new JsonPrimitive(FIXED));
             }
-            things.add(t);
         }
-        notes.add(shoes + " shoe taken out of the things");
-        json.add("things", things);
+        notes.add(shoes + " shoe among the things, fixed facing south");
         JsonArray cells = json.getAsJsonArray("cells");
         for (int y = SHOE_TY0; y <= SHOE_TY1; y++) {
             StringBuilder c = new StringBuilder(cells.get(y).getAsString());
             for (int x = SHOE_TX0; x <= SHOE_TX1; x++) {
-                c.setCharAt(x, '.');
+                c.setCharAt(x, SHOE_CELLS[y - SHOE_TY0].charAt(x - SHOE_TX0));
             }
             cells.set(y, new JsonPrimitive(c.toString()));
         }
         json.remove("tint");
         json.addProperty("tint", TINT);
-        // (The door is used too, by right-click: the way in at its tile, two blocks tall.)
-        JsonArray doors = new JsonArray(), door = new JsonArray();
-        door.add(11);
-        door.add(11);
-        door.add(2);
-        doors.add(door);
         json.remove("doors");
-        json.add("doors", doors);
         Files.writeString(file, new com.google.gson.Gson().toJson(json), StandardCharsets.UTF_8);
         mesh.write(assets, 97, 512);
     }

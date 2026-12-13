@@ -746,3 +746,35 @@ oscuro desde dentro, ademas recorta bien las texturas de flores y separalas del 
   columns merged with the room's by their height alone) and the crest's blocks not laid (the engine laid a map's
   blocks only up to its walls' height over its ground; now up to a model's own top): both fixed. Sheets: `docs/basil/`
   (4: the hill before and after, 5: the cave, 6: the checks).
+
+### BASIL's mound, the third round: the way in a tunnel, the shoe as before, 2026-12-13 (the user away: the decisions marked are mine)
+
+The user, on playing the second round, with two screenshots (inside the way in, looking at its west wall; the mound from
+above the steps): "en la entrada desde dentro hay un arbol sobrepuesto en la pared, y el zapato dejalo como antes solo
+que no siga la camara del jugador y la cueva no esta cubierta por los lados debe estar la entrada cubierta por los lados
+como una cueva real".
+
+- The way in covered on its sides: the hill's columns either side of the room now stand as high as its roof (5 blocks,
+  `ROOF_TOP`) and slope down outwards (5, 5, 4.5, 3 blocks from the wall out, `BasilMound.HILL`'s four room rows), so
+  that the room is a tunnel into the hill and nothing of its walls stands out of the terrace. The second round had left
+  a block at the terrace's height either side of the room for the trees that flank the way in: that is what showed the
+  room as a box with thin walls (the user's second screenshot).
+- The tree over the wall: a tree is the mod's picture turned to whoever looks; one standing beside the room, its foot
+  lower than the room's ceiling, turns towards whoever is inside and its picture passes through the wall into the room
+  (the user's first screenshot: the tree at tile 8,65, moved a tile west in the second round, still reached in). The
+  columns the flanking trees stand on (x = 17 and 26) are now 4.5 blocks high, over the room's ceiling (`ROOM_TOP`, 4):
+  the trees stand on them (`"raised"`), and nothing of them is below the ceiling. [Mine: the heights 4.5 and 3 of the
+  slope outwards; the trees up on the hill rather than at the terrace's level where OMORI draws their roots (over the
+  dark's edge): at the terrace's level a turned picture cannot be kept out of the room.]
+- The shoe as before, fixed: the shoe is again the mod's own picture among the map's things, where OMORI draws it, but
+  with the style that keeps a thing facing south (`HsMap.Thing.fixed`, as the benches and baskets), so that it no longer
+  turns to whoever looks. The body of slices, its niche and the right-click door of the second round are gone from the
+  cave's model (`BasilCave` builds no shoe); the shoe's tiles have OMORI's own collision back but its door's tile, which
+  is open so that one walks onto OMORI's transfer tile through the door's picture into BASIL's house, as the flat map
+  had it; the json has no `"doors"` (the mechanism stays in the engine, unused here). From the sides the shoe is a flat
+  picture seen edge-on, as a fixed thing is.
+- Checked: offline views of both maps (`tools/church/BasilMound`, `BasilCave`); in game `basil_mound` (the roof, walls,
+  room, crest and the sky over the steps as before; the way walked up the steps into the OLD SHOE) and `basil_cave`
+  (views as before; the dome's shell, the south wall and the shoe's toe tile solid, the air under the dome and the door's
+  tile free; walked out south into the mound's way in; walked into the door into BASIL's house), all passing
+  (2026-12-13). Sheet: `docs/basil/7_tunel_y_zapato.png` (the user's two screenshots beside the same places now).

@@ -44,6 +44,9 @@ import java.util.Locale;
  */
 final class BasilMound {
     static final String L1 = "GROUND - I", L2 = "GROUND - II", L3 = "GROUND - III", L4 = "GROUND - IV", L5 = "GROUND - V", L6 = "ABOVE ALL - I";
+    // (The way in's west edge: "en la entrada desde dentro hay un arbol sobrepuesto en la pared", the user, 2026-12-13,
+    // on the first hill: a flanking tree's picture, turned to whoever looks, reached into the room through its thin
+    // wall. Now the hill's own blocks stand between the trees and the room.)
     /** The tiles the model covers. */
     static final int X0 = 8, X1 = 13, Y0 = 63, Y1 = 67;
     /** The way in: its columns, the row of its steps, the rows of the dark under the trees (the first is OMORI's transfer). */
@@ -62,19 +65,23 @@ final class BasilMound {
      * The hill: each block column's height in blocks (rows north to south, z 126..135; columns west to east, x 16..27):
      * the terrace's two at the front and the outer sides (OMORI's face), rising in halves and wholes, unevenly, to the
      * crest behind the way in; the trees' feet where the mod's data has them (data: "raised"). Either side of the way
-     * in a block stays at the terrace's height: the two trees that flank it in OMORI's picture stand there, their roots
-     * over the dark's edge as OMORI draws them (a tree is the mod's picture turned to whoever looks: stood higher up
-     * the hill, its roots would hang in the dark of the way in).
+     * in the hill stands as high as the room's roof (the columns beside its walls at ROOF_TOP), sloping down outwards:
+     * the way in is a tunnel into the hill, covered on its sides as on top (the user's "debe estar la entrada cubierta
+     * por los lados como una cueva real", 2026-12-13, on a first hill that left a block at the terrace's height beside
+     * the room for the flanking trees and so showed the room's walls standing out of it); the trees that flank it in
+     * OMORI's picture stand on the slopes, a block further out, higher than the terrace (their pictures turn to whoever
+     * looks: a picture turned towards whoever stands in the room reaches through its wall unless its foot is at the room's
+     * ceiling or over it, ROOM_TOP: so the columns the flanking trees stand on, bx 17 and 26, are 4.5 high).
      */
     static final double[][] HILL = {
             {3, 4, 4, 5, 5.5, 6.5, 6, 5.5, 5, 4, 3.5, 3},
             {3, 3.5, 4.5, 4.5, 5.5, 6, 6, 5.5, 4.5, 4.5, 3.5, 3},
             {2.5, 3, 3.5, 4.5, 5, 5, 5, 5, 4.5, 3.5, 3, 2.5},
             {2.5, 3, 4, 4, 5, 5, 5, 5, 4, 4, 3, 2.5},
-            {2, 2.5, 3, 2, R, R, R, R, 2, 3.5, 2.5, 2},
-            {2, 3, 3, 2, R, R, R, R, 2, 3, 2.5, 2},
-            {2, 2, 2.5, 2, R, R, R, R, 2, 2.5, 2.5, 2},
-            {2, 2, 2.5, 2, R, R, R, R, 2, 2, 2, 2},
+            {3, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 3},
+            {3, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 3},
+            {3, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 3},
+            {2.5, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 2.5},
             {2, 2, 2, 2, S, S, S, S, 2, 2, 2, 2},
             {2, 2, 2, 2, S, S, S, S, 2, 2, 2, 2},
     };
