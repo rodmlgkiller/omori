@@ -58,6 +58,8 @@ final class BasilCave {
     static final int SHOE_LEFT = 320, SHOE_TOP = 289, SHOE_W = 128, SHOE_H = 94;
     /** Its picture in textures/headspace/97_things.png and the row of the map it stands on (its plane, px), as the flat map's data had them. */
     static final int SHOE_U = 97, SHOE_V = 73, SHOE_PLANE = 377;
+    /** The tree taken out (its picture's left and top in the map, px): the one at the south edge nearest the user's spot. */
+    static final int FELLED_LEFT = 417, FELLED_TOP = 994;
     /** The shoe's tiles in the map (its hitbox in OMORI: x0, y0, x1, y1). */
     static final int SHOE_TX0 = 10, SHOE_TY0 = 10, SHOE_TX1 = 13, SHOE_TY1 = 11;
     /** The shoe's tiles' cells (rows SHOE_TY0.., columns SHOE_TX0..): OMORI's own collision, but its door's tile (11,11) open. */
@@ -456,6 +458,54 @@ final class BasilCave {
         }
     }
 
+    /**
+     * Keeps, of the opaque pixels in that rectangle of a picture, the largest piece in one (8-connected), clearing the
+     * rest; how many pixels were cleared.
+     */
+    static int keepLargest(Img img, int x0, int y0, int w, int h) {
+        int[] piece = new int[w * h];
+        int n = 0, best = 0, bestSize = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (piece[y * w + x] != 0 || !img.opaque(x0 + x, y0 + y)) {
+                    continue;
+                }
+                n++;
+                int size = 0;
+                java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+                queue.add(new int[]{x, y});
+                piece[y * w + x] = n;
+                while (!queue.isEmpty()) {
+                    int[] p = queue.poll();
+                    size++;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int nx = p[0] + dx, ny = p[1] + dy;
+                            if (nx >= 0 && ny >= 0 && nx < w && ny < h && piece[ny * w + nx] == 0 && img.opaque(x0 + nx, y0 + ny)) {
+                                piece[ny * w + nx] = n;
+                                queue.add(new int[]{nx, ny});
+                            }
+                        }
+                    }
+                }
+                if (size > bestSize) {
+                    bestSize = size;
+                    best = n;
+                }
+            }
+        }
+        int cleared = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (piece[y * w + x] != 0 && piece[y * w + x] != best) {
+                    img.set(x0 + x, y0 + y, 0);
+                    cleared++;
+                }
+            }
+        }
+        return cleared;
+    }
+
     /** The map's trees and the shoe as the mod's data has them (headspace/97.json, textures/headspace/97_things.png), stood to look at. */
     void things(Path assets) throws IOException {
         JsonObject json = JsonParser.parseString(Files.readString(assets.resolve("headspace/97.json"), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -521,6 +571,28 @@ final class BasilCave {
             }
         }
         notes.add(shoes + " shoe among the things, fixed facing south");
+        // The shoe's picture in the atlas held, at its top left, a pink flower of the clearing's ground that the flat
+        // generator cut with it (60 px, apart from the shoe): in the sheet it hung in the air by the shoe's top (the
+        // user's "una flor rosa flotando pegada al modelo del zapato", 2026-12-13). Only the shoe's own drawing stays,
+        // the one connected piece; whatever else lies in its rectangle is cleared.
+        Path atlasFile = assets.resolve("textures/headspace/97_things.png");
+        Img atlas = Img.read(atlasFile);
+        int cleared = keepLargest(atlas, SHOE_U, SHOE_V, SHOE_W, SHOE_H);
+        if (cleared > 0) {
+            atlas.write(atlasFile);
+        }
+        notes.add(cleared + " px apart from the shoe's own drawing cleared from its picture (" + atlasFile + ")");
+        // The tree at the clearing's south edge, the one nearest where the user stood (map tile 13.6, 32.2: "se debe
+        // eliminar el arbol que esta mas cerca de esta cordenada", 2026-12-13): taken out of the things.
+        int trees = 0;
+        for (int i = things.size() - 1; i >= 0; i--) {
+            JsonArray t = things.get(i).getAsJsonArray();
+            if (t.get(4).getAsInt() == FELLED_LEFT && t.get(5).getAsInt() == FELLED_TOP) {
+                things.remove(i);
+                trees++;
+            }
+        }
+        notes.add(trees + " tree taken out at " + FELLED_LEFT + "," + FELLED_TOP + " (the clearing's south edge)");
         JsonArray cells = json.getAsJsonArray("cells");
         for (int y = SHOE_TY0; y <= SHOE_TY1; y++) {
             StringBuilder c = new StringBuilder(cells.get(y).getAsString());

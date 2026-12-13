@@ -903,3 +903,78 @@ room at cols 28..33 is OMORI's cutscene copy and stays as it was, flat), the tes
   by eleven tiles: 70,034 px on the model where drawn, 0 px not on it; 105,977 px made of the map's own paper, floor and
   colours where OMORI draws nothing: the walls, the ceiling, the furniture's sides); every tile OMORI walks on floor,
   whole (33). In game `basil_house`: all its checks passed (DONE, 0 failures: in by the shoe's door walking, 38 ticks; the fire shot at its third frame and then at its first, two pictures that differ; 15 things of style 14 and the model's two moving kinds; the ceiling's slab, the north wall, the bed, the desk, the chair and all fifteen pots hs_built, the room's air, the mat's tongue and the door's tile air, the lintel hs_built; out by the door walking, 28 ticks) and its 21 screenshots looked over; a first run before the solids and the door's tile had the bed's tile air and never got out. Sheets: `docs/basil/9_casa_de_basil.png` (the room from all round, the fire at two frames, the way out, the coverage) and `docs/basil/10_muebles.png` (each piece of furniture beside OMORI's drawing of it).
+
+### BASIL's house, the second round: the user's review of 2026-12-13 (the user away: the decisions marked are mine)
+
+The user, after walking the room: the floor plants must follow the camera and stand with their drawing on the floor;
+the stove's pipe changes size at the hood and the hood's body is not in the body's proportions; the lamp on the night
+table should be "un modelo 2d con profundidad como las demas plantas aunque este no seguiria la cabeza del jugador";
+some plants too near a wall z-fight; the bed shrank and is square, and its headboard's rounded corners are "rodeados
+por una cuadricula irregular"; the hanging plant's strings z-fight with it and it has "un extraño pixel verde oscuro";
+the candle on the desk was cut badly (its inside left on the cloth, the candle hollow) and must have the floor candles'
+colours; the chair's back and seat z-fight and, more important, the back is "2 rectangulos negros" where a chair's
+structure should be (a pixel-art chair sent as the example); outside, a pink flower floating stuck to the shoe; and
+"se debe eliminar el arbol que esta mas cerca de esta cordenada" (61467.17, 1, 64.45 in the Vast Forest: map 97's tile
+13.6, 32.2, its south edge).
+
+- The plants turning: they had stopped turning in every map on 2026-12-13, not only here. The round of 2026-12-12 that
+  stood grass and flowers as two crossed pictures made every style of thing "fixed" (`HsMap.Thing.fixed`, `style >= 1`,
+  where it had been `style >= 1 && !decor()`); undoing the crossed pictures in the fourth round of the mound left that,
+  so every tuft, flower and pot of style 14 stood facing south. Put back: decor things turn to whoever looks, as the
+  trees; the OLD SHOE (style 1) and benches stay fixed. The plants' feet: each thing stands with its picture's lowest
+  drawn row on the floor (`planeZ`, the engine's rule), nothing of it raised; what the user saw was the fixed picture
+  seen aslant. The ghost beside a plant near a wall: with the plants turning, no plant's picture reaches a wall (the
+  nearest stands 1.75 blocks from the north wall and is 0.9 wide); the striped cyan ghost in the user's screenshot is
+  what the forest's glitch draws beside a thing once "Mari?" has appeared (`ForestGlitchTraces.near`:
+  "a red or cyan ghost beside it"), if it reaches the house's piece. [Mine: the glitch's reach left as it is; the
+  test has no glitch.]
+- The stove: the hood is now slices two rows each, every one as deep as the body's own proportion says (12 px of depth
+  to 28 of width: the lip 13 px, the shoulders 12 and 11, the neck 9 and 8), never thinner than the pipe, all on the
+  body's centre line, where the first round's were 0.6 of their width deep (the lip 18 px: before and behind the body;
+  the neck 6: thinner than the pipe); the pipe's collar (rows 173..174, ten px) a ten px cube and the pipe 8 px square
+  from there up to the ceiling, one size, its drawn rows from its foot up. [Mine: the proportion from the body; the
+  collar kept as OMORI draws it (ten px, the pipe's foot) instead of cut to the pipe's eight.]
+- The lamp: a flat picture of OMORI's lamp (x 391..408, y 160..185, shade and foot) standing with its pixels'
+  thickness (4 px, as the mod's things), facing south, not turning, its foot 5 px into the dresser's top; the top's own
+  pink where OMORI draws the foot over it. [Mine: 4 px of thickness, the things' own.]
+- The bed: the mattress as long as OMORI draws the bed on the floor, from the headboard's foot line (row 182) to the
+  feet (222): 41 rows, 2.56 blocks, where the first round laid two blocks (a block of the drawing in the wall's row)
+  and the bed came out 1.75 by 2. The top's 33 drawn rows made up with the blanket's plain rows 202..209 repeated once
+  (cut or repeat, never stretch). The headboard a quarter of a block thick, standing on the mattress's top in slices of
+  two rows as wide as each is drawn, so its rounded top corners are steps of its own drawing and nothing is drawn round
+  them; its own pink under the top. [Mine: the length read literally from the drawing's floor rows (the other way: 33
+  rows, 2.06 blocks, the bed 1.75 by 2.3); the steps' tops in the drawn rounding's outline colour.]
+- The hanging pot: the three strings 3 px north of the leaves' plane (in it they fought); OMORI's one dark green pixel
+  at the leaves' west end (426, 140) taken out of the picture. [Mine: 3 px; the pixel out at the user's word, one of
+  OMORI's.]
+- The candle on the desk: cut whole by its colours against the cloth's five (the table, the diamond's border and fill,
+  the inner diamond's two pinks): the lilac candle with its blue rim, its white highlight and the white light of its
+  flame, 7 by 13 px, standing on the cloth with 4 px of thickness, facing south; the cloth made whole under it: the
+  inner pale pink diamond where OMORI draws it (|dx| + |dy| <= 5 of its middle (431, 303), as its lower half shows),
+  else what the cloth has nearest in the row. The first round had cut its dark pixels only, as a sprout. [Mine: the
+  inner diamond's extent from its lower half; the flame's light kept in the candle's picture.]
+- The chair: its back built as a chair's, from OMORI's one drawn post (x 467..471, y 290..317): two posts 4 by 3 px at
+  the seat's east corners from the floor to the top (its east legs under the seat), two slats of the post's picture
+  between them, 3 by 5 px, at 22..27 and 14..19 px up (the pixel-art example's two boards); the seat a board 2 px thick
+  from the west legs to the posts' east side, its stripes going on under the back; the posts standing on the seat and
+  under it, never through it (the first round's post went through the seat's top: their pixels fought). [Mine: two
+  slats at those heights, 3 px thick set half a pixel in from the posts' faces; the posts 3 px deep.]
+- The shoe's floating flower: the shoe's picture in the things atlas (`97_things.png`, 128 by 94 at (97, 73)) held at
+  its top left a pink flower of the ground (60 px, not touching the shoe) that the flat generator had cut with it; in
+  the sheet, which stands 5.9 blocks tall, it hung in the air by the shoe's top. `BasilCave.data` now keeps of that
+  rectangle its one connected drawing (the shoe, 7,043 px, its tufts touching its sole) and clears the rest
+  (`keepLargest`). [Mine: the rule.]
+- The tree: the thing nearest the user's spot (the tree drawn at (417, 994), standing in the clearing's south edge's
+  last row) taken out of map 97's things by `BasilCave.data` (`FELLED_LEFT`, `FELLED_TOP`); the engine lays no trunk for
+  a thing that is not there.
+- Checked: offline views (`out98/r2/house_views.png`, `look1.png`, `look2.png`) and the coverage again (70,034 px on
+  the model where drawn, 0 not; 107,188 px made up: 1,211 more, the bed's eight rows, the lamp's foot under the top,
+  the candle's cloth, the chair's posts and slats). In game, `basil_cave` and `basil_house` (runs basil12 and basil13),
+  DONE, 0 failures: the tree at (417, 994) gone from the things; 134 things of style 14 in the clearing, 15 in the
+  house, none of them fixed (they turn); the fire at its third and first frames; every solid and free block as
+  before; in and out by the doors walking. Twenty-eight screenshots of the house and seventeen of the clearing looked
+  over, nine of them from the user's own places: the stove from the side (the hood flush with the body, the pipe one
+  size), the bed from over it (a rectangle, the headboard's corners stepped), the strings behind the leaves, the
+  chair's back from the east and from behind (posts and slats), the candle whole on its whole diamond, the big plant
+  by the east wall turned to the camera with no ghost, the shoe from behind and above with nothing in the air, the
+  south edge. Sheet: `docs/basil/11_segunda_ronda.png` (the user's seven screenshots beside the same places now).

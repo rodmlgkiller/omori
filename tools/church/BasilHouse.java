@@ -31,13 +31,16 @@ import java.util.Locale;
  * front is drawn down to where it meets the floor: the bookshelf's foot a block south of the wall's, the stove's three
  * quarters, the dresser's five eighths, the bed's two blocks), each a box or boxes with its drawn front and top and its
  * own colours on the sides OMORI never draws (the user's "segun su complegidad"): the bookshelf; the stove with its hood
- * (square slices), its pipe up into the ceiling and its fire, the map's own moving tiles, alive; the two shelves on the
- * wall with their little pots (square slices) and plants (flat); the dresser with the globe lamp on it (square slices);
- * the bed, its headboard and its mattress; the desk, a top on four legs with its cloth and the little sprout that stands
- * on it; the chair facing the desk, a seat on legs with its back; the pot hanging from the ceiling on its three strings.
- * What is flat on the wall (the window, the garland of lights and photos) is drawn flat on it. The plants on the floor
- * (the little pots, the two big ones) are the map's things, standing up and turning to whoever looks, as the forest's
- * ("no como las plantas"). Everything a player bumps into is the model's own solids (the walls, each piece of furniture,
+ * (square slices in the body's proportion), its pipe up into the ceiling and its fire, the map's own moving tiles, alive;
+ * the two shelves on the wall with their little pots (square slices) and plants (flat); the dresser with the lamp on it;
+ * the bed, its headboard and its mattress; the desk, a top on four legs with its cloth and the candle that stands on it;
+ * the chair facing the desk, a seat on legs with its back of two posts and two slats; the pot hanging from the ceiling
+ * on its three strings. What is flat on the wall (the window, the garland of lights and photos) is drawn flat on it; the
+ * lamp on the dresser is a flat picture with its pixels' thickness, facing south. The plants on the floor (the little
+ * pots, the two big ones, the candles) are the map's things, each standing with its drawn foot on the floor and turning
+ * to whoever looks, as the forest's ("no como las plantas"; the second round, 2026-12-13, is in each piece's own note:
+ * the stove's hood and pipe, the lamp, the bed, the candle, the chair's back, the strings, and the things turning
+ * again, HsMap.Thing.fixed). Everything a player bumps into is the model's own solids (the walls, each piece of furniture,
  * each plant's pot): inside a built area the engine lays no wall over a shut tile beside walkable ground
  * (Headspace.trunksOnly), so OMORI's cells alone would stop nobody. The way out: OMORI's transfer tile south of the
  * mat (10, 13), its cell opened so that one walks onto it (a way fires only standing on its tile), a doorway three blocks tall in
@@ -167,6 +170,19 @@ final class BasilHouse {
     Img plain(int w, int h, int argb) {
         madeUp += w * h;
         return Img.flat(w, h, argb | 0xFF000000);
+    }
+
+    /** A picture widened to w by repeating its last column (a seat's stripes going on under its back). */
+    Img widen(Img img, int w) {
+        Img o = new Img(w, img.h);
+        o.blit(img, 0, 0);
+        for (int x = img.w; x < w; x++) {
+            for (int y = 0; y < img.h; y++) {
+                o.set(x, y, img.get(img.w - 1, y));
+            }
+        }
+        madeUp += (w - img.w) * img.h;
+        return o;
     }
 
     /** The paper with its skirting, wpx wide, from that phase (px along the wall: its stripes go on from face to face). */
@@ -441,25 +457,45 @@ final class BasilHouse {
 
     /**
      * The stove (207 over 239, col 8, its pipe 175 in row 4): its body x 258..286, y 185..205 (its feet at 204: three
-     * quarters of a block deep), its front the map's two moving tiles (the fire alive in them); its hood y 173..185, a
-     * stepped dome of square slices; its pipe 8 px square from the hood up into the ceiling.
+     * quarters of a block deep), its front the map's two moving tiles (the fire alive in them); its hood y 175..185, a
+     * dome of square slices two rows each, every slice as wide as it is drawn and as deep in the body's own proportion
+     * (12 px of depth to 28 of width: the lip 13 px, the shoulders 12 and 11, the neck 9 and 8, never thinner than the
+     * pipe), all on the body's centre line, so that nothing of the hood stands out before or behind the body; the
+     * pipe's collar y 173..175 (ten px wide) a ten px cube, and the pipe 8 px square from there up into the ceiling,
+     * one size all the way, its drawn rows from its foot up (the user's "el tamaño del tubo debe ser consistente y el
+     * cuerpo del horno debe tener sus proporciones igualadas entre esas partes", 2026-12-13: the first round's slices
+     * were 0.6 of their width deep, the lip 18 px, before and behind the body, the neck 6, and the pipe began a px
+     * inside the hood).
      */
     void stove() {
-        double x0 = 258 * PX, x1 = 286 * PX, deep = 0.75, body = 1.25;
+        double x0 = 258 * PX, x1 = 286 * PX, deep = 0.75, body = 1.25, cx = 272 * PX, cz = ZN + deep / 2;
         int colour = g2.get(259, 188);
         mesh.shade = 1;
         mesh.box(x0, 0, ZN, x1, body, ZN + deep, plain(28, 12, colour), null, null, plain(12, 20, colour), plain(12, 20, colour));
-        // (Solid: the body with its hood over it, the pipe.)
-        mesh.solid(257 * PX, 0, ZN, 287 * PX, body + 12 * PX, ZN + deep);
-        mesh.solid(268 * PX, 2, ZN + 0.125, 276 * PX, WALL, ZN + 0.625);
         movingFace(FIRE_UPPER, g2.sub(256, 160, 32, 32), 2, 25, 30, 32, x0, ZN + deep, body);
         movingFace(FIRE_LOWER, g2.sub(256, 192, 32, 32), 2, 0, 30, 13, x0, ZN + deep, body - 7 * PX);
-        Img hood = g2.sub(257, 173, 30, 12);
-        ChurchOut.lathe(mesh, hood, 272 * PX, body, ZN + deep / 2, 2, 0.6);
+        Img hood = g2.sub(257, 175, 30, 11);
+        for (int r1 = hood.h; r1 > 0; r1 -= 2) {
+            int r0 = Math.max(0, r1 - 2);
+            Img band = hood.sub(0, r0, hood.w, r1 - r0);
+            int[] b = band.bounds();
+            int deepPx = Math.max(8, (int) Math.round(b[2] * 12 / 28.0));
+            ChurchOut.lathe(mesh, band, cx, body + (hood.h - r1) * PX, cz, 2, deepPx / (double) b[2]);
+        }
         mark(hood);
+        double neck = body + hood.h * PX;
+        Img collar = g2.sub(267, 173, 10, 2);
+        ChurchOut.lathe(mesh, collar, cx, neck, cz, 2, 1);
+        mark(collar);
+        double pipeFoot = neck + 2 * PX;
         Img pipe = g2.sub(268, 128, 8, 45);
-        mesh.box(268 * PX, 2, ZN + 0.125, 276 * PX, WALL, ZN + 0.625, null, pipe, column(pipe, 2, 8, 32), column(pipe, 2, 8, 32), column(pipe, 2, 8, 32));
+        int pipeRows = Mesh.px(WALL - pipeFoot);
+        Img pipeFace = pipe.sub(0, pipe.h - pipeRows, 8, pipeRows);
+        mesh.box(268 * PX, pipeFoot, cz - 4 * PX, 276 * PX, WALL, cz + 4 * PX, null, pipeFace, column(pipe, 2, 8, pipeRows), column(pipe, 2, 8, pipeRows), column(pipe, 2, 8, pipeRows));
         mark(pipe);
+        // (Solid: the body with its hood over it, the pipe.)
+        mesh.solid(257 * PX, 0, ZN, 287 * PX, neck, ZN + deep);
+        mesh.solid(268 * PX, neck, cz - 4 * PX, 276 * PX, WALL, cz + 4 * PX);
     }
 
     /**
@@ -478,58 +514,125 @@ final class BasilHouse {
         potted(g2.sub(x0 + 17, 152, 7, 8), 2, (x0 + 20.5) * PX, top, ZN + deep / 2, 0.7);
     }
 
-    /** The dresser (80 at (12, 6)): drawn x 387..413, its top y 180..190 (ten px deep) and its front 190..201; the globe lamp (48) on it, square slices. */
+    /**
+     * The dresser (80 at (12, 6)): drawn x 387..413, its top y 180..190 (ten px deep) and its front 190..201; the lamp
+     * on it (48, x 391..408, y 160..185: its shade and its foot), a flat picture standing up with its pixels' thickness
+     * as the plants are (the mod's things, 4 px), facing south and not turning (the user's "la lampara de la mesa de
+     * noche se deberia mejor representar como un modelo 2d con profundidad como las demas plantas aunque este no
+     * seguiria la cabeza del jugador", 2026-12-13: the first round's lamp was a solid of square slices), standing where
+     * its foot is drawn, 5 px into the top; the top's own pink where OMORI draws the foot over it.
+     */
     void dresser() {
         double tall = 11 * PX, deep = 10 * PX;
         Img lid = g2.sub(387, 180, 26, 10), front = g2.sub(387, 190, 26, 11);
+        int pink = lid.get(2, 5), edge = lid.get(0, 5), last = lid.get(2, 9);
+        for (int y = 0; y < lid.h; y++) {
+            for (int x = 0; x < lid.w; x++) {
+                int c = lid.get(x, y);
+                if (c != pink && c != edge && c != last) {
+                    lid.set(x, y, pink);
+                    madeUp++;
+                }
+            }
+        }
         mesh.shade = 1;
         mesh.box(387 * PX, 0, ZN, 413 * PX, tall, ZN + deep, lid, front, null, column(front, 1, 10, 11), column(front, 1, 10, 11));
         mesh.solid(387 * PX, 0, ZN, 413 * PX, tall, ZN + deep);
-        Img globe = g2.sub(391, 160, 18, 26);
-        ChurchOut.lathe(mesh, globe, 400 * PX, tall, ZN + deep / 2, 2, 1);
-        mesh.solid(391 * PX, tall, ZN, 409 * PX, tall + 26 * PX, ZN + 14 * PX);
-        mark(globe);
+        Img lamp = g2.sub(391, 160, 18, 26);
+        mesh.sprite(lamp, 400 * PX, tall, ZN + 5 * PX, 4 * PX, false);
+        mesh.solid(391 * PX, tall, ZN + 3 * PX, 409 * PX, tall + 26 * PX, ZN + 7 * PX);
+        mark(lamp);
     }
 
     /**
-     * The bed (116 over 148, col 13), drawn x 418..446: its headboard y 170..182 over the mattress (1.375 blocks tall from
-     * the floor, a quarter of a block thick), the mattress with its pillow and blanket two blocks long (its foot drawn at
-     * 222) and half a block high, its foot end y 215..223 with the bed's feet.
+     * The bed (116 over 148, col 13), drawn x 418..446: its headboard y 170..181 (twelve rows, its top corners rounded)
+     * over the mattress; the mattress with its pillow and blanket, its top y 182..214, its foot end 215..222 (half a
+     * block high) with the bed's feet. The mattress as long as OMORI draws the bed on the floor, from the headboard's
+     * foot line to the bed's feet (41 rows, 2.56 blocks: the blanket's plain rows 202..209 repeated to make the top's 33
+     * up to it), so that the bed is the rectangle it is drawn (the user's "la cama se ha encogido bastante y ahora en
+     * vez de ser rectangular es cuadrada", 2026-12-13: the first round laid it two blocks long, a block of the drawing
+     * in the wall's row). The headboard a quarter of a block thick, standing on the mattress's top in slices of two rows
+     * as wide as each is drawn, so that its rounded corners are steps of its own drawing and nothing is drawn round them
+     * (the user's "los bordes iregulares del cabezero estan rodeados por una cuadricula irregular que no se ajusta a
+     * ellos": the first round's box drew its top and sides whole), its own pink under the mattress's top.
      */
     void bed() {
-        double x0 = 418 * PX, x1 = 446 * PX, headTall = 22 * PX, headDeep = 0.25, high = 0.5;
-        Img headFace = rows(g2, 418, 28, cat(seq(170, 181), rep(178, 2), rep(181, 9)));
-        madeUp += 28 * 10;
-        mesh.shade = 1;
-        mesh.box(x0, 0, ZN, x1, headTall, ZN + headDeep, plain(28, 4, g2.get(430, 172)), headFace, null, plain(4, 22, g2.get(430, 175)), plain(4, 22, g2.get(430, 175)));
-        Img top = rows(g2, 418, 28, cat(seq(182, 200), seq(204, 214)));
+        double x0 = 418 * PX, x1 = 446 * PX, headDeep = 0.25, high = 0.5;
+        Img top = rows(g2, 418, 28, cat(seq(182, 210), seq(202, 210), seq(210, 215)));
+        madeUp += 28 * 8;
         Img foot = g2.sub(418, 215, 28, 8);
-        mesh.box(x0, 0, ZN + headDeep, x1, high, ZN + 2, top, foot, null, column(foot, 1, 28, 8), column(foot, 1, 28, 8));
-        mesh.solid(x0, 0, ZN, x1, headTall, ZN + headDeep);
-        mesh.solid(x0, 0, ZN + headDeep, x1, high, ZN + 2);
+        double z1 = ZN + headDeep + top.h * PX;
+        mesh.shade = 1;
+        mesh.box(x0, 0, ZN + headDeep, x1, high, z1, top, foot, null, column(foot, 1, 28, 8), column(foot, 1, 28, 8));
+        mesh.solid(x0, 0, ZN + headDeep, x1, high, z1);
+        Img head = g2.sub(418, 170, 28, 12);
+        int wood = g2.get(430, 175);
+        for (int r1 = head.h; r1 > 0; r1 -= 2) {
+            int r0 = r1 - 2;
+            Img band = head.sub(0, r0, head.w, 2);
+            int[] b = band.bounds();
+            Img face = band.sub(b[0], 0, b[2], 2);
+            double bx0 = x0 + b[0] * PX, bx1 = bx0 + b[2] * PX, y0 = high + (head.h - r1) * PX;
+            // (A step's top is the drawn rounding's own outline; the top band's, the wood.)
+            mesh.box(bx0, y0, ZN, bx1, y0 + 2 * PX, ZN + headDeep, plain(b[2], 4, r0 == 0 ? wood : face.get(0, 0)), face, null, plain(4, 2, wood), plain(4, 2, wood));
+        }
+        madeUp += 28 * 12;
+        mesh.box(x0, 0, ZN, x1, high, ZN + headDeep, plain(28, 4, wood), null, null, plain(4, 8, wood), plain(4, 8, wood));
+        mesh.solid(x0, 0, ZN, x1, high + head.h * PX, ZN + headDeep);
         mark(418, 170, 446, 223);
     }
 
     /**
      * The desk (112 at (13, 9), its legs 144 in row 10): its cloth drawn y 289..320 over x 416..448, its legs y 320..327
-     * (seven px: OMORI's low table): a top two px thick on four legs, the cloth's diamond on it and the little sprout
-     * drawn on the diamond standing up on it.
+     * (seven px: OMORI's low table): a top two px thick on four legs, the cloth's diamond on it, and the candle drawn on
+     * the diamond (x 428..434, y 293..305: the same candle as the ones on the floor by the plants, lilac with its blue rim
+     * and the white light of its flame) standing up on it, cut whole, by its colours against the cloth's (the user's "la
+     * vela ... se ha recortado mal y se ha dejado el interior de su sprite en la mesa rompiendo el patron del pañuelo y
+     * dejando la vela hueca", 2026-12-13: the first round cut its dark pixels only, as a sprout); the cloth made whole
+     * under it: the diamond's inner pale pink where OMORI draws that inner diamond (|dx| + |dy| &lt;= 5 of its middle,
+     * (431, 303): its lower half shows so), else what the cloth has nearest in that row.
      */
     void desk() {
         double top = 9 * PX, slab = 2 * PX, legTall = 7 * PX;
         Img cloth = rows(g2, 416, 32, cat(seq(289, 320), rep(319, 1)));
-        int white = g2.get(431, 294);
-        Img sprout = new Img(7, 9);
-        for (int y = 297; y <= 305; y++) {
-            for (int x = 428; x <= 434; x++) {
-                int c = g2.get(x, y);
-                int lum = ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10;
-                if ((c >>> 24) >= 128 && lum < 150 && (y >= 300 || x >= 429 && x <= 433)) {
-                    sprout.p[(y - 297) * 7 + x - 428] = c;
-                    cloth.set(x - 416, y - 289, white);
+        int cx = 431, cy = 303, x0 = 428, y0 = 293, w = 7, h = 13;
+        // (The cloth's colours: the table, the diamond's border and its fill, the inner diamond's two pinks.)
+        java.util.Set<Integer> clothColours = java.util.Set.of(g2.get(420, 300), g2.get(423, 303), g2.get(424, 303), g2.get(427, 303), g2.get(434, 304));
+        Img candle = new Img(w, h);
+        boolean[][] isCandle = new boolean[h][w];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int c = g2.get(x0 + x, y0 + y);
+                if ((c >>> 24) >= 128 && !clothColours.contains(c)) {
+                    candle.p[y * w + x] = c;
+                    isCandle[y][x] = true;
                 }
             }
         }
+        int inner = g2.get(427, 303), repaired = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (!isCandle[y][x]) {
+                    continue;
+                }
+                int fill;
+                if (Math.abs(x0 + x - cx) + Math.abs(y0 + y - cy) <= 5) {
+                    fill = inner;
+                } else {
+                    int l = x, r = x;
+                    while (l >= 0 && isCandle[y][l]) {
+                        l--;
+                    }
+                    while (r < w && isCandle[y][r]) {
+                        r++;
+                    }
+                    fill = x - l <= r - x ? g2.get(x0 + l, y0 + y) : g2.get(x0 + r, y0 + y);
+                }
+                cloth.set(x0 + x - 416, y0 + y - 289, fill);
+                repaired++;
+            }
+        }
+        madeUp += repaired;
         Img apron = cloth.sub(0, 30, 32, 2);
         madeUp += 32 * 2 * 4;
         mesh.shade = 1;
@@ -543,49 +646,70 @@ final class BasilHouse {
                 mesh.box(x, 0, z, x + 4 * PX, legTall, z + 0.25, null, leg, leg, leg, leg);
             }
         }
-        mesh.sprite(sprout, 431.5 * PX, top, 19, PX, false);
+        mesh.sprite(candle, 431.5 * PX, top, 19, 4 * PX, false);
         mark(416, 289, 448, 327);
     }
 
     /**
-     * The chair (113 at (14, 9)), facing the desk: its seat drawn x 456..469, y 300..311 (its top) over its front edge
-     * 311..313 and legs 313..318 (six px high), its back a post x 467..471 from the floor to y 290 on its east side: a
-     * seat on four legs, its back a panel as deep as the seat, as thick as its drawn post.
+     * The chair (113 at (14, 9)), facing the desk: its seat drawn x 456..468 (thirteen px: its top y 300..311 over its
+     * front edge 311..313) on legs 313..318 (six px), its back the post x 467..471 from the floor up to y 290 on its east
+     * side (OMORI sees the near post only). Built as a chair is (the user's "falta hacer las uniones del respaldo ya que
+     * ahora en su lugar hay 2 rectangulos negros que no siguen la estructura de una silla", 2026-12-13, with a pixel-art
+     * chair as the example: the first round's back was a panel as deep as the seat): two posts of the drawn post's
+     * picture, 4 px by 3, at the seat's two east corners, from the floor to the top (its east legs under the seat); two
+     * slats of the same picture between them, 3 px by 5, 22..27 and 14..19 px up; the seat a board two px thick from the
+     * west legs to the posts' east side, its drawn stripes going on under the back; the posts standing on the seat and
+     * under it, never through it (no two faces in one plane: the first round's post went through the seat's top, and
+     * their pixels fought).
      */
     void chair() {
-        double seatY = 0.5, seatThick = 2 * PX, z0 = 19.125, z1 = 19.8125, backTall = 28 * PX;
-        Img seat = g2.sub(456, 300, 13, 11), edge = g2.sub(456, 311, 13, 2);
+        double seatY = 0.5, seatThick = 2 * PX, z0 = 19.125, z1 = 19.8125, backTall = 28 * PX, postDeep = 3 * PX;
+        double sx0 = 456 * PX, sx1 = 471 * PX, px0 = 467 * PX, px1 = 471 * PX;
+        Img seat = widen(g2.sub(456, 300, 11, 11), 15), edge = widen(g2.sub(456, 311, 11, 2), 15);
         mesh.shade = 1;
-        mesh.box(456 * PX, seatY - seatThick, z0, 469 * PX, seatY, z1, seat, edge, column(edge, 6, 13, 2), column(edge, 6, 11, 2), column(edge, 6, 11, 2));
+        mesh.box(sx0, seatY - seatThick, z0, sx1, seatY, z1, seat, edge, column(edge, 6, 15, 2), column(edge, 6, 11, 2), column(edge, 6, 11, 2));
         Img leg = g2.sub(456, 313, 4, 5).loose();
         madeUp += 4 * 5 * 8;
         for (double z : new double[]{z0, z1 - 0.25}) {
             mesh.box(456 * PX, 0, z, 460 * PX, seatY - seatThick, z + 0.25, null, leg, leg, leg, leg);
         }
         Img post = g2.sub(467, 290, 4, 28);
-        mesh.box(467 * PX, 0, z0, 471 * PX, backTall, z1, plain(4, 11, g2.get(468, 295)), post, column(post, 1, 4, 28), column(post, 1, 11, 28), column(post, 1, 11, 28));
-        mesh.solid(456 * PX, 0, z0, 469 * PX, seatY, z1);
-        mesh.solid(467 * PX, 0, z0, 471 * PX, backTall, z1);
+        madeUp += 4 * 28 * 4;
+        for (double z : new double[]{z0, z1 - postDeep}) {
+            // (Under the seat its leg, the drawn post's last rows; over it the post, its first.)
+            mesh.box(px0, 0, z, px1, seatY - seatThick, z + postDeep, null, post.sub(0, 22, 4, 6), post.sub(0, 22, 4, 6), column(post, 1, 3, 6), column(post, 1, 3, 6));
+            mesh.box(px0, seatY, z, px1, backTall, z + postDeep, plain(4, 3, post.get(1, 0)), post.sub(0, 0, 4, 20), post.sub(0, 0, 4, 20), column(post, 1, 3, 20), column(post, 1, 3, 20));
+        }
+        for (int[] s : new int[][]{{22, 27}, {14, 19}}) {
+            Img slat = post.sub(0, 28 - s[1], 4, s[1] - s[0]).loose().tile(5, s[1] - s[0]);
+            madeUp += 5 * (s[1] - s[0]) * 2;
+            mesh.box(px0 + 0.5 * PX, s[0] * PX, z0 + postDeep, px1 - 0.5 * PX, s[1] * PX, z1 - postDeep, plain(3, 5, post.get(1, 0)), null, null, slat, slat);
+        }
+        mesh.solid(sx0, 0, z0, sx1, seatY, z1);
+        mesh.solid(px0, 0, z0, px1, backTall, z1);
         mark(456, 290, 471, 318);
     }
 
     /**
      * The pot hanging from the ceiling (171 at (13, 4), its strings up col 13 to the top of the picture): the pot, square
      * slices, its bottom 2.5 blocks up (where its drawn foot says, at the wall) and half a block south of the wall, its
-     * leaves flat on it, three strings up from its rim into the ceiling.
+     * leaves flat on it, three strings up from its rim into the ceiling, 3 px north of the leaves' plane (in it they
+     * fought: the user's "mueve las cuerdas un poco hacia atras", 2026-12-13); the one dark green pixel OMORI has at the
+     * leaves' west end (426, 140) taken out (the user's "un extraño pixel verde oscuro").
      */
     void hangingPot() {
         double bottom = 2.5, cz = ZN + 0.5, cx = 432.5 * PX;
         Img pic = g2.sub(425, 136, 15, 16);
+        pic.set(1, 4, 0);
         mesh.shade = 1;
         potted(pic, 11, cx, bottom, cz, 1);
-        double rim = bottom + 11 * PX;
+        double rim = bottom + 11 * PX, strings = cz - 3 * PX;
         mesh.solid(425 * PX, bottom, cz - 7.5 * PX, 440 * PX, rim, cz + 7.5 * PX);
         Img thread = Img.flat(1, (int) Math.round((WALL - rim) * 16), g2.get(432, 50));
         madeUp += 3 * thread.h;
         for (int x : new int[]{428, 432, 436}) {
-            mesh.sprite(thread, x * PX, rim, cz, PX, false);
-            mesh.sprite(thread, x * PX, rim, cz, PX, true);
+            mesh.sprite(thread, x * PX, rim, strings, PX, false);
+            mesh.sprite(thread, x * PX, rim, strings, PX, true);
         }
         mark(416, 0, 448, 160);
     }

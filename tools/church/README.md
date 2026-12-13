@@ -74,7 +74,9 @@ two blocks a tile, 16 px a block.
   jugador", then "el zapato dejalo como antes solo que no siga la camara"); its tiles keep OMORI's collision but its
   door's tile, open (one walks onto OMORI's transfer tile). (A second round had built it as a body of slices with its
   door in a niche, used by right-click too: undone at the user's word; `"doors"` in a map not built as a whole stays in
-  the engine.) Everything else of the json is kept.
+  the engine.) Everything else of the json is kept, but for the tree at (417, 994), the clearing's south edge's, taken
+  out at the user's word (2026-12-13), and the shoe's picture in the things atlas is cleaned to its one connected
+  drawing (`keepLargest`: a flower of the ground cut with it by the flat generator hung in the air by the shoe's top).
 - `BasilPlants.java` (97): the plants OMORI lays in the clearing's ground layers that the hand-painted ground
   (`textures/headspace/97.png`) still showed flat (the flat generator read none of the layer "GROUND- III": its flowers
   and tufts, the two plant pots and the jars at the shoe's foot) made things of the map (style 14, standing and turning
@@ -94,7 +96,12 @@ two blocks a tile, 16 px a block.
   player there is the model's own solids: the walls, each piece of furniture at its drawn size, each plant's pot
   (inside a built area the engine lays no wall over a shut tile beside walkable ground, `Headspace.trunksOnly`, and
   things of style 14 are walked through); the door's tile (10, 13) is opened in the json, so that one walks onto
-  OMORI's transfer tile (a way with no `face` fires only standing on its tile).
+  OMORI's transfer tile (a way with no `face` fires only standing on its tile). The second round (the user's review,
+  2026-12-13): the stove's hood in the body's proportion and its pipe one size; the lamp a flat picture with its
+  pixels' thickness, fixed; the bed as long as drawn on the floor, its headboard in slices (stepped corners); the
+  candle on the desk cut whole by colour and the cloth made whole under it; the chair's back two posts and two slats;
+  the hanging pot's strings behind the leaves' plane. The plants turn again: `HsMap.Thing.fixed` had been left
+  `style >= 1` by the mound's rounds (every decor thing of every map stood facing south); `!decor()` is back in it.
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'

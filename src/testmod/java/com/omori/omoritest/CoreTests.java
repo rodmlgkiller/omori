@@ -2306,6 +2306,17 @@ final class CoreTests {
         step(30, () -> screenshot("omoritest_cave_pots.png"));
         commands(1, forestTp(97, 13.5F, 13.6F, 1, 180, 25));
         step(30, () -> screenshot("omoritest_cave_jars_near.png"));
+        // (The second round of the house, 2026-12-13: the shoe's top from behind and above, where a flower of the ground
+        // hung in its picture; the clearing's south edge from the user's own spot, where the tree nearest it stood.)
+        commands(1, forestTp(97, 8.5F, 8.5F, 6, -45, 30));
+        step(30, () -> screenshot("omoritest_cave_shoe_top.png"));
+        commands(1, forestTp(97, 13.5F, 29.5F, 1, 0, 8));
+        step(30, () -> screenshot("omoritest_cave_south_edge.png"));
+        until(5, "the tree at the clearing's south edge (its picture at 417, 994) gone from the map's things", () -> {
+            boolean tree = Headspace.map(97).things.stream().anyMatch(t -> t.left() == 417 && t.top() == 994);
+            LOGGER.info("[OMORITEST] cave: the tree at 417,994 among the things: {}", tree);
+            return !tree;
+        });
         until(5, "the clearing's plant pots, jars and the flowers of OMORI's layer GROUND- III among the map's things (BasilPlants: 134 of style 14, 92 before)", () -> {
             long decor = Headspace.map(97).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).count();
             LOGGER.info("[OMORITEST] cave: {} things of style 14", decor);
@@ -2398,6 +2409,25 @@ final class CoreTests {
         step(30, () -> screenshot("omoritest_house_nw_corner.png"));
         commands(1, forestTp(98, 14.25F, 7.75F, 1, 160, 2));
         step(30, () -> screenshot("omoritest_house_ne_corner.png"));
+        // (The second round, 2026-12-13, from the user's own places: the stove's hood and pipe from the side, the bed
+        // from over it, the hanging pot's strings, the chair's back from the east and from behind, the candle on the
+        // cloth, the big plant by the east wall from low.)
+        commands(1, forestTp(98, 10.25F, 7.5F, 1, 140, -5));
+        step(30, () -> screenshot("omoritest_house_stove_side.png"));
+        commands(1, forestTp(98, 13.5F, 7.8F, 1.5F, 180, 40));
+        step(30, () -> screenshot("omoritest_house_bed_over.png"));
+        commands(1, forestTp(98, 13.5F, 7.5F, 1, 180, -25));
+        step(30, () -> screenshot("omoritest_house_strings.png"));
+        commands(1, forestTp(98, 14.95F, 10.35F, 1, 100, 5));
+        step(30, () -> screenshot("omoritest_house_chair_east.png"));
+        commands(1, forestTp(98, 14.95F, 9, 1, 40, 10));
+        step(30, () -> screenshot("omoritest_house_chair_back.png"));
+        commands(1, forestTp(98, 13.5F, 10.75F, 1, 180, 35));
+        step(30, () -> screenshot("omoritest_house_candle.png"));
+        commands(1, forestTp(98, 13.2F, 8.6F, 1, -140, -10));
+        step(30, () -> screenshot("omoritest_house_big_plant.png"));
+        until(5, "the plants turn to whoever looks (things of style 14 not fixed: HsMap.Thing.fixed)", () -> Headspace.map(98).things.stream()
+                .filter(com.omori.omorimod.headspace.HsMap.Thing::decor).noneMatch(com.omori.omorimod.headspace.HsMap.Thing::fixed));
         commands(1, forestTp(98, 10.5F, 8.75F, 1, 0, 3));
         step(30, () -> screenshot("omoritest_house_door_inside.png"));
         commands(1, forestTp(98, 10.5F, 12.25F, 3, 180, 25));

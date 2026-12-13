@@ -56,9 +56,14 @@ public final class HsMap {
             return frameMs > 0 ? (int) (millis / frameMs % frameCount()) : 0;
         }
 
-        /** Keeps facing south (benches, baskets; grass and flowers stand crossed) rather than turning to the camera. */
+        /**
+         * Keeps facing south (benches, baskets, the OLD SHOE) rather than turning to the camera; not the grass, flowers
+         * and plant pots (decor), which turn as the trees do. (The round of 2026-12-12 that stood them crossed made every
+         * style fixed; undoing it on 2026-12-13 left that, and they stood facing south in every map: put right the same
+         * day on the user's "las plantas que hay en el suelo deben seguir la camara del jugador".)
+         */
         public boolean fixed() {
-            return style >= 1;
+            return style >= 1 && !decor();
         }
 
         /** The playground's hanging bars, built as a frame. */
