@@ -125,8 +125,10 @@ public final class HsMap {
         }
 
         /**
-         * A tuft of grass or a flower: standing up as two of its picture crossed, as Minecraft's own flowers
-         * (HeadspaceAnchorRenderer.addCross), walked through.
+         * A tuft of grass, a flower, a plant pot: standing up and turning to whoever looks, as the trees, walked through
+         * (the maps' data has them as things so that they are not drawn flat on the ground: tools/headspace Hs.DECOR; the
+         * OLD SHOE's clearing's pots and jars, tools/church/BasilPlants). (A round of 2026-12-12 stood them as two crossed
+         * pictures: undone on the user's "deja las flores y las plantas como estaban", 2026-12-13.)
          */
         public boolean decor() {
             return style == 14;

@@ -2234,6 +2234,11 @@ final class CoreTests {
         // picture reached through; over the steps looking down at the way in, which stood out of the terrace as a box.)
         commands(1, forestTp(96, 11.6F, 65.9F, 2, 90, 5));
         step(30, () -> screenshot("omoritest_basil_inside_west.png"));
+        // (The mouth: its first block lit, the dark sunk a block inside; the back slope from the north.)
+        commands(1, forestTp(96, 11, 68.6F, 2.2F, 180, 8));
+        step(30, () -> screenshot("omoritest_basil_mouth.png"));
+        commands(1, forestTp(96, 11, 56, 3, 180, 15));
+        step(30, () -> screenshot("omoritest_basil_back_slope.png"));
         commands(1, forestTp(96, 10.8F, 69.6F, 4.5F, 180, 38));
         step(30, () -> screenshot("omoritest_basil_over_steps.png"));
         serverCheck(1, "the way in's roof and walls are solid (hs_built), the steps open to the sky; the hill's crest solid up to its height and no further", player -> {
@@ -2246,9 +2251,13 @@ final class CoreTests {
             var overCrest = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 8, at.blockZ(0) + 126));
             // (The hill's slopes lie inside the engine's own walls over the terrace's solid cells (hs_wall, WALL_HEIGHT over the ground): only the crest stands out of them. The way in's room: air.)
             var room = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 4, at.blockZ(0) + 131));
+            // (The back slope, north of OMORI's terrace (rows 60..62): the hill's blocks, or the engine's wall over its shut cells; the ground before it free.)
+            var slope = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 2, at.blockZ(0) + 121));
+            var beforeSlope = player.level().getBlockState(new BlockPos(at.blockX(0) + 21, at.y() + 1, at.blockZ(0) + 118));
+            LOGGER.info("[OMORITEST] mound: back slope {} (row 121), before it {} (row 118)", slope, beforeSlope);
             LOGGER.info("[OMORITEST] mound: roof {}, wall {}, over the steps {}, crest {}, over it {}, room {}", roof, wall, overSteps, crest, overCrest, room);
             var built = com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get();
-            return roof.is(built) && wall.is(built) && overSteps.isAir() && crest.is(built) && overCrest.isAir() && room.isAir();
+            return roof.is(built) && wall.is(built) && overSteps.isAir() && crest.is(built) && overCrest.isAir() && room.isAir() && !slope.isAir() && beforeSlope.isAir();
         });
         // Walked: from the path up the steps, into the dark, and through OMORI's way to the OLD SHOE (map 97).
         commands(1, "gamemode survival", forestTp(96, 11, 69.5F, 1, 180, 10));
@@ -2292,6 +2301,16 @@ final class CoreTests {
         step(30, () -> screenshot("omoritest_cave_way_out_near.png"));
         commands(1, forestTp(97, 4, 4, 1, -45, -10));
         step(30, () -> screenshot("omoritest_cave_corner.png"));
+        // (The plant pots and the jars at the shoe's foot, standing as things (BasilPlants); the flowers round them.)
+        commands(1, forestTp(97, 11.8F, 14.8F, 1, 180, 12));
+        step(30, () -> screenshot("omoritest_cave_pots.png"));
+        commands(1, forestTp(97, 13.5F, 13.6F, 1, 180, 25));
+        step(30, () -> screenshot("omoritest_cave_jars_near.png"));
+        until(5, "the clearing's plant pots, jars and the flowers of OMORI's layer GROUND- III among the map's things (BasilPlants: 134 of style 14, 92 before)", () -> {
+            long decor = Headspace.map(97).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).count();
+            LOGGER.info("[OMORITEST] cave: {} things of style 14", decor);
+            return decor >= 134;
+        });
         serverCheck(1, "the dome's shell solid (hs_built), its south wall solid (the map's edge: hs_wall, or hs_built); the air under the dome free; the shoe's tiles in the way (the engine's trunk box over a thing's tile, hs_trunk, or hs_wall) but its door's tile, free", player -> {
             HsWorld.Placement at = HsWorld.placement(97);
             var shell = player.level().getBlockState(new BlockPos(at.blockX(0) + 24, at.y() + 18, at.blockZ(0) + 26));

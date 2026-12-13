@@ -778,3 +778,43 @@ como una cueva real".
   (views as before; the dome's shell, the south wall and the shoe's toe tile solid, the air under the dome and the door's
   tile free; walked out south into the mound's way in; walked into the door into BASIL's house), all passing
   (2026-12-13). Sheet: `docs/basil/7_tunel_y_zapato.png` (the user's two screenshots beside the same places now).
+
+### BASIL's mound, the fourth round: the plants of the clearing, the hill in gentle steps, the dark sunk in, 2026-12-13 (the user away: the decisions marked are mine)
+
+The user: "ups no explique bien uno de los mensajes anteriores, deja las flores y las plantas como estaban me referia a
+cojer las plantas que estaban en la textura 2d en el suelo de la casa de basil eliminarlas de la textura y en su lugar
+hacerlas en un modelo 3d en ese mismo lugar como las demas plantas fuera de esa zona, otra cosa la cueva debe estar
+escalonada y desescalonada no ser tan cubica y con cortes tan bruscos de altura y la parte oscura de la entrada debe
+estar hundida un poco adentro de la cueva".
+
+- The flowers and tufts as they were: the second round's two crossed pictures are undone (`HeadspaceAnchorRenderer.addCross`
+  gone); every map's grass and flowers turn to whoever looks again, as the trees.
+- The clearing's plants that lay in the ground: the OLD SHOE's clearing (map 97) has a hand-painted ground
+  (`textures/headspace/97.png`, Hs.USER_GROUND) and the mod stands only the plants its flat generator wrote as things;
+  that generator read none of OMORI's layer "GROUND- III" (so spelt, unlike "GROUND - II"), whose 39 flowers and tufts
+  over the map, and the two plant pots and the jars at the shoe's foot (DW_INTERIOR's tiles, in that layer too), were
+  painted in the ground and lay flat. `tools/church/BasilPlants` makes them things of the map (style 14, standing and
+  turning like the rest; their pictures OMORI's own tiles cut to what shows, one picture a tile, in a band under the
+  things atlas; 42 things, 134 of style 14 now) and paints every standing plant out of the ground picture (a pixel
+  exactly as the thing's picture has it, as the mod does when it loads a ground, each pixel taken out given the nearest
+  colour that stays: grass goes on as grass, the pink as pink, water as water; 8,303 px). [Mine: the hand-painted
+  ground is the user's own file and is edited here at their word ("eliminarlas de la textura"); the lily pads and the
+  lotus on the water and the sparkles stay in it (not plants on the ground); ten plants differ from their tile by a few
+  pixels where another plant was painted over them: those pixels are left as painted (10 to 176 px each).]
+- The hill in gentle steps: `BasilMound.HILL` is a slope of steps of half a block and a block, never more between two
+  columns that touch: up from the clearing's ground north of OMORI's terrace, over the crest (6.5) behind the way in,
+  down to the mouth and on down the sides of the steps to the terrace's own height at the front corners. For the back
+  the model now covers three more rows of tiles (60..62, plain ground in OMORI with no tree on them: "builtArea"
+  widened, their cells shut as the terrace's, their level the ground's), so that the hill comes down to the ground
+  behind in steps instead of a sheer face of up to eight blocks; a tuft that stood there stands on the slope
+  ("raised"). The roof over the way in steps down to the mouth too (5.5, 5, 5, 4.5: `ROOF_TOPS`). [Mine: the heights,
+  including the sides of the steps' row raised half a block to a block over the terrace at the front (2.5 to 3.5) so
+  that the mouth sits between two banks; the three tiles behind taken from OMORI's walkable ground (nothing stands on
+  them and OMORI has nothing there but grass); the flanking trees' columns 4 blocks, the least that keeps their pictures
+  out of the room.]
+- The dark sunk inside: the way in's first block from the steps (`MOUTH`) is lit, the hill's own lilac (the cliff
+  picture's plain rows) on its sides and over it and the terrace's grass under; OMORI's dark begins behind it, a block
+  inside the hill. [Mine: a block deep ("un poco").]
+- Checked: offline views of the mound; in game `basil_mound` (the roof, walls, room, crest as before; the back slope
+  solid and the ground before it free; views of the mouth and of the back slope) and `basil_cave` (as before; views of
+  the pots and the jars; 134 things of style 14), all passing (2026-12-13). Sheet: `docs/basil/8_plantas_y_escalones.png`.

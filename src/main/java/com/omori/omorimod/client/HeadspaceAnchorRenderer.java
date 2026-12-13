@@ -1095,8 +1095,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addTallLadder(quads, mask, map, drawing);
                         } else if (drawing.pierLadder()) {
                             addPierLadder(quads, map, drawing);
-                        } else if (drawing.decor()) {
-                            addCross(quads, map, drawing);
                         } else {
                             addThing(quads, mask, map, drawing, -drawing.w() / PX / 2, 0, 0);
                         }
@@ -1494,20 +1492,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     private static void addThing(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t, float left, float z, float y0) {
         addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0);
-    }
-
-    /**
-     * A tuft of grass or a flower (HsMap.Thing.decor): its picture twice, upright, crossed on the diagonals through where
-     * it stands, as Minecraft's own flowers, seen from both sides and with nothing between them (no thickness): a plant
-     * standing clear of the ground from wherever it is looked at, not a slab lying on it when seen from above (the user's
-     * "recorta bien las texturas de flores y separalas del suelo de manera correcta para que sean 3d", 2026-12-12).
-     */
-    private static void addCross(Quads quads, HsMap map, HsMap.Thing t) {
-        float aw = map.atlasWidth, ah = map.atlasHeight;
-        float u0 = t.u() / aw, v0 = t.v() / ah, u1 = (t.u() + t.w()) / aw, v1 = (t.v() + t.h()) / ah;
-        float half = t.w() / PX / 2 * Mth.SQRT_OF_TWO / 2, height = t.h() / PX;
-        quads.upright(-half, -half, half, half, 0, height, u0, v0, u1, v1);
-        quads.upright(-half, half, half, -half, 0, height, u0, v0, u1, v1);
     }
 
     /**

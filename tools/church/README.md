@@ -45,9 +45,14 @@ two blocks a tile, 16 px a block.
   stretched), each top the map's own plain grass tile. Nothing of OMORI's drawing of the terrace's edges is on the
   model: the user's "has usado texturas de bordes de la piedra que no debes usar ya que estas no encajan con la vista 3d,
   usa las que tienen el resto de bloques de tierra del vast forest" (2026-12-13, on a first version that laid OMORI's
-  rim quarters on the outer tops and its face tile on the front). Either side of the way in the hill stands as high as
-  the room's roof and slopes down outwards: the way in is a tunnel, covered on its sides (the user's "debe estar la
-  entrada cubierta por los lados como una cueva real", 2026-12-13). The trees stay the mod's things, standing up the
+  rim quarters on the outer tops and its face tile on the front). The hill is a slope of steps of half a block and a
+  block, never more between two columns that touch (the user's "escalonada y desescalonada no ser tan cubica y con
+  cortes tan bruscos de altura"): up from the clearing's ground north of OMORI's terrace (three rows of tiles more,
+  60..62, the model's too), over the crest behind the way in, down to the mouth (the roof over the way in stepping down
+  to it) and the sides of the steps. Either side of the way in the hill stands as high as the room's roof: the way in
+  is a tunnel, covered on its sides (the user's "debe estar la entrada cubierta por los lados como una cueva real",
+  2026-12-13); its first block from the steps is lit (the hill's lilac on its sides and over it), OMORI's dark begins a
+  block inside ("la parte oscura de la entrada debe estar hundida un poco adentro de la cueva"). The trees stay the mod's things, standing up the
   hill where their feet are (`"raised"` per tile); the two that flank the way in stand on columns over the room's
   ceiling, so that their pictures, turned to whoever looks, cannot reach into the room (the user's "hay un arbol
   sobrepuesto en la pared"); the one OMORI stands on the way in's west edge is moved a tile west: see REVISION.
@@ -70,6 +75,12 @@ two blocks a tile, 16 px a block.
   door's tile, open (one walks onto OMORI's transfer tile). (A second round had built it as a body of slices with its
   door in a niche, used by right-click too: undone at the user's word; `"doors"` in a map not built as a whole stays in
   the engine.) Everything else of the json is kept.
+- `BasilPlants.java` (97): the plants OMORI lays in the clearing's ground layers that the hand-painted ground
+  (`textures/headspace/97.png`) still showed flat (the flat generator read none of the layer "GROUND- III": its flowers
+  and tufts, the two plant pots and the jars at the shoe's foot) made things of the map (style 14, standing and turning
+  as the rest; OMORI's own tiles as their pictures, one a tile, in a band under the things atlas), and every standing
+  plant painted out of the ground picture (a pixel exactly as the thing's has it, given the nearest colour that stays).
+  Run once on the committed files: `java -cp "cls;gson.jar" BasilPlants <omoriFiles> <assets>`.
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'

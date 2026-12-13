@@ -48,7 +48,9 @@ final class BasilMound {
     // on the first hill: a flanking tree's picture, turned to whoever looks, reached into the room through its thin
     // wall. Now the hill's own blocks stand between the trees and the room.)
     /** The tiles the model covers. */
-    static final int X0 = 8, X1 = 13, Y0 = 63, Y1 = 67;
+    static final int X0 = 8, X1 = 13, Y0 = 60, Y1 = 67;
+    /** OMORI's terrace's first row: the rows before it (Y0..) are the hill's back slope, down to the clearing's ground. */
+    static final int TERRACE_Y0 = 63;
     /** The way in: its columns, the row of its steps, the rows of the dark under the trees (the first is OMORI's transfer). */
     static final int WX0 = 10, WX1 = 11, STEPS = 67, IN0 = 65, IN1 = 66;
     /** The terrace's height (blocks), how high the way in is under its roof, how thick the roof is: the hill's slab over it. */
@@ -62,9 +64,14 @@ final class BasilMound {
     /** In HILL: a column of the way in's room (its roof's top at ROOF_TOP), a column of the steps. */
     static final double R = -1, S = -2;
     /**
-     * The hill: each block column's height in blocks (rows north to south, z 126..135; columns west to east, x 16..27):
-     * the terrace's two at the front and the outer sides (OMORI's face), rising in halves and wholes, unevenly, to the
-     * crest behind the way in; the trees' feet where the mod's data has them (data: "raised"). Either side of the way
+     * The hill: each block column's height in blocks (rows north to south, z 120..135; columns west to east, x 16..27):
+     * a slope of steps of half a block and a block, never more between two columns that touch (the user's "la cueva
+     * debe estar escalonada y desescalonada no ser tan cubica y con cortes tan bruscos de altura", 2026-12-13, on a hill
+     * whose columns jumped by two and three blocks and fell sheer at the back): up from the clearing's ground north of
+     * OMORI's terrace (rows 120..125, three tiles OMORI leaves as plain ground, the hill's back slope: "builtArea"
+     * widened), over the crest behind the way in (6.5), down to the mouth (its roof ROOF_TOPS, 5.5 to 4.5) and on down
+     * the sides of the steps to the terrace's own height at the front corners (2, OMORI's face); the trees' feet where
+     * the mod's data has them (data: "raised"). Either side of the way
      * in the hill stands as high as the room's roof (the columns beside its walls at ROOF_TOP), sloping down outwards:
      * the way in is a tunnel into the hill, covered on its sides as on top (the user's "debe estar la entrada cubierta
      * por los lados como una cueva real", 2026-12-13, on a first hill that left a block at the terrace's height beside
@@ -74,17 +81,31 @@ final class BasilMound {
      * ceiling or over it, ROOM_TOP: so the columns the flanking trees stand on, bx 17 and 26, are 4.5 high).
      */
     static final double[][] HILL = {
-            {3, 4, 4, 5, 5.5, 6.5, 6, 5.5, 5, 4, 3.5, 3},
-            {3, 3.5, 4.5, 4.5, 5.5, 6, 6, 5.5, 4.5, 4.5, 3.5, 3},
-            {2.5, 3, 3.5, 4.5, 5, 5, 5, 5, 4.5, 3.5, 3, 2.5},
-            {2.5, 3, 4, 4, 5, 5, 5, 5, 4, 4, 3, 2.5},
-            {3, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 3},
-            {3, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 3},
-            {3, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 3},
-            {2.5, 4.5, 5, 5, R, R, R, R, 5, 5, 4.5, 2.5},
-            {2, 2, 2, 2, S, S, S, S, 2, 2, 2, 2},
-            {2, 2, 2, 2, S, S, S, S, 2, 2, 2, 2},
+            {1, 1, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1, 1},
+            {1.5, 2, 2, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2, 2, 1.5},
+            {2, 2.5, 3, 3, 3.5, 3.5, 3.5, 3.5, 3, 3, 2.5, 2},
+            {2.5, 3, 3.5, 4, 4.5, 4.5, 4.5, 4.5, 4, 3.5, 3, 2.5},
+            {3, 3.5, 4, 4.5, 5, 5.5, 5.5, 5, 4.5, 4, 3.5, 3},
+            {3, 4, 4.5, 5, 5.5, 6, 6, 5.5, 5, 4.5, 4, 3},
+            {3.5, 4, 5, 5.5, 6, 6.5, 6.5, 6, 5.5, 5, 4, 3.5},
+            {3.5, 4.5, 5, 5.5, 6, 6.5, 6.5, 6, 5.5, 5, 4.5, 3.5},
+            {3.5, 4.5, 5, 5.5, 6, 6, 6, 6, 5.5, 5, 4.5, 3.5},
+            {3.5, 4.5, 5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5, 4.5, 3.5},
+            {4, 4.5, 5, 5.5, R, R, R, R, 5.5, 5, 4.5, 4},
+            {3.5, 4, 4.5, 5, R, R, R, R, 5, 4.5, 4, 3.5},
+            {3.5, 4, 4.5, 5, R, R, R, R, 5, 4.5, 4, 3.5},
+            {3, 4, 4, 4.5, R, R, R, R, 4.5, 4, 4, 3},
+            {2.5, 3, 3, 3.5, S, S, S, S, 3.5, 3, 3, 2.5},
+            {2, 2.5, 2.5, 3, S, S, S, S, 3, 2.5, 2.5, 2},
     };
+    /** The roof over the way in's room, row by row from the back (z 130) to the mouth (z 133): stepping down to the opening. */
+    static final double[] ROOF_TOPS = {5.5, 5, 5, 4.5};
+    /** How deep the way in's lit mouth is (blocks): the dark begins that far inside the hill. */
+    static final double MOUTH = 1;
+
+    static double roofTop(int bz) {
+        return ROOF_TOPS[Math.max(0, Math.min(ROOF_TOPS.length - 1, bz - 2 * IN0))];
+    }
 
     final Tmap m;
     final int w, h;
@@ -131,7 +152,7 @@ final class BasilMound {
     /** How high the hill's top is over the block column (bx, bz): the room's roof over the way in; 0 at the steps and off the hill. */
     static double top(int bx, int bz) {
         double v = hill(bx, bz);
-        return v == R ? ROOF_TOP : v == S ? 0 : v;
+        return v == R ? roofTop(bz) : v == S ? 0 : v;
     }
 
     /** The height of the ground a thing standing on the block column (bx, bz) has under its feet (the room's floor in the way in). */
@@ -237,7 +258,7 @@ final class BasilMound {
                 int bx = BX0 + c, bz = BZ0 + r, wPx = (c1 - c + 1) * 16, dPx = (r1 - r + 1) * 16;
                 mesh.floor(grassTop(bx * 16, bz * 16, wPx, dPx), bx, bz, t);
                 if (room) {
-                    mesh.solid(bx, ROOM_TOP, bz, bx + c1 - c + 1, ROOF_TOP, bz + r1 - r + 1);
+                    mesh.solid(bx, ROOM_TOP, bz, bx + c1 - c + 1, t, bz + r1 - r + 1);
                 } else {
                     mesh.solid(bx, 0, bz, bx + c1 - c + 1, t, bz + r1 - r + 1);
                 }
@@ -387,15 +408,29 @@ final class BasilMound {
      * columns round it, whose faces are the hill's (hill); its walls solid, thin, in the hill's own blocks (nobody walks
      * from the way in onto the hill, nor past its back); its roof is the hill's slab (hill: solid from the ceiling up).
      */
+    /**
+     * The way in: a room ROOM tall over the terrace at the way's tiles, OMORI's dark on its floor, sides, back and
+     * ceiling, but for its mouth (its first MOUTH block from the steps), which is lit: the hill's own lilac (the cliff
+     * picture's plain rows) on its sides and over it and the terrace's grass under, so that the dark begins a little
+     * inside the hill (the user's "la parte oscura de la entrada debe estar hundida un poco adentro de la cueva",
+     * 2026-12-13).
+     */
     private void wayIn() {
         double in = 0.02;
-        double x0 = 2 * WX0, x1 = 2 * (WX1 + 1), z0 = 2 * IN0, z1 = 2 * (IN1 + 1), y0 = TOP, y1 = ROOM_TOP;
-        int wide = Mesh.px(x1 - x0), deep = Mesh.px(z1 - z0), tall = Mesh.px(y1 - y0);
+        double x0 = 2 * WX0, x1 = 2 * (WX1 + 1), z0 = 2 * IN0, z1 = 2 * (IN1 + 1), zDark = z1 - MOUTH, y0 = TOP, y1 = ROOM_TOP;
+        int wide = Mesh.px(x1 - x0), deep = Mesh.px(zDark - z0), tall = Mesh.px(y1 - y0), mouth = Mesh.px(MOUTH);
         mesh.floor(dark.tile(wide, deep), x0, z0, y0 + 0.001);
-        mesh.east(dark.tile(deep, tall), x0 + in, z1, y1);
+        mesh.east(dark.tile(deep, tall), x0 + in, zDark, y1);
         mesh.west(dark.tile(deep, tall), x1 - in, z0, y1);
         mesh.south(dark.tile(wide, tall), x0, z0 + in, y1);
-        ceiling(dark.tile(wide, deep), x0, z1, y1);
+        ceiling(dark.tile(wide, deep), x0, zDark, y1);
+        mesh.floor(grassTop(Mesh.px(x0), Mesh.px(zDark), wide, mouth), x0, zDark, y0 + 0.001);
+        mesh.shade = 0.82F;
+        mesh.east(lilac(mouth, tall), x0 + in, z1, y1);
+        mesh.west(lilac(mouth, tall), x1 - in, zDark, y1);
+        mesh.shade = 0.7F;
+        ceiling(lilac(wide, mouth), x0, z1, y1);
+        mesh.shade = 1;
         for (int y = IN0; y <= IN1; y++) {
             for (int x = WX0; x <= WX1; x++) {
                 alter(x, y);
@@ -405,6 +440,11 @@ final class BasilMound {
         mesh.wall(x0 - thin, y0, z0, x0, ROOF_TOP, zSteps);
         mesh.wall(x1, y0, z0, x1 + thin, ROOF_TOP, zSteps);
         mesh.wall(x0, y0, z0 - thin, x1, ROOF_TOP, z0);
+    }
+
+    /** The cliff picture's plain lilac rows (under its grass lip, over its dark foot), repeated to wPx x hPx. */
+    Img lilac(int wPx, int hPx) {
+        return cliff.sub(0, 16, 32, 15).tile(wPx, hPx);
     }
 
     /** A picture lying face down at height y (seen from under it): its top left at (x0, z1), its rows going north. */
@@ -481,7 +521,8 @@ final class BasilMound {
             if (tx < X0 || tx > X1 || ty < Y0 || ty > Y1 || hill(f[0], f[1]) == 0) {
                 continue;
             }
-            int up = (int) Math.round((standing(f[0], f[1]) - TOP) * 16);
+            // (Over the tile's own level: the terrace's, or the clearing's ground under the back slope.)
+            int up = (int) Math.round((standing(f[0], f[1]) - (ty < TERRACE_Y0 ? 0 : TOP)) * 16);
             int[] had = byTile.get(ty * w + tx);
             String what = t[8] == 14 ? "a tuft or flower" : t[2] >= 60 ? "a tree" : "a thing " + t[2] + "x" + t[3];
             if (had == null) {
@@ -588,7 +629,12 @@ final class BasilMound {
         for (int y = Y0; y <= Y1 + 1; y++) {
             StringBuilder c = new StringBuilder(cells.get(y).getAsString()), l = new StringBuilder(levels.get(y).getAsString()), k = new StringBuilder(kinds.get(y).getAsString());
             for (int x = X0; x <= X1; x++) {
-                if (y > Y1) {
+                if (y < TERRACE_Y0) {
+                    // (The back slope, north of OMORI's terrace: not walked (shut, as the terrace), at the clearing's level.)
+                    c.setCharAt(x, '#');
+                    l.setCharAt(x, '0');
+                    k.setCharAt(x, '.');
+                } else if (y > Y1) {
                     l.setCharAt(x, '0');
                     k.setCharAt(x, '.');
                 } else if (terrace(x, y)) {
