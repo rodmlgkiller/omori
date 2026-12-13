@@ -150,7 +150,7 @@ final class DeepWellTests {
 
     /**
      * The machine's eighth request (the sea's things: 128 kelp, 24 ink sacs, 32 sea pickles, 48 prismarine shards, 4 nautilus
-     * shells): NORTH COAST comes back (its cinematic), the KEY S by the chute, "Mari?"'s ADVICE: its fear. Then on its pier:
+     * shells): NORTH COAST comes back (its cinematic), the KEY B by the chute, "Mari?"'s ADVICE: its fear. Then on its pier:
      * afraid of drowning, alone no further than its fear; with "Mari?" there, her words, the fear gone; on off the pier's end:
      * in it hops (its own camera, a splash, her after it), down into the DEEP WELL, her with it; her ADVICE after.
      */
@@ -177,10 +177,10 @@ final class DeepWellTests {
         serverUntil(com.omori.omorimod.recycle.RecycleMachine.GIVE_AT + 80, "recycled: NORTH COAST comes back (too far off to be seen from here: no camera now)", player ->
                 com.omori.omorimod.headspace.ForestSegments.open(player.server, com.omori.omorimod.deepwell.DeepWell.BEACH_MAP)
                         && com.omori.omorimod.headspace.ForestStory.playingForTests(player) == null);
-        serverCheck(1, "...the KEY S set down just in front of its chute", player -> {
+        serverCheck(1, "...the KEY B set down just in front of its chute", player -> {
             Vec3 spot = com.omori.omorimod.recycle.RecycleMachine.keySpot();
             return player.level().getEntitiesOfClass(com.omori.omorimod.hangman.KeyEntity.class, new net.minecraft.world.phys.AABB(spot, spot).inflate(1.5),
-                    k -> k.letter() == 'S').size() == 1;
+                    k -> k.letter() == 'B').size() == 1;
         });
         serverCheck(1, "...and the machine wants nothing more", player -> com.omori.omorimod.recycle.RecycleMachine.request(player.server)
                 == com.omori.omorimod.recycle.RecycleMachine.REQUESTS.size());

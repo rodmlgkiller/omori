@@ -102,6 +102,14 @@ two blocks a tile, 16 px a block.
   candle on the desk cut whole by colour and the cloth made whole under it; the chair's back two posts and two slats;
   the hanging pot's strings behind the leaves' plane. The plants turn again: `HsMap.Thing.fixed` had been left
   `style >= 1` by the mound's rounds (every decor thing of every map stood facing south); `!decor()` is back in it.
+  The third round (the user's review of the second, 2026-12-13): the chair as the first round's, its back one panel
+  the seat's depth in the seat's own picture, the seat ending where the panel begins (no face in another's plane); the
+  lamp cut alone (the dresser's top under its foot had been cut with it); the candle on the desk a thing of the map of
+  a new style, 16 (`HsMap.Thing.thin`: decor a pixel thick, turning to whoever looks), standing on the desk's top by
+  the map's `"raised"` (its tile raised 9 px for things), and the cloth under it made whole by mirroring (across the
+  diamond's middle column, else its middle row, else a pixel as far from the middle, else its inner pink); OMORI's
+  "BASIL_SOMETHING" event (trigger 0, talked to) no longer a way to map 148, whose sealed tile was the user's "colision
+  fantasma" north of the desk (`Hs.transfers` keeps only pages with trigger 1 or 2, tools/headspace/README).
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'

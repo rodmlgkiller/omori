@@ -1513,7 +1513,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     private static void addThing(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t, float left, float z, float y0) {
-        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0);
+        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0, t.thin() ? 1 / PX : THING_DEPTH);
     }
 
     /**
@@ -1535,8 +1535,13 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     private static void addPicture(Quads quads, boolean[] mask, Pic t, float left, float z, float y0) {
+        addPicture(quads, mask, t, left, z, y0, THING_DEPTH);
+    }
+
+    /** A picture standing up, depth thick (its pixels' edges between its front and its back). */
+    private static void addPicture(Quads quads, boolean[] mask, Pic t, float left, float z, float y0, float depth) {
         float aw = t.aw(), ah = t.ah();
-        float height = t.h() / PX, front = z + THING_DEPTH / 2, back = z - THING_DEPTH / 2;
+        float height = t.h() / PX, front = z + depth / 2, back = z - depth / 2;
         float u0 = t.u() / aw, v0 = t.v() / ah, u1 = (t.u() + t.w()) / aw, v1 = (t.v() + t.h()) / ah;
         quads.upright(left, front, left + t.w() / PX, front, y0, y0 + height, u0, v0, u1, v1);
         quads.upright(left, back, left + t.w() / PX, back, y0, y0 + height, u0, v0, u1, v1);

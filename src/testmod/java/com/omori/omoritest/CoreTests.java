@@ -145,6 +145,14 @@ final class CoreTests {
     }
 
     /** The sections the test mod's own constructor held, in their order. */
+    /** How many things of style 14 a map has, when no two of them stand at one left and top; else -1. */
+    static long decorApart(int id) {
+        var decor = Headspace.map(id).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).toList();
+        long apart = decor.stream().map(t -> t.left() + "," + t.top()).distinct().count();
+        LOGGER.info("[OMORITEST] map {}: {} things of style 14 at {} places", id, decor.size(), apart);
+        return apart == decor.size() ? decor.size() : -1;
+    }
+
     static void sectionsOne(Minecraft mc, int startingGuiScale) {
         section("stats");
         // (Its knife the SHINY KNIFE, as these numbers have it: the world's own OMORI may carry another by now, ABBI's RED KNIFE.)
@@ -2424,6 +2432,37 @@ final class CoreTests {
         step(30, () -> screenshot("omoritest_house_chair_back.png"));
         commands(1, forestTp(98, 13.5F, 10.75F, 1, 180, 35));
         step(30, () -> screenshot("omoritest_house_candle.png"));
+        // The third round (2026-12-13): the candle a thing a pixel thick turning to whoever looks, the cloth whole and
+        // symmetric under it; the chair as the first round's, its back in the seat's picture; the lamp cut alone.
+        commands(1, forestTp(98, 13.5F, 10.4F, 1, 180, 20));
+        step(30, () -> screenshot("omoritest_house_candle_near.png"));
+        commands(1, forestTp(98, 14.9F, 10.5F, 1, 130, 15));
+        step(30, () -> screenshot("omoritest_house_candle_side.png"));
+        commands(1, forestTp(98, 14.5F, 10.8F, 1, 180, 15));
+        step(30, () -> screenshot("omoritest_house_chair.png"));
+        commands(1, forestTp(98, 13.7F, 8.8F, 1, -40, 25));
+        step(30, () -> screenshot("omoritest_house_chair_back.png"));
+        commands(1, forestTp(98, 15, 10.3F, 1, 125, 20));
+        step(30, () -> screenshot("omoritest_house_chair_se.png"));
+        // (The room's inside begins at the north wall's face, tile 6: a camera at tile 5 is behind the wall.)
+        commands(1, forestTp(98, 12.5F, 7.8F, 1, 180, 15));
+        step(30, () -> screenshot("omoritest_house_lamp.png"));
+        until(5, "the candle a thing a pixel thick (style 16, HsMap.Thing.thin) on the desk's tile 13,9, its ground raised 9 px for it", () -> Headspace.map(98).things.stream()
+                .filter(com.omori.omorimod.headspace.HsMap.Thing::thin).count() == 1 && Math.abs(Headspace.map(98).raised(13, 9) - 9 / 16F) < 1e-4F);
+        serverCheck(1, "only air over tile 10,8 (the user's ghost collision at 69652.62 1.00 18.30: BASIL_SOMETHING, a talk event, had been read as a way to map 148 and sealed)", player -> {
+            HsWorld.Placement at = HsWorld.placement(98);
+            boolean air = true;
+            for (int dy = 1; dy <= 3; dy++) {
+                for (int dx = 0; dx < 2; dx++) {
+                    for (int dz = 0; dz < 2; dz++) {
+                        air &= player.level().getBlockState(new BlockPos(at.blockX(10) + dx, at.y() + dy, at.blockZ(8) + dz)).isAir();
+                    }
+                }
+            }
+            boolean noWay = Headspace.map(98).transfers.stream().noneMatch(t -> t.map() == 148);
+            LOGGER.info("[OMORITEST] house: tile 10,8 all air {}, no way to map 148 {}", air, noWay);
+            return air && noWay;
+        });
         commands(1, forestTp(98, 13.2F, 8.6F, 1, -140, -10));
         step(30, () -> screenshot("omoritest_house_big_plant.png"));
         until(5, "the plants turn to whoever looks (things of style 14 not fixed: HsMap.Thing.fixed)", () -> Headspace.map(98).things.stream()
@@ -2455,7 +2494,7 @@ final class CoreTests {
             var built = com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get();
             int pots = 0, potsOpen = 0;
             for (var thing : Headspace.map(98).things) {
-                if (!thing.decor()) continue;
+                if (!thing.decor() || thing.thin()) continue;
                 pots++;
                 var pot = player.level().getBlockState(new BlockPos(at.blockX(0) + Math.floorDiv(thing.left() + thing.w() / 2, 16), at.y() + 1, at.blockZ(0) + Math.floorDiv(thing.planeZ() + 1, 16)));
                 potsOpen += pot.is(built) ? 0 : 1;
@@ -2485,17 +2524,19 @@ final class CoreTests {
         step(OmoriTestMod.seenAfter(99, 16, 24) + 210, () -> screenshot("omoritest_flat_99_above.png"));
         commands(1, forestTp(99, 22.5F, 18, 1, 180, 15));
         step(30, () -> screenshot("omoritest_flat_99_flowers.png"));
-        until(5, "map 99: 510 things of style 14 (101 stood up), its ground's flat copies painted out",
-                () -> Headspace.map(99).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).count() == 510
-                        && com.omori.omorimod.client.HeadspaceGrounds.erased(99) > 0);
+        // (The second round, 2026-12-13: the first had stood up 433 pictures of several flowers or tufts each, most over
+        // things standing there already: "se estan tomando 3 flores como 1 solo sprite [...] se han rehecho todos los
+        // modelos 3d de nuevo y estan ahora sobrepuestos con los que ya existian". Now one thing a flower or a tuft, each
+        // on its own foot, none twice: FlatDecor split, then write over the ground with the standing ones painted out.)
+        until(5, "map 99: 499 things of style 14 (56 of several flowers split into 137, 9 flat ones stood up), no two at one left/top, its ground's flat copies painted out",
+                () -> decorApart(99) == 499 && com.omori.omorimod.client.HeadspaceGrounds.erased(99) > 0);
         // Map 105 (the station): the flowers by the lamp, and ABBI's TENTACLE now beside them.
         commands(1, forestTp(105, 11.5F, 22, 1, 180, 10));
         step(OmoriTestMod.seenAfter(105, 11, 22) + 60, () -> screenshot("omoritest_flat_105_flowers.png"));
         commands(1, forestTp(105, 13.5F, 35.5F, 1, 180, 10));
         step(30, () -> screenshot("omoritest_flat_105_tentacle.png"));
-        until(5, "map 105: 187 things of style 14 (39 stood up), its ground painted out",
-                () -> Headspace.map(105).things.stream().filter(com.omori.omorimod.headspace.HsMap.Thing::decor).count() == 187
-                        && com.omori.omorimod.client.HeadspaceGrounds.erased(105) > 0);
+        until(5, "map 105: 202 things of style 14 (25 split into 69, 10 stood up), no two at one left/top, its ground painted out",
+                () -> decorApart(105) == 202 && com.omori.omorimod.client.HeadspaceGrounds.erased(105) > 0);
         serverCheck(1, "ABBI's TENTACLE at map 105's tile 13,32 (the user's spot), none at 17,16", player -> {
             HsWorld.Placement at = HsWorld.placement(105);
             var tentacle = com.omori.omorimod.whitespace.WhiteSpaceBlocks.object(WhiteSpaceObject.NR_TENTACLE);
@@ -2515,11 +2556,11 @@ final class CoreTests {
         step(OmoriTestMod.seenAfter(102, 20, 9) + 60, () -> screenshot("omoritest_flat_102.png"));
         commands(1, forestTp(104, 6.5F, 11, 1, 180, 15));
         step(OmoriTestMod.seenAfter(104, 6, 11) + 60, () -> screenshot("omoritest_flat_104.png"));
-        until(5, "the ten maps' things as written: 736, 1898, 999, 1810, 521, 185, 2292, 172, 634, 608",
-                () -> Headspace.map(92).things.size() == 736 && Headspace.map(95).things.size() == 1898 && Headspace.map(96).things.size() == 999
-                        && Headspace.map(99).things.size() == 1810 && Headspace.map(100).things.size() == 521 && Headspace.map(102).things.size() == 185
-                        && Headspace.map(103).things.size() == 2292 && Headspace.map(104).things.size() == 172 && Headspace.map(105).things.size() == 634
-                        && Headspace.map(117).things.size() == 608);
+        until(5, "the ten maps' things as written: 711, 1881, 1038, 1799, 495, 181, 2273, 174, 649, 636",
+                () -> Headspace.map(92).things.size() == 711 && Headspace.map(95).things.size() == 1881 && Headspace.map(96).things.size() == 1038
+                        && Headspace.map(99).things.size() == 1799 && Headspace.map(100).things.size() == 495 && Headspace.map(102).things.size() == 181
+                        && Headspace.map(103).things.size() == 2273 && Headspace.map(104).things.size() == 174 && Headspace.map(105).things.size() == 649
+                        && Headspace.map(117).things.size() == 636);
         // Map 96: MARI's picnic blanket, nothing unseen on it, walked across.
         commands(1, forestTp(96, 11.5F, 22, 1, 0, 25));
         step(OmoriTestMod.seenAfter(96, 11, 22) + 60, () -> screenshot("omoritest_flat_96_picnic.png"));

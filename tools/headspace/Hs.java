@@ -2387,13 +2387,14 @@ public class Hs {
         for (JsonElement e : data.getAsJsonArray("events")) {
             if (e.isJsonNull()) continue;
             JsonObject ev = e.getAsJsonObject();
-            // (DADDY LONGLEGS's: talked to, after the end of the LOST FOREST he takes OMORI back; no way anyone walks into.
-            // MARI's at a picnic and a map's INITIALIZE likewise: talked to, or run as the map starts; map 96's "Mari"
-            // became a way to map 87, which the mod doesn't have, so its tile was sealed: an unseen block on the blanket.)
-            String name = ev.get("name").getAsString();
-            if (name.equals("daddy") || name.equals("Mari") || name.equals("INITIALIZE")) continue;
             for (JsonElement pe : ev.getAsJsonArray("pages")) {
                 JsonObject page = pe.getAsJsonObject();
+                // Only a page one walks into (OMORI's triggers: 1 player touch, 2 event touch). A page run by talking (0:
+                // DADDY LONGLEGS's, MARI's at her picnic, "BASIL_SOMETHING" in BASIL's house) or as the map starts (3, 4: a
+                // map's INITIALIZE) is no way anyone walks into; taken for one, its tile was sealed where the mod lacks its
+                // map (96's "Mari" to map 87: an unseen block on the blanket; 98's "BASIL_SOMETHING" to 148, 2026-12-13).
+                int trigger = page.has("trigger") ? page.get("trigger").getAsInt() : 1;
+                if (trigger != 1 && trigger != 2) continue;
                 StringBuilder notes = new StringBuilder(ev.get("note").getAsString());
                 int[] vals = {-1, -1, -1, -1};
                 int face = 0;

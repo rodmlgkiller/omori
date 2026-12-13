@@ -74,6 +74,8 @@ final class BasilHouse {
     static final int FIRE_UPPER = 0, FIRE_LOWER = 1;
     /** The things' style: standing, turning to whoever looks, walked through (HsMap.Thing.decor). */
     static final int DECOR = 14;
+    /** HsMap.Thing.thin: decor a pixel thick (the candle on the desk). */
+    static final int THIN = 16;
 
     final Tmap m;
     final Mesh mesh;
@@ -91,6 +93,8 @@ final class BasilHouse {
     final Img floorTile;
     /** The plants that are the map's things: {picture (placed), left, top}. */
     final List<Object[]> plants = new ArrayList<>();
+    /** The map's "raised": tiles whose ground is raised for the things standing on them ([tx, ty, sixteenths]). */
+    final List<int[]> raised = new ArrayList<>();
     final List<String> notes = new ArrayList<>();
     /** Pixels made of the map's own paper, floor and colours where OMORI draws nothing (walls, ceiling, the furniture's sides). */
     int madeUp;
@@ -170,19 +174,6 @@ final class BasilHouse {
     Img plain(int w, int h, int argb) {
         madeUp += w * h;
         return Img.flat(w, h, argb | 0xFF000000);
-    }
-
-    /** A picture widened to w by repeating its last column (a seat's stripes going on under its back). */
-    Img widen(Img img, int w) {
-        Img o = new Img(w, img.h);
-        o.blit(img, 0, 0);
-        for (int x = img.w; x < w; x++) {
-            for (int y = 0; y < img.h; y++) {
-                o.set(x, y, img.get(img.w - 1, y));
-            }
-        }
-        madeUp += (w - img.w) * img.h;
-        return o;
     }
 
     /** The paper with its skirting, wpx wide, from that phase (px along the wall: its stripes go on from face to face). */
@@ -539,6 +530,16 @@ final class BasilHouse {
         mesh.box(387 * PX, 0, ZN, 413 * PX, tall, ZN + deep, lid, front, null, column(front, 1, 10, 11), column(front, 1, 10, 11));
         mesh.solid(387 * PX, 0, ZN, 413 * PX, tall, ZN + deep);
         Img lamp = g2.sub(391, 160, 18, 26);
+        // (Only the lamp: the dresser's top, drawn on under its foot, is not cut with it. The second round's was: the
+        // user's "el sprite de la lampara ha recortado tambien parte de un rectangulo de la mesa por error", 2026-12-13.)
+        for (int y = 0; y < lamp.h; y++) {
+            for (int x = 0; x < lamp.w; x++) {
+                int c = lamp.get(x, y);
+                if (c == pink || c == edge || c == last) {
+                    lamp.set(x, y, 0);
+                }
+            }
+        }
         mesh.sprite(lamp, 400 * PX, tall, ZN + 5 * PX, 4 * PX, false);
         mesh.solid(391 * PX, tall, ZN + 3 * PX, 409 * PX, tall + 26 * PX, ZN + 7 * PX);
         mark(lamp);
@@ -609,26 +610,32 @@ final class BasilHouse {
                 }
             }
         }
+        // The cloth made whole under the candle, symmetric as OMORI draws it (about its middle column, x 431, and its
+        // middle row, between 302 and 303: the user's "todavia se esta rompiendo el sprite del pañuelo que debe ser
+        // simetrico y su borde rojo es cortado por una mancha blanca en el borde ya que la vela cubre esa parte en el
+        // juego original", 2026-12-13; the second round took each row's nearest pixel, and the flame's white got into the
+        // diamond's red border): each pixel under the candle from its mirror across the middle column, else across the
+        // middle row, else from any pixel of the cloth as far from the middle (the diamond's rings run by |dx| + |dy|),
+        // else the inner diamond's pale pink.
         int inner = g2.get(427, 303), repaired = 0;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 if (!isCandle[y][x]) {
                     continue;
                 }
-                int fill;
-                if (Math.abs(x0 + x - cx) + Math.abs(y0 + y - cy) <= 5) {
-                    fill = inner;
-                } else {
-                    int l = x, r = x;
-                    while (l >= 0 && isCandle[y][l]) {
-                        l--;
-                    }
-                    while (r < w && isCandle[y][r]) {
-                        r++;
-                    }
-                    fill = x - l <= r - x ? g2.get(x0 + l, y0 + y) : g2.get(x0 + r, y0 + y);
+                int gx = x0 + x, gy = y0 + y;
+                int fill = clothAt(2 * cx - gx, gy, isCandle, x0, y0, w, h);
+                if (fill == 0) {
+                    fill = clothAt(gx, 605 - gy, isCandle, x0, y0, w, h);
                 }
-                cloth.set(x0 + x - 416, y0 + y - 289, fill);
+                for (int yy = 289; yy < 321 && fill == 0; yy++) {
+                    for (int xx = 416; xx < 448 && fill == 0; xx++) {
+                        if (2 * Math.abs(xx - cx) + Math.abs(2 * yy - 605) == 2 * Math.abs(gx - cx) + Math.abs(2 * gy - 605)) {
+                            fill = clothAt(xx, yy, isCandle, x0, y0, w, h);
+                        }
+                    }
+                }
+                cloth.set(gx - 416, gy - 289, fill == 0 ? inner : fill);
                 repaired++;
             }
         }
@@ -646,57 +653,53 @@ final class BasilHouse {
                 mesh.box(x, 0, z, x + 4 * PX, legTall, z + 0.25, null, leg, leg, leg, leg);
             }
         }
-        mesh.sprite(candle, 431.5 * PX, top, 19, 4 * PX, false);
+        // The candle a thing of the map, a pixel thick and turning to whoever looks (the user's "la vela [...] debe tener
+        // solo una profundida de 1 pixel, seguir la camara del jugador"; HsMap.Thing.thin), standing on the desk's top:
+        // its tile's ground raised the desk's 9 px for things (the map's "raised").
+        plants.add(new Object[]{candle, x0, y0, THIN});
+        raised.add(new int[]{cx / 32, (y0 + h - 1) / 32, 9});
         mark(416, 289, 448, 327);
+    }
+
+    /** A pixel of the desk's cloth, if not under the candle (its rect at (x0, y0), w by h, isCandle its pixels), else 0. */
+    int clothAt(int gx, int gy, boolean[][] isCandle, int x0, int y0, int w, int h) {
+        if (gx < 416 || gx >= 448 || gy < 289 || gy >= 321) {
+            return 0;
+        }
+        if (gx >= x0 && gx < x0 + w && gy >= y0 && gy < y0 + h && isCandle[gy - y0][gx - x0]) {
+            return 0;
+        }
+        return g2.get(gx, gy);
     }
 
     /**
      * The chair (113 at (14, 9)), facing the desk: its seat drawn x 456..468 (thirteen px: its top y 300..311 over its
      * front edge 311..313) on legs 313..318 (six px), its back the post x 467..471 from the floor up to y 290 on its east
-     * side (OMORI sees the near post only). Built as a chair is (the user's "falta hacer las uniones del respaldo ya que
-     * ahora en su lugar hay 2 rectangulos negros que no siguen la estructura de una silla", 2026-12-13, with a pixel-art
-     * chair as the example: the first round's back was a panel as deep as the seat): two posts of the drawn post's
-     * picture, 4 px by 3, at the seat's two east corners, from the floor to the top (its east legs under the seat); two
-     * slats of the same picture between them, 3 px by 5, 22..27 and 14..19 px up; the seat a board two px thick from the
-     * west legs to the posts' east side, its drawn stripes going on under the back; the posts standing on the seat and
-     * under it, never through it (no two faces in one plane: the first round's post went through the seat's top, and
-     * their pixels fought).
+     * side (OMORI sees the near post only). As the first round had it (the user's "deja las proporciones de la silla como
+     * estaban antes y el respaldo tambien pero ahora con la misma textura que el asiento", 2026-12-13, after a round of
+     * posts and slats): the seat a board two px thick on its two west legs, its back one panel, the post's 4 px wide and
+     * the seat's depth, from the floor to the top, every face of it the seat's own picture (cut or repeated, never
+     * stretched). The seat is the drawn seat's eleven west columns (its two east ones are the post's) and ends where the
+     * panel begins, so no face of the one lies in a plane of the other (the first round's seat went on under the panel
+     * and their south faces fought: the user's "pixeles de z fighting entre el respaldo y el asiento").
      */
     void chair() {
-        double seatY = 0.5, seatThick = 2 * PX, z0 = 19.125, z1 = 19.8125, backTall = 28 * PX, postDeep = 3 * PX;
-        double sx0 = 456 * PX, sx1 = 471 * PX, px0 = 467 * PX, px1 = 471 * PX;
-        Img seat = widen(g2.sub(456, 300, 11, 11), 15), edge = widen(g2.sub(456, 311, 11, 2), 15);
+        double seatY = 0.5, seatThick = 2 * PX, z0 = 19.125, z1 = 19.8125, backTall = 28 * PX;
+        Img seat = g2.sub(456, 300, 11, 11), edge = g2.sub(456, 311, 11, 2);
         mesh.shade = 1;
-        mesh.box(sx0, seatY - seatThick, z0, sx1, seatY, z1, seat, edge, column(edge, 6, 15, 2), column(edge, 6, 11, 2), column(edge, 6, 11, 2));
+        mesh.box(456 * PX, seatY - seatThick, z0, 467 * PX, seatY, z1, seat, edge, column(edge, 6, 11, 2), null, column(edge, 6, 11, 2));
         Img leg = g2.sub(456, 313, 4, 5).loose();
         madeUp += 4 * 5 * 8;
         for (double z : new double[]{z0, z1 - 0.25}) {
             mesh.box(456 * PX, 0, z, 460 * PX, seatY - seatThick, z + 0.25, null, leg, leg, leg, leg);
         }
-        Img post = g2.sub(467, 290, 4, 28);
-        madeUp += 4 * 28 * 4;
-        for (double z : new double[]{z0, z1 - postDeep}) {
-            // (Under the seat its leg, the drawn post's last rows; over it the post, its first.)
-            mesh.box(px0, 0, z, px1, seatY - seatThick, z + postDeep, null, post.sub(0, 22, 4, 6), post.sub(0, 22, 4, 6), column(post, 1, 3, 6), column(post, 1, 3, 6));
-            mesh.box(px0, seatY, z, px1, backTall, z + postDeep, plain(4, 3, post.get(1, 0)), post.sub(0, 0, 4, 20), post.sub(0, 0, 4, 20), column(post, 1, 3, 20), column(post, 1, 3, 20));
-        }
-        for (int[] s : new int[][]{{22, 27}, {14, 19}}) {
-            Img slat = post.sub(0, 28 - s[1], 4, s[1] - s[0]).loose().tile(5, s[1] - s[0]);
-            madeUp += 5 * (s[1] - s[0]) * 2;
-            mesh.box(px0 + 0.5 * PX, s[0] * PX, z0 + postDeep, px1 - 0.5 * PX, s[1] * PX, z1 - postDeep, plain(3, 5, post.get(1, 0)), null, null, slat, slat);
-        }
-        mesh.solid(sx0, 0, z0, sx1, seatY, z1);
-        mesh.solid(px0, 0, z0, px1, backTall, z1);
+        Img back = seat.loose();
+        madeUp += 4 * 11 + 2 * 4 * 28 + 2 * 11 * 28;
+        mesh.box(467 * PX, 0, z0, 471 * PX, backTall, z1, Mesh.fit(back, 4, 11), Mesh.fit(back, 4, 28), Mesh.fit(back, 4, 28), Mesh.fit(back, 11, 28), Mesh.fit(back, 11, 28));
+        mesh.solid(456 * PX, 0, z0, 471 * PX, seatY, z1);
+        mesh.solid(467 * PX, 0, z0, 471 * PX, backTall, z1);
         mark(456, 290, 471, 318);
     }
-
-    /**
-     * The pot hanging from the ceiling (171 at (13, 4), its strings up col 13 to the top of the picture): the pot, square
-     * slices, its bottom 2.5 blocks up (where its drawn foot says, at the wall) and half a block south of the wall, its
-     * leaves flat on it, three strings up from its rim into the ceiling, 3 px north of the leaves' plane (in it they
-     * fought: the user's "mueve las cuerdas un poco hacia atras", 2026-12-13); the one dark green pixel OMORI has at the
-     * leaves' west end (426, 140) taken out (the user's "un extraño pixel verde oscuro").
-     */
     void hangingPot() {
         double bottom = 2.5, cz = ZN + 0.5, cx = 432.5 * PX;
         Img pic = g2.sub(425, 136, 15, 16);
@@ -851,7 +854,7 @@ final class BasilHouse {
         List<int[]> things = new ArrayList<>();
         for (Object[] p : plants) {
             Img pic = (Img) p[0];
-            things.add(new int[]{atlas.add(pic.hard().loose()), pic.w, pic.h, (int) p[1], (int) p[2]});
+            things.add(new int[]{atlas.add(pic.hard().loose()), pic.w, pic.h, (int) p[1], (int) p[2], p.length > 3 ? (int) p[3] : DECOR});
         }
         atlas.pack(256);
         Img sheet = atlas.image();
@@ -859,7 +862,7 @@ final class BasilHouse {
         JsonArray arr = new JsonArray();
         for (int[] t : things) {
             JsonArray a = new JsonArray();
-            for (int v : new int[]{atlas.ax[t[0]], atlas.ay[t[0]], t[1], t[2], t[3], t[4], t[4] + t[2] - 1, t[1] / 2, DECOR}) {
+            for (int v : new int[]{atlas.ax[t[0]], atlas.ay[t[0]], t[1], t[2], t[3], t[4], t[4] + t[2] - 1, t[1] / 2, t[5]}) {
                 a.add(v);
             }
             arr.add(a);
@@ -876,6 +879,18 @@ final class BasilHouse {
         }
         json.remove("builtArea");
         json.add("builtArea", area);
+        json.remove("raised");
+        if (!raised.isEmpty()) {
+            JsonArray r = new JsonArray();
+            for (int[] e : raised) {
+                JsonArray a = new JsonArray();
+                for (int v : e) {
+                    a.add(v);
+                }
+                r.add(a);
+            }
+            json.add("raised", r);
+        }
         JsonArray cells = json.getAsJsonArray("cells");
         StringBuilder row = new StringBuilder(cells.get(DOOR_Y).getAsString());
         row.setCharAt(DOOR_X, '.');

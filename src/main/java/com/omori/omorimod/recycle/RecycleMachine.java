@@ -159,8 +159,8 @@ public final class RecycleMachine {
             () -> new ItemStack(ModItems.KEYS.get('P').get()), 'P');
     /**
      * After PYREFLY FOREST's: what the sea is made of (128 kelp, 24 ink sacs, 32 sea pickles, 48 prismarine shards, 4
-     * nautilus shells: an ocean monument's, a reef's, the drowned's, as hard to find as PYREFLY FOREST's): the KEY S (OMORI
-     * has it by the DEEP WELL), and NORTH COAST, the beach, comes back (its fear of drowning, then the sea under it:
+     * nautilus shells: an ocean monument's, a reef's, the drowned's, as hard to find as PYREFLY FOREST's): the KEY B (the user's, 2026-12-13: OMORI
+     * has the KEY S by the DEEP WELL, but this world's spawn has an S already), and NORTH COAST, the beach, comes back (its fear of drowning, then the sea under it:
      * deepwell/DeepWell).
      */
     private static final Request OCEAN_REQUEST = new Request(List.of(Need.of(() -> net.minecraft.world.item.Items.KELP, 128),
@@ -168,7 +168,7 @@ public final class RecycleMachine {
             Need.of(() -> net.minecraft.world.item.Items.SEA_PICKLE, 32),
             Need.of(() -> net.minecraft.world.item.Items.PRISMARINE_SHARD, 48),
             Need.of(() -> net.minecraft.world.item.Items.NAUTILUS_SHELL, 4)),
-            () -> new ItemStack(ModItems.KEYS.get('S').get()), 'S');
+            () -> new ItemStack(ModItems.KEYS.get('B').get()), 'B');
     /** All it asks for, in turn. */
     public static final List<Request> REQUESTS = java.util.stream.Stream.concat(UP_TO_TV_GIRL.stream(),
             java.util.stream.Stream.of(PYREFLY_REQUEST, OCEAN_REQUEST)).toList();

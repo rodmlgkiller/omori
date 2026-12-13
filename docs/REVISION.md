@@ -1013,3 +1013,77 @@ cordenada /execute in omori:vast_forest run tp @s 4120.53 4.00 346.82 -132.46 85
   are laid again).
 - Checked: test section flat_decor (CoreTests), 0 failures on 2026-12-13: the views above, the things counts of the ten maps as written, 510 and 187 things of style 14 in 99 and 105 with their grounds painted out at load, the TENTACLE block at 105 (13,32) and none at (17,16), no way to map 87 from 96 and only air over its tile (11,24), the blanket walked across in survival. Sheet: `docs/basil/12_flores_planas.png` (the user's two screenshots beside the same places now, and the other maps).
 
+
+### The KEY B, the house's ghost collision, lamp, chair, candle and cloth, and the flowers cut apart: the user's report of 2026-12-13 (the user away: the decisions marked are mine)
+
+The user's words: "cambia la s de la ultima peticion por la "B", en la cordenada /execute in omori:vast_forest run tp @s
+69652.62 1.00 18.30 541.27 28.43 hay una colision fantasma el sprite de la lampara ha recortado tambien parte de un
+rectangulo de la mesa por error / deja las proporciones de la silla como estaban antes y el respaldo tambien pero ahora
+con la misma textura que el asiento / IMportante error grave ahora ya estan bien 3d los sprites de plantas steas flores
+etc salvo por 2 cosas / 1 se estan tomando 3 flores como 1 solo sprite y se esta representando con 1 floor en el suelo
+y las otras 2 flotando en el aire cuando deberian estar las 3 tocando el suelo como sprites/modelos individuales / 2:
+se han rehecho todos los modelos 3d de nuevo y estan ahora sobrepuestos con los que ya existian, elimina los nuevos y
+arregla los antiguos para que se representen como modelos individuales tocando el suelo en vez de un bloque de varios
+objetos en 1" (two screenshots: the lamp on the dresser with a pink piece of the dresser's top under it, outlined; the
+standing flowers of a forest map); then "y un detalle muy pequeño la vela que hay en la mesa de la casa de basil debe
+tener solo una profundida de 1 pixel, seguir la camara del jugador, y todavia se esta rompiendo el sprite del pañuelo
+que debe ser simetrico y su borde rojo es cortado por una mancha blanca en el borde ya que la vela cubre esa parte en el
+juego original".
+
+- The KEY B: the RECYCLING MACHINE's OCEAN request (`RecycleMachine.OCEAN_REQUEST`) gives the KEY B instead of the S
+  (OMORI has the S by the DEEP WELL, but this world's spawn has an S already); test ocean_request (DeepWellTests).
+- The ghost collision: map 98's tile (10, 8), three blocks north of the user's spot. OMORI's event "BASIL_SOMETHING"
+  there (talked to: trigger 0) has a page that sets a transfer to map 148, which `Hs.transfers` took for a way one walks
+  into; the mod has no map 148, so `Headspace.blockedWay` sealed the tile with three unseen blocks. MY DECISIONS: the
+  rule, not the name: `Hs.transfers` keeps only pages with trigger 1 (player touch) or 2 (event touch), so talked-to
+  events ("daddy", "Mari", "BASIL_SOMETHING") and the ones run as the map starts ("INITIALIZE", 3 and 4) are never
+  ways; the way dropped from `98.json` by hand (BasilHouse keeps a json's transfers), and map 92's "SHAWN" (to 490)
+  likewise, read as a talk event by its name alone (no Map092.json fetched). The ways to maps the mod doesn't have that
+  remain are the maps' genuine edges (89 to 88, 90 to 91, 92 to 95 and 89, 99/102/103 to 426, 105 to 327, 117 to 325,
+  153/160 to 433 and 336) and BLACK SPACE's (454, 456, 458, 460, 463, 505): left as they are. A world already made
+  loses the three blocks when its server next starts (every tile's blocks are laid again).
+- The lamp (`BasilHouse.dresser`): the dresser's top colours (its pink, its edge and its last row) are taken out of the
+  lamp's picture, so the lamp stands alone and the lid shows under it. MY DECISION: dropped, not repainted: the
+  dresser's lid is there behind, whole (its pixels under the lamp were already made pink).
+- The chair (`BasilHouse.chair`): as the first round had it, the seat a board two px thick on its two west legs and the
+  back one panel, the post's 4 px wide and the seat's depth, from the floor to the top, every face of it the seat's own
+  picture (cut or repeated, never stretched). MY DECISIONS: the seat is the drawn seat's eleven west columns (its two
+  east ones are the post's in OMORI's drawing) and ends where the panel begins, so it looks as the first round's did
+  (the panel hid those two columns) with no face in another's plane (the first round's seat went on under the panel
+  and their south faces fought, the user's "pixeles de z fighting" of the second round); the panel's top the seat's
+  picture too.
+- The flowers (`tools/headspace/FlatDecor`, README there). Two faults in the first round (92f9ea5): its scan ran on the
+  raw ground file, where the standing things' pixels remain (the mod paints them out only at load), and it took for
+  "a thing there" only one of the same size, so 433 pictures were stood up, most over tufts and flowers standing there
+  already; and its pictures came from the clearing's whole tiles and the three-flower tile, several things in one
+  picture, the lowest on the ground and the rest in the air. Undone: the ten maps' things and atlases put back as
+  before 92f9ea5 (their other data kept: the picnic's way, this round's). Then `FlatDecor.cut`: a picture cut into its
+  objects, a flower a head with the leaves reached from it (touching leaves to the nearest foot, touching heads told
+  apart by the kinds of flower learnt from the DECOR tiles), tufts within 2 px together, as Hs cuts a tile. `split` on
+  the VAST FOREST's maps (89, 90, 92, 95, 96, 97, 99, 100, 101, 102, 103, 104, 105, 117): 326 things of several flowers
+  or tufts replaced by 840, one a flower, a tuft or a jar, each on its own foot (the three flowers 25x18 into 3, the
+  pairs 19x17 / 19x18 / 20x20 into 2, the clearing's 30x28 tufts into 3, 26x22 into 3, 24x26 and 32x24 into 2, the
+  jars into 3); then `write` on the ten hand-painted grounds with the standing things painted out first: 36 flat ones
+  stood up (99: 9, 102: 3, 104: 9, 105: 10, 117: 5; the rest of the 433 had been duplicates), nothing it knows left
+  flat; no two things of style 14 at one left and top in any of the ten (92 has two pairs from before, untouched).
+  MY DECISIONS: the split run on every VAST FOREST map, not only the ten (the clumps were Hs's own tiles' parts
+  everywhere); map 97's 22x18 potted plant and the shoe kept whole (one object each); the cut's leaf and blade colours
+  are the VAST FOREST's, so PYREFLY FOREST's maps are left alone again (asked in the last report: their tileset is
+  needed, not downloaded without the user's word); BLACK SPACE's left alone.
+- The candle (`BasilHouse.desk`): a thing of the map of a new style, 16 (`HsMap.Thing.thin`: decor, walked through and
+  turning to whoever looks, drawn a pixel thick where the others get four: `HeadspaceAnchorRenderer.addThing`),
+  standing on the desk's top by the map's `"raised"` (the desk's tile (13, 9) raised 9 px for things, the ground the
+  built maps already know). MY DECISIONS: a style of its own rather than a flag, generic (any map may have thin
+  things); the raised tile is the candle's only (the server rounds raised ground up for events and trunks: nothing
+  else stands on that tile).
+- The cloth (`BasilHouse.desk`, `clothAt`): each pixel under the candle from its mirror across the diamond's middle
+  column (x 431), else across its middle row (between 302 and 303), else from any pixel of the cloth as far from the
+  middle (the diamond's rings run by |dx| + |dy|), else the inner diamond's pale pink; so its red border runs whole and
+  the flame's white no longer gets into it (the second round took each row's nearest pixel). MY DECISION: that order.
+- Checked: test sections basil_house, flat_decor and ocean_request (CoreTests, DeepWellTests), 0 failures on
+  2026-12-13 (runs r3 and r4): the candle a thing of style 16 on tile (13, 9) raised 9 px, tile (10, 8) all air and
+  no way to map 148, the room's 16 things (15 plants and the candle) and its model, in and out by the door; 499 and 202
+  things of style 14 in maps 99 and 105 with no two at one left and top and their grounds painted out at load, the ten
+  maps' things as written (711, 1881, 1038, 1799, 495, 181, 2273, 174, 649, 636); the KEY B set down by the chute.
+  Sheet: `docs/basil/13_tercera_ronda.png` (the user's two screenshots beside the same things now, the cut of each
+  picture into its objects, the candle, the chair from three sides, the nine flat flowers of map 99).

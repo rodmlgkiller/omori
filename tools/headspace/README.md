@@ -195,25 +195,50 @@ new ones once it is started again.
 
       java -cp gson.jar tools/headspace/Watermelon.java <workDir> <omori/src/main/resources/assets/omori>
 
-## Grass and flowers lying flat in the grounds (`FlatDecor.java`)
+## Grass and flowers lying flat in the grounds, and clumps of them (`FlatDecor.java`)
 
 The grounds painted by hand (`Hs.USER_GROUND`) are never written again, so whatever `Hs` learnt to stand up after they
-were painted (the three flowers of DW_VastForest 6,20, among others) lay flat in them, and the mod paints out of a
-ground only what stands on it already (client/HeadspaceGrounds.erase: a thing's picture where the ground shows it pixel
-for pixel). `FlatDecor.java` looks for every known picture (each DECOR tile's parts, cut as `Hs` cuts them from
-`DW_VastForest.png`, and every style-14 thing's picture of every map) in each map's ground at every offset, pixel for
-pixel, biggest first and never twice over the same pixels, and with `write` adds a thing of style 14 for each match that
-has no thing just there (its picture put at the bottom of the map's things atlas unless the map has it; the atlas grown
-to the next power of two when full). The ground files are not touched: the mod's loader paints the flat copies out
-(`HeadspaceGrounds.erased(id)` says how many pixels, for the tests). Run on 2026-12-13 for 92, 95, 96, 99, 100, 102,
-103, 104, 105 and 117: 433 stood up, nothing it knows left flat. Not run on PYREFLY FOREST's maps (152..163, 349..354:
-their tufts and flowers lie flat too, and DW_Pyrefly's pictures are needed to find them all) nor on BLACK SPACE's (what
-lies flat there lies flat on purpose, `Hs.FLAT_AREAS`). Without ids it looks at every map and only reports (a sheet per
-map with flat ones in `outDir`, boxed in their ground, and `report.txt`).
+were painted lay flat in them, and the mod paints out of a ground only what stands on it already
+(client/HeadspaceGrounds.erase: a thing's picture where the ground shows it pixel for pixel). And some pictures held
+several things (DW_VastForest's tile of three flowers, 6,20; two flowers whose leaves or heads touch; the clearing's
+three tufts and three jars): stood up as one picture, the lowest touched the ground and the others hung in the air
+(the user, 2026-12-13: "se estan tomando 3 flores como 1 solo sprite y se esta representando con 1 floor en el suelo y
+las otras 2 flotando en el aire cuando deberian estar las 3 tocando el suelo como sprites/modelos individuales").
+
+`FlatDecor.cut` cuts a picture into its objects: a flower is a head (its own colours, four-connected, its white lights
+with it) with the leaves and stem reached from it through the leaf colours; where two flowers' leaves touch, each leaf
+pixel goes to the flower whose foot is nearest; where two heads touch, they are told apart by the kinds of flower learnt
+from the DECOR tiles (each single flower's head colours); what is left (a tuft's blades, leaves of no head) stands
+together within 2 px, as `Hs` cuts a tile; specks under 4 px join what is within 2 px, else are left out. The colours
+that tell leaves (`LEAF`) and blades (`TEAL`) are the VAST FOREST's: a picture with none of them (a pot, a jar) is cut
+by four-connection alone, and PYREFLY FOREST's flowers would not be cut right.
+
+Three jobs, all on the mod's data (the ground files are never touched):
+
+- `split ids...`: every style-14 thing of those maps whose picture cuts into two or more objects is replaced by one
+  thing an object, each standing where its own foot is drawn (its sub-picture put in the map's things atlas unless it
+  is there). Run on 2026-12-13 for the VAST FOREST's maps 89, 90, 92, 95, 96, 97, 99, 100, 101, 102, 103, 104, 105 and
+  117: 326 things split into 840 (the 25x18 three flowers into 3, the 19x17 / 19x18 / 20x20 pairs into 2, the
+  clearing's 30x28 three tufts into 3, 26x22 into 3, 24x26 and 32x24 into 2, the three jars into 3).
+- `write ids...`: what still lies flat in those maps' grounds is stood up. Every known picture (each DECOR tile's parts
+  and every style-14 picture of every map, each cut into its objects) is looked for in the ground at every offset,
+  pixel for pixel, biggest first and never twice over the same pixels, after the things standing there already have
+  been painted out as the mod paints them out at load (the first run, 92f9ea5, scanned the raw ground file, where the
+  standing things' pixels remain, and stood 433 pictures up over things that stood there already: undone). A thing of
+  style 14 is added for each match (its picture at the bottom of the map's things atlas unless the map has it; the
+  atlas grown to the next power of two when full); the mod's loader paints the flat copy out (`HeadspaceGrounds.erased(id)`
+  says how many pixels, for the tests). Run on 2026-12-13 for 92, 95, 96, 99, 100, 102, 103, 104, 105 and 117 after
+  the split: 36 flat ones stood up (99: 9, 102: 3, 104: 9, 105: 10, 117: 5), nothing it knows left flat. Not run on
+  PYREFLY FOREST's maps (152..163, 349..354: their tufts and flowers lie flat too, and DW_Pyrefly's pictures are needed
+  to find them all) nor on BLACK SPACE's (what lies flat there lies flat on purpose, `Hs.FLAT_AREAS`).
+- Neither: every map with things is only looked at (a sheet per map with flat ones in `outDir`, boxed in their ground,
+  and `report.txt`).
 
     javac -cp gson-2.10.jar -d cls FlatDecor.java
-    java -cp "gson-2.10.jar;cls" FlatDecor <omori/src/main/resources/assets/omori> <DW_VastForest.png or -> <outDir> [write] [mapIds...]
+    java -cp "gson-2.10.jar;cls" FlatDecor <omori/src/main/resources/assets/omori> <DW_VastForest.png or -> <outDir> [split|write] [mapIds...]
 
-`Hs.transfers` skips OMORI's events named "daddy", "Mari" and "INITIALIZE": talked to or run as the map starts, never
-walked into; map 96's "Mari" (the picnic) had become a way to map 87, which the mod doesn't have, and the engine sealed
-its tile with unseen walls in the middle of the blanket (2026-12-13).
+`Hs.transfers` takes an event's transfer for a way one walks into only on a page with trigger 1 (player touch) or 2
+(event touch): a page talked to (trigger 0: "daddy", map 96's "Mari" at the picnic, map 98's "BASIL_SOMETHING") or run
+as the map starts (3, 4: "INITIALIZE") is OMORI's story, not a door. Each such way to a map the mod doesn't have had
+been sealed by the engine with unseen walls (the middle of the blanket, 2026-12-13; three blocks north of BASIL's
+desk, the same day: "hay una colision fantasma"). Map 92's "SHAWN" (to 490) was dropped by hand on the same reading.
