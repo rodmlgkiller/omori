@@ -1087,3 +1087,57 @@ juego original".
   maps' things as written (711, 1881, 1038, 1799, 495, 181, 2273, 174, 649, 636); the KEY B set down by the chute.
   Sheet: `docs/basil/13_tercera_ronda.png` (the user's two screenshots beside the same things now, the cut of each
   picture into its objects, the candle, the chair from three sides, the nine flat flowers of map 99).
+
+### The flowers whole, the house's things apart and out of the walls, the desk's candle, the chair's legs, beams over the cave's pools: the user's report of 2026-12-13 (the user away: the decisions marked are mine)
+
+The user's words: "Parece un patron generalizado que la flor amarilla tiene una parte mal recortada en algunos
+patrones, mayormente los de la zona basil / y la vela de la mesa de basil deberia ser literalmente una de estas, ademas
+faltan por separar en modelos individuales que esten pegados al suelo las plantas de la casa de basil / la silla de la
+casa de basil has transformado por error las patas traseras en mas respaldo, esta vez que el respaldo de la silla sea un
+color rosa solido como los de la paleta de la mesa y que el respaldo no sea tan alto debe ser como ligeramente mas
+largo que el asiento / y ten en cuenta de colocar las plantas de manera que no se metan dentro de las paredes, esto en
+principio mejorara cuando cada maceta se vuelva un modelo individual, tambien faltan los rayos de luz por dentro de la
+cueva en algunas partes" (four screenshots: the three flowers with a piece of the yellow one's leaf floating by the blue
+one; the floor candles of BASIL's house with one circled; the house's things along the west wall, a leaf and a candle in
+the air and a pot in the wall's corner; the clearing from high inside the dome, pools of light on the ground with no
+beam over them).
+
+- The yellow flower: the cut had given two pixels of its leaf, drawn over by the blue flower, to the blue one (each
+  leaf pixel went to the nearest foot). Now `FlatDecor.cut` places each KNOWN flower whole: the kinds are learnt from
+  the DECOR tiles (a single flower's picture each), and a kind's picture is placed wherever its head is drawn exactly
+  so; the object is the kind's picture entire, 60 px a flower, 89 px the round ones. The fourteen VAST FOREST maps'
+  things put back as before 92f9ea5 and the split and the standing-up run again: the same counts as the third round
+  (326 split into 840; 36 flat ones stood up; the ten maps' things 711, 1881, 1038, 1799, 495, 181, 2273, 174, 649,
+  636), the flowers whole. MY DECISION: whole pictures, so two flowers drawn over each other now overlap by their two
+  pixels in 3D (each on its own plane: nothing fights); the first round's rule stays for flowers of no known kind.
+- The house's things (`BasilHouse.pieces`, `addPlant`): each tile's drawing cut into its four-connected pieces, what
+  hangs within 3 px over a piece and inside its width joined to it (a sprout over its pot, a flame over its candle:
+  OMORI draws them a pixel apart), the pieces eight-connected, bits under 8 px left out: 15 pictures become 31
+  things, one a pot, a candle or a jar, each standing on its own foot. The bits left out are OMORI's sparkles, one or
+  two pixels of blue drawn on the ground round the pots and candles and a pixel over some pots: on a thing that turns
+  to whoever looks they hung in the air beside it (the fifth and seventh runs showed them so, and the user's screenshot
+  had one by a candle); what hangs over a piece joins it only with four pixels at least, so a sparkle over a pot does
+  not; MY DECISION:
+  dropped rather than laid on the floor (the floor is the room's boards: a pixel of blue on them would read as dirt).
+  Each is
+  moved a pixel at a time away from a wall until the circle its picture turns in (half its width and a pixel more)
+  lies all over the floor: four moved (two tall jars 17 and 7 px, a candle 9 px, the big plant by the east wall 19 px).
+  MY DECISIONS: the circle's radius w/2 + 1 px (the picture turns about its foot's middle); the 3-px hang and 2-px
+  width margins; moved along the direction that was in the wall, so a corner moves a thing diagonally.
+- The desk's candle (`floorCandle`): the floor candles' own picture (the first piece with a white flame at its top no
+  wider than 12 px: 7x13), standing where OMORI draws the desk's candle, still a pixel thick (style 16) as the user
+  asked the round before; the cloth under it as the third round left it. MY DECISION: a pixel thick kept (the floor's
+  candles are the things' four pixels; "literalmente una de estas" read as the picture, the thickness being their
+  earlier number: one number in `HsMap.Thing.thin` makes it four).
+- The chair: four legs under the seat (the drawn leg's picture, 4 px square, at the seat's four corners), the back a
+  panel over the seat only, the post's 4 px wide, the seat's depth, 14 px tall (the seat is 11 px long), one solid
+  pink of the desk's (its table top, 420,300: f27ec2); the seat 15 px to the panel's east side (its two drawn east
+  columns are the post's, hidden under the panel). MY DECISIONS: 14 px ("ligeramente mas largo que el asiento" read
+  against the seat's depth); the table's pink and not its border's or apron's; the back legs the front legs' picture.
+- The cave's beams (`BasilCave`): OMORI's shade layer has six columns of light (225 ending in 227) and eight pools of
+  thinner shade on the ground (256, 257, 484) with no column drawn over them; the beams stood only on the columns'
+  ends, and the user saw the pools with nothing over them. Now a beam stands on each pool too, with a hole in the dome
+  over it, as bright as the pool lets through against a column's end (`poolShare`: the mean of what the shade lets
+  through over each tile, one over the other), none where a column's beam falls already (the one over the shoe's door
+  falls onto the pool before it): 13 beams. MY DECISIONS: a beam over every pool (OMORI draws the pools as light on
+  the ground: in a cave it comes from above); its brightness from the pool's shade; a full hole in the dome over each.

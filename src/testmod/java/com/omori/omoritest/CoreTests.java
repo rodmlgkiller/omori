@@ -2360,6 +2360,22 @@ final class CoreTests {
         step(40, () -> screenshot("omoritest_cave_basil_house.png"));
         commands(1, "gamerule sendCommandFeedback true");
 
+        section("cave_beams");
+        // The beams of light inside the clearing's cave from high up and from the ground (the user's screenshot of
+        // 2026-12-13, taken from high inside the dome: "faltan los rayos de luz por dentro de la cueva en algunas partes").
+        commands(20, forestTp(97, 5, 9, 9, -50, 35));
+        step(OmoriTestMod.seenAfter(97, 5, 9) + 210, () -> screenshot("omoritest_cave_beams_nw.png"));
+        commands(1, forestTp(97, 19, 9, 9, 50, 35));
+        step(30, () -> screenshot("omoritest_cave_beams_ne.png"));
+        commands(1, forestTp(97, 12, 22, 11, 180, 45));
+        step(30, () -> screenshot("omoritest_cave_beams_s.png"));
+        commands(1, forestTp(97, 12, 6, 11, 0, 45));
+        step(30, () -> screenshot("omoritest_cave_beams_n.png"));
+        commands(1, forestTp(97, 6, 20, 1, -135, 0));
+        step(30, () -> screenshot("omoritest_cave_beams_low.png"));
+        commands(1, forestTp(97, 18, 20, 1, 135, 0));
+        step(30, () -> screenshot("omoritest_cave_beams_low_e.png"));
+
         section("basil_house");
         // BASIL's house, the OLD SHOE's inside (map 98), as a 3D room (the user, 2026-12-13: "el interior de el zapato
         // sera solo esa habitacion debes entenderlo como una habitacion en 3d con sus paredes y su techo que sera como el
@@ -2447,6 +2463,11 @@ final class CoreTests {
         // (The room's inside begins at the north wall's face, tile 6: a camera at tile 5 is behind the wall.)
         commands(1, forestTp(98, 12.5F, 7.8F, 1, 180, 15));
         step(30, () -> screenshot("omoritest_house_lamp.png"));
+        // The fourth round (2026-12-13): the floor's things one a pot, a candle or a jar, none turning into a wall.
+        commands(1, forestTp(98, 8.5F, 10.5F, 1, 135, 10));
+        step(30, () -> screenshot("omoritest_house_plants_wall.png"));
+        commands(1, forestTp(98, 11.5F, 10.5F, 1, -135, 10));
+        step(30, () -> screenshot("omoritest_house_plants_east.png"));
         until(5, "the candle a thing a pixel thick (style 16, HsMap.Thing.thin) on the desk's tile 13,9, its ground raised 9 px for it", () -> Headspace.map(98).things.stream()
                 .filter(com.omori.omorimod.headspace.HsMap.Thing::thin).count() == 1 && Math.abs(Headspace.map(98).raised(13, 9) - 9 / 16F) < 1e-4F);
         serverCheck(1, "only air over tile 10,8 (the user's ghost collision at 69652.62 1.00 18.30: BASIL_SOMETHING, a talk event, had been read as a way to map 148 and sealed)", player -> {

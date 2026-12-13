@@ -44,7 +44,7 @@ import java.util.Set;
  *     <li>{@code write ids...}: what still lies flat in those maps' grounds is stood up: every known picture (each DECOR
  *     tile's parts and every style-14 picture of every map, each cut into its objects) is looked for in the ground at
  *     every offset, pixel for pixel, biggest first and never twice over the same pixels, after the things that stand
- *     there already have been painted out as the mod paints them out when the ground is made (so none is stood up
+ *     there already have been painted out, pixel by pixel, as the mod paints them out when the ground is made (so none is stood up
  *     twice: the first run of 2026-12-13 did, the tufts under the file's pixels). A thing is added for each match
  *     (its picture put in the map's own things atlas, at its bottom, unless the map has it already; the atlas grown to
  *     the next power of two if it is full); the mod's loader paints the flat copy out.</li>
@@ -196,6 +196,59 @@ public class FlatDecor {
      * left out. One object: the picture as it is.
      */
     static List<Obj> cut(Tpl t) {
+        boolean[] claimed = new boolean[t.px.length];
+        List<Obj> out = new ArrayList<>(placeKnown(t, claimed));
+        int[] px = t.px.clone();
+        for (int i = 0; i < px.length; i++) {
+            if (claimed[i]) px[i] = 0;
+        }
+        Tpl rest = new Tpl(t.name, t.w, t.h, px);
+        if (rest.count() > 0) out.addAll(cutRest(rest, out.size()));
+        if (out.size() == 1 && out.get(0).x0 == 0 && out.get(0).y0 == 0 && Arrays.equals(out.get(0).t.px, t.px)) return List.of(new Obj(0, 0, t));
+        return out;
+    }
+
+    /**
+     * The known flowers in a picture, each whole: a kind's template ({@link #KINDS}) placed where every pixel of its
+     * head (its white lights too) is drawn exactly so and at least one of its leaves, biggest templates first, never
+     * two over one head pixel. The object is the template entire (what another flower drew over is given back: the
+     * first cut gave two pixels of one flower's leaf to the flower drawn over it, and the user saw it: "la flor
+     * amarilla tiene una parte mal recortada", 2026-12-13); the picture's pixels it matches are claimed.
+     */
+    static List<Obj> placeKnown(Tpl t, boolean[] claimed) {
+        List<Obj> out = new ArrayList<>();
+        List<Tpl> kinds = new ArrayList<>(KINDS);
+        kinds.sort(Comparator.comparingInt(Tpl::count).reversed());
+        for (Tpl k : kinds) {
+            for (int oy = 0; oy + k.h <= t.h; oy++) {
+                for (int ox = 0; ox + k.w <= t.w; ox++) {
+                    boolean ok = true;
+                    int leaves = 0;
+                    for (int p = 0; p < k.px.length && ok; p++) {
+                        if (!k.on(p % k.w, p / k.w)) continue;
+                        int q = (oy + p / k.w) * t.w + ox + p % k.w;
+                        boolean same = t.px[q] == k.px[p];
+                        if (LEAF.contains(k.rgb(p % k.w, p / k.w))) {
+                            if (same && !claimed[q]) leaves++;
+                        } else if (!same || claimed[q]) {
+                            ok = false;
+                        }
+                    }
+                    if (!ok || leaves == 0) continue;
+                    for (int p = 0; p < k.px.length; p++) {
+                        if (!k.on(p % k.w, p / k.w)) continue;
+                        int q = (oy + p / k.w) * t.w + ox + p % k.w;
+                        if (t.px[q] == k.px[p]) claimed[q] = true;
+                    }
+                    out.add(new Obj(ox, oy, new Tpl(t.name + "#" + out.size(), k.w, k.h, k.px)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The rest of a picture cut into objects (see {@link #cut}); their names numbered from k0. */
+    static List<Obj> cutRest(Tpl t, int k0) {
         int w = t.w, h = t.h;
         int[] obj = new int[w * h];
         Arrays.fill(obj, -1);
@@ -297,7 +350,8 @@ public class FlatDecor {
         for (int i = 0; i < par.length; i++) par[i] = i;
         for (int i = 0; i < objs.size(); i++) {
             for (int j = i + 1; j < objs.size(); j++) {
-                boolean speck = objs.get(i).size() < 4 || objs.get(j).size() < 4, rest = i >= first && j >= first;
+                // (Of the rest, only blades stand together: a candle beside a jar are two things.)
+                boolean speck = objs.get(i).size() < 4 || objs.get(j).size() < 4, rest = i >= first && j >= first && teal(t, objs.get(i)) && teal(t, objs.get(j));
                 if (!speck && !rest) continue;
                 int best = 99;
                 for (int a : objs.get(i)) for (int b : objs.get(j)) best = Math.min(best, Math.max(Math.abs(a % w - b % w), Math.abs(a / w - b / w)));
@@ -307,7 +361,7 @@ public class FlatDecor {
         Map<Integer, List<Integer>> joined = new LinkedHashMap<>();
         for (int i = 0; i < objs.size(); i++) joined.computeIfAbsent(root(par, i), k -> new ArrayList<>()).addAll(objs.get(i));
         List<Obj> out = new ArrayList<>();
-        int k = 0;
+        int k = k0;
         for (List<Integer> o : joined.values()) {
             if (o.size() < 4) continue;
             int x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -317,7 +371,6 @@ public class FlatDecor {
             for (int p : o) px[(p / w - y0) * ow + p % w - x0] = t.px[p];
             out.add(new Obj(x0, y0, new Tpl(t.name + "#" + k++, ow, oh, px)));
         }
-        if (out.size() == 1 && out.get(0).t.count() == t.count()) return List.of(new Obj(0, 0, t));
         return out;
     }
 
@@ -357,7 +410,15 @@ public class FlatDecor {
      * The kinds of flower: each the head colours of one, learnt from DW_VastForest's DECOR tiles (a part of a tile with
      * one head group, no wider than 12 px, is one flower). Empty until {@link #learn}: then touching heads are not told apart.
      */
-    static List<Set<Integer>> KINDS = new ArrayList<>();
+    static List<Set<Integer>> KIND_COLOURS = new ArrayList<>();
+    /** The kinds' pictures themselves, one flower each. */
+    static List<Tpl> KINDS = new ArrayList<>();
+
+    /** Whether every pixel of an object (indices into t) is a blade's teal. */
+    static boolean teal(Tpl t, List<Integer> o) {
+        for (int p : o) if (!TEAL.contains(t.px[p] & 0xFFFFFF)) return false;
+        return true;
+    }
 
     static void learn(BufferedImage vf) {
         for (String d : DECOR) {
@@ -370,7 +431,10 @@ public class FlatDecor {
                 if (groups != 1) continue;
                 Set<Integer> colours = new HashSet<>();
                 for (int p = 0; p < t.px.length; p++) if (head(t, p % t.w, p / t.w, false)) colours.add(t.rgb(p % t.w, p / t.w));
-                if (!colours.isEmpty() && !KINDS.contains(colours)) KINDS.add(colours);
+                if (!colours.isEmpty() && !KIND_COLOURS.contains(colours)) {
+                    KIND_COLOURS.add(colours);
+                    KINDS.add(t);
+                }
             }
         }
     }
@@ -378,8 +442,8 @@ public class FlatDecor {
     /** The one kind a colour belongs to, or -1 (none, or several: white, a shade two kinds share). */
     static int kind(int c) {
         int found = -1;
-        for (int k = 0; k < KINDS.size(); k++) {
-            if (KINDS.get(k).contains(c)) {
+        for (int k = 0; k < KIND_COLOURS.size(); k++) {
+            if (KIND_COLOURS.get(k).contains(c)) {
                 if (found >= 0) return -1;
                 found = k;
             }
@@ -417,13 +481,16 @@ public class FlatDecor {
             if (t == null) continue;
             int left = a.get(4).getAsInt(), top = a.get(5).getAsInt();
             if (left < 0 || top < 0 || left + t.w > W || top + t.h > H) continue;
-            boolean same = true;
-            for (int i = 0; i < t.px.length && same; i++) {
-                if ((t.px[i] >>> 24) >= 128 && gp[(top + i / t.w) * W + left + i % t.w] != t.px[i]) same = false;
+            // (As the loader does it: each pixel the ground shows as the picture has it, on its own; a flower drawn over
+            // by another keeps its whole picture and the ground has the other's pixels there, erased by that other.)
+            boolean any = false;
+            for (int i = 0; i < t.px.length; i++) {
+                if ((t.px[i] >>> 24) >= 128 && gp[(top + i / t.w) * W + left + i % t.w] == t.px[i]) {
+                    claimed[(top + i / t.w) * W + left + i % t.w] = true;
+                    any = true;
+                }
             }
-            if (!same) continue;
-            for (int i = 0; i < t.px.length; i++) if ((t.px[i] >>> 24) >= 128) claimed[(top + i / t.w) * W + left + i % t.w] = true;
-            erased[0]++;
+            if (any) erased[0]++;
         }
         List<Hit> hits = new ArrayList<>();
         for (Tpl t : tpls) {
@@ -533,7 +600,8 @@ public class FlatDecor {
             JsonArray a = e.getAsJsonArray();
             Tpl t = picture(shelf.atlas, a, "things" + id);
             List<Obj> objs = t == null ? List.of() : cut(t);
-            if (objs.size() < 2) {
+            // (One object whose picture is not the thing's: a flower made whole again.)
+            if (objs.isEmpty() || objs.size() == 1 && Arrays.equals(objs.get(0).t.px, t.px)) {
                 out.add(a);
                 continue;
             }

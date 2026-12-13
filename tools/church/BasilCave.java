@@ -89,8 +89,9 @@ final class BasilCave {
     final int[] ceiling;
     /** Columns under a beam's hole in the dome. */
     final boolean[] hole;
-    /** The beams: {tile x, tile y of the foot}. */
+    /** The beams: {tile x, tile y of the foot}; each one's brightness (K_BEAM under a column of light; a pool's share of it over a pool). */
     final List<int[]> beams = new ArrayList<>();
+    final List<Float> beamK = new ArrayList<>();
     final List<String> notes = new ArrayList<>();
     /** The shoe's picture: how many of its pixels are on the model's front. */
     int shoePx, shoeOn;
@@ -124,11 +125,17 @@ final class BasilCave {
                         notes.add("the beam over the shoe's door (" + tx + "," + ty + ") falls before the shoe, at row " + foot);
                     }
                     beams.add(new int[]{tx, foot});
-                    for (int z = 2 * foot; z < 2 * foot + 2; z++) {
-                        for (int x = 2 * tx; x < 2 * tx + 2; x++) {
-                            hole[z * W + x] = true;
-                        }
-                    }
+                    beamK.add(K_BEAM);
+                    holeAt(tx, foot);
+                } else if (POOLS.contains(m.local(SHADE, tx, ty)) && !beamAt(tx, ty)) {
+                    // (Not where a column's beam falls already: the one over the shoe's door falls onto the pool before it.)
+                    // A pool of light on the ground with no column drawn over it: light falls on it from somewhere, so
+                    // a beam stands on it too, as bright as the pool is against a column's end (the user, 2026-12-13:
+                    // "faltan los rayos de luz por dentro de la cueva en algunas partes", the pools in view, no beam
+                    // over them).
+                    beams.add(new int[]{tx, ty});
+                    beamK.add((float) (K_BEAM * poolShare(m.local(SHADE, tx, ty))));
+                    holeAt(tx, ty);
                 }
             }
         }
@@ -139,6 +146,37 @@ final class BasilCave {
         return ceiling[z * W + x];
     }
 
+    boolean beamAt(int tx, int ty) {
+        for (int[] b : beams) {
+            if (b[0] == tx && b[1] == ty) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The dome's hole over a tile. */
+    void holeAt(int tx, int ty) {
+        for (int z = 2 * ty; z < 2 * ty + 2; z++) {
+            for (int x = 2 * tx; x < 2 * tx + 2; x++) {
+                hole[z * W + x] = true;
+            }
+        }
+    }
+
+    /** How much light a pool's tile lets through against a column's end: the mean of (SHADE_ALPHA - alpha) over each tile's pixels, one over the other (at most 1). */
+    double poolShare(int id) {
+        return Math.min(1, through(m.tile("general_use", id)) / through(m.tile("general_use", BEAM_END)));
+    }
+
+    static double through(Img tile) {
+        double sum = 0;
+        for (int c : tile.p) {
+            sum += Math.max(0, SHADE_ALPHA - (c >>> 24)) / (double) SHADE_ALPHA;
+        }
+        return sum / tile.p.length;
+    }
+
     boolean wall(int x, int z) {
         return x == 0 || z == 0 || x == W - 1 || z == H - 1;
     }
@@ -147,8 +185,8 @@ final class BasilCave {
     void build(boolean figures) throws IOException {
         dome();
         wayOut();
-        for (int[] b : beams) {
-            beam(b[0], b[1]);
+        for (int i = 0; i < beams.size(); i++) {
+            beam(beams.get(i)[0], beams.get(i)[1], beamK.get(i));
         }
         pools();
         if (figures) {
@@ -377,12 +415,12 @@ final class BasilCave {
     /**
      * A beam: a shaft of light over the tile (tx, ty), two blocks square less IN each side, from the ground to the shell's
      * top through the hole, its four sides OMORI's column of light (its end at the bottom, its length repeated above),
-     * see-through, as bright as drawn.
+     * see-through, as bright as drawn (k: its brightness where the shade is gone).
      */
-    private void beam(int tx, int ty) {
+    private void beam(int tx, int ty, float k) {
         double x0 = 2 * tx + IN, x1 = 2 * tx + 2 - IN, z0 = 2 * ty + IN, z1 = 2 * ty + 2 - IN, y0 = 0.02, y1 = c(2 * tx, 2 * ty) + 1;
         int wide = Mesh.px(x1 - x0), tall = Mesh.px(y1 - y0);
-        Img length = light(m.tile("general_use", BEAM), -1, K_BEAM), end = light(m.tile("general_use", BEAM_END), -1, K_BEAM);
+        Img length = light(m.tile("general_use", BEAM), -1, k), end = light(m.tile("general_use", BEAM_END), -1, k);
         Img pic = new Img(wide, tall);
         for (int j = 0; j < tall; j++) {
             int from = tall - j;

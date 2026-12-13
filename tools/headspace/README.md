@@ -205,13 +205,17 @@ three tufts and three jars): stood up as one picture, the lowest touched the gro
 (the user, 2026-12-13: "se estan tomando 3 flores como 1 solo sprite y se esta representando con 1 floor en el suelo y
 las otras 2 flotando en el aire cuando deberian estar las 3 tocando el suelo como sprites/modelos individuales").
 
-`FlatDecor.cut` cuts a picture into its objects: a flower is a head (its own colours, four-connected, its white lights
-with it) with the leaves and stem reached from it through the leaf colours; where two flowers' leaves touch, each leaf
-pixel goes to the flower whose foot is nearest; where two heads touch, they are told apart by the kinds of flower learnt
-from the DECOR tiles (each single flower's head colours); what is left (a tuft's blades, leaves of no head) stands
-together within 2 px, as `Hs` cuts a tile; specks under 4 px join what is within 2 px, else are left out. The colours
-that tell leaves (`LEAF`) and blades (`TEAL`) are the VAST FOREST's: a picture with none of them (a pot, a jar) is cut
-by four-connection alone, and PYREFLY FOREST's flowers would not be cut right.
+`FlatDecor.cut` cuts a picture into its objects. First the known flowers, each WHOLE: the kinds of flower are learnt
+from the DECOR tiles (`learn`: a tile's part no wider than 12 px with one head is one kind, its picture kept), and a
+kind's picture is placed wherever every pixel of its head (its white lights too) is drawn exactly so and at least one
+of its leaves; the object is the kind's picture entire, so a flower whose leaf another flower was drawn over gets its
+leaf back (the first cut had given two pixels of the yellow flower's leaf to the blue one drawn over it, and the user
+saw it: "la flor amarilla tiene una parte mal recortada en algunos patrones", 2026-12-13). Then the rest: a head of no
+known kind (its own colours, four-connected, white with it) with the leaves reached from it through the leaf colours
+(touching leaves to the nearest foot); a tuft's blades (teal) standing together within 2 px, as `Hs` cuts a tile;
+anything else (a pot, a jar) by four-connection alone; specks under 4 px join what is within 2 px, else are left out.
+The colours that tell leaves (`LEAF`) and blades (`TEAL`) and the kinds are the VAST FOREST's: PYREFLY FOREST's
+flowers would not be cut right.
 
 Three jobs, all on the mod's data (the ground files are never touched):
 

@@ -656,7 +656,10 @@ final class BasilHouse {
         // The candle a thing of the map, a pixel thick and turning to whoever looks (the user's "la vela [...] debe tener
         // solo una profundida de 1 pixel, seguir la camara del jugador"; HsMap.Thing.thin), standing on the desk's top:
         // its tile's ground raised the desk's 9 px for things (the map's "raised").
-        plants.add(new Object[]{candle, x0, y0, THIN});
+        // (Its picture one of the floor's candles, as the user asked: "la vela de la mesa de basil deberia ser
+        // literalmente una de estas", 2026-12-13; OMORI's own drawing of it on the cloth, cut above, only tells where.)
+        Img fc = floorCandle();
+        plants.add(new Object[]{fc, cx - fc.w / 2, y0 + h - fc.h, THIN});
         raised.add(new int[]{cx / 32, (y0 + h - 1) / 32, 9});
         mark(416, 289, 448, 327);
     }
@@ -674,30 +677,31 @@ final class BasilHouse {
 
     /**
      * The chair (113 at (14, 9)), facing the desk: its seat drawn x 456..468 (thirteen px: its top y 300..311 over its
-     * front edge 311..313) on legs 313..318 (six px), its back the post x 467..471 from the floor up to y 290 on its east
-     * side (OMORI sees the near post only). As the first round had it (the user's "deja las proporciones de la silla como
-     * estaban antes y el respaldo tambien pero ahora con la misma textura que el asiento", 2026-12-13, after a round of
-     * posts and slats): the seat a board two px thick on its two west legs, its back one panel, the post's 4 px wide and
-     * the seat's depth, from the floor to the top, every face of it the seat's own picture (cut or repeated, never
-     * stretched). The seat is the drawn seat's eleven west columns (its two east ones are the post's) and ends where the
-     * panel begins, so no face of the one lies in a plane of the other (the first round's seat went on under the panel
-     * and their south faces fought: the user's "pixeles de z fighting entre el respaldo y el asiento").
+     * front edge 311..313) on legs 313..318 (six px), its back the post x 467..471 on its east side (OMORI sees the near
+     * post only). The seat a board two px thick on four legs (the user, 2026-12-13, on the third round's panel down to
+     * the floor: "has transformado por error las patas traseras en mas respaldo"); over its east side the back, the
+     * post's 4 px wide and the seat's depth, a little taller than the seat is long and one solid pink of the desk's
+     * ("que el respaldo de la silla sea un color rosa solido como los de la paleta de la mesa y que el respaldo no sea
+     * tan alto debe ser como ligeramente mas largo que el asiento"). The seat goes on under the back to its east side
+     * (those two columns of its picture are the post's, hidden), so no face lies in another's plane.
      */
     void chair() {
-        double seatY = 0.5, seatThick = 2 * PX, z0 = 19.125, z1 = 19.8125, backTall = 28 * PX;
-        Img seat = g2.sub(456, 300, 11, 11), edge = g2.sub(456, 311, 11, 2);
+        double seatY = 0.5, seatThick = 2 * PX, z0 = 19.125, z1 = 19.8125, backTall = 14 * PX;
+        Img seat = g2.sub(456, 300, 13, 11), edge = g2.sub(456, 311, 13, 2);
+        madeUp += 2 * 11 + 2 * 2;
         mesh.shade = 1;
-        mesh.box(456 * PX, seatY - seatThick, z0, 467 * PX, seatY, z1, seat, edge, column(edge, 6, 11, 2), null, column(edge, 6, 11, 2));
+        mesh.box(456 * PX, seatY - seatThick, z0, 471 * PX, seatY, z1, Mesh.fit(seat.loose(), 15, 11), Mesh.fit(edge.loose(), 15, 2), column(edge, 6, 15, 2), column(edge, 6, 11, 2), column(edge, 6, 11, 2));
         Img leg = g2.sub(456, 313, 4, 5).loose();
-        madeUp += 4 * 5 * 8;
-        for (double z : new double[]{z0, z1 - 0.25}) {
-            mesh.box(456 * PX, 0, z, 460 * PX, seatY - seatThick, z + 0.25, null, leg, leg, leg, leg);
+        madeUp += 4 * 5 * 16;
+        for (double x : new double[]{456 * PX, 467 * PX}) {
+            for (double z : new double[]{z0, z1 - 0.25}) {
+                mesh.box(x, 0, z, x + 4 * PX, seatY - seatThick, z + 0.25, null, leg, leg, leg, leg);
+            }
         }
-        Img back = seat.loose();
-        madeUp += 4 * 11 + 2 * 4 * 28 + 2 * 11 * 28;
-        mesh.box(467 * PX, 0, z0, 471 * PX, backTall, z1, Mesh.fit(back, 4, 11), Mesh.fit(back, 4, 28), Mesh.fit(back, 4, 28), Mesh.fit(back, 11, 28), Mesh.fit(back, 11, 28));
+        int pink = g2.get(420, 300);
+        mesh.box(467 * PX, seatY, z0, 471 * PX, seatY + backTall, z1, plain(4, 11, pink), plain(4, 14, pink), plain(4, 14, pink), plain(11, 14, pink), plain(11, 14, pink));
         mesh.solid(456 * PX, 0, z0, 471 * PX, seatY, z1);
-        mesh.solid(467 * PX, 0, z0, 471 * PX, backTall, z1);
+        mesh.solid(467 * PX, seatY, z0, 471 * PX, seatY + backTall, z1);
         mark(456, 290, 471, 318);
     }
     void hangingPot() {
@@ -727,8 +731,159 @@ final class BasilHouse {
             notes.add("no plant drawn at " + tx + "," + ty);
             return;
         }
-        plants.add(new Object[]{box.sub(b[0], b[1], b[2], b[3]), tx * 32 + b[0], ty * 32 + b[1]});
+        // (Each thing drawn in those tiles its own: a pot, a candle, a jar; the user's "faltan por separar en modelos
+        // individuales que esten pegados al suelo las plantas de la casa de basil", 2026-12-13.)
+        for (Object[] piece : pieces(box.sub(b[0], b[1], b[2], b[3]))) {
+            addPlant((Img) piece[0], tx * 32 + b[0] + (int) piece[1], ty * 32 + b[1] + (int) piece[2]);
+        }
         mark(tx * 32, ty * 32, tx * 32 + 32, ty * 32 + 32 * rowsTall);
+    }
+
+    /**
+     * A picture's objects: its eight-connected pieces, what hangs over a piece joined to it (a flame's spark, a sprout
+     * over its pot), bits under 8 px left out (OMORI's sparkles drawn on the ground round the pots and candles: on a
+     * thing that turns to whoever looks they would hang in the air beside it); each {its picture, dx, dy} in the picture.
+     */
+    static List<Object[]> pieces(Img pic) {
+        int w = pic.w, h = pic.h;
+        int[] part = new int[w * h];
+        java.util.Arrays.fill(part, -1);
+        List<List<Integer>> parts = new ArrayList<>();
+        for (int p = 0; p < w * h; p++) {
+            if (part[p] >= 0 || (pic.p[p] >>> 24) < 128) {
+                continue;
+            }
+            List<Integer> o = new ArrayList<>();
+            java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>(List.of(p));
+            part[p] = parts.size();
+            while (!q.isEmpty()) {
+                int k = q.poll();
+                o.add(k);
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
+                    int nx = k % w + d[0], ny = k / w + d[1];
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h || part[ny * w + nx] >= 0 || (pic.p[ny * w + nx] >>> 24) < 128) {
+                        continue;
+                    }
+                    part[ny * w + nx] = parts.size();
+                    q.add(ny * w + nx);
+                }
+            }
+            parts.add(o);
+        }
+        // What hangs over a thing is part of it (a sprout over its pot, a flame over its candle: drawn a pixel or two
+        // apart; four pixels at least), when within 3 px over it and inside its width but for 2 px; not what stands beside it.
+        boolean joined = true;
+        while (joined) {
+            joined = false;
+            for (int i = 0; i < parts.size() && !joined; i++) {
+                for (int j = 0; j < parts.size() && !joined; j++) {
+                    if (i == j || parts.get(i).size() < 4 || parts.get(j).isEmpty()) {
+                        // (A sparkle of a pixel or two over a pot is not what hangs over it.)
+                        continue;
+                    }
+                    int[] a = box(parts.get(i), w), b = box(parts.get(j), w);
+                    if (a[3] < b[1] && b[1] - a[3] <= 4 && a[0] >= b[0] - 2 && a[2] <= b[2] + 2) {
+                        parts.get(j).addAll(parts.get(i));
+                        parts.get(i).clear();
+                        joined = true;
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            if (parts.get(i).size() < 8) {
+                parts.get(i).clear();
+            }
+        }
+        List<Object[]> out = new ArrayList<>();
+        for (List<Integer> o : parts) {
+            if (o.isEmpty()) {
+                continue;
+            }
+            int x0 = w, y0 = h, x1 = -1, y1 = -1;
+            for (int p : o) {
+                x0 = Math.min(x0, p % w);
+                x1 = Math.max(x1, p % w);
+                y0 = Math.min(y0, p / w);
+                y1 = Math.max(y1, p / w);
+            }
+            Img piece = new Img(x1 - x0 + 1, y1 - y0 + 1);
+            for (int p : o) {
+                piece.p[(p / w - y0) * piece.w + p % w - x0] = pic.p[p];
+            }
+            out.add(new Object[]{piece, x0, y0});
+        }
+        return out;
+    }
+
+    /** A piece's bounds in its picture: {x0, y0, x1, y1}. */
+    static int[] box(List<Integer> o, int w) {
+        int[] b = {w, Integer.MAX_VALUE, -1, -1};
+        for (int p : o) {
+            b[0] = Math.min(b[0], p % w);
+            b[2] = Math.max(b[2], p % w);
+            b[1] = Math.min(b[1], p / w);
+            b[3] = Math.max(b[3], p / w);
+        }
+        return b;
+    }
+
+    /**
+     * A thing of the floor, standing where it is drawn unless its picture would turn into a wall: it turns to whoever
+     * looks about its foot's middle, so every point w/2 + 1 px from that middle must be over the floor; the thing is
+     * moved a pixel at a time away from the wall until so (the user's "ten en cuenta de colocar las plantas de manera
+     * que no se metan dentro de las paredes", 2026-12-13).
+     */
+    void addPlant(Img pic, int left, int top) {
+        double cx = left + pic.w / 2.0, cz = top + pic.h, r = pic.w / 2.0 + 1;
+        int moved = 0;
+        for (int n = 0; n < 48; n++) {
+            boolean ok = true;
+            for (int k = 0; k < 8 && ok; k++) {
+                double a = k * Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a);
+                if (!floorPx(cx + r * dx, cz + r * dz)) {
+                    cx -= dx;
+                    cz -= dz;
+                    moved++;
+                    ok = false;
+                }
+            }
+            if (ok) {
+                break;
+            }
+        }
+        if (moved > 0) {
+            notes.add("the thing drawn at " + left + "," + top + " (" + pic.w + "x" + pic.h + ") moved " + moved + " px from a wall");
+        }
+        plants.add(new Object[]{pic, (int) Math.round(cx - pic.w / 2.0), (int) Math.round(cz - pic.h)});
+    }
+
+    /** Whether a point of the map (px) is over the room's floor. */
+    boolean floorPx(double px, double pz) {
+        int hx = (int) Math.floor(px / 8) - X0 * 4, hz = (int) Math.floor(pz / 8) - Y0 * 4;
+        return hz >= 0 && hx >= 0 && hz < HZ && hx < HX && floorAt[hz][hx];
+    }
+
+    /** A candle of the floor (the first piece with a white flame at its top, no wider than 12 px), for the desk's. */
+    Img floorCandle() {
+        for (int[] t : new int[][]{{9, 6}, {13, 7}, {6, 10}, {13, 11}, {11, 6}, {6, 9}, {9, 11}, {12, 11}, {6, 8}, {14, 8}, {8, 11}, {11, 11}, {14, 10}}) {
+            Img box = g2.sub(t[0] * 32, t[1] * 32, 32, 32);
+            int[] b = box.bounds();
+            if (b == null) {
+                continue;
+            }
+            for (Object[] piece : pieces(box.sub(b[0], b[1], b[2], b[3]))) {
+                Img p = (Img) piece[0];
+                boolean flame = false;
+                for (int x = 0; x < p.w; x++) {
+                    flame |= (p.get(x, 0) & 0xFFFFFF) == 0xFFFFFF;
+                }
+                if (flame && p.w <= 12 && p.h >= 10) {
+                    return p;
+                }
+            }
+        }
+        throw new IllegalStateException("no candle among the floor's things");
     }
 
     void plantsOnTheFloor() {

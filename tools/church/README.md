@@ -80,7 +80,8 @@ two blocks a tile, 16 px a block.
 - `BasilPlants.java` (97): the plants OMORI lays in the clearing's ground layers that the hand-painted ground
   (`textures/headspace/97.png`) still showed flat (the flat generator read none of the layer "GROUND- III": its flowers
   and tufts, the two plant pots and the jars at the shoe's foot) made things of the map (style 14, standing and turning
-  as the rest; OMORI's own tiles as their pictures, one a tile, in a band under the things atlas), and every standing
+  as the rest; OMORI's own tiles as their pictures, one a tile, in a band under the things atlas; FlatDecor's `split`
+  later cut each such picture into its tufts and flowers, tools/headspace/README), and every standing
   plant painted out of the ground picture (a pixel exactly as the thing's has it, given the nearest colour that stays).
   Run once on the committed files: `java -cp "cls;gson.jar" BasilPlants <omoriFiles> <assets>`.
 - `BasilHouse.java` (98, BASIL's house: the OLD SHOE's inside, its one room, tiles 5..15 x 3..13; 2026-12-13): the floor
@@ -110,6 +111,15 @@ two blocks a tile, 16 px a block.
   diamond's middle column, else its middle row, else a pixel as far from the middle, else its inner pink); OMORI's
   "BASIL_SOMETHING" event (trigger 0, talked to) no longer a way to map 148, whose sealed tile was the user's "colision
   fantasma" north of the desk (`Hs.transfers` keeps only pages with trigger 1 or 2, tools/headspace/README).
+  The fourth round (2026-12-13, the user's review of the third): the floor's things one a pot, a candle or a jar
+  (`pieces`: a tile's drawing cut into its four-connected pieces, what hangs within 3 px over a piece and inside its
+  width joined to it (a sprout over its pot, a flame over its candle), eight-connected, bits under 8 px left out:
+  OMORI's sparkles on the ground round the pots; 15 pictures -> 31 things), each standing where its own foot is drawn
+  but moved a pixel at a time away from a wall
+  until the circle its picture turns in (w/2 + 1 px) is all over the floor (`addPlant`, four moved); the desk's candle
+  the floor candles' own picture (`floorCandle`: the first piece with a white flame at its top, no wider than 12 px),
+  still a pixel thick (style 16); the chair's back legs back under the seat (four legs) and its back a panel over the
+  seat only, 14 px tall, one solid pink of the desk's (g2 420,300), the seat going on under it to its east side.
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'
