@@ -76,6 +76,8 @@ final class BasilHouse {
     static final int DECOR = 14;
     /** HsMap.Thing.thin: decor a pixel thick (the candle on the desk). */
     static final int THIN = 16;
+    /** The desk's middle, north to south (blocks): its top lies z 18..20. The chair is centred on it. */
+    static final double DESK_Z = 19;
 
     final Tmap m;
     final Mesh mesh;
@@ -659,7 +661,9 @@ final class BasilHouse {
         // (Its picture one of the floor's candles, as the user asked: "la vela de la mesa de basil deberia ser
         // literalmente una de estas", 2026-12-13; OMORI's own drawing of it on the cloth, cut above, only tells where.)
         Img fc = floorCandle();
-        plants.add(new Object[]{fc, cx - fc.w / 2, y0 + h - fc.h, THIN});
+        // (A thing like the floor's candles in everything, their four px of thickness too: the user, 2026-12-14, "la de
+        // la mesa tiene que tener el mismo diseño que las demas velas [...] que sean todas modelos 2d con profundidad".)
+        plants.add(new Object[]{fc, cx - fc.w / 2, y0 + h - fc.h});
         raised.add(new int[]{cx / 32, (y0 + h - 1) / 32, 9});
         mark(416, 289, 448, 327);
     }
@@ -678,32 +682,67 @@ final class BasilHouse {
     /**
      * The chair (113 at (14, 9)), facing the desk: its seat drawn x 456..468 (thirteen px: its top y 300..311 over its
      * front edge 311..313) on legs 313..318 (six px), its back the post x 467..471 on its east side (OMORI sees the near
-     * post only). The seat a board two px thick on four legs (the user, 2026-12-13, on the third round's panel down to
-     * the floor: "has transformado por error las patas traseras en mas respaldo"); over its east side the back, the
-     * post's 4 px wide and the seat's depth, a little taller than the seat is long and one solid pink of the desk's
-     * ("que el respaldo de la silla sea un color rosa solido como los de la paleta de la mesa y que el respaldo no sea
-     * tan alto debe ser como ligeramente mas largo que el asiento"). The seat goes on under the back to its east side
-     * (those two columns of its picture are the post's, hidden), so no face lies in another's plane.
+     * post only). The seat a square board, eleven px a side (the user, 2026-12-14: "el asiento no debe ser rectangular
+     * debe ser cuadrado haciendo mas pequeña la silla"), two px thick on four legs, its middle on the desk's (north to
+     * south: "la silla debe estar centrada en comparacion a la posicion de la mesa"); over its east side the back, the
+     * post's 4 px wide and the seat's depth, 14 px tall (a little taller than the seat is long), every face of it the
+     * seat's own picture with its outermost pixels in the dark purple OMORI outlines the chair and the desk with
+     * ("prueba a ponerle al respaldo la textura del asiento pero con los vertices coloreados con el morado
+     * caracteristico de la silla o la mesa").
      */
     void chair() {
-        double seatY = 0.5, seatThick = 2 * PX, z0 = 19.125, z1 = 19.8125, backTall = 14 * PX;
+        double seatY = 0.5, seatThick = 2 * PX, side = 11 * PX, post = 4 * PX, backTall = 14 * PX;
+        double x0 = 456 * PX, x1 = x0 + side, z0 = DESK_Z - side / 2, z1 = DESK_Z + side / 2;
         Img seat = g2.sub(456, 300, 13, 11), edge = g2.sub(456, 311, 13, 2);
         madeUp += 2 * 11 + 2 * 2;
         mesh.shade = 1;
-        mesh.box(456 * PX, seatY - seatThick, z0, 471 * PX, seatY, z1, Mesh.fit(seat.loose(), 15, 11), Mesh.fit(edge.loose(), 15, 2), column(edge, 6, 15, 2), column(edge, 6, 11, 2), column(edge, 6, 11, 2));
+        mesh.box(x0, seatY - seatThick, z0, x1, seatY, z1, Mesh.fit(seat.loose(), 11, 11), Mesh.fit(edge.loose(), 11, 2), column(edge, 6, 11, 2), column(edge, 6, 11, 2), column(edge, 6, 11, 2));
         Img leg = g2.sub(456, 313, 4, 5).loose();
         madeUp += 4 * 5 * 16;
-        for (double x : new double[]{456 * PX, 467 * PX}) {
+        for (double x : new double[]{x0, x1 - post}) {
             for (double z : new double[]{z0, z1 - 0.25}) {
-                mesh.box(x, 0, z, x + 4 * PX, seatY - seatThick, z + 0.25, null, leg, leg, leg, leg);
+                mesh.box(x, 0, z, x + post, seatY - seatThick, z + 0.25, null, leg, leg, leg, leg);
             }
         }
-        int pink = g2.get(420, 300);
-        mesh.box(467 * PX, seatY, z0, 471 * PX, seatY + backTall, z1, plain(4, 11, pink), plain(4, 14, pink), plain(4, 14, pink), plain(11, 14, pink), plain(11, 14, pink));
-        mesh.solid(456 * PX, 0, z0, 471 * PX, seatY, z1);
-        mesh.solid(467 * PX, seatY, z0, 471 * PX, seatY + backTall, z1);
+        int purple = darkest(g2.sub(456, 300, 13, 18));
+        Img back = seat.loose();
+        mesh.box(x1 - post, seatY, z0, x1, seatY + backTall, z1, rim(Mesh.fit(back, 4, 11), purple), rim(Mesh.fit(back, 4, 14), purple), rim(Mesh.fit(back, 4, 14), purple),
+                rim(Mesh.fit(back, 11, 14), purple), rim(Mesh.fit(back, 11, 14), purple));
+        mesh.solid(x0, 0, z0, x1, seatY, z1);
+        mesh.solid(x1 - post, seatY, z0, x1, seatY + backTall, z1);
         mark(456, 290, 471, 318);
     }
+
+    /** The darkest colour drawn in a picture (OMORI's outline). */
+    static int darkest(Img img) {
+        int best = 0, least = Integer.MAX_VALUE;
+        for (int c : img.p) {
+            if ((c >>> 24) < 128) {
+                continue;
+            }
+            int light = (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+            if (light < least) {
+                least = light;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    /** A picture with its outermost pixels in one colour: a face's edges. */
+    static Img rim(Img img, int argb) {
+        Img o = img.copy();
+        for (int x = 0; x < o.w; x++) {
+            o.set(x, 0, argb);
+            o.set(x, o.h - 1, argb);
+        }
+        for (int y = 0; y < o.h; y++) {
+            o.set(0, y, argb);
+            o.set(o.w - 1, y, argb);
+        }
+        return o;
+    }
+
     void hangingPot() {
         double bottom = 2.5, cz = ZN + 0.5, cx = 432.5 * PX;
         Img pic = g2.sub(425, 136, 15, 16);

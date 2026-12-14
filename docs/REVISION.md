@@ -1141,3 +1141,26 @@ beam over them).
   through over each tile, one over the other), none where a column's beam falls already (the one over the shoe's door
   falls onto the pool before it): 13 beams. MY DECISIONS: a beam over every pool (OMORI draws the pools as light on
   the ground: in a cave it comes from above); its brightness from the pool's shade; a full hole in the dome over each.
+
+### The candles all alike, the chair square and centred on the desk, its back in the seat's picture rimmed purple: the user's report of 2026-12-14 (the user away: the decisions marked are mine)
+
+The user's words: "las velas deben tener todas el diseño que tenian antes, la de la mesa tiene que tener el mismo
+diseño que las demas velas osea que copie el diseño de estas pero que sean todas modelos 2d con profundidad no hace
+falta hacerles modelo 3d completo, y que sigan la camara del jugador / ahora que veo mejor las proporciones de la silla
+el asiento no debe ser rectangular debe ser cuadrado haciendo mas pequeña la silla, la silla debe estar centrara en
+comparacion a la posicion de la mesa, y ahora prueva a ponerle al respaldo la textura del asiento pero con los vertices
+coloreados con el morado caracteristico de la silla o la mesa".
+
+- The candles: the floor's eight are OMORI's candle drawn whole (7x13, its flame on it) as before; the desk's is the
+  same picture and now the same kind of thing (style 14: the things' four px of thickness, turning to whoever looks)
+  standing on the desk's raised tile, no longer the pixel-thick style 16. Style 16 stays in the engine, unused.
+- The chair: the seat a square board 11 x 11 px (its drawn depth; it was 15 x 11 with the post's two columns), two px
+  thick, on four legs at its corners; its middle on the desk's middle north to south (z 19 blocks: the desk's top lies
+  18..20); the back the post's 4 px over the seat's east side, 14 px tall, every face of it the seat's own picture (cut
+  or repeated to the face, never stretched) with its outermost pixels in the darkest colour of the chair's drawing,
+  OMORI's outline purple (460046, the desk's outline too). MY DECISIONS: the chair's footprint 11 x 11 (the back over
+  the seat's east 4 px, so the seat shows 7 x 11 from above; the other way, the back behind the seat, would keep the
+  old 15 px footprint, which is what "haciendo mas pequeña la silla" was read against); the chair's west edge where
+  OMORI draws it (x 456 px), so centring moved it north only (from z 19.47 to 19.0); "los vertices coloreados" read
+  as each face's whole rim one pixel wide, not its four corner pixels alone; the purple the darkest pixel of the
+  chair's drawing rather than the desk's 4d0f94.

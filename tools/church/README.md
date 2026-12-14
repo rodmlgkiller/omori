@@ -114,12 +114,16 @@ two blocks a tile, 16 px a block.
   The fourth round (2026-12-13, the user's review of the third): the floor's things one a pot, a candle or a jar
   (`pieces`: a tile's drawing cut into its four-connected pieces, what hangs within 3 px over a piece and inside its
   width joined to it (a sprout over its pot, a flame over its candle), eight-connected, bits under 8 px left out:
-  OMORI's sparkles on the ground round the pots; 15 pictures -> 31 things), each standing where its own foot is drawn
+  OMORI's sparkles on the ground round the pots; 15 pictures -> 31 things; the fifth round, 2026-12-14: the desk's
+  candle a thing of style 14 like them, no longer the pixel-thick 16), each standing where its own foot is drawn
   but moved a pixel at a time away from a wall
   until the circle its picture turns in (w/2 + 1 px) is all over the floor (`addPlant`, four moved); the desk's candle
   the floor candles' own picture (`floorCandle`: the first piece with a white flame at its top, no wider than 12 px),
   still a pixel thick (style 16); the chair's back legs back under the seat (four legs) and its back a panel over the
   seat only, 14 px tall, one solid pink of the desk's (g2 420,300), the seat going on under it to its east side.
+  The fifth round (2026-12-14): the seat square, 11 x 11 px on four legs, its middle on the desk's (DESK_Z); the back
+  over its east 4 px, 14 px tall, each face the seat's picture with its rim in the chair's darkest purple (`rim`,
+  `darkest`); the desk's candle a thing of style 14 like the floor's.
 - `Kit.java`: what all use (pictures, the Tiled map with its tilesets, the mesh of textured quads and its atlas, the
   offline camera). `Data.java`: the map as the mod's tile engine reads it (455, 456).
 - To read a map before building: `MapRender.java` (the map as OMORI draws it, each layer alone, a grid with the tiles'

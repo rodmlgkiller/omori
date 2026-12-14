@@ -2468,8 +2468,12 @@ final class CoreTests {
         step(30, () -> screenshot("omoritest_house_plants_wall.png"));
         commands(1, forestTp(98, 11.5F, 10.5F, 1, -135, 10));
         step(30, () -> screenshot("omoritest_house_plants_east.png"));
-        until(5, "the candle a thing a pixel thick (style 16, HsMap.Thing.thin) on the desk's tile 13,9, its ground raised 9 px for it", () -> Headspace.map(98).things.stream()
-                .filter(com.omori.omorimod.headspace.HsMap.Thing::thin).count() == 1 && Math.abs(Headspace.map(98).raised(13, 9) - 9 / 16F) < 1e-4F);
+        // The fifth round (2026-12-14): the desk's candle a thing like the floor's (style 14, the four px of thickness,
+        // turning to whoever looks: "que sean todas modelos 2d con profundidad [...] y que sigan la camara del jugador"),
+        // standing on the desk's tile 13,9, its ground raised 9 px for it; no thing a pixel thick any more.
+        until(5, "the desk's candle a thing of style 14 at 428,293 (7x13, the floor candles' picture), none thin, the desk's tile 13,9 raised 9 px", () -> Headspace.map(98).things.stream()
+                .anyMatch(t -> t.decor() && !t.thin() && t.left() == 428 && t.top() == 293 && t.w() == 7 && t.h() == 13)
+                && Headspace.map(98).things.stream().noneMatch(com.omori.omorimod.headspace.HsMap.Thing::thin) && Math.abs(Headspace.map(98).raised(13, 9) - 9 / 16F) < 1e-4F);
         serverCheck(1, "only air over tile 10,8 (the user's ghost collision at 69652.62 1.00 18.30: BASIL_SOMETHING, a talk event, had been read as a way to map 148 and sealed)", player -> {
             HsWorld.Placement at = HsWorld.placement(98);
             boolean air = true;
