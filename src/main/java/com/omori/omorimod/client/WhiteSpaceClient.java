@@ -20,6 +20,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 
 import javax.annotation.Nullable;
 
@@ -60,6 +61,23 @@ public final class WhiteSpaceClient {
     public static boolean inWhiteSpace() {
         Minecraft mc = Minecraft.getInstance();
         return mc.level != null && WhiteSpace.isIn(mc.level);
+    }
+
+    /**
+     * WHITE SPACE's background is its fog (WhiteSpaceEffects draws no sky): its biome's white, which the game darkens
+     * near the bottom of the world by the square of the eye's height over it times 1/32 in any main world that isn't
+     * superflat (FogRenderer.setupColor, ClientLevelData.getClearColorScale; a superflat one: times 1, so never seen while
+     * playing in one). Its floor is at the bottom, so in a normal world it came out black (the user's report of
+     * 2026-12-15): the fog is set white again here, after that darkening (ClientHooks.getFogColor posts this event last).
+     */
+    @SubscribeEvent
+    public static void onFogColor(ViewportEvent.ComputeFogColor event) {
+        if (inWhiteSpace()) {
+            float white = 0xFC / 255F;   // its biome's fog_color, 0xFCFCFC
+            event.setRed(white);
+            event.setGreen(white);
+            event.setBlue(white);
+        }
     }
 
     /** In WHITE SPACE, NEIGHBOR'S ROOM, the Vast Forest or BLACK SPACE. */

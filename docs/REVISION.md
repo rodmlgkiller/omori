@@ -1164,3 +1164,29 @@ coloreados con el morado caracteristico de la silla o la mesa".
   OMORI draws it (x 456 px), so centring moved it north only (from z 19.47 to 19.0); "los vertices coloreados" read
   as each face's whole rim one pixel wide, not its four corner pixels alone; the purple the darkest pixel of the
   chair's drawing rather than the desk's 4d0f94.
+
+## WHITE SPACE's and RED SPACE's background in a normal world (the user's report of 2026-12-15)
+
+The user, playing the jar of 8f08488 on another computer (NeoForge 21.1.268): "el cielo/ fondo del whitespace en vez de
+ser blanco es completamente negro", then their diagnosis, checked here against the game's code (21.1.252's sources: the
+same lines): WHITE SPACE draws no sky (`WhiteSpaceEffects.renderSky` draws nothing), so its background is its fog, its
+biome's white (0xFCFCFC); `FogRenderer.setupColor` darkens the fog near the bottom of the world by the square of
+(eye's height over `min_y`) x `ClientLevelData.getClearColorScale()`, which is 1 in a superflat MAIN world and 1/32 in
+any other, whatever generator the dimension itself uses; WHITE SPACE's `min_y` is 0 and its floor at y 1, so with the
+eyes at 2.62 the white came out at (2.62 / 32)^2 = 0.7 % in a normal world: black. The test's world and the user's own
+world on this computer are both superflat (`level.dat`: the overworld's generator `minecraft:flat`), which is why it was
+never seen. RED SPACE has the same floor at the bottom and a dark red fog (0x120000) that its own sky box fades into.
+
+- `WhiteSpaceClient.onFogColor` and `RedSpaceClient.onFogColor` (`ViewportEvent.ComputeFogColor`, posted by
+  `ClientHooks.getFogColor` after that darkening and before `RenderSystem.clearColor`): the fog set to the biome's own
+  colour there, in those two dimensions only. BLACK SPACE (black, and its sequences' own handler), THE ABYSS and DEEP
+  WELL (their own handlers) untouched. `min_y` not moved: it would move the floors of worlds already made.
+- Test section `void_fog` (`FogTests`): in WHITE SPACE, RED SPACE and BLACK SPACE in turn, the fog the world is drawn
+  with (`RenderSystem.getShaderFogColor`) in the test's superflat world and then with the client told it is a normal
+  world (`ClientLevelData.isFlat` flipped by reflection, as the server's one flag would have it; back after), with a
+  screenshot each. Before the fix: WHITE SPACE's fog 0.007 and RED SPACE's 0.001 in the "normal" world (FAIL); after:
+  both their biome's colour in both worlds, BLACK SPACE black in both.
+- MY DECISIONS: the colours as constants beside the biome files' (0xFC and 0x12), not read from the biome at run time
+  (one place in each dimension, its biome one); RED SPACE's fixed to its fog_color alone, without the sky_color the
+  game mixes in by distance (0x19: a hair darker than before in a superflat world, unseen behind its sky box); the
+  flag flipped in the test rather than a second, normal, world made for it.

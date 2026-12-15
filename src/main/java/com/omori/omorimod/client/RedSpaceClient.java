@@ -22,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -74,6 +75,20 @@ public final class RedSpaceClient {
     }
 
     private RedSpaceClient() {
+    }
+
+    /**
+     * RED SPACE's fog, dark red, is what its sky box fades into by distance; the game darkens it near the bottom of the
+     * world in any main world that isn't superflat (as WhiteSpaceClient.onFogColor says), and its floor is at the bottom:
+     * set to its biome's fog_color here, after that darkening.
+     */
+    @SubscribeEvent
+    public static void onFogColor(ViewportEvent.ComputeFogColor event) {
+        if (inRedSpace()) {
+            event.setRed(0x12 / 255F);   // its biome's fog_color, 0x120000
+            event.setGreen(0);
+            event.setBlue(0);
+        }
     }
 
     public static boolean inRedSpace() {
