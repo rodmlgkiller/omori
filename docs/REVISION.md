@@ -1190,3 +1190,36 @@ never seen. RED SPACE has the same floor at the bottom and a dark red fog (0x120
   (one place in each dimension, its biome one); RED SPACE's fixed to its fog_color alone, without the sky_color the
   game mixes in by distance (0x19: a hair darker than before in a superflat world, unseen behind its sky box); the
   flag flipped in the test rather than a second, normal, world made for it.
+
+## The repository on GitHub (2026-12-15)
+
+The user, on Remote Control from another computer, asked for the fog fix to be pushed "al repositorio oficial de
+GitHub"; there was none and the standing rule had been local commits only. Their word: "es cierto me debi confundir
+con otro proyecto, si crea el repositorio github y sube el proyecto de omori ahi"; public ("Público", warned that the
+mod carries OMORI's own music, art and texts); named omori; then "si subir las entregas al github mejoraria el proceso
+de desarollo entonces claro" and, of the advantages listed, "si todo es extremadamente util".
+
+- github.com/rodmlgkiller/omori, public, made in the chat's browser with their GitHub session; `origin`; master
+  pushed (399 commits). Every delivery is pushed from now on.
+- `.github/workflows/build.yml`: the jar built at every push to master (Temurin 21, `gradlew jar`; the first run took
+  1 min 51 s), kept as the run's artifact and as the rolling pre-release `latest`
+  (github.com/rodmlgkiller/omori/releases/tag/latest: the jar, 114 MB, and SHA256SUMS.txt): the jar reaches any
+  computer whole, instead of being sent through the chat in four parts.
+- The code's graph in the repository: `graphify-out/graph.json` and `.graphify_build.json` committed (the rest of
+  graphify-out ignored; linguist-generated, no diff); `.githooks/pre-commit` brings the graph up to date and stages
+  it with every commit that changes anything else (about 6 s with nothing to redo, about 40 s after a change);
+  `scripts/graphify-setup.sh` once per clone (graphifyy with uv or pip if missing, `core.hooksPath`, the merge
+  driver); the installer's post-commit and post-merge hooks are inert under `core.hooksPath` (they rebuilt the graph
+  after the fact and left it uncommitted).
+- Checked in a fresh clone of the repository: the setup script runs, `graphify query` answers from the committed
+  graph at once, and `graphify update .` rebuilds it whole (82 s, no cache there) with the same 13,364 nodes and
+  54,664 edges. What such a rebuild does NOT keep is the names given to 95 groups by hand on 2026-11-19 (they are
+  keyed to that day's group numbers): they give way to the groups' own hub names ("Angry Follow-Ups Client" ->
+  "AngryClient"), and a rebuild from scratch also tells a few nested things apart differently from the graph grown
+  by increments (25 nodes more, 6 fewer, in the work clone's). The work clone's rebuilt graph is the one committed
+  here, and its cache copied to the mod's folder, so both go on by increments from the same state.
+- MY DECISIONS: the groups' hand names not put back (the nodes and edges are the same; the hub names are plain class
+  names; putting them back by class would be a script run at every commit, 16 s more each); the pre-commit hook
+  stops a commit when graphify is missing rather than let the graph go stale (GRAPHIFY_SKIP_HOOK=1 to pass); the
+  release a single rolling `latest` rather than one release per push; the repository public as the user chose, with
+  no README or license added (theirs to write).
