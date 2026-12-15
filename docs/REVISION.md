@@ -1223,3 +1223,9 @@ de desarollo entonces claro" and, of the advantages listed, "si todo es extremad
   stops a commit when graphify is missing rather than let the graph go stale (GRAPHIFY_SKIP_HOOK=1 to pass); the
   release a single rolling `latest` rather than one release per push; the repository public as the user chose, with
   no README or license added (theirs to write).
+- The user then: "okey entonces haz el resto de puntos": `README.md` (Spanish: what the mod is and holds, how to
+  install from the release, how to build and test, the layout, OMOCAT's material not licensed), an issue form for
+  play reports (`.github/ISSUE_TEMPLATE/informe_de_juego.yml`: what, where, version, kind of world, pictures) and a
+  pull request template. MY DECISIONS: the README in Spanish (the author's language; the code's comments stay in
+  English); no license file (the mod carries OMOCAT's material, so no open license fits: said so in the README); the
+  groups' hand names still not put back.

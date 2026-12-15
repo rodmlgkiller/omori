@@ -1,0 +1,38 @@
+name: Informe de juego
+description: Algo visto jugando que no es como debería (o como en OMORI).
+title: "[juego] "
+labels: ["juego"]
+body:
+  - type: textarea
+    id: visto
+    attributes:
+      label: Qué has visto
+      description: Qué pasa y qué debería pasar (si es "como en OMORI", di en qué parte del juego original).
+    validations:
+      required: true
+  - type: input
+    id: donde
+    attributes:
+      label: Dónde
+      description: Lugar y coordenadas (F3, o las del comando /tp que te llevó).
+      placeholder: "WHITE SPACE, 69652.62 1.00 18.30"
+  - type: input
+    id: version
+    attributes:
+      label: Versión
+      description: El commit o la fecha del jar (notas de la release) y la versión de NeoForge.
+      placeholder: "f23a5d0, NeoForge 21.1.268"
+  - type: dropdown
+    id: mundo
+    attributes:
+      label: Tipo de mundo
+      description: Algunas cosas (el fondo de WHITE SPACE) dependen de si el mundo principal es superplano.
+      options:
+        - Normal
+        - Superplano
+        - No lo sé
+  - type: textarea
+    id: capturas
+    attributes:
+      label: Capturas o vídeo
+      description: Arrastra aquí las imágenes. Si hay un error, pega también las últimas líneas de logs/latest.log.
