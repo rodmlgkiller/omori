@@ -1,0 +1,21 @@
+#!/bin/sh
+# The knowledge graph of the code (graphify-out/graph.json, read by `graphify query` before searching the code) is kept
+# in the repository, so a commit that changes anything else brings it up to date first and stages it (AST only, no
+# model, no key: about 6 s when nothing of it is to be redone, about 30 s after a change to the code; the graph is
+# deterministic: PYTHONHASHSEED pinned). Installed per clone by scripts/graphify-setup.sh (git config core.hooksPath
+# .githooks); GRAPHIFY_SKIP_HOOK=1 skips it. The update reads the working tree, so what is changed but not staged goes
+# into the graph too.
+[ "${GRAPHIFY_SKIP_HOOK:-0}" = "1" ] && exit 0
+staged=$(git diff --cached --name-only --diff-filter=ACMRD | grep -v '^graphify-out/' | head -n 1)
+[ -z "$staged" ] && exit 0
+if ! command -v graphify >/dev/null 2>&1; then
+    echo "pre-commit: graphify is not installed, so graphify-out/graph.json would go stale: run scripts/graphify-setup.sh (or GRAPHIFY_SKIP_HOOK=1 git commit ...)" >&2
+    exit 1
+fi
+export PYTHONHASHSEED=0
+if [ -n "${WINDIR:-}" ] || [ -n "${MSYSTEM:-}" ]; then
+    export GRAPHIFY_MAX_WORKERS="${GRAPHIFY_MAX_WORKERS:-1}"
+fi
+graphify update . >/dev/null 2>&1 || { echo "pre-commit: graphify update failed; the commit is stopped (GRAPHIFY_SKIP_HOOK=1 to commit without the graph)" >&2; exit 1; }
+git add graphify-out/graph.json graphify-out/.graphify_build.json
+exit 0

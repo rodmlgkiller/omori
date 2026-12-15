@@ -23,9 +23,12 @@ run
 run-data
 run-test
 
-# graphify: its graph of the code (rebuilt from the code: graphify update .), and what Claude Code keeps here for this
-# computer alone (the hooks graphify's installer wrote hold this computer's own path to it; its worktrees)
-graphify-out
+# graphify: its graph of the code is KEPT in the repository (graph.json and the build's settings; .githooks/pre-commit
+# brings it up to date with each commit, scripts/graphify-setup.sh once per clone); the rest of graphify-out and what
+# Claude Code keeps here for this computer alone (its settings hold this computer's own paths; its worktrees) are not.
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/.graphify_build.json
 .claude/settings.json
 .claude/settings.local.json
 .claude/worktrees
