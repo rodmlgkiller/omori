@@ -151,6 +151,42 @@ final class BasilStageTests {
         commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
     }
 
+    /** How grey the sky is drawn for the player at places of the path and the cave (DrySky). */
+    private static void sky(int stage, String name, int map, float tx, float ty, float yaw, float from, float to) {
+        commands(1, forestTp(map, tx, ty, map == 97 ? 2 : 3, yaw, -25));
+        step(60, () -> {
+            float a = com.omori.omorimod.client.DrySky.shownForTests();
+            check("the sky's grey at stage " + stage + ", " + name + ": " + a + " (" + from + " to " + to + ")", a >= from && a <= to);
+            screenshot("omoritest_basil_sky_s" + stage + "_" + name + ".png");
+        });
+    }
+
+    /** The sky greyer the further in and the later the stage, for OMORI only (the user, 2026-12-16). */
+    static void sectionsDrySky(Minecraft mc) {
+        section("dry_sky");
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        commands(20, forestTp(96, 11, 20, 2, 0, 0));
+        step(OmoriTestMod.seenAfter(96, 11, 20) + 210, () -> {
+        });
+        float[] most = {0, 0.5F, 1};
+        for (int stage = 0; stage < 3; stage++) {
+            letters(new int[]{4, 5, 12}[stage], stage);
+            float m = most[stage];
+            sky(stage, "1_before", 96, 11, 4, 0, 0, 0);
+            sky(stage, "2_begins", 96, 11, 18, 0, m * 0.19F, m * 0.23F);
+            sky(stage, "3_middle", 96, 11.5F, 34, 0, m * 0.52F, m * 0.57F);
+            sky(stage, "4_mound", 96, 12, 55, 0, m * 0.91F, m * 0.93F);
+            sky(stage, "5_cave", 97, 11.5F, 18, 180, m * 0.96F, m * 0.99F);
+        }
+        // Seen by one who is not OMORI (the class taken off).
+        commands(1, "class @s none");
+        step(60, () -> check("not OMORI: the sky as ever", com.omori.omorimod.client.DrySky.shownForTests() < 0.01F));
+        commands(1, "class @s omori");
+        letters(0, 0);
+        commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
+    }
+
     /** Where the path's picnic's food is used (Headspace.PICNICS: map 96, tile 12, 25). */
     private static BlockPos picnic() {
         HsWorld.Placement at = HsWorld.placement(96);

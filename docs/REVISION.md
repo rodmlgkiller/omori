@@ -1271,3 +1271,18 @@ TO BASIL (BS). The same layouts, on the dead forest's tilesets, which are DW_Vas
   say it.
 - Seen in the test and left so: "Mari?", who is with the player once all the letters are right, may stand over the house's
   hole (its floor is only not drawn).
+
+## The sky greys where the trees dry up on the way to BASIL's house (2026-12-16)
+
+The user: "Haz que cuando el jugador omori entre a la zona a la que empiezan a haber arboles secos y segun la etapa de la
+zona y cuanto mas dentro de la zona mas aumente un filto de color gris ligeramente marron al cielo".
+
+- `client/DrySky`: over the forest's sky, the same sky star for star in a slightly brown grey (`space_dry.png`, made by
+  `tools/church/BasilStages.sky` from `space.png`), see-through by where the player is: nothing before the path's row 8,
+  where its trees begin to dry, 92 % of the stage's most at row 52, the rest inside the cave up to the shoe's door.
+  The most: none at stage 0, a half at the first change, all of it at the last. Eased when the stage changes before its
+  eyes. Only for a player of OMORI's class; nothing of the rest of the forest, nor of the land, changes.
+- Test section `dry_sky`: five places at each stage, and one who is not OMORI. Sheet docs/basil/20_cielo_gris.png.
+- MY DECISIONS: at the first change the path has no dry trees yet (only the cave has), but its sky greys along the same
+  stretch, at half strength, or the first change would hardly show: the cave sees the sky only through its roof's holes;
+  the stars and the furniture drawn in the sky stay; the grey's own colour (0x7F766C).

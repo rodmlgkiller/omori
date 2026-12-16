@@ -726,6 +726,17 @@ public final class BasilStages {
         json.add("grassRows", tiles);
     }
 
+    /** The forest's sky with its purple a slightly brown grey, its stars and furniture as pale (the mod lays it over the sky: client/DrySky). */
+    void sky() throws IOException {
+        Img sky = Img.read(assets.resolve("textures/neighbors/space.png")), dry = new Img(sky.w, sky.h);
+        for (int i = 0; i < sky.p.length; i++) {
+            dry.p[i] = sky.p[i] == 0xFFFFFFFF ? SKY_LINES : SKY_GREY;
+        }
+        dry.write(assets.resolve("textures/neighbors/space_dry.png"));
+    }
+
+    static final int SKY_GREY = 0xFF7F766C, SKY_LINES = 0xFFE6DFD5;
+
     // ---------------------------------------------------------------- the house (98)
 
     BasilHouse room(int stage) throws IOException {
@@ -801,6 +812,7 @@ public final class BasilStages {
         s.house(1, out);
         s.house(2, out);
         s.hands();
+        s.sky();
         s.notes.forEach(n -> System.out.println("NOTE " + n));
     }
 }

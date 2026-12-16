@@ -48,6 +48,12 @@ public final class SkyBox {
      */
     public static void face(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, Camera camera,
                             Matrix4f projection, float dx, float dy) {
+        face(pose, buffers, texture, camera, projection, dx, dy, 1);
+    }
+
+    /** The same, over what is there already: so much of it (1 all: nothing of that seen). */
+    public static void face(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, Camera camera,
+                            Matrix4f projection, float dx, float dy, float alpha) {
         lastForTests = 1;
         int[] size = SIZES.computeIfAbsent(texture, SkyBox::size);
         Window window = Minecraft.getInstance().getWindow();
@@ -60,16 +66,17 @@ public final class SkyBox {
         float pw = w / 2 * 1.02F, ph = h / 2 * 1.02F, perPixel = 2 * SIZE * tanY / h;
         float u0 = (ox - pw) / (size[0] * scale) + dx / size[0], u1 = (ox + pw) / (size[0] * scale) + dx / size[0];
         float v0 = (oy - ph) / (size[1] * scale) + dy / size[1], v1 = (oy + ph) / (size[1] * scale) + dy / size[1];
-        RenderType type = TYPES.computeIfAbsent(texture, RedSpaceRenderTypes::sky);
+        RenderType type = alpha < 1 ? BLENDED.computeIfAbsent(texture, RedSpaceRenderTypes::skyBlended) : TYPES.computeIfAbsent(texture, RedSpaceRenderTypes::sky);
+        int colour = Math.round(Mth.clamp(alpha, 0, 1) * 255) << 24 | 0xFFFFFF;
         VertexConsumer c = buffers.getBuffer(type);
         pose.pushPose();
         pose.mulPose(camera.rotation());
         Matrix4f m = pose.last().pose();
         float x = pw * perPixel, y = ph * perPixel;
-        c.addVertex(m, -x, -y, -SIZE).setUv(u0, v1).setColor(0xFFFFFFFF);
-        c.addVertex(m, x, -y, -SIZE).setUv(u1, v1).setColor(0xFFFFFFFF);
-        c.addVertex(m, x, y, -SIZE).setUv(u1, v0).setColor(0xFFFFFFFF);
-        c.addVertex(m, -x, y, -SIZE).setUv(u0, v0).setColor(0xFFFFFFFF);
+        c.addVertex(m, -x, -y, -SIZE).setUv(u0, v1).setColor(colour);
+        c.addVertex(m, x, -y, -SIZE).setUv(u1, v1).setColor(colour);
+        c.addVertex(m, x, y, -SIZE).setUv(u1, v0).setColor(colour);
+        c.addVertex(m, -x, y, -SIZE).setUv(u0, v0).setColor(colour);
         pose.popPose();
         buffers.endBatch(type);
     }

@@ -61,6 +61,11 @@ public class NeighborsRoomEffects extends DimensionSpecialEffects {
         drift = 1 + (level.getGameTime() % 1_000_000L + partialTick) * DRIFT % 1;
         float s = SIZE;
         SkyBox.face(pose, Minecraft.getInstance().renderBuffers().bufferSource(), SPACE, camera, projectionMatrix, drift * WIDTH, 0);
+        // Greyed where the trees dry up on the way to BASIL's house (DrySky): the same sky, star for star.
+        float dry = DrySky.amount(partialTick);
+        if (dry > 0.002F) {
+            SkyBox.face(pose, Minecraft.getInstance().renderBuffers().bufferSource(), DrySky.SPACE, camera, projectionMatrix, drift * WIDTH, 0, dry);
+        }
         // In OMORI's fog (ForestFog): the sky behind it too, further off than anything.
         float fog = ForestFog.amount();
         if (fog > 0) {
