@@ -42,15 +42,20 @@ public final class HsBuilt {
     /** What is climbed (HsLadderBlock: from its south side): the same. */
     public final List<float[]> ladders = new ArrayList<>();
 
-    private static final Map<Integer, Optional<HsBuilt>> ALL = new ConcurrentHashMap<>();
+    private static final Map<String, Optional<HsBuilt>> ALL = new ConcurrentHashMap<>();
 
     /** The map's model, or null if it has none (its look is its tiles' picture). */
     public static HsBuilt of(int id) {
-        return ALL.computeIfAbsent(id, HsBuilt::load).orElse(null);
+        return of(Integer.toString(id));
     }
 
-    private static Optional<HsBuilt> load(int id) {
-        String path = "/assets/omori/headspace/" + id + "_built.bin";
+    /** The same by its files' name (HsMap.key: a later look of a map has its own, BasilStage). */
+    public static HsBuilt of(String key) {
+        return ALL.computeIfAbsent(key, HsBuilt::load).orElse(null);
+    }
+
+    private static Optional<HsBuilt> load(String key) {
+        String path = "/assets/omori/headspace/" + key + "_built.bin";
         try (InputStream raw = HsBuilt.class.getResourceAsStream(path)) {
             if (raw == null) {
                 return Optional.empty();

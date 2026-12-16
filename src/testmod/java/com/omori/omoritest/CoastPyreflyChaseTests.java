@@ -1006,5 +1006,6 @@ final class CoastPyreflyChaseTests {
         FogTests.sectionsVoidFog(mc);
         sectionsDps(mc);
         FollowUpDamageTests.sectionsFollowUpDamage(mc);
+        BasilStageTests.sectionsBasilStages(mc);
     }
 }

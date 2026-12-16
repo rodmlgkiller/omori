@@ -309,10 +309,64 @@ public final class HsMap {
     public final List<Thing> things = new ArrayList<>();
     public final List<Transfer> transfers = new ArrayList<>();
 
+    /** What its files are called (its pictures', its model's): its id, or a later look's of it ("97_s1": BasilStage). */
+    public final String key;
+    /** A later look's things that are not there in it (their places in things: "gone"). */
+    private final java.util.Set<Integer> gone = new java.util.HashSet<>();
+
+    /**
+     * A later look that changes on the way down it (BasilStage: the path to BASIL's house): each row of tiles' step, its
+     * cliffs' faces being cut from a picture of its own with one face a step, one under the other; and each row's plain
+     * grass tile. Null: one cliff's face and one grass tile for all of it.
+     */
+    private final int[] bands;
+    private final int[][] grassRows;
+    /** How many steps its cliffs' picture has (textures/headspace/&lt;key&gt;_cliff.png), or 0: the playground's one. */
+    public final int cliffs;
+
+    /** A row of tiles' step (0 with none). */
+    public int band(int ty) {
+        return bands == null ? 0 : bands[Math.max(0, Math.min(height - 1, ty))];
+    }
+
+    /** A row of tiles' plain grass tile (for raised ground's tops), as grassX, grassY. */
+    public int grassX(int ty) {
+        return grassRows == null ? grassX : grassRows[ty][0];
+    }
+
+    public int grassY(int ty) {
+        return grassRows == null ? grassY : grassRows[ty][1];
+    }
+
+    /** Whether its index-th thing is not there in this look of it. */
+    public boolean gone(int index) {
+        return gone.contains(index);
+    }
+
     private HsMap(JsonObject json) {
         id = json.get("id").getAsInt();
+        key = json.has("key") ? json.get("key").getAsString() : Integer.toString(id);
+        if (json.has("gone")) {
+            json.getAsJsonArray("gone").forEach(e -> gone.add(e.getAsInt()));
+        }
         width = json.get("width").getAsInt();
         height = json.get("height").getAsInt();
+        if (json.has("bands")) {
+            bands = new int[height];
+            grassRows = new int[height][];
+            int most = 0;
+            for (int y = 0; y < height; y++) {
+                bands[y] = json.getAsJsonArray("bands").get(y).getAsInt();
+                most = Math.max(most, bands[y]);
+                JsonArray g = json.getAsJsonArray("grassRows").get(y).getAsJsonArray();
+                grassRows[y] = new int[]{g.get(0).getAsInt(), g.get(1).getAsInt()};
+            }
+            cliffs = most + 1;
+        } else {
+            bands = null;
+            grassRows = null;
+            cliffs = 0;
+        }
         atlasWidth = json.get("atlasWidth").getAsInt();
         atlasHeight = json.get("atlasHeight").getAsInt();
         bgm = json.has("bgm") ? json.get("bgm").getAsString() : "-";
@@ -428,7 +482,12 @@ public final class HsMap {
     }
 
     static HsMap load(int id) {
-        String path = "/assets/omori/headspace/" + id + ".json";
+        return load(Integer.toString(id));
+    }
+
+    /** A map by its files' name: its id, or one of its later looks' (BasilStage). */
+    static HsMap load(String name) {
+        String path = "/assets/omori/headspace/" + name + ".json";
         try (InputStream in = HsMap.class.getResourceAsStream(path)) {
             if (in == null) {
                 throw new IllegalStateException("Missing " + path);

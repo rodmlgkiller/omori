@@ -197,6 +197,27 @@ public final class FearHands {
     }
 
     /**
+     * One of them standing at the pose's middle, from {@code bottom} up to {@code top} (blocks), swaying as they do at
+     * {@code time} (ticks): its cord a block at a time, its hand (BasilStageClient: out of the OLD SHOE's cave's water).
+     */
+    static void standing(MultiBufferSource.BufferSource buffers, PoseStack pose, float bottom, float top, float time) {
+        int frame = (int) (time / WAVE_TICKS) % WAVE;
+        VertexConsumer cord = buffers.getBuffer(RenderType.entityCutoutNoCull(CORD));
+        // (From the hand down, the last bit of it under the water: no gap as it goes up and down.)
+        for (float y = top - 1; y > bottom; y--) {
+            float foot = Math.max(bottom, y - 1);
+            cross(cord, pose, foot, y, 0.5F, frame, y - foot);
+        }
+        cross(buffers.getBuffer(RenderType.entityCutoutNoCull(HAND)), pose, top - 1, top, 0.5F, frame, 1);
+    }
+
+    /** What standing drew, drawn now. */
+    static void drawn(MultiBufferSource.BufferSource buffers) {
+        buffers.endBatch(RenderType.entityCutoutNoCull(CORD));
+        buffers.endBatch(RenderType.entityCutoutNoCull(HAND));
+    }
+
+    /**
      * A strip from {@code a} (its texture's foot) to {@code b} (camera-relative), {@code half} wide each way, turned to the
      * camera: frame {@code frame} of its texture, the lowest {@code shown} of it.
      */

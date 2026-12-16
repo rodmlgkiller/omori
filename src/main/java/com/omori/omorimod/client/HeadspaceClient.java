@@ -73,6 +73,12 @@ public final class HeadspaceClient {
      */
     private static long fadeOutStart = -1, fadeOutMs;
     private static final long FADE_OUT_GIVE_UP_MS = 3000;
+
+    /** The screen fading in from black now, as on coming in. */
+    static void fadeIn() {
+        fadeStart = System.currentTimeMillis();
+        fadeOutStart = -1;
+    }
     /** How afraid the player is now (eased), and of what. */
     private static float fear;
     @Nullable
@@ -129,6 +135,7 @@ public final class HeadspaceClient {
         FearRevealClient.init0();
         FearBlackout.init0();
         FearHands.init0();
+        BasilStageClient.init0();
         com.omori.omorimod.network.SyncFearsPayload.clientHandler = payload -> overcome = payload.overcome();
         com.omori.omorimod.network.ScreenFadePayload.clientHandler = payload -> {
             fadeOutStart = System.currentTimeMillis();
@@ -174,7 +181,7 @@ public final class HeadspaceClient {
         }
         int id = Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ());
         // Each map's own (OMORI's), none, or what was playing.
-        String bgm = id < 0 ? "-" : Headspace.map(id).bgm;
+        String bgm = id < 0 ? "-" : com.omori.omorimod.headspace.BasilStage.seen(id).bgm;
         if (!bgm.equals("-")) {
             playing = bgm.isEmpty() || !ModSounds.HEADSPACE_MUSIC.containsKey(bgm) ? null
                     : MUSIC.computeIfAbsent(bgm, name -> new Music(ModSounds.HEADSPACE_MUSIC.get(name), 0, 0, true));

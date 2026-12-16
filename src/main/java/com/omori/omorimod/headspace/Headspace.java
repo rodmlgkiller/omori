@@ -294,7 +294,8 @@ public final class Headspace {
     }
 
     private static void ensureMap(ServerLevel level, int id) {
-        HsMap map = map(id);
+        // (The way to BASIL's house without its picnic, once that is gone: BasilStage.)
+        HsMap map = BasilStage.noPicnic(id, BasilStage.kept()) ? BasilStage.look(id, BasilStage.kept()) : map(id);
         HsWorld.Placement at = HsWorld.placement(id);
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         BlockState floor = HeadspaceBlocks.FLOOR.get().defaultBlockState(), wall = HeadspaceBlocks.WALL.get().defaultBlockState();
@@ -358,7 +359,8 @@ public final class Headspace {
         }
         // A map built as a model (HsBuilt): what of it is solid that its tiles cannot say (a stoop, the walls round a
         // ladder), shaped as built (builtShape), wherever nothing of the tiles' is; its ladders, climbed.
-        HsBuilt model = HsBuilt.of(id);
+        // (BASIL's house: as it is at its stage, BasilStage.)
+        HsBuilt model = HsBuilt.of(BasilStage.model(id));
         if (model != null) {
             for (float[] b : model.solids) {
                 for (int x = Mth.floor(b[0]); x < b[3] - 1e-4; x++) {
@@ -386,7 +388,7 @@ public final class Headspace {
         // The trunks (and things' feet): boxes round where they stand.
         for (int index = 0; index < map.things.size(); index++) {
             HsMap.Thing thing = map.things.get(index);
-            if (thing.decor() || thing.sky() || map.built) {
+            if (thing.decor() || thing.sky() || map.built || map.gone(index)) {
                 // Grass and flowers: walked through; clouds: up in the sky. A built map's things: in nobody's way (what is,
                 // is its solid tiles and its model's solids).
                 continue;
@@ -588,7 +590,7 @@ public final class Headspace {
             }
         }
         for (int[] p : PICNICS) {
-            if (p[0] != id) continue;
+            if (p[0] != id || BasilStage.noPicnic(id, BasilStage.kept())) continue;
             // The picnic's food is used by its sparkles (OMORI's event there): two blocks, up through them.
             for (int y = 1; y <= 2; y++) {
                 blocks.put(new BlockPos(at.blockX(p[3]) + 1, 2 * map.level(p[3], p[4]) + y, at.blockZ(p[4]) + 1),
@@ -679,46 +681,66 @@ public final class Headspace {
 
     /** Each block's shape where a built map's solids are (by block, packed BlockPos), built at first need. */
     private static volatile Map<Long, net.minecraft.world.phys.shapes.VoxelShape> builtShapes;
+    /** The same of BASIL's house at each of its stages (BasilStage). */
+    @SuppressWarnings("unchecked")
+    private static final Map<Long, net.minecraft.world.phys.shapes.VoxelShape>[] HOUSE_SHAPES = new Map[3];
 
     /**
      * A built map's solid's block's shape (HeadspaceBlocks.BUILT): the parts of its model's solids there (HsBuilt.solids),
-     * cut to the block; empty if none. The same for the client as for the server: both read it from the model.
+     * cut to the block; empty if none. The same for the client as for the server: both read it from the model
+     * (BASIL's house's, from that of the stage it is at on that side: BasilStage).
      */
-    public static net.minecraft.world.phys.shapes.VoxelShape builtShape(BlockPos pos) {
+    public static net.minecraft.world.phys.shapes.VoxelShape builtShape(BlockPos pos, int stage) {
         Map<Long, net.minecraft.world.phys.shapes.VoxelShape> shapes = builtShapes;
         if (shapes == null) {
-            Map<Long, java.util.List<net.minecraft.world.phys.shapes.VoxelShape>> pieces = new HashMap<>();
+            Map<String, Integer> models = new java.util.LinkedHashMap<>();
             for (int id : MAPS) {
-                HsBuilt model = HsBuilt.of(id);
-                if (model == null) continue;
-                HsWorld.Placement at = HsWorld.placement(id);
-                for (float[] b : model.solids) {
-                    double x0 = at.blockX(0) + b[0], y0 = at.y() + b[1], z0 = at.blockZ(0) + b[2];
-                    double x1 = at.blockX(0) + b[3], y1 = at.y() + b[4], z1 = at.blockZ(0) + b[5];
-                    for (int x = Mth.floor(x0); x < x1; x++) {
-                        for (int y = Mth.floor(y0); y < y1; y++) {
-                            for (int z = Mth.floor(z0); z < z1; z++) {
-                                double a0 = Math.max(0, x0 - x), a1 = Math.min(1, x1 - x), b0 = Math.max(0, y0 - y), b1 = Math.min(1, y1 - y);
-                                double c0 = Math.max(0, z0 - z), c1 = Math.min(1, z1 - z);
-                                if (a1 - a0 < 1e-4 || b1 - b0 < 1e-4 || c1 - c0 < 1e-4) continue;
-                                pieces.computeIfAbsent(BlockPos.asLong(x, y, z), k -> new java.util.ArrayList<>())
-                                        .add(net.minecraft.world.phys.shapes.Shapes.box(a0, b0, c0, a1, b1, c1));
-                            }
+                if (id != BasilStage.HOUSE) models.put(Integer.toString(id), id);
+            }
+            builtShapes = shapes = shapesOf(models);
+        }
+        var shape = shapes.get(pos.asLong());
+        if (shape != null) {
+            return shape;
+        }
+        if (HOUSE_SHAPES[stage] == null) {
+            HOUSE_SHAPES[stage] = shapesOf(Map.of(BasilStage.houseKey(stage), BasilStage.HOUSE));
+        }
+        return HOUSE_SHAPES[stage].getOrDefault(pos.asLong(), net.minecraft.world.phys.shapes.Shapes.empty());
+    }
+
+    /** The shapes, block by block, of these models' solids (their files' names, their maps). */
+    private static Map<Long, net.minecraft.world.phys.shapes.VoxelShape> shapesOf(Map<String, Integer> models) {
+        Map<Long, java.util.List<net.minecraft.world.phys.shapes.VoxelShape>> pieces = new HashMap<>();
+        for (Map.Entry<String, Integer> each : models.entrySet()) {
+            HsBuilt model = HsBuilt.of(each.getKey());
+            if (model == null) continue;
+            HsWorld.Placement at = HsWorld.placement(each.getValue());
+            for (float[] b : model.solids) {
+                double x0 = at.blockX(0) + b[0], y0 = at.y() + b[1], z0 = at.blockZ(0) + b[2];
+                double x1 = at.blockX(0) + b[3], y1 = at.y() + b[4], z1 = at.blockZ(0) + b[5];
+                for (int x = Mth.floor(x0); x < x1; x++) {
+                    for (int y = Mth.floor(y0); y < y1; y++) {
+                        for (int z = Mth.floor(z0); z < z1; z++) {
+                            double a0 = Math.max(0, x0 - x), a1 = Math.min(1, x1 - x), b0 = Math.max(0, y0 - y), b1 = Math.min(1, y1 - y);
+                            double c0 = Math.max(0, z0 - z), c1 = Math.min(1, z1 - z);
+                            if (a1 - a0 < 1e-4 || b1 - b0 < 1e-4 || c1 - c0 < 1e-4) continue;
+                            pieces.computeIfAbsent(BlockPos.asLong(x, y, z), k -> new java.util.ArrayList<>())
+                                    .add(net.minecraft.world.phys.shapes.Shapes.box(a0, b0, c0, a1, b1, c1));
                         }
                     }
                 }
             }
-            Map<Long, net.minecraft.world.phys.shapes.VoxelShape> built = new HashMap<>();
-            pieces.forEach((key, list) -> {
-                net.minecraft.world.phys.shapes.VoxelShape shape = net.minecraft.world.phys.shapes.Shapes.empty();
-                for (var piece : list) {
-                    shape = net.minecraft.world.phys.shapes.Shapes.joinUnoptimized(shape, piece, net.minecraft.world.phys.shapes.BooleanOp.OR);
-                }
-                built.put(key, shape.optimize());
-            });
-            builtShapes = shapes = built;
         }
-        return shapes.getOrDefault(pos.asLong(), net.minecraft.world.phys.shapes.Shapes.empty());
+        Map<Long, net.minecraft.world.phys.shapes.VoxelShape> built = new HashMap<>();
+        pieces.forEach((key, list) -> {
+            net.minecraft.world.phys.shapes.VoxelShape shape = net.minecraft.world.phys.shapes.Shapes.empty();
+            for (var piece : list) {
+                shape = net.minecraft.world.phys.shapes.Shapes.joinUnoptimized(shape, piece, net.minecraft.world.phys.shapes.BooleanOp.OR);
+            }
+            built.put(key, shape.optimize());
+        });
+        return built;
     }
 
     /** The highest ground walked on round that tile (its eight neighbours of this map's, not solid), in blocks; or 0. */
@@ -976,6 +998,13 @@ public final class Headspace {
     /** The forest's segments changed (ForestSegments): each map laid out again as players come by. */
     public static void relayOut() {
         BUILT.clear();
+    }
+
+    /** A map changed: laid out again now if it was laid out (else when someone comes by). */
+    static void relayOutIfLaid(ServerLevel level, int id) {
+        if (BUILT.remove(level.dimension().location() + ":" + id)) {
+            ensure(level, id);
+        }
     }
 
     /** One map's heights changed (the LEVEL WAND: LevelEdits): laid out again now, and the maps it meets. */
@@ -1270,10 +1299,11 @@ public final class Headspace {
 
     /**
      * Whether that map's picnic is there for that player: KITE KID's island's (map 100) only once it has beaten him (until
-     * then its food doesn't heal, and "Mari?" doesn't come to it).
+     * then its food doesn't heal, and "Mari?" doesn't come to it); the path to BASIL's house's, until it is gone (BasilStage).
      */
     public static boolean picnicOpen(ServerPlayer player, int map) {
-        return map != com.omori.omorimod.kitekid.KiteKidFight.MAP || com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player);
+        return !BasilStage.noPicnic(map, BasilStage.kept())
+                && (map != com.omori.omorimod.kitekid.KiteKidFight.MAP || com.omori.omorimod.kitekid.KiteKidFight.beatenBy(player));
     }
 
     /**

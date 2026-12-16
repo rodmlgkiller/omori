@@ -25,12 +25,12 @@ public final class HeadspaceGrounds {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int TILE = 32;
-    /** Each map's ground as drawn, and its variants (key: map id * 16 + variant). */
-    private static final Map<Integer, ResourceLocation> MADE = new HashMap<>();
+    /** Each map's ground as drawn, and its variants (by name). */
+    private static final Map<String, ResourceLocation> MADE = new HashMap<>();
     /** Each map's tiles' moving water or tiles under their ground (HeadspaceWater: NONE, LOOSE, a kind; y * width + x). */
-    private static final Map<Integer, int[]> UNDER = new HashMap<>();
+    private static final Map<String, int[]> UNDER = new HashMap<>();
     /** How many pixels of grass and flowers were painted out of each map's ground as drawn (tests). */
-    private static final Map<Integer, Integer> ERASED = new HashMap<>();
+    private static final Map<String, Integer> ERASED = new HashMap<>();
 
     private HeadspaceGrounds() {
     }
@@ -44,18 +44,23 @@ public final class HeadspaceGrounds {
      * variant's bits name (FoggyPier.Piece's ordinals): their tiles drawn as the map's others there (FoggyPier.Piece.patch).
      */
     public static ResourceLocation of(HsMap map, int variant) {
-        return MADE.computeIfAbsent(map.id * 16 + variant, key -> make(map, variant));
+        return MADE.computeIfAbsent(name(map, variant), key -> make(map, variant));
+    }
+
+    /** A map's ground's name: its files' (HsMap.key: a later look has its own), and its variant if not as it is. */
+    private static String name(HsMap map, int variant) {
+        return map.key + (variant == 0 ? "" : "_v" + variant);
     }
 
     private static int under(HsMap map, int tx, int ty, int variant) {
         of(map, variant);
-        int[] tiles = UNDER.get(map.id * 16 + variant);
+        int[] tiles = UNDER.get(name(map, variant));
         return tiles != null && tx >= 0 && ty >= 0 && tx < map.width && ty < map.height ? tiles[ty * map.width + tx] : HeadspaceWater.NONE;
     }
 
     /** How many pixels of grass and flowers were painted out of a map's ground as drawn (0 till it is made). */
     public static int erased(int mapId) {
-        return ERASED.getOrDefault(mapId, 0);
+        return ERASED.getOrDefault(Integer.toString(mapId), 0);
     }
 
     /** Whether a map's tile has the forest's water moving under its ground (HeadspaceWater). */
@@ -76,12 +81,12 @@ public final class HeadspaceGrounds {
         return Math.max(HeadspaceWater.NONE, under(map, tx, ty, variant));
     }
 
-    private static ResourceLocation file(int id, String kind) {
+    private static ResourceLocation file(String id, String kind) {
         return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/headspace/" + id + kind + ".png");
     }
 
     private static ResourceLocation make(HsMap map, int variant) {
-        ResourceLocation file = file(map.id, "");
+        ResourceLocation file = file(map.key, "");
         boolean decor = map.things.stream().anyMatch(HsMap.Thing::decor);
         // (Water: the Vast Forest's own maps only, not BLACK SPACE's.)
         boolean forest = Headspace.levelOf(map.id) == Headspace.LEVEL;
@@ -93,23 +98,23 @@ public final class HeadspaceGrounds {
             NativeImage ground = NativeImage.read(in);
             int erased = 0;
             if (decor) {
-                try (InputStream atlasIn = mc.getResourceManager().open(file(map.id, "_things")); NativeImage atlas = NativeImage.read(atlasIn)) {
+                try (InputStream atlasIn = mc.getResourceManager().open(file(map.key, "_things")); NativeImage atlas = NativeImage.read(atlasIn)) {
                     erased = erase(map, ground, atlas);
                 }
             }
             if (variant == 0) {
-                ERASED.put(map.id, erased);
+                ERASED.put(map.key, erased);
             }
             patch(ground, variant);
             int[] under = forest ? HeadspaceWater.cutOut(map, ground) : null;
             if (under != null) {
-                UNDER.put(map.id * 16 + variant, under);
+                UNDER.put(name(map, variant), under);
             }
             if (erased == 0 && under == null && variant == 0) {
                 ground.close();
                 return file;
             }
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace_ground/" + map.id + (variant == 0 ? "" : "_" + variant));
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace_ground/" + name(map, variant));
             mc.getTextureManager().register(id, new DynamicTexture(ground));
             LOGGER.debug("Vast Forest map {}: {} ground pixels of grass and flowers painted over, moving water or tiles under {} tiles", map.id,
                     erased, under == null ? 0 : Arrays.stream(under).filter(k -> k != HeadspaceWater.NONE).count());

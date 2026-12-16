@@ -66,14 +66,14 @@ public final class HeadspaceWater {
     private static DynamicTexture texture;
     private static int shown = -1;
     /** Each map's moving tiles (none: empty). */
-    private static final Map<Integer, Optional<Moving>> MOVING = new HashMap<>();
+    private static final Map<String, Optional<Moving>> MOVING = new HashMap<>();
 
     private HeadspaceWater() {
     }
 
     /** A map's moving tiles: its kinds (each its layers' frames: cell, ms, cell, ms...), its cells' pictures, its tiles. */
     private static final class Moving {
-        final int id;
+        final String id;
         final int[][][] frames;
         final int[][] totals;
         final NativeImage cells;
@@ -84,7 +84,7 @@ public final class HeadspaceWater {
         @Nullable
         ResourceLocation location;
 
-        Moving(int id, int[][][] frames, NativeImage cells, int[][] tiles) {
+        Moving(String id, int[][][] frames, NativeImage cells, int[][] tiles) {
             this.id = id;
             this.frames = frames;
             this.cells = cells;
@@ -182,13 +182,13 @@ public final class HeadspaceWater {
         return out;
     }
 
-    /** A map's moving tiles (read once); null if it has none. */
+    /** A map's moving tiles by its files' name (HsMap.key; read once); null if it has none. */
     @Nullable
-    private static Moving moving(int id) {
+    private static Moving moving(String id) {
         return MOVING.computeIfAbsent(id, HeadspaceWater::read).orElse(null);
     }
 
-    private static Optional<Moving> read(int id) {
+    private static Optional<Moving> read(String id) {
         Minecraft mc = Minecraft.getInstance();
         ResourceLocation json = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace/" + id + "_moving.json");
         ResourceLocation png = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/headspace/" + id + "_moving.png");
@@ -249,7 +249,7 @@ public final class HeadspaceWater {
     }
 
     /** The texture drawn under a map's moving tiles (made the first time, showing them as they are now). */
-    public static ResourceLocation movingTexture(int id) {
+    public static ResourceLocation movingTexture(String id) {
         Moving m = moving(id);
         if (m == null) {
             return TEXTURE;
@@ -265,7 +265,7 @@ public final class HeadspaceWater {
     }
 
     /** Where in its map's texture a kind of moving tiles is (u0, v0, u1, v1). */
-    public static float[] uv(int id, int kind) {
+    public static float[] uv(String id, int kind) {
         Moving m = moving(id);
         if (m == null) {
             return new float[]{0, 0, 1, 1};
@@ -283,6 +283,11 @@ public final class HeadspaceWater {
     /** For tests: what a map's moving tiles' kind shows now (each layer's frame), or null. */
     @Nullable
     public static int[] showingForTests(int id, int kind) {
+        return showingForTests(Integer.toString(id), kind);
+    }
+
+    @Nullable
+    public static int[] showingForTests(String id, int kind) {
         Moving m = MOVING.getOrDefault(id, Optional.empty()).orElse(null);
         return m == null || m.texture == null ? null : m.showing[kind].clone();
     }
@@ -328,7 +333,7 @@ public final class HeadspaceWater {
         int[] under = new int[map.width * map.height];
         Arrays.fill(under, NONE);
         boolean any = false;
-        Moving moving = moving(map.id);
+        Moving moving = moving(map.key);
         if (moving != null) {
             int[] first = new int[0];
             for (int[] t : moving.tiles) {

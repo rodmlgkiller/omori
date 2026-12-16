@@ -84,6 +84,10 @@ two blocks a tile, 16 px a block.
   later cut each such picture into its tufts and flowers, tools/headspace/README), and every standing
   plant painted out of the ground picture (a pixel exactly as the thing's has it, given the nearest colour that stays).
   Run once on the committed files: `java -cp "cls;gson.jar" BasilPlants <omoriFiles> <assets>`.
+- `BasilStages.java` (96, 97 and 98 as they get later in OMORI's story; 2026-12-16): other looks of those maps, each its
+  own files ("97_s1", "97_s2", "98_s1", "98_s2", "96_s2"), from the mod's own pictures recoloured colour by colour by what
+  OMORI's later maps (357, 358, 431, 434) have at the same places, and each thing's picture changed for the same tile of
+  the dead forest's tilesets. Run it again after any change to those three maps. The mod: `headspace/BasilStage`.
 - `BasilHouse.java` (98, BASIL's house: the OLD SHOE's inside, its one room, tiles 5..15 x 3..13; 2026-12-13): the floor
   where OMORI draws it, its two lower corners' black masks read as notches of half a block; the north wall a face four
   blocks tall (its two drawn rows of paper) at the foot of those rows, a tile further south at the room's two upper
@@ -151,6 +155,7 @@ earth pictures, the maps' grass tiles and things), so they are run from the repo
     java -cp "cls;gson.jar" BasilMound <omoriFiles> <outDir> src/main/resources/assets/omori write   # the mod's data
     java -cp "cls;gson.jar" BasilCave <omoriFiles> <outDir> [src/main/resources/assets/omori] [write]  # the same for map 97
     java -cp "cls;gson.jar" BasilHouse <omoriFiles> <outDir> [src/main/resources/assets/omori] [write] # the same for map 98
+    java -cp "cls;gson.jar" BasilStages <omoriFiles> <outDir> [src/main/resources/assets/omori]        # 96, 97 and 98 as they get later (always writes; after the three above)
     java -cp "cls;gson.jar" Look <inside|outside|basil|cave|house> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
     java -cp "cls;gson.jar" Tops <inside|outside|basil|cave|house> <omoriFiles> <out.png>
     java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]

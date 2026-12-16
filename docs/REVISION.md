@@ -1229,3 +1229,45 @@ de desarollo entonces claro" and, of the advantages listed, "si todo es extremad
   pull request template. MY DECISIONS: the README in Spanish (the author's language; the code's comments stay in
   English); no license file (the mod carries OMOCAT's material, so no open license fits: said so in the README); the
   groups' hand names still not put back.
+
+## BASIL's house, its cave and the way there change with the letters found (2026-12-16)
+
+The user: "tanto el tramo hacia la casa de basil como el interior de la cueva y su casa va cambiando a medida que avanza
+la historia en omori, aqui vamos a hacerlo en base a el porcentaje de letras correctas en la palabra welcome to
+blackspace, menos de un 40% sin cambios, por encima de eso primer cambio como en el juego y cuando esten todas las keys
+correctas desbloqueadas hace el cambio completo como en el juego, importante para las manos negras que habra saliendo
+del agua dentro de la cueva para este punto, estas manos negras ya estan en el mod en la pelea de something in the water
+reutilizalas aqui tambien".
+
+What OMORI has: maps 97 (the clearing) and 98 (the house) become 357 OLD SHOE ENTRANCE (ALT I) and 431 OLD SHOE INTERIOR
+ROT; then, on the way to BLACK SPACE, 358 OLD SHOE ENTRANCE (ALT II) and 434 OLD SHOE INTERIOR VOID, come to by 497 PATH
+TO BASIL (BS). The same layouts, on the dead forest's tilesets, which are DW_VastForest's redrawn tile for tile.
+
+- The stage (`headspace/BasilStage`): the word has 12 different letters; under 40 % (0 to 4) nothing; 5 to 11, the first
+  change; all 12, the whole. Wrong letters count for nothing.
+- First change: the clearing's ground pale, 111 of its trees dead and 152 alive (each where 357 has it so), its water
+  lighter; the house faded, its floor stained, weeds between the boards, the stove down to embers; no music (OMORI's is
+  set too low to be heard). The path as ever, as in OMORI.
+- The whole of it: the clearing brown, every tree dead, those in the water and the dumbbells floating in it gone, the water red, black at the shoe's door,
+  the black hands of 358, its twelve groups of one, two or three where it has them (moved 3 px at most to be in the mod's water); the house with most of
+  its floor gone over a black drop, black growing in from its walls, hardly anything left standing; the path's forest
+  dying tree by tree on the way down, its ground and banks losing their green and their light in eleven steps, its picnic
+  gone. Music: BASIL's theme in the cave, the same slowed to 0.6 in the house, fat_cemetary on the path.
+- The black hands are the fear of drowning's own (`FearHands`: the same cord, hand and sway), standing out of the water.
+- How it is made: `tools/church/BasilStages` writes each look as its own files beside the map's ("97_s1.json", .png,
+  _things, _built, _moving); `HsMap.key` names them and the client draws the look of the stage it has been told
+  (`BasilStagePayload`, `BasilStageClient`). 96, 97 and 98's own data is untouched, byte for byte.
+- Test section `basil_stages` (`BasilStageTests`): the same thirteen views at 4, 5 and 12 letters; the stage on both
+  sides; the picnic there, gone, back; taken to the door from where the floor goes; walking north stopped at the hole's
+  edge; the songs; the walk over the bridge and into the house; back to none. Sheets docs/basil/16 to 19.
+- MY DECISIONS, for the user to review: one stage for the whole world, that of the player in it with the most letters
+  (what is solid in the house changes, and it cannot differ for each); it goes back if the letters go; 432, the house
+  half way between (OLD SHOE INTERIOR ROTTING), left out, as two changes were asked; 497 being a much longer map of its
+  own, its dying forest done on the mod's path as it is laid out; the hands only there to be seen, as in OMORI: they do
+  not grab as those of the fear do (the other way it could go); the hole in the house shut by unseen walls, nobody falls;
+  whoever stands where the floor goes is taken to the door, and a change before one's eyes comes in from black; the looks
+  a little lighter than OMORI's darkness; BASIL's theme in the house at the cave's volume (OMORI's there, 5 %, cannot be
+  heard); fat_cemetary shown as "Those Who Forget History" (soundtrack 072): a guess from its name, OMORI's files do not
+  say it.
+- Seen in the test and left so: "Mari?", who is with the player once all the letters are right, may stand over the house's
+  hole (its floor is only not drawn).

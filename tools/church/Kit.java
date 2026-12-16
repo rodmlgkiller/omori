@@ -238,6 +238,23 @@ final class Tmap {
         this.h = h;
     }
 
+    /** The same map with everything on it dx, dy tiles further over, wide by tall tiles (a room drawn elsewhere on another map). */
+    Tmap moved(int dx, int dy, int wide, int tall) {
+        Tmap o = new Tmap(wide, tall);
+        o.sets.putAll(sets);
+        o.collision = collision;
+        for (String name : layers.keySet()) {
+            long[] data = new long[wide * tall];
+            for (int y = 0; y < tall; y++) {
+                for (int x = 0; x < wide; x++) {
+                    data[y * wide + x] = gid(name, x - dx, y - dy);
+                }
+            }
+            o.layers.put(name, data);
+        }
+        return o;
+    }
+
     static Path find(Path dir, String name) throws IOException {
         try (var list = Files.list(dir)) {
             for (Path p : (Iterable<Path>) list::iterator) {
@@ -699,9 +716,14 @@ final class Mesh {
      * (as the mod's maps: its floor's block under it).
      */
     void write(Path assets, int id, int atlasWide) throws IOException {
+        write(assets, String.valueOf(id), atlasWide);
+    }
+
+    /** The same under another name (a map's look at a story stage, BasilStages: "97_s2"). */
+    void write(Path assets, String key, int atlasWide) throws IOException {
         atlas.pack(atlasWide);
-        atlas.image().write(assets.resolve("textures/headspace/" + id + "_built.png"));
-        Path file = assets.resolve("headspace/" + id + "_built.bin");
+        atlas.image().write(assets.resolve("textures/headspace/" + key + "_built.png"));
+        Path file = assets.resolve("headspace/" + key + "_built.bin");
         Files.createDirectories(file.getParent());
         try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(file)))) {
             out.writeInt(0x4F424D31);
@@ -743,7 +765,7 @@ final class Mesh {
                 }
             }
         }
-        System.out.println("map " + id + ": " + quads.size() + " quads, " + atlas.imgs.size() + " pictures in " + atlas.width + " x " + atlas.height
+        System.out.println("map " + key + ": " + quads.size() + " quads, " + atlas.imgs.size() + " pictures in " + atlas.width + " x " + atlas.height
                 + ", " + standing.size() + " standing, " + floors.size() + " floors, " + walls.size() + " walls, " + ladders.size() + " ladders -> " + file);
     }
 }

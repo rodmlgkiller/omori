@@ -122,6 +122,9 @@ public final class Sitting {
             return false;
         }
         for (int[] p : Headspace.PICNICS) {
+            if (com.omori.omorimod.headspace.BasilStage.noPicnic(p[0], com.omori.omorimod.headspace.BasilStage.kept())) {
+                continue;
+            }
             HsWorld.Placement at = HsWorld.placement(p[0]);
             HsMap map = Headspace.map(p[0]);
             Vec3 sparkle = new Vec3(at.blockX(p[3]) + 1.5, at.y() + 1 + 2 * map.level(p[3], p[4]), at.blockZ(p[4]) + 1.5);

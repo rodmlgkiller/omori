@@ -133,7 +133,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static final Map<Long, Chunk> CHUNKS = new HashMap<>();
     /** Each thing's picture with its depth, once per map: "map:u,v". */
     private static final Map<String, VertexBuffer> MESHES = new HashMap<>();
-    private static final Map<Integer, boolean[]> THING_MASKS = new HashMap<>();
+    private static final Map<String, boolean[]> THING_MASKS = new HashMap<>();
     /** Each things' atlas's texel nearest OMORI's outline purple (#6C0EFF): the outlines' colour. */
     private static final Map<ResourceLocation, int[]> DARK = new HashMap<>();
     /** Things further than this aren't drawn (blocks). */
@@ -141,7 +141,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     /** How high clouds float over the ground (blocks). */
     private static final float SKY_HEIGHT = 9;
 
-    private static ResourceLocation texture(int id, String kind) {
+    private static ResourceLocation texture(String id, String kind) {
         return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/headspace/" + id + kind + ".png");
     }
 
@@ -167,7 +167,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (mc.player != null && mc.level != null && Headspace.hasMaps(mc.level)) {
             int id = Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ());
             if (id >= 0 && !hidden(id)) {
-                HsMap map = Headspace.map(id);
+                HsMap map = com.omori.omorimod.headspace.BasilStage.seen(id);
                 HsWorld.Placement at = HsWorld.placement(id);
                 for (int cy = 0; cy < map.height; cy += SIZE) {
                     for (int cx = 0; cx < map.width; cx += SIZE) {
@@ -211,7 +211,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         if (id < 0 || hidden(id)) {
             return;
         }
-        HsMap map = Headspace.map(id);
+        HsMap map = com.omori.omorimod.headspace.BasilStage.seen(id);
         HsWorld.Placement at = HsWorld.placement(id);
         int cx = (pos.getX() - at.blockX(0)) / 2, cy = (pos.getZ() - at.blockZ(0)) / 2;
         // (Built as it is for the player now: the FOGGY BRIDGE's pier with or without its walkways that come and go.)
@@ -308,7 +308,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         // The picnics' sparkles (DW_IMPORTANTOBJ 7: three drawings, stepping 0 1 2 1), turned to the camera.
         for (int[] p : Headspace.PICNICS) {
-            if (p[0] != id || !inChunk(cx, cy, p[3], p[4])) continue;
+            if (p[0] != id || !inChunk(cx, cy, p[3], p[4]) || com.omori.omorimod.headspace.BasilStage.noPicnic(id, com.omori.omorimod.headspace.BasilStage.seen())) continue;
             int frame = new int[]{0, 1, 2, 1}[(int) (net.minecraft.Util.getMillis() / 180 % 4)];
             float sx = x0 + 2 * p[3] + 1.5F, sz = z0 + 2 * p[4] + 1.5F, sy = 1 + 2 * map.level(p[3], p[4]);
             Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -413,7 +413,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     /** Builds what {@code tiles} has of map id's tiles (x0, y0) to (x1, y1) (inclusive), to draw elsewhere. */
     public static Piece piece(int id, int x0, int y0, int x1, int y1, Tiles tiles) {
-        HsMap map = Headspace.map(id);
+        HsMap map = com.omori.omorimod.headspace.BasilStage.seen(id);
         Piece piece = new Piece(x0, y0);
         for (int cy = y0; cy <= y1; cy += SIZE) {
             for (int cx = x0; cx <= x1; cx += SIZE) {
@@ -650,7 +650,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             aside = glitch[2];
         }
         int fixedColumn = column, fixedRow = row;
-        boolean[] mask = THING_MASKS.computeIfAbsent(-1, k -> readMask(MIRROR, 384, 512));
+        boolean[] mask = THING_MASKS.computeIfAbsent("mirror", k -> readMask(MIRROR, 384, 512));
         VertexBuffer mesh = MESHES.computeIfAbsent("mirror:" + column + "," + row, key -> {
             Quads quads = new Quads();
             addPicture(quads, mask, new Pic(fixedColumn * 32, fixedRow * 64, 32, 64, 384, 512), -1, 0, 0);
@@ -696,7 +696,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         /** Each vertex's shade (by vertex: data's size / 5). */
         float[] shades = new float[1024 / 5];
 
+        /** Its picture is one of several, one under the other (HsMap.cliffs; 0: just the one): which, for what is added now. */
+        int strip, strips;
+
         void add(float x, float y, float z, float u, float v) {
+            if (strips > 0) {
+                // (A hair in from its edges: nothing of the next one shows.)
+                v = (strip + 0.002F + v * 0.996F) / strips;
+            }
             if (size + 5 > data.length) {
                 data = java.util.Arrays.copyOf(data, data.length * 2);
             }
@@ -857,7 +864,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         Quads ground = new Quads(), earth = new Quads(), cliff = new Quads(), dark = new Quads(), water = new Quads(), moving = new Quads();
         // (Sunk water's banks, from the things atlas.)
         Quads banks = new Quads();
-        HsBuilt model = HsBuilt.of(map.id);
+        HsBuilt model = HsBuilt.of(map.key);
         Quads built = new Quads(), glow = new Quads();
         if (model != null) {
             modelQuads(built, model.quads, model, map, cx, cy, bx, bz);
@@ -870,7 +877,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         for (Quads q : new Quads[]{ground, earth, cliff, dark, water, moving, banks, built}) {
             q.tint = map.tint;
         }
+        // (A look that changes on its way down: its cliffs' faces row by row, HsMap.band.)
+        cliff.strips = map.cliffs;
         for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
+            cliff.strip = map.band(ty);
             for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                 // (What a model covers, the whole map or part of it, is drawn as that: nothing of the tiles' there.)
                 if (!tiles.own(tx, ty) || map.builtAt(tx, ty)) {
@@ -889,8 +899,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 // Plain grass (for raised ground's tops OMORI draws with an edge).
                 boolean grass = map.grassX >= 0;
                 // (Half a pixel in from its sides: nothing of the tiles round it shows at the seams.)
-                float gu0 = grass ? (map.grassX * T + 0.5F) / tw : u0, gu1 = grass ? ((map.grassX + 1) * T - 0.5F) / tw : u1;
-                float gv0 = grass ? (map.grassY * T + 0.5F) / th : v0, gv1 = grass ? ((map.grassY + 1) * T - 0.5F) / th : v1;
+                float gu0 = grass ? (map.grassX(ty) * T + 0.5F) / tw : u0, gu1 = grass ? ((map.grassX(ty) + 1) * T - 0.5F) / tw : u1;
+                float gv0 = grass ? (map.grassY(ty) * T + 0.5F) / th : v0, gv1 = grass ? ((map.grassY(ty) + 1) * T - 0.5F) / th : v1;
                 if (kind == 'r' && level > 0) {
                     // Stairs: four steps of half a block (as walked: HsStepBlock); their picture is this tile and the
                     // one over it (their top), an eighth of it for each step's riser and tread.
@@ -938,7 +948,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     // is see-through).
                     int movingKind = HeadspaceGrounds.moving(map, tx, ty, variant);
                     if (movingKind >= 0 && ownPictureFlat(map, tx, ty)) {
-                        float[] uv = HeadspaceWater.uv(map.id, movingKind);
+                        float[] uv = HeadspaceWater.uv(map.key, movingKind);
                         moving.flat(x, z, x + 2, z + 2, top, uv[0], uv[1], uv[2], uv[3]);
                     } else if (HeadspaceGrounds.water(map, tx, ty, variant) && ownPictureFlat(map, tx, ty)) {
                         water.flat(x, z, x + 2, z + 2, top, 0, 0, 1, 1);
@@ -1026,13 +1036,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         // Under the map, its earth (a purple striped cliff, OMORI's Terrain): a floor two blocks down, and its sides
         // where the map ends (not where another map goes on), up to the ground. Seen from a map in the sky, or from
-        // under one. (Not BLACK SPACE's sequences: nothing under them, black all round.)
-        if (!com.omori.omorimod.blackspace.BlackSpace.isSequence(map.id)) {
+        // under one. (Not BLACK SPACE's sequences, nor BASIL's house, seen through its floor in the end: nothing under them, black all round.)
+        if (!com.omori.omorimod.blackspace.BlackSpace.isSequence(map.id) && map.id != com.omori.omorimod.headspace.BasilStage.HOUSE) {
             float wu0 = 0, wu1 = 1, wv0 = 0, wv1 = 1;
             float under = -1;
             // The map's own sides where it ends: the island's earth, else the playground's cliff.
             Quads edge = java.util.Arrays.stream(HsWorld.SKY).anyMatch(s -> s[1] == map.id) ? earth : cliff;
             for (int ty = cy; ty < Math.min(map.height, cy + SIZE); ty++) {
+            cliff.strip = map.band(ty);
                 for (int tx = cx; tx < Math.min(map.width, cx + SIZE); tx++) {
                     if (!tiles.own(tx, ty)) {
                         continue;
@@ -1057,7 +1068,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
             }
         }
-        boolean[] mask = THING_MASKS.computeIfAbsent(map.id, id -> readMask(texture(id, "_things"), map.atlasWidth, map.atlasHeight));
+        boolean[] mask = THING_MASKS.computeIfAbsent(map.key, id -> readMask(texture(id, "_things"), map.atlasWidth, map.atlasHeight));
         List<Standing> standing = new ArrayList<>();
         for (int index = 0; index < map.things.size(); index++) {
             HsMap.Thing thing = map.things.get(index);
@@ -1066,13 +1077,13 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             int tileY = Mth.clamp(Math.floorDiv(thing.planeZ(), T), 0, map.height - 1);
             // (Not a tree buried under another map's raised ground: Headspace.buried.)
             if (inChunk(cx, cy, tileX, tileY)
-                    && tiles.own(tileX, tileY) && !tiles.buried(index)) {
+                    && tiles.own(tileX, tileY) && !tiles.buried(index) && !map.gone(index)) {
                 int pmask = thing.picket() ? picketMask(map, thing) : 0;
                 // (Each of its drawings, if it moves.)
                 VertexBuffer[] meshes = new VertexBuffer[thing.frameCount()];
                 for (int k = 0; k < meshes.length; k++) {
                     HsMap.Thing drawing = thing.frame(k);
-                    meshes[k] = MESHES.computeIfAbsent(map.id + ":" + drawing.u() + "," + drawing.v() + (drawing.picket() ? ":" + pmask : ""), key -> {
+                    meshes[k] = MESHES.computeIfAbsent(map.key + ":" + drawing.u() + "," + drawing.v() + (drawing.picket() ? ":" + pmask : ""), key -> {
                         Quads quads = new Quads();
                         quads.tint = map.tint;
                         if (drawing.picket()) {
@@ -1120,22 +1131,22 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         VertexBuffer wt = water.upload();
         if (wt != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceWater.texture()), wt));
         VertexBuffer mv = moving.upload();
-        if (mv != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceWater.movingTexture(map.id)), mv));
+        if (mv != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceWater.movingTexture(map.key)), mv));
         VertexBuffer g = ground.upload();
         if (g != null) parts.add(new Part(HeadspaceShaders.cutout(HeadspaceGrounds.of(map, variant)), g));
         VertexBuffer bt = built.upload();
-        if (bt != null) parts.add(new Part(HeadspaceShaders.cutout(texture(map.id, "_built")), bt));
+        if (bt != null) parts.add(new Part(HeadspaceShaders.cutout(texture(map.key, "_built")), bt));
         VertexBuffer e = earth.upload();
         if (e != null) parts.add(new Part(HeadspaceShaders.cutout(EARTH), e));
         VertexBuffer c = cliff.upload();
-        if (c != null) parts.add(new Part(HeadspaceShaders.cutout(CLIFF), c));
+        if (c != null) parts.add(new Part(HeadspaceShaders.cutout(map.cliffs > 0 ? texture(map.key, "_cliff") : CLIFF), c));
         VertexBuffer d = dark.upload();
         if (d != null) parts.add(new Part(HeadspaceShaders.cutout(DARKNESS), d));
         VertexBuffer bk = banks.upload();
-        if (bk != null) parts.add(new Part(HeadspaceShaders.cutout(texture(map.id, "_things")), bk));
+        if (bk != null) parts.add(new Part(HeadspaceShaders.cutout(texture(map.key, "_things")), bk));
         VertexBuffer gl = glow.upload();
-        return new Chunk(parts, HeadspaceShaders.cutout(texture(map.id, "_things")), standing,
-                gl == null ? null : new Part(HeadspaceShaders.translucent(texture(map.id, "_built")), gl));
+        return new Chunk(parts, HeadspaceShaders.cutout(texture(map.key, "_things")), standing,
+                gl == null ? null : new Part(HeadspaceShaders.translucent(texture(map.key, "_built")), gl));
     }
 
     /** The quads of a map's model that are over this part (by their middles; off the map's sides, the nearest part), as the model has them. */
@@ -1164,7 +1175,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             if (!inChunk(cx, cy, Mth.clamp(Mth.floor(mx / 2), 0, map.width - 1), Mth.clamp(Mth.floor(mz / 2), 0, map.height - 1))) {
                 continue;
             }
-            float[] uv = HeadspaceWater.uv(map.id, model.movingKinds[n]);
+            float[] uv = HeadspaceWater.uv(map.key, model.movingKinds[n]);
             into.shade = q[i + 20];
             for (int k = i; k < i + 20; k += 5) {
                 into.add(bx + q[k], q[k + 1], bz + q[k + 2], uv[0] + q[k + 3] / 32 * (uv[2] - uv[0]), uv[1] + q[k + 4] / 32 * (uv[3] - uv[1]));
@@ -1201,7 +1212,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static void box(Quads q, HsMap map, HsMap.Thing t, int px, int py, float x0, float y0, float z0, float x1, float y1, float z1) {
         boxUv(q, (t.u() + px + 0.5F) / map.atlasWidth, (t.v() + py + 0.5F) / map.atlasHeight, x0, y0, z0, x1, y1, z1);
         // A purple outline along each of its edges (OMORI's things are outlined).
-        int[] d = DARK.get(texture(map.id, "_things"));
+        int[] d = DARK.get(texture(map.key, "_things"));
         if (d == null || !outline) {
             return;
         }

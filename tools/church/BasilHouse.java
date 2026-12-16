@@ -68,6 +68,22 @@ final class BasilHouse {
     static final int DOOR_X = 10, DOOR_Y = 13;
     /** DW_Interior: the floor, the paper, the paper with the skirting. */
     static final int FLOOR = 235, PAPER = 233, SKIRT = 265;
+    /** Map 431's (DW_DeadForest2: the room rotting), map 434's (DW_DeadForest1: the room eaten by the dark): floor, paper, paper with the skirting. */
+    static final int FLOOR_ROT = 904, PAPER_ROT = 902, SKIRT_ROT = 934, FLOOR_VOID = 973, PAPER_VOID = 903, SKIRT_VOID = 935;
+    /** 431's stain in the middle of the floor and its grass coming up through the boards (DW_DeadForest2, rows 25 to 28 and 0). */
+    static final java.util.Set<Integer> STAIN = java.util.Set.of(817, 818, 819, 849, 850, 851, 881, 882, 883, 913, 914);
+    static final int[][] SPROUTS = {{12, 6}, {7, 7}, {8, 10}, {13, 10}};
+    /** 434's room lies a tile further east and three further south on its map than 98's on its own. */
+    static final int VOID_DX = -1, VOID_DY = -3;
+    /** 434's things on its wall (the paper torn and stained), by tile: drawn flat on it. */
+    static final int[][] ON_WALL = {{8, 4}, {12, 4}, {6, 5}, {8, 5}, {14, 6}};
+    /** 434's shade over it all (general_use 224, black at this alpha); its shafts of light are where it thins. */
+    static final int VOID_SHADE = 0x4D;
+    /** How much of that thinning shows (whole, it washes the pale paper white). */
+    static final float SHAFT = 0.45F;
+    /** How deep the dark under the eaten floor is made (blocks), how thick its boards show (px). */
+    static final double PIT = 3;
+    static final int BOARD = 3;
     /** How lit the walls that face east or west are, the one that faces north (the south wall), the ceiling. */
     static final float SIDE = 0.88F, BACK = 0.78F, CEILING = 0.7F;
     /** The stove's two moving tiles (headspace/98_moving.json: kinds 0 and 1 at (8, 5) and (8, 6)): its fire, alive. */
@@ -101,7 +117,52 @@ final class BasilHouse {
     /** Pixels made of the map's own paper, floor and colours where OMORI draws nothing (walls, ceiling, the furniture's sides). */
     int madeUp;
 
+    /**
+     * Which of OMORI's drawings of the room this is (BasilStages): 0 map 98; 1 map 431, OLD SHOE INTERIOR ROT: the same
+     * room and furniture, faded, a stain on its floor; 2 map 434, OLD SHOE INTERIOR VOID: most of the floor gone.
+     */
+    final int stage;
+    /** The room's shape: the map whose tiles say where its floor is (98, or 431 for both later ones: 434's floor is eaten), its masks, its floor tile. */
+    final Tmap plan;
+    final Img planMasks;
+    final int planFloor;
+    /** 434's: its floor as drawn (see-through where it is gone), its black growths, its shade. */
+    Img eaten, growths, shade;
+    /** Plants walked through (no pot: 431's grass between the boards). */
+    final java.util.Set<Object[]> soft = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
     BasilHouse(Tmap map) {
+        this(map, map, 0);
+    }
+
+    /** Map 431's room, its layers under 98's names. */
+    static Tmap rot(Tmap map) {
+        map.layers.put(A1, map.layers.get("ABOVE ALL - III"));
+        return map;
+    }
+
+    /** Map 434's, moved to where 98 has the room, its layers under 98's names: the furniture's and small things' in one. */
+    static Tmap eaten(Tmap map) {
+        Tmap o = map.moved(VOID_DX, VOID_DY, 20, 18);
+        o.layers.put(A1, o.layers.get("ABOVE ALL - III"));
+        long[] things = o.layers.get("Tile Layer 19").clone(), small = o.layers.get("Tile Layer 21");
+        for (int i = 0; i < things.length; i++) {
+            things[i] = small[i] != 0 ? small[i] : things[i];
+        }
+        o.layers.put(G2, things);
+        o.layers.put(A2, new long[things.length]);
+        return o;
+    }
+
+    /** Stage 1: rot(431), twice; stage 2: eaten(434) and rot(431), whose shape it has. */
+    BasilHouse(Tmap map, Tmap shape, int stage) {
+        this.stage = stage;
+        plan = shape;
+        planMasks = shape.layer(A1);
+        planFloor = stage == 0 ? FLOOR : FLOOR_ROT;
+        String set = stage == 0 ? "DW_Interior" : stage == 1 ? "DW_DeadForest2" : "DW_DeadForest1";
+        int floorId = stage == 0 ? FLOOR : stage == 1 ? FLOOR_ROT : FLOOR_VOID, paperId = stage == 0 ? PAPER : stage == 1 ? PAPER_ROT : PAPER_VOID,
+                skirtId = stage == 0 ? SKIRT : stage == 1 ? SKIRT_ROT : SKIRT_VOID;
         m = map;
         w = m.w;
         h = m.h;
@@ -114,15 +175,45 @@ final class BasilHouse {
         a1 = m.layer(A1);
         a2 = m.layer(A2);
         shown = m.layer(G1, G2, G3, A2);
-        floorTile = m.tile("DW_Interior", FLOOR);
+        floorTile = m.tile(set, floorId);
         paper = new Img(64, 64);
-        paper.blit(m.tile("DW_Interior", PAPER).tile(64, 32), 0, 0);
-        paper.blit(m.tile("DW_Interior", SKIRT).tile(64, 32), 0, 32);
+        paper.blit(m.tile(set, paperId).tile(64, 32), 0, 0);
+        paper.blit(m.tile(set, skirtId).tile(64, 32), 0, 32);
+        if (stage == 2) {
+            eaten = m.layer("Tile Layer 20");
+            growths = m.layer("ABOVE ALL - IV", "Copy of ABOVE ALL - IV");
+            shade = m.layer("ABOVE ALL - V");
+            // (On the wall, in the wall's own picture: its stains and tears, the black growing over it, the shafts of light.)
+            for (int[] t : ON_WALL) {
+                g1.blit(g2.sub(t[0] * 32, t[1] * 32, 32, 32), t[0] * 32, t[1] * 32);
+            }
+            g1.blit(growths.sub(0, 4 * 32, wide, 64 + 32), 0, 4 * 32);
+            lit(g1, 0, 4 * 32, wide, 7 * 32);
+        }
         // The wall's own rows, with the garland (GROUND- III, (9..11, 4)) and the window (46 under 14 at (10, 4..5));
         // nothing of what stands before it.
         north = g1.sub(224, 128, 224, 64);
         north.blit(g3.sub(288, 128, 96, 32), 64, 0);
         north.blit(g2.sub(320, 128, 32, 64), 96, 0);
+        if (stage == 2) {
+            // (The growths over the window too.)
+            north.blit(growths.sub(224, 128, 224, 64), 0, 0);
+        }
+    }
+
+    /** A picture's pixels there as bright as 434's shafts of light make them against its shade (the map's tint is the shade: BasilStages). */
+    void lit(Img img, int x0, int y0, int x1, int y1) {
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                int c = img.get(x, y), a = shade.get(x, y) >>> 24;
+                if ((c >>> 24) < 128 || a >= VOID_SHADE) {
+                    continue;
+                }
+                float k = 1 + SHAFT * ((255 - a) / (float) (255 - VOID_SHADE) - 1);
+                img.set(x, y, c & 0xFF000000 | Math.min(255, Math.round((c >> 16 & 255) * k)) << 16 | Math.min(255, Math.round((c >> 8 & 255) * k)) << 8
+                        | Math.min(255, Math.round((c & 255) * k)));
+            }
+        }
     }
 
     // ---------------------------------------------------------------- helpers
@@ -233,7 +324,7 @@ final class BasilHouse {
 
     /** Whether OMORI's picture has floor at that pixel: a floor tile, not masked. */
     boolean floorPixel(int px, int py) {
-        return m.local(G1, px / 32, py / 32) == FLOOR && (a1.get(px, py) >>> 24) < 128;
+        return plan.local(G1, px / 32, py / 32) == planFloor && (planMasks.get(px, py) >>> 24) < 128;
     }
 
     boolean floor(int hz, int hx) {
@@ -305,12 +396,29 @@ final class BasilHouse {
                     // (The mat, lying on the tongue.)
                     tile.blit(g2.sub(tx * 32, ty * 32, 32, 32), 0, 0);
                 }
+                if (stage == 1 && STAIN.contains(m.local(G2, tx, ty))) {
+                    tile.blit(g2.sub(tx * 32, ty * 32, 32, 32), 0, 0);
+                }
+                if (stage == 2) {
+                    tile = eaten.sub(tx * 32, ty * 32, 32, 32);
+                    growOver(tile, tx, ty);
+                }
                 Img floor = cut(tile, tx, ty);
                 if (floor == null) {
                     continue;
                 }
                 mesh.shade = 1;
-                mesh.floorHere(floor, 0);
+                if (stage < 2 || !floor.blank()) {
+                    mesh.floorHere(floor, 0);
+                }
+                if (stage == 2 && !floor.blank()) {
+                    // (Its boards' thickness at the edge of what is gone: the same picture under it, darker and darker.)
+                    for (int k = 1; k <= BOARD; k++) {
+                        mesh.shade = 0.55F - 0.1F * k;
+                        mesh.floor(floor.loose(), 2 * tx, 2 * ty, -k * PX);
+                    }
+                    madeUp += BOARD * 32 * 32;
+                }
                 // (The ceiling whole over the tile: over the corners' notches too, or they would be open to the sky.)
                 mesh.shade = CEILING;
                 ceiling(floorTile.loose(), 2 * tx, 2 * ty + 2, WALL);
@@ -320,6 +428,81 @@ final class BasilHouse {
         mesh.shade = 1;
         // Over the ceiling, a slab nothing goes through.
         mesh.solid(2 * X0, WALL, 2 * Y0, 2 * X1 + 2, WALL + 1, 2 * Y1 + 2);
+        if (stage == 2) {
+            pit();
+        }
+    }
+
+    /** 434's black growths over a piece of its floor (only where there is floor: over the dark they are the dark). */
+    void growOver(Img tile, int tx, int ty) {
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                int c = growths.get(tx * 32 + x, ty * 32 + y);
+                if ((tile.get(x, y) >>> 24) >= 128 && (c >>> 24) >= 128) {
+                    tile.set(x, y, c);
+                }
+            }
+        }
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                int c = tile.get(x, y), a = shade.get(tx * 32 + x, ty * 32 + y) >>> 24;
+                if ((c >>> 24) >= 128 && a < VOID_SHADE) {
+                    float k = 1 + SHAFT * ((255 - a) / (float) (255 - VOID_SHADE) - 1);
+                    tile.set(x, y, 0xFF000000 | Math.min(255, Math.round((c >> 16 & 255) * k)) << 16 | Math.min(255, Math.round((c >> 8 & 255) * k)) << 8
+                            | Math.min(255, Math.round((c & 255) * k)));
+                }
+            }
+        }
+    }
+
+    /** Half-block cells of the room whose floor is gone (434: less than half of their pixels left), but the way in's. */
+    boolean gone(int hz, int hx) {
+        if (stage != 2 || !floor(hz, hx)) {
+            return false;
+        }
+        int n = 0;
+        for (int j = 0; j < 8; j++) {
+            for (int i = 0; i < 8; i++) {
+                n += (eaten.get(px(hx) + i, pz(hz) + j) >>> 24) >= 128 ? 1 : 0;
+            }
+        }
+        return n < 32;
+    }
+
+    /**
+     * Under the eaten floor, the dark: a black box PIT deep under the whole room. Nobody walks onto it (OMORI's collision
+     * shuts the hole): over each cell that is gone, a solid as tall as the room, seen by nobody.
+     */
+    void pit() {
+        int cellsGone = 0;
+        double x0 = 2 * X0, x1 = 2 * X1 + 2, z0 = 2 * Y0, z1 = 2 * DOOR_Y;
+        Img black = Img.flat(32, 32, 0xFF000000);
+        mesh.shade = 1;
+        for (int tx = X0; tx <= X1; tx++) {
+            for (int ty = Y0; ty < DOOR_Y; ty++) {
+                mesh.floor(black, 2 * tx, 2 * ty, -PIT);
+            }
+        }
+        Img side = Img.flat((int) ((x1 - x0) * 16), (int) (PIT * 16), 0xFF000000), end = Img.flat((int) ((z1 - z0) * 16), (int) (PIT * 16), 0xFF000000);
+        mesh.south(side, x0, z0, -PX * BOARD);
+        mesh.north(side, x1, z1, -PX * BOARD);
+        mesh.east(end, x0, z1, -PX * BOARD);
+        mesh.west(end, x1, z0, -PX * BOARD);
+        for (int hz = 0; hz < HZ; hz++) {
+            for (int hx = 0; hx < HX; ) {
+                if (!gone(hz, hx)) {
+                    hx++;
+                    continue;
+                }
+                int a = hx;
+                while (hx < HX && gone(hz, hx)) {
+                    hx++;
+                }
+                cellsGone += hx - a;
+                mesh.solid(bx(a), 0, bz(hz), bx(hx), WALL, bz(hz + 1));
+            }
+        }
+        notes.add(cellsGone + " half-block cells of the floor gone");
     }
 
     /** The walls wherever the floor ends, following its outline at half blocks; the doorway at the tongue's end. */
@@ -465,8 +648,14 @@ final class BasilHouse {
         int colour = g2.get(259, 188);
         mesh.shade = 1;
         mesh.box(x0, 0, ZN, x1, body, ZN + deep, plain(28, 12, colour), null, null, plain(12, 20, colour), plain(12, 20, colour));
-        movingFace(FIRE_UPPER, g2.sub(256, 160, 32, 32), 2, 25, 30, 32, x0, ZN + deep, body);
-        movingFace(FIRE_LOWER, g2.sub(256, 192, 32, 32), 2, 0, 30, 13, x0, ZN + deep, body - 7 * PX);
+        if (stage == 1) {
+            // (431's: only its lower tile moves, the embers.)
+            mesh.south(g2.sub(258, 185, 28, 7), x0, ZN + deep, body);
+            movingFace(0, g2.sub(256, 192, 32, 32), 2, 0, 30, 13, x0, ZN + deep, body - 7 * PX);
+        } else {
+            movingFace(FIRE_UPPER, g2.sub(256, 160, 32, 32), 2, 25, 30, 32, x0, ZN + deep, body);
+            movingFace(FIRE_LOWER, g2.sub(256, 192, 32, 32), 2, 0, 30, 13, x0, ZN + deep, body - 7 * PX);
+        }
         Img hood = g2.sub(257, 175, 30, 11);
         for (int r1 = hood.h; r1 > 0; r1 -= 2) {
             int r0 = Math.max(0, r1 - 2);
@@ -600,7 +789,7 @@ final class BasilHouse {
         Img cloth = rows(g2, 416, 32, cat(seq(289, 320), rep(319, 1)));
         int cx = 431, cy = 303, x0 = 428, y0 = 293, w = 7, h = 13;
         // (The cloth's colours: the table, the diamond's border and its fill, the inner diamond's two pinks.)
-        java.util.Set<Integer> clothColours = java.util.Set.of(g2.get(420, 300), g2.get(423, 303), g2.get(424, 303), g2.get(427, 303), g2.get(434, 304));
+        java.util.Set<Integer> clothColours = new java.util.HashSet<>(java.util.List.of(g2.get(420, 300), g2.get(423, 303), g2.get(424, 303), g2.get(427, 303), g2.get(434, 304)));
         Img candle = new Img(w, h);
         boolean[][] isCandle = new boolean[h][w];
         for (int y = 0; y < h; y++) {
@@ -915,7 +1104,9 @@ final class BasilHouse {
                 Img p = (Img) piece[0];
                 boolean flame = false;
                 for (int x = 0; x < p.w; x++) {
-                    flame |= (p.get(x, 0) & 0xFFFFFF) == 0xFFFFFF;
+                    int c = p.get(x, 0);
+                    // (431's flames are a pale lilac.)
+                    flame |= (c & 0xFFFFFF) == 0xFFFFFF || stage == 1 && (c >> 16 & 255) > 208 && (c >> 8 & 255) > 208 && (c & 255) > 208;
                 }
                 if (flame && p.w <= 12 && p.h >= 10) {
                     return p;
@@ -926,6 +1117,24 @@ final class BasilHouse {
     }
 
     void plantsOnTheFloor() {
+        if (stage == 2) {
+            // (434's: two pots, the big plant fallen over in the corner, a small one by the way out.)
+            plant(6, 9, 1, g2);
+            plant(13, 10, 1, g2);
+            plant(11, 11, 1, g2);
+            Img box = g2.sub(6 * 32, 10 * 32, 64, 32);
+            int[] b = box.bounds();
+            addPlant(box.sub(b[0], b[1], b[2], b[3]), 6 * 32 + b[0], 10 * 32 + b[1]);
+            mark(6 * 32, 10 * 32, 8 * 32, 11 * 32);
+            return;
+        }
+        if (stage == 1) {
+            for (int[] t : SPROUTS) {
+                int before = plants.size();
+                plant(t[0], t[1], 1, g3);
+                soft.addAll(plants.subList(before, plants.size()));
+            }
+        }
         for (int[] t : new int[][]{{9, 6}, {13, 7}, {6, 10}, {13, 11}, {11, 6}, {6, 9}, {9, 11}, {12, 11}, {6, 8}, {14, 8}, {8, 11}, {11, 11}, {14, 10}}) {
             plant(t[0], t[1], 1, g2);
         }
@@ -940,6 +1149,9 @@ final class BasilHouse {
      */
     void potSolids() {
         for (Object[] p : plants) {
+            if (soft.contains(p)) {
+                continue;
+            }
             Img pic = (Img) p[0];
             int left = (int) p[1], top = (int) p[2];
             int rows = Math.min(pic.h, 6);
@@ -968,15 +1180,22 @@ final class BasilHouse {
         floors();
         walls();
         passage();
-        bookshelf();
-        stove();
+        boolean furnished = stage < 2;
+        if (furnished) {
+            bookshelf();
+            stove();
+        }
         shelf(9);
         shelf(11);
-        dresser();
-        bed();
-        desk();
+        if (furnished) {
+            dresser();
+            bed();
+            desk();
+        }
         chair();
-        hangingPot();
+        if (furnished) {
+            hangingPot();
+        }
         plantsOnTheFloor();
         potSolids();
         if (figures) {
@@ -1007,6 +1226,10 @@ final class BasilHouse {
             }
         }
         System.out.println(walk + " tiles OMORI walks on");
+        if (stage == 2) {
+            // (The mod keeps 98.json's cells there: what is gone is shut by the model, pit.)
+            return;
+        }
         // The engine walls a shut tile only where no walkable tile touches it (Headspace.trunksOnly; the door's tile is
         // opened in the json): a floor tile so placed would hold an invisible wall, three blocks tall.
         for (int ty = Y0; ty <= Y1; ty++) {
@@ -1042,8 +1265,13 @@ final class BasilHouse {
      * model: headspace/98_built.bin and textures/headspace/98_built.png.
      */
     void data(Path assets) throws IOException {
-        Path file = assets.resolve("headspace/98.json");
-        JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        data(assets, "98");
+    }
+
+    /** The same under another name (BasilStages: "98_s1", "98_s2"), from 98.json, which stays as it is. */
+    JsonObject data(Path assets, String key) throws IOException {
+        Path file = assets.resolve("headspace/" + key + ".json");
+        JsonObject json = JsonParser.parseString(Files.readString(assets.resolve("headspace/98.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         Atlas atlas = new Atlas();
         List<int[]> things = new ArrayList<>();
         for (Object[] p : plants) {
@@ -1052,7 +1280,7 @@ final class BasilHouse {
         }
         atlas.pack(256);
         Img sheet = atlas.image();
-        sheet.write(assets.resolve("textures/headspace/98_things.png"));
+        sheet.write(assets.resolve("textures/headspace/" + key + "_things.png"));
         JsonArray arr = new JsonArray();
         for (int[] t : things) {
             JsonArray a = new JsonArray();
@@ -1091,7 +1319,8 @@ final class BasilHouse {
         cells.set(DOOR_Y, new com.google.gson.JsonPrimitive(row.toString()));
         Files.writeString(file, new Gson().toJson(json), StandardCharsets.UTF_8);
         System.out.println(file + ": " + things.size() + " things, atlas " + sheet.w + " x " + sheet.h + ", the door's tile (" + DOOR_X + "," + DOOR_Y + ") open");
-        mesh.write(assets, 98, 512);
+        mesh.write(assets, key, 512);
+        return json;
     }
 
     // ---------------------------------------------------------------- looking at it

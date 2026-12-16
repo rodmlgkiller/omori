@@ -119,7 +119,9 @@ public final class ModSounds {
                 "bs_fleur", "bs_distance", "bs_drone", "bs_calm", "bs_glade", "bs_56_12_2", "bs_bloom", "bs_august_water", "bs_5ths",
                 "bs_waiting_for", "bs_nawa", "bs_white_pillars", "bs_jungle_cruise", "bs_friend2", "bs_numbered", "bs_orchard",
                 // (The CHURCH OF SOMETHING, inside SNOWY HILL's church.)
-                "bs_temple"}) {
+                "bs_temple",
+                // (The way to BASIL's house, its cave and the house, late in the story: headspace/BasilStage.)
+                "fat_cemetary", "theme_basil", "theme_basil_slow"}) {
             HEADSPACE_MUSIC.put(name, register("music." + name));
         }
         // FRIENDS PLAYGROUND (BLACK SPACE, map 464): NEIGHBOR'S ROOM's own.

@@ -60,7 +60,7 @@ public class HsBlock extends Block {
         return switch (kind) {
             case PLAIN, PIER -> Shapes.empty();
             // (A model's blocks are looked through, but a built door's, aimed at to be used: the OLD SHOE's.)
-            case BUILT -> Headspace.doorAt(pos) ? Headspace.builtShape(pos) : Shapes.empty();
+            case BUILT -> Headspace.doorAt(pos) ? Headspace.builtShape(pos, BasilStage.of(level)) : Shapes.empty();
             case MIRROR, MAILBOX, TALK_WALL, RECYCLE -> Shapes.block();
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, false), POST);
             case PICNIC, TALK -> FOOD;
@@ -80,7 +80,7 @@ public class HsBlock extends Block {
             case STAGE -> PLANKS;
             case PIER -> FoggyPier.wall(context, pos);
             case FRAME -> Headspace.frameShape(pos);
-            case BUILT -> Headspace.builtShape(pos);
+            case BUILT -> Headspace.builtShape(pos, BasilStage.of(level));
             default -> Shapes.block();
         };
     }

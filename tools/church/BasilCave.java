@@ -93,6 +93,8 @@ final class BasilCave {
     final List<int[]> beams = new ArrayList<>();
     final List<Float> beamK = new ArrayList<>();
     final List<String> notes = new ArrayList<>();
+    /** Another picture of the ground for the pools of light to show (the map as it gets later: BasilStages), or null: its own. */
+    Img lit;
     /** The shoe's picture: how many of its pixels are on the model's front. */
     int shoePx, shoeOn;
 
@@ -440,6 +442,9 @@ final class BasilCave {
 
     /** OMORI's own ground on a tile as the mod draws it: its layers' tiles there, but the grass and flowers that stand up. */
     Img groundAt(int tx, int ty) {
+        if (lit != null) {
+            return lit.sub(tx * 32, ty * 32, 32, 32).loose();
+        }
         Img o = new Img(32, 32);
         for (String layer : new String[]{E, L2, L3, L4}) {
             long g = m.gid(layer, tx, ty);
