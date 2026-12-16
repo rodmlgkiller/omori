@@ -87,7 +87,7 @@ final class BasilStageTests {
         commands(1, forestTp(98, 10.5F, 10.5F, 1, 180, 2));
         letters(5, 1);
         step(5, () -> screenshot("omoritest_basil_s1_changing.png"));
-        until(5, "42%: the clearing and the house of OMORI's maps 357 and 431, the path as ever", () -> BasilStage.seen(96) == Headspace.map(96)
+        until(5, "42%: the clearing and the house of OMORI's maps 357 and 431, the path's first bare trees", () -> BasilStage.seen(96).key.equals("96_s1")
                 && BasilStage.seen(97).key.equals("97_s1") && BasilStage.seen(98).key.equals("98_s1"));
         views(1, false);
         step(1, () -> check("the stove's embers alive", HeadspaceWater.showingForTests("98_s1", 0) != null));
@@ -183,6 +183,37 @@ final class BasilStageTests {
         commands(1, "class @s none");
         step(60, () -> check("not OMORI: the sky as ever", com.omori.omorimod.client.DrySky.shownForTests() < 0.01F));
         commands(1, "class @s omori");
+        letters(0, 0);
+        commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
+    }
+
+    /** The path at the first change: a very few trees bare on the way and round the mound, the rest as ever (the user, 2026-12-16). */
+    static void sectionsPathFirst(Minecraft mc) {
+        section("path_first");
+        commands(1, "gamerule sendCommandFeedback false", "class @s omori", "gamemode spectator", "vastforest unlock all", "execute in omori:neighbors_room run tp @s 10.0 8 -7.5 0 0");
+        useNeighbors(WhiteSpaceObject.NR_TOP_DOOR);
+        letters(5, 1);
+        until(5, "the path's look at the first change, its song the forest's", () -> BasilStage.seen(96).key.equals("96_s1")
+                && BasilStage.seen(96).bgm.equals(Headspace.map(96).bgm));
+        step(1, () -> {
+            int bare = 0, all = BasilStage.seen(96).things.size();
+            for (int i = 0; i < all; i++) {
+                bare += BasilStage.seen(96).things.get(i).h() != Headspace.map(96).things.get(i).h() || BasilStage.seen(96).things.get(i).w() != Headspace.map(96).things.get(i).w() ? 1 : 0;
+            }
+            check("a very few of its things other than ever: " + bare + " of " + all, all == Headspace.map(96).things.size() && bare >= 30 && bare <= 60);
+        });
+        String s = "omoritest_basil_first_";
+        commands(20, forestTp(96, 11, 5, 1, 0, 0));
+        step(OmoriTestMod.seenAfter(96, 11, 5) + 210, () -> screenshot(s + "1_start.png"));
+        float[][] at = {{11, 27.5F, 1, 180, 5}, {11.5F, 33, 1, 0, 0}, {12.5F, 39, 1, 0, 0}, {12, 47, 1, 0, 0}, {12.5F, 55, 1, 0, 0}, {11.5F, 59.5F, 2, 120, 0}, {12, 59.5F, 2, -120, 0},
+                {10.5F, 70, 2, 180, 0}, {10.5F, 68.5F, 2, 45, 0}, {10.5F, 68.5F, 2, -45, 0}, {12, 48, 16, 0, 35}, {11, 78, 18, 180, 35}};
+        for (int i = 0; i < at.length; i++) {
+            float[] p = at[i];
+            int n = i + 2;
+            commands(1, forestTp(96, p[0], p[1], (int) p[2], (int) p[3], (int) p[4]));
+            step(60, () -> screenshot(s + n + ".png"));
+        }
+        serverCheck(1, "the picnic there", player -> player.level().getBlockState(picnic()).is(HeadspaceBlocks.PICNIC.get()));
         letters(0, 0);
         commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
     }

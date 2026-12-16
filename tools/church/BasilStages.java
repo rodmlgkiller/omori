@@ -26,6 +26,7 @@ import java.util.TreeMap;
  * which the mod draws in their place (headspace/BasilStage). Where everything is and where one walks stay as they are.
  * <pre>
  *   stage 1   97_s1  map 357, OLD SHOE ENTRANCE (ALT I): pale ground, most trees dead, the rest alive
+ *             96_s1  its path, where OMORI changes nothing yet: a very few of its trees bare (the user's)
  *             98_s1  map 431, OLD SHOE INTERIOR ROT: the room faded, a stain on its floor, weeds between its boards
  *   stage 2   96_s2  what map 497, PATH TO BASIL (BS), does to its path: the forest dying tree by tree on the way
  *                    down, its ground losing its green; no picnic
@@ -47,6 +48,8 @@ public final class BasilStages {
     static final int[][] RED_WATER = {{542, 300}, {543, 300}, {574, 300}};
     /** Map 96: the rows the forest begins to die at and is all dead at (497 does it from row 30 to 130 of its 200; 96 has 80, the mound at 60). */
     static final int DIE_FROM = 8, DIE_TO = 52;
+    /** How many of map 96's trees are bare at the first change, from its mound on (1: all). */
+    static final double FEW = 0.1;
     /** The ground's steps of colour on the way down (497 has bands; these are narrower). */
     static final int BANDS = 11;
     /** The picnic's tiles in 96 (x0, y0, x1, y1), gone in 497. */
@@ -688,6 +691,49 @@ public final class BasilStages {
     }
 
     /**
+     * Map 96 at the first change (the user, 2026-12-16: "que en la etapa 1 ya haya algunos muy pocos arboles secos por fuera
+     * de la cueva y en el camino hacia esta"; OMORI has none there until 497): a very few of its trees bare, as 357's are,
+     * more of them the nearer the mound, FEW of them all round it. They are the first of those that die at the last change;
+     * all the rest, its ground, its flowers and its picnic, as ever.
+     */
+    void pathFirst() throws IOException {
+        JsonObject json = json("96");
+        JsonArray cells = json.getAsJsonArray("cells");
+        Things things = Things.of(json, picture("96_things"));
+        int bare = 0, near = 0, trees = 0;
+        StringBuilder where = new StringBuilder();
+        for (int i = things.at.size() - 1; i >= 0; i--) {
+            int[] v = things.at.get(i), s = stampOf(things.pic.get(i));
+            if (s != TREE && s != NARROW) {
+                continue;
+            }
+            trees++;
+            int foot = v[5] + v[3], tx = (v[4] + v[2] / 2) / 32, ty = (foot - 1) / 32;
+            if (roll(v[4], v[5]) >= gone(foot) * FEW) {
+                continue;
+            }
+            swap(things, i, s, dead2, s);
+            bare++;
+            boolean by = false;
+            for (int y = Math.max(0, ty - 1); y <= Math.min(cells.size() - 1, ty + 1); y++) {
+                for (int x = Math.max(0, tx - 1); x <= Math.min(cells.get(y).getAsString().length() - 1, tx + 1); x++) {
+                    by |= cells.get(y).getAsString().charAt(x) == '.';
+                }
+            }
+            if (by) {
+                near++;
+                where.append(' ').append(tx).append(',').append(ty);
+            }
+        }
+        things.pack(json).write(assets.resolve("textures/headspace/96_s1_things.png"));
+        for (String same : new String[]{"textures/headspace/96%s.png", "textures/headspace/96%s_built.png", "headspace/96%s_built.bin"}) {
+            Files.copy(assets.resolve(String.format(same, "")), assets.resolve(String.format(same, "_s1")), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        save(json, "96_s1", json.get("bgm").getAsString(), 1);
+        notes.add("96_s1: " + bare + " of " + trees + " trees bare, " + near + " of them by where one walks:" + where);
+    }
+
+    /**
      * Its raised ground, which the mod draws with one tile of grass and one face of cliff everywhere, as far gone as its
      * rows: each row's step ("bands"), a tile of plain grass as that step has it ("grassRows"), and the cliff's face at
      * every step, one under the other (96_s2_cliff.png).
@@ -802,10 +848,11 @@ public final class BasilStages {
         System.out.println("HANDS " + b);
     }
 
-    /** BasilStages &lt;omoriFiles&gt; &lt;outDir&gt; [assets]: writes the five looks into assets, views of the house into outDir. */
+    /** BasilStages &lt;omoriFiles&gt; &lt;outDir&gt; [assets]: writes the six looks into assets, views of the house into outDir. */
     public static void main(String[] args) throws IOException {
         Path dl = Path.of(args[0]), out = Path.of(args[1]);
         BasilStages s = new BasilStages(dl, args.length > 2 ? Path.of(args[2]) : Path.of("src/main/resources/assets/omori"));
+        s.pathFirst();
         s.path();
         s.cave(1);
         s.cave(2);

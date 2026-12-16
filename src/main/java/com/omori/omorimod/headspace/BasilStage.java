@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The way to BASIL's house (map 96), the OLD SHOE's cave (97) and the house (98) as they get later in OMORI's story, by
  * how many of WELCOME TO BLACK SPACE's letters are found (the user, 2026-12-16): under 40% of them as ever; from there up
- * the first change (OMORI's maps 357 and 431: the clearing paling, its trees dying; the house faded, weeds between its
+ * the first change (a very few bare trees on the path, the user's; OMORI's maps 357 and 431: the clearing paling, its trees dying; the house faded, weeds between its
  * boards); with all twelve, the whole of it (358, 434 and what 497 does to the path: the forest dying on the way, the
  * cave's water red with black hands out of it, the house eaten by the void). Each is another look of the map's, with its
  * own files (tools/church/BasilStages: "97_s1", "97_s2"...); where one walks stays the same, but for the picnic on the
@@ -39,7 +39,7 @@ public final class BasilStage {
     /** From how much of the word the first change comes. */
     public static final double FIRST = 0.4;
     /** The looks there are (a map's stage with none: the one before's). */
-    private static final Map<Integer, List<String>> LOOKS = Map.of(PATH, List.of("96", "96", "96_s2"), CAVE, List.of("97", "97_s1", "97_s2"),
+    private static final Map<Integer, List<String>> LOOKS = Map.of(PATH, List.of("96", "96_s1", "96_s2"), CAVE, List.of("97", "97_s1", "97_s2"),
             HOUSE, List.of("98", "98_s1", "98_s2"));
     private static final Map<String, HsMap> LOADED = new ConcurrentHashMap<>();
 

@@ -1008,5 +1008,6 @@ final class CoastPyreflyChaseTests {
         FollowUpDamageTests.sectionsFollowUpDamage(mc);
         BasilStageTests.sectionsBasilStages(mc);
         BasilStageTests.sectionsDrySky(mc);
+        BasilStageTests.sectionsPathFirst(mc);
     }
 }

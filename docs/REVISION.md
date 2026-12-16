@@ -1286,3 +1286,19 @@ zona y cuanto mas dentro de la zona mas aumente un filto de color gris ligeramen
 - MY DECISIONS: at the first change the path has no dry trees yet (only the cave has), but its sky greys along the same
   stretch, at half strength, or the first change would hardly show: the cave sees the sky only through its roof's holes;
   the stars and the furniture drawn in the sky stay; the grey's own colour (0x7F766C).
+
+## A few dry trees on the path already at the first change (2026-12-16)
+
+The user thought the path's trees began to dry at the first change in OMORI. Looked up: they do not. Path to Basil (map
+96) is the same map then, only its way out leads to 357 instead of 97; its own page for that (switch 970) changes nothing
+else. The path is another map, 497, only from the black letters on (switches 1584 and 1586, in map 95's way down). Told so, the user:
+"en ese caso podrias hacer que en la etapa 1 ya haya algunos muy pocos arboles secos por fuera de la cueva y en el camino
+hacia esta".
+
+- A look of its own for the path, 96_s1 (`tools/church/BasilStages.pathFirst`): 48 of its 784 trees bare, with the drawing
+  357 has (DW_DeadForest2), none before row 8, more the nearer the mound, one in ten from there on; 7 of them right by
+  where one walks. Each is one of those that are bare at the last change too. Nothing else changes: ground, flowers,
+  picnic, music and where one walks are as ever.
+- Test section `path_first`: 0 failures. Sheet docs/basil/21_primeros_arboles_secos.png.
+- MY DECISION: how few (`FEW`, 0.1), and the grass kept green.
+- Downloaded to look it up, from OmoriSource: data/Map095.json (366,258 bytes), maps/map95.json (179,382 bytes).
