@@ -25,7 +25,10 @@ public class HsBlock extends Block {
 
     public enum Kind {
         PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE, PIER,
-        /** The playground's frames (PlaygroundFrames): shaped as built there (Headspace.frameShape); the slide gone up and down. */
+        /**
+         * The playground's frames (PlaygroundFrames) and the station by it (StopParts): shaped as built there
+         * (Headspace.frameShape); the slide gone up and down, the station's bench sat on.
+         */
         FRAME,
         /** What is solid in a map built as a model (HsBuilt): shaped as built there (Headspace.builtShape); looked through. */
         BUILT
@@ -141,15 +144,18 @@ public class HsBlock extends Block {
                 case TALK, TALK_WALL -> com.omori.omorimod.blackspace.BlackSpace.talk(serverPlayer, pos);
                 case KITE -> Kite.take(serverPlayer);
                 case FRAME -> {
-                    if (!SlideRide.use(serverPlayer, pos)) {
+                    net.minecraft.world.phys.Vec3 seat = Headspace.stopSeat(hit.getLocation());
+                    if (seat != null) {
+                        Headspace.sit(serverPlayer, seat);
+                    } else if (!SlideRide.use(serverPlayer, pos)) {
                         return InteractionResult.PASS;
                     }
                 }
                 default -> {
                 }
             }
-        } else if (kind == Kind.FRAME && !SlideRide.slideAt(pos)) {
-            // (Only the slide is used: the hanging bars and swings let a held item be used as ever.)
+        } else if (kind == Kind.FRAME && !SlideRide.slideAt(pos) && Headspace.stopSeat(hit.getLocation()) == null) {
+            // (Only the slide and the station's bench are used: the rest lets a held item be used as ever.)
             return InteractionResult.PASS;
         }
         return InteractionResult.sidedSuccess(level.isClientSide());

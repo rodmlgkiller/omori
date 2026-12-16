@@ -24,8 +24,9 @@ import java.util.Set;
  * OMORI's fog (TDS Map Fog's "fog1": img/overlays/fog.png, white, at 200 of 255, drifting a pixel a frame) where OMORI
  * makes it: over the EAST FOREST BRIDGE (map 101: made going onto it from either coast, taken away going back to them)
  * and the pier past it (326: still there). Its mist drifting over the screen, under the HUD; the world white further off
- * (what OMORI's screen wouldn't show), the sky behind it too (NeighborsRoomEffects). Coming and going in a second as one
- * goes into it or out.
+ * (what OMORI's screen wouldn't show), the sky behind it too (NeighborsRoomEffects). Come there at once (through a door of
+ * smoke, as the bridges are gone onto; a teleport, the game opened there), all of it from the first frame: there is no
+ * moment in which the place is seen without it (the user's, 2026-12-17). Walked into or out of, coming and going in a second.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class ForestFog {
@@ -48,6 +49,12 @@ public final class ForestFog {
     /** How much of it there is (0..1), and when that was worked out (ms). */
     private static float amount;
     private static long last;
+    /** Where it was worked out from (the camera, its dimension): further off now than one walks in a frame, come there at once. */
+    @javax.annotation.Nullable
+    private static Vec3 lastAt;
+    @javax.annotation.Nullable
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> lastLevel;
+    private static final double AT_ONCE = 8;
     /** How far the world was last seen through it (blocks; for tests). */
     public static float farSeen;
 
@@ -63,11 +70,21 @@ public final class ForestFog {
         return MAPS.contains(Headspace.mapAt(at.x, at.y, at.z));
     }
 
-    /** How much of it there is now: more each moment in it (all of it in a second), less out of it. */
+    /**
+     * How much of it there is now: more each moment in it (all of it in a second), less out of it; come there at once, all
+     * of it or none from then.
+     */
     public static float amount() {
         long now = Util.getMillis();
         float step = Mth.clamp((now - last) / 1000F, 0, 1);
         last = now;
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 at = mc.gameRenderer.getMainCamera().getPosition();
+        if (lastAt == null || lastLevel != (mc.level == null ? null : mc.level.dimension()) || at.distanceToSqr(lastAt) > AT_ONCE * AT_ONCE) {
+            step = 1;
+        }
+        lastAt = at;
+        lastLevel = mc.level == null ? null : mc.level.dimension();
         amount = Mth.clamp(amount + (in() ? step : -step), 0, 1);
         return amount;
     }

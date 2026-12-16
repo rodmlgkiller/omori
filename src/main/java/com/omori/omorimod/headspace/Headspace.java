@@ -313,7 +313,7 @@ public final class Headspace {
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
                 // Trees and things at the forest's edge stop players at their trunks, not a whole tile; but not where
                 // the ground beside it is higher (a deck's or a terrace's edge): a drop, walled.
-                boolean solid = edge || blockedWay(level, map, tx, ty) || map.solid(tx, ty)
+                boolean solid = edge || blockedWay(level, map, tx, ty) || map.solid(tx, ty) && !underStop(map, tx, ty)
                         && (!trunksOnly(map, tx, ty) || own && highestBeside(id, map, tx, ty) > 2 * map.level(tx, ty));
                 // Raised ground: floor up to its height (stairs: half steps up to it, going north).
                 int ground = own ? 2 * map.level(tx, ty) : 0;
@@ -442,12 +442,13 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (PlaygroundFrames.frame(thing)) {
-                // The playground's frames: blocks wherever they are built, shaped as built (frameShape: what is seen is what
-                // is walked into); the slide gone up and down where it is used (SlideRide).
+            if (built(thing)) {
+                // The playground's frames, the station by it: blocks wherever they are built, shaped as built (frameShape:
+                // what is seen is what is walked into); the slide gone up and down where it is used (SlideRide), the
+                // station's bench sat on (stopSeat).
                 double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, cz = at.blockZ(0) + thing.planeZ() / 16.0;
                 int y0 = 1 + 2 * map.level(tileX, tileY);
-                for (float[] b : PlaygroundFrames.boxes(thing)) {
+                for (float[] b : builtBoxes(thing)) {
                     for (int x = Mth.floor(cx + b[0]); x < cx + b[3]; x++) {
                         for (int y = Mth.floor(y0 + b[1]); y < y0 + b[4]; y++) {
                             for (int z = Mth.floor(cz + b[2]); z < cz + b[5]; z++) {
@@ -817,6 +818,42 @@ public final class Headspace {
         }
     }
 
+    /** Whether a thing is built of boxes that are walked into as they are drawn: the playground's frames, the station by it. */
+    private static boolean built(HsMap.Thing t) {
+        return PlaygroundFrames.frame(t) || t.stop();
+    }
+
+    private static java.util.List<float[]> builtBoxes(HsMap.Thing t) {
+        return t.stop() ? StopParts.boxes() : PlaygroundFrames.boxes(t);
+    }
+
+    /** Whether a tile is under the station's platform (StopParts): walked on there but for what stands on it. */
+    private static boolean underStop(HsMap map, int tx, int ty) {
+        for (HsMap.Thing t : map.things) {
+            if (t.stop() && tx >= t.left() / 32 && tx <= (t.left() + t.w() - 1) / 32
+                    && ty >= Mth.floor((t.planeZ() / 16.0 + StopParts.z(StopParts.WALL_ROW)) / 2) && ty <= (t.planeZ() - 1) / 32) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Where one sits (the chair: over its seat) on the station's bench, its block used at a point; null: not its bench. */
+    @Nullable
+    public static net.minecraft.world.phys.Vec3 stopSeat(net.minecraft.world.phys.Vec3 used) {
+        int id = mapAt(used.x, used.y, used.z);
+        HsMap map = id < 0 ? null : map(id);
+        for (HsMap.Thing t : map == null ? java.util.List.<HsMap.Thing>of() : map.things) {
+            if (!t.stop()) continue;
+            double[] at = standsAt(id, t);
+            net.minecraft.world.phys.Vec3 seat = StopParts.seat(used.x - at[0], used.y - at[1] - 1, used.z - at[2]);
+            if (seat != null) {
+                return seat.add(at[0], at[1] + 1, at[2]);
+            }
+        }
+        return null;
+    }
+
     /** Each block's shape where the playground's frames are (by block, packed BlockPos), built at first need. */
     private static volatile Map<Long, net.minecraft.world.phys.shapes.VoxelShape> frameShapes;
 
@@ -832,12 +869,12 @@ public final class Headspace {
                 HsMap map = map(id);
                 HsWorld.Placement at = HsWorld.placement(id);
                 for (HsMap.Thing t : map.things) {
-                    if (!PlaygroundFrames.frame(t)) continue;
+                    if (!built(t)) continue;
                     int tileX = Mth.clamp(Math.floorDiv(t.left() + t.w() / 2, 32), 0, map.width - 1);
                     int tileY = Mth.clamp(Math.floorDiv(t.planeZ(), 32), 0, map.height - 1);
                     double cx = at.blockX(0) + (t.left() + t.w() / 2.0) / 16, cz = at.blockZ(0) + t.planeZ() / 16.0;
                     double cy = at.y() + 1 + 2 * map.level(tileX, tileY);
-                    for (float[] b : PlaygroundFrames.boxes(t)) {
+                    for (float[] b : builtBoxes(t)) {
                         double x0 = cx + b[0], y0 = cy + b[1], z0 = cz + b[2], x1 = cx + b[3], y1 = cy + b[4], z1 = cz + b[5];
                         for (int x = Mth.floor(x0); x < x1; x++) {
                             for (int y = Mth.floor(y0); y < y1; y++) {
@@ -1348,20 +1385,27 @@ public final class Headspace {
 
     /** Sat down on a bench (the block of its seat), facing south as it does; up again by sneaking. */
     public static void sit(ServerPlayer player, BlockPos seat) {
+        sit(player, new net.minecraft.world.phys.Vec3(seat.getX() + 0.5, seat.getY() + SEAT_Y, seat.getZ() + 0.5));
+    }
+
+    /** Sat down there (where its chair is, over the seat). */
+    public static void sit(ServerPlayer player, net.minecraft.world.phys.Vec3 at) {
         if (player.isPassenger() || player.isSpectator()) {
             return;
         }
         net.minecraft.world.entity.Display.ItemDisplay chair = new net.minecraft.world.entity.Display.ItemDisplay(
                 net.minecraft.world.entity.EntityType.ITEM_DISPLAY, player.level());
-        chair.moveTo(seat.getX() + 0.5, seat.getY() + SEAT_Y, seat.getZ() + 0.5, 0, 0);
+        chair.moveTo(at.x, at.y, at.z, 0, 0);
         chair.addTag(SEAT_TAG);
         player.level().addFreshEntity(chair);
+        // (Its back to the bench's back whichever way it looked as it used it: client/BenchClient keeps its legs so.)
+        player.connection.teleport(player.getX(), player.getY(), player.getZ(), 0, 0);
         player.startRiding(chair, true);
         SEATS.put(player.getUUID(), chair);
     }
 
-    /** Where the chair is, over the seat block's bottom: a rider sits 0.6 under it, just into the seat (0.56 up). */
-    private static final double SEAT_Y = 0.86;
+    /** Where the chair is, over the seat block's bottom: a rider is 0.6 under it, its thighs on the seat (0.56 up). */
+    private static final double SEAT_Y = 0.5625 + StopParts.OVER_SEAT;
 
     /** A chair nobody sits on goes (got up, or left behind by a restart). */
     private static void seats(ServerPlayer player) {

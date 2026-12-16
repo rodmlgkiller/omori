@@ -18,6 +18,7 @@ import com.omori.omorimod.headspace.HsAnchorBlockEntity;
 import com.omori.omorimod.headspace.HsBuilt;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.headspace.StopParts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -34,6 +35,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import javax.annotation.Nullable;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -1336,14 +1338,43 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
     }
 
-    /** A bus stop: its back wall (the picture's top two tiles) standing behind its platform (the rest, laid flat). */
+    /**
+     * The station by the playground (headspace/StopParts): its back wall standing on its platform's back edge, its platform
+     * laid flat, and on it, each a thing of its own, its two bollards, its timetable and its bench (cut out of its picture by
+     * tools/headspace/StopCut, the platform and the wall carried on where they were drawn over them).
+     */
     private static void addStop(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
-        float platY = 0.35F, w = t.w() / PX, left = -w / 2;
-        int backRows = Math.min(64, t.h() / 2), floorRows = t.h() - backRows;
+        float platY = StopParts.PLATFORM, w = t.w() / PX, left = -w / 2;
+        int aw = map.atlasWidth, ah = map.atlasHeight, backRows = StopParts.WALL_ROWS, floorRows = t.h() - backRows, pieces = StopParts.PIECES;
         float depth = floorRows / PX;
-        addPicture(q, mask, new Pic(t.u(), t.v(), t.w(), backRows, map.atlasWidth, map.atlasHeight), left, -depth + 0.1F, platY);
+        addPicture(q, mask, new Pic(t.u(), t.v(), t.w(), backRows, aw, ah), left, StopParts.z(StopParts.WALL_ROW), platY, StopParts.WALL_DEPTH);
+        // The bench: its board (two planks on top, its edge round it) on four legs.
+        float bx0 = StopParts.x(StopParts.BENCH_X), bx1 = bx0 + StopParts.BENCH_W / PX;
+        float bz0 = StopParts.z(StopParts.BENCH_Z), bz1 = bz0 + StopParts.BENCH_D / PX;
+        float by1 = platY + StopParts.BENCH_H / PX, by0 = by1 - StopParts.BENCH_BOARD / PX, leg = 4 / PX, legD = 3 / PX;
+        Pic end = new Pic(60, pieces + 10, 8, 3, aw, ah), legs = new Pic(72, pieces + 10, 4, 6, aw, ah);
+        boxPic(q, bx0, by0, bz0, bx1, by1, bz1, new Pic(0, pieces + 10, 55, 3, aw, ah), end, new Pic(0, pieces, 55, 8, aw, ah), new Pic(0, pieces + 12, 55, 1, aw, ah));
+        for (float lx : new float[]{bx0, bx1 - leg}) {
+            for (float lz : new float[]{bz0, bz1 - legD}) {
+                boxPic(q, lx, platY, lz, lx + leg, by0, lz + legD, legs, legs, null, null);
+            }
+        }
+        // The timetable: its board (its printed face south, nothing on its back), on its post.
+        float sx = StopParts.x(StopParts.SIGN_X), sy = platY + StopParts.SIGN_Y / PX, sz = StopParts.z(StopParts.POST_ROW), half = StopParts.SIGN_D / 2 / PX;
+        addPicture(q, mask, new Pic(80, pieces, 20, 37, aw, ah), sx, sz + half / 2, sy, half);
+        addPicture(q, mask, new Pic(104, pieces, 20, 37, aw, ah), sx, sz - half / 2, sy, half);
+        float px = StopParts.x(StopParts.POST_X), pw = StopParts.POST_W / PX;
+        Pic post = new Pic(128, pieces, 5, 10, aw, ah);
+        boxPic(q, px, platY, sz - pw / 2, px + pw, sy, sz + pw / 2, post, post, new Pic(128, pieces, 1, 1, aw, ah), null);
+        // The bollards: their bands all round, their white caps.
+        float bw = StopParts.BOLLARD_W / PX, bfront = StopParts.z(StopParts.BOLLARD_ROW);
+        Pic band = new Pic(136, pieces, 6, 10, aw, ah);
+        for (float c : StopParts.BOLLARD_X) {
+            float x = StopParts.x(c);
+            boxPic(q, x, platY, bfront - bw, x + bw, platY + StopParts.BOLLARD_H / PX, bfront, band, band, new Pic(144, pieces, 6, 6, aw, ah), null);
+        }
         int from = q.size;
-        addPicture(q, mask, new Pic(t.u(), t.v() + backRows, t.w(), floorRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
+        addPicture(q, mask, new Pic(t.u(), t.v() + backRows, t.w(), floorRows, aw, ah), left, 0, 0);
         for (int i = from; i < q.size; i += 5) {
             float y = q.data[i + 1], z = q.data[i + 2];
             q.data[i + 1] = platY + z;
@@ -1351,6 +1382,29 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
         }
         // Its sides down to the ground.
         box(q, map, t, t.w() / 2, t.h() - 6, left + 0.1F, 0, -depth + 0.1F, left + w - 0.1F, platY, -0.1F);
+    }
+
+    /**
+     * A box from (x0, y0, z0) to (x1, y1, z1) with a picture on each face: its front's (and its back's), its sides', its
+     * top's (north up), its underside's; null: none there.
+     */
+    private static void boxPic(Quads q, float x0, float y0, float z0, float x1, float y1, float z1, Pic front, Pic side, @Nullable Pic top, @Nullable Pic under) {
+        float u0 = front.u() / (float) front.aw(), u1 = (front.u() + front.w()) / (float) front.aw();
+        float v0 = front.v() / (float) front.ah(), v1 = (front.v() + front.h()) / (float) front.ah();
+        q.upright(x0, z1, x1, z1, y0, y1, u0, v0, u1, v1);
+        q.upright(x1, z0, x0, z0, y0, y1, u0, v0, u1, v1);
+        u0 = side.u() / (float) side.aw();
+        u1 = (side.u() + side.w()) / (float) side.aw();
+        v0 = side.v() / (float) side.ah();
+        v1 = (side.v() + side.h()) / (float) side.ah();
+        q.upright(x0, z0, x0, z1, y0, y1, u0, v0, u1, v1);
+        q.upright(x1, z1, x1, z0, y0, y1, u0, v0, u1, v1);
+        for (Pic flat : new Pic[]{top, under}) {
+            if (flat != null) {
+                q.flat(x0, z0, x1, z1, flat == top ? y1 : y0, flat.u() / (float) flat.aw(), flat.v() / (float) flat.ah(),
+                        (flat.u() + flat.w()) / (float) flat.aw(), (flat.v() + flat.h()) / (float) flat.ah());
+            }
+        }
     }
 
     /** The fence pieces' tiles round a piece (1 north, 2 east, 4 south, 8 west). */
@@ -1417,13 +1471,23 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     /**
      * The signpost out of the playground ([SF]Basil_Sign, 32 x 60): its picture (the post with its arms east and west),
-     * and its arm toward the south (BASIL'S HOUSE) as a board sticking out of the post.
+     * and its arm toward the south (BASIL'S HOUSE): its west arm's own board, turned to point south, a step lower on the post
+     * than that one (as that one is than the east one).
      */
     private static void addSign(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
         float left = -t.w() / PX / 2;
         addPicture(q, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, 0, 0);
-        float post = left + 15.5F / PX, y0 = (t.h() - 33) / PX, y1 = (t.h() - 26) / PX;
-        box(q, map, t, 6, 28, post - 0.05F, y0, THING_DEPTH / 2, post + 0.05F, y1, 0.95F);
+        // (The arm's columns up to the post, its rows; how much lower each arm is than the one before.)
+        int arm = 13, row = 23, high = 9, step = 7;
+        float post = left + 15.5F / PX;
+        int from = q.size;
+        addPicture(q, mask, new Pic(t.u(), t.v() + row, arm, high, map.atlasWidth, map.atlasHeight), 0, 0, (t.h() - row - high - step) / PX);
+        // Turned: what went west (its tip at 0) goes south, from the post's front.
+        for (int i = from; i < q.size; i += 5) {
+            float x = q.data[i], z = q.data[i + 2];
+            q.data[i] = post + z;
+            q.data[i + 2] = THING_DEPTH / 2 + arm / PX - x;
+        }
     }
 
     /**

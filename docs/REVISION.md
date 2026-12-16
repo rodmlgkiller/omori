@@ -1328,3 +1328,31 @@ de los jugadores omori que hayan llegado a la parte en la que hablas con daddy l
   still OMORI's, and only A's says where its KEY is here.
 - Downloaded to look A up, from OmoriSource: data/Map089.json (156,459 bytes), data/Map092.json (1,060,865 bytes),
   data/Map346.json (1,084,428 bytes).
+
+## The station by the playground in 3D, the signpost's third arrow, the bridges' fog from the first frame (2026-12-17)
+
+The user, with two screenshots: "he marcado los 4 objetos que no estan interpretados correctamente, al recortarlos de la capa
+de abajo es importante que repares la continuidad y patron de esas partes del diseño / los objetos rodeados de rojo son 2
+pivotes 1 cartel y un banco amarillo que deberia poder tambien usarse para sentarse como los bancos que hay en el playground
+por ejemplo, tambien debe tener colision que no la tiene"; "la flecha que apunta a la casa de basil en vez de reutilizar una
+de las flechas del diseño ya existentes hay un rectangulo rosa como placeholder"; "en la zona de los puentes de niebla al
+entrar en la zona mientras se adapta la vision del jugador se puede ver toda la zona sin niebla durante como 0.3 segundos".
+
+- The station (map 95, style 6; OMORI draws it as one picture): `tools/headspace/StopCut` cuts the bollards, the timetable
+  and the bench out of it and carries on what was under them out of its own pattern: the floor's two inset lines whole, the
+  two rails and the third post behind the bench. `headspace/StopParts` has the boxes, drawn and walked into alike. The
+  bench is sat on where it is used, along all of it.
+- Its invisible walls are gone: the platform is walked on, and only what stands on it stops players.
+- The signpost's arm to BASIL's house: its west arm's own board turned to point south, a step lower on the post.
+- The fog: it grew over a second from the moment of arriving, as the screen came in from black. Come there at once (the
+  doors of smoke, a teleport, another dimension), it is whole from the first frame, and gone at once on leaving so.
+- Test sections `station` and `bridge_fog`: 0 failures. The fog of every frame drawn is recorded: before, up to 58 frames
+  without all of it and 190 blocks seen; now none, and 15 blocks. Sheets in docs/station.
+- MY DECISIONS: the back wall stands 11 px further back, on the platform's back edge as drawn, or the bench would have been
+  in it; the bench is three pixels higher than drawn, as high as the playground's; the inner line's front side is one
+  straight line (OMORI draws it a pixel lower between the bollards); the timetable's back is blank; the bollards' pattern
+  goes all round.
+- On ALL the benches (the playground's too): who sits faces out, legs before the bench whichever way the head looks, and a
+  quarter of a block lower. They were over the seat, with their legs through its back when it was used from the front.
+- LEFT AS IT WAS, not marked by the user: the platform's front side and its steps still lie flat on the platform, as
+  painted. Standing them up would make it a block high with real steps.

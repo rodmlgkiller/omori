@@ -246,3 +246,11 @@ Three jobs, all on the mod's data (the ground files are never touched):
 as the map starts (3, 4: "INITIALIZE") is OMORI's story, not a door. Each such way to a map the mod doesn't have had
 been sealed by the engine with unseen walls (the middle of the blanket, 2026-12-13; three blocks north of BASIL's
 desk, the same day: "hay una colision fantasma"). Map 92's "SHAWN" (to 490) was dropped by hand on the same reading.
+
+## The station by the playground (`StopCut.java`)
+
+Map 95's style 6 thing is one picture in OMORI. `StopCut` cuts its bollards, its timetable and its bench out into pieces of
+their own (row 1250 of `95_things.png`, free room) and carries the platform and the wall on where they were;
+`headspace/StopParts` says where each stands. Run it after `Hs.java` has written map 95 again (done already: it does nothing):
+
+    java StopCut.java <omori/src/main/resources/assets/omori/textures/headspace/95_things.png>

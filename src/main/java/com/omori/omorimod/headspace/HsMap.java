@@ -81,7 +81,7 @@ public final class HsMap {
             return style == 5;
         }
 
-        /** A bus stop: its platform and its back wall. */
+        /** The station by the playground: its platform, its back wall and what stands on it (StopParts). */
         public boolean stop() {
             return style == 6;
         }
