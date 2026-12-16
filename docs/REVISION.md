@@ -1302,3 +1302,29 @@ hacia esta".
 - Test section `path_first`: 0 failures. Sheet docs/basil/21_primeros_arboles_secos.png.
 - MY DECISION: how few (`FEW`, 0.1), and the grass kept green.
 - Downloaded to look it up, from OmoriSource: data/Map095.json (366,258 bytes), maps/map95.json (179,382 bytes).
+
+## The word's last six KEYS: L, C, O, M, A, K (2026-12-16)
+
+The user: "que la L aparezca en el interior de los templos marinos / la C en pillager outpost / la O Aparecera en la
+posicion en la que se encontraba el buzon que funciona como tienda para los jugadores omori que hayan llegado al punto de
+la historia en el que este buzon desaparece de ahi / la m: en la ultima posicion en la que una rana murio atacada por un
+jugador omori, si se cumplen las condiciones la tecla se mueve a la nueva posicion, hace un ruido y salen particulas negras
+cuando salga la key al matar a la rana / la letra a la puedes poner como en el juego / la letra k haz que aparezca detras
+de los jugadores omori que hayan llegado a la parte en la que hablas con daddy longlegs por primera vez en el puente".
+
+- `hangman/HiddenKeys`, all six. With them the whole word can be had in play (S at the world's spawn; T, W, E, P, B the
+  RECYCLING MACHINE's), and so BASIL's last change.
+- L: in every ocean monument, on the floor nearest the gold at its heart. C: in every pillager outpost, beside the chest at
+  the top of its tower. Put there once for each, the first time all of it is loaded: in worlds already made too.
+- O: in the MAILBOX's place once "Mari?" has taken it (MariShop.Stage.OPEN, the world's); not there if it comes back.
+- M: one in the world, where a frog last died by an OMORI (its blow, or what it was dying of since); black bits and the
+  ghost's sound as it comes, a few black bits where it was. One saved in a place nobody was in is not let back in.
+- A: OMORI's own place, map 89's event 7 (BLACKLETTER, a copy of map 346's BLACKLETTER_A), tile 10,24.
+- K: two blocks behind OMORI on the glitched bridge as DADDY LONGLEGS's first talk ends; later, behind any OMORI without it
+  who comes to where he stood (a world where he had already gone, or another player's).
+- Test section `hidden_keys`: 0 failures. Sheet docs/keys/1_seis_letras.png.
+- MY DECISIONS: where in the monument and the outpost; a frog that dies within 5 s of OMORI's hit counts; who has the M
+  still moves it; a K still lying on the bridge is used by the next OMORI too, no second one comes; HANGMAN's clues are
+  still OMORI's, and only A's says where its KEY is here.
+- Downloaded to look A up, from OmoriSource: data/Map089.json (156,459 bytes), data/Map092.json (1,060,865 bytes),
+  data/Map346.json (1,084,428 bytes).

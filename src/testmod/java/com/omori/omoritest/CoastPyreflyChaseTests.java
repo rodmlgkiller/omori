@@ -1009,5 +1009,6 @@ final class CoastPyreflyChaseTests {
         BasilStageTests.sectionsBasilStages(mc);
         BasilStageTests.sectionsDrySky(mc);
         BasilStageTests.sectionsPathFirst(mc);
+        HiddenKeysTests.sectionsHiddenKeys(mc);
     }
 }

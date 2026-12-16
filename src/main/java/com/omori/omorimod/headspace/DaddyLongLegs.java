@@ -168,16 +168,22 @@ public final class DaddyLongLegs {
         }
         Data data = data(server);
         if (data.stage == 0) {
-            Vec3 daddy = GlitchBridge.daddy();
             for (ServerPlayer player : level.players()) {
-                if (!player.isSpectator() && JuiceUtil.isOmori(player) && !ForestStory.busy(player)
-                        && Math.hypot(player.getX() - daddy.x, player.getZ() - daddy.z) < BRIDGE_NEAR && Math.abs(player.getY() - daddy.y) < 4
-                        && ForestSegments.open(server, GlitchBridge.MAP)) {
+                if (byHim(player) && ForestSegments.open(server, GlitchBridge.MAP)) {
                     ForestStory.beat(player, BRIDGE);
                     break;
                 }
             }
-        } else if (server.getTickCount() % 100 == 3) {
+        } else {
+            // (Whoever comes to where he was once he has gone: the KEY K, as for the one he spoke to.)
+            for (ServerPlayer player : level.players()) {
+                if (byHim(player)) {
+                    com.omori.omorimod.hangman.HiddenKeys.behindOnTheBridge(player);
+                }
+            }
+            if (server.getTickCount() % 100 != 3) {
+                return;
+            }
             Vec3 spot = spot();
             for (ServerPlayer player : level.players()) {
                 if (player.distanceToSqr(spot) < 96 * 96) {
@@ -186,6 +192,13 @@ public final class DaddyLongLegs {
                 }
             }
         }
+    }
+
+    /** Whether an OMORI is as near as he speaks from, on the bridge, and in no scene. */
+    private static boolean byHim(ServerPlayer player) {
+        Vec3 daddy = GlitchBridge.daddy();
+        return !player.isSpectator() && JuiceUtil.isOmori(player) && !ForestStory.busy(player)
+                && Math.hypot(player.getX() - daddy.x, player.getZ() - daddy.z) < BRIDGE_NEAR && Math.abs(player.getY() - daddy.y) < 4;
     }
 
     /** Off the bridge (his last words there over): glitching away there, into being at the playground a moment later. */
@@ -323,7 +336,10 @@ public final class DaddyLongLegs {
         switch (beat) {
             case ASK -> PacketDistributor.sendToPlayer(player, new DaddyMenuPayload(menu(player), fast(player)));
             case GOODBYE -> leave(player.server);
-            case BRIDGE -> leaveBridge(player.server);
+            case BRIDGE -> {
+                leaveBridge(player.server);
+                com.omori.omorimod.hangman.HiddenKeys.behindOnTheBridge(player);
+            }
             case BACK, BUSY, NOTHING -> {
             }
             default -> {
