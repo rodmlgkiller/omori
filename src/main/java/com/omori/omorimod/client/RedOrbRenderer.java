@@ -107,7 +107,7 @@ public final class RedOrbRenderer {
     }
 
     /** How long it has been being absorbed (ms, at its scene's pace; -1: it is not). */
-    private static float since() {
+    public static float since() {
         return absorbStart < 0 ? -1 : (Freeze.now() - absorbStart) * SceneScreen.speed;
     }
 
@@ -160,7 +160,7 @@ public final class RedOrbRenderer {
             // Where the last of it went in: a red flash, wide at once (a wider, fainter one round it), white-hot in its
             // middle, then gone.
             float f = sinceGone / FLASH_MS, size = 0.9F + 2.6F * f, bright = (float) Math.pow(1 - f, 1.4);
-            Vector3f at = towardsCamera(new Vector3f(into).add(cx, cy, cz), 0.35F);
+            Vector3f at = towardsCamera(new Vector3f(into).add(cx, cy, cz), 0.75F);
             VertexConsumer out = buffers.getBuffer(RenderType.eyes(HALO));
             billboard(out, pose, at.x, at.y, at.z, right, up, size * 1.9F, bright * 0.55F, RED, GREEN, BLUE);
             billboard(out, pose, at.x, at.y, at.z, right, up, size, bright, RED, GREEN, BLUE);
@@ -484,6 +484,7 @@ public final class RedOrbRenderer {
                 }
                 float e = OrbBurst.drawn(p, ms), size = 1 - 0.82F * (float) Math.pow(e, 1.5);
                 burst.at(p, ms, middle).add(cx, cy, cz);
+                size *= close(middle.length());
                 turn.rotationAxis(p.tumble * ms / 1000F * (1 + 1.5F * e), p.axis.x, p.axis.y, p.axis.z);
                 Vector3f toCam = new Vector3f(middle).negate().normalize();
                 int wide = p.i1 - p.i0, tall = p.j1 - p.j0;
@@ -563,6 +564,7 @@ public final class RedOrbRenderer {
             int r = 255, g = (int) (16 + 150 * heat * heat), b = (int) (12 + 115 * heat * heat * heat);
             burst.at(p, ms, middle).add(cx, cy, cz);
             burst.at(p, ms - TAIL_MS, before).add(cx, cy, cz);
+            bright *= close(Math.min(middle.length(), before.length()));
             billboard(out, pose, middle.x, middle.y, middle.z, right, up, half * 2.6F, bright, r, g, b);
             tail(out, pose, before, middle, half * 2.6F, bright * 0.85F, r, g, b);
             drawn++;
@@ -573,13 +575,13 @@ public final class RedOrbRenderer {
         if (glowing > 0) {
             float much = (float) glowing / shining(burst), in = Mth.clamp(ms / 200F, 0, 1);
             cloud.div(glowing);
-            billboard(out, pose, cloud.x, cloud.y, cloud.z, right, up, 1.3F + 2.4F * Mth.sqrt(much), 0.5F * in * (float) Math.pow(much, 0.7), RED, GREEN, BLUE);
+            billboard(out, pose, cloud.x, cloud.y, cloud.z, right, up, 1.3F + 2.4F * Mth.sqrt(much), 0.5F * in * (float) Math.pow(much, 0.7) * close(cloud.length() * 0.5F), RED, GREEN, BLUE);
             floorGlow(out, pose, cloud.x, floor, cloud.z, 2.6F + 2.6F * much, 0.42F * in * much);
         }
         // Where they go in: a glow at OMORI's chest, the bigger and brighter the more of it is in.
         float arrived = burst.arrived(ms);
         if (arrived > 0 || ms > OrbBurst.HANG_MS) {
-            Vector3f at = towardsCamera(new Vector3f(burst.into).add(cx, cy, cz), 0.35F);
+            Vector3f at = towardsCamera(new Vector3f(burst.into).add(cx, cy, cz), 0.75F);
             float beat = 0.9F + 0.1F * Mth.sin(time * 23);
             billboard(out, pose, at.x, at.y, at.z, right, up, 0.3F + 0.85F * Mth.sqrt(arrived), (0.1F + 0.75F * arrived) * beat, RED, GREEN, BLUE);
             billboard(out, pose, at.x, at.y, at.z, right, up, 0.12F + 0.4F * arrived, arrived * beat, 255, 170, 130);
@@ -587,6 +589,11 @@ public final class RedOrbRenderer {
         buffers.endBatch(RenderType.eyes(HALO));
         piecesForTests = drawn;
         arrivedForTests = arrived;
+    }
+
+    /** How much is seen of what goes by that near the camera (blocks): nothing right at it (a glow cut by the screen is a square of light). */
+    private static float close(float far) {
+        return Mth.clamp((far - 0.6F) / 0.8F, 0, 1);
     }
 
     /** How many of its pieces have light of their own (its shards and its motes; not its roots' bits). */

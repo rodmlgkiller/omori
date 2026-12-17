@@ -905,57 +905,26 @@ public final class FollowUpMotion {
     // ---------------------------------------------------------------- the red sphere's pieces drawn into it
 
     /**
-     * THE ABYSS's red sphere bursting before it, and its pieces drawn into it (client/RedOrbRenderer, client/OrbBurst; it
-     * bursts at {@code burst}, the first of its pieces reach it at {@code first}, the last at {@code last}; ticks): wary of
-     * it as it gathers itself, its weight back, a hand half up; it bursts: shrunk away, turned from it, an arm thrown up
-     * before its face, a step back; looking out from behind its arm at what hangs there; then its pieces come: its arms
-     * thrown open, its chest out, its head back, lifted off its feet a little as more and more of them pour in (shaking:
-     * {@link #tremble}); the last of them in: let fall, doubled over, a hand at its chest; and slowly up.
+     * THE ABYSS's red sphere bursting before it, and its pieces drawn into it (client/RedOrbRenderer, client/OrbBurst; the
+     * last of them reaches it at {@code last}; ticks): nothing to it. It stands as it stood, its arms at its sides, its
+     * head level, its eyes on where the sphere hung; only once it is all in, its head let down to its chest a moment, where
+     * it went, and up again. (The user's, 2026-12-17: "que omori este mas bien inmutado por el estar absorbiendo la esfera
+     * con effectos de glitch ocurriendo a su alrededor": client/glitch/AbsorbGlitch. It used to shrink from it, an arm
+     * before its face, and be thrown open as they poured in.)
      */
-    public static Clip absorb(float burst, float first, float last, float length) {
-        Pose wary = pose().torso(-0.07F, 0.18F, 0).head(0.03F, 0, 0).rArm(0.1F, 0.1F, 0.14F, 0.3F).lArm(-0.6F, 0.15F, -0.12F, 0.95F)
-                .rLeg(0.22F, 0.12F, 0, 0.1F).lLeg(-0.12F, -0.08F, 0, 0.16F).root(0, 0, -0.07F);
-        Pose flinch = pose().torso(-0.24F, 0.62F, 0.1F).head(0.32F, 0.55F, 0.06F).rArm(0.35F, 0.25F, 0.4F, 0.55F).lArm(-2.2F, 0.6F, -0.1F, 1.6F)
-                .rLeg(0.6F, 0.25F, 0, 0.28F).lLeg(-0.32F, -0.1F, 0, 0.6F).root(0, 0, -0.26F);
-        Pose peek = pose().torso(-0.14F, 0.4F, 0.05F).head(0.1F, 0.2F, 0).rArm(0.2F, 0.2F, 0.3F, 0.45F).lArm(-1.6F, 0.45F, -0.15F, 1.3F)
-                .rLeg(0.5F, 0.22F, 0, 0.22F).lLeg(-0.26F, -0.1F, 0, 0.48F).root(0, 0, -0.24F);
-        Pose opened = pose().torso(-0.3F, 0.05F, 0).head(-0.42F, 0, 0).rArm(0.3F, 0.2F, 0.85F, 0.3F).lArm(0.3F, -0.2F, -0.85F, 0.3F)
-                .rLeg(0.3F, 0.15F, 0.04F, 0.12F).lLeg(-0.12F, -0.12F, -0.04F, 0.22F).root(0, 0.02F, -0.18F);
-        Pose lifted = pose().ground(0).torso(-0.4F, 0, 0).head(-0.6F, 0, 0).rArm(0.5F, 0.3F, 1.05F, 0.4F).lArm(0.5F, -0.3F, -1.05F, 0.4F)
-                .rLeg(0.28F, 0.12F, 0.06F, 0.45F).lLeg(0.08F, -0.12F, -0.06F, 0.25F).root(0, 0.16F, -0.14F);
-        Pose struck = pose().torso(0.5F, 0, 0).head(0.35F, 0, 0).rArm(-0.3F, 0.1F, 0.22F, 0.6F).lArm(-0.75F, 0.6F, -0.05F, 2.0F)
-                .rLeg(-0.55F, 0.12F, 0, 1.0F).lLeg(-0.3F, -0.12F, 0, 0.75F).root(0, 0, -0.08F);
-        Pose spent = pose().torso(0.4F, 0, 0).head(0.28F, 0, 0).rArm(-0.2F, 0.08F, 0.18F, 0.5F).lArm(-0.7F, 0.6F, -0.05F, 2.05F)
-                .rLeg(-0.45F, 0.1F, 0, 0.85F).lLeg(-0.25F, -0.1F, 0, 0.62F).root(0, 0, -0.06F);
-        return new Maker().rest(0, pose()).rest(burst - 1.2F, wary).pass(burst + 1.8F, flinch).rest(burst + 3.4F, flinch.towards(peek, 0.3F))
-                .rest(first - 3.5F, peek).pass(first + 1, opened).rest(last - 3, lifted).pass(last + 1.2F, struck).rest(last + 4.5F, spent)
-                .rest(length - 9, spent.towards(pose(), 0.15F)).rest(length, pose())
-                .clip(length, 1.5F, 4, true, false);
+    public static Clip absorb(float last, float length) {
+        Pose still = pose().rArm(0.02F, 0, 0.05F, 0.1F).lArm(0.02F, 0, -0.05F, 0.1F);
+        Pose down = still.copy().torso(0.02F, 0, 0).head(0.42F, 0, 0);
+        return new Maker().rest(0, still).rest(last + 5, still).rest(last + 10, down).rest(last + 16, down).rest(length - 3, still).rest(length, still)
+                .clip(length, 6, 4, false, false);
     }
 
-    /**
-     * Shaken by what pours into it from {@code from} to {@code to} (ticks; more and more, and over soon after): its chest,
-     * its head, its arms, all of it a little.
-     */
-    public static void tremble(float[] v, float t, float from, float to) {
-        float k = t < from ? 0 : t <= to ? Math.min(1, t - from) * (0.3F + 0.7F * (t - from) / (to - from)) : Math.max(0, 1 - (t - to) / 2.5F);
-        if (k <= 0) {
-            return;
-        }
-        float a = (float) Math.sin(t * 5.1), b = (float) Math.sin(t * 7.3 + 1.7), c = (float) Math.sin(t * 3.7 + 0.6);
-        v[TORSO_ROLL] += 0.035F * k * a;
-        v[TORSO_PITCH] += 0.03F * k * b;
-        v[HEAD_ROLL] += 0.05F * k * b;
-        v[HEAD_PITCH] += 0.04F * k * c;
-        v[R_ARM_ROLL] += 0.07F * k * b;
-        v[L_ARM_ROLL] -= 0.07F * k * a;
-        v[R_ARM_PITCH] += 0.06F * k * c;
-        v[L_ARM_PITCH] += 0.06F * k * a;
-        v[R_ELBOW] += 0.1F * k * (0.5F + 0.5F * a);
-        v[L_ELBOW] += 0.1F * k * (0.5F + 0.5F * c);
-        v[R_KNEE] += 0.06F * k * (0.5F + 0.5F * b);
-        v[L_KNEE] += 0.06F * k * (0.5F + 0.5F * a);
-        v[ROOT_Y] += 0.012F * k * c;
+    /** Breathing, slowly, as it does it: all that moves of it. */
+    public static void breathe(float[] v, float t) {
+        float in = (float) Math.sin(t * 0.11);
+        v[TORSO_PITCH] -= 0.008F * in;
+        v[R_ARM_ROLL] += 0.012F * in;
+        v[L_ARM_ROLL] -= 0.012F * in;
     }
 
     /**

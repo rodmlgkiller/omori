@@ -1384,3 +1384,20 @@ tendra las mismas propiedades que el agua original de minecraft".
   Firewall closes none already open; TV GIRL says nothing about it, its word in the menu does.
 - In a superflat world there are three blocks to dig: its sea is that shallow. A shader pack that draws water its own way
   may draw this as plain water.
+
+## OMORI unmoved as THE ABYSS's red sphere goes into it, everything round it glitching (2026-12-17)
+
+The user: "podrias editar la animacion de abbsorber la esfera de follow up skills del abyss para que omori este mas bien
+inimutado por el estar absorbiendo la esfera con effectos de glitch ocurriendo a su alrededor".
+
+- `FollowUpMotion.absorb`: OMORI stands as it stood, breathing, its arms at its sides, its eyes on where the sphere hung.
+  It used to shrink from it, an arm before its face, and be thrown open and off its feet. All of it in, its head goes down
+  to its chest a moment and up again; nothing else of it moves.
+- `client/glitch/AbsorbGlitch`: the GLITCH RIFTS' curtains out of the floor round it, the air and the floor torn in red,
+  cyan, magenta, white, black and Minecraft's missing texture, itself in red and cyan, torn, where it is not. A flicker as
+  the sphere gathers itself, more and more as its pieces go in, worst with the last; then in three fits, and over. Heard too.
+- The sphere's bursting, its pieces and how long they take are as they were.
+- Test section `followups.orb`: 0 failures. Sheet and moving picture in docs/esfera. Nothing downloaded.
+- MY DECISIONS: "inimutado" read as impassive, not as disturbed; the camera now goes in to before OMORI as the pieces come
+  (it stayed behind it, far off, its face not seen); the glance at its chest; no glitch is drawn over OMORI itself; what
+  goes by right at the camera fades; the scene a quarter of a second longer after the last piece.

@@ -39,8 +39,8 @@ public class FollowUpPreview {
     static final int[] FINAL_STRIKE_CUTS = {2, 11, 21, 29, 37, 43, 50, 54, 59, 64, 67, 70, 75, 78};
     static final int CELL_W = 330, CELL_H = 300, PER_ROW = 6;
     static final float SCALE = 6.6F;
-    /** The clip being drawn shakes between these ticks (FollowUpMotion.tremble), or null. */
-    static float[] trembles;
+    /** Whether the clip being drawn breathes (FollowUpMotion.breathe). */
+    static boolean breathes;
 
     record Face(float[] xs, float[] ys, float depth, Color colour) {
     }
@@ -80,8 +80,8 @@ public class FollowUpPreview {
                 {"down", FollowUpMotion.down(50, 11), new int[]{11}, null},
                 // (Held by a FINAL STRIKE done to it: thrown by its last cut, 78; down on its feet ten ticks on; marked.)
                 {"held", FollowUpMotion.held(78, 10, 78 + 18), new int[]{78, 88}, FINAL_STRIKE_CUTS},
-                // (The red sphere's pieces drawn into it: it bursts at 8.6, they come from 20.6 to 39.8; marked: those three.)
-                {"absorb", FollowUpMotion.absorb(8.6F, 20.6F, 39.8F, 60), new int[]{9, 21, 40}, null},
+                // (The red sphere's pieces drawn into it, unmoved: it bursts at 8.6, they come from 20.6 to 39.8; marked: those three.)
+                {"absorb", FollowUpMotion.absorb(39.8F, 68), new int[]{9, 21, 40}, null},
                 // A HAPPY OMORI's (client/HappyMotion): a stride's cycle of its run, with its arms going and flat out; SPRINT's
                 // dash (its cut on tick 4); TRICKSHOT's throw (its knife gone on 5) and drop kick (landing on 7); FRENZY's
                 // start, its stop, the eight cuts of its drive (through on 2), its last cut (on 7), and coming to nothing.
@@ -126,7 +126,7 @@ public class FollowUpPreview {
             if (only != null && !only.equals(name)) {
                 continue;
             }
-            trembles = name.equals("absorb") ? new float[]{20.6F, 39.8F} : null;
+            breathes = name.equals("absorb");
             FollowUpMotion.Clip clip = (FollowUpMotion.Clip) c[1];
             if (name.equals("attack_again") || name.equals("final_strike") || name.startsWith("cut") || name.equals("lacerate")) {
                 measure(name, clip, (int[]) c[2]);
@@ -255,8 +255,8 @@ public class FollowUpPreview {
             if (jolts != null) {
                 FollowUpMotion.jolt(v, t, jolts);
             }
-            if (trembles != null) {
-                FollowUpMotion.tremble(v, t, trembles[0], trembles[1]);
+            if (breathes) {
+                FollowUpMotion.breathe(v, t);
             }
             int ox = k % PER_ROW * CELL_W, oy = k / PER_ROW * CELL_H;
             boolean marked = false;

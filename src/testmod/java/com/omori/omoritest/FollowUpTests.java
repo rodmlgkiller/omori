@@ -436,18 +436,29 @@ final class FollowUpTests {
             return husk.getTarget() == null && !hurt && player.getHealth() == mine;
         });
         step(14, () -> screenshot("omoritest_orb_scene_before.png"));
-        // (What its OMORI is seen doing meanwhile: the furthest up its left arm gets, the highest off its feet, the widest its right arm; its pieces at most.)
-        float[] seen = {0, 0, 0, 0};
+        // (What its OMORI is seen doing meanwhile: the most any of it moves from standing still; how far down its head goes after; its pieces at most;
+        // how bad the glitches round it get, the most things of them in a frame.)
+        float[] seen = {0, 0, 0, 0, 0, 0};
+        int[] ghosts = {0};
         Runnable watch = () -> {
             float[] pose = com.omori.omorimod.client.FollowUpClient.poseForTests(mc.player);
-            if (pose != null) {
-                seen[0] = Math.min(seen[0], pose[com.omori.omorimod.client.FollowUpMotion.L_ARM_PITCH]);
-                seen[1] = Math.max(seen[1], pose[com.omori.omorimod.client.FollowUpMotion.ROOT_Y]);
-                seen[2] = Math.max(seen[2], pose[com.omori.omorimod.client.FollowUpMotion.R_ARM_ROLL]);
+            if (pose != null && com.omori.omorimod.client.RedOrbRenderer.absorbedForTests < 1) {
+                for (int c : new int[]{com.omori.omorimod.client.FollowUpMotion.L_ARM_PITCH, com.omori.omorimod.client.FollowUpMotion.R_ARM_PITCH,
+                        com.omori.omorimod.client.FollowUpMotion.L_ARM_ROLL, com.omori.omorimod.client.FollowUpMotion.R_ARM_ROLL,
+                        com.omori.omorimod.client.FollowUpMotion.TORSO_PITCH, com.omori.omorimod.client.FollowUpMotion.TORSO_ROLL,
+                        com.omori.omorimod.client.FollowUpMotion.HEAD_PITCH, com.omori.omorimod.client.FollowUpMotion.HEAD_ROLL,
+                        com.omori.omorimod.client.FollowUpMotion.ROOT_Y, com.omori.omorimod.client.FollowUpMotion.ROOT_Z}) {
+                    seen[0] = Math.max(seen[0], Math.abs(pose[c]));
+                }
+            } else if (pose != null) {
+                seen[1] = Math.max(seen[1], pose[com.omori.omorimod.client.FollowUpMotion.HEAD_PITCH]);
             }
+            seen[4] = Math.max(seen[4], com.omori.omorimod.client.glitch.AbsorbGlitch.forceForTests);
+            seen[5] = Math.max(seen[5], com.omori.omorimod.client.glitch.AbsorbGlitch.drawnForTests);
             seen[3] = Math.max(seen[3], com.omori.omorimod.client.RedOrbRenderer.piecesForTests);
         };
-        until(100, "...then it gathers itself, whole still, its OMORI wary of it", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests > 0
+        step(1, () -> ghosts[0] = com.omori.omorimod.client.glitch.AbsorbGlitch.ghostsForTests);
+        until(100, "...then it gathers itself, whole still", () -> com.omori.omorimod.client.RedOrbRenderer.absorbedForTests > 0
                 && com.omori.omorimod.client.RedOrbRenderer.drawnForTests == 48 * 24 && com.omori.omorimod.client.RedOrbRenderer.piecesForTests == 0
                 && com.omori.omorimod.client.FollowUpClient.actForTests(mc.player) == com.omori.omorimod.client.FollowUpClient.ABSORB);
         step(4, () -> screenshot("omoritest_orb_gathering.png"));
@@ -475,13 +486,27 @@ final class FollowUpTests {
                 && com.omori.omorimod.client.RedOrbRenderer.piecesForTests == 0);
         step(1, () -> {
             screenshot("omoritest_orb_flash.png");
-            LOGGER.info("[OMORITEST] orb: its OMORI's left arm up to {}, off its feet by {}, its right arm out by {}", seen[0], seen[1], seen[2]);
-            check("meanwhile its OMORI shrank from it, an arm thrown up before its face; then thrown open, lifted off its feet as they poured in",
-                    seen[0] < -1.5F && seen[1] > 0.1F && seen[2] > 0.7F);
+            LOGGER.info("[OMORITEST] orb: the most any of its OMORI moved: {}; the glitches round it: {} at worst, {} things in a frame, {} of itself", seen[0],
+                    seen[4], seen[5], com.omori.omorimod.client.glitch.AbsorbGlitch.ghostsForTests - ghosts[0]);
+            check("meanwhile its OMORI stood unmoved", seen[0] < 0.12F);
+            check("...everything round it glitching, worse and worse; itself seen where it is not", seen[4] > 0.9F && seen[5] > 40
+                    && com.omori.omorimod.client.glitch.AbsorbGlitch.ghostsForTests > ghosts[0] + 10);
         });
         step(3, () -> screenshot("omoritest_orb_flash_2.png"));
-        // (Its screen's errors over, the camera still out of its head: OMORI bent over what went into it.)
-        step(17, () -> screenshot("omoritest_orb_gone.png"));
+        for (int i = 3; i <= 11; i++) {
+            int shot = i;
+            step(2, () -> {
+                watch.run();
+                screenshot("omoritest_orb_flash_" + shot + ".png");
+            });
+        }
+        // (Its screen's errors over, the camera still out of its head.)
+        step(3, () -> {
+            screenshot("omoritest_orb_gone.png");
+            LOGGER.info("[OMORITEST] orb: its head down by {} after", seen[1]);
+            check("...all of it in: its head down to its chest a moment, nothing more; the glitches over", seen[1] > 0.3F && seen[1] < 0.6F
+                    && com.omori.omorimod.client.glitch.AbsorbGlitch.drawnForTests == 0);
+        });
         until(120, "...the camera back in OMORI's head", () -> !com.omori.omorimod.client.ForestStoryClient.cinematicForTests());
         until(120, "TV GIRL calls: \"What did you do? My computer's screen is flooded with errors!\"", () -> sceneLineIs(story + "orb_call.0") && tvGirlSays());
         step(15, () -> screenshot("omoritest_orb_call_0.png"));

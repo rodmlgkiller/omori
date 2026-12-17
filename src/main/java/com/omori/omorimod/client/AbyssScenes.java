@@ -24,7 +24,7 @@ final class AbyssScenes extends SceneScreen {
      * The red sphere's scene (frames, 60 a second): the camera's glide out to one side; held on it; after it is gone;
      * back in OMORI's head before TV GIRL's ring; her ring before she speaks.
      */
-    private static final int ORB_GLIDE = 75, ORB_HOLD = 50, ORB_AFTER = 75, ORB_BACK = 35, ORB_RING = 45;
+    private static final int ORB_GLIDE = 75, ORB_HOLD = 50, ORB_AFTER = 92, ORB_BACK = 35, ORB_RING = 45;
     /** TV GIRL's lines when she calls after it. */
     private static final int ORB_CALL_LINES = 2;
 
@@ -64,9 +64,9 @@ final class AbyssScenes extends SceneScreen {
     /**
      * THE ABYSS's red sphere come up to (abyss/RedOrb; the user's): the camera out of OMORI's head to one side of the two
      * of them, OMORI's eyes on it; it gathers itself, shaking, and bursts (glass breaking, the cave shaken hard), its
-     * pieces thrown about where it hung; then they are drawn into OMORI, quickly (client/RedOrbRenderer.absorb,
-     * client/OrbBurst; OMORI itself seen shrinking from it, then thrown open as they pour into it:
-     * client/FollowUpClient.absorbing); a red flash where the last of them went in, errors across the screen; back in
+     * pieces thrown about where it hung; then, the camera going in to before OMORI, they are drawn into it, quickly (client/RedOrbRenderer.absorb,
+     * client/OrbBurst; OMORI itself unmoved by any of it: client/FollowUpClient.absorbing; everything round it glitching, more
+     * and more: client/glitch/AbsorbGlitch); a red flash where the last of them went in, errors across the screen; back in
      * OMORI's head. TV GIRL's call: a very short ring; what did OMORI do? Her computer's screen is flooded with errors;
      * come back when there is time (her sign over her TV until then: client/TvGirlQuest; LadderStory.touchTv).
      */
@@ -100,7 +100,18 @@ final class AbyssScenes extends SceneScreen {
             CameraShake.shake((long) (340 / speed), 40, 3.2F, true);
             named("blackspace.se.se_glass_break", 0.8F, 1);
             named("blackspace.se.ba_scatter", 1, 0.9F);
-        }), wait(3), call(() -> white.to(0, 10)), wait(hangs - 3), call(() -> {
+        }), wait(3), call(() -> {
+            white.to(0, 10);
+            // In on OMORI meanwhile, round to before it: not a thing of it in its face.
+            var player = Minecraft.getInstance().player;
+            net.minecraft.world.phys.Vec3 from = ForestStoryClient.cameraNow();
+            if (player != null && from != null) {
+                net.minecraft.world.phys.Vec3 chest = player.position().add(0, player.getBbHeight() * 0.65, 0), to = orbNear(player, orb, from);
+                if (to != null) {
+                    ForestStoryClient.cinematic(from, null, to, chest.lerp(orb, 0.45), chest.add(0, 0.12, 0), (hangs + drawn * 3L / 4) * 1000L / 60);
+                }
+            }
+        }), wait(hangs - 3), call(() -> {
             // Its pieces drawn into OMORI.
             CameraShake.shake((long) ((RedOrbRenderer.ABSORB_MS - OrbBurst.CHARGE_MS - OrbBurst.HANG_MS) / speed), 60, 1.3F, false);
             named("something.se.ba_something_engulf", 1.1F, 1);
@@ -122,6 +133,20 @@ final class AbyssScenes extends SceneScreen {
     private static net.minecraft.world.phys.Vec3 orbShot(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.Vec3 orb) {
         return SideShot.of(player, player.position().add(0, player.getBbHeight() * 0.65, 0), orb, com.omori.omorimod.abyss.RedOrb.FLOOR.y + 3.3,
                 0.35, 6.5, 5.5, 4.5, 3.5, 2.6);
+    }
+
+    /**
+     * ...and then near OMORI, before it and to the side of it the camera is on already (the sphere's pieces going by to it),
+     * level with its face; null: something in the way.
+     */
+    @Nullable
+    private static net.minecraft.world.phys.Vec3 orbNear(net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.Vec3 orb,
+                                                         net.minecraft.world.phys.Vec3 from) {
+        net.minecraft.world.phys.Vec3 feet = player.position(), along = orb.subtract(feet).multiply(1, 0, 1).normalize(), aside = new net.minecraft.world.phys.Vec3(-along.z, 0, along.x);
+        double side = from.subtract(feet).dot(aside) < 0 ? -1 : 1;
+        net.minecraft.world.phys.Vec3 at = feet.add(along.scale(2.7)).add(aside.scale(1.05 * side)).add(0, 1.45, 0);
+        return player.level().getBlockState(net.minecraft.core.BlockPos.containing(at)).isAir() && SideShot.seen(player, from, at)
+                && SideShot.seen(player, at, feet.add(0, 1.2, 0)) ? at : null;
     }
 
     /**

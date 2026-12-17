@@ -110,13 +110,12 @@ public final class FollowUpClient {
     private static final int[] FINAL_STRIKE_CUTS = SkillEffects.finalStrikeCuts();
     /**
      * THE ABYSS's red sphere's pieces drawn into this client's player (its scene's own, client/AbyssScenes: no
-     * act of the server's): what it is among the acts; when the sphere bursts, when the first and the last of its pieces
-     * reach it, and how long all of it lasts (ticks, client/OrbBurst's moments).
+     * act of the server's): what it is among the acts; when the last of its pieces reaches it, and how long all of it lasts
+     * (ticks, client/OrbBurst's moments).
      */
     public static final int ABSORB = 6;
-    private static final float ABSORB_BURST = OrbBurst.CHARGE_MS / 50F, ABSORB_FIRST = (OrbBurst.CHARGE_MS + OrbBurst.HANG_MS + OrbBurst.TAKES_MIN) / 50F,
-            ABSORB_LAST = OrbBurst.TOTAL_MS / 50F;
-    public static final int ABSORB_TICKS = (int) Math.ceil(ABSORB_LAST) + 20;
+    private static final float ABSORB_LAST = OrbBurst.TOTAL_MS / 50F;
+    public static final int ABSORB_TICKS = (int) Math.ceil(ABSORB_LAST) + 28;
     /**
      * Each act's motion (FollowUpActPayload's order: ATTACK AGAIN, TRIP, FINAL STRIKE, shoved over, held; none for its NONE;
      * then {@link #ABSORB}; then thrown down hard: longer in the air, a drop kick's or a FRENZY's last cut's; then thrown
@@ -129,7 +128,7 @@ public final class FollowUpClient {
             FollowUpMotion.down(FollowUps.DOWN_TICKS, FollowUps.DOWN_LANDS),
             FollowUpMotion.held(SkillEffects.finalStrikeLastCut(), FollowUps.HELD_FLIES, SkillEffects.finalStrikeLastCut() + FollowUps.HELD_LANDS),
             null,
-            FollowUpMotion.absorb(ABSORB_BURST, ABSORB_FIRST, ABSORB_LAST, ABSORB_TICKS),
+            FollowUpMotion.absorb(ABSORB_LAST, ABSORB_TICKS),
             FollowUpMotion.down(FollowUps.DOWN_HARD_TICKS, FollowUps.DOWN_HARD_LANDS),
             FollowUpMotion.down(FollowUps.DOWN_HIGH_TICKS, FollowUps.DOWN_HIGH_LANDS)};
 
@@ -196,7 +195,7 @@ public final class FollowUpClient {
             if (act == FollowUpActPayload.HELD) {
                 FollowUpMotion.jolt(v, t, FINAL_STRIKE_CUTS);
             } else if (act == ABSORB) {
-                FollowUpMotion.tremble(v, t, ABSORB_FIRST, ABSORB_LAST);
+                FollowUpMotion.breathe(v, t);
             }
             // (Told to last less than its motion does: out of it by then all the same.)
             return clip.weight(t) * (ticks < clip.length ? FollowUpMotion.ease((ticks - t) / 3F) : 1);
