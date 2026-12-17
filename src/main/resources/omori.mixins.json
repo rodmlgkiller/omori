@@ -33,6 +33,7 @@
     "client.ItemRendererMixin",
     "client.LevelRendererAccessor",
     "client.LevelRendererMixin",
+    "client.LiquidBlockRendererMixin",
     "client.LocalPlayerMixin",
     "client.MinecraftAccessor",
     "client.MinecraftGlowMixin",

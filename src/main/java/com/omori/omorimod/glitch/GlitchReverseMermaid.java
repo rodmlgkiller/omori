@@ -6,6 +6,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -43,6 +45,10 @@ public class GlitchReverseMermaid extends GlitchMob {
         // In water, as fast as a fish.
         if (isInWater() && isEffectiveAi()) {
             moveRelative(0.04F, input);
+            // (Up or down to whoever it is after; with no one, down to the floor.)
+            LivingEntity target = getTarget();
+            double up = target == null ? -1 : Mth.clamp(target.getY() - getY(), -1, 1);
+            setDeltaMovement(getDeltaMovement().add(0, 0.03 * up, 0));
             move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
             setDeltaMovement(getDeltaMovement().scale(0.85));
             return;

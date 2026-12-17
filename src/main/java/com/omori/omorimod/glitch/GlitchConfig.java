@@ -34,7 +34,8 @@ public final class GlitchConfig {
                 .defineInRange("glitch.mostAround", 4, 0, 32);
         EVERY_SECONDS = builder.comment("About how often (seconds) one more comes near each player, while there are fewer.")
                 .defineInRange("glitch.everySeconds", 10, 1, 600);
-        RIFTS = builder.comment("Whether GLITCH RIFTS tear into the Overworld near players (in survival) once a part of the Vast Forest",
+        RIFTS = builder.comment("Whether GLITCH RIFTS tear into the Overworld near players of OMORI's class (in survival, their REMOTE",
+                        "EXECUTOR's Firewall not on) once a part of the Vast Forest",
                         "is restored: a distorted piece of it, its glitches coming out while someone is near, gone again after a while.")
                 .define("rift.enabled", true);
         RIFT_MIN_MINUTES = builder.comment("Fewest minutes between two rifts near the same player.")

@@ -8,8 +8,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -21,7 +23,8 @@ import java.util.Map;
  * Its shape is the tiles of {@code mask} in the map's tiles x0, y0 to x0 + w - 1, y0 + h - 1 (irregular, new each
  * time); tile (x0, y0)'s corner lies at block originX, originZ, the map's floor (its y 0) at floorY. First MARKED
  * (outlined, glitching), then OPEN (the Overworld's blocks there swapped for the forest's, {@code saved} holding them),
- * then CLOSING (glitching away, the Overworld put back).
+ * then CLOSING (glitching away, the Overworld put back). One of the BEACH's is no piece of a map but of sea (SeaRift): its
+ * tiles its own (x0, y0 are 0), floorY its water's top.
  */
 public final class GlitchRift {
 
@@ -58,6 +61,22 @@ public final class GlitchRift {
         this.originZ = originZ;
         this.top = top;
         this.seed = seed;
+    }
+
+    /** Whether it is a piece of sea (SeaRift), not of a map. */
+    public boolean isSea() {
+        return SeaRift.of(segment);
+    }
+
+    @Nullable
+    private SeaFloor seaFloor;
+
+    /** A piece of sea's floor (worked out once). */
+    public SeaFloor seaFloor(LevelHeightAccessor level) {
+        if (seaFloor == null) {
+            seaFloor = new SeaFloor(mask, w, h, seed, floorY - level.getMinBuildHeight());
+        }
+        return seaFloor;
     }
 
     /** Whether map tile (tx, ty) is part of it. */

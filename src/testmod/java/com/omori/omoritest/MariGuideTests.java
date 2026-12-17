@@ -280,22 +280,22 @@ final class MariGuideTests {
                 "execute in minecraft:overworld run fill 965 -60 1013 1036 -50 1050 air",
                 "execute in minecraft:overworld run fill 965 -62 975 1036 -62 1050 dirt",
                 "execute in minecraft:overworld run fill 965 -61 975 1036 -61 1050 grass_block", "kill @e[type=!player,distance=..80]");
-        serverCheck(1, "every part's rifts: PYREFLY FOREST's the likeliest (6 in 10), all sooner", player -> {
+        serverCheck(1, "every part's rifts, PYREFLY FOREST's and the sea's: the sea's the likeliest (6 in 10), all sooner", player -> {
             var open = com.omori.omorimod.rift.GlitchRifts.unlocked(player.server);
             var random = net.minecraft.util.RandomSource.create(7);
-            int pyrefly = 0;
+            int sea = 0;
             for (int i = 0; i < 10000; i++) {
-                if (com.omori.omorimod.rift.GlitchRifts.pick(open, random).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.PYREFLY) pyrefly++;
+                if (com.omori.omorimod.rift.GlitchRifts.pick(open, random).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.BEACH) sea++;
             }
             long most = 0;
             for (int i = 0; i < 200; i++) {
                 most = Math.max(most, com.omori.omorimod.rift.GlitchRifts.interval(open.size(), random));
             }
             com.omori.omorimod.rift.GlitchRifts.nextForTests(player, player.serverLevel().getGameTime() + 100000);
-            LOGGER.info("[OMORITEST] rifts from {}: PYREFLY FOREST's {} of 10000, the next in {} ticks at most", open.stream().map(s -> s.segment().id()).toList(), pyrefly, most);
-            return open.size() == 5 && open.get(3).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.LADDER
+            LOGGER.info("[OMORITEST] rifts from {}: the sea's {} of 10000, the next in {} ticks at most", open.stream().map(s -> s.segment().id()).toList(), sea, most);
+            return open.size() == 6 && open.get(3).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.LADDER
                     && open.get(4).segment() == com.omori.omorimod.headspace.ForestSegments.Segment.PYREFLY
-                    && pyrefly > 5700 && pyrefly < 6300 && most <= Math.round(1200 * 6 * Math.pow(0.9, 4));
+                    && sea > 5700 && sea < 6300 && most <= Math.round(1200 * 6 * Math.pow(0.9, 5));
         });
         for (int n = 0; n < 2; n++) {
             int shot = n;

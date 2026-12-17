@@ -277,7 +277,7 @@ public final class DeepWellClient {
     /**
      * Its ground's colour by how deep it is (its blocks' models tinted: models/block/deep_well_rock and _sand): as it is
      * down to a little under the floor's height, darker and darker below that, the trenches' bottoms nearly black (their
-     * rock darker than their sand).
+     * rock darker than their sand). Down there only: in a GLITCH RIFT of the sea (rift/SeaRift), as they are.
      */
     public static int groundTint(int y, boolean rock) {
         float t = Mth.clamp((DeepWellTerrain.FLOOR - 2 - y) / 28F, 0, 1);
@@ -294,9 +294,9 @@ public final class DeepWellClient {
 
         @SubscribeEvent
         public static void registerBlockColours(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block event) {
-            event.register((state, level, pos, tint) -> pos == null ? 0xFFFFFF : groundTint(pos.getY(), true),
+            event.register((state, level, pos, tint) -> pos == null || !in() ? 0xFFFFFF : groundTint(pos.getY(), true),
                     com.omori.omorimod.deepwell.DeepWellBlocks.ROCK.get());
-            event.register((state, level, pos, tint) -> pos == null ? 0xFFFFFF : groundTint(pos.getY(), false),
+            event.register((state, level, pos, tint) -> pos == null || !in() ? 0xFFFFFF : groundTint(pos.getY(), false),
                     com.omori.omorimod.deepwell.DeepWellBlocks.SAND.get(), com.omori.omorimod.deepwell.DeepWellBlocks.HOLE.get());
         }
     }

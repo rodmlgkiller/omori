@@ -1,8 +1,11 @@
 package com.omori.omorimod.glitch;
 
+import com.omori.omorimod.rift.GlitchRift;
+import com.omori.omorimod.rift.SeaRift;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -24,7 +27,8 @@ import java.util.EnumSet;
 /**
  * A glitch that swims (the DEEP WELL's fish: deepwell/DeepWell): it never sinks, it swims about where it came, a little
  * over the floor, and straight at whoever it is after, hitting them when it gets there. Nothing stops it but the world's
- * blocks; out of the DEEP WELL it swims through the air the same (it is a glitch).
+ * blocks; out of the DEEP WELL it swims through the air the same (it is a glitch). One come with a GLITCH RIFT of the sea
+ * (rift/SeaRift) never leaves its water: after someone out of it, it goes as near as the water gets.
  */
 public abstract class GlitchSwimmer extends GlitchMob {
 
@@ -50,6 +54,18 @@ public abstract class GlitchSwimmer extends GlitchMob {
 
     /** Its hit landed (a sound of its own, more). */
     protected void hit(LivingEntity target) {
+    }
+
+    /** The piece of sea it came with, or null (the server's). */
+    @Nullable
+    private GlitchRift sea() {
+        return SeaRift.of(this);
+    }
+
+    /** {@code to}, or the nearest to it in the water of the piece of sea it came with. */
+    private Vec3 kept(Vec3 to) {
+        GlitchRift sea = sea();
+        return sea == null ? to : SeaRift.within((ServerLevel) level(), sea, to, getBbHeight());
     }
 
     /** Where it swims to, after someone: to their middle. */
@@ -86,6 +102,11 @@ public abstract class GlitchSwimmer extends GlitchMob {
             if (hitIn > 0) {
                 hitIn--;
             }
+            if (tickCount % 10 == 0 && getTarget() == null && !isInWater() && sea() != null) {
+                // (Thrown out of its sea: back into it.)
+                Vec3 back = kept(position());
+                getMoveControl().setWantedPosition(back.x, back.y, back.z, 0.5);
+            }
         }
     }
 
@@ -94,6 +115,15 @@ public abstract class GlitchSwimmer extends GlitchMob {
         // Swum: slowed as much every way (the sea's drag; terminal speed about 0.37 blocks a tick at speed 1).
         if (isEffectiveAi()) {
             moveRelative(0.02F, input);
+            GlitchRift sea = sea();
+            if (sea != null) {
+                // (As high as its water's top at most, however fast it comes up.)
+                double room = SeaRift.highest(sea, getBbHeight()) - getY();
+                Vec3 going = getDeltaMovement();
+                if (going.y > room) {
+                    setDeltaMovement(going.x, Math.max(room, Math.min(going.y, -0.1)), going.z);
+                }
+            }
             move(MoverType.SELF, getDeltaMovement());
             setDeltaMovement(getDeltaMovement().scale(DRAG));
         }
@@ -118,7 +148,7 @@ public abstract class GlitchSwimmer extends GlitchMob {
     @Nullable
     protected Vec3 standingAt(Vec3 at) {
         // (Swimming: anywhere not in the world's blocks.)
-        Vec3 there = at.add(0, 0.5, 0);
+        Vec3 there = kept(at.add(0, 0.5, 0));
         return level().noCollision(this, getBoundingBox().move(there.subtract(position()))) ? there : null;
     }
 
@@ -198,7 +228,7 @@ public abstract class GlitchSwimmer extends GlitchMob {
                 return;
             }
             getLookControl().setLookAt(target, 30, 30);
-            Vec3 at = chaseTo(target);
+            Vec3 at = kept(chaseTo(target));
             getMoveControl().setWantedPosition(at.x, at.y, at.z, chase());
             if (hitIn <= 0 && getBoundingBox().inflate(0.35).intersects(target.getBoundingBox())) {
                 swing(InteractionHand.MAIN_HAND);
@@ -232,7 +262,8 @@ public abstract class GlitchSwimmer extends GlitchMob {
             for (int i = 0; i < 4; i++) {
                 int x = origin.getX() + random.nextInt(21) - 10, z = origin.getZ() + random.nextInt(21) - 10;
                 double y = floorAt(x, z) + 1.5 + random.nextDouble() * 7;
-                Vec3 there = new Vec3(x + 0.5, y, z + 0.5);
+                GlitchRift sea = sea();
+                Vec3 there = sea != null ? SeaRift.somewhere((ServerLevel) level(), sea, random, getBbHeight()) : new Vec3(x + 0.5, y, z + 0.5);
                 if (level().noCollision(GlitchSwimmer.this, getBoundingBox().move(there.subtract(position())))) {
                     getMoveControl().setWantedPosition(there.x, there.y, there.z, wander());
                     getLookControl().setLookAt(there.x, there.y, there.z, 180, 20);

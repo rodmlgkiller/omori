@@ -9,6 +9,8 @@ import com.omori.omorimod.item.LostDataItem;
 import com.omori.omorimod.network.RiftPayload;
 import com.omori.omorimod.rift.GlitchRift;
 import com.omori.omorimod.rift.GlitchRifts;
+import com.omori.omorimod.rift.SeaFloor;
+import com.omori.omorimod.rift.SeaRift;
 import com.omori.omorimod.sound.ModSounds;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -29,6 +31,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +43,7 @@ import java.util.Map;
  * is near has their screen erroring and their camera shaking for those 2 seconds. OPEN: with a jolt, the piece of the
  * forest there (its map's own art, HeadspaceAnchorRenderer), glitched: jumping about, its things flickering and
  * ghosting red and cyan, its ground torn at the edges, low curtains round it, a glitch heard now and then. CLOSING:
- * glitching harder, flickering out.
+ * glitching harder, flickering out. The sea's (rift/SeaRift): SeaRiftClient, in place of a map's piece.
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT)
 public final class RiftClient {
@@ -59,6 +62,11 @@ public final class RiftClient {
         int phase = -2;
         long phaseStart;
         HeadspaceAnchorRenderer.Piece piece;
+        /** One of the sea's: its floor, its things there (worked out as it is first drawn); null otherwise. */
+        @Nullable
+        final SeaFloor sea;
+        @Nullable
+        List<DeepWellDecor.Thing> things;
         /** Its edges: x0, z0, x1, z1, its ground's y there, the way out (x, z). */
         final List<float[]> edges = new ArrayList<>();
 
@@ -76,11 +84,13 @@ public final class RiftClient {
             seed = p.seed();
             mask = GlitchRift.unpack(p.mask(), w * h);
             HsMap hs = Headspace.map(map);
+            Level level = Minecraft.getInstance().level;
+            sea = map == SeaRift.MAP ? new SeaFloor(mask, w, h, seed, floorY - (level == null ? -64 : level.getMinBuildHeight())) : null;
             int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
             for (int ty = y0; ty < y0 + h; ty++) {
                 for (int tx = x0; tx < x0 + w; tx++) {
                     if (!owns(tx, ty)) continue;
-                    float x = originX + 2 * (tx - x0), z = originZ + 2 * (ty - y0), y = floorY + 1 + 2 * hs.level(tx, ty);
+                    float x = originX + 2 * (tx - x0), z = originZ + 2 * (ty - y0), y = sea != null ? floorY + 0.9F : floorY + 1 + 2 * hs.level(tx, ty);
                     for (int[] d : dirs) {
                         if (owns(tx + d[0], ty + d[1])) continue;
                         edges.add(d[0] != 0
@@ -216,6 +226,18 @@ public final class RiftClient {
                 if (Math.hypot(camera.x - rift.centreX(), camera.z - rift.centreZ()) > DRAWN) continue;
                 float glitch = pieceGlitch(rift, now);
                 if (glitch < 0) continue;
+                if (rift.sea != null) {
+                    // (Dug as it opens: nothing of it there before.)
+                    if (rift.phase == GlitchRift.Phase.MARKED.ordinal()) continue;
+                    if (rift.things == null) {
+                        rift.things = SeaRiftClient.things(rift.sea, rift.originX, rift.floorY, rift.originZ, rift.seed);
+                    }
+                    if (rift.things != null) {
+                        thingsDrawn = SeaRiftClient.draw(event.getPoseStack(), mc.renderBuffers().bufferSource(), camera, now, rift.things);
+                        drawn++;
+                    }
+                    continue;
+                }
                 if (rift.piece == null) {
                     HeadspaceAnchorRenderer.Tiles tiles = new HeadspaceAnchorRenderer.Tiles() {
                         public boolean own(int tx, int ty) {
@@ -251,6 +273,12 @@ public final class RiftClient {
                 if (rift.phase == GlitchRift.Phase.OPEN.ordinal() && Math.hypot(camera.x - rift.centreX(), camera.z - rift.centreZ()) < 48) {
                     tears(buffers, pose, rift, now);
                 }
+            }
+            for (Rift rift : RIFTS.values()) {
+                if (rift.sea == null || rift.phase == GlitchRift.Phase.OPEN.ordinal() || Math.hypot(camera.x - rift.centreX(), camera.z - rift.centreZ()) > DRAWN) continue;
+                boolean coming = rift.phase == GlitchRift.Phase.MARKED.ordinal();
+                float t = Math.min(1, rift.elapsed() / (float) (coming ? MARK_MS : CLOSE_MS));
+                SeaRiftClient.flicker(buffers, pose, rift, coming ? t * 0.6F : 0.6F * (1 - t), now);
             }
             buffers.endBatch();
             pose.popPose();
@@ -327,6 +355,11 @@ public final class RiftClient {
                 float x1 = x0 + (alongX ? w : h), z1 = z0 + (alongX ? h : w), y = e[4] + 0.015F + k * 0.002F;
                 // (Where the map's tiles are: the rift's tile (x0, y0) is at its origin.)
                 float mx = (x0 - rift.originX) * 16 + rift.x0 * 32, mz = (z0 - rift.originZ) * 16 + rift.y0 * 32;
+                if (rift.sea != null) {
+                    // (The beach's open sea, whole tiles on from where it is: its own top's.)
+                    mx = 64 + (mx + 320) % 128;
+                    mz = 160 + (mz + 320) % 64;
+                }
                 float u0 = (mx + (alongX ? shift : 0)) / tw, u1 = u0 + (x1 - x0) * 16 / tw;
                 float v0 = (mz + (alongX ? 0 : shift)) / th, v1 = v0 + (z1 - z0) * 16 / th;
                 float tint = ForestGlitchTraces.roll(seed + 6);
@@ -349,8 +382,8 @@ public final class RiftClient {
 
     // ---------------------------------------------------------------- tests
 
-    /** How many times a rift's piece has been drawn. */
-    public static int drawn;
+    /** How many times a rift's piece has been drawn; how many things of the sea's last drawn. */
+    public static int drawn, thingsDrawn;
 
     /** The rifts the client knows: id -> phase (GlitchRift.Phase's ordinal). */
     public static Map<Integer, Integer> riftsForTests() {

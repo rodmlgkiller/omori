@@ -11,10 +11,12 @@ import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HeadspaceBlocks;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
+import com.omori.omorimod.juice.JuiceUtil;
 import com.omori.omorimod.melon.WatermelonBlock;
 import com.omori.omorimod.melon.WatermelonBlocks;
 import com.omori.omorimod.melon.WatermelonLoot;
 import com.omori.omorimod.network.RiftPayload;
+import com.omori.omorimod.tvgirl.Firewall;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
@@ -56,15 +58,18 @@ import java.util.UUID;
 
 /**
  * GLITCH RIFTS: once a part of the Vast Forest is restored (ForestSegments), distorted pieces of it tear into the
- * Overworld near the players there (the crops', the train station's, the pinwheels', the long ladder's, PYREFLY FOREST's: each
- * part the RECYCLING MACHINE brings back), its glitches coming out of them. Near each player in
- * survival, every few minutes (GlitchConfig), wherever they go: never a set number of them to run out (and so a few
+ * Overworld near the OMORIS there (the crops', the train station's, the pinwheels', the long ladder's, PYREFLY FOREST's,
+ * the sea's: each part the RECYCLING MACHINE brings back), its glitches coming out of them. Near each player of OMORI's
+ * class in survival, and no one else (the user's, 2026-12-17: "solo se generaran a los jugadores omori"), unless their
+ * REMOTE EXECUTOR's Firewall is on (tvgirl/Firewall): every few minutes (GlitchConfig), wherever they go, never a set
+ * number of them to run out (and so a few
  * at once, now and then). The higher a restored segment, the likelier its rifts: the highest's most of the time, the
  * rest shared by those below (rift.lowerShare); each segment beyond the first makes them all come a tenth sooner. Each MARKED a
  * moment (an outline of glitches, the players near it glitching, shaking: client/RiftClient), then OPEN (the
  * Overworld's blocks there taken, the forest's put in their place, its art drawn over them, glitched), its glitches
  * coming as long as someone is near (a few at a time); then gone again (CLOSING), everything there put back as it was:
  * after a while, or soon when nobody is near. So the world never fills up with them. /rift spawn|clear|list.
+ * The sea's are pieces of sea sunk into the ground (SeaRift).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID)
 public final class GlitchRifts {
@@ -75,11 +80,13 @@ public final class GlitchRifts {
 
     /**
      * The segments whose rifts come, from the lowest (its glitches' OMORI levels) to the highest. PYREFLY FOREST's from its
-     * own maps with glitches on them: not its way in, without any, nor the LOST FOREST past it (far stronger).
+     * own maps with glitches on them: not its way in, without any, nor the LOST FOREST past it (far stronger). The BEACH's
+     * are the DEEP WELL's sea's, its glitches' (SeaRift).
      */
     public static final List<Source> SOURCES = List.of(new Source(ForestSegments.Segment.CROPS, 95),
             new Source(ForestSegments.Segment.TRAIN, 103, 105), new Source(ForestSegments.Segment.WINDMILLS, 99, 100),
-            new Source(ForestSegments.Segment.LADDER, 117), new Source(ForestSegments.Segment.PYREFLY, 153, 154, 155, 156, 157, 158, 159, 160));
+            new Source(ForestSegments.Segment.LADDER, 117), new Source(ForestSegments.Segment.PYREFLY, 153, 154, 155, 156, 157, 158, 159, 160),
+            new Source(ForestSegments.Segment.BEACH, SeaRift.MAP));
     /** How long it is outlined before it tears in, how long it takes to go (ticks). */
     public static final int MARK_TICKS = 40, CLOSE_TICKS = 30;
     /** No two closer than this (blocks, middle to middle): never one over another. */
@@ -140,8 +147,8 @@ public final class GlitchRifts {
         }
         List<Source> open = unlocked(level.getServer());
         for (ServerPlayer player : level.players()) {
-            if (open.isEmpty() || player.isSpectator() || player.isCreative()) {
-                // (Its first one some time after there is one to come.)
+            if (open.isEmpty() || !comeTo(player)) {
+                // (Its first one some time after there is one to come: the Firewall off again too.)
                 NEXT.remove(player.getUUID());
                 continue;
             }
@@ -153,6 +160,11 @@ public final class GlitchRifts {
             // (Nowhere fit: tried again soon.)
             NEXT.put(player.getUUID(), rift == null ? now + 200 : now + interval(open.size(), level.random));
         }
+    }
+
+    /** Whether rifts come near that player: an OMORI, in survival, its Firewall not on. */
+    public static boolean comeTo(ServerPlayer player) {
+        return JuiceUtil.isOmori(player) && !player.isSpectator() && !player.isCreative() && !Firewall.on(player);
     }
 
     /** The segments whose rifts come now (theirs restored), lowest first. */
@@ -292,7 +304,9 @@ public final class GlitchRifts {
         for (int attempt = 0; attempt < 16; attempt++) {
             int map = only >= 0 ? only : source.maps()[random.nextInt(source.maps().length)];
             HsMap hs = Headspace.map(map);
-            Shape shape = shape(hs, map, random);
+            boolean sea = SeaRift.of(segment);
+            long seed = random.nextLong();
+            Shape shape = sea ? SeaRift.shape(random) : shape(hs, map, random);
             if (shape == null) {
                 continue;
             }
@@ -308,13 +322,13 @@ public final class GlitchRifts {
                     && originZ - 2 < r.originZ + 2 * r.h + 2 && r.originZ - 2 < originZ + 2 * shape.h + 2)) {
                 continue;
             }
-            int[] site = site(level, hs, shape, originX, originZ);
+            int[] site = sea ? SeaRift.site(level, shape, originX, originZ, seed) : site(level, hs, shape, originX, originZ);
             if (site == null) {
                 continue;
             }
             long now = level.getGameTime();
             GlitchRift rift = new GlitchRift(data.nextId++, segment, map, shape.x0, shape.y0, shape.w, shape.h, shape.mask,
-                    originX, site[0], originZ, site[1], random.nextLong());
+                    originX, site[0], originZ, site[1], seed);
             rift.since = now;
             rift.born = now;
             long life = GlitchConfig.riftLifeMinutes() * 1200L;
@@ -350,35 +364,14 @@ public final class GlitchRifts {
             if (hs.cell(sx, sy) != '.' || !HsWorld.owns(map, sx, sy)) {
                 continue;
             }
-            double p2 = random.nextDouble() * Mth.TWO_PI, p3 = random.nextDouble() * Mth.TWO_PI, p5 = random.nextDouble() * Mth.TWO_PI;
-            double a2 = 0.12 + random.nextDouble() * 0.16, a3 = 0.06 + random.nextDouble() * 0.12, a5 = random.nextDouble() * 0.1;
-            boolean[] in = new boolean[w * h];
+            boolean[] mask = blob(rx, ry, random, (i, j) -> HsWorld.owns(map, sx - rx + i, sy - ry + j)
+                    && !ladderTile(ladder, sx - rx + i, sy - ry + j));
+            int size = 0, walkable = 0;
             for (int j = 0; j < h; j++) {
                 for (int i = 0; i < w; i++) {
-                    int tx = sx - rx + i, ty = sy - ry + j;
-                    double dx = (i - rx) / (rx + 0.5), dy = (j - ry) / (ry + 0.5), d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-                    double r = 0.92 + a2 * Math.sin(2 * a + p2) + a3 * Math.sin(3 * a + p3) + a5 * Math.sin(5 * a + p5);
-                    // (Bites out of its rim.)
-                    boolean bitten = d > 0.6 * r && random.nextFloat() < 0.12F;
-                    in[j * w + i] = d <= r && !bitten && HsWorld.owns(map, tx, ty) && !ladderTile(ladder, tx, ty);
-                }
-            }
-            // All in one piece: what joins its middle.
-            boolean[] mask = new boolean[w * h];
-            Deque<int[]> todo = new ArrayDeque<>();
-            todo.add(new int[]{rx, ry});
-            mask[ry * w + rx] = in[ry * w + rx];
-            int size = 0, walkable = 0;
-            while (!todo.isEmpty() && mask[ry * w + rx]) {
-                int[] t = todo.poll();
-                size++;
-                if (hs.cell(sx - rx + t[0], sy - ry + t[1]) == '.') walkable++;
-                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                    int i = t[0] + d[0], j = t[1] + d[1];
-                    if (i >= 0 && j >= 0 && i < w && j < h && in[j * w + i] && !mask[j * w + i]) {
-                        mask[j * w + i] = true;
-                        todo.add(new int[]{i, j});
-                    }
+                    if (!mask[j * w + i]) continue;
+                    size++;
+                    if (hs.cell(sx - rx + i, sy - ry + j) == '.') walkable++;
                 }
             }
             if (size >= 24 && walkable * 100 >= size * 35) {
@@ -386,6 +379,44 @@ public final class GlitchRifts {
             }
         }
         return null;
+    }
+
+    /** Whether a tile of a shape may be in it. */
+    interface May {
+        boolean be(int i, int j);
+    }
+
+    /** A blob 2 rx + 1 by 2 ry + 1 with a ragged, wavy edge, all in one piece round its middle, of the tiles that may be in it. */
+    static boolean[] blob(int rx, int ry, RandomSource random, May may) {
+        int w = 2 * rx + 1, h = 2 * ry + 1;
+        double p2 = random.nextDouble() * Mth.TWO_PI, p3 = random.nextDouble() * Mth.TWO_PI, p5 = random.nextDouble() * Mth.TWO_PI;
+        double a2 = 0.12 + random.nextDouble() * 0.16, a3 = 0.06 + random.nextDouble() * 0.12, a5 = random.nextDouble() * 0.1;
+        boolean[] in = new boolean[w * h];
+        for (int j = 0; j < h; j++) {
+            for (int i = 0; i < w; i++) {
+                double dx = (i - rx) / (rx + 0.5), dy = (j - ry) / (ry + 0.5), d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+                double r = 0.92 + a2 * Math.sin(2 * a + p2) + a3 * Math.sin(3 * a + p3) + a5 * Math.sin(5 * a + p5);
+                // (Bites out of its rim.)
+                boolean bitten = d > 0.6 * r && random.nextFloat() < 0.12F;
+                in[j * w + i] = d <= r && !bitten && may.be(i, j);
+            }
+        }
+        // All in one piece: what joins its middle.
+        boolean[] mask = new boolean[w * h];
+        Deque<int[]> todo = new ArrayDeque<>();
+        todo.add(new int[]{rx, ry});
+        mask[ry * w + rx] = in[ry * w + rx];
+        while (!todo.isEmpty() && mask[ry * w + rx]) {
+            int[] t = todo.poll();
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int i = t[0] + d[0], j = t[1] + d[1];
+                if (i >= 0 && j >= 0 && i < w && j < h && in[j * w + i] && !mask[j * w + i]) {
+                    mask[j * w + i] = true;
+                    todo.add(new int[]{i, j});
+                }
+            }
+        }
+        return mask;
     }
 
     /** Whether that tile has that long ladder (its blocks, its picture) standing on it. */
@@ -485,6 +516,13 @@ public final class GlitchRifts {
      * kept, to be put back; whoever is caught inside lifted out.
      */
     static void tear(ServerLevel level, GlitchRift rift) {
+        if (rift.isSea()) {
+            SeaRift.tear(level, rift);
+            if (level.getRandom().nextDouble() < GlitchConfig.riftMelonChance()) {
+                SeaRift.melon(level, rift);
+            }
+            return;
+        }
         ServerLevel forest = level.getServer().getLevel(Headspace.LEVEL);
         if (forest == null) {
             return;
@@ -557,7 +595,7 @@ public final class GlitchRifts {
         put(level, rift, at, WatermelonBlocks.WATERMELONS.get(stage.ordinal()).get().defaultBlockState());
     }
 
-    private static void put(ServerLevel level, GlitchRift rift, BlockPos pos, BlockState state) {
+    static void put(ServerLevel level, GlitchRift rift, BlockPos pos, BlockState state) {
         BlockState was = level.getBlockState(pos);
         if (was.equals(state)) {
             return;
@@ -568,11 +606,18 @@ public final class GlitchRifts {
 
     /** Everything it took put back as it was; its glitches gone with it. */
     static void putBack(ServerLevel level, GlitchRift rift) {
+        if (rift.isSea()) {
+            SeaRift.dry(level, rift);
+        }
         for (Map.Entry<Long, BlockState> e : rift.saved.entrySet()) {
             level.setBlock(BlockPos.of(e.getKey()), e.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
         rift.saved.clear();
-        lift(level, rift);
+        if (rift.isSea()) {
+            SeaRift.lift(level, rift);
+        } else {
+            lift(level, rift);
+        }
         for (Entity glitch : glitches(level, rift)) {
             glitch.discard();
         }
@@ -603,6 +648,9 @@ public final class GlitchRifts {
     /** One more of its glitches (its segment's: GlitchSpawner) on a walkable tile of it. */
     @Nullable
     public static GlitchMob spawn(ServerLevel level, GlitchRift rift, RandomSource random) {
+        if (rift.isSea()) {
+            return SeaRift.spawn(level, rift, random);
+        }
         HsMap hs = Headspace.map(rift.map);
         GlitchKind[] kinds = GlitchSpawner.ofRift(rift.map);
         if (kinds.length == 0) {

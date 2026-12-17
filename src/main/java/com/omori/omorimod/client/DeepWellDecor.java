@@ -54,7 +54,7 @@ public final class DeepWellDecor {
     /** SOMETHING IN THE WATER's black hands reaching up (8 frames of 32 x 32, 3 ticks each). */
     static final ResourceLocation HANDS = OmoriSprites.rl("textures/block/fear_hand_up_wave.png");
     /** Its pictures' scale: OMORI's pixels, 16 a block. */
-    private static final float PIXEL = 1 / 16F;
+    static final float PIXEL = 1 / 16F;
     /** How far round the camera things are drawn (blocks: the fog's end a little over). */
     private static final double SEEN = 92;
     /** One square of the sea: one site in each (blocks). */
@@ -127,12 +127,12 @@ public final class DeepWellDecor {
 
     // ---------------------------------------------------------------- where things are
 
-    private static final String[] BUSHES = {"bush_blue", "bush_teal", "bush_indigo", "bush_peach", "bush_pink", "bush_lilac",
+    static final String[] BUSHES = {"bush_blue", "bush_teal", "bush_indigo", "bush_peach", "bush_pink", "bush_lilac",
             "bush_cyan", "dome_blue"};
-    private static final String[] SMALL = {"coral_purple", "fan_pink", "tubes_teal", "fingers_pink", "coral_violet", "coral_orange", "coral_white",
+    static final String[] SMALL = {"coral_purple", "fan_pink", "tubes_teal", "fingers_pink", "coral_violet", "coral_orange", "coral_white",
             "tube_cyan", "anemone", "beads"};
-    private static final String[] ROCKS = {"rocks_blue", "rock_small", "rock_round", "rocks_pair"};
-    private static final String[] GROUND = {"grass_blue", "weeds_green", "kelp_green", "kelp_tall"};
+    static final String[] ROCKS = {"rocks_blue", "rock_small", "rock_round", "rocks_pair"};
+    static final String[] GROUND = {"grass_blue", "weeds_green", "kelp_green", "kelp_tall"};
     /** BLACK SPACE's sea plants (its RAFT's black reeds). */
     private static final String[] BS_WEEDS = {"bs_weed_a", "bs_weed_b", "bs_weed_c", "bs_weed_d", "bs_weed_e"};
     private static final String[] DARK = {"spire_big", "spire", "spire_small", "cone", "bs_weed_a", "bs_weed_b", "bs_weed_c", "bs_weed_d",
@@ -140,7 +140,7 @@ public final class DeepWellDecor {
     /** Deeper than this (a trench's, 0..1): black hands reaching up out of its floor, now and then. */
     private static final double HANDS_DEEP = 0.62;
 
-    private static String pick(Random r, String[] from) {
+    static String pick(Random r, String[] from) {
         return from[r.nextInt(from.length)];
     }
 
@@ -441,17 +441,9 @@ public final class DeepWellDecor {
                 }
             }
         }
-        // Giant clams (3D), slowly opening and closing.
-        Sprite white = sprite("white");
-        if (white != null) {
-            float u = (white.frames[0][0] + white.frames[0][2]) / 2, v = (white.frames[0][1] + white.frames[0][3]) / 2;
-            for (Thing t : clams) {
-                if (seen(t.x, t.y, t.z, cam)) {
-                    float open = 22 + 26 * (0.5F + 0.5F * Mth.sin(time * 0.45F + t.phase));
-                    DeepWellClam.draw(out, pose, (float) (t.x - cam.x), (float) (t.y - cam.y), (float) (t.z - cam.z), t.yaw, t.scale, open, u, v);
-                    drawn++;
-                }
-            }
+        // Giant clams (3D).
+        for (Thing t : clams) {
+            drawn += clam(out, pose, t, cam, time) ? 1 : 0;
         }
         drawn += paintings(out, pose, cam, time);
         buffers.endBatch(cutout);
@@ -477,6 +469,37 @@ public final class DeepWellDecor {
         if (CHUNKS.size() > 1200) {
             CHUNKS.keySet().removeIf(k -> Math.abs((int) (k >> 32) - ccx) > reach + 4 || Math.abs((int) (long) k - ccz) > reach + 4);
         }
+    }
+
+    /** Things of a piece of this sea elsewhere (SeaRiftClient), all of them as they are down here: how many were drawn. */
+    static int drawElsewhere(Matrix4f pose, MultiBufferSource.BufferSource buffers, Vec3 cam, float time, List<Thing> things) {
+        LATER.clear();
+        RenderType cutout = RenderType.entityCutoutNoCull(ATLAS);
+        VertexConsumer out = buffers.getBuffer(cutout);
+        int drawn = 0;
+        for (Thing t : things) {
+            if (t.kind == Kind.CLAM) {
+                drawn += clam(out, pose, t, cam, time) ? 1 : 0;
+            } else if (draw(out, pose, t, cam, time)) {
+                drawn++;
+            }
+        }
+        buffers.endBatch(cutout);
+        // (Before the water is drawn over them.)
+        drawLater(pose, buffers);
+        return drawn;
+    }
+
+    /** A giant clam, slowly opening and closing. */
+    private static boolean clam(VertexConsumer out, Matrix4f pose, Thing t, Vec3 cam, float time) {
+        Sprite white = sprite("white");
+        if (white == null || !seen(t.x, t.y, t.z, cam)) {
+            return false;
+        }
+        float u = (white.frames[0][0] + white.frames[0][2]) / 2, v = (white.frames[0][1] + white.frames[0][3]) / 2;
+        float open = 22 + 26 * (0.5F + 0.5F * Mth.sin(time * 0.45F + t.phase));
+        DeepWellClam.draw(out, pose, (float) (t.x - cam.x), (float) (t.y - cam.y), (float) (t.z - cam.z), t.yaw, t.scale, open, u, v);
+        return true;
     }
 
     /** What is see-through (jellyfish, glitches' colours apart), drawn after the rest. */

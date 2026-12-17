@@ -1012,5 +1012,7 @@ final class CoastPyreflyChaseTests {
         HiddenKeysTests.sectionsHiddenKeys(mc);
         StationTests.sectionsBridgeFog(mc);
         StationTests.sectionsStation(mc);
+        SeaRiftTests.sectionsFirewall(mc);
+        SeaRiftTests.sectionsSeaRift(mc);
     }
 }

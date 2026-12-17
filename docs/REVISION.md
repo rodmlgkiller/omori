@@ -1356,3 +1356,31 @@ entrar en la zona mientras se adapta la vision del jugador se puede ver toda la 
   quarter of a block lower. They were over the seat, with their legs through its back when it was used from the front.
 - LEFT AS IT WAS, not marked by the user: the platform's front side and its steps still lie flat on the platform, as
   painted. Standing them up would make it a block high with real steps.
+
+## GLITCH RIFTS only for OMORI, the REMOTE EXECUTOR's Firewall, the sea's rifts (2026-12-17)
+
+The user: "estas zonas no se generaran a todos los jugadores, solo se generaran a los jugadores omori, ahora el remote
+executor al desbloquearse tendra una funcion para desactivar la generacion de estas rifts para ese jugador llamada "Firewall"
+se podra activar y desactivar sin costo"; "prepara las rifts de pyrefly forest si no estan que creo que si, y de la zona
+acuatica o deep well"; "estas rifts se generaran como trozos de mar son rifts que se hunden en el terreno, ademas estas rifts
+tendran su propia agua que tendra la textura del agua de la playa del headspace pero con una transparencia del 80%, este agua
+tendra las mismas propiedades que el agua original de minecraft".
+
+- `GlitchRifts.comeTo`: a player of OMORI's class, in survival, its Firewall off. Nobody else has any come near them.
+- `tvgirl/Firewall`: in her menu of hacks' PASSIVE panel as soon as she has talked the REMOTE EXECUTOR through (PASSIVE
+  CLEANUP comes under it later, with the follow-ups, as before). Kept with the player; off until turned on.
+- PYREFLY FOREST's rifts were already there (its eight maps, with its glitches).
+- `rift/SeaRift`, `rift/SeaFloor`: once the beach is restored, pieces of sea sunk into the ground, full to its level: sheer
+  at the edge, up to 12 blocks deep in the middle, on the DEEP WELL's sand and rock, its things standing there (many
+  glitched), its glitches in it. Closed, every block as it was, what ran out of it dried up, whoever was in it on the ground.
+- `rift/SeaWater`: a fluid of its own, of water's own type and in water's tag, so everything the game, or another mod, does
+  with water it does with this. Its pictures are the beach's (`tools/deepwell/SeaWater.java`, out of the mod's own
+  90.png); `client/SeaWaterClient.OPACITY` is how much of it is seen.
+- Test sections `rift_firewall`, `sea_rift`, and `glitch_rifts`, `rifts_ladder_pyrefly`, `cleanup` again: 0 failures in the
+  last run of each. Sheets in docs/rifts. Nothing downloaded.
+- MY DECISIONS: 80 % transparent is read as 20 % of it seen; the sea's are the highest part's rifts, so the likeliest (6 in
+  10) once the beach is there, with the DEEP WELL's glitches of levels up to 31; its fish never leave its water, REVERSE
+  MERMAIDS can come ashore; a bucket of it is plain WATER; another player by an OMORI sees and can enter its rifts; the
+  Firewall closes none already open; TV GIRL says nothing about it, its word in the menu does.
+- In a superflat world there are three blocks to dig: its sea is that shallow. A shader pack that draws water its own way
+  may draw this as plain water.

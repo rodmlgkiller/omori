@@ -50,8 +50,8 @@ import java.util.Random;
  *     <li>SCAN: STRUCTURE CRACKER opens her console (CrackerConsoleScreen: /locate structure); its settings, the
  *     structures cracked (at most ExecutorData.MAX_STRUCTURES, a few shown at a time: the wheel scrolls them; renamed,
  *     taken off the list).</li>
- *     <li>PASSIVE (once TV GIRL has added it, with OMORI's follow-ups: tvgirl/PassiveCleanup.has): PASSIVE CLEANUP, clicked,
- *     on or off; it costs nothing.</li>
+ *     <li>PASSIVE: the Firewall (tvgirl/Firewall) and, once TV GIRL has added it with OMORI's follow-ups
+ *     (tvgirl/PassiveCleanup.has), PASSIVE CLEANUP: each clicked, on or off; they cost nothing.</li>
  * </ul>
  */
 public class RemoteExecutorScreen extends Screen {
@@ -67,10 +67,10 @@ public class RemoteExecutorScreen extends Screen {
     /** Where its panels are (kept between openings): WORLD, SCAN; whether each hack's settings show. */
     private static int panelX = 28, panelY = 46, scanX = 28 + PANEL_W + PANEL_GAP, scanY = 46;
     private static boolean expanded = true, scannerOpen = true, crackerOpen = true;
-    /** Where its PASSIVE panel is (under WORLD at first); whether PASSIVE CLEANUP's word shows. */
+    /** Where its PASSIVE panel is (under WORLD at first); whether the Firewall's word shows, PASSIVE CLEANUP's. */
     private static int passX = 28, passY = 46 + HEADER_H + ROW_H + 3 * FLAG_H + FOOTER_H + PANEL_GAP;
-    private static boolean cleanupOpen = true;
-    private static final int CLEANUP_H = 15;
+    private static boolean firewallOpen = true, cleanupOpen = true;
+    private static final int PASSIVE_H = 15;
     /** The first of the structures shown (the list scrolled). */
     private static int structureScroll;
 
@@ -123,26 +123,40 @@ public class RemoteExecutorScreen extends Screen {
         scanX = Math.max(0, Math.min(width - PANEL_W, scanX));
         scanY = Math.max(0, Math.min(height - HEADER_H, scanY));
         passX = Math.max(0, Math.min(width - PANEL_W, passX));
-        passY = Math.max(0, Math.min(height - HEADER_H - ROW_H - FOOTER_H, passY));
+        // (All of its PASSIVE panel: nothing else is under it to make it shorter.)
+        passY = Math.max(0, Math.min(height - HINT_H - (passBottom() - passY), passY));
     }
 
-    /** Whether this OMORI's executor has its PASSIVE panel (TV GIRL has given it its follow-ups: PassiveCleanup.has). */
+    /** Whether this OMORI's executor has its PASSIVE panel: its Firewall (as soon as it works). */
     private boolean passive() {
-        return minecraft != null && minecraft.player != null && RemoteExecutor.usable(minecraft.player)
-                && com.omori.omorimod.network.FollowUpStatePayload.unlocked();
+        return minecraft != null && minecraft.player != null && com.omori.omorimod.tvgirl.Firewall.has(minecraft.player);
     }
 
-    private int cleanupY() {
+    /** ...and PASSIVE CLEANUP in it (TV GIRL has given it its follow-ups: PassiveCleanup.has). */
+    private boolean cleanup() {
+        return passive() && com.omori.omorimod.network.FollowUpStatePayload.unlocked();
+    }
+
+    private static int firewallY() {
         return passY + HEADER_H;
     }
 
-    private int passFooterY() {
-        return cleanupY() + ROW_H + (cleanupOpen ? CLEANUP_H : 0);
+    private static int cleanupY() {
+        return firewallY() + ROW_H + (firewallOpen ? PASSIVE_H : 0);
+    }
+
+    private int passBottom() {
+        return cleanupY() + (cleanup() ? ROW_H + (cleanupOpen ? PASSIVE_H : 0) : 0);
+    }
+
+    /** For tests: where the Firewall's row is (its middle). */
+    public static int[] firewallForTests() {
+        return new int[]{passX + PANEL_W / 2, firewallY() + ROW_H / 2};
     }
 
     /** For tests: where PASSIVE CLEANUP's row is (its middle). */
     public static int[] cleanupForTests() {
-        return new int[]{passX + PANEL_W / 2, passY + HEADER_H + ROW_H / 2};
+        return new int[]{passX + PANEL_W / 2, cleanupY() + ROW_H / 2};
     }
 
     private ExecutorData data() {
@@ -282,7 +296,8 @@ public class RemoteExecutorScreen extends Screen {
         String tip = in(mouseX, mouseY, panelX, hackY(), panelX + PANEL_W, hackY() + ROW_H) ? "manipulator.tip"
                 : in(mouseX, mouseY, scanX, scannerY(), scanX + PANEL_W, scannerY() + ROW_H) ? "scanner.tip"
                 : in(mouseX, mouseY, scanX, crackerY(), scanX + PANEL_W, crackerY() + ROW_H) ? "cracker.tip"
-                : passive() && in(mouseX, mouseY, passX, cleanupY(), passX + PANEL_W, cleanupY() + ROW_H) ? "cleanup.tip" : null;
+                : passive() && in(mouseX, mouseY, passX, firewallY(), passX + PANEL_W, firewallY() + ROW_H) ? "firewall.tip"
+                : cleanup() && in(mouseX, mouseY, passX, cleanupY(), passX + PANEL_W, cleanupY() + ROW_H) ? "cleanup.tip" : null;
         if (tip != null) {
             graphics.renderTooltip(font, font.split(mono(Component.translatable(KEY + tip)), 220), mouseX, mouseY);
         }
@@ -448,18 +463,25 @@ public class RemoteExecutorScreen extends Screen {
         graphics.drawString(font, right, x1 - 6 - font.width(right), fy + 3, refused ? RED : GREY, false);
     }
 
-    /** PASSIVE: PASSIVE CLEANUP, on or not; under it, that it costs nothing; whether it is on, said. */
+    /** PASSIVE: the Firewall, PASSIVE CLEANUP (once it is there). */
     private void drawPassivePanel(GuiGraphics graphics, int mouseX, int mouseY) {
-        boolean on = data().cleanup();
-        int x0 = passX, x1 = passX + PANEL_W, y = cleanupY();
-        drawFrame(graphics, x0, passY, passFooterY() + FOOTER_H, "passive");
-        drawHack(graphics, x0, y, "cleanup", on, cleanupOpen, mouseX, mouseY);
-        if (cleanupOpen) {
-            graphics.fill(x0, y + ROW_H, x1, y + ROW_H + CLEANUP_H, FLAG_ROW);
-            graphics.drawString(font, mono(Component.translatable(KEY + "cleanup.cost")), x0 + 10, y + ROW_H + 4, GREY, false);
+        drawFrame(graphics, passX, passY, passBottom(), "passive");
+        drawPassive(graphics, firewallY(), "firewall", data().firewall(), firewallOpen, mouseX, mouseY);
+        if (cleanup()) {
+            drawPassive(graphics, cleanupY(), "cleanup", data().cleanup(), cleanupOpen, mouseX, mouseY);
         }
-        int fy = passFooterY();
-        graphics.drawString(font, mono(Component.translatable(KEY + (on ? "cleanup.on" : "cleanup.off"))), x0 + 6, fy + 3, on ? PINK : LILAC, false);
+    }
+
+    /** A passive, on or not; under it, that it costs nothing, and whether it is on, said. */
+    private void drawPassive(GuiGraphics graphics, int y, String name, boolean on, boolean open, int mouseX, int mouseY) {
+        int x0 = passX, x1 = passX + PANEL_W;
+        drawHack(graphics, x0, y, name, on, open, mouseX, mouseY);
+        if (open) {
+            graphics.fill(x0, y + ROW_H, x1, y + ROW_H + PASSIVE_H, FLAG_ROW);
+            graphics.drawString(font, mono(Component.translatable(KEY + "passive.cost")), x0 + 10, y + ROW_H + 4, GREY, false);
+            Component said = mono(Component.translatable(KEY + (on ? "passive.on" : "passive.off")));
+            graphics.drawString(font, said, x1 - 6 - font.width(said), y + ROW_H + 4, on ? PINK : LILAC, false);
+        }
     }
 
     /** A block's item (none: a pink "?"), small. */
@@ -581,17 +603,23 @@ public class RemoteExecutorScreen extends Screen {
     }
 
     private boolean clickPassive(double mx, double my, int button) {
-        int x1 = passX + PANEL_W, y = cleanupY();
-        if (!passive() || !in(mx, my, passX, y, x1, y + ROW_H)) {
+        int x1 = passX + PANEL_W;
+        boolean firewall = passive() && in(mx, my, passX, firewallY(), x1, firewallY() + ROW_H);
+        if (!firewall && !(cleanup() && in(mx, my, passX, cleanupY(), x1, cleanupY() + ROW_H))) {
             return false;
         }
         if (button == 1 || mx >= x1 - 14) {
-            cleanupOpen = !cleanupOpen;
+            if (firewall) {
+                firewallOpen = !firewallOpen;
+            } else {
+                cleanupOpen = !cleanupOpen;
+            }
             play(ModSounds.MENU_CURSOR, 1);
         } else if (button == 0) {
-            // PASSIVE CLEANUP clicked: on, or off again.
-            boolean on = !data().cleanup();
-            PacketDistributor.sendToServer(ExecutorActionPayload.of(ExecutorActionPayload.Action.CLEANUP, on ? 1 : 0, ""));
+            // Clicked: on, or off again.
+            boolean on = firewall ? !data().firewall() : !data().cleanup();
+            PacketDistributor.sendToServer(ExecutorActionPayload.of(firewall ? ExecutorActionPayload.Action.FIREWALL
+                    : ExecutorActionPayload.Action.CLEANUP, on ? 1 : 0, ""));
             play(on ? ModSounds.MENU_SELECT : ModSounds.MENU_CANCEL, 1);
         }
         return true;

@@ -135,7 +135,7 @@ public final class DeepWellSpawner {
     }
 
     /** Which comes out there. */
-    static GlitchKind pick(ServerLevel level, double x, double z, RandomSource random) {
+    public static GlitchKind pick(ServerLevel level, double x, double z, RandomSource random) {
         if (random.nextInt(SNALEY_ONE_IN) == 0 && level.getEntitiesOfClass(GlitchSnaley.class,
                 new AABB(x - SNALEY_ALONE, -64, z - SNALEY_ALONE, x + SNALEY_ALONE, 320, z + SNALEY_ALONE)).isEmpty()) {
             return GlitchKind.SNALEY;
