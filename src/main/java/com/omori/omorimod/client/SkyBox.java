@@ -2,6 +2,7 @@ package com.omori.omorimod.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -67,7 +68,11 @@ public final class SkyBox {
         float u0 = (ox - pw) / (size[0] * scale) + dx / size[0], u1 = (ox + pw) / (size[0] * scale) + dx / size[0];
         float v0 = (oy - ph) / (size[1] * scale) + dy / size[1], v1 = (oy + ph) / (size[1] * scale) + dy / size[1];
         RenderType type = alpha < 1 ? BLENDED.computeIfAbsent(texture, RedSpaceRenderTypes::skyBlended) : TYPES.computeIfAbsent(texture, RedSpaceRenderTypes::sky);
-        int colour = Math.round(Mth.clamp(alpha, 0, 1) * 255) << 24 | 0xFFFFFF;
+        // How much of it, by the shader's colour, not its points': the shader throws away whatever is under a tenth seen
+        // before that colour is put on, so a picture coming in by its points' own was nothing, then at once a tenth of it
+        // (the user, 2026-12-20, of the sky greying on the way to BASIL's: "un pequeño salto [...] de manera instantanea").
+        float shown = Mth.clamp(alpha, 0, 1);
+        int colour = 0xFFFFFFFF;
         VertexConsumer c = buffers.getBuffer(type);
         pose.pushPose();
         pose.mulPose(camera.rotation());
@@ -78,7 +83,9 @@ public final class SkyBox {
         c.addVertex(m, x, y, -SIZE).setUv(u1, v0).setColor(colour);
         c.addVertex(m, -x, y, -SIZE).setUv(u0, v0).setColor(colour);
         pose.popPose();
+        RenderSystem.setShaderColor(1, 1, 1, shown);
         buffers.endBatch(type);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
     }
 
     /**

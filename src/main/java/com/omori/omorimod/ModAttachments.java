@@ -164,6 +164,13 @@ public final class ModAttachments {
                     .build());
 
     /** omori:fears_overcome, players only: the Vast Forest's fears the player is no longer afraid of (bits of HsFear.Kind). */
+    /** STRANGER in BASIL's house (headspace/Stranger): 0 not met yet, 1 met and still in the house that first time, 2 after. */
+    public static final Supplier<AttachmentType<Integer>> STRANGER = ATTACHMENTS.register("stranger",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(Codec.INT, state -> state != 0)
+                    .copyOnDeath()
+                    .build());
+
     public static final Supplier<AttachmentType<Integer>> FEARS_OVERCOME = ATTACHMENTS.register("fears_overcome",
             () -> AttachmentType.builder(() -> 0)
                     .serialize(Codec.INT, mask -> mask != 0)

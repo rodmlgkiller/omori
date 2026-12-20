@@ -218,6 +218,13 @@ public final class ForestSegments {
                     c.getSource().sendSuccess(() -> Component.literal(sb.toString()), false);
                     return open.size();
                 }))
+                // STRANGER in BASIL's house (Stranger): to be met again, the next time in.
+                .then(Commands.literal("stranger").then(Commands.literal("reset").executes(c -> {
+                    var player = c.getSource().getPlayerOrException();
+                    Stranger.reset(player);
+                    c.getSource().sendSuccess(() -> Component.translatable("command.omori.vastforest.stranger_reset"), true);
+                    return 1;
+                })))
                 // The story so far (ForestStory): set back to a stage, or shown.
                 .then(Commands.literal("story").executes(c -> {
                     ForestStory.Stage now = ForestStory.stage(c.getSource().getServer());

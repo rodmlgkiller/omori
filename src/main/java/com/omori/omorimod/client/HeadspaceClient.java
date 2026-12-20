@@ -161,7 +161,7 @@ public final class HeadspaceClient {
         if (!inForest() || mc.player == null) {
             return;
         }
-        if (MariCinematic.silent() || RecycleClient.silent()) {
+        if (MariCinematic.silent() || RecycleClient.silent() || StrangerClient.silent()) {
             // MARI's picture breaking up, or a RECYCLING MACHINE recycling: no music.
             event.setMusic(null);
             return;
@@ -260,6 +260,11 @@ public final class HeadspaceClient {
             }
             player.setDeltaMovement(motion.x, motion.y, Math.max(motion.z, 0));
         }
+    }
+
+    /** Whether the map come to is there to be seen and the screen faded in (a scene there may begin). */
+    public static boolean settledIn() {
+        return arriving < 0 && System.currentTimeMillis() - fadeStart >= FADE_MS;
     }
 
     /** Come to another map: since when, the map not there to be seen yet (-1: it is); and at most for how long. */

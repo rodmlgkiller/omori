@@ -62,6 +62,7 @@ final class ForestScenes extends SceneScreen {
             case "sky" -> screen.sky();
             case "rush" -> screen.storyLines("rush", 1);
             case com.omori.omorimod.headspace.WeepingWillow.BEAT -> screen.weepingWillow();
+            case com.omori.omorimod.headspace.Stranger.BEAT -> screen.stranger();
             default -> {
                 if (beat.startsWith("restore:")) {
                     var segment = com.omori.omorimod.headspace.ForestSegments.Segment.byId(beat.substring("restore:".length()));
@@ -252,6 +253,68 @@ final class ForestScenes extends SceneScreen {
         }
         then(wait(Math.max(0, sinks - risen - 10 - talk)), call(() -> ForestStoryClient.focus(pond.add(0, 0.4, 0), 40)),
                 wait(over - sinks + 10), call(ForestStoryClient::unfocus), wait(10));
+    }
+
+    // ---------------------------------------------------------------- STRANGER in BASIL's house (headspace/Stranger)
+
+    /** Frames: the camera going in to him; still a while; turned to his left; looking so; turned to OMORI; before he speaks. */
+    private static final int STRANGER_IN = 150, STRANGER_STILL = 50, STRANGER_SIDE = 32, STRANGER_HOLD = 45, STRANGER_ROUND = 32,
+            STRANGER_BEFORE = 40;
+    /** How far before him the camera comes (blocks across), and on, slowly, while he speaks; how high (from his feet), where it looks. */
+    private static final double STRANGER_NEAR = 3.4, STRANGER_NEARER = 2.5, STRANGER_EYE = 1.45, STRANGER_LOOK = 1.2;
+    /** How many of his lines there can be at most (headspace.omori.story.stranger.0, .1...: as many as there are). */
+    private static final int STRANGER_LINES = 200;
+    /** How far before OMORI's eyes the camera leaves them and comes back to them (blocks). */
+    private static final double STRANGER_OFF_EYES = 0.35;
+
+    /**
+     * STRANGER the first time in BASIL's house (the user, 2026-12-20): the house come into, him standing with his back to
+     * OMORI; the camera out of OMORI's eyes, going in towards him; he turns to his left, waits, turns round to OMORI (as
+     * OMORI's figure on the pier does, and as he does in OMORI's own house at its end, map 434); what he says, the camera
+     * slowly nearer; then he turns away and fades (map 434's fadeOut(60)) and the camera goes back to OMORI's eyes.
+     */
+    private void stranger() {
+        Vec3Box near = new Vec3Box();
+        then(call(StrangerClient::begin), f -> HeadspaceClient.settledIn() || f > 360, wait(20), call(() -> {
+            var player = Minecraft.getInstance().player;
+            if (player == null) return;
+            // (From a hair before OMORI's eyes: from its eyes themselves, its own head is seen from inside.)
+            net.minecraft.world.phys.Vec3 feet = StrangerClient.feet(), eye = player.getEyePosition().add(player.getLookAngle().scale(STRANGER_OFF_EYES));
+            net.minecraft.world.phys.Vec3 toward = eye.subtract(feet).multiply(1, 0, 1).normalize();
+            near.eye = eye;
+            near.look = feet.add(0, STRANGER_LOOK, 0);
+            near.at = feet.add(toward.scale(STRANGER_NEAR)).add(0, STRANGER_EYE, 0);
+            near.nearer = feet.add(toward.scale(STRANGER_NEARER)).add(0, STRANGER_EYE - 0.05, 0);
+            ForestStoryClient.cinematic(eye, null, near.at, near.look, near.look, STRANGER_IN * 1000L / 60);
+        }), wait(STRANGER_IN + STRANGER_STILL), call(() -> StrangerClient.turnTo(90, STRANGER_SIDE, true)), wait(STRANGER_SIDE + STRANGER_HOLD),
+                call(() -> StrangerClient.turnToward(near.at, STRANGER_ROUND)), wait(STRANGER_ROUND + STRANGER_BEFORE),
+                call(() -> ForestStoryClient.cinematic(near.at, null, near.nearer, near.look, near.look.add(0, 0.1, 0), 20_000)));
+        Component name = Component.translatable("blackspace." + OmoriMod.MOD_ID + ".speaker.stranger");
+        for (int i = 0; i < STRANGER_LINES && net.minecraft.client.resources.language.I18n.exists(STORY + "stranger." + i); i++) {
+            then(message(name, storyLine("stranger." + i)));
+        }
+        then(wait(30), call(() -> StrangerClient.turnTo(180, 40, false)), wait(40 + 25), call(StrangerClient::fade),
+                wait(StrangerClient.FADE_FRAMES + 30), call(() -> {
+                    net.minecraft.world.phys.Vec3 from = ForestStoryClient.cameraNow();
+                    var player = Minecraft.getInstance().player;
+                    if (from != null && player != null) {
+                        net.minecraft.world.phys.Vec3 eyes = player.getEyePosition().add(player.getLookAngle().scale(STRANGER_OFF_EYES));
+                        ForestStoryClient.cinematic(from, null, eyes, near.look, eyes.add(player.getLookAngle()), 1000);
+                    }
+                }), wait(60), call(ForestStoryClient::endCinematic), call(StrangerClient::end));
+    }
+
+    /** Places worked out as the scene plays. */
+    private static final class Vec3Box {
+        net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.ZERO, look = net.minecraft.world.phys.Vec3.ZERO,
+                at = net.minecraft.world.phys.Vec3.ZERO, nearer = net.minecraft.world.phys.Vec3.ZERO;
+    }
+
+    @Override
+    void putBack() {
+        if (com.omori.omorimod.headspace.Stranger.BEAT.equals(beat)) {
+            StrangerClient.end();
+        }
     }
 
     // ---------------------------------------------------------------- the way up to OTHERWORLD (headspace/LadderStory)

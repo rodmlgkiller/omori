@@ -154,6 +154,11 @@ final class CoreTests {
     }
 
     static void sectionsOne(Minecraft mc, int startingGuiScale) {
+        // (STRANGER met already: whatever section goes into BASIL's house as OMORI finds it as ever. His own section: StrangerTests.)
+        serverCheck(1, "STRANGER met already", player -> {
+            com.omori.omorimod.headspace.Stranger.setForTests(player, com.omori.omorimod.headspace.Stranger.AFTER);
+            return true;
+        });
         section("stats");
         // (Its knife the SHINY KNIFE, as these numbers have it: the world's own OMORI may carry another by now, ABBI's RED KNIFE.)
         commands(1, "omoriknife set shiny_knife");

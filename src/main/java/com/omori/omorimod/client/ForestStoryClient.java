@@ -112,6 +112,9 @@ public final class ForestStoryClient {
                     // Where DADDY LONGLEGS is (headspace/DaddyLongLegs): "fx:daddy:<stage>:<when he left the bridge>".
                     String[] parts = payload.beat().split(":");
                     DaddyLongLegsClient.told(Integer.parseInt(parts[2]), Long.parseLong(parts[3]));
+                } else if (payload.beat().startsWith("fx:stranger:")) {
+                    // STRANGER in BASIL's house, met or not (headspace/Stranger).
+                    StrangerClient.told(Integer.parseInt(payload.beat().substring("fx:stranger:".length())));
                 } else if (payload.beat().startsWith("fx:dive:")) {
                     // Someone going into the sea off NORTH COAST (deepwell/DeepWell.startDive).
                     DeepWellDive.start(payload.beat());

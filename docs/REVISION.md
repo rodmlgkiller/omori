@@ -1401,3 +1401,34 @@ inimutado por el estar absorbiendo la esfera con effectos de glitch ocurriendo a
 - MY DECISIONS: "inimutado" read as impassive, not as disturbed; the camera now goes in to before OMORI as the pieces come
   (it stayed behind it, far off, its face not seen); the glance at its chest; no glitch is drawn over OMORI itself; what
   goes by right at the camera fades; the scene a quarter of a second longer after the last piece.
+
+## The grey sky on the way to BASIL's without its jump; STRANGER in BASIL's house the first time in (2026-12-20)
+
+The user: "en la transicion de color del cielo camino a la casa de basil hay un pequeño salto en algun punto en el que el
+color del cielo se altera notablemente de manera instantanea en vez de una transicion suave"; "ahora la primera vez que
+el jugador omori entre dentro de la bota que es la casa de basil estara el sprite de stranger de espaldas y se comenzara
+a girar, no habra musica hasta que el jugador salga de la bota y vuelva a entrar, stranger empezara a hablar con el
+jugador en una cinematica, ahora escribire los dialogos mientras tanto haz lo que puedes ir avanzando".
+
+- The jump: the grey sky was laid over the sky with its points' own see-throughness, and Minecraft's shader throws away
+  whatever is under a tenth seen before anything else: no grey at all, then a tenth of it at once (on the path, a
+  little past where the trees begin to dry). Now its points are whole and it is faded by the shader's colour, which comes
+  after (client/SkyBox.face). Test section dry_sky_smooth: going in step by step looking up, the colour round a tenth of
+  grey changes little by little; against the sky as it was, the same section finds the jump (a change three times as big
+  in one step).
+- STRANGER (headspace/Stranger, client/StrangerClient, the beat "stranger" in client/ForestScenes): OMORI's
+  $basil_shadow, as he stands in OMORI's own house at its end (map 434, events 5 and 17): his back to the door in the
+  room's middle (tile 10, 8); OMORI comes in, the camera goes out of its eyes towards him, he waits, turns to his left,
+  waits, turns round to OMORI (OMORI's own way of turning him, as on the pier); his lines; he turns away and fades
+  (OMORI's fadeOut(60)); the camera back to OMORI's eyes. No music in the house from the first time OMORI comes in
+  until it has gone out again. Each player's own, kept with the player.
+- His lines: headspace.omori.story.stranger.0, .1, .2... in lang/en_us.json and es_es.json, as many as there are, each
+  with his name over the box. Only "..." for now: the user is writing them.
+- /vastforest stranger reset: he is there again the next time in (to see it again).
+- Test section stranger: seen from round about (his back, his sides, his front), walked in, his turning, his line, gone,
+  out and in again, and one who is not OMORI.
+- MY DECISIONS: where he stands; the camera's way (from OMORI's eyes to before him, slowly nearer while he speaks); how
+  long he waits and turns; that he turns away and fades at the end (as in map 434); every line with his name; drawn
+  see-through as OMORI's drawing of him is (a shadow, black at 56%: the pier's figure is drawn whole, as it was);
+  every drawing of him by where the camera sees him from; only OMORI-class players see him and have the house silent;
+  someone who has the scene cut short (the game left) meets him again; a world already played meets him once more too.
