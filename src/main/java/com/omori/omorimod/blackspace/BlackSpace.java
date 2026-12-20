@@ -566,6 +566,56 @@ public final class BlackSpace {
         return map.built && event.trigger() == 0 && event.talks() && event.goesOnceUsed() && event.ask() != null;
     }
 
+    /**
+     * What keeps a sequence's way into the place inside it shut for that player, or null: SNOWY HILL's FLOWER CROWN, not
+     * taken yet (OMORI's church doors are "locked" till then; the user, 2026-12-20: "al intentar entrar si no esta
+     * recogida la corona de flores solo salga el mensaje de coger la corona de flores").
+     */
+    @Nullable
+    private static BlackSpaceSequence.Event shutBy(Player player, int map, com.omori.omorimod.headspace.HsMap.Transfer way) {
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        com.omori.omorimod.headspace.HsMap tiles = Headspace.map(map);
+        if (sequence == null || tiles == null || !tiles.built || !BlackSpaceSequence.linked(map, way.map())) {
+            return null;
+        }
+        for (BlackSpaceSequence.Event event : sequence.events()) {
+            if (metByComingNear(tiles, event) && !switched(player, map, event)) {
+                return event;
+            }
+        }
+        return null;
+    }
+
+    /** For tests: that event of that map used up by that player (the FLOWER CROWN taken), as a YES does. */
+    public static void switchForTests(ServerPlayer player, int map, String name) {
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        sequence.events().stream().filter(e -> e.name().equals(name)).findFirst().ifPresent(event -> {
+            SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(event.key(map));
+            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SWITCHED,
+                    new Vec3(map, event.x(), event.y())));
+        });
+    }
+
+    /** Whether that way is shut for that player till something is taken (shutBy). */
+    public static boolean wayShut(Player player, int map, com.omori.omorimod.headspace.HsMap.Transfer way) {
+        return shutBy(player, map, way) != null;
+    }
+
+    /**
+     * A shut way walked into ({@code used} false) or used (right-clicked): only what shuts it asked about (the FLOWER
+     * CROWN's "Do you want to pick up the FLOWER CROWN?"). Walked into, once, and again only after going away from it,
+     * as when it is come up to (one question for both).
+     */
+    public static void knock(ServerPlayer player, int map, com.omori.omorimod.headspace.HsMap.Transfer way, boolean used) {
+        BlackSpaceSequence.Event event = shutBy(player, map, way);
+        if (event == null) {
+            return;
+        }
+        if (CAME_NEAR.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(event.key(map)) || used) {
+            act(player, BlackSpaceSequence.onMap(map), event);
+        }
+    }
+
     /** Who has come up to what (an event's key) and not gone away from it since: it is not asked about again until then. */
     private static final Map<UUID, Set<String>> CAME_NEAR = new HashMap<>();
     /** How near such a thing is come to (tiles), and how far gone away from. */

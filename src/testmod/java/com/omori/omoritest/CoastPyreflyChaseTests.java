@@ -1011,6 +1011,8 @@ final class CoastPyreflyChaseTests {
         BasilStageTests.sectionsPathFirst(mc);
         StrangerTests.sectionsStranger(mc);
         StrangerTests.sectionsDrySkySmooth(mc);
+        ShoeChurchTests.sectionsShoeWalls(mc);
+        ShoeChurchTests.sectionsChurchDoors(mc);
         HiddenKeysTests.sectionsHiddenKeys(mc);
         StationTests.sectionsBridgeFog(mc);
         StationTests.sectionsStation(mc);

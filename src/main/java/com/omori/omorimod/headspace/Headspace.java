@@ -313,7 +313,7 @@ public final class Headspace {
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
                 // Trees and things at the forest's edge stop players at their trunks, not a whole tile; but not where
                 // the ground beside it is higher (a deck's or a terrace's edge): a drop, walled.
-                boolean solid = edge || blockedWay(level, map, tx, ty) || map.solid(tx, ty) && !underStop(map, tx, ty)
+                boolean solid = edge || blockedWay(level, map, tx, ty) || shoeWall(id, tx, ty) || map.solid(tx, ty) && !underStop(map, tx, ty)
                         && (!trunksOnly(map, tx, ty) || own && highestBeside(id, map, tx, ty) > 2 * map.level(tx, ty));
                 // Raised ground: floor up to its height (stairs: half steps up to it, going north).
                 int ground = own ? 2 * map.level(tx, ty) : 0;
@@ -581,6 +581,22 @@ public final class Headspace {
             } else if (event.solid() && event.sprite() != null && !map.solid(event.x(), event.y())) {
                 // Someone standing there: in the way, as a tree's trunk.
                 box(blocks, cx - 0.4, ground + 1, cz - 0.4, cx + 0.4, ground + 3, cz + 0.4);
+            }
+        }
+        for (HsMap.Transfer t : map.built ? map.transfers : java.util.List.<HsMap.Transfer>of()) {
+            // A built map's way between a sequence and the place inside it, with nothing of OMORI's on it to use (the CHURCH
+            // OF SOMETHING's doors out): used where it is, as tall as its doors (the user, 2026-12-20: "para salir
+            // simplemente hacer click derecho a la entrada o tocar el cuerpo del personaje servira"). Walked into, as before.
+            if (!com.omori.omorimod.blackspace.BlackSpaceSequence.linked(id, t.map()) || t.y0() != t.y1()) {
+                continue;
+            }
+            if (sequence != null && sequence.talkerAt(t.x0(), t.y0()) != null) {
+                continue;
+            }
+            int ground = 2 * map.level(t.x0(), t.y0()) + Mth.ceil(map.raised(t.x0(), t.y0())), tall = map.usedTall(t.x0(), t.y0());
+            // (In its wall: a wall still, used.)
+            for (int tx = t.x0(); tx <= t.x1(); tx++) for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + tall; y++) {
+                blocks.put(new BlockPos(at.blockX(tx) + dx, y, at.blockZ(t.y0()) + dz), HeadspaceBlocks.TALK_WALL.get().defaultBlockState());
             }
         }
         for (int[] rest : map.rests) {
@@ -934,6 +950,16 @@ public final class Headspace {
      * A solid tile that only stops players at its trees' trunks: a standing thing's tile, or the forest's tiles next
      * to walkable ground (deeper in, the forest stays solid); never a way to another map (the stump's hole) or water.
      */
+    /**
+     * The OLD SHOE, BASIL's house (map 97: its tiles 10..13 of rows 10 and 11, but its door, 11, 11): a body, walled whole,
+     * as high as walls are (the user, 2026-12-20: "que la bota que es la casa de basil tenga colision"). OMORI's own
+     * collision there is solid tiles beside paths, which the engine takes for a forest's edge (trunksOnly): only the
+     * trunk of what stands there stopped anyone, and the shoe was walked through.
+     */
+    private static boolean shoeWall(int id, int tx, int ty) {
+        return id == BasilStage.CAVE && tx >= 10 && tx <= 13 && ty >= 10 && ty <= 11 && !(tx == 11 && ty == 11);
+    }
+
     private static boolean trunksOnly(HsMap map, int tx, int ty) {
         char c = map.cell(tx, ty);
         // (Never in a map built as a model: its solid tiles are what stands there, as built.)
@@ -1173,7 +1199,9 @@ public final class Headspace {
                 float ax = x + (facing == 4 ? -0.6F : facing == 6 ? 0.6F : 0), ay = y + (facing == 8 ? -0.6F : facing == 2 ? 0.6F : 0);
                 on = facing == face && t.contains(Mth.floor(ax), Mth.floor(ay));
             }
-            if (on && wayOpen(player, id, t)) {
+            if (on && com.omori.omorimod.blackspace.BlackSpace.wayShut(player, id, t)) {
+                com.omori.omorimod.blackspace.BlackSpace.knock(player, id, t, false);
+            } else if (on && wayOpen(player, id, t)) {
                 way = t;
             }
         }
@@ -1221,6 +1249,11 @@ public final class Headspace {
         }
         HsMap map = map(id);
         for (HsMap.Transfer t : map == null ? java.util.List.<HsMap.Transfer>of() : map.transfers) {
+            if (t.contains(tx, ty) && com.omori.omorimod.blackspace.BlackSpace.wayShut(player, id, t)) {
+                // (Shut till something is taken: only that asked about. SNOWY HILL's church doors, the FLOWER CROWN.)
+                com.omori.omorimod.blackspace.BlackSpace.knock(player, id, t, true);
+                return true;
+            }
             if (t.contains(tx, ty) && wayOpen(player, id, t)) {
                 TAKING.put(player.getUUID(), new Taking(id, t, player.level().getGameTime() + WAY_FADE_TICKS));
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.omori.omorimod.network.ScreenFadePayload(WAY_FADE_TICKS));

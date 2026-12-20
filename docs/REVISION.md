@@ -1459,3 +1459,28 @@ un poquito mas abajo en el cuadro de texto para evitar que se choquen con los bo
 - MY DECISIONS: his lines' spelling put right (exhausting, until, I, I'll), "Was it worthy?" left as written ("Was it
   worth it?" is the usual English); the Spanish; how slow each slow line is; OMORI's font for BLACK SPACE's STRANGER
   lines too; the fade's length; how much lower the text is.
+
+## The OLD SHOE solid; the CHURCH OF SOMETHING's doors and the FLOWER CROWN (2026-12-20)
+
+The user: "haz tambien que que la bota que es la casa de basil tenga colision y que en la church of something del
+blackspace arreglar las interacciones al entrar y salir de la iglesia, para que al intentar entrar si no esta recogida
+la corona de flores solo salga el mensaje de coger la corona de flores, si no esta la corona de flores dar click derecho
+a la puerta entrara al jugador, mismo proceso si el jugador toca la puerta con el personaje, para salir simplemente
+hacer click derecho a la entrada o tocar el cuerpo del personaje servira".
+
+- The shoe was walked through: its tiles are solid in OMORI's map, but solid tiles beside paths are taken by the engine
+  for a forest's edge, where only the trunk of what stands there stops anyone (Headspace.trunksOnly). Its tiles (10..13
+  of rows 10 and 11, but its door, 11, 11) are now walled whole, as high as walls are (Headspace.shoeWall), at every
+  stage of the cave. Sheet: docs/basil/bota_colision.png.
+- The church's doors are shut till the FLOWER CROWN is taken. Walked into, they ask about the crown (its two lines and
+  its question), once, as coming near the crown does; right-clicked, they ask every time. "The door is locked." is no
+  longer said there. Once it is taken, walking into them or right-clicking them goes in (BlackSpace.wayShut / knock,
+  Headspace.useWay and the walking loop).
+- The way out of the church can be right-clicked now: blocks that are used, laid in its doorway (any linked way of a
+  built map with nothing to use there), still a wall where it was one. Walking out works as before.
+- Test sections shoe_walls (the shoe walked into from seven sides) and church_doors: 0 failures; bs_church takes the
+  crown first now (its walk in would be stopped). Sheet: docs/church/puertas_corona.png.
+- MY DECISIONS: the doors ask about the crown only once when walked into (as the crown itself, so as not to stop the
+  player at every step), but every time when right-clicked; a "no" leaves the player outside, free to ask again; the
+  shoe walled as a box over its four tiles and not to its drawn outline; the right-clickable doorway for every such way
+  of a built map, not only the church's.

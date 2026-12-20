@@ -1494,6 +1494,11 @@ final class BlackSpaceFoesTests {
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         commands(20, "blackspace @s sequence 19");
         serverCheck(40, "(in SNOWY HILL)", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 455);
+        // (The FLOWER CROWN taken: the doors are shut till then, see church_doors.)
+        serverCheck(1, "(the FLOWER CROWN taken)", player -> {
+            com.omori.omorimod.blackspace.BlackSpace.switchForTests(player, 455, "Crown");
+            return true;
+        });
         step(20, com.omori.omorimod.client.BlackSpaceClient::hush);
         serverCheck(1, "(before the church's doors, a step back)", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(455);
