@@ -10,6 +10,7 @@ import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.Stranger;
 import com.omori.omorimod.whitespace.WhiteSpaceObject;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +24,9 @@ import static com.omori.omoritest.OmoriTestMod.*;
 final class StrangerTests {
 
     private static final List<String> RIGHT = List.of("W", "E", "L", "C", "O", "M", "T", "B", "A", "K", "S", "P");
-    private static final String LINE = "headspace.omori.story.stranger.0";
+    private static final String STORY = "headspace.omori.story.stranger.", LINE = STORY + "0";
+    /** His lines (the user's, 2026-12-20). */
+    private static final int LINES = 19;
 
     private StrangerTests() {
     }
@@ -88,14 +91,68 @@ final class StrangerTests {
                 screenshot("omoritest_stranger_scene_" + n + ".png");
             });
         }
-        until(200, "his line", () -> sceneLineIs(LINE));
-        step(20, () -> {
+        long[] first = {0};
+        until(200, "his line", () -> {
+            first[0] = System.currentTimeMillis();
+            return sceneLineIs(LINE) && scene().typedForTests() >= 1;
+        });
+        // "Why..." slower (6 frames a letter): letters for the time gone, OMORI's 60 frames a second.
+        step(5, () -> {
+            float frames = (System.currentTimeMillis() - first[0]) * 60 / 1000F;
+            int typed = scene().typedForTests();
+            check("line 0 said slowly: " + typed + " letters in " + Math.round(frames) + " frames", typed <= 2 + frames / 6 && typed < 1 + frames);
+        });
+        step(15, () -> {
             check("he turned from his back to his left to his front: " + java.util.Arrays.toString(java.util.Arrays.copyOf(order, seen[0])),
                     seen[0] >= 3 && order[0] == 3 && java.util.Arrays.stream(order, 0, seen[0]).anyMatch(r -> r == 1) && StrangerClient.rowForTests() == 0);
             check("the camera his own", ForestStoryClient.cinematicForTests());
             screenshot("omoritest_stranger_speaks.png");
         });
-        advance(LINE);
+        // His face, his font (OMORI_GAME), here and in BLACK SPACE.
+        step(1, () -> check("his face and his font", com.omori.omorimod.client.MariFaces.other(scene().line()) != null
+                && com.omori.omorimod.client.MariFaces.stranger(scene().line())
+                && com.omori.omorimod.client.MariFaces.stranger(Component.translatable("blackspace.omori.bs_basils_shadow.message_0"))
+                && !com.omori.omorimod.client.MariFaces.stranger(Component.translatable("headspace.omori.story.meet.0"))));
+        commands(1, "emotion @s happy");
+        for (int i = 0; i < LINES; i++) {
+            String key = STORY + i;
+            int n = i;
+            long[] began = {0};
+            until(200, "line " + i, () -> {
+                began[0] = System.currentTimeMillis();
+                return sceneLineIs(key) && scene().typedForTests() >= 1;
+            });
+            if (i == 13) {
+                // "..." slower still (20 frames a letter, as HECTOR's).
+                float pace = 20;
+                step(10, () -> {
+                    float frames = (System.currentTimeMillis() - began[0]) * 60 / 1000F;
+                    int typed = scene().typedForTests();
+                    check("line " + n + " said slowly: " + typed + " letters in " + Math.round(frames) + " frames", typed <= 2 + frames / pace
+                            && typed < 1 + frames);
+                });
+            }
+            if (i == 12) {
+                // Slower and slower at its end: longer than at OMORI's speed (a letter a frame), half as long again at least.
+                int[] letters = {0};
+                until(600, "line 12 typed out", () -> {
+                    letters[0] = scene().line().getString().length();
+                    return scene().typedForTests() >= letters[0];
+                });
+                step(1, () -> {
+                    float frames = (System.currentTimeMillis() - began[0]) * 60 / 1000F;
+                    check("line 12 slower and slower: " + Math.round(frames) + " frames for " + letters[0] + " letters", frames > letters[0] * 1.5F);
+                });
+            }
+            if (i == 14) {
+                serverCheck(10, "OMORI FURIOUS as he says it", player -> com.omori.omorimod.emotion.EmotionUtil.get(player)
+                        == com.omori.omorimod.emotion.Emotion.FURIOUS);
+            }
+            if (i == 0 || i == 6 || i == 12 || i == 14 || i == 18) {
+                step(i == 12 ? 1 : 30, () -> screenshot("omoritest_stranger_line_" + n + ".png"));
+            }
+            advance(key);
+        }
         for (int i = 0; i < 8; i++) {
             int n = i;
             step(10, () -> screenshot("omoritest_stranger_goes_" + n + ".png"));
@@ -107,6 +164,7 @@ final class StrangerTests {
             screenshot("omoritest_stranger_after_scene.png");
         });
         serverCheck(5, "met (still in the house)", player -> Stranger.state(player) == Stranger.MET);
+        commands(1, "emotion @s happy");
 
         // Out, and in again: the house as ever.
         commands(1, forestTp(98, 10.5F, 12.3F, 1, 0, 0));

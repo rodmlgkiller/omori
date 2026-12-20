@@ -38,6 +38,8 @@ public final class OmoriMessageBox {
 
     // OMORI pixels.
     private static final int BOX_W = 608, BOX_H = 112, PADDING = 8, NEW_LINE_X = 10, ROW = 24, ROWS = 4;
+    /** The text a little lower in the box (the user, 2026-12-20: "un poquito mas abajo [...] para evitar que se choquen con los bordes algunos caracteres"). */
+    private static final int TEXT_DOWN = 4;
     private static final int NAME_PADDING = 12, NAME_ROW = 20, NAME_GAP = 2;
     private static final int CHOICE_PADDING = 12, CHOICE_ROW = 28;
     /** "Mari?"'s face box: her 106 px face and its border. */
@@ -154,7 +156,8 @@ public final class OmoriMessageBox {
     }
 
     private static Component styled(Component text) {
-        return OmoriMenuScreen.text(text.copy());
+        return MariFaces.stranger(text) ? text.copy().withStyle(style -> style.withFont(OmoriFont.STRANGER_ID))
+                : OmoriMenuScreen.text(text.copy());
     }
 
     private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
@@ -257,7 +260,7 @@ public final class OmoriMessageBox {
         List<FormattedCharSequence> lines = font.split(styled(text), wrap);
         for (int i = 0; i < Math.min(ROWS, lines.size()) && typed > 0; i++) {
             int chars = charCount(lines.get(i));
-            drawLine(graphics, font, lines.get(i), PADDING + NEW_LINE_X, PADDING + i * row + (row - 9 * scale) / 2,
+            drawLine(graphics, font, lines.get(i), PADDING + NEW_LINE_X, PADDING + TEXT_DOWN + i * row + (row - 9 * scale) / 2,
                     WHITE, typed, scale);
             typed -= chars;
         }

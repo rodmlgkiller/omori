@@ -173,6 +173,10 @@ public final class WhiteSpaceStory {
             com.omori.omorimod.battle.OmoriDefeat.introDone(player);
             return;
         }
+        if (action == SceneActionPayload.Action.STRANGER_FURIOUS) {
+            com.omori.omorimod.headspace.Stranger.furious(player);
+            return;
+        }
         if (action == SceneActionPayload.Action.PICNIC_EAT) {
             com.omori.omorimod.headspace.Headspace.picnicEaten(player);
             return;

@@ -86,6 +86,16 @@ public final class Stranger {
     }
 
     /** To be met again (/vastforest stranger reset; tests). */
+    /**
+     * "You are not capable of restarting, right?": OMORI FURIOUS (the user, 2026-12-20: "la emocion de omori cambia a
+     * furious"), only while his scene plays for it.
+     */
+    public static void furious(ServerPlayer player) {
+        if (BEAT.equals(ForestStory.playing(player)) && inHouse(player)) {
+            com.omori.omorimod.emotion.EmotionUtil.setAndSync(player, com.omori.omorimod.emotion.Emotion.FURIOUS);
+        }
+    }
+
     public static void reset(ServerPlayer player) {
         set(player, UNMET);
     }

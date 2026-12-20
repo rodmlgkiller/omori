@@ -24,6 +24,12 @@ public final class OmoriFont {
     public static final ResourceLocation BARS_ID = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "omori_bars");
     /** Same font rasterized finer for the OMORI menu, where text is bigger: the thin strokes of P, F... survive. */
     public static final ResourceLocation MENU_ID = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "omori_menu");
+    /**
+     * OMORI's other font (OMORI_GAME.ttf, its "\fn<OMORI_GAME>"), as finely as MENU_ID: what STRANGER says is written in
+     * it (OMORI's bs_basils_shadow.yaml; the user, 2026-12-20: "la fuente de texto de stranger sera la misma que la de el
+     * juego").
+     */
+    public static final ResourceLocation STRANGER_ID = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "omori_stranger");
 
     /** Updated once per tick: the font is looked up per glyph, so this must stay a plain field read. */
     private static volatile boolean replacingDefault;

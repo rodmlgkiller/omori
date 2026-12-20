@@ -139,6 +139,8 @@ public class SceneScreen extends Screen {
         int selected, sounded;
         /** Frames a letter takes to be typed (OMORI's 1; more: said slowly, each letter heard). */
         float pace = 1;
+        /** Said slower and slower from this share of its letters on (-1: never), each letter at last {@code slowTo} frames. */
+        float slowFrom = -1, slowTo = 1;
         /** A choice that can't be chosen (-1: none): it glitches into {@code instead} (since glitchStart, -1: not yet). */
         int forbidden = -1, instead;
         float glitchStart = -1;
@@ -158,9 +160,29 @@ public class SceneScreen extends Screen {
         int typed() {
             return switch (phase) {
                 case OPENING -> -1;
-                case TYPING -> (int) ((frame() - phaseStart) / pace);
+                case TYPING -> slowFrom < 0 ? (int) ((frame() - phaseStart) / pace) : slowing(frame() - phaseStart);
                 default -> Integer.MAX_VALUE;
             };
+        }
+
+        /** Frames letter {@code i} takes (at its pace, or slowing towards the end). */
+        float paceAt(int i) {
+            if (slowFrom < 0) {
+                return pace;
+            }
+            int n = OmoriMessageBox.length(text), from = Math.round(n * slowFrom);
+            if (i < from || n - from <= 1) {
+                return pace;
+            }
+            float t = (i - from) / (float) (n - 1 - from);
+            return pace + (slowTo - pace) * t * t;
+        }
+
+        private int slowing(float frames) {
+            int n = OmoriMessageBox.length(text), i = 0;
+            for (float spent = paceAt(0); i < n && spent <= frames; spent += paceAt(++i)) {
+            }
+            return i;
         }
 
         float openness() {
@@ -580,6 +602,18 @@ public class SceneScreen extends Screen {
         };
     }
 
+    /** A line someone says slower and slower: at OMORI's speed until {@code from} of its letters, then up to {@code to} frames a letter. */
+    Step slowing(@Nullable Component speaker, Component text, float from, float to) {
+        Step step = message(speaker, text);
+        return f -> {
+            if (message != null && message.text == text) {
+                message.slowFrom = from;
+                message.slowTo = to;
+            }
+            return step.update(f);
+        };
+    }
+
     Step message(@Nullable Component speaker, Component text, List<Component> choices, int cancel, @Nullable IntConsumer chosen) {
         Step step = message(text, choices, cancel, chosen);
         return f -> {
@@ -604,7 +638,7 @@ public class SceneScreen extends Screen {
             }
             if (m.phase == Phase.TYPING) {
                 int typed = Math.min(m.typed(), OmoriMessageBox.length(text));
-                int perSound = m.pace > 1 ? 1 : OmoriMessageBox.LETTERS_PER_SOUND;
+                int perSound = m.paceAt(Math.max(0, typed - 1)) > 1 ? 1 : OmoriMessageBox.LETTERS_PER_SOUND;
                 if (typed / perSound > m.sounded / perSound) {
                     OmoriMessageBox.letterSound();
                 }

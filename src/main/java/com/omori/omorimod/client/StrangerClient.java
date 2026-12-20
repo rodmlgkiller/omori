@@ -26,7 +26,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class StrangerClient {
 
     /** The same drawings as the figure on the pier (FoggyPierClient): 3 x 4 of 30.67 x 32, the middle column. */
-    private static final ResourceLocation FIGURE = OmoriSprites.rl("textures/blackspace/characters/basil_shadow.png");
+    /** OMORI's $basil_shadow at 70 % (the user: "stranger estara a un 70% de opacidad"; tools/stranger/StrangerArt.java). */
+    private static final ResourceLocation FIGURE = OmoriSprites.rl("textures/blackspace/characters/stranger.png");
     private static final int FIGURE_W = 92, FIGURE_H = 128, FRAME_U = 31, FRAME_W = 30, FRAME_H = 32;
     /** As the server has it (-1: not told yet: nobody there). */
     private static int state = -1;
@@ -35,9 +36,9 @@ public final class StrangerClient {
     /** Which way he faces (the game's yaw: 0 south, 90 west, 180 north), turning from one to another since then, over so long (ms). */
     private static float yawFrom = 180, yawTo = 180;
     private static long turnStart, turnMs = 1;
-    /** Fading away since (ms; -1 not); OMORI's fadeOut(60): a second. */
+    /** Fading away since (ms; -1 not): a second and a half ("se transparenta y desaparece"). */
     private static long fadeAt = -1;
-    public static final int FADE_FRAMES = 60;
+    public static final int FADE_FRAMES = 90;
 
     private StrangerClient() {
     }
@@ -160,7 +161,9 @@ public final class StrangerClient {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || mc.level == null || !Headspace.isIn(mc.level)) {
+        // (After the house: its rooms are block entities, drawn after the entities; were he drawn first, his see-through
+        // black would hide them and the sky would show through him.)
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || mc.level == null || !Headspace.isIn(mc.level)) {
             return;
         }
         float alpha = alpha();
@@ -168,7 +171,7 @@ public final class StrangerClient {
         if (alpha <= 0 || feet.distanceToSqr(camera) > 48 * 48) {
             return;
         }
-        // (Always blended: OMORI's drawing of him is a shadow, black at 56%: what is behind him seen through him.)
+        // (Always blended: he is a shadow at 70 %, what is behind him seen through him.)
         BlackSpaceClient.standingFrame(event.getPoseStack(), mc.renderBuffers().bufferSource(), camera, feet, FIGURE, FIGURE_W, FIGURE_H,
                 FRAME_U, row(camera, feet, yaw()) * FRAME_H, FRAME_W, FRAME_H, 0, 0, 0, 2, false, Math.min(alpha, 0.999F), 1);
     }

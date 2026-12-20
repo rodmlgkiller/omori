@@ -264,6 +264,10 @@ final class ForestScenes extends SceneScreen {
     private static final double STRANGER_NEAR = 3.4, STRANGER_NEARER = 2.5, STRANGER_EYE = 1.45, STRANGER_LOOK = 1.2;
     /** How many of his lines there can be at most (headspace.omori.story.stranger.0, .1...: as many as there are). */
     private static final int STRANGER_LINES = 200;
+    /** His lines said otherwise: "Why..." (slower), "Everything came back twisted..." (slower and slower), "..." (slower still), "You are not capable of restarting, right?" (OMORI FURIOUS). */
+    private static final int STRANGER_WHY = 0, STRANGER_TWISTED = 12, STRANGER_DOTS = 13, STRANGER_FURIOUS = 14;
+    /** Frames a letter of those: "Why..."; the twisted line's last ones (from a share of it on); "...": each dot a third of a second, as HECTOR's. */
+    private static final float STRANGER_WHY_PACE = 6, STRANGER_SLOW_FROM = 0.55F, STRANGER_SLOW_TO = 9, STRANGER_DOTS_PACE = 20;
     /** How far before OMORI's eyes the camera leaves them and comes back to them (blocks). */
     private static final double STRANGER_OFF_EYES = 0.35;
 
@@ -271,7 +275,7 @@ final class ForestScenes extends SceneScreen {
      * STRANGER the first time in BASIL's house (the user, 2026-12-20): the house come into, him standing with his back to
      * OMORI; the camera out of OMORI's eyes, going in towards him; he turns to his left, waits, turns round to OMORI (as
      * OMORI's figure on the pier does, and as he does in OMORI's own house at its end, map 434); what he says, the camera
-     * slowly nearer; then he turns away and fades (map 434's fadeOut(60)) and the camera goes back to OMORI's eyes.
+     * slowly nearer, some said slower (and OMORI FURIOUS at one); then he fades where he stands and the camera goes back to OMORI's eyes.
      */
     private void stranger() {
         Vec3Box near = new Vec3Box();
@@ -291,9 +295,18 @@ final class ForestScenes extends SceneScreen {
                 call(() -> ForestStoryClient.cinematic(near.at, null, near.nearer, near.look, near.look.add(0, 0.1, 0), 20_000)));
         Component name = Component.translatable("blackspace." + OmoriMod.MOD_ID + ".speaker.stranger");
         for (int i = 0; i < STRANGER_LINES && net.minecraft.client.resources.language.I18n.exists(STORY + "stranger." + i); i++) {
-            then(message(name, storyLine("stranger." + i)));
+            Component said = storyLine("stranger." + i);
+            if (i == STRANGER_FURIOUS) {
+                // "You are not capable of restarting, right?" (the user: "la emocion de omori cambia a furious").
+                then(send(SceneActionPayload.Action.STRANGER_FURIOUS));
+            }
+            // The user's: "Why..." slower; "Everything came back twisted..." slower and slower at its end; "..." slower.
+            then(i == STRANGER_WHY ? slowly(name, said, STRANGER_WHY_PACE) : i == STRANGER_TWISTED
+                    ? slowing(name, said, STRANGER_SLOW_FROM, STRANGER_SLOW_TO) : i == STRANGER_DOTS ? slowly(name, said, STRANGER_DOTS_PACE)
+                    : message(name, said));
         }
-        then(wait(30), call(() -> StrangerClient.turnTo(180, 40, false)), wait(40 + 25), call(StrangerClient::fade),
+        // (The user: "stranger se transparenta y desaparece": where he stands, facing OMORI.)
+        then(wait(30), call(StrangerClient::fade),
                 wait(StrangerClient.FADE_FRAMES + 30), call(() -> {
                     net.minecraft.world.phys.Vec3 from = ForestStoryClient.cameraNow();
                     var player = Minecraft.getInstance().player;

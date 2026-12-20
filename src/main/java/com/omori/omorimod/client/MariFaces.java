@@ -136,10 +136,23 @@ public final class MariFaces {
         BY_LINE.put("headspace.omori." + key, OmoriSprites.rl("textures/mari/faces/" + face + ".png"));
     }
 
+    /** STRANGER's face (OMORI's MainCharacter_Basil, face 8, as every line of his in bs_basils_shadow.yaml has). */
+    private static final ResourceLocation STRANGER_FACE = OmoriSprites.rl("textures/blackspace/faces/maincharacter_basil_8.png");
+    /** His lines in BASIL's house (headspace/Stranger): headspace.omori.story.stranger.N. */
+    private static final String STRANGER_LINES = "headspace." + com.omori.omorimod.OmoriMod.MOD_ID + ".story.stranger.";
+
     /** The face someone else (not "Mari?") says this line with, or null. */
     @Nullable
     public static ResourceLocation other(Component text) {
+        if (text.getContents() instanceof TranslatableContents t && t.getKey().startsWith(STRANGER_LINES)) {
+            return STRANGER_FACE;
+        }
         return text.getContents() instanceof TranslatableContents t ? OTHERS.get(t.getKey()) : null;
+    }
+
+    /** Whether STRANGER says this line (his face: in BASIL's house, or BLACK SPACE's): written in his font (OmoriFont.STRANGER_ID). */
+    public static boolean stranger(Component text) {
+        return STRANGER_FACE.equals(other(text)) || STRANGER_FACE.equals(blackSpace(text));
     }
 
     /** Her face for this line of hers (a 3-frame strip), or null when it isn't one. */

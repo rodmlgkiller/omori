@@ -1432,3 +1432,30 @@ jugador en una cinematica, ahora escribire los dialogos mientras tanto haz lo qu
   see-through as OMORI's drawing of him is (a shadow, black at 56%: the pier's figure is drawn whole, as it was);
   every drawing of him by where the camera sees him from; only OMORI-class players see him and have the house silent;
   someone who has the scene cut short (the game left) meets him again; a world already played meets him once more too.
+
+## STRANGER's lines, his font and face, at 70 %; the message box's text a little lower (2026-12-20, round 2)
+
+The user sent his lines ("Why..." to "And this time i will make sure you stay with me until you rot"), and: "stranger estara
+a un 70% de opacidad"; "Why..." "mensaje mas lento"; "Everything came back twisted..." "se ralentiza el dialogo
+gradualmente al final"; "..." "mas lento"; at "You are not capable of restarting, right?" "la emocion de omori cambia a
+furious"; at the end "stranger se transparenta y desaparece"; "la fuente de texto de stranger sera la misma que la de el
+juego descargala si la necesitas tambien tendra su portrait en el dialogo"; then "haz que los textos en genera empiezen
+un poquito mas abajo en el cuadro de texto para evitar que se choquen con los bordes algunos caracteres".
+
+- His 19 lines in lang (headspace.omori.story.stranger.0-18), in Spanish too.
+- His font: OMORI writes every STRANGER line in OMORI_GAME.ttf ("\fn<OMORI_GAME>" in bs_basils_shadow.yaml), not in
+  OMORI_GAME2.ttf, the mod's usual one: downloaded (24,592 bytes) as font/omori_game_stranger.ttf, font omori_stranger;
+  used for every line said with his face, BLACK SPACE's too (MariFaces.stranger).
+- His face: OMORI's (MainCharacter_Basil, face 8: the mod already had it from BLACK SPACE) in the box over his lines.
+- 70 %: textures/blackspace/characters/stranger.png, OMORI's $basil_shadow with its alpha at 70 % instead of 56 %
+  (tools/stranger/StrangerArt.java). Drawn after the house now: drawn before it, his see-through black hid the room
+  behind him and the sky showed through him (violet).
+- Paces: "Why..." 6 frames a letter; line 12 at OMORI's speed until 55 % of it, then slower and slower to 9 frames a
+  letter (SceneScreen.slowing); "..." 20 frames a letter (as HECTOR's). OMORI FURIOUS as line 14 begins
+  (SceneActionPayload STRANGER_FURIOUS, Stranger.furious: only while his scene plays).
+- At the end he fades where he stands, facing OMORI, in a second and a half (no longer turning away first).
+- The message box's text 4 of its pixels lower, in every box (OmoriMessageBox.TEXT_DOWN).
+- Test section stranger: every line, the paces measured, his face and font, FURIOUS: 0 failures.
+- MY DECISIONS: his lines' spelling put right (exhausting, until, I, I'll), "Was it worthy?" left as written ("Was it
+  worth it?" is the usual English); the Spanish; how slow each slow line is; OMORI's font for BLACK SPACE's STRANGER
+  lines too; the fade's length; how much lower the text is.
