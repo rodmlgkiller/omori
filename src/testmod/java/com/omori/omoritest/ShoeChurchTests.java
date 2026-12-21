@@ -38,16 +38,26 @@ final class ShoeChurchTests {
 
     static void sectionsShoeWalls(Minecraft mc) {
         section("shoe_walls");
-        // The shoe stands on tiles 10..13 of rows 10 and 11 (its picture's foot at row 11.8); its door, (11, 11), the way in.
-        commands(1, "class @s omori", "gamemode survival", "gamerule sendCommandFeedback false");
-        walk(mc, "from the south left", 10.5F, 13.6F, 180, (x, y) -> y > 11.9);
-        walk(mc, "from the south right", 12.6F, 13.6F, 180, (x, y) -> y > 11.9);
-        walk(mc, "from the south far right", 13.6F, 13.6F, 180, (x, y) -> y > 11.9);
-        walk(mc, "from the west", 8.4F, 10.9F, 270, (x, y) -> x < 10.1);
-        walk(mc, "from the east", 15.6F, 10.9F, 90, (x, y) -> x > 13.9);
-        walk(mc, "from the north", 12.5F, 8.4F, 0, (x, y) -> y < 10.1);
-        walk(mc, "from the north west", 10.5F, 8.4F, 0, (x, y) -> y < 11.1);
-        commands(1, "gamemode creative", "gamerule sendCommandFeedback true");
+        // The shoe is its picture, 4 px thick, standing on its plane (row 11.78, its front 11.84, its back 11.72), tiles
+        // 10..14 across; its door (11, 11), the way in. A player (0.3 blocks, 0.15 of a tile, round its middle) stops
+        // touching it, and walks behind it, where nothing is drawn (the user: "1:1 el modelo del zapato no bloques
+        // invisibles").
+        commands(1, "class @s none", "gamemode survival", "gamerule sendCommandFeedback false");
+        walk(mc, "from the south left", 10.5F, 13.6F, 180, (x, y) -> y > 11.95 && y < 12.05);
+        walk(mc, "from the south right", 12.6F, 13.6F, 180, (x, y) -> y > 11.95 && y < 12.05);
+        // (Its heel is drawn high, OMORI drawing it further back: under it, nothing is drawn, and one walks under it.)
+        walk(mc, "under its heel", 13.6F, 13.6F, 180, (x, y) -> y < 11.5);
+        walk(mc, "from the north", 12.5F, 8.4F, 0, (x, y) -> y > 11.5 && y < 11.6);
+        walk(mc, "from the north west", 10.5F, 8.4F, 0, (x, y) -> y > 11.5 && y < 11.6);
+        walk(mc, "from the west, along its plane", 8.4F, 11.78F, 270, (x, y) -> x > 9.6 && x < 10.2);
+        walk(mc, "from the east, along its plane", 15.6F, 11.78F, 90, (x, y) -> x > 13.05 && x < 13.3);
+        walk(mc, "behind it, from the west", 8.4F, 10.9F, 270, (x, y) -> x > 13);
+        // Its doorway open: walked into, in.
+        commands(10, forestTp(97, 11.45F, 13.6F, 1, 180, 10));
+        step(5, () -> mc.options.keyUp.setDown(true));
+        serverUntil(80, "the OLD SHOE's door walked into: in BASIL's house", player -> Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 98);
+        step(1, () -> mc.options.keyUp.setDown(false));
+        commands(1, "gamemode creative", "class @s omori", "gamerule sendCommandFeedback true");
     }
 
     /** SNOWY HILL's church's doors (map 455, tiles 19, 20 of row 12), at that height over the stoop: their block. */

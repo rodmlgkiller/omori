@@ -313,7 +313,7 @@ public final class Headspace {
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
                 // Trees and things at the forest's edge stop players at their trunks, not a whole tile; but not where
                 // the ground beside it is higher (a deck's or a terrace's edge): a drop, walled.
-                boolean solid = edge || blockedWay(level, map, tx, ty) || shoeWall(id, tx, ty) || map.solid(tx, ty) && !underStop(map, tx, ty)
+                boolean solid = edge || blockedWay(level, map, tx, ty) || map.solid(tx, ty) && !underStop(map, tx, ty)
                         && (!trunksOnly(map, tx, ty) || own && highestBeside(id, map, tx, ty) > 2 * map.level(tx, ty));
                 // Raised ground: floor up to its height (stairs: half steps up to it, going north).
                 int ground = own ? 2 * map.level(tx, ty) : 0;
@@ -442,13 +442,13 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (built(thing)) {
+            if (built(id, thing)) {
                 // The playground's frames, the station by it: blocks wherever they are built, shaped as built (frameShape:
                 // what is seen is what is walked into); the slide gone up and down where it is used (SlideRide), the
                 // station's bench sat on (stopSeat).
                 double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, cz = at.blockZ(0) + thing.planeZ() / 16.0;
                 int y0 = 1 + 2 * map.level(tileX, tileY);
-                for (float[] b : builtBoxes(thing)) {
+                for (float[] b : builtBoxes(id, thing)) {
                     for (int x = Mth.floor(cx + b[0]); x < cx + b[3]; x++) {
                         for (int y = Mth.floor(y0 + b[1]); y < y0 + b[4]; y++) {
                             for (int z = Mth.floor(cz + b[2]); z < cz + b[5]; z++) {
@@ -834,13 +834,79 @@ public final class Headspace {
         }
     }
 
-    /** Whether a thing is built of boxes that are walked into as they are drawn: the playground's frames, the station by it. */
-    private static boolean built(HsMap.Thing t) {
-        return PlaygroundFrames.frame(t) || t.stop();
+    /**
+     * Whether a thing is built of boxes that are walked into as they are drawn: the playground's frames, the station by
+     * it, the OLD SHOE.
+     */
+    private static boolean built(int id, HsMap.Thing t) {
+        return PlaygroundFrames.frame(t) || t.stop() || shoe(id, t);
     }
 
-    private static java.util.List<float[]> builtBoxes(HsMap.Thing t) {
+    private static java.util.List<float[]> builtBoxes(int id, HsMap.Thing t) {
+        if (shoe(id, t)) {
+            return shoeBoxes(id, t);
+        }
         return t.stop() ? StopParts.boxes() : PlaygroundFrames.boxes(t);
+    }
+
+    /** The OLD SHOE, BASIL's house: the cave's one picture that faces south whatever looks at it (map 97). */
+    private static boolean shoe(int id, HsMap.Thing t) {
+        return id == BasilStage.CAVE && t.fixed() && !t.decor();
+    }
+
+    /** Its doorway in its picture (pixels, x from its left; down to its foot from this row): open, walked into. */
+    static final int SHOE_DOOR_X0 = 35, SHOE_DOOR_X1 = 58, SHOE_DOOR_TOP = 61;
+
+    private static volatile java.util.List<float[]> shoeBoxes;
+
+    /**
+     * What of the OLD SHOE is walked into: its picture as drawn, pixel for pixel, as thick as the mod draws a thing
+     * (HeadspaceAnchorRenderer.THING_DEPTH, 4 px), but its doorway, open down to the ground so that one walks in (the
+     * user, 2026-12-20: "que la colision fuera 1:1 el modelo del zapato no bloques invisibles"). Boxes round where it
+     * stands (its middle, its foot, its plane), each a run of a row of its pixels, runs the same in the rows under it
+     * made one.
+     */
+    private static java.util.List<float[]> shoeBoxes(int id, HsMap.Thing t) {
+        java.util.List<float[]> boxes = shoeBoxes;
+        if (boxes != null) {
+            return boxes;
+        }
+        boolean[] pic = thingMask(id, t);
+        int w = t.w(), h = t.h();
+        boolean[] solid = new boolean[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                solid[y * w + x] = pic[y * w + x] && !(x >= SHOE_DOOR_X0 && x < SHOE_DOOR_X1 && y >= SHOE_DOOR_TOP);
+            }
+        }
+        boxes = new java.util.ArrayList<>();
+        float half = 2 / 16F;
+        boolean[] used = new boolean[w * h];
+        for (int y = 0; y < h; y++) {
+            int x = 0;
+            while (x < w) {
+                if (!solid[y * w + x] || used[y * w + x]) {
+                    x++;
+                    continue;
+                }
+                int end = x;
+                while (end + 1 < w && solid[y * w + end + 1] && !used[y * w + end + 1]) end++;
+                // (Down while the row under it is the same run.)
+                int bottom = y;
+                while (bottom + 1 < h && sameRun(solid, used, w, bottom + 1, x, end)) bottom++;
+                for (int yy = y; yy <= bottom; yy++) for (int xx = x; xx <= end; xx++) used[yy * w + xx] = true;
+                boxes.add(new float[]{(x - w / 2F) / 16, (h - 1 - bottom) / 16F, -half, (end + 1 - w / 2F) / 16, (h - y) / 16F, half});
+                x = end + 1;
+            }
+        }
+        shoeBoxes = boxes;
+        return boxes;
+    }
+
+    /** Whether row y holds exactly x0..x1 of that run (solid there, not further either side, none of it used). */
+    private static boolean sameRun(boolean[] solid, boolean[] used, int w, int y, int x0, int x1) {
+        for (int x = x0; x <= x1; x++) if (!solid[y * w + x] || used[y * w + x]) return false;
+        return (x0 == 0 || !solid[y * w + x0 - 1] || used[y * w + x0 - 1]) && (x1 == w - 1 || !solid[y * w + x1 + 1] || used[y * w + x1 + 1]);
     }
 
     /** Whether a tile is under the station's platform (StopParts): walked on there but for what stands on it. */
@@ -885,12 +951,12 @@ public final class Headspace {
                 HsMap map = map(id);
                 HsWorld.Placement at = HsWorld.placement(id);
                 for (HsMap.Thing t : map.things) {
-                    if (!built(t)) continue;
+                    if (!built(id, t)) continue;
                     int tileX = Mth.clamp(Math.floorDiv(t.left() + t.w() / 2, 32), 0, map.width - 1);
                     int tileY = Mth.clamp(Math.floorDiv(t.planeZ(), 32), 0, map.height - 1);
                     double cx = at.blockX(0) + (t.left() + t.w() / 2.0) / 16, cz = at.blockZ(0) + t.planeZ() / 16.0;
                     double cy = at.y() + 1 + 2 * map.level(tileX, tileY);
-                    for (float[] b : builtBoxes(t)) {
+                    for (float[] b : builtBoxes(id, t)) {
                         double x0 = cx + b[0], y0 = cy + b[1], z0 = cz + b[2], x1 = cx + b[3], y1 = cy + b[4], z1 = cz + b[5];
                         for (int x = Mth.floor(x0); x < x1; x++) {
                             for (int y = Mth.floor(y0); y < y1; y++) {
@@ -950,15 +1016,6 @@ public final class Headspace {
      * A solid tile that only stops players at its trees' trunks: a standing thing's tile, or the forest's tiles next
      * to walkable ground (deeper in, the forest stays solid); never a way to another map (the stump's hole) or water.
      */
-    /**
-     * The OLD SHOE, BASIL's house (map 97: its tiles 10..13 of rows 10 and 11, but its door, 11, 11): a body, walled whole,
-     * as high as walls are (the user, 2026-12-20: "que la bota que es la casa de basil tenga colision"). OMORI's own
-     * collision there is solid tiles beside paths, which the engine takes for a forest's edge (trunksOnly): only the
-     * trunk of what stands there stopped anyone, and the shoe was walked through.
-     */
-    private static boolean shoeWall(int id, int tx, int ty) {
-        return id == BasilStage.CAVE && tx >= 10 && tx <= 13 && ty >= 10 && ty <= 11 && !(tx == 11 && ty == 11);
-    }
 
     private static boolean trunksOnly(HsMap map, int tx, int ty) {
         char c = map.cell(tx, ty);

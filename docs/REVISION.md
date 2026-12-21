@@ -1484,3 +1484,20 @@ hacer click derecho a la entrada o tocar el cuerpo del personaje servira".
   player at every step), but every time when right-clicked; a "no" leaves the player outside, free to ask again; the
   shoe walled as a box over its four tiles and not to its drawn outline; the right-clickable doorway for every such way
   of a built map, not only the church's.
+
+## The OLD SHOE walked into as drawn (2026-12-21)
+
+The user, on the shoe walled as a box: "me gustaria que la colision fuera 1:1 el modelo del zapato no bloques
+invisibles".
+
+- The box over its tiles is gone (Headspace.shoeWall, and the trunk the engine laid round its middle). The shoe is now
+  one of the things walked into as they are drawn (Headspace.built, like the playground's frames and the station): its
+  picture's own pixels, 4 px thick as the mod draws it, merged into boxes (Headspace.shoeBoxes). One stops touching it
+  from the front, the back and both ends, and walks behind it, where nothing is.
+- Its doorway is open down to the ground (pixels 35..57 across, from row 61 down): its door is drawn over a strip of
+  sole, which would stop anyone walking in. Walked into, the door takes one in as before.
+- MY DECISIONS: under the heel, which OMORI draws high up (it is further back in its view), nothing is drawn, so one
+  walks under it, 1:1 with what is seen; the doorway's opening; the silhouette of its first look used at its later two
+  (they differ by a row of pixels).
+- Test section shoe_walls rewritten (contact at the picture from every side, behind it, under the heel, in by the
+  door): 0 failures. Sheet: docs/basil/bota_colision.png.
