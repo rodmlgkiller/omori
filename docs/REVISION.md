@@ -1542,3 +1542,26 @@ invisibles".
 - Left as they were, not in the list: the small flowers and grass of segment 18's floor, still flat.
 - Test sections fix_forest, bs_recut and bs_tree_house new; the segments' own (5 to 18), shoe_walls and bs_church run
   after the changes: 0 failures in the last run of each. Sheets: docs/blackspace/lista27_1 to lista27_4.
+
+## The list of 27 points, second round: segments 6, 12, 14 and 17, BASIL's fences (2026-12-22)
+
+- Segment 6, the operating table ("la mesa esta cogiendo un trozo del suelo en su modelo 3d esta justo a los lados de las
+  patas"): the two pieces of floor out of its picture (Recut 451). It has its back legs too now.
+- BASIL's crops in the Vast Forest ("cambiar los modelos [...] por esas mismas vallas de madera"): the six plots of map 95
+  fenced with the picket and the rail OMORI draws there, thick as segment 8's; their gates where they were, their sides
+  three pickets long as OMORI draws them (they were longer). HeadspaceAnchorRenderer.addFence, HsMap.GATE_SIDE.
+- Segment 17's bodies ("deberian ser como los del 11"): lying flat on the floor, a pixel thick, walked over (style 20).
+- Segment 14 ("un pasillo sin techo en el que el jugador esta rodeado por plantas y troncos que no le permiten ir hacia los
+  lados"): the wood stands all along the way on every side (tools/church/Hedges): the face of trunks with a crest of leaves
+  that OMORI draws where the wood faces the viewer, a hedge of its outline's leaves at its foot. The outline is off the
+  floor. By the river it is a low hedge and the trees step up behind it, so that the raft is still seen coming in.
+- Segment 12 ("se quedaron en la planta baja trozos que formaban parte de los bordes de la extructura, farolas y al final
+  una luna que debe estar en el ultimo piso"): the decks' edges off the ground far below; five lamps up on their own decks
+  (each turns round its post now); the moon over the tree house on the top deck, up and to its right as OMORI
+  draws it. One more thing had been left down there: the pair of beating wings OMORI draws behind the first deck, now
+  at its height (BlackSpaceClient).
+- MY DECISIONS: the wood 6.5 to 8 blocks tall, with trunks standing out by up to 4 px; the plants of the path moved a few
+  px onto the tiles they shut; the moon a disc that turns to whoever looks (a ball of square slices looked like a barrel from the deck).
+- Left as they were: the 26 pickets of map 105 (TRAIN STATION WAITING AREA), not asked for.
+- Test sections bs_sequence_6, 12, 14 and 17, bs_recut, bs_tree_house and basil_plots (new): 0 failures in the last run of
+  each. Sheets: docs/blackspace/lista27_ronda2_segmentos_6_12_17 and lista27_ronda2_segmento_14, docs/basil/22_vallas_de_los_cultivos.

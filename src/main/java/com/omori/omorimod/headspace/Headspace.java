@@ -464,7 +464,10 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (thing.fence() || thing.picket() || thing.paling() || thing.thick()) {
+            if (thing.lies()) {
+                continue;
+            }
+            if (thing.fence() || thing.picket() || thing.paling()) {
                 frame(blocks, map, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
                         at.blockZ(0) + thing.planeZ() / 16.0);
                 continue;
@@ -817,9 +820,9 @@ public final class Headspace {
             }
             return;
         }
-        if (thing.paling() || thing.thick()) {
+        if (thing.paling()) {
             // As wide as it is drawn, as thick as it is built.
-            double half = thing.w() / 32.0, deep = thing.thick() ? thing.trunk() / 16.0 : 0.125;
+            double half = thing.w() / 32.0, deep = 0.125;
             box(blocks, cx - half, y, cz - deep, cx + half, y + 1.5, cz + deep);
             return;
         }
@@ -833,7 +836,7 @@ public final class Headspace {
             }
             double lx = left + 0.5, rx = left + w - 0.5;
             double[][] runs = {{lx, top, rx, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
-                    {lx, bottom, lx + 3.5, bottom}, {rx - 3.5, bottom, rx, bottom}};
+                    {lx, bottom, lx + HsMap.GATE_SIDE, bottom}, {rx - HsMap.GATE_SIDE, bottom, rx, bottom}};
             for (double[] r : runs) {
                 box(blocks, cx + Math.min(r[0], r[2]) - 0.1, y, cz + Math.min(r[1], r[3]) - 0.1, cx + Math.max(r[0], r[2]) + 0.1, y + 1.5,
                         cz + Math.max(r[1], r[3]) + 0.1);

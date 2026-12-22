@@ -154,7 +154,8 @@ final class BlackSpaceFoesTests {
                 && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 451);
         step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
-        for (int[] view : new int[][]{{9, 17, 180, 12}, {13, 14, 90, 20}, {9, 12, 0, 30}}) {
+        step(1, () -> mc.options.hideGui = true);
+        for (int[] view : new int[][]{{9, 17, 180, 12}, {13, 14, 90, 20}, {9, 12, 0, 30}, {8, 15, 200, 35}, {7, 14, 250, 15}}) {
             serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(451);
                 player.connection.teleport(at.blockX(view[0]) + 1, at.y() + 2.6, at.blockZ(view[1]) + 1, view[2], view[3]);
@@ -162,6 +163,7 @@ final class BlackSpaceFoesTests {
             });
             step(20, () -> screenshot("omoritest_bs6_" + view[0] + "_" + view[1] + ".png"));
         }
+        step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
         step(1, () -> SceneScreen.speed = 10);
         // The BUTLER (11, 12): the key.
@@ -522,6 +524,7 @@ final class BlackSpaceFoesTests {
                 && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 460);
         step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
         for (int[] view : new int[][]{{27, 84, 180, 5, 4}, {27, 80, 180, -30, 3}, {22, 41, 180, 10, 3}, {24, 15, 180, 10, 3}, {2, 45, 270, 15, 45}, {48, 60, 115, 20, 50}, {25, 84, 180, 30, 75}}) {
             serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(460);
@@ -530,6 +533,22 @@ final class BlackSpaceFoesTests {
             });
             step(20, () -> screenshot("omoritest_bs12_" + view[0] + "_" + view[1] + ".png"));
         }
+        for (int[] view : new int[][]{{24, 15, 180, -14, 3}, {28, 13, 150, -15, 3}, {30, 51, 205, -2, 40}, {33, 24, 180, 0, 100}, {21, 60, 180, 30, 14}, {20, 46, 180, 30, 14}, {30, 56, 160, 25, 6}}) {
+            serverCheck(1, "the top deck and the ground under them from " + view[0] + ", " + view[1], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+                player.connection.teleport(at.blockX(view[0]) + 1, (view[4] == 3 ? floorY(460, view[0], view[1]) - 1 : at.y()) + view[4], at.blockZ(view[1]) + 1, view[2], view[3]);
+                return true;
+            });
+            step(20, () -> screenshot("omoritest_bs12_clean_" + view[0] + "_" + view[1] + ".png"));
+        }
+        step(1, () -> {
+            // (The user, 2026-12-22: the lamps had been left on the ground floor, the moon too.)
+            var m = com.omori.omorimod.headspace.Headspace.map(460);
+            var lamps = m.things.stream().filter(t -> t.h() == 148).toList();
+            check("its eight lamps each on a deck", lamps.size() == 8 && lamps.stream().allMatch(t -> m.level((t.left() + t.w() / 2) / 32, t.planeZ() / 32) > 0));
+            check("...the moon over the top deck", m.things.stream().anyMatch(t -> t.w() == 25 && t.h() > 100
+                    && m.level((t.left() + t.w() / 2) / 32, t.planeZ() / 32) == m.level(23, 12)));
+        });
         // Its ladders straight up, not stairs: each one's floor where it is drawn, standing on its top row's north side
         // up to the deck over it; the decks whole (none of them made part of a ladder).
         step(1, () -> {
@@ -561,6 +580,7 @@ final class BlackSpaceFoesTests {
             });
             step(20, () -> screenshot("omoritest_bs12_ladder_" + view[0] + "_" + view[1] + ".png"));
         }
+        step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
         // Up the first one, walking into it: from the ground at its foot to the first deck.
         serverCheck(1, "at the first ladder's foot", player -> {
@@ -677,6 +697,38 @@ final class BlackSpaceFoesTests {
         serverUntil(100, "...up them and in: the OLD SHOE's cave (map 97)", player ->
                 com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 97);
         step(1, () -> mc.options.keyUp.setDown(false));
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+
+        section("basil_plots");
+        // BASIL's crops (map 95) fenced with OMORI's own white wooden fence (the user, 2026-12-22).
+        commands(1, "class @s omori", "gamemode spectator", "execute in omori:vast_forest run tp @s 4122.95 1.00 407.91 0 0");
+        step(20, () -> mc.options.hideGui = true);
+        double[][] plots = {{85, 3, 50, 180, 12}, {85, 2.6, 39, 180, 10}, {80.5, 2, 40, 200, 15}, {53, 3, 58, 0, 12}, {53, 7, 80, 180, 30}, {15, 3, 84, 180, 12}, {9, 6, 72, 250, 30}, {85, 6, 24, 0, 25}};
+        for (int i = 0; i < plots.length; i++) {
+            double[] v = plots[i];
+            serverCheck(1, "BASIL's crops from " + v[0] + ", " + v[2], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(95);
+                player.connection.teleport(at.blockX(0) + v[0], at.y() + v[1] - 1, at.blockZ(0) + v[2], (float) v[3], (float) v[4]);
+                return true;
+            });
+            int n = i;
+            step(i == 0 ? 160 : 25, () -> screenshot("omoritest_plots_" + n + ".png"));
+        }
+        step(1, () -> mc.options.hideGui = false);
+        commands(1, "gamemode survival");
+        // In by its gate; stopped by its back.
+        serverCheck(1, "before a plot's gate", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(95);
+            player.connection.teleport(at.blockX(0) + 85, at.y() + 1, at.blockZ(0) + 46, 180, 0);
+            return true;
+        });
+        step(10, () -> mc.options.keyUp.setDown(true));
+        step(80, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "...in by it, as far as the fence at its back", player -> {
+            double z = player.getZ() - com.omori.omorimod.headspace.HsWorld.placement(95).blockZ(0);
+            LOGGER.info("[OMORITEST] stopped {} blocks down", z);
+            return z > 32.5 && z < 42;
+        });
         commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
         section("bs_recut");
@@ -878,6 +930,7 @@ final class BlackSpaceFoesTests {
                 && player.onGround() && com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == 463);
         step(40, com.omori.omorimod.client.BlackSpaceClient::hush);
         commands(1, "gamemode spectator");
+        step(1, () -> mc.options.hideGui = true);
         for (int[] view : new int[][]{{10, 85, 180, 5, 3}, {10, 55, 180, 10, 3}, {10, 33, 180, 5, 3}, {10, 84, 0, 5, 3}, {10, 62, 90, 5, 3}, {10, 62, 270, 5, 3},
                 {10, 45, 180, 45, 14}, {10, 25, 0, 20, 8}, {3, 60, 200, 10, 3}, {10, 20, 180, 5, 4}}) {
             serverCheck(1, "looking from " + view[0] + ", " + view[1], player -> {
@@ -887,7 +940,34 @@ final class BlackSpaceFoesTests {
             });
             step(20, () -> screenshot("omoritest_bs14_" + view[0] + "_" + view[1] + ".png"));
         }
+        step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
+        // A passage with no roof (the user, 2026-12-22: "un pasillo sin techo en el que el jugador esta rodeado por plantas y
+        // troncos que no le permiten ir hacia los lados"): walked and jumped against on each side, the wood stops OMORI.
+        for (int[] go : new int[][]{{10, 60, 270}, {10, 60, 90}, {10, 40, 270}, {10, 40, 90}, {10, 52, 270}, {10, 52, 90}, {10, 84, 0}}) {
+            serverCheck(1, "against the wood from " + go[0] + ", " + go[1] + " towards " + go[2], player -> {
+                var at = com.omori.omorimod.headspace.HsWorld.placement(463);
+                player.connection.teleport(at.blockX(go[0]) + 1, at.y() + 1, at.blockZ(go[1]) + 1, go[2], 0);
+                return true;
+            });
+            step(3, () -> {
+                mc.options.keyUp.setDown(true);
+                mc.options.keyJump.setDown(true);
+            });
+            step(50, () -> {
+                mc.options.keyUp.setDown(false);
+                mc.options.keyJump.setDown(false);
+            });
+            serverCheck(15, "...stopped by it, on the path", player -> {
+                double tx = com.omori.omorimod.headspace.Headspace.tileX(463, player.getX()), ty = com.omori.omorimod.headspace.Headspace.tileY(463, player.getZ());
+                LOGGER.info("[OMORITEST] stopped at tile {}, {}, {} up", tx, ty, player.getY() - com.omori.omorimod.headspace.HsWorld.placement(463).y());
+                return player.getY() < com.omori.omorimod.headspace.HsWorld.placement(463).y() + 1.3
+                        && tx > (go[1] == 52 ? 4 : 9) && tx < (go[1] == 52 ? 16 : 12) && ty < 86;
+            });
+            if (go[1] == 60) {
+                step(1, () -> screenshot("omoritest_bs14_wood_" + go[2] + ".png"));
+            }
+        }
         step(1, () -> SceneScreen.speed = 10);
         serverCheck(1, "near the stump", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(463);
@@ -1133,8 +1213,28 @@ final class BlackSpaceFoesTests {
             });
             step(20, () -> screenshot("omoritest_bs17_" + view[0] + "_" + view[1] + ".png"));
         }
+        serverCheck(1, "its bodies from close by", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+            player.connection.teleport(at.blockX(0) + 41, at.y() + 3, at.blockZ(0) + 43, 180, 35);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_bs17_bodies.png"));
         step(1, () -> mc.options.hideGui = false);
         commands(1, "gamemode survival");
+        // Lying on the floor as segment 11's (the user, 2026-12-22), walked over.
+        step(1, () -> check("its thirteen bodies lying", com.omori.omorimod.headspace.Headspace.map(506).things.stream().filter(t -> t.lies()).count() == 13));
+        serverCheck(1, "before one of them", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+            player.connection.teleport(at.blockX(0) + 624 / 16.0, at.y() + 1, at.blockZ(0) + 652 / 16.0, 180, 0);
+            return true;
+        });
+        step(3, () -> mc.options.keyUp.setDown(true));
+        step(16, () -> mc.options.keyUp.setDown(false));
+        serverCheck(5, "...walked over, on the floor", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(506);
+            LOGGER.info("[OMORITEST] at {} px down, {} up", (player.getZ() - at.blockZ(0)) * 16, player.getY() - at.y());
+            return player.getZ() - at.blockZ(0) < 615 / 16.0 && player.getY() < at.y() + 1.2;
+        });
         step(1, () -> SceneScreen.speed = 10);
         // (On the wall, where OMORI draws them: used from before it.)
         String[][] used506 = {{"5", "15", "blackspace.omori.black_space_flavor_text.message_255"},

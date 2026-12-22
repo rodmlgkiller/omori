@@ -556,6 +556,11 @@ public final class BlackSpaceClient {
             float[] shift = tiles.shift(event.x(), event.y());
             float east = shift == null ? 0 : shift[0], down = shift == null ? 0 : shift[1];
             Vec3 at = BlackSpace.tileCentre(map, new int[]{event.x(), event.y()}).add(east, tiles.raised(event.x(), event.y()), down);
+            if (tiles.hollow && tiles.level(event.x(), event.y()) == 0 && tiles.cell(event.x(), event.y()) == '#') {
+                // (Over nothing, just behind a deck OMORI draws it with: at that deck's height, not on the ground far below:
+                // the wings by CONSTRUCTION IN THE LAKE's first one.)
+                at = at.add(0, 2 * Math.max(tiles.level(event.x(), event.y() + 1), tiles.level(event.x(), event.y() + 2)), 0);
+            }
             boolean hung = tiles.onWall(event.x(), event.y());
             if (hung) {
                 // Up its wall (the CHURCH OF SOMETHING's far one), where OMORI draws it: flat against it, a character's six

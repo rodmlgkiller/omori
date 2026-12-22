@@ -79,9 +79,9 @@ public class Recut {
             case 454 -> List.of(s(TRAP, 129, 1, 1, Cut.WHOLE, -1, 8), new Stamp(BLACK, 472, 2, 3, Cut.CLUMPS, 14, 0, 600, 506));
             case 458 -> List.of(s(TRAP, 192, 2, 2, Cut.SOLID, 0, 10), s(TRAP, 231, 1, 1, Cut.CLUMPS, 14, 0), s(TRAP, 233, 1, 1, Cut.CLUMPS, 14, 0));
             case 506 -> List.of(s(ABYSS, 792, 1, 1, Cut.WHOLE, 1, 24), s(ABYSS, 953, 3, 3, Cut.WHOLE, 0, 16), new Stamp(ABYSS, 573, 1, 2, Cut.WHOLE, 0, 4, 500, 574, 575),
-                    s(ABYSS, 859, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 890, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 891, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 892, 1, 1, Cut.WHOLE, 20, 5),
-                    s(ABYSS, 979, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 981, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 982, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 983, 1, 1, Cut.WHOLE, 20, 5),
-                    s(ABYSS, 984, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 1011, 1, 1, Cut.WHOLE, 20, 5), s(ABYSS, 1012, 1, 1, Cut.WHOLE, 20, 5));
+                    s(ABYSS, 859, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 890, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 891, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 892, 1, 1, Cut.WHOLE, 20, 0),
+                    s(ABYSS, 979, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 981, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 982, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 983, 1, 1, Cut.WHOLE, 20, 0),
+                    s(ABYSS, 984, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 1011, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 1012, 1, 1, Cut.WHOLE, 20, 0));
             // (RAFT: its hanging roots are walls(); the arches over its water, half off the map, whole, what the water shows of them left on it; its stump, its curls.)
             case 463 -> List.of(s(TRAP, 442, 6, 3, Cut.WHOLE, 1, 24), s(TRAP, 26, 3, 2, Cut.WHOLE, 0, 24), s(BLACK, 785, 2, 2, Cut.WHOLE, -1, 8));
             // (Nothing to cut: only what moves of their ground.)
@@ -114,6 +114,8 @@ public class Recut {
     static final Set<Integer> BARE = Set.of(458);
 
     /** Things Hs stood up that are the ground's: {map, left, top}: ELEVATOR's hopscotch. */
+    /** How high ELEVATOR's moon hangs over the top deck, px: over the tree house's roof. */
+    static final int MOON = 118;
     static final int[][] LYING = {{460, 449, 1184}};
 
     static Set<String> tiles(String... setThenNumbers) {
@@ -137,6 +139,10 @@ public class Recut {
     public static void main(String[] args) throws Exception {
         Path assets = Path.of(args[1]);
         int id = Integer.parseInt(args[2]);
+        if (id == 451) {
+            table(assets);
+            return;
+        }
         Tmap m = Tmap.load(Path.of(args[0]), args[2]);
         List<Stamp> stamps = stamps(id);
         // Where each stands (its top left tile), over every layer; the tiles that are theirs.
@@ -174,7 +180,8 @@ public class Recut {
         JsonObject out = JsonParser.parseString(Files.readString(assets.resolve("headspace/" + id + ".json"))).getAsJsonObject();
         Sheet sheet = new Sheet();
         JsonArray things = new JsonArray();
-        int[][] face = id == 463 ? walls(m, stamps, sheet, things) : null;
+        // (RAFT: its trunks are part of the wood round it, tools/church/Hedges; here only where they are.)
+        int[][] face = id == 463 ? walls(m, stamps, new Sheet(), new JsonArray()) : null;
         if (!BARE.contains(id) && !stamps.isEmpty()) {
             ground(m, id, assets, theirs, claimed, face);
         }
@@ -200,6 +207,22 @@ public class Recut {
             }
             int w = t.get(2).getAsInt(), h = t.get(3).getAsInt();
             JsonArray k = t.deepCopy();
+            if (id == 460 && t.get(4).getAsInt() == 771 && t.get(5).getAsInt() == 194) {
+                // The moon OMORI draws over the tree house, up and to its right (the user, 2026-12-22: "una luna que debe estar
+                // en el ultimo piso como en el juego original"): standing behind the house on the top deck, so much of
+                // nothing under it; turned to whoever looks (style 14), so that it is always round.
+                Img moon = new Img(w, h + MOON);
+                moon.blit(old.sub(t.get(0).getAsInt(), t.get(1).getAsInt(), w, h), 0, 0);
+                int[] u = sheet.put(moon);
+                int foot = 10 * T + 2;
+                int[] now = {u[0], u[1], w, h + MOON, 771, foot + 1 - h - MOON, foot, 0, 14};
+                for (int i = 0; i < now.length; i++) {
+                    k.set(i, new com.google.gson.JsonPrimitive(now[i]));
+                }
+                things.add(k);
+                kept++;
+                continue;
+            }
             if (id == 460 && w == T && h > 500) {
                 // ELEVATOR's scaffolding: its first tile's upper half is the deck's own edge, which the deck has: under the deck
                 // (a block thick), its front a hair behind the deck's edge, so that nothing of the two is on one plane (the user,
@@ -478,6 +501,22 @@ public class Recut {
                 all.set(y, new com.google.gson.JsonPrimitive(row.toString()));
             }
         }
+        // The decks' edges, which OMORI draws under each on the tiles south of it: in 3D those tiles are the ground far below,
+        // and the edges lay there in strips (the user, 2026-12-22: "se quedaron en la planta baja trozos que formaban parte de
+        // los bordes de la estructura"); the decks have their own.
+        int strips = 0;
+        for (int y = 0; y < 68; y++) {
+            for (int x = 0; x < ground.w / T; x++) {
+                if (out.getAsJsonArray("levels").get(y).getAsString().charAt(x) != '0' || out.getAsJsonArray("cells").get(y).getAsString().charAt(x) != '#') {
+                    continue;
+                }
+                for (int p = 0; p < T * T; p++) {
+                    strips += p == 0 && ground.opaque(x * T, y * T) ? 1 : 0;
+                    ground.set(x * T + p % T, y * T + p / T, 0);
+                }
+            }
+        }
+        System.out.println("460: " + strips + " tiles of the decks' edges off the ground far below");
         ground.write(png);
         // The hopscotch drawn on its deck: a raised ground's tiles are drawn as its plain one, but those of kind 'k', as drawn.
         JsonArray kinds = out.getAsJsonArray("kinds");
@@ -486,6 +525,30 @@ public class Recut {
             row.setCharAt(t[0], 'k');
             kinds.set(t[1], new com.google.gson.JsonPrimitive(row.toString()));
         }
+    }
+
+    /**
+     * CAT DISSECTION's operating table: under it, between its legs, Hs left two pieces of the floor in its picture (the
+     * user, 2026-12-22: "la mesa esta cogiendo un trozo del suelo en su modelo 3d esta justo a los lados de las patas").
+     */
+    static void table(Path assets) throws Exception {
+        Path png = assets.resolve("textures/headspace/451_things.png");
+        Img atlas = Img.read(png);
+        int px = 0;
+        for (JsonElement e : JsonParser.parseString(Files.readString(assets.resolve("headspace/451.json"))).getAsJsonObject().getAsJsonArray("things")) {
+            JsonArray t = e.getAsJsonArray();
+            if (t.get(8).getAsInt() != 16) {
+                continue;
+            }
+            for (int y = 28; y < t.get(3).getAsInt(); y++) {
+                for (int x = 5; x < t.get(2).getAsInt() - 5; x++) {
+                    px += atlas.opaque(t.get(0).getAsInt() + x, t.get(1).getAsInt() + y) ? 1 : 0;
+                    atlas.set(t.get(0).getAsInt() + x, t.get(1).getAsInt() + y, 0);
+                }
+            }
+        }
+        atlas.write(png);
+        System.out.println("451: " + px + " px of floor out of the table's picture");
     }
 
     static boolean skipped(Tmap m, String layer) {
@@ -612,6 +675,24 @@ public class Recut {
             Img piece = pieces.get(n);
             int left = st.tx * T + b[0], top = st.ty * T + b[1];
             int foot = top + b[3] - 1 + (s.first == 699 ? 5 : 0);
+            if (s.set.equals(STAGE)) {
+                // A street lamp stands where its post does, not in the middle of its picture: as wide on both sides of the
+                // post, so that it turns round it and its height is its post's tile's (the user, 2026-12-22: ELEVATOR's lamps
+                // were on the ground floor, the middle of their pictures being off their decks).
+                int sum = 0, n0 = 0;
+                for (int x = 0; x < piece.w; x++) {
+                    if (piece.opaque(x, piece.h - 1)) {
+                        sum += x;
+                        n0++;
+                    }
+                }
+                int post = sum / n0, half = Math.max(post, piece.w - post);
+                Img wide = new Img(2 * half, piece.h);
+                wide.blit(piece, half - post, 0);
+                piece = wide;
+                left += post - half;
+                b = new int[]{b[0], b[1], wide.w, wide.h};
+            }
             int style = s.style;
             if (style == -1) {
                 char cell = json.getAsJsonArray("cells").get(Math.min(m.h - 1, foot / T)).getAsString().charAt(Math.min(m.w - 1, (left + b[2] / 2) / T));

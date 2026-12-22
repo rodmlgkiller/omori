@@ -149,8 +149,11 @@ from other places: from above (`Tops`), from low and from the sides (`Look`, the
   thing is a stamp (a rectangle of a tileset's tiles, as OMORI's mappers laid it), so that each tree, fence, pole, flower
   or body stands by itself on its own foot, with the ground of OMORI's other layers whole under it; and
   `headspace/<id>_moving.json` / `.png`: which tiles of the ground move, from the tilesets' own animations. It replaces
-  `tools/headspace/Watermelon.java` for 458. Fences are style 19 (rails and pales as drawn, thick), lying bodies and
-  frames style 20.
+  `tools/headspace/Watermelon.java` for 458. Fences are style 19 (rails and pales as drawn, thick), bodies
+  lying flat on the floor style 20. Its base is the map as Hs left it (commit e9a229fd): never its own output. For 451 it only
+  takes the floor out of the table's picture.
+- `Hedges.java` (463, segment 14; 2026-12-22): the wood round the path as a model over the flat map (no `builtArea`): each
+  tile of wood beside the path a mass with OMORI's trunks and leaves on every side, lower towards the river. After Recut 463.
 - `TreeHouse.java` (460's tree house and 462, its inside; 2026-12-22): outside a model on the top deck (`"builtArea"`
   22, 10 to 23, 10), whose front is OMORI's drawing and whose sides, back and roof are made of its boards and tiles;
   inside a room of OMORI's own tiles, its things boxes with their drawn tops and fronts, and what each says when used
@@ -175,6 +178,7 @@ earth pictures, the maps' grass tiles and things), so they are run from the repo
     java tools/church/ShoeGrass.java src/main/resources/assets/omori/textures/headspace                # after BasilStages
     java -cp "cls;gson.jar" Recut <omoriFiles> src/main/resources/assets/omori <map>                   # from the map's data as Hs leaves it
     java -cp "cls;gson.jar" TreeHouse <omoriFiles> <outDir> [src/main/resources/assets/omori] [write]  # after Recut for 460
+    java -cp "cls;gson.jar" Hedges <omoriFiles> src/main/resources/assets/omori [views.png]             # after Recut for 463
     java -cp "cls;gson.jar" Look <inside|outside|basil|cave|house> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
     java -cp "cls;gson.jar" Tops <inside|outside|basil|cave|house> <omoriFiles> <out.png>
     java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]

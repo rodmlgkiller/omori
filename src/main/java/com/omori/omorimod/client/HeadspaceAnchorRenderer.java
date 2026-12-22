@@ -1104,6 +1104,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addFrame(quads, map, drawing);
                         } else if (drawing.bench()) {
                             addBench(quads, mask, map, drawing);
+                        } else if (drawing.lies()) {
+                            addLying(quads, mask, map, drawing);
                         } else if (drawing.table()) {
                             addTable(quads, mask, map, drawing);
                         } else if (drawing.ladder()) {
@@ -1308,12 +1310,14 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /**
-     * A crop plot's fence (DW_VastForest's plot, 7 x 6 tiles): pickets and two rails along its top and its sides, and
-     * either side of its gate at the bottom, a block high, in the fence's colours.
+     * A crop plot's fence (DW_VastForest's plot, 7 x 6 tiles): OMORI's own wooden fence, the drawing of segment 8's in the
+     * forest's colours (the user, 2026-12-22: "cambiar los modelos que hay haciendo de vallas blancas en los cultivos de
+     * basil por esas mismas vallas de madera"): its picket (9 x 20 px) and the rail to the next (7 x 8), out of the plot's
+     * picture, a picket a block, along its back, its sides and either side of its gate, as thick as segment 8's.
      */
     private static void addFence(Quads q, boolean[] mask, HsMap map, HsMap.Thing t) {
         float w = t.w() / PX, left = -w / 2, top = (14 - t.h() / 2F) / PX, bottom = (172 - t.h() / 2F) / PX;
-        float lx = left + 8 / PX, rx = left + w - 8 / PX, high = 1.0F, p = 0.14F;
+        float lx = left + 8 / PX, rx = left + w - 8 / PX;
         // Runs: along z = top (whole width), x = lx and x = rx (top to bottom), z = bottom (the gate's sides).
         // (Corner to corner: nothing sticks out past the side posts.)
         if (t.turned()) {
@@ -1322,18 +1326,32 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
             bottom = top;
             top = full;
         }
+        // (Every plot's out of one picture: a plot with its back at the top, whose second picket is whole.)
+        HsMap.Thing drawn = map.things.stream().filter(o -> o.fence() && !o.turned()).findFirst().orElse(t);
+        Pic picket = new Pic(drawn.u() + 27, drawn.v() + 5, 9, 20, map.atlasWidth, map.atlasHeight);
+        Pic rail = new Pic(drawn.u() + 36, drawn.v() + 12, 7, 8, map.atlasWidth, map.atlasHeight);
+        float side = HsMap.GATE_SIDE;
         float[][] runs = {{lx, top, rx, top}, {lx, top, lx, bottom}, {rx, top, rx, bottom},
-                {lx, bottom, lx + 3.5F, bottom}, {rx - 3.5F, bottom, rx, bottom}};
+                {lx, bottom, lx + side, bottom}, {rx - side, bottom, rx, bottom}};
         for (float[] r : runs) {
-            float len = Math.max(Math.abs(r[2] - r[0]), Math.abs(r[3] - r[1]));
-            int n = Math.max(1, Math.round(len / 0.5F));
+            boolean along = r[0] == r[2];
+            float x0 = Math.min(r[0], r[2]), z0 = Math.min(r[1], r[3]), len = Math.max(Math.abs(r[2] - r[0]), Math.abs(r[3] - r[1]));
+            int n = Math.max(1, Math.round(len));
             for (int i = 0; i <= n; i++) {
-                float x = r[0] + (r[2] - r[0]) * i / n, z = r[1] + (r[3] - r[1]) * i / n;
-                box(q, map, t, 15, 13, x - p / 2, 0, z - p / 2, x + p / 2, high, z + p / 2);
-            }
-            for (float y : new float[]{0.3F, 0.7F}) {
-                box(q, map, t, 15, 13, Math.min(r[0], r[2]), y, Math.min(r[1], r[3]) - 0.04F,
-                        Math.max(r[0], r[2]), y + 0.08F, Math.max(r[1], r[3]) + 0.04F);
+                int from = q.size;
+                // (A corner's picket once: the back's and the gate's sides have it.)
+                if (!along || i > 0 && i < n) {
+                    addPicture(q, mask, picket, -4.5F / PX, 0, 0);
+                }
+                if (i < n) {
+                    addPicture(q, mask, rail, 4.5F / PX, 0, 5 / PX, THING_DEPTH - 0.5F / PX);
+                }
+                // To its place; the sides' turned a quarter.
+                for (int k = from; k < q.size; k += 5) {
+                    float x = q.data[k] + i * len / n, z = q.data[k + 2];
+                    q.data[k] = x0 + (along ? z : x);
+                    q.data[k + 2] = z0 + (along ? x : z);
+                }
             }
         }
     }
@@ -1572,7 +1590,10 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     private static void addTable(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
         float w = t.w() / PX, left = -w / 2, height = t.tableHeight();
         int topRows = t.tableTopRows();
-        addPicture(quads, mask, new Pic(t.u(), t.v() + topRows, t.w(), t.h() - topRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
+        // Its front and legs; the same at its back, under its top's far edge.
+        Pic legs = new Pic(t.u(), t.v() + topRows, t.w(), t.h() - topRows, map.atlasWidth, map.atlasHeight);
+        addPicture(quads, mask, legs, left, 0, 0);
+        addPicture(quads, mask, legs, left, (2 - topRows) / PX, 0);
         int from = quads.size;
         addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), topRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
         // Laid flat: the picture's up goes north, its depth up.
@@ -1588,8 +1609,18 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     private static void addThing(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t, float left, float z, float y0) {
-        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0,
-                t.thick() ? 2 * t.trunk() / PX : THING_DEPTH);
+        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), left, z, y0);
+    }
+
+    /** What lies on the ground (HsMap.Thing.lies): its picture flat on it, a pixel thick, its foot to the south. */
+    private static void addLying(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
+        int from = quads.size;
+        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), t.h(), map.atlasWidth, map.atlasHeight), -t.w() / PX / 2, 0, 0, 1 / PX);
+        for (int i = from; i < quads.size; i += 5) {
+            float y = quads.data[i + 1], z = quads.data[i + 2];
+            quads.data[i + 1] = 0.52F / PX + z;
+            quads.data[i + 2] = -y;
+        }
     }
 
     /**

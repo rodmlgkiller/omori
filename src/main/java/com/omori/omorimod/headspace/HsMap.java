@@ -26,6 +26,8 @@ public final class HsMap {
      */
     public static final int STAND_TOP_ROWS = 17;
     public static final double STAND_DEPTH = STAND_TOP_ROWS / 16.0;
+    /** How far a crop plot's fence goes from its corners along its gate's side (blocks): three pickets, as OMORI draws it. */
+    public static final float GATE_SIDE = 2;
     /** The ladder up to OTHERWORLD's picture (map 117): its rungs the same every this many px, from its top down to its feet. */
     public static final int LADDER_RUNGS = 32;
 
@@ -86,7 +88,7 @@ public final class HsMap {
             return style == 6;
         }
 
-        /** A crop plot's fence, built as a fence. */
+        /** A crop plot's fence, built as a fence (HeadspaceAnchorRenderer.addFence; its gate's sides: GATE_SIDE). */
         public boolean fence() {
             return style == 7 || style == 11;
         }
@@ -158,10 +160,11 @@ public final class HsMap {
         }
 
         /**
-         * A picture standing with a body's thickness, twice its trunk, facing south (style 20): INCUBATION CHAMBER's bodies,
-         * lying; RAFT's hanging roots.
+         * What lies on the ground (style 20): its picture flat on it where OMORI draws it, a pixel thick, walked over:
+         * INCUBATION CHAMBER's bodies, as the ones lying in segment 11 (BlackSpaceClient.lying; the user, 2026-12-22: "los
+         * cuerpos de segmento 17 deberian ser como los del 11").
          */
-        public boolean thick() {
+        public boolean lies() {
             return style == 20;
         }
 
