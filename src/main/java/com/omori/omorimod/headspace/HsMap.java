@@ -136,16 +136,7 @@ public final class HsMap {
          * pictures: undone on the user's "deja las flores y las plantas como estaban", 2026-12-13.)
          */
         public boolean decor() {
-            return style == 14 || thin();
-        }
-
-        /**
-         * Decor a pixel thick (style 16): the candle on the desk in BASIL's house (the user's "la vela que hay en la mesa
-         * [...] debe tener solo una profundida de 1 pixel, seguir la camara del jugador", 2026-12-13), drawn with no more
-         * depth than that where the other things get their four pixels.
-         */
-        public boolean thin() {
-            return style == 16;
+            return style == 14;
         }
 
         /** A cloud (BLACK SPACE's sequences): up in the sky, lying flat over where it is drawn, out of reach. */
@@ -156,6 +147,22 @@ public final class HsMap {
         /** A table (BLACK SPACE's sequences): its top lying flat at its height, its front and legs standing. */
         public boolean table() {
             return style == 16;
+        }
+
+        /**
+         * A wooden fence standing as OMORI draws it (style 19: SPIDER's, SCRIBBLES'), facing south, stopping players all along
+         * it (the user, 2026-12-22: "convierte la valla de madera del suelo en una valla 3d despegada del suelo").
+         */
+        public boolean paling() {
+            return style == 19;
+        }
+
+        /**
+         * A picture standing with a body's thickness, twice its trunk, facing south (style 20): INCUBATION CHAMBER's bodies,
+         * lying; RAFT's hanging roots.
+         */
+        public boolean thick() {
+            return style == 20;
         }
 
         /** The rows of a table's picture that are its top (lying flat), the rest its front and legs. */

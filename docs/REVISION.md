@@ -1501,3 +1501,44 @@ invisibles".
   (they differ by a row of pixels).
 - Test section shoe_walls rewritten (contact at the picture from every side, behind it, under the heel, in by the
   door): 0 failures. Sheet: docs/basil/bota_colision.png.
+
+## The user's list of 27 points: the OLD SHOE, its cave, BLACK SPACE's segments 4 to 18 (2026-12-22)
+
+"Segment N" is the N-th of BLACK SPACE's sequences. The user's words are quoted where they decided something.
+
+- 1, the shoe ("restos de cesped [...] eliminalos manteniendo el patron del pixelart"): the sole drawn again where the
+  grass before it had been cut with it, in its three looks (tools/church/ShoeGrass).
+- 2 and 3, the cave ("una ranura"; "demasiado cuadrada podrias redondearla mas"): the hill is a dome of columns half a
+  block wide on an oval foot; the mouth's sides are flush with it. The user's sentence ends in "quitando": read as
+  rounding the whole outside off.
+- 4, the ground lowered with the LEVEL WAND: baked into maps 92, 96 and 99 (tools/headspace/BakeLevels --keep), the cliff
+  faces left lying flat in the ground painted out (Unface); the tree at 4122.95 1.00 407.91 taken out (it stood cut in
+  half by the cliff beside it), in the map's three looks.
+- 5, 6, 10, 12, 13, 14, 15, 19, 23, 24, what was cut badly: segments 4, 5, 7, 8, 9, 12, 14 and 17 cut again from OMORI's
+  own tiles (tools/church/Recut): the fridge, stumps, hands, each tuft and flower by itself, the beach balls and rings, the
+  picket fences standing, the electric poles, the trees whole. What lay under each is OMORI's own layer, so the floor's
+  pattern goes on. Segment 14 is done whole again. Segment 17's bodies stand up from the floor; those swimming are in the
+  red pools.
+- 7 and 22, "sunny" as a square: the LOST LIBRARY's (one square for his name there).
+- 8, the operating table fixed, facing as in the user's picture.
+- 9, MEWO cut open in segment 6: not in that player's WHITE SPACE any more.
+- 11, the KEY is in the last melon broken, whichever it is, and it says so.
+- 16, the hopscotch on the floor; the scaffolds' tops no longer in the same plane as the decks.
+- 17, the tree house: a model on its deck, and its inside (OMORI's map 462) as a room, in by its door and out by its hole.
+- 18, moving water: segments 1, 2, 4, 8, 12, 14, 17 and 18, with the tilesets' own animations. Segment 15 (map 512) has no
+  water in OMORI: a floor of nothing over a sliding picture, as it was.
+- 20, segment 14's sky repeats without a seam.
+- 21, segment 15's MARI: in OMORI she does no damage (her event only speaks and fades); left so.
+- 25, segment 18 plays FRIENDS (bs_friend1) throughout. In OMORI the map plays "Lost At A Sleepover" and that one only in
+  the friends' scene.
+- 26, the last scene: the keys held are let go as it starts, OMORI does not move by himself nor shake, and the camera
+  stands to one side, so that his back does not hide who is before him.
+- 27, no BASIL nor STRANGER to talk to in BLACK SPACE's segments (tools/headspace/NoBasils). A key he gave lies where he
+  stood; what needed him along works without him.
+- MY DECISIONS: segment 18's last scene kept, BASIL waiting there as the friends' victim (the other way: the whole scene
+  out); a mannequin named BASIL keeps its lines; the tree house's sides, back and roof made of its front's boards; the
+  trunk under it a little longer than drawn, to reach the deck; the title "Friends." for the song, not found confirmed
+  anywhere; STRANGER in BASIL's house (the Vast Forest) kept: it is the scene asked for on 2026-12-20.
+- Left as they were, not in the list: the small flowers and grass of segment 18's floor, still flat.
+- Test sections fix_forest, bs_recut and bs_tree_house new; the segments' own (5 to 18), shoe_walls and bs_church run
+  after the changes: 0 failures in the last run of each. Sheets: docs/blackspace/lista27_1 to lista27_4.

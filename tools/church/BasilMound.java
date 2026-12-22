@@ -59,52 +59,58 @@ final class BasilMound {
     static final int DARK = 0xFF213B8A;
     /** The steps' own pink (DW_VastForest 114), under the scalloped top of their drawing. */
     static final int STEP_PINK = 0xFFFBCBFD;
-    /** The hill's block columns: x from BX0, z from BZ0, COLS by ROWS. */
-    static final int BX0 = 2 * X0, BZ0 = 2 * Y0, COLS = 2 * (X1 - X0 + 1), ROWS = 2 * (Y1 - Y0 + 1);
-    /** In HILL: a column of the way in's room (its roof's top at ROOF_TOP), a column of the steps. */
-    static final double R = -1, S = -2;
-    /**
-     * The hill: each block column's height in blocks (rows north to south, z 120..135; columns west to east, x 16..27):
-     * a slope of steps of half a block and a block, never more between two columns that touch (the user's "la cueva
-     * debe estar escalonada y desescalonada no ser tan cubica y con cortes tan bruscos de altura", 2026-12-13, on a hill
-     * whose columns jumped by two and three blocks and fell sheer at the back): up from the clearing's ground north of
-     * OMORI's terrace (rows 120..125, three tiles OMORI leaves as plain ground, the hill's back slope: "builtArea"
-     * widened), over the crest behind the way in (6.5), down to the mouth (its roof ROOF_TOPS, 5.5 to 4.5) and on down
-     * the sides of the steps to the terrace's own height at the front corners (2, OMORI's face); the trees' feet where
-     * the mod's data has them (data: "raised"). Either side of the way
-     * in the hill stands as high as the room's roof (the columns beside its walls at ROOF_TOP), sloping down outwards:
-     * the way in is a tunnel into the hill, covered on its sides as on top (the user's "debe estar la entrada cubierta
-     * por los lados como una cueva real", 2026-12-13, on a first hill that left a block at the terrace's height beside
-     * the room for the flanking trees and so showed the room's walls standing out of it); the trees that flank it in
-     * OMORI's picture stand on the slopes, a block further out, higher than the terrace (their pictures turn to whoever
-     * looks: a picture turned towards whoever stands in the room reaches through its wall unless its foot is at the room's
-     * ceiling or over it, ROOM_TOP: so the columns the flanking trees stand on, bx 17 and 26, are 4.5 high).
-     */
-    static final double[][] HILL = {
-            {1, 1, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1, 1},
-            {1.5, 2, 2, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2, 2, 1.5},
-            {2, 2.5, 3, 3, 3.5, 3.5, 3.5, 3.5, 3, 3, 2.5, 2},
-            {2.5, 3, 3.5, 4, 4.5, 4.5, 4.5, 4.5, 4, 3.5, 3, 2.5},
-            {3, 3.5, 4, 4.5, 5, 5.5, 5.5, 5, 4.5, 4, 3.5, 3},
-            {3, 4, 4.5, 5, 5.5, 6, 6, 5.5, 5, 4.5, 4, 3},
-            {3.5, 4, 5, 5.5, 6, 6.5, 6.5, 6, 5.5, 5, 4, 3.5},
-            {3.5, 4.5, 5, 5.5, 6, 6.5, 6.5, 6, 5.5, 5, 4.5, 3.5},
-            {3.5, 4.5, 5, 5.5, 6, 6, 6, 6, 5.5, 5, 4.5, 3.5},
-            {3.5, 4.5, 5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5, 4.5, 3.5},
-            {4, 4.5, 5, 5.5, R, R, R, R, 5.5, 5, 4.5, 4},
-            {3.5, 4, 4.5, 5, R, R, R, R, 5, 4.5, 4, 3.5},
-            {3.5, 4, 4.5, 5, R, R, R, R, 5, 4.5, 4, 3.5},
-            {3, 4, 4, 4.5, R, R, R, R, 4.5, 4, 4, 3},
-            {2.5, 3, 3, 3.5, S, S, S, S, 3.5, 3, 3, 2.5},
-            {2, 2.5, 2.5, 3, S, S, S, S, 3, 2.5, 2.5, 2},
-    };
     /** The roof over the way in's room, row by row from the back (z 130) to the mouth (z 133): stepping down to the opening. */
-    static final double[] ROOF_TOPS = {5.5, 5, 5, 4.5};
+    static final double[] ROOF_TOPS = {6.5, 6, 5.5, 5};
+    /** The hill's columns, half a block square: x from BX0, z from BZ0 (half blocks), COLS by ROWS. */
+    static final int BX0 = 4 * X0, BZ0 = 4 * Y0, COLS = 4 * (X1 - X0 + 1), ROWS = 4 * (Y1 - Y0 + 1);
+    /** In HILL: a column of the way in's room (its roof's top at ROOF_TOPS), a column of the steps. */
+    static final double R = -1, S = -2;
+    /** The hill's foot: an oval as wide and as long as the tiles it stands on (blocks: its middle, its half axes). */
+    static final double MID_X = X0 + X1 + 1, MID_Z = Y0 + Y1 + 1, HALF_X = X1 - X0 + 1, HALF_Z = Y1 - Y0 + 1;
+    /** Its lowest edge (nobody jumps up onto it) and its crest. */
+    static final double EDGE = 1.5, CREST = 6.5;
+    /**
+     * The hill: each column's height in blocks. A dome of small steps on an oval foot: the user's "la estructura exterior
+     * de la cueva es demasiado cuadrada podrias redondearla mas quitando" (2026-12-22), on a hill of whole blocks on a
+     * rectangle, sheer at its sides. Before that the user had asked for it stepped ("escalonada y desescalonada no ser tan
+     * cubica y con cortes tan bruscos de altura") and covered at the sides of its way in ("debe estar la entrada cubierta
+     * por los lados como una cueva real", both 2026-12-13): beside the room it stands at least as high as the room's roof,
+     * beside the steps half a block and more over them, falling away outwards from there.
+     */
+    static final double[][] HILL = dome();
+
+    private static double[][] dome() {
+        double[][] out = new double[ROWS][COLS];
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                double x = (BX0 + c + 0.5) / 2, z = (BZ0 + r + 0.5) / 2;
+                boolean way = x > 2 * WX0 && x < 2 * (WX1 + 1);
+                if (way && z > 2 * IN0) {
+                    out[r][c] = z > 2 * STEPS ? S : R;
+                    continue;
+                }
+                double dx = (x - MID_X) / HALF_X, dz = (z - MID_Z) / HALF_Z, d = 1 - Math.pow(Math.abs(dx), 2.4) - Math.pow(Math.abs(dz), 2.4);
+                double y = d <= 0 ? 0 : EDGE + (CREST - EDGE) * Math.min(1, 1.12 * Math.pow(d, 0.7));
+                if (z > 2 * IN0) {
+                    // (How many columns out from the way in's side: the first two hold it up.)
+                    int out2 = (int) Math.floor(2 * (x < MID_X ? 2 * WX0 - x : x - 2 * (WX1 + 1)));
+                    double by = z > 2 * STEPS ? 3 - Math.floor(2 * (z - 2 * STEPS)) / 2 : roofTop(BZ0 + r);
+                    y = Math.max(y, out2 < 2 ? by - 0.5 * out2 : by - 0.5 - (out2 - 1));
+                    if (y < EDGE && d <= 0) {
+                        y = 0;
+                    }
+                }
+                out[r][c] = Math.round(2 * y) / 2.0;
+            }
+        }
+        return out;
+    }
+
     /** How deep the way in's lit mouth is (blocks): the dark begins that far inside the hill. */
     static final double MOUTH = 1;
 
     static double roofTop(int bz) {
-        return ROOF_TOPS[Math.max(0, Math.min(ROOF_TOPS.length - 1, bz - 2 * IN0))];
+        return ROOF_TOPS[Math.max(0, Math.min(ROOF_TOPS.length - 1, Math.floorDiv(bz, 2) - 2 * IN0))];
     }
 
     final Tmap m;
@@ -255,12 +261,13 @@ final class BasilMound {
                         done[rr * COLS + k] = true;
                     }
                 }
-                int bx = BX0 + c, bz = BZ0 + r, wPx = (c1 - c + 1) * 16, dPx = (r1 - r + 1) * 16;
-                mesh.floor(grassTop(bx * 16, bz * 16, wPx, dPx), bx, bz, t);
+                int wPx = (c1 - c + 1) * 8, dPx = (r1 - r + 1) * 8;
+                double bx = (BX0 + c) / 2.0, bz = (BZ0 + r) / 2.0, bx1 = (BX0 + c1 + 1) / 2.0, bz1 = (BZ0 + r1 + 1) / 2.0;
+                mesh.floor(grassTop((BX0 + c) * 8, (BZ0 + r) * 8, wPx, dPx), bx, bz, t);
                 if (room) {
-                    mesh.solid(bx, ROOM_TOP, bz, bx + c1 - c + 1, t, bz + r1 - r + 1);
-                } else {
-                    mesh.solid(bx, 0, bz, bx + c1 - c + 1, t, bz + r1 - r + 1);
+                    mesh.solid(bx, ROOM_TOP, bz, bx1, t, bz1);
+                } else if (t > 0) {
+                    mesh.solid(bx, 0, bz, bx1, t, bz1);
                 }
             }
         }
@@ -275,14 +282,14 @@ final class BasilMound {
                     end++;
                 }
                 if (f != null) {
-                    int len = end - bz + 1, hPx = Mesh.px(f[1] - f[0]), wPx = 16 * len;
-                    Img pic = cliffFace(bz * 16, wPx, hPx);
+                    int len = end - bz + 1, hPx = Mesh.px(f[1] - f[0]), wPx = 8 * len;
+                    Img pic = cliffFace(bz * 8, wPx, hPx);
                     mesh.shade = 0.82F;
                     if (f[2] > 0) {
                         // (The west column is the higher: its east face, seen from the east.)
-                        mesh.east(pic, bx, bz + len, f[1]);
+                        mesh.east(pic, bx / 2.0, (bz + len) / 2.0, f[1]);
                     } else {
-                        mesh.west(pic, bx, bz, f[1]);
+                        mesh.west(pic, bx / 2.0, bz / 2.0, f[1]);
                     }
                     mesh.shade = 1;
                 }
@@ -297,14 +304,14 @@ final class BasilMound {
                     end++;
                 }
                 if (f != null) {
-                    int len = end - bx + 1, hPx = Mesh.px(f[1] - f[0]), wPx = 16 * len;
-                    Img pic = cliffFace(bx * 16, wPx, hPx);
+                    int len = end - bx + 1, hPx = Mesh.px(f[1] - f[0]), wPx = 8 * len;
+                    Img pic = cliffFace(bx * 8, wPx, hPx);
                     if (f[2] > 0) {
                         // (The north column is the higher: its south face.)
-                        mesh.south(pic, bx, bz, f[1]);
+                        mesh.south(pic, bx / 2.0, bz / 2.0, f[1]);
                     } else {
                         mesh.shade = 0.7F;
-                        mesh.north(pic, bx + len, bz, f[1]);
+                        mesh.north(pic, (bx + len) / 2.0, bz / 2.0, f[1]);
                     }
                     mesh.shade = 1;
                 }
@@ -416,7 +423,9 @@ final class BasilMound {
      * 2026-12-13).
      */
     private void wayIn() {
-        double in = 0.02;
+        // (Its walls right at the hill's faces beside the steps: a hair inside them, that hair was a slit at both sides of the
+        // mouth, seen through; the user, 2026-12-22.)
+        double in = 0;
         double x0 = 2 * WX0, x1 = 2 * (WX1 + 1), z0 = 2 * IN0, z1 = 2 * (IN1 + 1), zDark = z1 - MOUTH, y0 = TOP, y1 = ROOM_TOP;
         int wide = Mesh.px(x1 - x0), deep = Mesh.px(zDark - z0), tall = Mesh.px(y1 - y0), mouth = Mesh.px(MOUTH);
         mesh.floor(dark.tile(wide, deep), x0, z0, y0 + 0.001);
@@ -500,9 +509,9 @@ final class BasilMound {
         return t;
     }
 
-    /** The block column a thing's feet are on (its feet's row planeZ, its middle). */
+    /** The column (half blocks) a thing's feet are on (its feet's row planeZ, its middle). */
     static int[] feet(int[] t) {
-        return new int[]{Math.floorDiv(t[4] + t[2] / 2, 16), Math.floorDiv(t[6], 16)};
+        return new int[]{Math.floorDiv(t[4] + t[2] / 2, 8), Math.floorDiv(t[6], 8)};
     }
 
     /**
@@ -517,12 +526,12 @@ final class BasilMound {
         for (int[] t0 : things(json)) {
             int[] t = placed(t0);
             int[] f = feet(t);
-            int tx = Math.floorDiv(f[0], 2), ty = Math.floorDiv(f[1], 2);
+            int tx = Math.floorDiv(f[0], 4), ty = Math.floorDiv(f[1], 4);
             if (tx < X0 || tx > X1 || ty < Y0 || ty > Y1 || hill(f[0], f[1]) == 0) {
                 continue;
             }
             // (Over the tile's own level: the terrace's, or the clearing's ground under the back slope.)
-            int up = (int) Math.round((standing(f[0], f[1]) - (ty < TERRACE_Y0 ? 0 : TOP)) * 16);
+            int up = (int) Math.round((standing(f[0], f[1]) - (terrace(tx, ty) ? 0 : TOP)) * 16);
             int[] had = byTile.get(ty * w + tx);
             String what = t[8] == 14 ? "a tuft or flower" : t[2] >= 60 ? "a tree" : "a thing " + t[2] + "x" + t[3];
             if (had == null) {
@@ -552,7 +561,7 @@ final class BasilMound {
                 continue;
             }
             int[] f = feet(t);
-            int tx = Math.floorDiv(f[0], 2), ty = Math.floorDiv(f[1], 2);
+            int tx = Math.floorDiv(f[0], 4), ty = Math.floorDiv(f[1], 4);
             double y = terrace(tx, ty) ? standing(f[0], f[1]) : 0;
             // (As the mod draws a thing: its feet's row planeZ, its picture's bottom 6 px below them.)
             mesh.stand(sheet.sub(u, v, tw, th), (left + tw / 2.0) / 16, y - (top + th - planeZ) / 16.0, planeZ / 16.0);
@@ -638,8 +647,10 @@ final class BasilMound {
                     l.setCharAt(x, '0');
                     k.setCharAt(x, '.');
                 } else if (terrace(x, y)) {
+                    // (At the clearing's level, as the user lowered some of them with the LEVEL WAND, 2026-12-22: the hill
+                    // stands on it, what is walked into is the hill's own blocks.)
                     c.setCharAt(x, '#');
-                    l.setCharAt(x, '1');
+                    l.setCharAt(x, '0');
                     k.setCharAt(x, '.');
                 } else {
                     c.setCharAt(x, '.');
@@ -658,8 +669,13 @@ final class BasilMound {
         json.add("builtArea", area);
         // (The moved tree: placed.)
         JsonArray things = new JsonArray();
+        // (The tree cut in half by the cliff beside it, once the user had lowered the ground under it: "elimina el arbol de
+        // [...] 4122.95 1.00 407.91 -89.72 30.70", 2026-12-22. Taken out of the list: BasilStages counts by it.)
         int moved = 0;
         for (int[] t0 : things(json)) {
+            if (t0[2] == 61 && t0[4] == 385 && t0[5] == 1698) {
+                continue;
+            }
             int[] t = placed(t0);
             moved += t == t0 ? 0 : 1;
             JsonArray a = new JsonArray();

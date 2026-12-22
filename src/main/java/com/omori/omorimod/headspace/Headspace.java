@@ -49,10 +49,11 @@ public final class Headspace {
             // The Vast Forest past the playground: PINWHEEL FOREST (south, east, west), the old shoe, the coasts, the train station.
             95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105),
             // BLACK SPACE's sequences (blackspace/BlackSpaceSequence), each a piece of its own, black all round.
-            java.util.Arrays.stream(com.omori.omorimod.blackspace.BlackSpaceSequence.maps())),
+            java.util.Arrays.stream(com.omori.omorimod.blackspace.BlackSpaceSequence.maps()).filter(m -> m != HsWorld.TREE_HOUSE)),
             // The pier past the EAST FOREST BRIDGE, in the fog (HsWorld.APART). Last: each map's anchors are a level under the
             // one before it (anchorY), the others' where they were.
-            java.util.stream.IntStream.of(326)).toArray();
+            // (And the tree house's inside, later still.)
+            java.util.stream.IntStream.of(326, HsWorld.TREE_HOUSE)).toArray();
     public static final int SLOT = 512, CHUNK = 16;
     /** The forest's (and walls') height in blocks. */
     public static final int WALL_HEIGHT = 3;
@@ -463,7 +464,7 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (thing.fence() || thing.picket()) {
+            if (thing.fence() || thing.picket() || thing.paling() || thing.thick()) {
                 frame(blocks, map, thing, at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, 1 + 2 * map.level(tileX, tileY),
                         at.blockZ(0) + thing.planeZ() / 16.0);
                 continue;
@@ -814,6 +815,12 @@ public final class Headspace {
                 box(blocks, cx + Math.min(0, dx) - 0.12, y, cz + Math.min(0, dz) - 0.12, cx + Math.max(0, dx) + 0.12, y + 1.5,
                         cz + Math.max(0, dz) + 0.12);
             }
+            return;
+        }
+        if (thing.paling() || thing.thick()) {
+            // As wide as it is drawn, as thick as it is built.
+            double half = thing.w() / 32.0, deep = thing.thick() ? thing.trunk() / 16.0 : 0.125;
+            box(blocks, cx - half, y, cz - deep, cx + half, y + 1.5, cz + deep);
             return;
         }
         if (thing.fence()) {

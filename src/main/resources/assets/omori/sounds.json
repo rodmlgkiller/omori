@@ -88,6 +88,8 @@
   "music.bs_white_pillars": {"sounds": [{"name": "omori:music/bs_white_pillars", "stream": true}]},
   "music.bs_temple": {"sounds": [{"name": "omori:music/bs_temple", "stream": true}]},
   "music.bs_jungle_cruise": {"sounds": [{"name": "omori:music/bs_jungle_cruise", "stream": true}]},
+  "music.bs_loop4": {"sounds": [{"name": "omori:music/bs_loop4", "stream": true, "pitch": 0.7, "volume": 0.6}]},
+  "music.bs_friend1": {"sounds": [{"name": "omori:music/bs_friend1", "stream": true}]},
   "music.bs_friend2": {"sounds": [{"name": "omori:music/bs_friend2", "stream": true}]},
   "music.bs_numbered": {"sounds": [{"name": "omori:music/bs_numbered", "stream": true}]},
   "music.bs_orchard": {"sounds": [{"name": "omori:music/bs_orchard", "stream": true}]},

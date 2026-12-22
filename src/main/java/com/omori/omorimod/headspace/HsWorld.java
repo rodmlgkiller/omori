@@ -25,6 +25,8 @@ import java.util.Set;
 public final class HsWorld {
 
     public static final int PIECE = 8192, PIECE_CENTRE = 4096;
+    /** The inside of the ELEVATOR's tree house (tools/church/TreeHouse). */
+    public static final int TREE_HOUSE = 462;
 
     /** A map laid in a piece, its tiles offX, offY from the piece's. */
     public record Placement(int map, int piece, int offX, int offY, int y) {
@@ -115,13 +117,15 @@ public final class HsWorld {
         // (Those that lay elsewhere once, last: LAID_BEFORE.)
         List<Integer> order = new ArrayList<>();
         for (int id : Headspace.MAPS) {
-            if (java.util.Arrays.stream(LAID_BEFORE).noneMatch(was -> was[0] == id)) {
+            if (id != TREE_HOUSE && java.util.Arrays.stream(LAID_BEFORE).noneMatch(was -> was[0] == id)) {
                 order.add(id);
             }
         }
         for (int[] was : LAID_BEFORE) {
             order.add(was[0]);
         }
+        // (Come after all of them were laid in worlds already made: the last, theirs where they were.)
+        order.add(TREE_HOUSE);
         for (int start : order) {
             if (PLACED.containsKey(start)) {
                 continue;

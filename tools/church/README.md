@@ -140,6 +140,22 @@ two blocks a tile, 16 px a block.
 that view only is right. The marks the art leaves on a floor that goes on (the round cliffs' edges, above) only show
 from other places: from above (`Tops`), from low and from the sides (`Look`, then in the game).
 
+- `BasilMound`'s hill since 2026-12-22 (the user's "es demasiado cuadrada podrias redondearla mas"): a dome of columns half
+  a block wide on an oval foot (`dome()`), the roof over the way in stepping down with it (`ROOF_TOPS`); the way in's sides
+  flush with the hill's first columns, so that nothing of the inside is seen between them. The tree the user pointed at
+  (thing at 385, 1698 of map 96) is left out there; `BasilStages` follows.
+- `ShoeGrass.java` (97 and its later looks): the OLD SHOE's sole drawn again where the grass before it was cut with it.
+- `Recut.java` (BLACK SPACE's flat maps 445, 448, 454, 458, 459, 460, 463, 464, 505, 506, 508; 2026-12-22): every kind of
+  thing is a stamp (a rectangle of a tileset's tiles, as OMORI's mappers laid it), so that each tree, fence, pole, flower
+  or body stands by itself on its own foot, with the ground of OMORI's other layers whole under it; and
+  `headspace/<id>_moving.json` / `.png`: which tiles of the ground move, from the tilesets' own animations. It replaces
+  `tools/headspace/Watermelon.java` for 458. Fences are style 19 (rails and pales as drawn, thick), lying bodies and
+  frames style 20.
+- `TreeHouse.java` (460's tree house and 462, its inside; 2026-12-22): outside a model on the top deck (`"builtArea"`
+  22, 10 to 23, 10), whose front is OMORI's drawing and whose sides, back and roof are made of its boards and tiles;
+  inside a room of OMORI's own tiles, its things boxes with their drawn tops and fronts, and what each says when used
+  (`blackspace/insides.json`).
+
 ## Running them
 
 They need a folder with OMORI's files as in the repo (`maps/map455.json`, `maps/map456.json`, `maps/map96.json`,
@@ -156,6 +172,9 @@ earth pictures, the maps' grass tiles and things), so they are run from the repo
     java -cp "cls;gson.jar" BasilCave <omoriFiles> <outDir> [src/main/resources/assets/omori] [write]  # the same for map 97
     java -cp "cls;gson.jar" BasilHouse <omoriFiles> <outDir> [src/main/resources/assets/omori] [write] # the same for map 98
     java -cp "cls;gson.jar" BasilStages <omoriFiles> <outDir> [src/main/resources/assets/omori]        # 96, 97 and 98 as they get later (always writes; after the three above)
+    java tools/church/ShoeGrass.java src/main/resources/assets/omori/textures/headspace                # after BasilStages
+    java -cp "cls;gson.jar" Recut <omoriFiles> src/main/resources/assets/omori <map>                   # from the map's data as Hs leaves it
+    java -cp "cls;gson.jar" TreeHouse <omoriFiles> <outDir> [src/main/resources/assets/omori] [write]  # after Recut for 460
     java -cp "cls;gson.jar" Look <inside|outside|basil|cave|house> <omoriFiles> <out.png> <bright> <columns> (x y z yaw pitch fov)...
     java -cp "cls;gson.jar" Tops <inside|outside|basil|cave|house> <omoriFiles> <out.png>
     java -cp "cls;gson.jar" MapRender <omoriFiles> <mapId> <outDir> [x,y ...]

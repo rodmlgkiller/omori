@@ -404,6 +404,10 @@ public final class BlackSpaceClient {
                 if (sequence.map() == 458) {
                     // WATERMELON's: a view (a sky over a far wood), its wood's foot at the eye's height; twice round.
                     SkyBox.horizon(sky, buffers, texture, 2, 600);
+                } else if (sequence.map() == 463) {
+                    // RAFT's: a view too (its wood over a lake; once round, its two ends join): its wood's foot at the eye's
+                    // height, black under it (the user, 2026-12-22: "el background esta mal loopeado").
+                    SkyBox.horizon(sky, buffers, texture, 1, 768, 768);
                 } else {
                     // One face before the camera, as OMORI's own (the user's, 2026-12-12: "no puede ser simplemente una cara?").
                     SkyBox.face(sky, buffers, texture, event.getCamera(), event.getProjectionMatrix(), dx, dy);

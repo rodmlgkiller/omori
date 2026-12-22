@@ -74,8 +74,8 @@ public class WhiteSpaceObjectRenderer implements BlockEntityRenderer<WhiteSpaceO
                        int light, int overlay) {
         WhiteSpaceObject object = entity.object();
         boolean black = BlackSpaceClient.inBlackSpace();
-        if (black && BlackSpace.hiddenFor(Minecraft.getInstance().player, entity.getBlockPos(), object)) {
-            // (Not there for this player: a door it went through, the BLACK KEY it took.)
+        if (BlackSpace.hiddenFor(Minecraft.getInstance().player, entity.getBlockPos(), object)) {
+            // (Not there for this player: a door it went through, the BLACK KEY it took; in WHITE SPACE, MEWO cut open.)
             return;
         }
         inverted = black && object != WhiteSpaceObject.BLACK_KEY

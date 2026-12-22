@@ -188,7 +188,9 @@ new ones once it is started again.
 
       java tools/headspace/NoBlack.java <omori/src/main/resources/assets/omori> 451
 
-- `Watermelon.java`: WATERMELON (458) cut again: every tree OMORI's own stamp, by itself, its inside black; its tufts
+- `NoBasils.java` (2026-12-22): BASIL and STRANGER out of `blackspace/sequences.json` and `insides.json`, as the user
+  asked; run it after `Bs.java`, which writes them back.
+- `Watermelon.java` (since 2026-12-22 `tools/church/Recut.java` does it, its tufts one by one): WATERMELON (458) cut again: every tree OMORI's own stamp, by itself, its inside black; its tufts
   standing; nothing drawn on its ground; its clouds kept. It rewrites `headspace/458.json`'s things and
   `458_things.png` / `458.png`. Run it after `Hs` for that map (it needs `maps/map458.json`, `maps/BS_BasilDeathTrap.json`
   and that tileset's picture in the work dir):

@@ -88,9 +88,9 @@ public final class HeadspaceGrounds {
     private static ResourceLocation make(HsMap map, int variant) {
         ResourceLocation file = file(map.key, "");
         boolean decor = map.things.stream().anyMatch(HsMap.Thing::decor);
-        // (Water: the Vast Forest's own maps only, not BLACK SPACE's.)
+        // (The forest's water: the Vast Forest's own maps only; what moves of BLACK SPACE's is in its own list of tiles.)
         boolean forest = Headspace.levelOf(map.id) == Headspace.LEVEL;
-        if (!decor && !forest) {
+        if (!decor && !forest && !HeadspaceWater.moves(map)) {
             return file;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -106,7 +106,7 @@ public final class HeadspaceGrounds {
                 ERASED.put(map.key, erased);
             }
             patch(ground, variant);
-            int[] under = forest ? HeadspaceWater.cutOut(map, ground) : null;
+            int[] under = HeadspaceWater.cutOut(map, ground, forest);
             if (under != null) {
                 UNDER.put(name(map, variant), under);
             }

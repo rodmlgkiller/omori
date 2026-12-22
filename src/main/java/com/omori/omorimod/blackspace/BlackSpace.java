@@ -185,7 +185,6 @@ public final class BlackSpace {
         MEWO_YES.remove(player.getUUID());
         BUTLER_TALKS.remove(player.getUUID());
         LATER.remove(player.getUUID());
-        KEY_IN.remove(player.getUUID());
         SPIDER.remove(player.getUUID());
         RIDING.remove(player.getUUID());
     }
@@ -208,7 +207,14 @@ public final class BlackSpace {
      * through, the door to SNOWY HILL before its time, the BLACK KEY once taken.
      */
     public static boolean hiddenFor(@Nullable Player player, BlockPos pos, WhiteSpaceObject object) {
-        if (player == null || !isIn(player.level())) {
+        if (player == null) {
+            return false;
+        }
+        if (object == WhiteSpaceObject.MEWO && WhiteSpace.isIn(player.level())) {
+            // (MEWO, cut open in CAT DISSECTION: not in WHITE SPACE any more for that OMORI; the user, 2026-12-22.)
+            return JuiceUtil.isOmori(player) && progress(player).mewoCut();
+        }
+        if (!isIn(player.level())) {
             return false;
         }
         BlackSpaceProgress progress = progress(player);
@@ -434,13 +440,6 @@ public final class BlackSpace {
         RIDING.remove(player.getUUID());
         if (sequence.spider() != null) {
             SPIDER.put(player.getUUID(), new long[SPIDER_STATE]);
-        }
-        if (sequence.keyIn() != null) {
-            // Which of them the BLACK KEY is in, this time.
-            List<BlackSpaceSequence.Event> in = sequence.events().stream().filter(e -> e.name().equals(sequence.keyIn())).toList();
-            if (!in.isEmpty()) {
-                KEY_IN.put(player.getUUID(), in.get(player.getRandom().nextInt(in.size())).key(sequence.map()));
-            }
         }
         // (The screen as dark as the darkest of its mirrors broken: TWOSIDE.)
         int[] darkest = null;
@@ -740,6 +739,10 @@ public final class BlackSpace {
         BlackSpaceSequence.After now = stage == 0 ? null : event.after().stage(stage);
         boolean after = now != null;
         play(player, after ? now.sound() : event.sound());
+        if (!after && event.name().equals("omoriWeb")) {
+            // (SPIDER's web cut: OMORI's knife.)
+            player.playNotifySound(ModSounds.SKILL_STAB.value(), SoundSource.PLAYERS, 0.9F, 1);
+        }
         List<String[]> lines = after ? now.lines() : event.lines();
         // (Once used like this, on to what it is next; one counting up, only once it has counted up to so many.)
         boolean onward = after && now.next() != null;
@@ -782,10 +785,10 @@ public final class BlackSpace {
                         new Vec3(event.tint()[0], event.tint()[1], event.tint()[2])));
             }
         }
-        if (event.after() != null && !after && event.key(sequence.map()).equals(KEY_IN.get(player.getUUID()))
+        if (event.after() != null && !after && event.name().equals(sequence.keyIn()) && keyIn(player, sequence) == null
                 && !progress(player).keyFound(sequence.index())) {
-            // The one the BLACK KEY was in: once broken open, "You got a KEY."
-            KEY_IN.remove(player.getUUID());
+            // The BLACK KEY was in the last of them left (the user, 2026-12-22: "la ultima sandia que rompas te debe notificar
+            // que tienes la key"; OMORI puts it in one of them): once broken open, "You got a KEY."
             later(player, 15, () -> {
                 set(player, progress(player).withKeyFound(sequence.index()));
                 keySound(player);
@@ -1184,15 +1187,15 @@ public final class BlackSpace {
         return at == null ? -1 : (int) at[3];
     }
 
-    /** Which event each player's BLACK KEY is in this time (WATERMELON: one of its melons; BlackSpaceSequence.keyIn). */
-    private static final Map<UUID, String> KEY_IN = new HashMap<>();
     /** "You got a KEY." */
     private static final String[] KEY_LINE = {"", "blackspace.omori.dw_map_of_truth.message_53"};
 
-    /** For tests: which event the player's BLACK KEY is in, or null. */
+    /** One of what the BLACK KEY is in there (WATERMELON's melons: the last broken) that player has not broken yet, or null. */
     @Nullable
-    public static String keyIn(Player player) {
-        return KEY_IN.get(player.getUUID());
+    public static String keyIn(Player player, BlackSpaceSequence sequence) {
+        Set<String> switched = SWITCHED.getOrDefault(player.getUUID(), Set.of());
+        return sequence.events().stream().filter(e -> e.name().equals(sequence.keyIn())).map(e -> e.key(sequence.map()))
+                .filter(k -> !switched.contains(k)).findFirst().orElse(null);
     }
 
     /** Whether a player is where STAB is its way out (CAT DISSECTION): there at any time, back to BLACK SPACE's room. */

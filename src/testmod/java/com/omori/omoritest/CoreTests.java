@@ -2477,8 +2477,8 @@ final class CoreTests {
         // turning to whoever looks: "que sean todas modelos 2d con profundidad [...] y que sigan la camara del jugador"),
         // standing on the desk's tile 13,9, its ground raised 9 px for it; no thing a pixel thick any more.
         until(5, "the desk's candle a thing of style 14 at 428,293 (7x13, the floor candles' picture), none thin, the desk's tile 13,9 raised 9 px", () -> Headspace.map(98).things.stream()
-                .anyMatch(t -> t.decor() && !t.thin() && t.left() == 428 && t.top() == 293 && t.w() == 7 && t.h() == 13)
-                && Headspace.map(98).things.stream().noneMatch(com.omori.omorimod.headspace.HsMap.Thing::thin) && Math.abs(Headspace.map(98).raised(13, 9) - 9 / 16F) < 1e-4F);
+                .anyMatch(t -> t.decor() && t.left() == 428 && t.top() == 293 && t.w() == 7 && t.h() == 13)
+                && Headspace.map(98).things.stream().noneMatch(com.omori.omorimod.headspace.HsMap.Thing::table) && Math.abs(Headspace.map(98).raised(13, 9) - 9 / 16F) < 1e-4F);
         serverCheck(1, "only air over tile 10,8 (the user's ghost collision at 69652.62 1.00 18.30: BASIL_SOMETHING, a talk event, had been read as a way to map 148 and sealed)", player -> {
             HsWorld.Placement at = HsWorld.placement(98);
             boolean air = true;
@@ -2524,7 +2524,7 @@ final class CoreTests {
             var built = com.omori.omorimod.headspace.HeadspaceBlocks.BUILT.get();
             int pots = 0, potsOpen = 0;
             for (var thing : Headspace.map(98).things) {
-                if (!thing.decor() || thing.thin()) continue;
+                if (!thing.decor()) continue;
                 pots++;
                 var pot = player.level().getBlockState(new BlockPos(at.blockX(0) + Math.floorDiv(thing.left() + thing.w() / 2, 16), at.y() + 1, at.blockZ(0) + Math.floorDiv(thing.planeZ() + 1, 16)));
                 potsOpen += pot.is(built) ? 0 : 1;

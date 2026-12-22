@@ -43,6 +43,8 @@
   "music.bs_nawa": {"track": 142, "title": "Nawa", "composer": "Pedro Silva", "seconds": 84.38, "disc": "dark"},
   "music.bs_white_pillars": {"track": 143, "title": "White Pillars", "composer": "Pedro Silva", "seconds": 182.16, "disc": "dark"},
   "music.bs_jungle_cruise": {"track": 144, "title": "Come and See", "composer": "Pedro Silva", "seconds": 142.65, "disc": "dark"},
+  "music.bs_loop4": {"track": 0, "title": "Tree House", "composer": "OMORI (bs_loop4)", "seconds": 10.51, "disc": "dark"},
+  "music.bs_friend1": {"track": 145, "title": "Friends.", "composer": "Pedro Silva", "seconds": 58.64, "disc": "dark"},
   "music.bs_friend2": {"track": 146, "title": "Friendsssssss.", "composer": "Pedro Silva", "seconds": 124.8, "disc": "dark"},
   "music.bs_orchard": {"track": 147, "title": "Orchard", "composer": "Pedro Silva", "seconds": 53.31, "disc": "dark"},
   "music.bs_temple": {"track": 148, "title": "Temple", "composer": "Pedro Silva", "seconds": 125.22, "disc": "dark"},

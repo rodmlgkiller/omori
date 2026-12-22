@@ -93,9 +93,15 @@ public final class SkyBox {
      * foot ({@code footRow}, pixels down it) at the eye's height; over its top its top's own colour, under its foot black.
      */
     public static void horizon(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, int round, int footRow) {
+        horizon(pose, buffers, texture, round, footRow, Integer.MAX_VALUE);
+    }
+
+    /** The same, only down to a row of the picture (what is under it of the picture is not of the view), black under it. */
+    public static void horizon(PoseStack pose, MultiBufferSource.BufferSource buffers, ResourceLocation texture, int round, int footRow, int lastRow) {
         lastForTests = 3;
         int[] size = SIZES.computeIfAbsent(texture, SkyBox::size);
-        float tall = 360F / round * size[1] / size[0], top = tall * footRow / size[1], bottom = top - tall;
+        float shown = Math.min(1, (float) lastRow / size[1]);
+        float tall = 360F / round * size[1] / size[0] * shown, top = 360F / round * footRow / size[0], bottom = top - tall;
         flat(pose, buffers, top - 1, 90, size[3], size[3]);
         flat(pose, buffers, -90, bottom + 1, 0, 0);
         RenderType type = BLENDED.computeIfAbsent(texture, RedSpaceRenderTypes::skyBlended);
@@ -105,7 +111,7 @@ public final class SkyBox {
         for (int j = 0; j < rows; j++) {
             float p0 = bottom + tall * j / rows, p1 = bottom + tall * (j + 1) / rows;
             // (Half a pixel in from its edges: the picture is not gone round into its other edge.)
-            float v0 = Mth.clamp(1 - (float) j / rows, 0.5F / size[1], 1 - 0.5F / size[1]), v1 = Mth.clamp(1 - (float) (j + 1) / rows, 0.5F / size[1], 1 - 0.5F / size[1]);
+            float v0 = Mth.clamp(shown * (1 - (float) j / rows), 0.5F / size[1], 1 - 0.5F / size[1]), v1 = Mth.clamp(shown * (1 - (float) (j + 1) / rows), 0.5F / size[1], 1 - 0.5F / size[1]);
             for (int i = 0; i < AROUND; i++) {
                 float u0 = (float) i / AROUND * round, u1 = (float) (i + 1) / AROUND * round;
                 point(c, m, i, p0, u0, v0, 255);

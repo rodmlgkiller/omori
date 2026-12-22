@@ -82,6 +82,10 @@ public final class WhiteSpaceStory {
             NeighborsStory.use(player, object, pos);
             return;
         }
+        if (com.omori.omorimod.blackspace.BlackSpace.hiddenFor(player, pos, object)) {
+            // (MEWO, cut open: not there for them.)
+            return;
+        }
         ServerLevel level = player.serverLevel();
         WhiteSpaceProgress progress = progress(player);
         // The HANGMAN done (WELCOME TO BLACK SPACE): the LAPTOP leads there (map 87's event 3, page 6).

@@ -107,6 +107,18 @@ public final class BlackSpaceScene {
             jumpCount = 0;
         }
 
+        /**
+         * Where someone stands who is on no tile's middle (OMORI, walking as in Minecraft): going to the middle of the tile
+         * it is on. (OMORI's moves go from tile to tile: from between two, "to (10, 24)" was never there, OMORI going to and
+         * fro past it for ever and the scene never over; the user, 2026-12-22: "la animacion bugea al jugador y mantiene las
+         * teclas presionadas del jugador al iniciar la animacion".)
+         */
+        void standing(float tx, float ty) {
+            at(Math.round(tx), Math.round(ty));
+            realX = tx;
+            realY = ty;
+        }
+
         boolean moving() {
             return jumpCount > 0 || realX != x || realY != y;
         }
@@ -130,6 +142,8 @@ public final class BlackSpaceScene {
         final Set<Integer> switches = new HashSet<>();
         int pc, wait;
         boolean saying, started, pending, over, followerThere = true;
+        /** Whether who goes along in it ("follower") is there of its own, before it begins too. */
+        boolean waits;
         @Nullable
         String waitingFor;
         long ticked;
@@ -181,6 +195,18 @@ public final class BlackSpaceScene {
                 a.needsSwitch = o.has("needsSwitch") ? o.get("needsSwitch").getAsInt() : 0;
                 actors.put(a.id, a);
             }
+            if (scene.has("follower")) {
+                // (Who is in it with nobody having brought him: PLAYGROUND's BASIL, waiting there.)
+                JsonObject o = scene.getAsJsonObject("follower");
+                Actor a = new Actor("follower", "", true);
+                a.looks(o);
+                a.dir = o.get("dir").getAsInt();
+                a.pattern = a.standing = 1;
+                a.speed = PLAYER_SPEED;
+                a.at(o.get("x").getAsInt(), o.get("y").getAsInt());
+                actors.put(a.id, a);
+                waits = true;
+            }
         }
 
         boolean shown(Actor a) {
@@ -188,7 +214,7 @@ public final class BlackSpaceScene {
                 return false;
             }
             if (a.id.equals("follower")) {
-                return started && followerThere;
+                return (started || waits) && followerThere;
             }
             return (a.needsVar == null || vars.getOrDefault(a.needsVar[0], 0) >= a.needsVar[1])
                     && (a.needsSwitch == 0 || switches.contains(a.needsSwitch)) && a.opacity > 0;
@@ -339,7 +365,7 @@ public final class BlackSpaceScene {
             p.started = true;
             p.ticked = now;
             Actor follower = new Actor("follower", "", true);
-            BlackSpaceSequence.Sprite looks = sequence == null ? null : BlackSpaceClient.followerLooks(sequence);
+            BlackSpaceSequence.Sprite looks = sequence == null || p.waits ? null : BlackSpaceClient.followerLooks(sequence);
             if (looks != null) {
                 follower.sheet = looks.sheet();
                 follower.sw = looks.sw();
@@ -353,14 +379,19 @@ public final class BlackSpaceScene {
                 follower.speed = PLAYER_SPEED;
                 Vec3 at = BlackSpaceClient.followerAt();
                 Vec3 from = at != null ? at : mc.player.position();
-                follower.at(Headspace.tileX(p.map, from.x) - 0.5F, Headspace.tileY(p.map, from.z) - 0.5F);
+                follower.standing(Headspace.tileX(p.map, from.x) - 0.5F, Headspace.tileY(p.map, from.z) - 0.5F);
                 p.actors.put("follower", follower);
             }
             Actor player = new Actor("player", "", false);
             player.speed = PLAYER_SPEED;
-            player.at(Headspace.tileX(p.map, mc.player.getX()) - 0.5F, Headspace.tileY(p.map, mc.player.getZ()) - 0.5F);
+            player.standing(Headspace.tileX(p.map, mc.player.getX()) - 0.5F, Headspace.tileY(p.map, mc.player.getZ()) - 0.5F);
             player.dir = 8;
             p.actors.put("player", player);
+            if (!p.film) {
+                // (Whatever he was doing, over: no key held on into it, no step nor jump of his going on under it.)
+                net.minecraft.client.KeyMapping.releaseAll();
+                still(mc.player);
+            }
         }
         if (p.started && (!p.over || p.actors.values().stream().anyMatch(a -> a.repeat))) {
             // (Over, but someone going on and on: RAFT STUMP's raft down its river.)
@@ -660,8 +691,35 @@ public final class BlackSpaceScene {
             return;
         }
         HsWorld.Placement place = HsWorld.placement(p.map);
-        mc.player.setPos(place.blockX(0) + 2 * (a.realX + 0.5), mc.player.getY(), place.blockZ(0) + 2 * (a.realY + 0.5));
-        mc.player.setYRot(a.dir == 8 ? 180 : a.dir == 2 ? 0 : a.dir == 4 ? 90 : -90);
+        var player = mc.player;
+        player.setPos(place.blockX(0) + 2 * (a.realX + 0.5), player.getY(), place.blockZ(0) + 2 * (a.realY + 0.5));
+        player.setYRot(a.dir == 8 ? 180 : a.dir == 2 ? 0 : a.dir == 4 ? 90 : -90);
+        // (He is there now, not on his way there from where the last tick left him: he shook, seen so.)
+        player.xo = player.xOld = player.getX();
+        player.zo = player.zOld = player.getZ();
+        player.yRotO = player.yHeadRot = player.yHeadRotO = player.yBodyRot = player.yBodyRotO = player.getYRot();
+    }
+
+    /** Nothing of his own moving him any more (he falls, if he was in the air). */
+    private static void still(net.minecraft.client.player.LocalPlayer player) {
+        player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
+        player.xxa = player.zza = 0;
+        player.setSprinting(false);
+    }
+
+    /** Each tick of a scene (not a ride: see watch): OMORI still but for where his actor takes him, his legs walking then. */
+    @SubscribeEvent
+    public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        Played p = played;
+        if (p == null || p.film || mc.player == null || !cinematic()) {
+            return;
+        }
+        still(mc.player);
+        Actor a = p.actors.get("player");
+        if (a != null && a.jumpCount <= 0 && a.moving()) {
+            mc.player.walkAnimation.update(1, 0.4F);
+        }
     }
 
     /**
@@ -711,7 +769,11 @@ public final class BlackSpaceScene {
     @Nullable
     private static Marker eye;
     /** With no one else's to be on: on OMORI, from so far south (tiles). */
-    private static final int FILM_BACK = 6;
+    private static final int FILM_BACK = 5;
+    /** ...and so high over his feet (blocks). */
+    private static final float FILM_UP = 8;
+    /** So far to one side and so high, to see past OMORI (blocks). */
+    private static final float PAST_SIDE = 5.5F, PAST_UP = 5;
     /** The camera so high over the ground where whoever it is on stands, looking at them this high (blocks). */
     private static final float EYE_UP = 2.6F, LOOK_UP = 1.0F;
 
@@ -763,7 +825,11 @@ public final class BlackSpaceScene {
         HsWorld.Placement place = HsWorld.placement(p.map);
         double x = place.blockX(0) + 2 * (on.realX + 0.5), z = place.blockZ(0) + 2 * (on.realY + 0.5);
         double ground = place.y() + 1 + 2 * Headspace.map(p.map).level(Math.round(on.realX), Math.round(on.realY));
-        Vec3 from = new Vec3(x, ground + EYE_UP, z + 2 * back), look = new Vec3(x, ground + LOOK_UP, z);
+        // (On OMORI himself: from higher up, as OMORI's screen looks down on it, or his own back hides who is before him.)
+        // (On another with OMORI there too: from one side and higher, or his back hides who he is talking to.)
+        boolean past = p.camera != null && p.actors.containsKey("player");
+        Vec3 from = new Vec3(x + (past ? PAST_SIDE : 0), ground + (p.camera == null ? FILM_UP : past ? PAST_UP : EYE_UP), z + 2 * back);
+        Vec3 look = new Vec3(x, ground + LOOK_UP, z - (p.camera != null ? 0 : 4));
         Vec3 to = look.subtract(from);
         eye.moveTo(from.x, from.y, from.z, (float) Math.toDegrees(Math.atan2(-to.x, to.z)),
                 (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));

@@ -188,6 +188,11 @@ public final class HeadspaceWater {
         return MOVING.computeIfAbsent(id, HeadspaceWater::read).orElse(null);
     }
 
+    /** Whether a map has moving tiles of its own. */
+    public static boolean moves(HsMap map) {
+        return moving(map.key) != null;
+    }
+
     private static Optional<Moving> read(String id) {
         Minecraft mc = Minecraft.getInstance();
         ResourceLocation json = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "headspace/" + id + "_moving.json");
@@ -325,11 +330,12 @@ public final class HeadspaceWater {
     /**
      * A ground's moving tiles as it shows them (each pixel as its tiles first draw it there), on the tiles whose own picture
      * is drawn flat and nowhere else (HeadspaceAnchorRenderer#ownPictureFlat), made see-through for them moving under it:
-     * the map's own (Moving.java's), then the forest's water on the tiles left. What each tile has under it (NONE, LOOSE,
+     * the map's own (Moving.java's; BLACK SPACE's: tools/church/Recut.java's), then, in the Vast Forest, the forest's water
+     * on the tiles left. What each tile has under it (NONE, LOOSE,
      * or a kind; index y * width + x), null if none has any.
      */
     @Nullable
-    static int[] cutOut(HsMap map, NativeImage ground) {
+    static int[] cutOut(HsMap map, NativeImage ground, boolean forest) {
         int[] under = new int[map.width * map.height];
         Arrays.fill(under, NONE);
         boolean any = false;
@@ -358,7 +364,7 @@ public final class HeadspaceWater {
                 }
             }
         }
-        NativeImage water = frames();
+        NativeImage water = forest ? frames() : null;
         if (water == null) {
             return any ? under : null;
         }
