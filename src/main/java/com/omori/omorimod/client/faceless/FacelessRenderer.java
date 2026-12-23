@@ -24,13 +24,15 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * MEAT ROOM's faceless ones: OMORI's mannequins walking (bs_mannequins), and half out of a hole, their arms on its edge
- * (bs_faceless: tools/headspace/FacelessArt), rising out of it, trembling; let go, falling down it. As KEL?, AUBREY? and
+ * (bs_faceless: tools/headspace/FacelessArt), rising out of it, trembling; let go, falling down it; running, diving at OMORI,
+ * on top of it. As KEL?, AUBREY? and
  * HERO? are drawn (GlitchSprites).
  */
 @EventBusSubscriber(modid = OmoriMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public class FacelessRenderer extends MobRenderer<FacelessMob, EntityModel<FacelessMob>> {
 
-    private static final ResourceLocation WALKING = FriendRenderer.sheet("bs_mannequins"), CLIMBING = FriendRenderer.sheet("bs_faceless");
+    private static final ResourceLocation WALKING = FriendRenderer.sheet("bs_mannequins"), CLIMBING = FriendRenderer.sheet("bs_faceless"),
+            RUNNING = FriendRenderer.sheet("bs_faceless_run"), DIVING = FriendRenderer.sheet("bs_faceless_dive");
     private static final int CELL = 32;
     private static final int[] STEPS = {0, 1, 2, 1};
     /** Half out: the rows of its cell under the floor's edge, by the side seen. */
@@ -88,7 +90,8 @@ public class FacelessRenderer extends MobRenderer<FacelessMob, EntityModel<Facel
         double along = 0, up = 0;
         float shake = 0;
         int step;
-        boolean half = false;
+        boolean half = false, flat = false, runs = false;
+        int below = -1;
         switch (entity.state()) {
             case CLIMB -> {
                 half = true;
@@ -114,13 +117,55 @@ public class FacelessRenderer extends MobRenderer<FacelessMob, EntityModel<Facel
                 along = 0.45 * Mth.sin(Mth.PI * Math.min(1, age / FacelessMob.HIT_TICKS));
                 step = 2;
             }
-            default -> step = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo) > 0.015 ? STEPS[(int) (ticks * FacelessMob.QUICKER / 4) % 4] : 1;
+            case GRAB -> {
+                // (Out of it at once, both its hands round OMORI's leg, pulling at it.)
+                half = true;
+                float k = Math.min(1, age / 4), out = 1 - (1 - k) * (1 - k);
+                along = edge * out + 0.05 * Mth.sin(age * 0.6F);
+                up = -1.3 * (1 - out);
+                step = 0;
+                shake = 0.03F;
+            }
+            case CROUCH -> {
+                along = -0.12 * Math.min(1, age / 5);
+                up = -0.12 * Math.min(1, age / 5);
+                step = 1;
+                shake = 0.05F;
+            }
+            case DIVE -> {
+                flat = true;
+                up = 0.35;
+                step = 0;
+            }
+            case MISS -> {
+                flat = true;
+                step = (int) (age / 5) % 2;
+                shake = age < 4 ? 0.04F : 0;
+            }
+            case PIN -> {
+                // (Its legs past OMORI, unseen: its arms on it, its face over it; its blow a lurch at it.)
+                half = true;
+                float blow = entity.getAttackAnim(partialTick);
+                along = 0.16 * Mth.sin(Mth.PI * blow) + 0.03 * Mth.sin(age * 0.5F);
+                up = -0.16 + 0.04 * Mth.sin(age * 0.35F) - 0.1 * Mth.sin(Mth.PI * blow);
+                step = blow > 0 ? 1 : (int) (age / 9) % 2;
+                below = 2;
+            }
+            default -> {
+                boolean goes = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo) > 0.015;
+                runs = goes && entity.runs();
+                step = runs ? (int) (ticks / 1.15F) % 8 : goes ? STEPS[(int) (ticks * FacelessMob.QUICKER / 4) % 4] : 1;
+            }
         }
         Vec3 off = new Vec3(way.x * along, up, way.z * along), there = at.add(off);
         int side = GlitchSprites.side(entity, partialTick, camera, there);
         FacelessMob.Who who = entity.who();
-        GlitchSprites.Frame frame = half
-                ? new GlitchSprites.Frame(CLIMBING, 480, 128, (who.ordinal() * 3 + step) * CELL, side * CELL, CELL, BELOW[side])
+        // (Laid flat, seen from its sides; from before and behind, its head and arms coming, as one swims.)
+        boolean across = side == 1 || side == 2;
+        GlitchSprites.Frame frame = half || flat && !across
+                ? new GlitchSprites.Frame(CLIMBING, 480, 128, (who.ordinal() * 3 + step) * CELL, side * CELL, CELL, below >= 0 ? below : BELOW[side])
+                : flat ? new GlitchSprites.Frame(DIVING, 320, 64, (who.ordinal() * 2 + step) * CELL, (side - 1) * CELL, CELL, 1)
+                : runs ? new GlitchSprites.Frame(RUNNING, 1280, 128, (who.ordinal() * 8 + step) * CELL, side * CELL, CELL, 1)
                 : new GlitchSprites.Frame(WALKING, 384, 256, (who.column + step) * CELL, (who.row + side) * CELL, CELL, 1);
         pose.pushPose();
         pose.translate(off.x, off.y, off.z);

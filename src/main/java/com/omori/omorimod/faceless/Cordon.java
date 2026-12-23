@@ -232,10 +232,10 @@ public final class Cordon {
      *
      * @param ones    where they are ({x, z})
      * @param chasing which of them were going straight for it
-     * @param pace    how fast they walk (blocks a second)
+     * @param pace    how fast each of them goes (blocks a second)
      * @param room    the room's floor: {least x, least z, most x, most z}
      */
-    public static double[][] posts(Runner runner, double[][] ones, boolean[] chasing, double pace, double[] room) {
+    public static double[][] posts(Runner runner, double[][] ones, boolean[] chasing, double[] pace, double[] room) {
         double[][] posts = new double[ones.length][];
         double[] far = new double[ones.length];
         for (int i = 0; i < ones.length; i++) {
@@ -250,11 +250,11 @@ public final class Cordon {
         free.removeAll(chasers);
         // Near it: to where they meet (one after it too, if OMORI is coming its way).
         for (int i : chasers) {
-            posts[i] = meets(runner, ones[i], pace, room);
+            posts[i] = meets(runner, ones[i], pace[i], room);
         }
         for (int i : List.copyOf(free)) {
             if (far[i] < LUNGE) {
-                double[] at = meets(runner, ones[i], pace, room);
+                double[] at = meets(runner, ones[i], pace[i], room);
                 if (at != null) {
                     posts[i] = at;
                     free.remove((Integer) i);
@@ -276,8 +276,8 @@ public final class Cordon {
                         if (row == 0 && t - last < AFTER - 1e-6 || taken.stream().anyMatch(o -> far(o, post) < APART * 0.95)) {
                             continue;
                         }
-                        int who = nearest(free, ones, post);
-                        if (who >= 0 && far(ones[who], post) / pace <= t - EARLY) {
+                        int who = nearest(free, ones, pace, post);
+                        if (who >= 0 && far(ones[who], post) / pace[who] <= t - EARLY) {
                             posts[who] = post;
                             taken.add(post);
                             free.remove((Integer) who);
@@ -307,7 +307,7 @@ public final class Cordon {
                     }
                 }
             }
-            int who = nearest(free, ones, post);
+            int who = nearest(free, ones, pace, post);
             posts[who] = post;
             there.add(post);
             free.remove((Integer) who);
@@ -315,8 +315,9 @@ public final class Cordon {
         return posts;
     }
 
-    private static int nearest(List<Integer> free, double[][] ones, double[] to) {
-        return free.stream().min(Comparator.comparingDouble(i -> Math.hypot(ones[i][0] - to[0], ones[i][1] - to[1]))).orElse(-1);
+    /** The one of them that would be there first, or -1. */
+    private static int nearest(List<Integer> free, double[][] ones, double[] pace, double[] to) {
+        return free.stream().min(Comparator.comparingDouble(i -> Math.hypot(ones[i][0] - to[0], ones[i][1] - to[1]) / pace[i])).orElse(-1);
     }
 
     /** Where one of them would meet it soonest, or null: not soon. */

@@ -28,13 +28,18 @@ import java.util.EnumSet;
  * One of MEAT ROOM's faceless ones (the user, 2026-12-23): half out of one of the floor's holes, its arms on the edge,
  * trembling for some seconds as it heaves itself up; hit meanwhile, it cries out and falls into the nothing below; else it
  * jumps out, and walks after whoever of OMORI's is nearest, to hit it, or to where it shuts its way (Cordon). Hurt and beaten as KEL?, AUBREY? and HERO?
- * (foe/GlitchingFoe). Climbing and falling it stays where its hole is: its picture alone goes up and down
+ * (foe/GlitchingFoe). Those that learn to (MeatRoom) run; one that runs, ten seconds after it came, dives at OMORI, and holds
+ * it down if it gets it; and one may come out of a hole OMORI steps on, holding its leg (Grip). Climbing and falling it stays where its hole is: its picture alone goes up and down
  * (client/faceless/FacelessRenderer).
  */
 public class FacelessMob extends GlitchingFoe {
 
     public enum State {
-        CLIMB, FALL, JUMP, WALK, HIT
+        CLIMB, FALL, JUMP, WALK, HIT,
+        /** Half out of the hole OMORI has stepped on, its leg held. */
+        GRAB,
+        /** Down to dive; diving; on the floor, OMORI missed; on top of OMORI. */
+        CROUCH, DIVE, MISS, PIN
     }
 
     /** Whom it was: where its walking frames are in the mannequins' sheet (their first's column and row). */
@@ -52,6 +57,8 @@ public class FacelessMob extends GlitchingFoe {
     private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(FacelessMob.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> WHO = SynchedEntityData.defineId(FacelessMob.class, EntityDataSerializers.INT);
 
+    private static final EntityDataAccessor<Boolean> RUNS = SynchedEntityData.defineId(FacelessMob.class, EntityDataSerializers.BOOLEAN);
+
     /** Up to half out of its hole (ticks); how long it falls; the blow: when it lands, when it is over, the wait after it. */
     public static final int RISES = 14, FALLS = 26, HITS = 5, HIT_TICKS = 12;
     private static final int HIT_WAIT = 26;
@@ -63,9 +70,23 @@ public class FacelessMob extends GlitchingFoe {
     private static final double SPEED = Math.sqrt(QUICKER);
     /** That, in blocks a second (about: each has its own). */
     static final double PACE = 3.5;
+    /** Running, how much faster than walking (the user's: "un 40% mas rapido"). */
+    public static final float RUNNING = 1.4F;
+    /** How long since it came before one that runs dives, and between two of its dives (ticks). */
+    public static final int DIVES_FROM = 10 * 20;
+    /** A dive: from how near and how far (blocks); down to it, on its way, on the floor after it (ticks); how fast (blocks a tick), how high. */
+    private static final double DIVE_NEAREST = 3, DIVE_FURTHEST = 6.5, DIVE_ALONG = 0.75, DIVE_UP = 0.24, CATCHES = 1.05, CATCHES_UP = 0.85;
+    public static final int CROUCHES = 9, DIVES = 11, MISSES = 22;
+    /** On top of OMORI: how far from its middle and how high (blocks); how often it hits it (ticks). */
+    private static final double ON_AWAY = 0.72, ON_UP = 0.32;
+    private static final int PIN_HITS = 30;
     private static final EntityDimensions HALF = EntityDimensions.scalable(0.95F, 1.2F);
 
-    private int stateTicks, hitIn, trembles = 60;
+    private int stateTicks, hitIn, diveIn, trembles = 60;
+    /** Whom it holds, or dives at; which way it dives. */
+    @Nullable
+    private ServerPlayer caught;
+    private Vec3 dive = Vec3.ZERO;
     @Nullable
     private ServerPlayer beatenBy;
     /** Where it goes to shut OMORI's way, or null: straight for OMORI. */
@@ -102,6 +123,7 @@ public class FacelessMob extends GlitchingFoe {
         super.defineSynchedData(builder);
         builder.define(STATE, 0);
         builder.define(WHO, 0);
+        builder.define(RUNS, false);
     }
 
     public State state() {
@@ -126,9 +148,74 @@ public class FacelessMob extends GlitchingFoe {
         stateTicks = 0;
     }
 
-    /** In its hole: climbing out of it, or falling down it. */
-    public boolean inHole() {
+    /** Climbing out of its hole, or falling down it. */
+    public boolean climbs() {
         return state() == State.CLIMB || state() == State.FALL;
+    }
+
+    /** In its hole: climbing, falling, or holding OMORI's leg from it. */
+    public boolean inHole() {
+        return climbs() || state() == State.GRAB;
+    }
+
+    /** Whether it has learnt to run. */
+    public boolean runs() {
+        return entityData.get(RUNS);
+    }
+
+    /** On its feet, after OMORI. */
+    boolean walks() {
+        return isAlive() && (state() == State.WALK || state() == State.HIT);
+    }
+
+    /** From now on it runs. */
+    void learn() {
+        entityData.set(RUNS, true);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() * Math.sqrt(RUNNING));
+        playSe("blackspace.se.se_bs_strange_movement", 0.45F, 1.3F);
+        glitchBurst(8);
+    }
+
+    /** For tests: one that runs, there for long. */
+    public void learnForTests() {
+        learn();
+        tickCount = DIVES_FROM;
+    }
+
+    double pace() {
+        return PACE * (runs() ? RUNNING : 1);
+    }
+
+    /** Holding OMORI (Grip). */
+    boolean holds() {
+        return isAlive() && (state() == State.GRAB || state() == State.PIN);
+    }
+
+    /** Going at OMORI in a dive, or down to it. */
+    boolean dives(ServerPlayer player) {
+        return isAlive() && caught == player && (state() == State.CROUCH || state() == State.DIVE);
+    }
+
+    /** Out of the hole OMORI is on, its leg held. */
+    void grab(ServerPlayer player) {
+        caught = player;
+        face(player.position());
+        setState(State.GRAB);
+        playSe("blackspace.se.se_bs_scare2", 1.3F, 1);
+        glitchBurst(12);
+        Grip.take(player, this, false);
+    }
+
+    /** Whom it held gone, or free: after it again, or back down its hole. */
+    void letGo() {
+        caught = null;
+        setNoGravity(false);
+        if (isAlive() && state() == State.GRAB) {
+            setState(State.FALL);
+        } else if (isAlive() && state() == State.PIN) {
+            diveIn = DIVES_FROM;
+            setState(State.WALK);
+        }
     }
 
     @Override
@@ -178,6 +265,7 @@ public class FacelessMob extends GlitchingFoe {
             setTarget(state() == State.WALK || state() == State.HIT ? target : null);
             stateTicks++;
             hitIn--;
+            diveIn--;
             switch (state()) {
                 case CLIMB -> climb(target);
                 case FALL -> {
@@ -192,6 +280,15 @@ public class FacelessMob extends GlitchingFoe {
                 }
                 case WALK -> walk(target);
                 case HIT -> hit(target);
+                case GRAB -> setDeltaMovement(Vec3.ZERO);
+                case CROUCH -> crouch();
+                case DIVE -> dive();
+                case MISS -> {
+                    if (stateTicks >= MISSES) {
+                        setState(State.WALK);
+                    }
+                }
+                case PIN -> pin();
             }
         }
     }
@@ -222,6 +319,12 @@ public class FacelessMob extends GlitchingFoe {
             getNavigation().stop();
             return;
         }
+        if (diving(target)) {
+            caught = (ServerPlayer) target;
+            setState(State.CROUCH);
+            playSe("blackspace.se.se_bs_strange_movement", 0.6F, 1.6F);
+            return;
+        }
         // (OMORI running past it: the blow begun before it is there, to land as it is.)
         boolean near = near(target, REACH - 0.25)
                 || hitIn <= 0 && near(target, 3.2) && MeatRoom.soon(target, HITS).subtract(position()).horizontalDistance() < REACH - 0.25;
@@ -249,6 +352,98 @@ public class FacelessMob extends GlitchingFoe {
             setState(State.HIT);
         }
     }
+
+    // ---------------------------------------------------------------- the dive
+
+    /** Whether it dives at that one now: running, there long enough, at the right distance, no other at it. */
+    private boolean diving(LivingEntity target) {
+        if (!runs() || diveIn > 0 || tickCount < DIVES_FROM || !onGround() || !(target instanceof ServerPlayer player) || !MeatRoom.divedAt(player)) {
+            return false;
+        }
+        double far = player.position().subtract(position()).horizontalDistance();
+        return far > DIVE_NEAREST && far < DIVE_FURTHEST && Math.abs(player.getY() - getY()) < 1.5;
+    }
+
+    private void crouch() {
+        getNavigation().stop();
+        if (caught == null || !Grip.open(caught)) {
+            setState(State.WALK);
+            return;
+        }
+        // (Where OMORI will be as it gets there, going on as it goes.)
+        double far = caught.position().subtract(position()).horizontalDistance();
+        Vec3 to = MeatRoom.soon(caught, CROUCHES - stateTicks + (int) Math.round(far / DIVE_ALONG)).subtract(position()).multiply(1, 0, 1);
+        face(position().add(to));
+        if (stateTicks >= CROUCHES) {
+            dive = to.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, getYRot()) : to.normalize();
+            setState(State.DIVE);
+            setDeltaMovement(dive.x * DIVE_ALONG, DIVE_UP, dive.z * DIVE_ALONG);
+            hasImpulse = true;
+            setOnGround(false);
+            playSe("blackspace.se.gen_swish", 0.9F, 0.8F + random.nextFloat() * 0.15F);
+        }
+    }
+
+    private void dive() {
+        ServerPlayer player = caught;
+        if (player != null && stateTicks <= DIVES && player.position().subtract(position()).horizontalDistance() < CATCHES
+                && player.getY() - getY() < CATCHES_UP && getY() - player.getY() < 1.4 && Grip.open(player)) {
+            setDeltaMovement(Vec3.ZERO);
+            hit(player, dive);
+            return;
+        }
+        if (stateTicks > DIVES || stateTicks > 3 && onGround()) {
+            caught = null;
+            diveIn = DIVES_FROM;
+            setDeltaMovement(getDeltaMovement().multiply(0.4, 1, 0.4));
+            setState(State.MISS);
+            playSe("blackspace.se.se_impact2", 0.5F, 1.1F);
+            return;
+        }
+        setDeltaMovement(dive.x * DIVE_ALONG, getDeltaMovement().y, dive.z * DIVE_ALONG);
+        hasImpulse = true;
+    }
+
+    /** OMORI got: down on its back, it on top. */
+    private void hit(ServerPlayer player, Vec3 way) {
+        playSe("blackspace.se.se_bs_shocking", 1.2F, 1.15F);
+        playSe("blackspace.se.se_impact2", 0.9F, 0.9F);
+        doHurtTarget(player);
+        if (!MeatRoom.there(player)) {
+            // (Its last.)
+            caught = null;
+            setState(State.MISS);
+            return;
+        }
+        dive = way;
+        setNoGravity(true);
+        setState(State.PIN);
+        ontop();
+        Grip.take(player, this, true);
+    }
+
+    private void ontop() {
+        Vec3 at = caught.position().subtract(dive.scale(ON_AWAY));
+        setDeltaMovement(Vec3.ZERO);
+        setPos(at.x, caught.getY() + ON_UP, at.z);
+        face(caught.position());
+    }
+
+    private void pin() {
+        getNavigation().stop();
+        if (caught == null || !Grip.held(caught)) {
+            letGo();
+            return;
+        }
+        ontop();
+        if (stateTicks % PIN_HITS == 0) {
+            playSe("something.se.ba_basic_attack_soft", 0.7F, 0.85F + random.nextFloat() * 0.2F);
+            swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            doHurtTarget(caught);
+        }
+    }
+
+    // ---------------------------------------------------------------- its blow
 
     private void hit(@Nullable LivingEntity target) {
         getNavigation().stop();
@@ -293,12 +488,12 @@ public class FacelessMob extends GlitchingFoe {
 
     @Override
     public boolean isPushable() {
-        return !inHole() && super.isPushable();
+        return !inHole() && state() != State.PIN && super.isPushable();
     }
 
     @Override
     public void knockback(double strength, double x, double z) {
-        if (!inHole()) {
+        if (!inHole() && state() != State.PIN && state() != State.DIVE) {
             super.knockback(strength, x, z);
         }
     }
@@ -310,6 +505,17 @@ public class FacelessMob extends GlitchingFoe {
 
     @Override
     public void die(DamageSource source) {
+        if (!level().isClientSide) {
+            MeatRoom.died(this);
+            if (state() == State.GRAB) {
+                // (Beaten holding OMORI's leg: down its hole, as one stopped on its way out; not beaten on its feet.)
+                setHealth(1);
+                setState(State.FALL);
+                playSe("blackspace.se.se_bs_little_scream", 0.9F, 0.85F + random.nextFloat() * 0.3F);
+                glitchBurst(14);
+                return;
+            }
+        }
         beatenBy = source.getEntity() instanceof ServerPlayer player ? player : getKillCredit() instanceof ServerPlayer credit ? credit : null;
         super.die(source);
     }

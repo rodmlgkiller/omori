@@ -1473,6 +1473,9 @@ final class BlackSpaceFoesTests {
         FacelessTests.opening(mc);
         FacelessTests.survival(mc);
         FacelessTests.running(mc);
+        FacelessTests.learning(mc);
+        FacelessTests.grabbed(mc);
+        FacelessTests.dived(mc);
 
         section("bs_sequence_19");
         // SNOWY HILL (map 455): snowing; its terraces' cliffs standing, stairs up to the church; a statue ("... You feel

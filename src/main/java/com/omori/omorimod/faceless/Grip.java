@@ -1,0 +1,85 @@
+package com.omori.omorimod.faceless;
+
+import com.omori.omorimod.followup.FollowUps;
+import com.omori.omorimod.network.FollowUpActPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * OMORI held by one of MEAT ROOM's faceless ones (the user, 2026-12-23): by its leg, from a hole it stepped on, or down on
+ * its back under one that dived at it. It can't leave where it is (its own client keeps it there: client/FollowUpClient, as
+ * in the follow-ups done to a player), it can hit; until whoever holds it is beaten, or gone, or it is itself.
+ */
+public final class Grip {
+
+    /** How long nobody can catch it again after it is let go (ticks); on its feet again, of them. */
+    static final int SPARED = 60;
+    /** Further than this from where it was caught (blocks): taken away by something else, so not held any more. */
+    private static final double LOST = 5;
+
+    private record Held(FacelessMob by, boolean down, Vec3 at) {
+    }
+
+    private static final Map<UUID, Held> HELD = new HashMap<>();
+    private static final Map<UUID, Long> SPARES = new HashMap<>();
+
+    private Grip() {
+    }
+
+    public static boolean held(Player player) {
+        return HELD.containsKey(player.getUUID());
+    }
+
+    /** Whether one of them may catch it now: not held, nor just let go, nor in the middle of a follow-up. */
+    static boolean open(ServerPlayer player) {
+        return !held(player) && player.level().getGameTime() >= SPARES.getOrDefault(player.getUUID(), 0L) && !FollowUps.busy(player);
+    }
+
+    static void take(ServerPlayer player, FacelessMob by, boolean down) {
+        HELD.put(player.getUUID(), new Held(by, down, player.position()));
+        player.stopRiding();
+        player.setSprinting(false);
+        FollowUps.seen(player, by, down ? FollowUpActPayload.PINNED : FollowUpActPayload.GRABBED, FollowUpActPayload.UNTIL_TOLD);
+    }
+
+    static void tick(ServerLevel level, List<ServerPlayer> there) {
+        for (UUID id : List.copyOf(HELD.keySet())) {
+            Held held = HELD.get(id);
+            ServerPlayer player = there.stream().filter(p -> p.getUUID().equals(id)).findFirst().orElse(null);
+            if (player == null || !held.by.isAlive() || held.by.isRemoved() || !held.by.holds() || player.position().distanceTo(held.at) > LOST) {
+                letGo(level, id, player != null);
+            }
+        }
+    }
+
+    private static void letGo(ServerLevel level, UUID id, boolean stands) {
+        Held held = HELD.remove(id);
+        ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+        held.by.letGo();
+        if (player == null) {
+            return;
+        }
+        SPARES.put(id, level.getGameTime() + SPARED);
+        // (Beaten, gone from there: straight out of it.)
+        FollowUps.seen(player, held.by, held.down && stands ? FollowUpActPayload.UP : FollowUpActPayload.NONE, held.down && stands ? FollowUps.UP_TICKS : 0);
+    }
+
+    static void over(ServerLevel level) {
+        for (UUID id : List.copyOf(HELD.keySet())) {
+            letGo(level, id, false);
+        }
+        SPARES.clear();
+    }
+
+    static void forget() {
+        HELD.clear();
+        SPARES.clear();
+    }
+}

@@ -871,6 +871,66 @@ public final class FollowUpMotion {
                 .clip(length, 1.2F, 2.5F, false, false);
     }
 
+    /** How far before its feet's place it lies, held down (blocks): its head where its own eyes are. */
+    private static final float UNDER = 1.45F;
+
+    /**
+     * Someone dived at by a faceless one, held down under it (faceless/Grip): its feet knocked from under it, on its back,
+     * its head where it stood; there, its hands against whom it has on top ({@link #struggle}), for as long as it lasts.
+     */
+    public static Clip pinned() {
+        float flat = -(float) Math.PI / 2;
+        Pose struck = pose().ground(0.4F).turned(0, -0.4F).torso(-0.3F, 0, 0).head(0.4F, 0, 0).rArm(-1.5F, 0.3F, 0.3F, 0.5F).lArm(-1.5F, -0.3F, -0.3F, 0.5F)
+                .rLeg(-0.5F, 0.1F, 0, 0.8F).lLeg(-0.3F, -0.1F, 0, 0.5F).root(0, 0.05F, 0.35F);
+        Pose flying = pose().ground(0).turned(0, -1.1F).torso(-0.1F, 0, 0).head(0.5F, 0, 0).rArm(-2.2F, 0.3F, 0.4F, 0.3F).lArm(-2.0F, -0.3F, -0.4F, 0.4F)
+                .rLeg(-0.9F, 0.2F, 0, 0.7F).lLeg(-0.6F, -0.2F, 0, 0.9F).root(0, 0.25F, 0.95F);
+        Pose landed = held().root(0, LYING - 0.03F, UNDER).head(-0.2F, 0, 0);
+        Pose bounced = held().root(0, LYING + 0.05F, UNDER);
+        return new Maker().pass(0, struck).pass(2.5F, flying).pass(5, landed).pass(6.5F, bounced).rest(9, held())
+                .rest(com.omori.omorimod.network.FollowUpActPayload.UNTIL_TOLD, held())
+                .clip(com.omori.omorimod.network.FollowUpActPayload.UNTIL_TOLD, 1, 2, false, false);
+    }
+
+    private static Pose held() {
+        return pose().ground(0).turned(0, -(float) Math.PI / 2).torso(0.05F, 0, 0).head(0.35F, 0, 0).rArm(-1.35F, 0.1F, 0.25F, 0.8F).lArm(-1.45F, -0.1F, -0.25F, 0.7F)
+                .rLeg(-0.75F, 0.3F, 0.1F, 1.3F).lLeg(-0.25F, -0.3F, -0.1F, 0.6F).root(0, LYING, UNDER);
+    }
+
+    /** ...struggling under it, {@code t} ticks in; its right arm striking up, {@code blow} of the way through its blow (0: not). */
+    static void struggle(float[] v, float t, float blow) {
+        float in = ease((t - 6) / 6);
+        v[TORSO_YAW] += in * 0.16F * (float) Math.sin(t * 0.42F);
+        v[HEAD_YAW] += in * 0.22F * (float) Math.sin(t * 0.42F + 0.8F);
+        v[R_ARM_PITCH] += in * 0.16F * (float) Math.sin(t * 0.75F);
+        v[L_ARM_PITCH] += in * 0.18F * (float) Math.sin(t * 0.7F + 1.9F);
+        v[L_ELBOW] += in * 0.2F * (float) Math.sin(t * 0.7F + 0.6F);
+        v[R_LEG_PITCH] += in * 0.3F * (float) Math.sin(t * 0.5F);
+        v[R_KNEE] += in * 0.3F * (float) Math.sin(t * 0.5F + 0.7F);
+        v[L_LEG_PITCH] += in * 0.3F * (float) Math.sin(t * 0.5F + 2.6F);
+        v[L_KNEE] += in * 0.3F * (float) Math.sin(t * 0.5F + 3.3F);
+        if (blow > 0) {
+            // (Drawn back by its shoulder, then up into whom it has on top.)
+            float back = (float) Math.sin(Math.PI * Math.min(1, blow / 0.35F)), up = blow < 0.25F ? 0 : (float) Math.sin(Math.PI * (blow - 0.25F) / 0.75F);
+            v[R_ARM_PITCH] += 0.9F * back - 0.35F * up;
+            v[R_ELBOW] += 0.9F * back - 0.7F * up;
+        }
+    }
+
+    /** ...let go: up on its elbows, sat up, its legs drawn in under it, onto its feet where it stood. */
+    public static Clip up(float length) {
+        float flat = -(float) Math.PI / 2, k = length / 18;
+        Pose elbows = pose().ground(0).turned(0, flat).torso(0.6F, 0, 0).head(0.5F, 0, 0).rArm(0.75F, 0.1F, 0.35F, 1.3F).lArm(0.75F, -0.1F, -0.35F, 1.3F)
+                .rLeg(-0.3F, 0.25F, 0.1F, 0.6F).lLeg(-0.6F, -0.2F, -0.1F, 1.2F).root(0, LYING, UNDER - 0.1F);
+        Pose sat = pose().ground(0).turned(0, flat).torso(1.25F, 0, 0).head(1.0F, 0, 0).rArm(0.35F, 0.15F, 0.3F, 0.4F).lArm(-0.3F, -0.2F, -0.2F, 0.9F)
+                .rLeg(-0.5F, 0.2F, 0.05F, 1.0F).lLeg(-0.75F, -0.2F, -0.05F, 1.45F).root(0, LYING, UNDER - 0.35F);
+        Pose squat = pose().torso(0.75F, 0, 0).head(-0.3F, 0, 0).rArm(-0.75F, 0.15F, 0.15F, 0.7F).lArm(-0.8F, -0.15F, -0.15F, 0.8F)
+                .rLeg(-1.15F, 0.2F, 0, 2.05F).lLeg(-1.3F, -0.2F, 0, 2.2F).root(0, 0, 0.1F);
+        Pose rising = pose().torso(0.38F, 0, 0).head(-0.15F, 0, 0).rArm(-0.25F, 0.05F, 0.12F, 0.45F).lArm(-0.3F, -0.05F, -0.12F, 0.5F)
+                .rLeg(-0.55F, 0.1F, 0, 1.0F).lLeg(-0.65F, -0.1F, 0, 1.15F);
+        return new Maker().pass(0, held()).pass(4 * k, elbows).pass(7.5F * k, sat).rest(11 * k, asLying(squat)).rest(11 * k + 0.02F, squat).pass(14.5F * k, rising)
+                .rest(length, pose()).clip(length, 0.1F, 2.5F, false, false);
+    }
+
     /**
      * FINAL STRIKE done to it (a player): shrunk back behind its arms, crossed up before its face, its knees giving; and
      * ({@link #jolt}) knocked by each cut. By the last of them (tick {@code last}) it is thrown: its guard broken open, its

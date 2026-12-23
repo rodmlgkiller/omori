@@ -5,7 +5,7 @@ import java.util.Random;
 /**
  * MEAT ROOM's survival by itself, without the game: twenty faceless ones and an OMORI that never hits back, only runs; how
  * many times a minute it is hit when all of them go straight for it, and when they shut its ways (faceless/Cordon).
- * javac -d cls src/main/java/com/omori/omorimod/faceless/Cordon.java tools/headspace/CordonSim.java; java -cp cls CordonSim [ones] [speed]
+ * javac -d cls src/main/java/com/omori/omorimod/faceless/Cordon.java tools/headspace/CordonSim.java; java -cp cls CordonSim [ones] [speed] [of them running, 0 to 1]
  */
 public final class CordonSim {
 
@@ -17,7 +17,10 @@ public final class CordonSim {
         double way(double x, double z, double[][] ones, int tick, double speed);
     }
 
+    static double RUNNERS = 0;
+
     public static void main(String[] args) {
+        RUNNERS = args.length > 2 ? Double.parseDouble(args[2]) : 0;
         int many = args.length > 0 ? Integer.parseInt(args[0]) : 20;
         double[] speeds = args.length > 1 ? new double[]{Double.parseDouble(args[1])} : new double[]{4.32, 5.61, 7.13};
         for (double speed : speeds) {
@@ -123,7 +126,7 @@ public final class CordonSim {
                 double a = random.nextDouble() * 2 * Math.PI, r = 6 + random.nextDouble() * 10;
                 ones[i] = new double[]{Math.max(1, Math.min(59, x + Math.cos(a) * r)), Math.max(1, Math.min(59, z + Math.sin(a) * r))};
                 double v = 0.21 + random.nextDouble() * 0.05;
-                pace[i] = v * v * 1.5 * 0.98 / 0.454;
+                pace[i] = v * v * 1.5 * 0.98 / 0.454 * (i < many * RUNNERS ? 1.4 : 1);
             }
             int safe = 0;
             for (int tick = 0; tick < SECONDS * 20; tick++) {
@@ -134,7 +137,9 @@ public final class CordonSim {
                 safe--;
                 Cordon.Runner r = track.runner(ROOM);
                 if (cordon && tick % 5 == 0) {
-                    posts = Cordon.posts(r, ones, chasing, 3.5, ROOM);
+                    double[] about = new double[many];
+                    for (int i = 0; i < many; i++) about[i] = 3.5 * (i < many * RUNNERS ? 1.4 : 1);
+                    posts = Cordon.posts(r, ones, chasing, about, ROOM);
                     for (int i = 0; i < many; i++) chasing[i] = posts[i] == null;
                 }
                 for (int i = 0; i < many; i++) {

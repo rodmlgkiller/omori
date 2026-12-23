@@ -49,6 +49,10 @@ import java.util.UUID;
  *     was there, with what the room gives. The others stay, and more of them go on coming, the key lying there or taken,
  *     until OMORI is gone from there; and come again when it is back, its key had: no film then, no other key.</li>
  *     <li>Five of them go straight for OMORI; the others shut its ways (Cordon).</li>
+ *     <li>None of them beaten for LEARNS, one learns to run; then another, sooner each time, till all of them do. One that
+ *     walks beaten: from the start; one that runs beaten counts for nothing.</li>
+ *     <li>A runner dives at OMORI and holds it down; now and then one comes out of a hole OMORI steps on, holding its leg
+ *     (Grip).</li>
  *     <li>Nobody left in it (beaten, gone off): over, and from the start the next time.</li>
  * </ul>
  */
@@ -82,6 +86,14 @@ public final class MeatRoom {
     private static final Map<UUID, Cordon.Track> paths = new HashMap<>();
     /** Every so many ticks they think again about where each goes. */
     private static final int THINKS = 5;
+    /** None beaten for so long (ticks), one learns to run; each time after that so much sooner, down to the least. */
+    public static final int LEARNS = 5 * 20, LEARNS_LEAST = 20;
+    private static final float LEARNS_SOONER = 0.85F;
+    private static int learnEvery = LEARNS, learnIn = LEARNS;
+    /** How often a hole OMORI steps on has one in it that takes its leg. */
+    public static final double GRABS = 0.01;
+    /** The tile each OMORI there was on last (y * width + x). */
+    private static final Map<UUID, Integer> steps = new HashMap<>();
     /** The floor's holes (tiles; tools/headspace/FacelessArt), those nothing stands at. */
     @Nullable
     private static List<int[]> holes;
@@ -91,6 +103,9 @@ public final class MeatRoom {
     /** For tests: all of them straight after OMORI, as they were at first. */
     public static boolean blindForTests;
     public static int speedForTests = 1;
+    /** For tests: none learns, dives nor takes a leg; how often a leg is taken (less than 0: as it is). */
+    public static boolean plainForTests;
+    public static double grabsForTests = -1;
 
     private MeatRoom() {
     }
@@ -134,7 +149,7 @@ public final class MeatRoom {
     }
 
     /** Whom they come for: there, on its feet, its key had or not. */
-    private static boolean there(ServerPlayer player) {
+    static boolean there(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator() && !OmoriDefeat.active(player)
                 && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP;
     }
@@ -187,8 +202,10 @@ public final class MeatRoom {
             return;
         }
         List<ServerPlayer> there = level.players().stream().filter(MeatRoom::there).toList();
+        Grip.tick(level, there);
         if (there.isEmpty() || holdForTests) {
             if (stage != Stage.NONE) {
+                Grip.over(level);
                 over();
             }
             return;
@@ -231,6 +248,8 @@ public final class MeatRoom {
                     return;
                 }
                 think(there);
+                learn();
+                there.forEach(p -> steps(level, p));
                 boolean was = survived();
                 ticks += speedForTests;
                 if (survived() && !was) {
@@ -251,6 +270,51 @@ public final class MeatRoom {
         }
     }
 
+    /** None beaten for a while: the one that has been on its feet the longest learns to run. */
+    private static void learn() {
+        List<FacelessMob> walking = plainForTests ? List.of() : ones.stream().filter(o -> o.walks() && !o.runs()).toList();
+        if (walking.isEmpty() || --learnIn > 0) {
+            return;
+        }
+        walking.stream().max(Comparator.comparingInt(o -> o.tickCount)).orElseThrow().learn();
+        learnEvery = Math.max(LEARNS_LEAST, Math.round(learnEvery * LEARNS_SOONER));
+        learnIn = learnEvery;
+    }
+
+    /** One of them is beaten: one that walked, and the others are to learn from the start. */
+    static void died(FacelessMob one) {
+        if (!one.runs()) {
+            learnEvery = learnIn = LEARNS;
+        }
+    }
+
+    /** OMORI on another tile than before, one with a hole: once in a hundred there is one in it. */
+    private static void steps(ServerLevel level, ServerPlayer player) {
+        if (!player.onGround()) {
+            return;
+        }
+        var map = Headspace.map(MAP);
+        Vec3 least = at(new int[]{0, 0});
+        int x = (int) Math.round((player.getX() - least.x) / 2), y = (int) Math.round((player.getZ() - least.z) / 2), tile = y * map.width + x;
+        Integer was = steps.put(player.getUUID(), tile);
+        if (was == null || was == tile || plainForTests || level.random.nextDouble() >= (grabsForTests < 0 ? GRABS : grabsForTests)) {
+            return;
+        }
+        int[] hole = holes().stream().filter(h -> h[0] == x && h[1] == y).findFirst().orElse(null);
+        if (hole == null || !Grip.open(player) || ones.stream().anyMatch(o -> o.inHole() && tiles(hole, o.position()) < 0.5 || o.dives(player))) {
+            return;
+        }
+        FacelessMob one = come(level, hole, 0);
+        if (one != null) {
+            one.grab(player);
+        }
+    }
+
+    /** Whether one of them may dive at that OMORI now: not held, nor another at it already. */
+    static boolean divedAt(ServerPlayer player) {
+        return !plainForTests && stage == Stage.SURVIVAL && there(player) && Grip.open(player) && ones.stream().noneMatch(o -> o.dives(player));
+    }
+
     /** Those on their feet, each about the OMORI nearest to it: who goes straight for it, who where to shut its ways. */
     private static void think(List<ServerPlayer> there) {
         paths.keySet().removeIf(id -> there.stream().noneMatch(p -> p.getUUID().equals(id)));
@@ -266,15 +330,15 @@ public final class MeatRoom {
             if (player.hurtTime > 0 && !blindForTests) {
                 continue;
             }
-            List<FacelessMob> its = ones.stream().filter(o -> o.isAlive() && (o.state() == FacelessMob.State.WALK || o.state() == FacelessMob.State.HIT)
-                    && nearest(o) == player).toList();
+            List<FacelessMob> its = ones.stream().filter(o -> o.walks() && nearest(o) == player).toList();
             double[][] where = new double[its.size()][];
             boolean[] chasing = new boolean[its.size()];
+            double[] pace = its.stream().mapToDouble(FacelessMob::pace).toArray();
             for (int i = 0; i < where.length; i++) {
                 where[i] = new double[]{its.get(i).getX(), its.get(i).getZ()};
                 chasing[i] = its.get(i).post() == null;
             }
-            double[][] posts = blindForTests ? new double[its.size()][] : Cordon.posts(paths.get(player.getUUID()).runner(room), where, chasing, FacelessMob.PACE, room);
+            double[][] posts = blindForTests ? new double[its.size()][] : Cordon.posts(paths.get(player.getUUID()).runner(room), where, chasing, pace, room);
             for (int i = 0; i < posts.length; i++) {
                 its.get(i).setPost(posts[i] == null ? null : new Vec3(posts[i][0], player.getY(), posts[i][1]));
             }
@@ -408,6 +472,8 @@ public final class MeatRoom {
     private static void over() {
         ones.forEach(Entity::discard);
         ones.clear();
+        steps.clear();
+        learnEvery = learnIn = LEARNS;
         first.clear();
         fought.clear();
         paths.clear();
@@ -419,5 +485,6 @@ public final class MeatRoom {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         over();
+        Grip.forget();
     }
 }

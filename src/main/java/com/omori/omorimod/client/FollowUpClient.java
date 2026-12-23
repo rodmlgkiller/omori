@@ -130,7 +130,26 @@ public final class FollowUpClient {
             null,
             FollowUpMotion.absorb(ABSORB_LAST, ABSORB_TICKS),
             FollowUpMotion.down(FollowUps.DOWN_HARD_TICKS, FollowUps.DOWN_HARD_LANDS),
-            FollowUpMotion.down(FollowUps.DOWN_HIGH_TICKS, FollowUps.DOWN_HIGH_LANDS)};
+            FollowUpMotion.down(FollowUps.DOWN_HIGH_TICKS, FollowUps.DOWN_HIGH_LANDS),
+            FollowUpMotion.pinned(),
+            FollowUpMotion.up(FollowUps.UP_TICKS),
+            null};
+
+    /** Held by a faceless one, on its back or by its leg (faceless/Grip): it stays where it is, but it can hit. */
+    private static boolean stuck(int act) {
+        return act == FollowUpActPayload.PINNED || act == FollowUpActPayload.GRABBED;
+    }
+
+    /** Whether that is someone lying (its own eyes all the way down with it). */
+    private static boolean lies(int act) {
+        return down(act) || act == FollowUpActPayload.PINNED || act == FollowUpActPayload.UP;
+    }
+
+    /** Held so: over how many ticks its view is turned to who has it, and for how long it is kept there; how far it stands from the hole. */
+    private static final float TURNS = 5, TURNED = 14;
+    private static final double BY_HOLE = 1.05;
+    /** Where its view was as it was caught. */
+    private static float yaw0, pitch0;
 
     /** Whether that is someone thrown down (by a TRIP's shove, or harder). */
     private static boolean down(int act) {
@@ -196,6 +215,8 @@ public final class FollowUpClient {
                 FollowUpMotion.jolt(v, t, FINAL_STRIKE_CUTS);
             } else if (act == ABSORB) {
                 FollowUpMotion.breathe(v, t);
+            } else if (act == FollowUpActPayload.PINNED) {
+                FollowUpMotion.struggle(v, t, 0);
             }
             // (Told to last less than its motion does: out of it by then all the same.)
             return clip.weight(t) * (ticks < clip.length ? FollowUpMotion.ease((ticks - t) / 3F) : 1);
@@ -284,6 +305,11 @@ public final class FollowUpClient {
                 me.setDeltaMovement(motion.x, 0, motion.z);
             }
         }
+        if (stuck(payload.act())) {
+            yaw0 = me.getYRot();
+            pitch0 = me.getXRot();
+            CameraShake.shake(payload.act() == FollowUpActPayload.PINNED ? 380 : 260, 50, payload.act() == FollowUpActPayload.PINNED ? 2.2F : 1.3F, true);
+        }
         if (down(payload.act())) {
             // (Shoved over by a TRIP: its blow, on its own screen too.)
             blow();
@@ -347,7 +373,14 @@ public final class FollowUpClient {
         LocalPlayer me = Minecraft.getInstance().player;
         Act mine = me == null ? null : ACTS.get(me.getId());
         // (And a HAPPY OMORI's: client/HappyClient; an ANGRY one's: client/AngryClient; a SAD one's MEMENTO MORI: client/MementoClient.)
-        return mine != null && !mine.over() || HappyClient.locked() || AngryClient.locked() || MementoClient.locked();
+        return mine != null && !mine.over() && !stuck(mine.act) || HappyClient.locked() || AngryClient.locked() || MementoClient.locked();
+    }
+
+    /** Whether this client's player is held by a faceless one: its keys to move do nothing. */
+    public static boolean held() {
+        LocalPlayer me = Minecraft.getInstance().player;
+        Act mine = me == null ? null : ACTS.get(me.getId());
+        return mine != null && !mine.over() && stuck(mine.act);
     }
 
     /**
@@ -502,7 +535,7 @@ public final class FollowUpClient {
 
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
-        if (event.getEntity() == Minecraft.getInstance().player && locked()) {
+        if (event.getEntity() == Minecraft.getInstance().player && (locked() || held())) {
             event.getInput().forwardImpulse = 0;
             event.getInput().leftImpulse = 0;
             event.getInput().up = event.getInput().down = event.getInput().left = event.getInput().right = false;
@@ -574,6 +607,15 @@ public final class FollowUpClient {
                     return;
                 }
             }
+            case FollowUpActPayload.GRABBED -> {
+                // (Drawn to the edge of the hole whoever has its leg is in, and kept there.)
+                Entity by = me.level().getEntity(mine.other);
+                if (by != null) {
+                    Vec3 out = me.position().subtract(by.position()).multiply(1, 0, 1);
+                    out = out.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, me.getYRot()).scale(-1) : out.normalize();
+                    goes = towards(me, by.position().add(out.scale(BY_HOLE)), 3, 0.4);
+                }
+            }
             case FollowUpActPayload.TRIP -> {
                 float left = FollowUps.TRIP_SHOVE - TRIP_THERE - t;
                 Entity target = left > -TRIP_THERE ? me.level().getEntity(mine.other) : null;
@@ -633,6 +675,15 @@ public final class FollowUpClient {
         if (locked()) {
             event.setSwingHand(false);
             event.setCanceled(true);
+            return;
+        }
+        // (Held by a faceless one: on its back, its blows go to that one, there on top of it, wherever it looks; by its leg,
+        // to that one if it looks at none of them.)
+        Minecraft mc = Minecraft.getInstance();
+        Act mine = event.isAttack() && mc.player != null ? ACTS.get(mc.player.getId()) : null;
+        Entity by = mine == null || !stuck(mine.act) ? null : mc.level.getEntity(mine.other);
+        if (by != null && by.isAlive() && (mine.act == FollowUpActPayload.PINNED || !(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult))) {
+            mc.hitResult = new net.minecraft.world.phys.EntityHitResult(by);
         }
     }
 
@@ -651,7 +702,7 @@ public final class FollowUpClient {
      */
     static float laid(Entity entity) {
         Act act = ACTS.get(entity.getId());
-        if (act == null || !down(act.act)) {
+        if (act == null || !lies(act.act)) {
             return 0;
         }
         float[] v = new float[CHANNELS];
@@ -680,6 +731,9 @@ public final class FollowUpClient {
         float w = act.sample(v);
         if (w <= 0) {
             return null;
+        }
+        if (act.act == FollowUpActPayload.PINNED) {
+            FollowUpMotion.struggle(v, 0, entity.getAttackAnim(ageInTicks - entity.tickCount));
         }
         return posed(model, v, w, w * standing(act, entity, ageInTicks - entity.tickCount));
     }
@@ -893,15 +947,35 @@ public final class FollowUpClient {
         }
         float[] v = new float[CHANNELS];
         float w = mine.sample(v);
+        if (stuck(mine.act) && mine.time() < TURNED) {
+            turn(mc.player, mc.level.getEntity(mine.other), mine, w <= 0 ? mc.player.getEyeHeight() : FollowUpMotion.eyes(v), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        }
         if (w <= 0) {
             return;
         }
         float stands = standing(mine, mc.player, event.getPartialTick().getGameTimeDeltaPartialTick(false));
-        float follows = down(mine.act) ? 1 : EYES_FOLLOW * stands;
+        float follows = lies(mine.act) ? 1 : EYES_FOLLOW * stands;
         float eye = mc.player.getEyeHeight() * Mth.lerp(w * follows, 1, Mth.clamp(FollowUpMotion.eyes(v) / 1.75F, 0.22F, 1.1F));
         CameraAccessor eyes = (CameraAccessor) mc.gameRenderer.getMainCamera();
         eyes.omori$setEyeHeight(eye);
         eyes.omori$setEyeHeightOld(eye);
+    }
+
+    /** Its view turned quickly to whoever has just caught it (the user's: "se enfocara la camara del jugador a el"), its eyes that high; then its own again. */
+    private static void turn(LocalPlayer me, @Nullable Entity by, Act mine, float eyes, float partial) {
+        if (by == null) {
+            return;
+        }
+        Vec3 to = by.getPosition(partial).add(0, mine.act == FollowUpActPayload.PINNED ? 0.6 : 0.45, 0).subtract(me.getPosition(partial).add(0, eyes, 0));
+        float ease = FollowUpMotion.ease(mine.time() / TURNS);
+        float yaw = yaw0 + Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-to.x, to.z)) - yaw0) * ease;
+        float pitch = Mth.lerp(ease, pitch0, (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))));
+        me.setYRot(yaw);
+        me.yRotO = yaw;
+        me.setXRot(pitch);
+        me.xRotO = pitch;
+        me.setYHeadRot(yaw);
+        me.yHeadRotO = yaw;
     }
 
     // ---------------------------------------------------------------- the one it has ready

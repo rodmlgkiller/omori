@@ -1716,3 +1716,39 @@ The user: "corriendo por el perimetro de la zona no me consiguieron atrapar".
   skills): 0 hits in 40 s going straight after it, 10 now, nearly all in the second half: they need some twenty seconds to be in their places.
   Circles of 8 and 13 blocks: 21 and 17 in 22 s. Without the game (CordonSim): along the walls 37 to 49 a minute, 17 to 24 if OMORI
   goes round those it sees; always to the most open room without ever stopping, 1 to 3: that still gets away.
+
+### Round 5, the same day: they learn to run, take OMORI's leg, and dive
+
+The user: "si no muere ninguno cada 5 segundos uno de los faceless aprendera a correr y usara la animacion de correr, lo que corran se
+moveran un 40% mas rapido y la muerte de uno de ellos no contara para el timer de aprendizaje de correr de los demas faceless, si aun
+asi no muere ninguno el cooldown de aprendizaje se reducira cada vez mas hasta que todos corran, cada vez que el jugador omori pise una
+de los agujeros del suelo habra un 1% de que salga un faceless agarrandole la pierna y inmovilizandolo, con un sonido de sobresalto se
+enfocara la camara del jugador a el y debera golpearle hasta matarlo lo que lo tirara al vacio como si lo hubiera interrumpido, si un
+faceless que sabe correr lleva 10 segundo vivo intentara hacer un dive rapido hacia el jugador omori si hacierta lo tirara al suelo y lo
+inmovilizara con un sonido de sorpresa lo que hara que el jugador omori este inmovil tirado en el suelo con el faceless encima hasta
+matarlo por daño".
+
+- Learning (`faceless/MeatRoom.learn`): five seconds with none of those that walk beaten and the one longest on its feet runs; the next
+  4.25 s after, then 3.6 s, and so on, each wait 0.85 of the last, a second at least. One that walks beaten: five seconds again. One
+  that runs beaten: nothing changes. Measured: 3.58 blocks a second walking, 5.01 running (x1.40).
+- The leg (`faceless/Grip`): one time in a hundred that OMORI's feet come onto another tile with a hole; jumped over does not count.
+  OMORI is drawn to that hole's edge and can't walk nor jump; its view is turned to it for 0.7 s, then is its player's again.
+- The dive: a runner ten seconds there, 3 to 6.5 blocks from OMORI; it crouches trembling not quite half a second, then goes low and
+  straight at where OMORI will be; stepped aside from or jumped over, it misses, and lies there a second.
+- Sounds, all of OMORI's and already in the mod: se_bs_scare2 (the leg), se_bs_shocking (the dive's hit), se_bs_strange_movement (one
+  learns; one crouches), se_bs_little_scream (thrown down).
+- The half-out pictures are now OMORI's own faceless swimmers (bs_mannequins_2, in the mod all along) for AUBREY, KEL, HERO and MARI;
+  only BASIL is still put together. DW_AUBREY.png is not needed.
+- Without the game (CordonSim), all twenty running: someone who always picks the way with most room is hit 15 times a minute (2.5 with
+  none running).
+- MY DECISIONS, for the user to change:
+  - The running pictures are put together out of their walking (leaning, off the floor between steps): the mod has no running sheets.
+    OMORI has them for AUBREY, KEL, HERO and BASIL (not MARI); not downloaded, the user is asked.
+  - "Hasta matarlo por daño" can be read both ways, and both hold: OMORI is held until it beats the one on top; and that one hits it
+    every second and a half, until it is beaten itself. The one at its leg only holds.
+  - Held on its back every blow of OMORI's goes to the one on top, wherever it looks; held by its leg, those that aim at nobody.
+  - Beaten at OMORI's leg, it leaves no key (as one stopped coming out), but it counts as a death for those that learn.
+  - Let go, OMORI can't be caught again for three seconds; nor in the middle of a follow-up; and can't begin one while held.
+  - One dives at a time at each OMORI; missed or thrown off, it does not dive again for ten seconds.
+  - The one that takes the leg comes even with twenty there.
+- Test sections: bs_11_learning, bs_11_grab, bs_11_dive (new). Sheet: docs/blackspace/segmento_11_correr_agarrar_lanzarse.png.

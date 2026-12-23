@@ -193,8 +193,10 @@ new ones once it is started again.
   word and seen out of OMORI's own eyes ("eyes"), KEL's balls down to the ground ("fall"), no HERO by the bridge, no key
   (the last of KEL?, AUBREY? and HERO? drops it: `friends/FriendsFight`); and MEAT ROOM (509) without its key (one of its
   faceless ones drops it: `faceless/MeatRoom`).
-- `FacelessArt.java` (2026-12-23): MEAT ROOM's faceless ones half out of a hole (`bs_faceless.png`), out of KEL's and HERO's
-  swimming frames without water nor face and the mannequins' heads; and where its floor's holes are (`headspace/509_holes.json`).
+- `FacelessArt.java` (2026-12-23): MEAT ROOM's faceless ones half out of a hole (`bs_faceless.png`: OMORI's own faceless swimmers,
+  `bs_mannequins_2`, the water's lines off; BASIL, whom it has not, out of KEL's arms and his mannequin's head), running
+  (`bs_faceless_run.png`: the mannequins' walking, leaning and off the floor between steps, till OMORI's running sheets are had) and
+  diving (`bs_faceless_dive.png`: the same laid flat); and the holes of the room's floor (`509_holes.json`).
 
       java tools/headspace/FacelessArt.java <omori/src/main/resources/assets/omori>
 

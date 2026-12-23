@@ -5,12 +5,16 @@ import java.io.File;
 /**
  * The faceless ones of MEAT ROOM (BLACK SPACE's eleventh sequence) half out of its holes, their arms on the edge: the user's
  * (2026-12-23) "coger el diseño de kel nadando y quitarle los rasgos faciales". Out of OMORI's own drawings, nothing drawn
- * anew: KEL's and HERO's swimming (dw_kel, dw_hero: their columns 6 to 8), the lines of the water off, their skin the
- * mannequins', and the mannequin's own blank head (bs_mannequins) on them; AUBREY, MARI and BASIL, whom the mod has not
- * swimming, KEL's arms in the colours of what each wears under their own blank heads, their long hair hanging as it does.
+ * anew: AUBREY, KEL, HERO and MARI swimming without a face as OMORI itself has them (bs_mannequins_2), the lines of the
+ * water off; BASIL, whom it has not, KEL's arms (dw_kel's columns 6 to 8) in the colours of what he wears, the mannequins'
+ * skin, under his own blank head (bs_mannequins).
+ * <p>
+ * And them running (bs_faceless_run.png), until OMORI's own running sheets are there: their walking (bs_mannequins), leaning
+ * forward, off the floor between two steps, eight frames each; and diving at OMORI, seen from their sides (bs_faceless_dive.png):
+ * their walking, laid flat, two frames each.
  * <p>
  * Out: bs_faceless.png, 32 px cells: three frames each of AUBREY, KEL, HERO, BASIL, MARI across; seen from the front, facing
- * left, right, from behind down.
+ * left, right, from behind down (the others: the same rows; the dive's: left, right).
  * And 509_holes.json: the holes of the room's floor (its picture's see-through tiles), a row of tiles a line, O a hole.
  * <pre>java tools/headspace/FacelessArt.java src/main/resources/assets/omori</pre>
  */
@@ -40,16 +44,121 @@ public class FacelessArt {
         BufferedImage kel = ImageIO.read(new File(dir, "dw_kel.png")), hero = ImageIO.read(new File(dir, "dw_hero.png")),
                 blank = ImageIO.read(new File(dir, "bs_mannequins.png"));
         BufferedImage out = new BufferedImage(Who.values().length * 3 * F, 4 * F, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage swimming = ImageIO.read(new File(dir, "bs_mannequins_2.png"));
         for (Who who : Who.values()) {
             for (int side = 0; side < 4; side++) {
                 for (int frame = 0; frame < 3; frame++) {
-                    cell(who, side, frame, who.hero ? hero : kel, blank, out);
+                    if (who == Who.BASIL) {
+                        cell(who, side, frame, who.hero ? hero : kel, blank, out);
+                    } else {
+                        dry(swimming.getSubimage(((who == Who.MARI ? 3 : who.ordinal()) * 3 + frame) * F, side * F, F, F), out, (who.ordinal() * 3 + frame) * F, side * F);
+                    }
                 }
             }
         }
         ImageIO.write(out, "png", new File(dir, "bs_faceless.png"));
+        ImageIO.write(run(blank), "png", new File(dir, "bs_faceless_run.png"));
+        ImageIO.write(dive(blank), "png", new File(dir, "bs_faceless_dive.png"));
         holes(new File(args[0]));
         System.out.println("bs_faceless.png " + out.getWidth() + " x " + out.getHeight());
+    }
+
+    /** Someone in the water, out of it: its white lines (white that has nothing by it on some side) off. */
+    static void dry(BufferedImage in, BufferedImage out, int ox, int oy) {
+        boolean[][] seen = new boolean[F][F];
+        for (int y = 0; y < F; y++) {
+            for (int x = 0; x < F; x++) {
+                if (seen[y][x] || in.getRGB(x, y) >>> 24 == 0) {
+                    continue;
+                }
+                if (in.getRGB(x, y) != 0xFFFFFFFF) {
+                    out.setRGB(ox + x, oy + y, in.getRGB(x, y));
+                    continue;
+                }
+                java.util.ArrayDeque<int[]> next = new java.util.ArrayDeque<>();
+                java.util.List<int[]> white = new java.util.ArrayList<>();
+                next.add(new int[]{x, y});
+                seen[y][x] = true;
+                boolean open = false;
+                while (!next.isEmpty()) {
+                    int[] p = next.poll();
+                    white.add(p);
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int nx = p[0] + d[0], ny = p[1] + d[1];
+                        if (nx < 0 || ny < 0 || nx >= F || ny >= F || in.getRGB(nx, ny) >>> 24 == 0) {
+                            open = true;
+                        } else if (!seen[ny][nx] && in.getRGB(nx, ny) == 0xFFFFFFFF) {
+                            seen[ny][nx] = true;
+                            next.add(new int[]{nx, ny});
+                        }
+                    }
+                }
+                // (One left over by itself under MARI's hair, seen from behind.)
+                if (white.size() == 1 && y > 26) {
+                    continue;
+                }
+                for (int[] p : white) {
+                    if (!open) {
+                        out.setRGB(ox + p[0], oy + p[1], 0xFFFFFFFF);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Running: their walking's frames, eight a stride: how each leans (its head so far before its feet), how high it is off the floor. */
+    static BufferedImage run(BufferedImage blank) {
+        int[] steps = {0, 0, 1, 1, 2, 2, 1, 1}, up = {0, 1, 2, 1, 0, 1, 2, 1};
+        int lean = 4;
+        BufferedImage out = new BufferedImage(Who.values().length * 8 * F, 4 * F, BufferedImage.TYPE_INT_ARGB);
+        for (Who who : Who.values()) {
+            for (int side = 0; side < 4; side++) {
+                for (int frame = 0; frame < 8; frame++) {
+                    int sx = (who.column + steps[frame]) * F, sy = (who.row + side) * F, ox = (who.ordinal() * 8 + frame) * F, oy = side * F;
+                    for (int y = 0; y < F; y++) {
+                        int over = side == 1 ? -1 : side == 2 ? 1 : 0, by = Math.round(lean * (F - 1 - y) / (float) (F - 1)) * over;
+                        for (int x = 0; x < F; x++) {
+                            int c = blank.getRGB(sx + x, sy + y);
+                            int tx = x + by - over, ty = y - up[frame] + 1;
+                            if (c >>> 24 == 255 && tx >= 0 && tx < F && ty >= 0 && ty < F) {
+                                out.setRGB(ox + tx, oy + ty, c);
+                            } else if (c >>> 24 == 255) {
+                                System.out.println("(cut off: " + who + " " + side + " " + frame + ": " + x + ", " + y + ")");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Diving to its left, and to its right: its walking laid flat, its head first, face down. */
+    static BufferedImage dive(BufferedImage blank) {
+        BufferedImage out = new BufferedImage(Who.values().length * 2 * F, 2 * F, BufferedImage.TYPE_INT_ARGB);
+        for (Who who : Who.values()) {
+            for (int side = 1; side <= 2; side++) {
+                for (int frame = 0; frame < 2; frame++) {
+                    int sx = (who.column + frame * 2) * F, sy = (who.row + side) * F, ox = (who.ordinal() * 2 + frame) * F, oy = (side - 1) * F, lowest = 0;
+                    for (int x = 0; x < F; x++) {
+                        for (int y = 0; y < F; y++) {
+                            if (blank.getRGB(sx + x, sy + y) >>> 24 == 255) {
+                                lowest = Math.max(lowest, side == 1 ? F - 1 - x : x);
+                            }
+                        }
+                    }
+                    for (int y = 0; y < F; y++) {
+                        for (int x = 0; x < F; x++) {
+                            int c = blank.getRGB(sx + x, sy + y);
+                            if (c >>> 24 == 255) {
+                                out.setRGB(ox + (side == 1 ? y : F - 1 - y), oy + (side == 1 ? F - 1 - x : x) + F - 1 - lowest, c);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** The floor's holes: the tiles whose middle is see-through in the map's picture. */

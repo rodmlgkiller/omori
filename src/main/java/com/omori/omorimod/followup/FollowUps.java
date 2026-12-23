@@ -116,6 +116,8 @@ public final class FollowUps {
      * blocks up): it comes down on this tick, and is that much longer about it all.
      */
     public static final int DOWN_HIGH_TICKS = 62, DOWN_HIGH_LANDS = 20;
+    /** Held down on its back, let go: on its feet again. */
+    public static final int UP_TICKS = 18;
     /**
      * FINAL STRIKE as a follow-up: the skill's own cuts, this many times as hard; and each of them, timed by its player or
      * not, a quarter more or a fifth of that ({@link StrikeTiming}).
@@ -283,15 +285,19 @@ public final class FollowUps {
                 && !player.level().getEntitiesOfClass(AbbiEntity.class, player.getBoundingBox().inflate(220), AbbiEntity::fighting).isEmpty());
     }
 
+    /** Whether that player is in the middle of a follow-up, its own or one done to it. */
+    public static boolean busy(ServerPlayer player) {
+        return RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || AngryFollowUps.going(player) || SadFollowUps.going(player)
+                || MementoMori.going(player) || held(player);
+    }
+
     /** Why that follow-up can't be used by that player now (the end of its message's key), or null: it can. */
     @Nullable
     public static String why(ServerPlayer player, FollowUp what) {
         if (!unlocked(player) || !JuiceUtil.isOmori(player)) {
             return "locked";
         }
-        if (RUNNING.containsKey(player.getUUID()) || HappyFollowUps.going(player) || AngryFollowUps.going(player) || SadFollowUps.going(player)
-                || MementoMori.going(player) || held(player)
-                || OmoriDefeat.active(player)
+        if (busy(player) || com.omori.omorimod.faceless.Grip.held(player) || OmoriDefeat.active(player)
                 || ForestStory.playing(player) != null || !player.isAlive() || player.isSpectator()) {
             return "busy";
         }
@@ -470,6 +476,13 @@ public final class FollowUps {
         act(caster, target, act, ticks);
         sync(caster);
         return running;
+    }
+
+    /** That one seen so by everyone about (FollowUpActPayload's), what it had ready put away: held by a faceless one (faceless/Grip). */
+    public static void seen(ServerPlayer who, @Nullable Entity by, int act, int ticks) {
+        ARMED.remove(who.getUUID());
+        act(who, by, act, ticks);
+        sync(who);
     }
 
     private static void act(Entity who, @Nullable Entity target, int act, int ticks) {
