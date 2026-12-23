@@ -21,7 +21,7 @@ import static com.omori.omoritest.OmoriTestMod.*;
 /**
  * MEAT ROOM survived (faceless/): no key there; the faceless ones begin to come out of its holes after five seconds, watched;
  * hit while they climb they fall; out, they walk after OMORI and hit it; more and more of them; after three minutes the
- * next one beaten leaves the BLACK KEY.
+ * next one beaten leaves the BLACK KEY, and they go on coming till OMORI is gone.
  */
 final class FacelessTests {
 
@@ -97,12 +97,13 @@ final class FacelessTests {
         step(2, () -> screenshot("omoritest_bs11_after.png"));
         serverUntil(10, "...the survival on", player -> MeatRoom.surviving());
 
-        // As they come, ten times as fast: how many, from how far; whoever they reach is hit.
+        // As they come, five times as fast: how many, from how far; whoever they reach is hit.
         Set<Integer> seen = new HashSet<>();
-        int[] most = {0}, blows = {0};
+        int[] most = {0}, blows = {0}, full = {0};
+        double[] slow = {0};
         double[] nearest = {99, 0};
-        serverUntil(400, "...more and more of them come", player -> {
-            MeatRoom.speedForTests = 10;
+        serverUntil(900, "...more and more of them come", player -> {
+            MeatRoom.speedForTests = 5;
             var ones = MeatRoom.ones();
             for (FacelessMob one : ones) {
                 if (seen.add(one.getId()) && one.tickCount < 5) {
@@ -111,23 +112,28 @@ final class FacelessTests {
                     nearest[1] = Math.max(nearest[1], far);
                 }
             }
-            most[0] = Math.max(most[0], ones.size());
+            most[0] = Math.max(most[0], MeatRoom.many());
+            if (MeatRoom.many() == MeatRoom.MOST) {
+                full[0]++;
+                slow[0] = Math.max(slow[0], player.server.getAverageTickTimeNanos() / 1e6);
+            }
             if (player.getHealth() < player.getMaxHealth() - 0.01F) {
                 heart[0] = Math.max(heart[0], (player.getMaxHealth() - player.getHealth()) / player.getMaxHealth());
                 blows[0]++;
             }
             whole(player);
             // (One beaten now and then, so that there is room.)
-            if (player.level().getGameTime() % 40 == 0) {
+            if (player.level().getGameTime() % 100 == 0) {
                 ones.stream().filter(o -> o.state() == FacelessMob.State.WALK).findFirst().ifPresent(o -> o.hurt(player.damageSources().playerAttack(player), 1000));
             }
             return MeatRoom.survived();
         });
         step(1, () -> screenshot("omoritest_bs11_many.png"));
-        serverCheck(1, "...at most eight at once, never on top of OMORI; hit by those that reach it", player -> {
+        serverCheck(1, "...twenty at once, no more, never on top of OMORI; hit by those that reach it", player -> {
             LOGGER.info("[OMORITEST] {} in all, {} at most at once, come {} to {} tiles away; {} blows, the hardest {} % of its HEART", seen.size(), most[0],
                     String.format(Locale.ROOT, "%.1f", nearest[0]), String.format(Locale.ROOT, "%.1f", nearest[1]), blows[0], String.format(Locale.ROOT, "%.1f", 100 * heart[0]));
-            return seen.size() >= 10 && most[0] <= 9 && nearest[0] >= 2.4 && nearest[1] <= 8.1 && blows[0] > 0 && heart[0] < 0.2F;
+            LOGGER.info("[OMORITEST] twenty of them for {} ticks; a server tick then {} ms on average at most", full[0], String.format(Locale.ROOT, "%.1f", slow[0]));
+            return seen.size() >= 25 && most[0] == MeatRoom.MOST && full[0] > 20 && slow[0] < 50 && nearest[0] >= 2.2 && nearest[1] <= 8.3 && blows[0] > 0 && heart[0] < 0.2F;
         });
         serverCheck(1, "left: all of it over", player -> {
             MeatRoom.speedForTests = 1;
@@ -214,6 +220,35 @@ final class FacelessTests {
         step(10, () -> screenshot("omoritest_bs11_walk.png"));
         step(1, () -> cameraAt(null, null));
 
+        // How fast one walks: as they were at first, and as they are now.
+        java.util.List<Double> before = new java.util.ArrayList<>(), now = new java.util.ArrayList<>();
+        serverCheck(1, "one to be timed", player -> {
+            MeatRoom.ones().forEach(net.minecraft.world.entity.Entity::discard);
+            put(player, 16, 18, 180);
+            one[0] = MeatRoom.come(player.serverLevel(), new int[]{7, 11}, 1).getId();
+            return whole(player);
+        });
+        serverUntil(60, "...on its feet", player -> ((FacelessMob) player.level().getEntity(one[0])).state() == FacelessMob.State.WALK);
+        Vec3[] last = {null};
+        int[] n0 = {0};
+        serverUntil(60, "...timed", player -> {
+            FacelessMob mob = (FacelessMob) player.level().getEntity(one[0]);
+            int t = n0[0]++;
+            mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0.235 * (t < 24 ? 1 : Math.sqrt(FacelessMob.QUICKER)));
+            if (last[0] != null && t % 24 > 10) {
+                (t < 24 ? before : now).add(mob.position().subtract(last[0]).horizontalDistance());
+            }
+            last[0] = mob.position();
+            return t >= 46;
+        });
+        serverCheck(1, "...half as fast again", player -> {
+            before.sort(null);
+            now.sort(null);
+            double a = 20 * before.get(before.size() / 2), b = 20 * now.get(now.size() / 2);
+            LOGGER.info("[OMORITEST] walking: {} blocks a second before, {} now: x{}", String.format(Locale.ROOT, "%.2f", a), String.format(Locale.ROOT, "%.2f", b), String.format(Locale.ROOT, "%.2f", b / a));
+            return b / a > 1.4 && b / a < 1.6;
+        });
+
         // One comes up to OMORI and hits it.
         serverCheck(1, "one of them left", player -> {
             var ones = MeatRoom.ones();
@@ -299,7 +334,32 @@ final class FacelessTests {
         });
         step(24, () -> screenshot("omoritest_bs11_key.png"));
         step(1, () -> cameraAt(null, null));
-        serverCheck(1, "...the others gone with it", player -> !MeatRoom.on() && player.serverLevel().getEntitiesOfClass(FacelessMob.class, player.getBoundingBox().inflate(80)).isEmpty());
+        int[] many = {0, 0};
+        serverCheck(1, "...the others still there, after OMORI", player -> {
+            many[0] = MeatRoom.many();
+            many[1] = DroppedKeys.at(player, MAP) == null ? 1 : 0;
+            MeatRoom.noneForTests = false;
+            return MeatRoom.surviving() && many[0] >= 1 && many[1] == 0 && whole(player);
+        });
+        serverUntil(120, "...and more of them coming, the key lying there", player -> {
+            whole(player);
+            return MeatRoom.many() >= many[0] + 3 && DroppedKeys.at(player, MAP) != null;
+        });
+        step(1, () -> screenshot("omoritest_bs11_key_more.png"));
+        serverUntil(200, "...another beaten: no second key nor reward", player -> {
+            whole(player);
+            if (one[0] >= 0) {
+                MeatRoom.ones().stream().filter(o -> o.isAlive() && o.state() == FacelessMob.State.WALK).findFirst().ifPresent(o -> {
+                    wallet[1] = com.omori.omorimod.clams.ClamsUtil.get(player);
+                    o.invulnerableTime = 0;
+                    o.hurt(player.damageSources().playerAttack(player), 1000);
+                    many[1] = o.getId();
+                    one[0] = -1;
+                });
+                return false;
+            }
+            return player.level().getEntity(many[1]) == null && com.omori.omorimod.clams.ClamsUtil.get(player) == wallet[1];
+        });
         serverCheck(1, "...taken", player -> {
             Vec3 key = DroppedKeys.at(player, MAP);
             player.connection.teleport(key.x, key.y, key.z, 180, 20);
@@ -307,7 +367,16 @@ final class FacelessTests {
         });
         serverUntil(20, "...the sequence's key had", player -> BlackSpace.progress(player).keyFound(INDEX) && DroppedKeys.at(player, MAP) == null);
         step(1, BlackSpaceClient::hush);
-        serverCheck(130, "...nobody comes any more", player -> !MeatRoom.on() && MeatRoom.ones().isEmpty());
+        serverCheck(1, "...taken, they still come", player -> {
+            many[0] = MeatRoom.many();
+            return MeatRoom.surviving() && whole(player);
+        });
+        serverUntil(120, "...more of them", player -> whole(player) && MeatRoom.many() >= many[0] + 2);
+        commands(5, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        serverUntil(20, "...OMORI gone: over", player -> !MeatRoom.on() && MeatRoom.ones().isEmpty());
+        commands(20, "blackspace @s sequence 11");
+        serverCheck(130, "...back with its key: nobody comes", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
+                && !MeatRoom.on() && MeatRoom.ones().isEmpty());
         serverCheck(1, "nothing held", player -> {
             MeatRoom.noneForTests = false;
             return whole(player);

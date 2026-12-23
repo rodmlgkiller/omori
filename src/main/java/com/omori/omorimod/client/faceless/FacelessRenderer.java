@@ -114,7 +114,7 @@ public class FacelessRenderer extends MobRenderer<FacelessMob, EntityModel<Facel
                 along = 0.45 * Mth.sin(Mth.PI * Math.min(1, age / FacelessMob.HIT_TICKS));
                 step = 2;
             }
-            default -> step = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo) > 0.015 ? STEPS[(int) (ticks / 4) % 4] : 1;
+            default -> step = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo) > 0.015 ? STEPS[(int) (ticks * FacelessMob.QUICKER / 4) % 4] : 1;
         }
         Vec3 off = new Vec3(way.x * along, up, way.z * along), there = at.add(off);
         int side = GlitchSprites.side(entity, partialTick, camera, there);

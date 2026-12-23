@@ -58,6 +58,9 @@ public class FacelessMob extends GlitchingFoe {
     private static final double REACH = 1.7;
     /** Out of its hole: how fast forward and up (blocks a tick). */
     private static final double JUMP_ALONG = 0.2, JUMP_UP = 0.4;
+    /** How fast it walks, against what it was at first (the user, 2026-12-23): a mob's pace goes by the square of its speed. */
+    public static final float QUICKER = 1.5F;
+    private static final double SPEED = Math.sqrt(QUICKER);
     private static final EntityDimensions HALF = EntityDimensions.scalable(0.95F, 1.2F);
 
     private int stateTicks, hitIn, trembles = 60;
@@ -81,7 +84,7 @@ public class FacelessMob extends GlitchingFoe {
     void of(Who who, int trembles) {
         entityData.set(WHO, who.ordinal());
         this.trembles = trembles;
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.21 + random.nextDouble() * 0.05);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue((0.21 + random.nextDouble() * 0.05) * SPEED);
     }
 
     @Override
@@ -182,7 +185,7 @@ public class FacelessMob extends GlitchingFoe {
     private void climb(@Nullable LivingEntity target) {
         setDeltaMovement(Vec3.ZERO);
         if (stateTicks == 1) {
-            playSe("something.se.se_bs_popping", 0.7F, 0.6F + random.nextFloat() * 0.2F);
+            playSe("something.se.se_bs_popping", 0.35F, 0.6F + random.nextFloat() * 0.2F);
         }
         if (target != null && stateTicks <= RISES) {
             face(target.position());
@@ -208,7 +211,10 @@ public class FacelessMob extends GlitchingFoe {
         getLookControl().setLookAt(target, 30, 30);
         boolean near = near(target, REACH - 0.25);
         if (!near) {
-            getNavigation().moveTo(target, MeatRoom.opening() ? 0.6 : 1);
+            // (Its way looked for again now and then, not every tick: there are twenty of them.)
+            if (getNavigation().isDone() || (tickCount + getId()) % 4 == 0) {
+                getNavigation().moveTo(target, MeatRoom.opening() ? 0.6 : 1);
+            }
             return;
         }
         getNavigation().stop();

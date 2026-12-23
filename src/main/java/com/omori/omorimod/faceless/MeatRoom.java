@@ -43,7 +43,8 @@ import java.util.UUID;
  *     (client/faceless/FacelessScene): one near OMORI first, then others round it (OPENS).</li>
  *     <li>From then on, more and more of them, out of any hole near OMORI, for LASTS; the next one OMORI beats after that
  *     (on its feet: one sent back down its hole takes nothing with it) leaves the BLACK KEY where it was, for each who
- *     was there, with what the room gives; the others go with it.</li>
+ *     was there, with what the room gives. The others stay, and more of them go on coming, the key lying there or taken,
+ *     until OMORI is gone from there.</li>
  *     <li>Nobody left in it (beaten, gone off): over, and from the start the next time.</li>
  * </ul>
  */
@@ -55,8 +56,9 @@ public final class MeatRoom {
     public static final int WAITS = 5 * 20, OPENS = 160, LASTS = 3 * 60 * 20;
     /** When each of the first comes, how long it trembles (ticks): the first one is watched from near. */
     private static final int[][] FIRST = {{8, 60}, {46, 48}, {54, 40}, {60, 52}, {66, 44}, {74, 40}};
-    /** How often another one comes, at first and at the end (ticks), and how many there are at most (for one OMORI; MORE each other). */
-    private static final int OFTEN_FIRST = 75, OFTEN_LAST = 42, MOST_FIRST = 5, MOST_LAST = 8, MORE = 3;
+    /** How often another one comes, at first and at the end (ticks; and up to OFTEN_MORE), and how many there are at once at most. */
+    private static final int OFTEN_FIRST = 25, OFTEN_LAST = 14, OFTEN_MORE = 5;
+    public static final int MOST = 20;
     /** How far from OMORI they come (tiles); from one another and from what stands there. */
     private static final double NEAREST = 2.5, FURTHEST = 8, APART = 1.4;
 
@@ -70,6 +72,8 @@ public final class MeatRoom {
     private static final List<int[]> first = new ArrayList<>();
     /** Everyone who has been in it this time. */
     private static final Set<UUID> fought = new HashSet<>();
+    /** Those of them who have been left their key this time: still gone after. */
+    private static final Set<UUID> won = new HashSet<>();
     /** The floor's holes (tiles; tools/headspace/FacelessArt), those nothing stands at. */
     @Nullable
     private static List<int[]> holes;
@@ -119,11 +123,16 @@ public final class MeatRoom {
         return BlackSpace.tileCentre(MAP, tile);
     }
 
-    /** {@code player} has it to survive: there, on its feet, its key not had nor lying there. */
+    /** {@code player} has it to survive (its key not had nor lying there), or has just won its key there: there, on its feet. */
     private static boolean there(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator() && !OmoriDefeat.active(player)
                 && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
-                && DroppedKeys.at(player, MAP) == null && !BlackSpace.progress(player).keyFound(sequence().index());
+                && (won.contains(player.getUUID()) || keyless(player));
+    }
+
+    /** Its key neither had nor lying there. */
+    private static boolean keyless(ServerPlayer player) {
+        return DroppedKeys.at(player, MAP) == null && !BlackSpace.progress(player).keyFound(sequence().index());
     }
 
     /** Whom one of them goes after: the nearest of those in it. */
@@ -153,6 +162,11 @@ public final class MeatRoom {
     /** For tests: those there now. */
     public static List<FacelessMob> ones() {
         return ones.stream().filter(o -> !o.isRemoved()).toList();
+    }
+
+    /** How many there are, those beaten or falling left out. */
+    public static int many() {
+        return (int) ones.stream().filter(o -> o.isAlive() && o.state() != FacelessMob.State.FALL).count();
     }
 
     // ---------------------------------------------------------------- every tick
@@ -203,9 +217,8 @@ public final class MeatRoom {
                 }
                 float along = Math.min(1, ticks / (float) LASTS);
                 if (--nextIn <= 0 && !noneForTests) {
-                    nextIn = Math.round(Mth.lerp(along, OFTEN_FIRST, OFTEN_LAST)) + level.random.nextInt(15);
-                    int most = Math.round(Mth.lerp(along, MOST_FIRST, MOST_LAST)) + MORE * (there.size() - 1);
-                    if (ones.stream().filter(o -> o.isAlive() && o.state() != FacelessMob.State.FALL).count() < most) {
+                    nextIn = Math.round(Mth.lerp(along, OFTEN_FIRST, OFTEN_LAST)) + level.random.nextInt(OFTEN_MORE);
+                    if (many() < MOST) {
                         int[] hole = hole(level, there.get(level.random.nextInt(there.size())));
                         if (hole != null) {
                             come(level, hole, 38 + level.random.nextInt(30));
@@ -279,29 +292,28 @@ public final class MeatRoom {
 
     // ---------------------------------------------------------------- beaten, over
 
-    /** One of them is gone, beaten on its feet: survived, it leaves the BLACK KEY, and the others go as it did. */
+    /** One of them is gone, beaten on its feet: survived, it leaves the BLACK KEY; they go on coming. */
     static void beaten(FacelessMob one, @Nullable ServerPlayer by) {
         if (!survived() || by == null || !fought.contains(by.getUUID())) {
             return;
         }
         ServerLevel level = (ServerLevel) one.level();
+        if (level.players().stream().noneMatch(p -> fought.contains(p.getUUID()) && keyless(p))) {
+            return;
+        }
         Vec3 at = floorBy(one.position());
+        boolean left = false;
         for (ServerPlayer player : level.players()) {
             if (fought.contains(player.getUUID()) && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
-                    && !BlackSpace.progress(player).keyFound(sequence().index())) {
+                    && keyless(player) && won.add(player.getUUID())) {
                 DroppedKeys.drop(player, MAP, at);
                 FightRewards.give(player, FacelessKind.EXP, FacelessKind.CLAMS);
+                left = true;
             }
         }
-        one.playSe("whitespace.knife_drop", 1, 1.3F);
-        for (FacelessMob other : ones()) {
-            if (other != one && other.isAlive()) {
-                other.kill();
-            }
+        if (left) {
+            one.playSe("whitespace.knife_drop", 1, 1.3F);
         }
-        ones.clear();
-        fought.clear();
-        stage = Stage.NONE;
     }
 
     /** The nearest tile's middle to {@code at} that is floor, not a hole (the key would hang over it). */
@@ -329,6 +341,7 @@ public final class MeatRoom {
         ones.clear();
         first.clear();
         fought.clear();
+        won.clear();
         ticks = 0;
         stage = Stage.NONE;
     }

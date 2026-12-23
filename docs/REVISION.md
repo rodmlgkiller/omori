@@ -1666,3 +1666,19 @@ The user's words, in full, are in the project's notes; the points and what was d
   - OMORI beaten or gone: from the start, its film too. The mannequins that were there stay, and speak as before.
   - The key is left on floor, never over a hole.
 - Test sections bs_11_opening and bs_11_survival (new), bs_sequence_11, friends_fight. Sheets: docs/blackspace/segmento_11_*.
+
+### Round 2, the same day: more of them, quicker, and no end to them
+
+The user: "haz que el sonido de que empieza a salir uno sea un 50% mas bajo y ahora ha que el limite de cuantos puede haber al
+mismo tiempo sea de 20 y se generen 3 veces mas rapido, aunque aparezca la llave no se detendra su spawn, tambien se moveran un
+50% mas rapido que ahora".
+
+- The sound as one begins to come out: volume 0.35 (it was 0.7).
+- Twenty at once at most, from the beginning to the end (it was 5 to 8). Another every 1.4 s at first, 0.8 s at the end.
+- They walk half as fast again, in blocks a second (a mob's pace goes by the square of its speed attribute), and their steps
+  are drawn as much quicker. Jumping out and trembling take what they took.
+- The key does not end it: those there stay, and more come, the key lying there or taken, until OMORI has left the room.
+- MY DECISIONS, for the user to change:
+  - Twenty is for the whole room, however many OMORIS there are (there were 3 more for each other OMORI).
+  - After the key those beaten leave nothing: one key, one reward. Back in the room with the key had (or left lying there), nobody comes.
+  - The hits are as they were: OMORI is not hit more than twice a second, however many are round it.
