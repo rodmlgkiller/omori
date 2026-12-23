@@ -560,6 +560,38 @@ final class BlackSpaceFoesTests {
             check("...the moon over the top deck", m.things.stream().anyMatch(t -> t.w() == 25 && t.h() > 100
                     && m.level((t.left() + t.w() / 2) / 32, t.planeZ() / 32) == m.level(23, 12)));
         });
+        // OMORI's own water moves as what was added to it does (the user, 2026-12-23: "el agua nueva esta animada pero no la
+        // antigua"): its ground see-through there, the moving tile under it, its picture changing.
+        step(1, () -> {
+            var lake = com.omori.omorimod.headspace.Headspace.map(460);
+            var ground = mc.getTextureManager().getTexture(com.omori.omorimod.client.HeadspaceGrounds.of(lake));
+            var pixels = ground instanceof net.minecraft.client.renderer.texture.DynamicTexture d ? d.getPixels() : null;
+            int still = 0, tiles = 0;
+            for (int ty = 68; ty < lake.height; ty++) for (int tx = 0; tx < lake.width; tx++) {
+                if (lake.cell(tx, ty) != '~') continue;
+                tiles++;
+                boolean moves = com.omori.omorimod.client.HeadspaceGrounds.moving(lake, tx, ty) >= 0;
+                for (int i = 0; moves && pixels != null && i < 1024; i++) moves = (pixels.getPixelRGBA(tx * 32 + i % 32, ty * 32 + i / 32) >>> 24) == 0;
+                still += moves ? 0 : 1;
+            }
+            LOGGER.info("[OMORITEST] the lake: {} tiles of OMORI's water, {} still", tiles, still);
+            check("OMORI's own water moving, every tile of it", pixels != null && tiles > 700 && still == 0);
+        });
+        java.util.Set<Integer> lakeFrames = new java.util.HashSet<>();
+        for (int i = 0; i < 12; i++) {
+            step(2, () -> {
+                int[] now = com.omori.omorimod.client.HeadspaceWater.showingForTests(460, 0);
+                if (now != null) lakeFrames.add(now[0]);
+            });
+        }
+        step(1, () -> check("...changing as it goes " + lakeFrames, lakeFrames.size() >= 3));
+        serverCheck(1, "where OMORI's water and what was added meet", player -> {
+            var at = com.omori.omorimod.headspace.HsWorld.placement(460);
+            player.connection.teleport(at.blockX(0) + 40, at.y() + 6, at.blockZ(0) + 141, 180, 45);
+            return true;
+        });
+        step(20, () -> screenshot("omoritest_bs12_lake_0.png"));
+        step(5, () -> screenshot("omoritest_bs12_lake_1.png"));
         // Its ladders straight up, not stairs: each one's floor where it is drawn, standing on its top row's north side
         // up to the deck over it; the decks whole (none of them made part of a ladder).
         step(1, () -> {
@@ -985,7 +1017,7 @@ final class BlackSpaceFoesTests {
             }
         }
         step(1, () -> SceneScreen.speed = 10);
-        // The stump stands still, a model walked into as built, no boxes round it (the user, 2026-12-23: "que tenga la misma
+        // The stump stands still, its picture as thick as the trees, walked into as drawn, no boxes round it (the user, 2026-12-23: "que tenga la misma
         // colision que su modelo"): every fourth pixel round it, solid where one of its boxes is and nowhere else.
         serverCheck(1, "the stump solid as it is built", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(463);
@@ -1003,12 +1035,13 @@ final class BlackSpaceFoesTests {
                 all++;
             }
             LOGGER.info("[OMORITEST] the stump: {} points, {} in it, {} wrong", all, inside, wrong);
-            return wrong == 0 && inside > 500
+            return wrong == 0 && inside > 200
                     && com.omori.omorimod.headspace.Headspace.map(463).things.stream().noneMatch(t -> t.w() == 79);
         });
         commands(1, "gamemode spectator");
         step(1, () -> mc.options.hideGui = true);
-        for (double[] v : new double[][]{{21, 1.62, 107, 180, 8}, {27, 1.62, 103, 120, 10}, {15, 1.62, 97, 305, 10}, {21, 1.62, 94, 0, 10}, {21, 4, 105, 180, 45}, {21, 1.62, 67, 180, 10}}) {
+        for (double[] v : new double[][]{{21, 1.62, 107, 180, 8}, {27, 1.62, 103, 120, 10}, {15, 1.62, 97, 305, 10}, {21, 1.62, 94, 0, 10}, {21, 4, 105, 180, 45}, {21, 1.62, 67, 180, 10},
+                {17, 3, 94, 45, 35}, {25, 3, 104, 230, 35}, {16, 3, 104, 130, 35}, {20, 2.5, 152, 200, 30}}) {
             serverCheck(1, "the stump, the landing from " + v[0] + ", " + v[2], player -> {
                 var at = com.omori.omorimod.headspace.HsWorld.placement(463);
                 player.connection.teleport(at.blockX(0) + v[0], at.y() + 1 + v[1] - 1.62, at.blockZ(0) + v[2], (float) v[3], (float) v[4]);
@@ -1226,7 +1259,7 @@ final class BlackSpaceFoesTests {
         commands(1, "gamemode survival");
         // Drawn on their side and turned to whoever looks, as segment 11's (the user, 2026-12-23), walked through.
         step(1, () -> check("its thirteen bodies turned to the camera, none laid flat", com.omori.omorimod.headspace.Headspace.map(506).things.stream()
-                .filter(t -> t.decor() && !t.fixed() && t.w() >= 24 && t.w() <= 30 && t.h() <= 12).count() == 13
+                .filter(t -> t.thin() && t.decor() && !t.fixed() && t.w() >= 24 && t.w() <= 30 && t.h() <= 12).count() == 13
                 && com.omori.omorimod.headspace.Headspace.map(506).things.stream().noneMatch(t -> t.lies())));
         serverCheck(1, "before one of them", player -> {
             var at = com.omori.omorimod.headspace.HsWorld.placement(506);

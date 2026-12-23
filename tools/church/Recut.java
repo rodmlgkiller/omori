@@ -79,11 +79,11 @@ public class Recut {
             case 454 -> List.of(s(TRAP, 129, 1, 1, Cut.WHOLE, -1, 8), new Stamp(BLACK, 472, 2, 3, Cut.CLUMPS, 14, 0, 600, 506));
             case 458 -> List.of(s(TRAP, 192, 2, 2, Cut.SOLID, 0, 10), s(TRAP, 231, 1, 1, Cut.CLUMPS, 14, 0), s(TRAP, 233, 1, 1, Cut.CLUMPS, 14, 0));
             // (INCUBATION CHAMBER: its bodies lie on their side as OMORI draws them and turn to whoever looks, as segment 11's do: the
-            // user, 2026-12-23, "deben estar como los del 11 [...] tumbados de lado y siguen la camara del jugador".)
+            // user, 2026-12-23, "deben estar como los del 11 [...] tumbados de lado y siguen la camara del jugador"; a pixel thick, style 21.)
             case 506 -> List.of(s(ABYSS, 792, 1, 1, Cut.WHOLE, 1, 24), s(ABYSS, 953, 3, 3, Cut.WHOLE, 0, 16), new Stamp(ABYSS, 573, 1, 2, Cut.WHOLE, 0, 4, 500, 574, 575),
-                    s(ABYSS, 859, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 890, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 891, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 892, 1, 1, Cut.WHOLE, 14, 0),
-                    s(ABYSS, 979, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 981, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 982, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 983, 1, 1, Cut.WHOLE, 14, 0),
-                    s(ABYSS, 984, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 1011, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 1012, 1, 1, Cut.WHOLE, 14, 0));
+                    s(ABYSS, 859, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 890, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 891, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 892, 1, 1, Cut.WHOLE, 21, 0),
+                    s(ABYSS, 979, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 981, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 982, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 983, 1, 1, Cut.WHOLE, 21, 0),
+                    s(ABYSS, 984, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 1011, 1, 1, Cut.WHOLE, 21, 0), s(ABYSS, 1012, 1, 1, Cut.WHOLE, 21, 0));
             // (RAFT: its hanging roots are walls(); the arches over its water, half off the map, whole, what the water shows of them left on it; its stump, its curls.)
             case 463 -> List.of(s(TRAP, 442, 6, 3, Cut.WHOLE, 1, 24), s(TRAP, 26, 3, 2, Cut.WHOLE, 0, 24), s(BLACK, 785, 2, 2, Cut.WHOLE, -1, 8));
             // (Nothing to cut: only what moves of their ground.)
@@ -750,7 +750,7 @@ public class Recut {
                 char cell = json.getAsJsonArray("cells").get(Math.min(m.h - 1, foot / T)).getAsString().charAt(Math.min(m.w - 1, (left + b[2] / 2) / T));
                 style = cell == '.' ? 14 : 0;
             }
-            if (s.set.equals(ABYSS) && style == 14) {
+            if (s.set.equals(ABYSS) && style == 21) {
                 // (Its bodies walked through: no unseen block round a picture that turns.)
                 JsonArray rows = json.getAsJsonArray("cells");
                 StringBuilder row = new StringBuilder(rows.get(foot / T).getAsString());

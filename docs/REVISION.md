@@ -1591,3 +1591,17 @@ invisibles".
 - Segment 17's bodies stand on open tiles now: nothing unseen stops OMORI round them.
 - Test sections bs_sequence_6, 12, 14 and 17, bs_tree_house and bs_recut: 0 failures in the last run of each. Sheets:
   docs/blackspace/lista27_ronda3_segmento_12 and lista27_ronda3_segmentos_6_14_17.
+
+## The list of 27 points, fourth round: segments 12, 14 and 17 (2026-12-23)
+
+- Segment 12 ("el agua nueva esta animada pero no la antigua"): OMORI's own water there had never moved, though the first
+  round's notes above say it did (point 18): the engine kept every map with sheer edges still. A map of decks, open under
+  them, has none on its ground, and moves now (HeadspaceAnchorRenderer.ownPictureFlat).
+- Segment 14, the stump ("que sea como un sprite pasado a 3d como los arboles del vast fores no como un modelo entero"):
+  OMORI's picture as drawn, 4 px thick as the trees, still, solid pixel for pixel (Hedges.stump).
+- Segment 14 ("hay zfighting entre los arbustos y las parede o otros arbustos"): 2386 pairs of faces were in one place;
+  none now (Hedges.path; counted by tools/church/Seams at every build).
+- Segment 17's bodies ("el equivalente a 1 pixel"): a pixel thick (style 21).
+- WORDS agreed for asking: "sprite extruido" (a drawing given thickness), "fijo" or "que gira con la camara"; "modelo de
+  cubos" (built whole, with sides and back of its own).
+- Test sections bs_sequence_12, 14 and 17: 0 failures. Sheet: docs/blackspace/lista27_ronda4.

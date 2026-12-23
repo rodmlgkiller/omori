@@ -176,6 +176,135 @@ final class Hedges {
     static final int[][] SIDES = {{0, 1}, {0, -1}, {-1, 0}, {1, 0}};
     static final float[] LIGHT = {1, 0.8F, 0.9F, 0.9F};
 
+    /** A half tile of the hedge before a wall on the path: how high, how far out of it (px). */
+    private record Bush(int tall, int out) {
+    }
+
+    /** The way along a side's wall, from its left as looked at. */
+    static final int[][] ALONG = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    /** Whether that tile has a wall on the path on that side. */
+    private boolean wall(int x, int y, int s) {
+        return at(is, x, y) == WOOD && at(is, x + SIDES[s][0], y + SIDES[s][1]) == OPEN;
+    }
+
+    private Bush bush(int x, int y, int s, int half) {
+        return new Bush(14 + 2 * (hash(x * 2 + half, y, 50 + s) % 5), HEDGE - hash(x * 2 + half, y, 60 + s) % 2);
+    }
+
+    /** How far a trunk (four a tile) stands out of its wall. */
+    private static int relief(int x, int y, int s, int k) {
+        return 2 * (hash(x * 4 + k, y, 40 + s) % 3);
+    }
+
+    /** The tile before a side's end (its left: end 0; its right: 1), in line with the path: wood there makes an inner corner. */
+    private int[] corner(int x, int y, int s, int end) {
+        int d = end == 0 ? -1 : 1;
+        return new int[]{x + SIDES[s][0] + d * ALONG[s][0], y + SIDES[s][1] + d * ALONG[s][1]};
+    }
+
+    /** The side of that corner's tile that looks along this wall. */
+    private static int across(int s, int end) {
+        int d = end == 0 ? 1 : -1;
+        for (int t = 0; t < 4; t++) {
+            if (SIDES[t][0] == d * ALONG[s][0] && SIDES[t][1] == d * ALONG[s][1]) {
+                return t;
+            }
+        }
+        throw new IllegalStateException();
+    }
+
+    /** An end of something standing out of a wall, at that place along it: out from px to px, up from px to px, its picture's top left at (from, to). */
+    private void end(Img img, int x, int y, int s, double along, int end, int out0, int out1, int up0, int up1) {
+        if (out1 <= out0 || up1 <= up0) {
+            return;
+        }
+        Img piece = img.sub(0, 0, out1 - out0, up1 - up0);
+        put(piece, x, y, s, along, end == 0 ? out0 : out1, up1, end == 0 ? 1 : -1);
+    }
+
+    /**
+     * A wall on the path: its trunks in relief, four to a tile, its hedge before them. No two of its faces, nor its
+     * neighbours', are in one place (Seams; the user, 2026-12-23: "hay zfighting entre los arbustos y las paredes o otros
+     * arbustos"): an end is drawn only where it stands out of what is beside it, and in an inner corner one hedge goes on to
+     * the wall (the north and south walls') and the other stops at it.
+     */
+    private void path(int x, int y, int s, int tall) {
+        Img face = face(x, y, s, tall, true);
+        int[][] at = {corner(x, y, s, 0), corner(x, y, s, 1)};
+        boolean[] inner = {at(is, at[0][0], at[0][1]) == WOOD, at(is, at[1][0], at[1][1]) == WOOD};
+        int[][] next = {{x - ALONG[s][0], y - ALONG[s][1]}, {x + ALONG[s][0], y + ALONG[s][1]}};
+        Bush[] bushes = {bush(x, y, s, 0), bush(x, y, s, 1)};
+        for (int k = 0; k < 4; k++) {
+            int out = relief(x, y, s, k);
+            mesh.shade = LIGHT[s];
+            put(face.sub(8 * k, 0, 8, face.h), x, y, s, 8 * k, out, tall + CREST, 0);
+            mesh.shade = LIGHT[s] * 0.7F;
+            for (int e = 0; e < 2; e++) {
+                int along = 8 * (k + e), beside = 0, high = 0, from = 0;
+                boolean edge = along % T == 0;
+                if (!edge) {
+                    beside = relief(x, y, s, k + 2 * e - 1);
+                    high = tall;
+                    from = along == 16 ? Math.max(bushes[0].tall, bushes[1].tall) : 0;
+                } else {
+                    from = bushes[e].tall;
+                    if (inner[e]) {
+                        // (Against the wall that comes out there: seen only over it.)
+                        beside = T;
+                        high = this.high[at[e][0]][at[e][1]];
+                    } else if (wall(next[e][0], next[e][1], s)) {
+                        beside = relief(next[e][0], next[e][1], s, e == 0 ? 3 : 0);
+                        high = this.high[next[e][0]][next[e][1]];
+                        from = Math.max(from, bush(next[e][0], next[e][1], s, 1 - e).tall);
+                    }
+                }
+                Img side = face.sub(8 * k, CREST, 8, tall);
+                int low = Math.min(tall, Math.max(from, high));
+                // (Over a lower wall in the corner: a hair in from it, its crest's leaves are on that plane.)
+                end(side.sub(0, 0, 8, tall), x, y, s, edge && inner[e] ? along + (e == 0 ? 0.25 : -0.25) : along, e, 0, out, low, tall);
+                end(side.sub(0, tall - low, 8, low), x, y, s, along, e, beside, out, from, low);
+            }
+        }
+        for (int k = 0; k < 2; k++) {
+            Bush b = bushes[k];
+            Img hedge = hedge(x, y, s, b.tall);
+            int a0 = 16 * k, a1 = a0 + 16;
+            for (int e = 0; e < 2; e++) {
+                Bush beside = null;
+                int along = e == 0 ? a0 : a1;
+                if (e != k) {
+                    beside = bushes[1 - k];
+                } else if (inner[e]) {
+                    // (The corner's other hedge: its half nearest this wall.)
+                    Bush other = bush(at[e][0], at[e][1], across(s, e), 1 - e);
+                    beside = new Bush(s < 2 ? T : other.tall, T);
+                    if (s >= 2) {
+                        along += e == 0 ? other.out : -other.out;
+                        a0 = e == 0 ? along : a0;
+                        a1 = e == 1 ? along : a1;
+                    }
+                } else if (wall(next[e][0], next[e][1], s)) {
+                    beside = bush(next[e][0], next[e][1], s, 1 - e);
+                }
+                mesh.shade = LIGHT[s] * 0.8F;
+                Img side = hedge.sub(e == 0 ? 0 : T - 8, 0, 8, b.tall);
+                int low = beside == null ? 0 : Math.min(b.tall, beside.tall);
+                end(side, x, y, s, along, e, 0, b.out, low, b.tall);
+                if (beside != null) {
+                    end(side.sub(0, b.tall - low, 8, low), x, y, s, along, e, beside.out, b.out, 0, low);
+                }
+            }
+            mesh.shade = LIGHT[s];
+            put(hedge.sub(a0, 0, a1 - a0, b.tall), x, y, s, a0, b.out, b.tall, 0);
+            mesh.shade = LIGHT[s] * 0.9F;
+            // (Its top: the same leaves, from the wood out.)
+            double[] o = on(x, y, s, a0, 0, b.tall), a = on(x, y, s, a0 + 1, 0, b.tall), d = on(x, y, s, a0, 1, b.tall);
+            mesh.surf(hedge.sub(a0, 0, a1 - a0, b.out).loose(), o, new double[]{a[0] - o[0], 0, a[2] - o[2]}, new double[]{d[0] - o[0], 0, d[2] - o[2]});
+        }
+        mesh.shade = LIGHT[s];
+    }
+
     void build() {
         Img dark = Img.flat(T, T, 0xFF000000);
         for (int y = 24; y < m.h; y++) {
@@ -199,32 +328,7 @@ final class Hedges {
                         put(bank[x][y] ? hedge(x, y, s, tall) : face(x, y, s, tall, true), x, y, s, 0, 0, bank[x][y] ? tall : tall + CREST, 0);
                         continue;
                     }
-                    // Beside the path: its trunks in relief, four to a tile, its hedge before them.
-                    Img face = face(x, y, s, tall, true);
-                    for (int k = 0; k < 4; k++) {
-                        int out = 2 * (hash(x * 4 + k, y, 40 + s) % 3);
-                        Img strip = face.sub(8 * k, 0, 8, face.h);
-                        put(strip, x, y, s, 8 * k, out, tall + CREST, 0);
-                        if (out > 0) {
-                            mesh.shade = LIGHT[s] * 0.7F;
-                            put(face.sub(8 * k, CREST, out, tall), x, y, s, 8 * k, 0, tall, 1);
-                            put(face.sub(8 * k + 8 - out, CREST, out, tall), x, y, s, 8 * k + 8, out, tall, -1);
-                            mesh.shade = LIGHT[s];
-                        }
-                    }
-                    for (int k = 0; k < 2; k++) {
-                        int h = 14 + 2 * (hash(x * 2 + k, y, 50 + s) % 5), out = HEDGE - hash(x * 2 + k, y, 60 + s) % 2;
-                        Img hedge = hedge(x, y, s, h);
-                        put(hedge.sub(16 * k, 0, 16, h), x, y, s, 16 * k, out, h, 0);
-                        mesh.shade = LIGHT[s] * 0.8F;
-                        put(hedge.sub(0, 0, out, h), x, y, s, 16 * k, 0, h, 1);
-                        put(hedge.sub(T - out, 0, out, h), x, y, s, 16 * k + 16, out, h, -1);
-                        mesh.shade = LIGHT[s] * 0.9F;
-                        // (Its top: the same leaves, from the wood out.)
-                        double[] o = on(x, y, s, 16 * k, 0, h), a = on(x, y, s, 16 * k + 1, 0, h), d = on(x, y, s, 16 * k, 1, h);
-                        mesh.surf(hedge.sub(16 * k, 0, 16, out).loose(), o, new double[]{a[0] - o[0], 0, a[2] - o[2]}, new double[]{d[0] - o[0], 0, d[2] - o[2]});
-                        mesh.shade = LIGHT[s];
-                    }
+                    path(x, y, s, tall);
                     double[] a = on(x, y, s, 0, 0, 0), b = on(x, y, s, T, HEDGE, 0);
                     mesh.wall(Math.min(a[0], b[0]), 0, Math.min(a[2], b[2]), Math.max(a[0], b[0]), 3, Math.max(a[2], b[2]));
                 }
@@ -261,92 +365,38 @@ final class Hedges {
     static final int STUMP_X = 295, STUMP_Y = 1583, STUMP_W = 79, STUMP_H = 38;
 
     /**
-     * The stump on the path, of boxes, walked into as built (the user, 2026-12-23: "haz que el stump no siga la camara del
-     * jugador y quita las cajas de colision invisibles que tenga la misma colision que su modelo"). How its picture is read (px,
-     * from its left; rows from its top): rows 0 to 6 its top, cut flat, black with its rim; from row 7 down its bark, columns 18
-     * to 58, dark in the middle, where it is hollow; to both sides its roots, lower and lower. Here its trunk is two boxes
-     * crossed (its corners cut), its hollow is one, ten pixels deep; each root goes down in steps of two rows, as long at each
-     * as it is drawn; two more behind, shorter, and one to the north, which OMORI does not see, of the same bark.
+     * The stump on the path: OMORI's picture of it as drawn, standing, as thick as the Vast Forest's trees (the mod's
+     * things: 4 px), but still, facing the path; solid where its pixels are and nowhere else (the user, 2026-12-23: "que sea
+     * como un sprite pasado a 3d como los arboles del vast fores no como un modelo entero"; before: "haz que el stump no
+     * siga la camara del jugador [...] que tenga la misma colision que su modelo").
      */
     void stump(Img pic) {
-        int foot = 35, top = 7, tall = foot - top;
-        double x0 = STUMP_X * PX, z = (STUMP_Y + STUMP_H) * PX;
-        Img front = pic.onto(0).loose();
-        // (Its bark for the sides OMORI does not draw: its left part, there and back.)
-        Img part = front.sub(19, top, 14, tall), bark = new Img(28, tall);
-        bark.blit(part, 0, 0);
-        bark.blit(part.flipX(), 14, 0);
-        Img black = Img.flat(T, T, 0xFF000000);
-        // Its trunk: across, and through, with the hollow left open in this one's front.
-        Object[][] trunk = {{18, 0, -28, 22, tall, -4}, {54, 0, -28, 58, tall, -4}, {22, 0, -32, 54, tall, -10}, {22, 0, -10, 34, tall, 0},
-                {50, 0, -10, 54, tall, 0}, {34, 19, -10, 50, tall, 0}};
-        for (Object[] b : trunk) {
-            int ax = (int) b[0], ay = (int) b[1], az = (int) b[2], bx = (int) b[3], by = (int) b[4], bz = (int) b[5];
-            mesh.shade = 1;
-            // (The one behind the hollow: nothing seen in it. North, all of its bark.)
-            boolean back = az == -32;
-            Img face = back ? black : front.sub(ax, foot - by, bx - ax, by - ay);
-            mesh.box(x0 + ax * PX, ay * PX, z + az * PX, x0 + bx * PX, by * PX, z + bz * PX, null, face,
-                    ax == 34 || !back && az == -10 ? null : bark.sub(0, tall - by, 28, by - ay), ax == 50 || ax == 34 ? null : bark.sub(0, tall - by, 28, by - ay),
-                    bx == 34 || ax == 34 ? null : bark.sub(0, tall - by, 28, by - ay));
-            mesh.solid(x0 + ax * PX, ay * PX, z + az * PX, x0 + bx * PX, by * PX, z + bz * PX);
-        }
-        // Its hollow's sides and what is over it: black.
+        double x0 = STUMP_X * PX, z = (STUMP_Y + STUMP_H - 1) * PX, half = 2 * PX;
         mesh.shade = 1;
-        mesh.east(black.sub(0, 0, 10, 19), x0 + 34 * PX, z, 19 * PX);
-        mesh.west(black.sub(0, 0, 10, 19), x0 + 50 * PX, z - 10 * PX, 19 * PX);
-        mesh.surf(black.sub(0, 0, 16, 10), Mesh.v(x0 + 34 * PX, 19 * PX, z), Mesh.v(PX, 0, 0), Mesh.v(0, 0, -PX));
-        // Its top: black, its rim's grey round it.
-        Img lid = new Img(40, 32);
-        int rim = pic.get(18, 5);
-        for (int k = 0; k < 40 * 32; k++) {
-            int x = k % 40, y = k / 40;
-            if (lid(x, y)) {
-                lid.set(x, y, lid(x - 1, y) && lid(x + 1, y) && lid(x, y - 1) && lid(x, y + 1) ? 0xFF000000 : rim);
+        mesh.sprite(pic, x0 + STUMP_W * PX / 2, 0, z, 2 * half, false);
+        // Its pixels, runs of a row, the same runs of the rows under it as one box.
+        java.util.Map<Long, Integer> from = new java.util.HashMap<>();
+        for (int y = 0; y <= STUMP_H; y++) {
+            java.util.Map<Long, Integer> now = new java.util.HashMap<>();
+            for (int x = 0; y < STUMP_H && x < STUMP_W; x++) {
+                if (!pic.opaque(x, y)) {
+                    continue;
+                }
+                int end = x;
+                while (end < STUMP_W && pic.opaque(end, y)) {
+                    end++;
+                }
+                now.put(x * 1000L + end, from.getOrDefault(x * 1000L + end, y));
+                x = end;
             }
-        }
-        mesh.floor(lid, x0 + 18 * PX, z - 32 * PX, tall * PX);
-        // Its roots, two rows a step.
-        for (int r = 14; r < foot; r += 2) {
-            int h = Math.min(2, foot - r), a = 18, b = 58;
-            for (int x = 0; x < STUMP_W; x++) {
-                if (pic.opaque(x, r) || h > 1 && pic.opaque(x, r + 1)) {
-                    a = Math.min(a, x);
-                    b = Math.max(b, x + 1);
+            for (java.util.Map.Entry<Long, Integer> run : from.entrySet()) {
+                if (!now.containsKey(run.getKey())) {
+                    long a = run.getKey() / 1000, b = run.getKey() % 1000;
+                    mesh.solid(x0 + a * PX, (STUMP_H - y) * PX, z - half, x0 + b * PX, (STUMP_H - run.getValue()) * PX, z + half);
                 }
             }
-            root(front, x0, z, a, 18, r, h, -14, -4, foot);
-            root(front, x0, z, 58, b, r, h, -14, -4, foot);
-            // (The ones behind: two thirds as long, their pictures' from their tips.)
-            root(front, x0, z, 18 - (18 - a) * 2 / 3, 18, r, h, -27, -18, foot);
-            root(front, x0, z, 58, 58 + (b - 58) * 2 / 3, r, h, -27, -18, foot);
+            from = now;
         }
-        for (int r = 23; r < foot; r += 2) {
-            int h = Math.min(2, foot - r), out = r - 21;
-            Img step = bark.sub(0, r - 14, 10, h);
-            double y0 = (foot - r - h) * PX, y1 = (foot - r) * PX, z0 = z - (32 + out) * PX, z1 = z - 32 * PX;
-            mesh.shade = 1;
-            mesh.box(x0 + 33 * PX, y0, z0, x0 + 43 * PX, y1, z1, step.sub(0, 0, 10, 1).tile(10, out), null, step, step.tile(out, h), step.tile(out, h));
-            mesh.solid(x0 + 33 * PX, y0, z0, x0 + 43 * PX, y1, z1);
-        }
-        mesh.shade = 1;
-    }
-
-    private static boolean lid(int x, int y) {
-        return x >= 0 && y >= 0 && x < 40 && y < 32 && (x >= 4 && x < 36 || y >= 4 && y < 28);
-    }
-
-    /** A step of a root: columns a to b, rows r on, from z0 to z1 (px from the stump's front). */
-    private void root(Img front, double x0, double z, int a, int b, int r, int h, int z0, int z1, int foot) {
-        if (b - a < 1 || z1 - z0 < 1) {
-            return;
-        }
-        // (Its end: the bark next to its outline.)
-        Img face = front.sub(a, r, b - a, h), end = front.sub(a < 18 ? Math.min(a + 3, 17) : Math.max(b - 4, 58), r, 1, h), top = front.sub(a, r, b - a, 1).tile(b - a, z1 - z0);
-        mesh.shade = 1;
-        double y0 = (foot - r - h) * PX, y1 = (foot - r) * PX;
-        mesh.box(x0 + a * PX, y0, z + z0 * PX, x0 + b * PX, y1, z + z1 * PX, top, face, face.flipX(), end.tile(z1 - z0, h), end.tile(z1 - z0, h));
-        mesh.solid(x0 + a * PX, y0, z + z0 * PX, x0 + b * PX, y1, z + z1 * PX);
     }
 
     /**
@@ -450,6 +500,7 @@ final class Hedges {
         }
         Files.writeString(assets.resolve("headspace/463.json"), json.toString());
         System.out.println("463: " + moved + " plants out of the wood");
+        Seams.count(h.mesh, "463", 12);
         h.mesh.write(assets, "463", 512);
         if (args.length > 2) {
             // (Looked at offline: the ground laid under it.)

@@ -138,7 +138,12 @@ public final class HsMap {
          * pictures: undone on the user's "deja las flores y las plantas como estaban", 2026-12-13.)
          */
         public boolean decor() {
-            return style == 14;
+            return style == 14 || thin();
+        }
+
+        /** Such a thing a pixel thick (style 21: INCUBATION CHAMBER's bodies; the user, 2026-12-23: "el equivalente a 1 pixel"). */
+        public boolean thin() {
+            return style == 21;
         }
 
         /** A cloud (BLACK SPACE's sequences): up in the sky, lying flat over where it is drawn, out of reach. */

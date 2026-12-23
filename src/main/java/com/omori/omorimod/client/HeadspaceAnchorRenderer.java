@@ -840,12 +840,13 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
 
     /**
      * Whether a tile's own picture is drawn flat on its top and nowhere else (as build draws it: not stairs or what is over
-     * them, a cliff's face, a ladder, raised ground's plain grass, a rock's sides, a sheer map's faces): where water may
-     * move under it, its ground see-through there (HeadspaceWater).
+     * them, a cliff's face, a ladder, raised ground's plain grass, a rock's sides, a sheer map's faces; a map of decks,
+     * open under them, has none on its ground: CONSTRUCTION IN THE LAKE's lake): where water may move under it, its ground
+     * see-through there (HeadspaceWater).
      */
     static boolean ownPictureFlat(HsMap map, int tx, int ty) {
         char kind = map.kind(tx, ty);
-        if (kind == 'l' || kind == 't' || map.sheer) {
+        if (kind == 'l' || kind == 't' || map.sheer && !map.hollow) {
             return false;
         }
         return map.level(tx, ty) == 0 || kind != 'r' && kind != 'f' && kind != 'k' && map.grassX < 0;
@@ -1110,6 +1111,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addTallLadder(quads, mask, map, drawing);
                         } else if (drawing.pierLadder()) {
                             addPierLadder(quads, map, drawing);
+                        } else if (drawing.thin()) {
+                            addPicture(quads, mask, new Pic(drawing.u(), drawing.v(), drawing.w(), drawing.h(), map.atlasWidth, map.atlasHeight),
+                                    -drawing.w() / PX / 2, 0, 0, 1 / PX);
                         } else {
                             addThing(quads, mask, map, drawing, -drawing.w() / PX / 2, 0, 0);
                         }

@@ -419,6 +419,8 @@ final class TreeHouse {
             {13, 8, 163, 175, 169}, {12, 8, 164, 176, 170}};
 
     static void data(Path assets, Tmap m, Img things, Mesh out, TreeHouse in) throws IOException {
+        Seams.count(out, "460", 12);
+        Seams.count(in.mesh, "462", 12);
         out.write(assets, "460", 512);
         in.mesh.write(assets, "462", 512);
         // 460: the house a model, no longer one of its things; its way in, at its ladder, opened to be used.
