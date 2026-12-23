@@ -19,19 +19,24 @@ public final class CordonSim {
 
     public static void main(String[] args) {
         int many = args.length > 0 ? Integer.parseInt(args[0]) : 20;
-        double[] speeds = args.length > 1 ? new double[]{Double.parseDouble(args[1])} : new double[]{4.32, 5.61};
+        double[] speeds = args.length > 1 ? new double[]{Double.parseDouble(args[1])} : new double[]{4.32, 5.61, 7.13};
         for (double speed : speeds) {
             System.out.printf("%d of them, OMORI at %.2f blocks a second: hits a minute, all after it / shutting its ways%n", many, speed);
             for (int radius : new int[]{4, 7, 10, 15, 22}) {
                 show("a circle of " + radius, circle(radius), many, speed);
             }
-            show("round the walls", square(3), many, speed);
+            for (double in : new double[]{0.35, 1, 3, 6}) {
+                show("round the walls, " + in + " from them", square(in), many, speed);
+            }
+            show("an oval, 24 by 9", oval(), many, speed);
+            show("round the walls, dodging", dodging(square(1.5)), many, speed);
+            show("a circle of 12, dodging", dodging(circle(12)), many, speed);
             show("wherever there is most room", evader(), many, speed);
         }
     }
 
     static void show(String name, Runs runs, int many, double speed) {
-        System.out.printf("  %-30s %6.1f  %6.1f%n", name, run(runs, many, speed, false), run(runs, many, speed, true));
+        System.out.printf("  %-34s %6.1f  %6.1f%n", name, run(runs, many, speed, false), run(runs, many, speed, true));
     }
 
     static Runs circle(double radius) {
@@ -48,6 +53,36 @@ public final class CordonSim {
             if (x >= hi - 0.5 && z < hi) return Math.PI / 2;
             if (z >= hi - 0.5 && x > lo) return Math.PI;
             return -Math.PI / 2;
+        };
+    }
+
+    static Runs oval() {
+        return (x, z, ones, tick, speed) -> {
+            double a = Math.atan2((z - 30) / 9, (x - 30) / 24), off = Math.hypot((x - 30) / 24, (z - 30) / 9) - 1;
+            double way = Math.atan2(9 * Math.cos(a), -24 * Math.sin(a)), in = Math.atan2(30 - z, 30 - x);
+            double k = Math.max(-0.8, Math.min(0.8, off * 4));
+            return Math.atan2(Math.sin(way) + k * Math.sin(in), Math.cos(way) + k * Math.cos(in));
+        };
+    }
+
+    /** That way, but going round whoever of them is before it (it sees them some four blocks off). */
+    static Runs dodging(Runs runs) {
+        return (x, z, ones, tick, speed) -> {
+            double wish = runs.way(x, z, ones, tick, speed), best = -1e9, way = wish;
+            for (int k = -10; k <= 10; k++) {
+                double a = wish + k * Math.PI / 18, clear = 2.6;
+                for (double s = 0.5; s <= 4.5; s += 0.5) {
+                    double px = x + Math.cos(a) * s, pz = z + Math.sin(a) * s;
+                    if (px < 0.3 || pz < 0.3 || px > 59.7 || pz > 59.7) clear = Math.min(clear, s < 1 ? 0 : 1.2);
+                    for (double[] o : ones) clear = Math.min(clear, Math.hypot(px - o[0], pz - o[1]));
+                }
+                double value = clear + 0.9 * Math.cos(a - wish);
+                if (value > best) {
+                    best = value;
+                    way = a;
+                }
+            }
+            return way;
         };
     }
 
@@ -79,7 +114,8 @@ public final class CordonSim {
         for (int seed = 0; seed < RUNS; seed++) {
             Random random = new Random(seed);
             double x = 37, z = 30;
-            double[][] ones = new double[many][], posts = new double[many][], was = new double[0][];
+            double[][] ones = new double[many][], posts = new double[many][];
+            Cordon.Track track = new Cordon.Track();
             double[] pace = new double[many];
             int[] hitting = new int[many], wait = new int[many];
             boolean[] chasing = new boolean[many];
@@ -94,10 +130,11 @@ public final class CordonSim {
                 double way = runs.way(x, z, ones, tick, speed);
                 x = Math.max(0.3, Math.min(59.7, x + Math.cos(way) * speed / 20));
                 z = Math.max(0.3, Math.min(59.7, z + Math.sin(way) * speed / 20));
-                was = Cordon.and(was, new double[]{x, z}, Cordon.SEEN);
+                track.add(x, z);
                 safe--;
+                Cordon.Runner r = track.runner(ROOM);
                 if (cordon && tick % 5 == 0) {
-                    posts = Cordon.posts(Cordon.runner(was), ones, chasing, 3.5, ROOM);
+                    posts = Cordon.posts(r, ones, chasing, 3.5, ROOM);
                     for (int i = 0; i < many; i++) chasing[i] = posts[i] == null;
                 }
                 for (int i = 0; i < many; i++) {
@@ -111,7 +148,6 @@ public final class CordonSim {
                         if (hitting[i] == 0) wait[i] = 26 + random.nextInt(10);
                         continue;
                     }
-                    Cordon.Runner r = Cordon.runner(was);
                     double soon = Math.hypot(ones[i][0] - x - r.vx() * 0.25, ones[i][1] - z - r.vz() * 0.25);
                     if (far < 1.45 || cordon && soon < 1.45 && far < 3.2) {
                         if (wait[i] <= 0) hitting[i] = 12;

@@ -78,8 +78,8 @@ public final class MeatRoom {
     private static final Set<UUID> fought = new HashSet<>();
     /** Begun for those who had its key already: no film, no time to survive. */
     private static boolean again;
-    /** Where each OMORI there has been the last ticks ({x, z}, the oldest first). */
-    private static final Map<UUID, double[][]> paths = new HashMap<>();
+    /** How each OMORI there has been running. */
+    private static final Map<UUID, Cordon.Track> paths = new HashMap<>();
     /** Every so many ticks they think again about where each goes. */
     private static final int THINKS = 5;
     /** The floor's holes (tiles; tools/headspace/FacelessArt), those nothing stands at. */
@@ -255,20 +255,17 @@ public final class MeatRoom {
     private static void think(List<ServerPlayer> there) {
         paths.keySet().removeIf(id -> there.stream().noneMatch(p -> p.getUUID().equals(id)));
         for (ServerPlayer player : there) {
-            double[] now = {player.getX(), player.getZ()};
-            double[][] was = paths.getOrDefault(player.getUUID(), new double[0][]);
-            if (was.length > 0 && Math.hypot(was[was.length - 1][0] - now[0], was[was.length - 1][1] - now[1]) > 3) {
-                was = new double[0][];
-            }
-            paths.put(player.getUUID(), Cordon.and(was, now, Cordon.SEEN));
+            paths.computeIfAbsent(player.getUUID(), u -> new Cordon.Track()).add(player.getX(), player.getZ());
         }
         if (ticks / speedForTests % THINKS != 0) {
             return;
         }
-        var map = Headspace.map(MAP);
-        Vec3 least = at(new int[]{0, 0}), most = at(new int[]{map.width - 1, map.height - 1});
-        double[] room = {least.x - 0.5, least.z - 0.5, most.x + 0.5, most.z + 0.5};
+        double[] room = room();
         for (ServerPlayer player : there) {
+            // (Just hit, it is thrown aside: that is not where it is going. They go on as they were.)
+            if (player.hurtTime > 0 && !blindForTests) {
+                continue;
+            }
             List<FacelessMob> its = ones.stream().filter(o -> o.isAlive() && (o.state() == FacelessMob.State.WALK || o.state() == FacelessMob.State.HIT)
                     && nearest(o) == player).toList();
             double[][] where = new double[its.size()][];
@@ -277,20 +274,27 @@ public final class MeatRoom {
                 where[i] = new double[]{its.get(i).getX(), its.get(i).getZ()};
                 chasing[i] = its.get(i).post() == null;
             }
-            double[][] posts = blindForTests ? new double[its.size()][] : Cordon.posts(Cordon.runner(paths.get(player.getUUID())), where, chasing, FacelessMob.PACE, room);
+            double[][] posts = blindForTests ? new double[its.size()][] : Cordon.posts(paths.get(player.getUUID()).runner(room), where, chasing, FacelessMob.PACE, room);
             for (int i = 0; i < posts.length; i++) {
                 its.get(i).setPost(posts[i] == null ? null : new Vec3(posts[i][0], player.getY(), posts[i][1]));
             }
         }
     }
 
+    /** The room's floor, half a block in from its walls: {least x, least z, most x, most z}. */
+    private static double[] room() {
+        var map = Headspace.map(MAP);
+        Vec3 least = at(new int[]{0, 0}), most = at(new int[]{map.width - 1, map.height - 1});
+        return new double[]{least.x - 0.5, least.z - 0.5, most.x + 0.5, most.z + 0.5};
+    }
+
     /** Where {@code target} will be in so many ticks, going on as it goes. */
     static Vec3 soon(LivingEntity target, int in) {
-        double[][] was = paths.get(target.getUUID());
-        if (was == null || blindForTests) {
+        Cordon.Track track = paths.get(target.getUUID());
+        if (track == null || blindForTests) {
             return target.position();
         }
-        Cordon.Runner runner = Cordon.runner(was);
+        Cordon.Runner runner = track.runner();
         return target.position().add(runner.vx() * in / 20, 0, runner.vz() * in / 20);
     }
 

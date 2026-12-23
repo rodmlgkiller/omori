@@ -404,7 +404,7 @@ final class FacelessTests {
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
     }
 
-    /** OMORI only runs, sprinting, in a circle: how often it is hit in so long, all of them after it, and as they are. */
+    /** OMORI only runs, sprinting, in a circle, and along the walls (radius 0), jumping as it goes, the quickest there is: how often it is hit in so long, all of them after it, and as they are. */
     static void running(Minecraft mc) {
         section("bs_11_running");
         enter();
@@ -412,23 +412,23 @@ final class FacelessTests {
         step(60, BlackSpaceClient::hush);
         serverUntil(400, "the survival on", player -> MeatRoom.surviving());
         until(40, "...in OMORI's head", () -> !FacelessScene.playing() && mc.screen == null);
-        int lasts = 500;
-        int[][] hits = new int[2][2];
-        int[] radii = {8, 13};
-        for (int r = 0; r < 2; r++) {
+        int[][] hits = new int[3][2];
+        int[] radii = {8, 13, 0};
+        for (int r = 0; r < 3; r++) {
             for (int way = 0; way < 2; way++) {
-                int radius = radii[r], row = r, column = way;
+                int radius = radii[r], row = r, column = way, lasts = radius == 0 ? 860 : 500;
+                double fromX = radius == 0 ? 15 : 15 + radius / 2.0, fromY = radius == 0 ? 0.2 : 15;
                 serverCheck(1, "twenty of them about OMORI", player -> {
                     MeatRoom.noneForTests = true;
                     MeatRoom.blindForTests = column == 0;
                     MeatRoom.ones().forEach(net.minecraft.world.entity.Entity::discard);
-                    put(player, 15 + radius / 2.0, 15, 0);
+                    put(player, fromX, fromY, radius == 0 ? -90 : 0);
                     whole(player);
                     return true;
                 });
                 serverCheck(3, "...out of their holes", player -> {
                     int[] n = {0};
-                    MeatRoom.holes().stream().filter(h -> h[0] % 3 == 0 && Math.hypot(h[0] - 15 - radius / 2.0, h[1] - 15) > 4 && Math.hypot(h[0] - 15 - radius / 2.0, h[1] - 15) < 11)
+                    MeatRoom.holes().stream().filter(h -> (radius == 0 || h[0] % 3 == 0) && Math.hypot(h[0] - fromX, h[1] - fromY) > 4 && Math.hypot(h[0] - fromX, h[1] - fromY) < 11)
                             .limit(MeatRoom.MOST).forEach(h -> {
                                 MeatRoom.come(player.serverLevel(), h, 5);
                                 n[0]++;
@@ -440,9 +440,15 @@ final class FacelessTests {
                 double[] speed = {0};
                 int[] posted = {0};
                 float[] heart = {0};
-                until(lasts + 5, "...run round, " + radius + " blocks from the middle", () -> {
+                until(lasts + 5, radius == 0 ? "...run along the walls" : "...run round, " + radius + " blocks from the middle", () -> {
                     double x = mc.player.getX() - middle.x, z = mc.player.getZ() - middle.z, a = Math.atan2(z, x);
                     double way2 = a + Math.PI / 2 + Math.max(-1.2, Math.min(1.2, (Math.hypot(x, z) - radius) * 0.5));
+                    if (radius == 0) {
+                        // (Round by the walls: x more to the south wall, west, north, east again.)
+                        double in = 28.6;
+                        way2 = z < -in + 1 && x < in - 0.6 ? 0 : x > in - 1 && z < in - 0.6 ? Math.PI / 2 : z > in - 1 && x > -in + 0.6 ? Math.PI : -Math.PI / 2;
+                        mc.options.keyJump.setDown(true);
+                    }
                     mc.player.setYRot((float) Math.toDegrees(way2) - 90);
                     mc.options.keyUp.setDown(true);
                     mc.options.keySprint.setDown(true);
@@ -457,13 +463,14 @@ final class FacelessTests {
                         }
                         posted[0] = Math.max(posted[0], (int) MeatRoom.ones().stream().filter(o -> o.post() != null).count());
                     });
-                    if (t[0] == 200 && column == 1) {
+                    // (Not along the walls: with the camera away OMORI stands still.)
+                    if (t[0] == 200 && column == 1 && radius > 0) {
                         cameraAt(middle.add(0, 21, 15), middle.add(0, 0, 1));
                     }
-                    if (column == 1 && (t[0] == 215 || t[0] == 235 || t[0] == 255)) {
+                    if (column == 1 && (t[0] == 215 || t[0] == 235 || t[0] == 255 || radius == 0 && t[0] % 60 == 0)) {
                         screenshot("omoritest_bs11_running_" + radius + "_" + t[0] + ".png");
                     }
-                    if (t[0] == 260) {
+                    if (t[0] == 260 && radius > 0) {
                         cameraAt(null, null);
                     }
                     if (column == 1 && t[0] == 330) {
@@ -474,12 +481,14 @@ final class FacelessTests {
                 step(1, () -> {
                     mc.options.keyUp.setDown(false);
                     mc.options.keySprint.setDown(false);
-                    LOGGER.info("[OMORITEST] {} blocks round, {}: {} blocks a second, hit {} times in {} s; {} at most shutting its ways", radius, column == 0 ? "all after it" : "as they are",
+                    mc.options.keyJump.setDown(false);
+                    LOGGER.info("[OMORITEST] {} blocks round (0: along the walls), {}: {} blocks a second, hit {} times in {} s; {} at most shutting its ways", radius, column == 0 ? "all after it" : "as they are",
                             String.format(Locale.ROOT, "%.2f", speed[0] * 20 / lasts), hits[row][column], (lasts - 60) / 20, posted[0]);
                 });
             }
             int row = r;
-            step(1, () -> check("...caught now, running in circles", hits[row][1] >= 5 && hits[row][1] > 2 * hits[row][0]));
+            boolean radius0 = radii[r] == 0;
+            step(1, () -> check(radius0 ? "...caught now, running along the walls" : "...caught now, running in circles", hits[row][1] >= 8 && hits[row][1] > 2 * hits[row][0]));
         }
         serverCheck(1, "nothing held", player -> {
             MeatRoom.noneForTests = MeatRoom.blindForTests = false;

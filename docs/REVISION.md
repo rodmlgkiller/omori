@@ -1701,3 +1701,18 @@ una estrategia viable".
 - MY DECISIONS, for the user to change:
   - With the key had: no film, no other key, no reward.
   - Someone without the key coming in while they come for one who has it: from the start, film and three minutes.
+
+### Round 4, the same day: along the walls too
+
+The user: "corriendo por el perimetro de la zona no me consiguieron atrapar".
+
+- Their guess of where OMORI is going (Cordon.Track) knew only its speed and its turn: at every corner it was wrong, and all of them
+  went elsewhere. Now: if OMORI runs by where it ran before the same way, on as it went then (any way run round and round, not only
+  a circle); else, by a wall, on along it and round the corners; else as before.
+- They wait one after another along its way, 1.2 s apart: they were so near one another that most of their blows came in the half
+  second in which OMORI can't be hit again. Those before it that chase it go to meet it. Just hit, OMORI is thrown aside: they don't
+  think again until it runs on.
+- Measured in the game (bs_11_running): along the walls, sprinting and jumping (7.1 blocks a second, the quickest there is without
+  skills): 0 hits in 40 s going straight after it, 10 now, nearly all in the second half: they need some twenty seconds to be in their places.
+  Circles of 8 and 13 blocks: 21 and 17 in 22 s. Without the game (CordonSim): along the walls 37 to 49 a minute, 17 to 24 if OMORI
+  goes round those it sees; always to the most open room without ever stopping, 1 to 3: that still gets away.
