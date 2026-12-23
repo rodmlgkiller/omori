@@ -1101,6 +1101,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                             addStop(quads, mask, map, drawing);
                         } else if (com.omori.omorimod.headspace.PlaygroundFrames.frame(drawing)) {
                             addFrame(quads, map, drawing);
+                        } else if (drawing.slatted()) {
+                            addSlatBench(quads, map, drawing);
                         } else if (drawing.bench()) {
                             addBench(quads, mask, map, drawing);
                         } else if (drawing.lies()) {
@@ -1569,6 +1571,64 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 quads.upright(lx, lz - s, lx, lz, 0, seatY, lu0, lv0, lu1, lv1);
                 quads.upright(lx + s, lz - s, lx + s, lz, 0, seatY, lu0, lv0, lu1, lv1);
             }
+        }
+    }
+
+    /**
+     * CONSTRUCTION IN THE LAKE's bench (60 x 25), of boxes: its back's three planks (its picture's rows 0 to 2, 4 to 6 and 7
+     * to 9) one over another between two posts, its seat's three planks (rows 12, 13), a pixel between them, and under it an
+     * iron leg at each end, front and back (the picture's, rows 17 to 24), a bar between the two. In px from its front's
+     * middle at the floor, z under 0 northward; the seat at the Vast Forest's height (9 px), sat on as it is.
+     */
+    private static void addSlatBench(Quads q, HsMap map, HsMap.Thing t) {
+        int w = t.w(), seat = 9, deep = SLAT_DEEP;
+        // The seat's planks: 3 px deep each, 2 thick, their picture's lit row on them, its shaded one round them.
+        for (int i = 0; i < 3; i++) {
+            int front = -i * 4, back = front - 3;
+            slatBox(q, map, t, 1, back, w - 1, front, seat - 2, seat, 1, 12, 1, 14);
+        }
+        // Its back: planks a pixel off each other, 2 thick, between two posts that come up from the back legs.
+        int[][] planks = {{19, 22, 0}, {15, 18, 4}, {11, 14, 7}};
+        for (int[] p : planks) {
+            slatBox(q, map, t, 1, -deep - 2, w - 1, -deep, p[0], p[1], 1, p[2], 1, p[2]);
+        }
+        for (int x : new int[]{8, w - 10}) {
+            slatBox(q, map, t, x, -deep - 4, x + 2, -deep - 2, 0, 21, 8, 17, 8, 17);
+            // The front leg, the bar to the back one, the feet.
+            slatBox(q, map, t, x, -3, x + 2, -1, 1, seat - 2, 8, 17, 8, 17);
+            slatBox(q, map, t, x, -deep - 2, x + 2, -3, seat - 4, seat - 2, 8, 17, 8, 17);
+            slatBox(q, map, t, x - 2, -4, x + 4, 0, 0, 1, 5, 23, 5, 23);
+            slatBox(q, map, t, x - 2, -deep - 5, x + 4, -deep - 1, 0, 1, 5, 23, 5, 23);
+        }
+        q.shade = 1;
+    }
+
+    /** How deep its seat is, its back behind it (px). */
+    private static final int SLAT_DEEP = 11;
+
+    /**
+     * A box of a bench (px: x from its left, z north under 0, y up): on top and below it its picture from (fx, fy) on, a row
+     * for all of it; round it from (px, py) on, as many rows as it is tall at most two (its picture's planks and legs are
+     * that plain), lit from the south.
+     */
+    private static void slatBox(Quads q, HsMap map, HsMap.Thing t, int x0, int z0, int x1, int z1, int y0, int y1, int fx, int fy, int px, int py) {
+        float left = -t.w() / PX / 2, aw = map.atlasWidth, ah = map.atlasHeight;
+        float X0 = left + x0 / PX, X1 = left + x1 / PX, Z0 = z0 / PX, Z1 = z1 / PX, Y0 = y0 / PX, Y1 = y1 / PX;
+        int wide = Math.min(x1 - x0, t.w() - Math.max(fx, px)), rows = Math.min(y1 - y0, t.h() - py);
+        float fu0 = (t.u() + fx) / aw, fu1 = (t.u() + fx + wide) / aw, fv0 = (t.v() + fy) / ah, fv1 = (t.v() + fy + 1) / ah;
+        float pu0 = (t.u() + px) / aw, pu1 = (t.u() + px + wide) / aw, pv0 = (t.v() + py) / ah, pv1 = (t.v() + py + rows) / ah;
+        float eu1 = (t.u() + px + 1) / aw;
+        q.shade = 1;
+        q.flat(X0, Z0, X1, Z1, Y1, fu0, fv0, fu1, fv1);
+        q.upright(X0, Z1, X1, Z1, Y0, Y1, pu0, pv0, pu1, pv1);
+        q.shade = 0.75F;
+        q.upright(X1, Z0, X0, Z0, Y0, Y1, pu0, pv0, pu1, pv1);
+        q.shade = 0.85F;
+        q.upright(X0, Z0, X0, Z1, Y0, Y1, pu0, pv0, eu1, pv1);
+        q.upright(X1, Z1, X1, Z0, Y0, Y1, pu0, pv0, eu1, pv1);
+        if (y0 > 0) {
+            q.shade = 0.5F;
+            q.flat(X0, Z0, X1, Z1, Y0, fu0, fv0, fu1, fv1);
         }
     }
 

@@ -45,7 +45,9 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** A sequence's event (map, x, y) plays out its scene (PLAYGROUND's end; BlackSpaceScene). */
         SCENE,
         /** A sequence's way out ridden first ({@code at}: its map), watched (RAFT's raft; BlackSpaceScene). */
-        RIDE
+        RIDE,
+        /** PLAYGROUND's BLACK KEY left on the ground by the last of the three, {@code at} (blocks; friends/FriendsFight). */
+        KEY_DROPPED
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =

@@ -65,7 +65,7 @@ public class MariThrown extends ThrowableItemProjectile {
         }
 
         /** The item it is carried as (which kind it is, for the client too). */
-        Item item() {
+        public Item item() {
             return switch (this) {
                 case CANDY -> PocketItem.CANDY.item();
                 case JAM -> PocketItem.JAM_PACKETS.item();

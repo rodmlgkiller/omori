@@ -126,9 +126,18 @@ public final class HsMap {
             return style == 13;
         }
 
+        /**
+         * CONSTRUCTION IN THE LAKE's bench (style 22: 60 x 25, seen from its front): of boxes, sat on as the Vast Forest's
+         * (the user, 2026-12-23: "podrias hacero modelo de cubos como los bancos del vast forest y que el jugador se pueda
+         * sentar en el").
+         */
+        public boolean slatted() {
+            return style == 22;
+        }
+
         /** A bench, built with its seat and back. */
         public boolean bench() {
-            return style == 2;
+            return style == 2 || slatted();
         }
 
         /**

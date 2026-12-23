@@ -235,6 +235,16 @@ public class Recut {
                 k.set(6, new com.google.gson.JsonPrimitive(t.get(6).getAsInt() - 3));
                 h -= 16;
             }
+            if (id == 460 && t.get(4).getAsInt() == 706 && t.get(5).getAsInt() == 1124) {
+                // Its bench, of boxes and sat on (style 22, HsMap.slatted; the user, 2026-12-23): the two tiles it closed open,
+                // its seat's blocks what is in the way there.
+                k.set(8, new com.google.gson.JsonPrimitive(22));
+                JsonArray rows = out.getAsJsonArray("cells");
+                StringBuilder row = new StringBuilder(rows.get(35).getAsString());
+                row.setCharAt(22, '.');
+                row.setCharAt(23, '.');
+                rows.set(35, new com.google.gson.JsonPrimitive(row.toString()));
+            }
             if (id == 506) {
                 // INCUBATION CHAMBER: the falls (whole columns now) and its pools, which end where its floor begins, so that
                 // what swims in them (HsMap.onWall) is as high on them as OMORI draws it.

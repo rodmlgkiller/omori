@@ -1605,3 +1605,40 @@ invisibles".
 - WORDS agreed for asking: "sprite extruido" (a drawing given thickness), "fijo" or "que gira con la camara"; "modelo de
   cubos" (built whole, with sides and back of its own).
 - Test sections bs_sequence_12, 14 and 17: 0 failures. Sheet: docs/blackspace/lista27_ronda4.
+
+## Segment 12's bench; KEL?, AUBREY? and HERO? at the end of segment 18 (2026-12-23)
+
+The user's words, in full, are in the project's notes; the points and what was done:
+
+- Segment 12's bench ("modelo de cubos como los bancos del vast forest y que el jugador se pueda sentar en el"): of boxes,
+  its planks and iron legs in OMORI's own picture of it (style 22, HeadspaceAnchorRenderer.addSlatBench), sat on by
+  right-click. The two tiles it shut are open: only the seat is in the way.
+- Segment 18, before the fight (tools/headspace/NoBasils.playground): AUBREY's feet on the ground (her frames with the bat
+  have 7 px of nothing under them: she floated always, not only after the scene); no HERO by the bridge; nobody says
+  anything in the scene; KEL's balls come down to the ground; no key lying there; the scene seen out of OMORI's own eyes.
+- The fight (friends/): HERO? whistles again and there are three bars, KEL?, AUBREY?, HERO?. Of level 40, their HEART and
+  hits out of that level's stats in the configurable table.
+  - KEL? keeps away and throws his balls, now and then three on end; every 8 to 15 s he bounces one, light drawn in to him,
+    and throws it to bounce ten times: off a surface at OMORI, off OMORI at another surface.
+  - AUBREY? runs at OMORI and swings the bat; every 5 to 10 s her way is marked on the ground (13 blocks, 2.2 wide) and she
+    dashes along it: harder, further, DEFENSE DOWN or one more of it.
+  - HERO? jumps and throws a cookie to whoever is worst hurt (himself too): 25 % of its HEART, with "Mari?"'s cookies'
+    animation and sounds; whistles: ATTACK UP (new), DEFENSE UP or SPEED UP for all of them, or one more of it (3 at most),
+    18 s; OMORI within 7 blocks or he the last one: "Mari?"'s food, with its troubles and a small hit.
+  - Each beaten is gone in a glitch in under a second. The last leaves the BLACK KEY where it was; then the RED HANDS.
+  - OMORI beaten, or out of the playground for 5 s: all three back, whole.
+- Measured on an OMORI of level 40 without a charm (HEART 276): KEL? 299, AUBREY? 414, HERO? 322; about 15, 21 and 16 hits of its
+  knife. KEL?'s ball takes 4 to 6 % of its HEART, the bat 8 to 12 %, the dash 14 to 23 %, the food 3 to 4 %; the charged ball,
+  on an OMORI that stands still, hits 5 times in its 10 bounces (about 20 %). In 20 s of all three, strafing and never
+  hitting back, it lost about its whole HEART.
+- MY DECISIONS, for the user to change:
+  - The scene's look: OMORI steps back three tiles and a little to one side, and sees it a little closer (a longer lens),
+    so that BASIL does not hide the other three.
+  - On a second try the scene is not played again: they wait where it left them, and HERO? whistles as OMORI comes up.
+  - The five seconds out of the place before it starts over: AUBREY? can throw OMORI down the way out.
+  - 15000 EXP and 1500 CLAMS for the three together (a fear gives 10000 and 1000).
+  - HERO?, the last one, gives himself his cookies less often, or he could not be beaten.
+  - ROTTEN MILK 5 s, not 15: there are three of them.
+  - Whoever leaves the world with the key still on the ground has it.
+- Test sections bs_12_bench, bs_sequence_18 (rewritten), friends_balls (none of his balls left up on a trunk or the bars) and friends_fight (new). Sheets: docs/blackspace/segmento_12_banco,
+  segmento_18_escena and segmento_18_pelea.

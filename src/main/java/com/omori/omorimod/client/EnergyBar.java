@@ -60,11 +60,12 @@ public final class EnergyBar {
 
     /**
      * Whether its bar could be up where this client's player is: an OMORI, not in the fears' arenas, nor fighting KITE KID
-     * or ABBI (the energy goes on, unseen; their bar is up there).
+     * or ABBI, nor KEL?, AUBREY? and HERO? (the energy goes on, unseen; their bar is up there).
      */
     private static boolean here(LocalPlayer player) {
         return ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !com.omori.omorimod.fear.FearArena.isIn(player.level())
-                && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !AbyssClient.fighting();
+                && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !com.omori.omorimod.client.friends.FriendsClient.fightNear()
+                && !AbyssClient.fighting();
     }
 
     /** Whether this client's player's ENERGY bar is up now (in a fight, where it could be): its follow-ups can be used only then. */

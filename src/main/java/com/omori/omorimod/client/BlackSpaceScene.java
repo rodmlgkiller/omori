@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsWorld;
@@ -82,6 +83,8 @@ public final class BlackSpaceScene {
         float opacity = 255, fading;
         boolean darker, trembling;
         int lowered;
+        /** Coming down to the ground over the jump it is in (pixels under it in its picture's frame: a ball thrown); there after it. */
+        int falling;
         int frames;
 
         Actor(String id, String name, boolean walks) {
@@ -130,6 +133,19 @@ public final class BlackSpaceScene {
         float jumpHeight() {
             return jumpCount <= 0 ? 0 : (jumpPeak * jumpPeak - (jumpCount - jumpPeak) * (jumpCount - jumpPeak)) / 2F;
         }
+
+        /** How far under its tile's middle its picture is drawn (pixels): what is under its feet in it, and a ball come down. */
+        float down() {
+            return lowered + under(sheet) + (jumpCount <= 0 ? falling : falling * (1 - jumpCount / (2F * jumpPeak)));
+        }
+    }
+
+    /**
+     * The pixels of nothing under someone's feet in their picture's frames: AUBREY's with her bat are 64 px, her feet on
+     * their row 56 (drawn from the frame's bottom she floated, before the scene and after it: the user, 2026-12-23).
+     */
+    public static int under(@Nullable String sheet) {
+        return "tag_aubrey_hammer".equals(sheet) ? 7 : 0;
     }
 
     /** A scene of one map: its event, actors, what it does next, and how far it is (not yet, PENDING, running, over). */
@@ -166,11 +182,18 @@ public final class BlackSpaceScene {
         @Nullable
         Vec3 pin;
         boolean backAsked;
+        /**
+         * Seen by OMORI, out of its own eyes (PLAYGROUND's; the user, 2026-12-23: "la camara de la animacion sea en primera
+         * persona del jugador mirando desde el frente"): so far aside and back from its tile's middle (tiles); or null.
+         */
+        @Nullable
+        final float[] eyes;
 
         Played(int map, String key, JsonObject scene) {
             this.map = map;
             this.key = key;
             this.ops = scene.getAsJsonArray("ops");
+            this.eyes = scene.has("eyes") ? new float[]{scene.getAsJsonArray("eyes").get(0).getAsFloat(), scene.getAsJsonArray("eyes").get(1).getAsFloat()} : null;
             if (scene.has("hides")) {
                 scene.getAsJsonArray("hides").forEach(h -> hiding.add(h.getAsString()));
             }
@@ -264,6 +287,11 @@ public final class BlackSpaceScene {
         return p.film ? !filmDone(p) : !p.over;
     }
 
+    /** Whether a scene is being played now that OMORI sees out of its own eyes. */
+    public static boolean ownEyes() {
+        return played != null && played.eyes != null && cinematic();
+    }
+
     /** For tests: whether the last ride (or its arrival) was played to its end before the server went on. */
     public static boolean rideSeenToEnd() {
         return played != null && played.film && played.reported;
@@ -329,7 +357,7 @@ public final class BlackSpaceScene {
                 continue;
             }
             played = new Played(sequence.map(), e.key(sequence.map()), e.scene());
-            if (BlackSpaceClient.wasSwitched(e.key(sequence.map()))) {
+            if (BlackSpaceClient.wasSwitched(e.key(sequence.map())) || BlackSpace.clientProgress.keyFound(sequence.index())) {
                 // (Over before coming back: as it left them.)
                 played.started = true;
                 finish(played);
@@ -407,6 +435,11 @@ public final class BlackSpaceScene {
             if (!p.shown(a) || a.sheet == null || p.film && p.reported) {
                 continue;
             }
+            if (p.map == com.omori.omorimod.friends.FriendsFight.MAP && FRIENDS.contains(a.name)
+                    && com.omori.omorimod.client.friends.FriendsClient.takenOver()) {
+                // (KEL?, AUBREY? and HERO? themselves there now, or beaten.)
+                continue;
+            }
             int u, v;
             if (a.frame != null) {
                 u = a.frame[0] * a.fw;
@@ -419,8 +452,22 @@ public final class BlackSpaceScene {
             float alpha = a.opacity / 255;
             float right = a.trembling ? (a.frames % 2 == 0 ? 1 : -1) : 0;
             BlackSpaceClient.standingFrame(pose, buffers, camera, feet, OmoriSprites.rl("textures/blackspace/characters/" + a.sheet + ".png"),
-                    a.sw, a.sh, u, v, a.fw, a.fh, right, a.jumpHeight() - a.lowered, 0, 2, false, alpha, a.darker ? 0.35F : 1);
+                    a.sw, a.sh, u, v, a.fw, a.fh, right, a.jumpHeight() - a.down(), 0, 2, false, alpha, a.darker ? 0.35F : 1);
         }
+    }
+
+    private static final Set<String> FRIENDS = Set.of("KEL", "AUBREY", "HERO");
+
+    /** For tests: how far over the ground that one's picture's lowest pixel is drawn (its feet, a ball's bottom), in pixels, or NaN. */
+    public static float overGround(String name, int bottomRow) {
+        if (played != null) {
+            for (Actor a : played.actors.values()) {
+                if (a.name.equals(name) && a.sheet != null) {
+                    return a.jumpHeight() - a.down() + a.fh - 1 - bottomRow;
+                }
+            }
+        }
+        return Float.NaN;
     }
 
     /** One of OMORI's frames of it: what it does next (unless waiting), then everyone's moves. */
@@ -445,6 +492,9 @@ public final class BlackSpaceScene {
         }
         watch(p, mc);
         p.elapsed++;
+        if (p.eyes != null && p.actors.containsKey("player")) {
+            place(p, p.actors.get("player"), mc);
+        }
         if (p.film && !p.reported && filmDone(p)) {
             // (Seen to its end, all of it said, the screen black: the server goes on, to its arrival or the room.)
             p.reported = true;
@@ -452,6 +502,10 @@ public final class BlackSpaceScene {
         }
         if (p.pc >= p.ops.size() && p.wait <= 0 && !p.saying && p.waitingFor == null && p.untilWho == null
                 && p.actors.values().stream().allMatch(a -> a.routeDone() || a.repeat)) {
+            if (!p.over && !p.film) {
+                // (Seen to its end: what comes after it there, friends/FriendsFight.)
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.omori.omorimod.network.SceneOverPayload());
+            }
             p.over = true;
         }
     }
@@ -542,7 +596,7 @@ public final class BlackSpaceScene {
             case "camera" -> {
                 p.camera = op.has("who") && p.actors.containsKey(op.get("who").getAsString()) ? op.get("who").getAsString() : null;
                 p.cameraBack = op.has("back") ? op.get("back").getAsInt() : 0;
-                if (p.camera != null && mc.player != null && !quietly) {
+                if (p.camera != null && mc.player != null && !quietly && p.eyes == null) {
                     // (OMORI watching it, facing north, as OMORI's screen shows it.)
                     mc.player.setYRot(180);
                 }
@@ -640,6 +694,7 @@ public final class BlackSpaceScene {
                 case "fade" -> a.fading = 255F / Math.max(1, m.get("frames").getAsInt());
                 case "tremble" -> a.trembling = m.get("on").getAsBoolean();
                 case "lower" -> a.lowered += m.get("px").getAsInt();
+                case "fall" -> a.falling = m.get("px").getAsInt();
                 case "se" -> {
                     if (!quietly) {
                         play(mc, m.getAsJsonObject("sound"));
@@ -692,7 +747,16 @@ public final class BlackSpaceScene {
         }
         HsWorld.Placement place = HsWorld.placement(p.map);
         var player = mc.player;
-        player.setPos(place.blockX(0) + 2 * (a.realX + 0.5), player.getY(), place.blockZ(0) + 2 * (a.realY + 0.5));
+        // (Seen out of its eyes: a little aside and back, stepping there as it begins, so that who is before it hides nobody.)
+        float aside = p.eyes == null ? 0 : (float) Mth.smoothstep(Math.min(1, p.elapsed / EYES_STEP));
+        player.setPos(place.blockX(0) + 2 * (a.realX + 0.5 + (p.eyes == null ? 0 : p.eyes[0] * aside)), player.getY(),
+                place.blockZ(0) + 2 * (a.realY + 0.5 + (p.eyes == null ? 0 : p.eyes[1] * aside)));
+        if (p.eyes != null) {
+            // (Its look: onRenderFrame.)
+            player.xo = player.xOld = player.getX();
+            player.zo = player.zOld = player.getZ();
+            return;
+        }
         player.setYRot(a.dir == 8 ? 180 : a.dir == 2 ? 0 : a.dir == 4 ? 90 : -90);
         // (He is there now, not on his way there from where the last tick left him: he shook, seen so.)
         player.xo = player.xOld = player.getX();
@@ -705,6 +769,45 @@ public final class BlackSpaceScene {
         player.setDeltaMovement(0, Math.min(0, player.getDeltaMovement().y), 0);
         player.xxa = player.zza = 0;
         player.setSprinting(false);
+    }
+
+    /** Its steps back and aside, in frames; how fast its look turns to what there is to see (a share of what is left, a second). */
+    private static final float EYES_STEP = 70, EYES_TURN = 3.2F;
+    /** How much of its view is left then (what is seen as if nearer), and now: eased in and out. */
+    private static final float EYES_ZOOM = 0.47F;
+    private static float zoom = 1;
+    private static long zoomed;
+
+    @SubscribeEvent
+    public static void onFov(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov event) {
+        long now = Util.getMillis();
+        zoom = Mth.lerp(1 - (float) Math.exp(-2.6F * Math.min(200, now - zoomed) / 1000F), zoom, ownEyes() ? EYES_ZOOM : 1);
+        zoomed = now;
+        if (zoom < 0.995F && event.usedConfiguredFov()) {
+            event.setFOV(event.getFOV() * zoom);
+        }
+    }
+
+    /** How high (blocks) what it looks at is over the ground: whoever stands there, about their middle. */
+    private static final float EYES_LOOK = 1.0F;
+    private static long looked;
+
+    /** A frame of a scene seen out of OMORI's eyes: turned, little by little, to where OMORI's own screen was on. */
+    private static void look(Played p, Minecraft mc) {
+        Actor on = p.camera == null ? null : p.actors.get(p.camera);
+        var player = mc.player;
+        long now = Util.getMillis();
+        float k = 1 - (float) Math.exp(-EYES_TURN * Math.min(200, now - looked) / 1000F);
+        looked = now;
+        HsWorld.Placement place = HsWorld.placement(p.map);
+        Vec3 at = on == null ? player.getEyePosition().add(0, -0.4, -6)
+                : new Vec3(place.blockX(0) + 2 * (on.realX + 0.5), place.y() + 1 + EYES_LOOK, place.blockZ(0) + 2 * (on.realY + 0.5));
+        Vec3 to = at.subtract(player.getEyePosition());
+        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z)), pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
+        player.setYRot(player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()) * k);
+        player.setXRot(Mth.lerp(k, player.getXRot(), pitch));
+        player.yRotO = player.yHeadRot = player.yHeadRotO = player.yBodyRot = player.yBodyRotO = player.getYRot();
+        player.xRotO = player.getXRot();
     }
 
     /** Each tick of a scene (not a ride: see watch): OMORI still but for where his actor takes him, his legs walking then. */
@@ -790,6 +893,20 @@ public final class BlackSpaceScene {
             return;
         }
         Played p = played;
+        if (p != null && p.eyes != null && cinematic()) {
+            if (mc.screen == null) {
+                mc.setScreen(new CinematicScreen());
+            }
+            look(p, mc);
+            ownEyes = true;
+            return;
+        }
+        if (ownEyes) {
+            ownEyes = false;
+            if (mc.screen instanceof CinematicScreen) {
+                mc.setScreen(null);
+            }
+        }
         if (!cinematic() || p == null) {
             if (eye != null) {
                 if (mc.getCameraEntity() == eye) {
@@ -835,6 +952,9 @@ public final class BlackSpaceScene {
                 (float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))));
         eye.setOldPosAndRot();
     }
+
+    /** Whether the last frame was of a scene seen out of OMORI's eyes. */
+    private static boolean ownEyes;
 
     /** The screen back from a scene's black after it, so long (OMORI's frames: its Fadein Screen, slow). */
     private static final int FADE_BACK = 60;

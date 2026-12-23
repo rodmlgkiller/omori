@@ -126,6 +126,7 @@ public final class BlackSpaceClient {
                     spidersGone();
                     chaserGone();
                     BlackSpaceScene.clear();
+                    com.omori.omorimod.client.friends.FriendsClient.droppedKey = null;
                 } else {
                     SWITCHED_AT.put(key(at), 0L);
                 }
@@ -168,6 +169,7 @@ public final class BlackSpaceClient {
                     }
                 }
             }
+            case KEY_DROPPED -> com.omori.omorimod.client.friends.FriendsClient.droppedKey = at;
             case DARKEN -> {
                 darken = at;
                 BlackSpaceSequence here = sequence();
@@ -428,9 +430,11 @@ public final class BlackSpaceClient {
             BlackSpaceScene.draw(pose, buffers, camera, sequence);
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(SHEET));
             // (Not one given by someone there: the BUTLER's.)
-            if (BlackSpace.keyThere(progress, sequence) && !sequence.keyGiven()) {
+            Vec3 key = BlackSpace.keyThere(progress, sequence) && !sequence.keyGiven() ? BlackSpace.tileCentre(map, sequence.key())
+                    : com.omori.omorimod.client.friends.FriendsClient.keyAt(map);
+            if (key != null) {
                 int step = new int[]{0, 1, 2, 1}[(int) (now / KEY_MS % 4)];
-                standing(pose, camera, BlackSpace.tileCentre(map, sequence.key()), () -> CutOutSprites.draw(consumer, pose, SHEET,
+                standing(pose, camera, key, () -> CutOutSprites.draw(consumer, pose, SHEET,
                         (int) SHEET_W, (int) SHEET_H, (KEY_COLUMN + step) * (int) FRAME, KEY_ROW * (int) FRAME, (int) FRAME, (int) FRAME, 2, 0xFFFFFFFF));
             }
             if (progress.keyFound(sequence.index())) {

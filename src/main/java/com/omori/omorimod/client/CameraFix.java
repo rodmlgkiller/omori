@@ -19,7 +19,7 @@ public final class CameraFix {
     @net.neoforged.bus.api.SubscribeEvent
     public static void onRenderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.getCameraEntity() != mc.player) {
+        if (mc.player != null && (mc.getCameraEntity() != mc.player || BlackSpaceScene.ownEyes())) {
             event.setCanceled(true);
         }
     }
@@ -31,7 +31,8 @@ public final class CameraFix {
      */
     public static boolean cinematic() {
         return Minecraft.getInstance().getCameraEntity() instanceof net.minecraft.world.entity.Marker
-                || FearRevealClient.playing() || MariCinematic.running() || ForestStoryClient.turning() || LadderClient.lookingUp();
+                || FearRevealClient.playing() || MariCinematic.running() || ForestStoryClient.turning() || LadderClient.lookingUp()
+                || BlackSpaceScene.ownEyes();
     }
 
     /** Whether the view is as in first person: the camera mode's, or a cinematic's (whatever the mode). */

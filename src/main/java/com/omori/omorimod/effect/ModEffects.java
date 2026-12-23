@@ -51,6 +51,9 @@ public final class ModEffects {
      */
     public static final DeferredHolder<MobEffect, MobEffect> DEFENSE_UP = EFFECTS.register("defense_up",
             () -> new OmoriEffect(MobEffectCategory.BENEFICIAL, 0x3C78E0));
+    /** ATTACK UP (HERO?'s whistle): each hit 10 %, 20 %, 30 % harder (stats/OmoriCombat), as StatDowns' tiers. */
+    public static final DeferredHolder<MobEffect, MobEffect> ATTACK_UP = EFFECTS.register("attack_up",
+            () -> new OmoriEffect(MobEffectCategory.BENEFICIAL, 0xE04646));
     public static final DeferredHolder<MobEffect, MobEffect> SPEED_UP = EFFECTS.register("speed_up",
             () -> new OmoriEffect(MobEffectCategory.BENEFICIAL, 0x3CC85A)
                     .addAttributeModifier(Attributes.MOVEMENT_SPEED, rl("effect.speed_up"),

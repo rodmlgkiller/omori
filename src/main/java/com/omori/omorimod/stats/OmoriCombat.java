@@ -146,6 +146,10 @@ public final class OmoriCombat {
             mocked = Math.min(StatDowns.multiplier(attackerEntity, ModEffects.ATTACK_DOWN),
                     attackerEntity.hasEffect(ModEffects.MOCKED) ? ModEffects.MOCKED_DAMAGE_MULTIPLIER : 1);
         }
+        if (source instanceof LivingEntity attackerEntity) {
+            // ATTACK UP (HERO?'s whistle): harder.
+            mocked *= 2 - StatDowns.multiplier(attackerEntity, ModEffects.ATTACK_UP);
+        }
         mocked *= 2 - StatDowns.multiplier(target, ModEffects.DEFENSE_DOWN);
         // DEFENSE UP (MILK): the target takes less. SNO-CONE: hits 20% harder, takes 20% less.
         mocked *= StatDowns.multiplier(target, ModEffects.DEFENSE_UP);

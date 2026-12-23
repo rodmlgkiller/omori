@@ -187,6 +187,7 @@ public final class BlackSpace {
         LATER.remove(player.getUUID());
         SPIDER.remove(player.getUUID());
         RIDING.remove(player.getUUID());
+        com.omori.omorimod.friends.FriendsFight.forget(player);
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -435,6 +436,9 @@ public final class BlackSpace {
         // What it used there before: so already (after forgetting what it knew of the map: (map, -1, -1)).
         PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.WAS_SWITCHED,
                 new Vec3(sequence.map(), -1, -1)));
+        if (sequence.map() == com.omori.omorimod.friends.FriendsFight.MAP) {
+            com.omori.omorimod.friends.FriendsFight.tell(player);
+        }
         MEWO_YES.remove(player.getUUID());
         SPIDER.remove(player.getUUID());
         RIDING.remove(player.getUUID());
@@ -536,8 +540,9 @@ public final class BlackSpace {
             }
         }
         BlackSpaceProgress progress = progress(player);
-        if (keyThere(progress, sequence) && !sequence.keyGiven() && near(x, y, sequence.key(), KEY_REACH)) {
-            set(player, progress.withKeyFound(sequence.index()));
+        if (keyThere(progress, sequence) && !sequence.keyGiven() && near(x, y, sequence.key(), KEY_REACH)
+                || sequence.map() == com.omori.omorimod.friends.FriendsFight.MAP && com.omori.omorimod.friends.FriendsFight.takesKey(player)) {
+            keyHad(player, sequence);
             keySound(player);
             return false;
         }
@@ -727,10 +732,17 @@ public final class BlackSpace {
             return;
         }
         if (event.scene() != null) {
+            if (progress(player).keyFound(sequence.index())) {
+                // (All over there: PLAYGROUND's three beaten.)
+                return;
+            }
             // Played out as a scene there (BlackSpaceScene: what is said in it too); who went along with OMORI is in it,
             // and not along any more (PLAYGROUND's BASIL).
             switched.add(event.key(sequence.map()));
             FOLLOWING.remove(player.getUUID());
+            if (sequence.map() == com.omori.omorimod.friends.FriendsFight.MAP) {
+                com.omori.omorimod.friends.FriendsFight.sceneStarted(player);
+            }
             PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.SCENE,
                     new Vec3(sequence.map(), event.x(), event.y())));
             return;
@@ -1298,6 +1310,23 @@ public final class BlackSpace {
 
     private static DialoguePayload.Line line(String[] line) {
         return new DialoguePayload.Line(line[0], line[1]);
+    }
+
+    /** Whether that player has seen the sequence's scene (PLAYGROUND's). */
+    public static boolean sceneSeen(ServerPlayer player, BlackSpaceSequence sequence) {
+        Set<String> switched = SWITCHED.getOrDefault(player.getUUID(), Set.of());
+        return sequence.events().stream().anyMatch(e -> e.scene() != null && switched.contains(e.key(sequence.map())));
+    }
+
+    /** For tests: its scene counted as seen by that player. */
+    public static void seeScene(ServerPlayer player, BlackSpaceSequence sequence) {
+        sequence.events().stream().filter(e -> e.scene() != null).forEach(e ->
+                SWITCHED.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(e.key(sequence.map())));
+    }
+
+    /** The sequence's BLACK KEY that player's from now on. */
+    public static void keyHad(ServerPlayer player, BlackSpaceSequence sequence) {
+        set(player, progress(player).withKeyFound(sequence.index()));
     }
 
     /** Whether the sequence's BLACK KEY is still there for that player. */
