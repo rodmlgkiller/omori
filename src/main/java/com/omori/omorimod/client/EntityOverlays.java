@@ -150,6 +150,9 @@ public final class EntityOverlays {
     private static boolean showsHealthBar(LivingEntity entity, LocalPlayer me) {
         return entity.isAlive() && !WhiteSpaceChaseClient.running()
                 && !(entity instanceof com.omori.omorimod.abyss.AbbiEntity)
+                // (MEAT ROOM's faceless ones: none while they are in their holes, a hit sends them down, nor over their film.)
+                && !(entity instanceof com.omori.omorimod.faceless.FacelessMob faceless
+                        && (faceless.inHole() || com.omori.omorimod.client.faceless.FacelessScene.playing()))
                 && !(entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast())
                 && !entity.isInvisibleTo(me)
                 && !(entity instanceof ArmorStand)

@@ -4,20 +4,13 @@ import com.omori.omorimod.OmoriMod;
 import com.omori.omorimod.battle.OmoriDefeat;
 import com.omori.omorimod.blackspace.BlackSpace;
 import com.omori.omorimod.blackspace.BlackSpaceSequence;
-import com.omori.omorimod.charm.Charm;
-import com.omori.omorimod.charm.CharmEffect;
-import com.omori.omorimod.charm.CharmUtil;
-import com.omori.omorimod.exp.OmoriExp;
+import com.omori.omorimod.blackspace.DroppedKeys;
+import com.omori.omorimod.foe.FightRewards;
 import com.omori.omorimod.headspace.Headspace;
 import com.omori.omorimod.headspace.HsMap;
 import com.omori.omorimod.headspace.HsWorld;
-import com.omori.omorimod.juice.JuiceUtil;
-import com.omori.omorimod.clams.ClamsUtil;
-import com.omori.omorimod.network.BlackSpaceEffectPayload;
 import com.omori.omorimod.network.FearRevealPayload;
-import com.omori.omorimod.message.OmoriMessages;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -69,7 +62,6 @@ public final class FriendsFight {
     private static final int SCENE_LATEST = 90 * 20;
     /** Where each stands as the scene leaves them (tiles): KEL, AUBREY, HERO. */
     private static final int[][] STAND = {{9, 19}, {11, 19}, {10, 18}};
-    private static final double KEY_REACH = 1.6;
 
     private enum Stage {
         NONE, REVEAL, FIGHT
@@ -80,9 +72,8 @@ public final class FriendsFight {
     private static int ticks, away;
     /** Everyone who has been in this fight. */
     private static final Set<UUID> fought = new HashSet<>();
-    /** Who is seeing the scene (until when at the latest, game time); whose BLACK KEY lies there, dropped, and where. */
+    /** Who is seeing the scene (until when at the latest, game time). */
     private static final Map<UUID, Long> WATCHING = new HashMap<>();
-    private static final Map<UUID, Vec3> DROPPED = new HashMap<>();
 
     private FriendsFight() {
     }
@@ -147,40 +138,19 @@ public final class FriendsFight {
         }
     }
 
-    /** Come into the sequence (or back): its key still lying there, if it was left. */
+    /** Come into the sequence (or back): not seeing its scene any more. */
     public static void tell(ServerPlayer player) {
         WATCHING.remove(player.getUUID());
-        Vec3 at = DROPPED.get(player.getUUID());
-        if (at != null) {
-            PacketDistributor.sendToPlayer(player, new BlackSpaceEffectPayload(BlackSpaceEffectPayload.Effect.KEY_DROPPED, at));
-        }
     }
 
     /** All of it forgotten for {@code player} (/blackspace reset). */
     public static void forget(ServerPlayer player) {
         WATCHING.remove(player.getUUID());
-        DROPPED.remove(player.getUUID());
-    }
-
-    /** Whether {@code player} comes to its key there now: taken (BlackSpace has it then). */
-    public static boolean takesKey(ServerPlayer player) {
-        Vec3 at = DROPPED.get(player.getUUID());
-        if (at == null || player.position().distanceToSqr(at) > KEY_REACH * KEY_REACH) {
-            return false;
-        }
-        DROPPED.remove(player.getUUID());
-        return true;
-    }
-
-    /** For tests: where that player's key lies, or null. */
-    @Nullable
-    public static Vec3 keyAt(ServerPlayer player) {
-        return DROPPED.get(player.getUUID());
     }
 
     /** Whether {@code player} has them to fight still: the scene seen, no key had nor lying there. */
     private static boolean toFight(ServerPlayer player) {
-        return BlackSpace.sceneSeen(player, sequence()) && !WATCHING.containsKey(player.getUUID()) && !DROPPED.containsKey(player.getUUID())
+        return BlackSpace.sceneSeen(player, sequence()) && !WATCHING.containsKey(player.getUUID()) && DroppedKeys.at(player, MAP) == null
                 && !BlackSpace.progress(player).keyFound(sequence().index());
     }
 
@@ -293,30 +263,18 @@ public final class FriendsFight {
                     || Headspace.mapAt(player.getX(), player.getY(), player.getZ()) != MAP) {
                 continue;
             }
-            DROPPED.put(id, at);
-            tell(player);
+            DroppedKeys.drop(player, MAP, at);
             boss.playSe("whitespace.knife_drop", 1, 1.3F);
-            if (JuiceUtil.isOmori(player)) {
-                Charm charm = CharmUtil.worn(player);
-                int exp = (int) Math.round(FriendKind.EXP * (charm == null ? 1 : charm.expMultiplier()));
-                int clams = FriendKind.CLAMS * (charm != null && charm.has(CharmEffect.CLAMS_X2) ? 2 : 1);
-                OmoriExp.addAndSync(player, exp);
-                ClamsUtil.add(player, clams);
-                OmoriMessages.show(player, Component.translatable("message." + OmoriMod.MOD_ID + ".friends.rewards", clams, exp));
-            }
+            FightRewards.give(player, FriendKind.EXP, FriendKind.CLAMS);
         }
         bosses.clear();
         fought.clear();
         stage = Stage.NONE;
     }
 
-    /** Gone from the world with its key still lying there: it is its own already (where it lies isn't kept, all of it won). */
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         WATCHING.remove(event.getEntity().getUUID());
-        if (event.getEntity() instanceof ServerPlayer player && DROPPED.remove(player.getUUID()) != null) {
-            BlackSpace.keyHad(player, sequence());
-        }
     }
 
     @SubscribeEvent
@@ -324,7 +282,6 @@ public final class FriendsFight {
         bosses.clear();
         fought.clear();
         WATCHING.clear();
-        DROPPED.clear();
         stage = Stage.NONE;
         ticks = away = 0;
     }

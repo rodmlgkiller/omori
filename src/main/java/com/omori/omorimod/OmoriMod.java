@@ -45,6 +45,7 @@ public class OmoriMod {
         com.omori.omorimod.something.SomethingEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.kitekid.KiteKidEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.friends.FriendEntities.ENTITY_TYPES.register(modBus);
+        com.omori.omorimod.faceless.FacelessEntities.ENTITY_TYPES.register(modBus);
         com.omori.omorimod.juice.JuiceEntities.ENTITY_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModEffects.EFFECTS.register(modBus);

@@ -109,6 +109,16 @@ public final class BlackSpaceClient {
         return BlackSpaceSequence.onMap(Headspace.mapAt(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
     }
 
+    /** Where a BLACK KEY lies that who was beaten there left (blackspace/DroppedKeys), by its map. */
+    private static final Map<Integer, Vec3> DROPPED_KEYS = new HashMap<>();
+
+    /** Where the BLACK KEY left on {@code map} lies for this client's player, still to be taken, or null. */
+    @javax.annotation.Nullable
+    public static Vec3 droppedKey(int map) {
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        return sequence == null || BlackSpace.clientProgress.keyFound(sequence.index()) ? null : DROPPED_KEYS.get(map);
+    }
+
     private static void effect(BlackSpaceEffectPayload.Effect effect, Vec3 at) {
         Minecraft mc = Minecraft.getInstance();
         switch (effect) {
@@ -126,7 +136,7 @@ public final class BlackSpaceClient {
                     spidersGone();
                     chaserGone();
                     BlackSpaceScene.clear();
-                    com.omori.omorimod.client.friends.FriendsClient.droppedKey = null;
+                    DROPPED_KEYS.remove((int) at.x);
                 } else {
                     SWITCHED_AT.put(key(at), 0L);
                 }
@@ -169,7 +179,8 @@ public final class BlackSpaceClient {
                     }
                 }
             }
-            case KEY_DROPPED -> com.omori.omorimod.client.friends.FriendsClient.droppedKey = at;
+            case KEY_DROPPED -> DROPPED_KEYS.put(com.omori.omorimod.blackspace.DroppedKeys.mapOf(at), at);
+            case FACELESS -> com.omori.omorimod.client.faceless.FacelessScene.start(at);
             case DARKEN -> {
                 darken = at;
                 BlackSpaceSequence here = sequence();
@@ -431,7 +442,7 @@ public final class BlackSpaceClient {
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(SHEET));
             // (Not one given by someone there: the BUTLER's.)
             Vec3 key = BlackSpace.keyThere(progress, sequence) && !sequence.keyGiven() ? BlackSpace.tileCentre(map, sequence.key())
-                    : com.omori.omorimod.client.friends.FriendsClient.keyAt(map);
+                    : droppedKey(map);
             if (key != null) {
                 int step = new int[]{0, 1, 2, 1}[(int) (now / KEY_MS % 4)];
                 standing(pose, camera, key, () -> CutOutSprites.draw(consumer, pose, SHEET,
@@ -1382,6 +1393,7 @@ public final class BlackSpaceClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         DOORS.clear();
+        DROPPED_KEYS.clear();
         flashSince = -1;
         BlackSpace.clientProgress = BlackSpaceProgress.NEW;
     }

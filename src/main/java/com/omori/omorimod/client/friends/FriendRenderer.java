@@ -2,9 +2,7 @@ package com.omori.omorimod.client.friends;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.client.CutOutSprites;
 import com.omori.omorimod.client.MariThrownRenderer;
 import com.omori.omorimod.friends.AubreyBoss;
 import com.omori.omorimod.friends.FriendBoss;
@@ -22,7 +20,6 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -45,13 +42,9 @@ public class FriendRenderer extends MobRenderer<FriendBoss, EntityModel<FriendBo
             HERO = sheet("dw_hero");
     private static final ResourceLocation MARKS = ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/entity/kite_kid/marks.png");
     private static final float WHITE_U0 = 2 / 3F + 0.01F, WHITE_U1 = 1 - 0.01F;
-    /** 16 px a block; how thick they are (px); the nothing under their feet in their frames (px). */
-    private static final float PX = 1 / 16F, DEPTH = 2;
+    /** The nothing under their feet in their frames (px). */
     private static final int UNDER = 1, AUBREY_UNDER = 7;
     private static final int[] WALK = {0, 1, 2, 1};
-    /** The glitch's colours, as the scene's others: pink, cyan, violet, dark. */
-    private static final int[] TINTS = {0xFFFF6EC8, 0xFF2CF5FF, 0xFF9A72FF, 0xFF4A2E72};
-
     /** A frame: its sheet (w x h), column and row, size. */
     private record Frame(ResourceLocation sheet, int w, int h, int column, int row, int size) {
         static Frame kel(int column, int row) {
@@ -83,7 +76,7 @@ public class FriendRenderer extends MobRenderer<FriendBoss, EntityModel<FriendBo
         }, 0.45F);
     }
 
-    static ResourceLocation sheet(String name) {
+    public static ResourceLocation sheet(String name) {
         return ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "textures/blackspace/characters/" + name + ".png");
     }
 
@@ -121,14 +114,6 @@ public class FriendRenderer extends MobRenderer<FriendBoss, EntityModel<FriendBo
     }
 
     // ---------------------------------------------------------------- which frame
-
-    /** 0 its front seen, 1 facing the picture's left, 2 its right, 3 its back (OMORI's rows). */
-    private static int side(FriendBoss entity, float partialTick, Vec3 camera, Vec3 at) {
-        float body = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
-        float toCamera = (float) Math.toDegrees(Math.atan2(-(camera.x - at.x), camera.z - at.z));
-        float facing = Mth.wrapDegrees(body - toCamera);
-        return Math.abs(facing) <= 45 ? 0 : Math.abs(facing) >= 135 ? 3 : facing > 0 ? 1 : 2;
-    }
 
     private static Frame frame(FriendBoss entity, int side, float partialTick) {
         double moved = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo);
@@ -209,57 +194,18 @@ public class FriendRenderer extends MobRenderer<FriendBoss, EntityModel<FriendBo
     private void draw(FriendBoss entity, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vec3 at = entity.getPosition(partialTick);
-        Frame f = frame(entity, side(entity, partialTick, camera, at), partialTick);
-        boolean going = entity.deathTime > 0 || entity.isDeadOrDying();
-        float gone = going ? Math.min(1, (entity.deathTime + partialTick) / FriendBoss.GOING_TICKS) : 0;
-        float hurt = entity.hurtTime > 0 ? 0.45F * entity.hurtTime / Math.max(1, entity.hurtDuration) : 0;
-        float glitch = going ? 0.55F + 0.45F * gone : hurt;
-        RandomSource random = RandomSource.create((entity.tickCount * 341873128712L) ^ entity.getId() * 132897987541L);
-        random.nextInt();
+        Frame f = frame(entity, GlitchSprites.side(entity, partialTick, camera, at), partialTick);
         int plain = 0xFFFFFFFF;
         float shake = 0;
-        if (hurt > 0 && !going) {
-            plain = 0xFFFF8A8A;
-        } else if (entity.act() == FriendBoss.Act.DASH_AIM || entity.act() == FriendBoss.Act.CHARGE && entity.actAge() < KelBoss.CHARGE_TICKS) {
+        if (entity.act() == FriendBoss.Act.DASH_AIM || entity.act() == FriendBoss.Act.CHARGE && entity.actAge() < KelBoss.CHARGE_TICKS) {
             // (About to: flickering, AUBREY red, KEL violet; steady once it is set.)
             float age = entity.actAge() + partialTick, p = 0.5F + 0.5F * Mth.sin(age * (entity.aimSet() ? 2.4F : 1.1F));
             int low = 120 + (int) (110 * p);
             plain = entity.friend == FriendKind.AUBREY ? 0xFFFF0000 | low << 8 | low : 0xFF0000FF | low + 25 << 16 | low << 8;
             shake = entity.aimSet() ? 0.05F : 0.02F;
         }
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotation((float) Math.atan2(camera.x - at.x, camera.z - at.z)));
-        if (shake > 0) {
-            pose.translate((random.nextFloat() - 0.5F) * 2 * shake, 0, 0);
-        }
-        // Going, at the end: as a television's picture, into a line.
-        float line = going ? Mth.clamp((gone - 0.65F) / 0.35F, 0, 1) : 0;
-        pose.scale(PX * (1 + 0.9F * line), PX, PX);
-        if (line > 0) {
-            pose.translate(0, 15 * line, 0);
-            pose.scale(1, Math.max(0.02F, (1 - line) * (1 - line)), 1);
-        }
-        pose.translate(0, -(f.size == 64 ? AUBREY_UNDER : UNDER), 0);
-        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(f.sheet));
-        int u = f.column * f.size, v = f.row * f.size;
-        if (glitch <= 0) {
-            CutOutSprites.draw(out, pose, f.sheet, f.w, f.h, u, v, f.size, f.size, DEPTH, plain);
-        } else {
-            // Torn in bands of its rows of pixels: slid aside, some gone, some in the glitch's colours.
-            for (int band = 0; band < f.size; band += 2) {
-                float slide = random.nextFloat() < glitch * 0.8F ? (random.nextFloat() - 0.5F) * 26 * glitch : 0;
-                boolean missing = random.nextFloat() < glitch * (going ? 0.15F + 0.45F * gone : 0.05F);
-                int tint = random.nextFloat() < glitch * 0.6F ? TINTS[random.nextInt(going ? TINTS.length : 2)] : plain;
-                if (missing) {
-                    continue;
-                }
-                pose.pushPose();
-                pose.translate(Math.round(slide), f.size - band - 2, 0);
-                CutOutSprites.draw(out, pose, f.sheet, f.w, f.h, u, v + band, f.size, 2, DEPTH, tint);
-                pose.popPose();
-            }
-        }
-        pose.popPose();
+        GlitchSprites.draw(entity, partialTick, pose, buffers, camera, at, new GlitchSprites.Frame(f.sheet, f.w, f.h, f.column * f.size, f.row * f.size,
+                f.size, f.size == 64 ? AUBREY_UNDER : UNDER), plain, shake);
     }
 
     // ---------------------------------------------------------------- a dash's way

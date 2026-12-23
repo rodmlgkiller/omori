@@ -71,8 +71,9 @@ public class NoBasils {
             kept.add(o);
         }
         s.add("events", kept);
-        if (map == 464 && s.has("key")) {
-            // (The BLACK KEY is dropped by the last of the three to go, where it was.)
+        if ((map == 464 || map == 509) && s.has("key")) {
+            // (The BLACK KEY is dropped by the last of the three to go, where it was; by one of MEAT ROOM's faceless ones,
+            // once its three minutes are survived: faceless/MeatRoom.)
             s.remove("key");
             gone.add("(key)");
         }

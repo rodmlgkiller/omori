@@ -1642,3 +1642,27 @@ The user's words, in full, are in the project's notes; the points and what was d
   - Whoever leaves the world with the key still on the ground has it.
 - Test sections bs_12_bench, bs_sequence_18 (rewritten), friends_balls (none of his balls left up on a trunk or the bars) and friends_fight (new). Sheets: docs/blackspace/segmento_12_banco,
   segmento_18_escena and segmento_18_pelea.
+
+## Segment 11 (MEAT ROOM) survived: the faceless ones come out of its holes (2026-12-23)
+
+The user's words, in full, are in the project's notes; the points and what was done (faceless/, client/faceless/):
+
+- No BLACK KEY there (tools/headspace/NoBasils). Five seconds after OMORI comes in, a film of eight: one of them comes half
+  out of a hole before OMORI, its arms on the edge, trembling; then five more round it; they jump out and walk to OMORI.
+- Hit while one climbs, however softly: it cries out and falls down its hole. Out of it: three hits of OMORI's.
+- From then on more and more of them, out of the holes 2.5 to 8 tiles from OMORI: another every 4 s at first, every 2.5 s at
+  the end; at most 5 at once, 8 at the end (3 more for each other OMORI).
+- After three minutes the next one beaten leaves the BLACK KEY where it was, and the others go in a glitch with it.
+- Hurt and beaten as KEL?, AUBREY? and HERO?: the same code now (foe/GlitchingFoe, client/friends/GlitchSprites); the keys
+  dropped by who is beaten too (blackspace/DroppedKeys), and what a fight gives (foe/FightRewards).
+- The pictures (tools/headspace/FacelessArt): KEL's and HERO's swimming without the water, the skin the mannequins', the
+  mannequins' own blank heads on them. The mod has no swimming AUBREY, MARI nor BASIL: KEL's arms in the colours of what each wears.
+  (OMORI's DW_AUBREY.png probably has hers: not downloaded, the user is asked.)
+- MY DECISIONS, for the user to change:
+  - One sent back down its hole does not leave the key: it has to be beaten on its feet.
+  - Of level 35; a hit takes 4 to 5 % of the HEART of an OMORI of that level (measured).
+  - No clock on the screen: when the three minutes are up a distorted sound is heard, no more.
+  - Each gives nothing; the room gives 5000 EXP and 500 CLAMS with the key (half a fear), so that nobody stays there for EXP.
+  - OMORI beaten or gone: from the start, its film too. The mannequins that were there stay, and speak as before.
+  - The key is left on floor, never over a hole.
+- Test sections bs_11_opening and bs_11_survival (new), bs_sequence_11, friends_fight. Sheets: docs/blackspace/segmento_11_*.

@@ -1,21 +1,14 @@
 package com.omori.omorimod.friends;
 
-import com.omori.omorimod.OmoriMod;
-import com.omori.omorimod.emotion.Emotion;
 import com.omori.omorimod.foe.FoeKind;
-import com.omori.omorimod.foe.OmoriFoe;
+import com.omori.omorimod.foe.GlitchingFoe;
 import com.omori.omorimod.network.SkillAnimationPayload;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
@@ -29,7 +22,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
@@ -41,7 +33,7 @@ import java.util.List;
  * its bar a fear's (client/FearBossBars) for whoever is in the fight; what each is doing is seen (its {@link Act}, its
  * picture's frames: client/friends/FriendRenderer); and beaten, it is gone in a glitch at once (GOING_TICKS).
  */
-public abstract class FriendBoss extends OmoriFoe {
+public abstract class FriendBoss extends GlitchingFoe {
 
     /** What one of them is doing (which of its frames: the client). */
     public enum Act {
@@ -61,10 +53,7 @@ public abstract class FriendBoss extends OmoriFoe {
     private static final EntityDataAccessor<Float> AIM = SynchedEntityData.defineId(FriendBoss.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> AIM_SET = SynchedEntityData.defineId(FriendBoss.class, EntityDataSerializers.BOOLEAN);
 
-    /** Beaten: gone in this many ticks. */
-    public static final int GOING_TICKS = 16;
     private static final double BAR_RANGE = 80;
-    static final Vector3f PINK = new Vector3f(1, 0.43F, 0.78F), CYAN = new Vector3f(0.17F, 0.96F, 1);
     /** For tests: they only do what they are told to (each its {@link #forced}), standing where they are otherwise. */
     public static boolean holdForTests;
 
@@ -84,7 +73,6 @@ public abstract class FriendBoss extends OmoriFoe {
         this.friend = friend;
         getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
         xpReward = 30;
-        setPersistenceRequired();
         // (A fear's bar, by its colour and notches: SomethingMob#isFearBar.)
         bossBar = level.isClientSide ? null : new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_12);
     }
@@ -151,49 +139,14 @@ public abstract class FriendBoss extends OmoriFoe {
     // ---------------------------------------------------------------- not a mob of the world's
 
     @Override
-    protected Emotion spawnEmotion() {
-        return Emotion.NEUTRAL;
-    }
-
-    @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new BossGoal());
     }
 
     @Override
-    protected void addAttackGoals() {
-    }
-
-    @Override
-    public boolean shouldBeSaved() {
-        return false;
-    }
-
-    @Override
-    public boolean removeWhenFarAway(double distance) {
-        return false;
-    }
-
-    @Override
-    protected boolean shouldDespawnInPeaceful() {
-        return false;
-    }
-
-    @Override
     public boolean isPushable() {
         return false;
-    }
-
-    @Override
-    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
-        return false;
-    }
-
-    /** What the three give is given when the last goes, to everyone who fought them (FriendsFight). */
-    @Override
-    public boolean givesNothing() {
-        return true;
     }
 
     // ---------------------------------------------------------------- the fight
@@ -339,16 +292,6 @@ public abstract class FriendBoss extends OmoriFoe {
         walkIn = flees ? 14 : 24;
     }
 
-    protected void face(Vec3 at) {
-        if (at.subtract(position()).horizontalDistanceSqr() < 1e-4) {
-            return;
-        }
-        float yaw = (float) Math.toDegrees(Math.atan2(-(at.x - getX()), at.z - getZ()));
-        setYRot(yaw);
-        yBodyRot = yaw;
-        setYHeadRot(yaw);
-    }
-
     // ---------------------------------------------------------------- hits, its bar
 
     @Override
@@ -397,37 +340,19 @@ public abstract class FriendBoss extends OmoriFoe {
             return;
         }
         setAct(Act.NONE);
-        getNavigation().stop();
         if (bossBar != null) {
             bossBar.removeAllPlayers();
         }
-        playSe("blackspace.se.se_bs_glitchyoop", 1.6F, 0.9F + 0.1F * friend.ordinal());
-        playSe("mari.glitch", 1.4F, 0.7F);
-        glitchBurst(30);
     }
 
-    /** Beaten: not a mob's fall over; gone in a glitch, quickly (its picture torn apart meanwhile: the client). */
     @Override
-    protected void tickDeath() {
-        deathTime++;
-        setDeltaMovement(Vec3.ZERO);
-        if (!(level() instanceof ServerLevel level)) {
-            return;
-        }
-        if (deathTime % 3 == 0) {
-            glitchBurst(8);
-        }
-        if (deathTime == GOING_TICKS - 5) {
-            playSe("mari.tv_off", 1.4F, 1.2F);
-        }
-        if (deathTime >= GOING_TICKS && !isRemoved()) {
-            Vec3 middle = position().add(0, getBbHeight() / 2, 0);
-            level.sendParticles(new DustParticleOptions(PINK, 1.6F), middle.x, middle.y, middle.z, 24, 0.4, 0.6, 0.4, 0);
-            level.sendParticles(new DustParticleOptions(CYAN, 1.6F), middle.x, middle.y, middle.z, 24, 0.4, 0.6, 0.4, 0);
-            level.sendParticles(ParticleTypes.FLASH, middle.x, middle.y, middle.z, 1, 0, 0, 0, 0);
-            FriendsFight.gone(this);
-            remove(RemovalReason.KILLED);
-        }
+    protected float goingPitch() {
+        return 0.9F + 0.1F * friend.ordinal();
+    }
+
+    @Override
+    protected void gone() {
+        FriendsFight.gone(this);
     }
 
     @Override
@@ -440,50 +365,11 @@ public abstract class FriendBoss extends OmoriFoe {
 
     // ---------------------------------------------------------------- shown, heard
 
-    /** Specks of the glitch (its pink and cyan) bursting off it. */
-    void glitchBurst(int count) {
-        if (level() instanceof ServerLevel level) {
-            level.sendParticles(new DustParticleOptions(random.nextBoolean() ? PINK : CYAN, 1.2F), getX(), getY() + getBbHeight() / 2, getZ(),
-                    count, 0.35, 0.6, 0.35, 0);
-        }
-    }
-
     /** An animation of OMORI's ("something:" + its id, "mari:cookies") on {@code on}, for whoever sees them. */
     void showAnimation(LivingEntity on, String animation) {
         if (level() instanceof ServerLevel) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(on, new SkillAnimationPayload(getId(), on.getId(), animation, 0));
         }
-    }
-
-    /** One of the mod's sounds, by its id, at it. */
-    void playSe(String id, float volume, float pitch) {
-        level().playSound(null, getX(), getY(), getZ(), sound(id), SoundSource.HOSTILE, volume, pitch);
-    }
-
-    static SoundEvent sound(String id) {
-        return SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, id));
-    }
-
-    @Override
-    @Nullable
-    protected SoundEvent getAmbientSound() {
-        return null;
-    }
-
-    @Override
-    protected SoundEvent getHurtSound(DamageSource source) {
-        return sound("mari.static");
-    }
-
-    @Override
-    protected float getSoundVolume() {
-        return 0.45F;
-    }
-
-    @Override
-    @Nullable
-    protected SoundEvent getDeathSound() {
-        return null;
     }
 
     /** (A dash's mark on the ground ahead of her is drawn even when she isn't on screen.) */

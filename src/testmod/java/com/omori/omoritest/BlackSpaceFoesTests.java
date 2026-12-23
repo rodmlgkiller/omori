@@ -482,6 +482,8 @@ final class BlackSpaceFoesTests {
         section("bs_sequence_11");
         // MEAT ROOM (map 509): black, the meat (its parallax) showing through its holes; the friends' mannequins, each
         // said to with its name and a blank face (BLANK FACES: nothing said); BASIL's and MARI's faces darker each time.
+        // (Held as it is come into: what comes out of the holes is FacelessTests'.)
+        step(1, () -> com.omori.omorimod.faceless.MeatRoom.holdForTests = true);
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         commands(20, "blackspace @s sequence 11");
         serverCheck(40, "in MEAT ROOM (map 509), standing", player -> com.omori.omorimod.blackspace.BlackSpace.inSequences(player.level())
@@ -522,6 +524,7 @@ final class BlackSpaceFoesTests {
             }
             step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         }
+        step(1, () -> com.omori.omorimod.faceless.MeatRoom.holdForTests = false);
         step(1, () -> SceneScreen.speed = 1);
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
 
@@ -1467,6 +1470,8 @@ final class BlackSpaceFoesTests {
 
         FriendsTests.ballsOffThings(mc);
         FriendsTests.friendsFight(mc);
+        FacelessTests.opening(mc);
+        FacelessTests.survival(mc);
 
         section("bs_sequence_19");
         // SNOWY HILL (map 455): snowing; its terraces' cliffs standing, stairs up to the church; a statue ("... You feel

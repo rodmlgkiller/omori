@@ -517,27 +517,27 @@ final class FriendsTests {
             }
             serverUntil(20, "...gone at once, in a glitch", player -> one(kind) == null);
             if (kind != FriendKind.HERO) {
-                serverCheck(5, "...no key yet, the fight on", player -> FriendsFight.keyAt(player) == null && FriendsFight.fighting());
+                serverCheck(5, "...no key yet, the fight on", player -> com.omori.omorimod.blackspace.DroppedKeys.at(player, MAP) == null && FriendsFight.fighting());
             }
         }
         serverCheck(2, "the last gone: the BLACK KEY where it was; EXP and CLAMS", player -> {
-            Vec3 key = FriendsFight.keyAt(player);
+            Vec3 key = com.omori.omorimod.blackspace.DroppedKeys.at(player, MAP);
             LOGGER.info("[OMORITEST] the key at {}, HERO? gone at {}, {}; EXP +{}, CLAMS +{}", key, from[0], from[1],
                     com.omori.omorimod.exp.OmoriExp.getTotal(player) - exp[0], com.omori.omorimod.clams.ClamsUtil.get(player) - clams[0]);
             return key != null && Math.hypot(key.x - from[0], key.z - from[1]) < 1.5 && com.omori.omorimod.clams.ClamsUtil.get(player) - clams[0] == FriendKind.CLAMS;
         });
         step(1, () -> {
-            check("...seen by its player", FriendsClient.droppedKey != null && !FriendsClient.fightNear());
-            cameraAt(FriendsClient.droppedKey.add(1.4, 1.6, 4), FriendsClient.droppedKey.add(0, 0.7, 0));
+            check("...seen by its player", com.omori.omorimod.client.BlackSpaceClient.droppedKey(MAP) != null && !FriendsClient.fightNear());
+            cameraAt(com.omori.omorimod.client.BlackSpaceClient.droppedKey(MAP).add(1.4, 1.6, 4), com.omori.omorimod.client.BlackSpaceClient.droppedKey(MAP).add(0, 0.7, 0));
         });
         step(30, () -> screenshot("omoritest_friends_key.png"));
         step(1, () -> cameraAt(null, null));
         serverCheck(1, "...taken", player -> {
-            Vec3 key = FriendsFight.keyAt(player);
+            Vec3 key = com.omori.omorimod.blackspace.DroppedKeys.at(player, MAP);
             player.connection.teleport(key.x, key.y, key.z, 180, 20);
             return true;
         });
-        serverUntil(20, "...the sequence's key had", player -> BlackSpace.progress(player).keyFound(17) && FriendsFight.keyAt(player) == null);
+        serverUntil(20, "...the sequence's key had", player -> BlackSpace.progress(player).keyFound(17) && com.omori.omorimod.blackspace.DroppedKeys.at(player, MAP) == null);
         step(1, com.omori.omorimod.client.BlackSpaceClient::hush);
         serverCheck(1, "back where they were", player -> {
             put(player, 10.5, 24, 180);

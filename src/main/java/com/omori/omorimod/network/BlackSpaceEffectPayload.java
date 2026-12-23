@@ -46,8 +46,10 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         SCENE,
         /** A sequence's way out ridden first ({@code at}: its map), watched (RAFT's raft; BlackSpaceScene). */
         RIDE,
-        /** PLAYGROUND's BLACK KEY left on the ground by the last of the three, {@code at} (blocks; friends/FriendsFight). */
-        KEY_DROPPED
+        /** A sequence's BLACK KEY left on the ground by who was beaten there, {@code at} (blocks; blackspace/DroppedKeys). */
+        KEY_DROPPED,
+        /** MEAT ROOM's faceless ones begin to come out of its holes, the first at {@code at} (blocks; client/faceless/FacelessScene). */
+        FACELESS
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =

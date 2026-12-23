@@ -188,6 +188,7 @@ public final class BlackSpace {
         SPIDER.remove(player.getUUID());
         RIDING.remove(player.getUUID());
         com.omori.omorimod.friends.FriendsFight.forget(player);
+        DroppedKeys.forget(player);
     }
 
     /** The door at {@code pos} (0 to 17, {@link #SNOWY_HILL_DOOR}), or -1. */
@@ -439,6 +440,7 @@ public final class BlackSpace {
         if (sequence.map() == com.omori.omorimod.friends.FriendsFight.MAP) {
             com.omori.omorimod.friends.FriendsFight.tell(player);
         }
+        DroppedKeys.tell(player, sequence.map());
         MEWO_YES.remove(player.getUUID());
         SPIDER.remove(player.getUUID());
         RIDING.remove(player.getUUID());
@@ -541,7 +543,7 @@ public final class BlackSpace {
         }
         BlackSpaceProgress progress = progress(player);
         if (keyThere(progress, sequence) && !sequence.keyGiven() && near(x, y, sequence.key(), KEY_REACH)
-                || sequence.map() == com.omori.omorimod.friends.FriendsFight.MAP && com.omori.omorimod.friends.FriendsFight.takesKey(player)) {
+                || DroppedKeys.takes(player, sequence.map())) {
             keyHad(player, sequence);
             keySound(player);
             return false;
