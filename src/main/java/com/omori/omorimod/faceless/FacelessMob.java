@@ -27,7 +27,7 @@ import java.util.EnumSet;
 /**
  * One of MEAT ROOM's faceless ones (the user, 2026-12-23): half out of one of the floor's holes, its arms on the edge,
  * trembling for some seconds as it heaves itself up; hit meanwhile, it cries out and falls into the nothing below; else it
- * jumps out, and walks after whoever of OMORI's is nearest, to hit it. Hurt and beaten as KEL?, AUBREY? and HERO?
+ * jumps out, and walks after whoever of OMORI's is nearest, to hit it, or to where it shuts its way (Cordon). Hurt and beaten as KEL?, AUBREY? and HERO?
  * (foe/GlitchingFoe). Climbing and falling it stays where its hole is: its picture alone goes up and down
  * (client/faceless/FacelessRenderer).
  */
@@ -61,11 +61,16 @@ public class FacelessMob extends GlitchingFoe {
     /** How fast it walks, against what it was at first (the user, 2026-12-23): a mob's pace goes by the square of its speed. */
     public static final float QUICKER = 1.5F;
     private static final double SPEED = Math.sqrt(QUICKER);
+    /** That, in blocks a second (about: each has its own). */
+    static final double PACE = 3.5;
     private static final EntityDimensions HALF = EntityDimensions.scalable(0.95F, 1.2F);
 
     private int stateTicks, hitIn, trembles = 60;
     @Nullable
     private ServerPlayer beatenBy;
+    /** Where it goes to shut OMORI's way, or null: straight for OMORI. */
+    @Nullable
+    private Vec3 post;
     /** Client: when (its own tickCount) its state last changed. */
     private int stateSince;
 
@@ -105,6 +110,15 @@ public class FacelessMob extends GlitchingFoe {
 
     public Who who() {
         return Who.values()[Mth.clamp(entityData.get(WHO), 0, Who.values().length - 1)];
+    }
+
+    @Nullable
+    public Vec3 post() {
+        return post;
+    }
+
+    void setPost(@Nullable Vec3 post) {
+        this.post = post;
     }
 
     private void setState(State state) {
@@ -208,8 +222,20 @@ public class FacelessMob extends GlitchingFoe {
             getNavigation().stop();
             return;
         }
+        // (OMORI running past it: the blow begun before it is there, to land as it is.)
+        boolean near = near(target, REACH - 0.25)
+                || hitIn <= 0 && near(target, 3.2) && MeatRoom.soon(target, HITS).subtract(position()).horizontalDistance() < REACH - 0.25;
+        if (!near && post != null) {
+            if (post.subtract(position()).horizontalDistance() < 0.7) {
+                getNavigation().stop();
+                getLookControl().setLookAt(target, 30, 30);
+                face(target.position());
+            } else if (getNavigation().isDone() || (tickCount + getId()) % 4 == 0) {
+                getNavigation().moveTo(post.x, post.y, post.z, 1);
+            }
+            return;
+        }
         getLookControl().setLookAt(target, 30, 30);
-        boolean near = near(target, REACH - 0.25);
         if (!near) {
             // (Its way looked for again now and then, not every tick: there are twenty of them.)
             if (getNavigation().isDone() || (tickCount + getId()) % 4 == 0) {

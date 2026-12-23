@@ -21,7 +21,8 @@ import static com.omori.omoritest.OmoriTestMod.*;
 /**
  * MEAT ROOM survived (faceless/): no key there; the faceless ones begin to come out of its holes after five seconds, watched;
  * hit while they climb they fall; out, they walk after OMORI and hit it; more and more of them; after three minutes the
- * next one beaten leaves the BLACK KEY, and they go on coming till OMORI is gone.
+ * next one beaten leaves the BLACK KEY, and they go on coming till OMORI is gone, and
+ * again when it is back. OMORI only running, in circles: some of them wait for it on its way.
  */
 final class FacelessTests {
 
@@ -49,7 +50,7 @@ final class FacelessTests {
     private static void enter() {
         commands(1, "class @s omori", "gamemode survival", "blackspace @s reset", "clear @s", "charm @s equip none", "omoriexp @s level 35", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         serverCheck(1, "nothing held", player -> {
-            MeatRoom.holdForTests = MeatRoom.noneForTests = false;
+            MeatRoom.holdForTests = MeatRoom.noneForTests = MeatRoom.blindForTests = false;
             MeatRoom.speedForTests = 1;
             return true;
         });
@@ -375,10 +376,113 @@ final class FacelessTests {
         commands(5, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         serverUntil(20, "...OMORI gone: over", player -> !MeatRoom.on() && MeatRoom.ones().isEmpty());
         commands(20, "blackspace @s sequence 11");
-        serverCheck(130, "...back with its key: nobody comes", player -> com.omori.omorimod.headspace.Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
-                && !MeatRoom.on() && MeatRoom.ones().isEmpty());
+        boolean[] film = {false};
+        until(260, "...back with its key: they come again", () -> {
+            film[0] |= FacelessScene.playing();
+            return !mc.level.getEntitiesOfClass(FacelessMob.class, mc.player.getBoundingBox().inflate(60)).isEmpty();
+        });
+        serverUntil(300, "...more and more of them", player -> whole(player) && MeatRoom.many() >= 8);
+        step(1, () -> check("...no film again", !film[0] && !FacelessScene.playing()));
+        serverUntil(200, "...one beaten: no other key, nothing given", player -> {
+            whole(player);
+            if (one[0] != -2) {
+                MeatRoom.ones().stream().filter(o -> o.isAlive() && o.state() == FacelessMob.State.WALK).findFirst().ifPresent(o -> {
+                    wallet[1] = com.omori.omorimod.clams.ClamsUtil.get(player);
+                    o.invulnerableTime = 0;
+                    o.hurt(player.damageSources().playerAttack(player), 1000);
+                    many[1] = o.getId();
+                    one[0] = -2;
+                });
+                return false;
+            }
+            return player.level().getEntity(many[1]) == null && DroppedKeys.at(player, MAP) == null && com.omori.omorimod.clams.ClamsUtil.get(player) == wallet[1];
+        });
         serverCheck(1, "nothing held", player -> {
             MeatRoom.noneForTests = false;
+            return whole(player);
+        });
+        commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+    }
+
+    /** OMORI only runs, sprinting, in a circle: how often it is hit in so long, all of them after it, and as they are. */
+    static void running(Minecraft mc) {
+        section("bs_11_running");
+        enter();
+        commands(20, "blackspace @s sequence 11");
+        step(60, BlackSpaceClient::hush);
+        serverUntil(400, "the survival on", player -> MeatRoom.surviving());
+        until(40, "...in OMORI's head", () -> !FacelessScene.playing() && mc.screen == null);
+        int lasts = 500;
+        int[][] hits = new int[2][2];
+        int[] radii = {8, 13};
+        for (int r = 0; r < 2; r++) {
+            for (int way = 0; way < 2; way++) {
+                int radius = radii[r], row = r, column = way;
+                serverCheck(1, "twenty of them about OMORI", player -> {
+                    MeatRoom.noneForTests = true;
+                    MeatRoom.blindForTests = column == 0;
+                    MeatRoom.ones().forEach(net.minecraft.world.entity.Entity::discard);
+                    put(player, 15 + radius / 2.0, 15, 0);
+                    whole(player);
+                    return true;
+                });
+                serverCheck(3, "...out of their holes", player -> {
+                    int[] n = {0};
+                    MeatRoom.holes().stream().filter(h -> h[0] % 3 == 0 && Math.hypot(h[0] - 15 - radius / 2.0, h[1] - 15) > 4 && Math.hypot(h[0] - 15 - radius / 2.0, h[1] - 15) < 11)
+                            .limit(MeatRoom.MOST).forEach(h -> {
+                                MeatRoom.come(player.serverLevel(), h, 5);
+                                n[0]++;
+                            });
+                    return n[0] == MeatRoom.MOST;
+                });
+                int[] t = {0};
+                Vec3 middle = tile(15, 15);
+                double[] speed = {0};
+                int[] posted = {0};
+                float[] heart = {0};
+                until(lasts + 5, "...run round, " + radius + " blocks from the middle", () -> {
+                    double x = mc.player.getX() - middle.x, z = mc.player.getZ() - middle.z, a = Math.atan2(z, x);
+                    double way2 = a + Math.PI / 2 + Math.max(-1.2, Math.min(1.2, (Math.hypot(x, z) - radius) * 0.5));
+                    mc.player.setYRot((float) Math.toDegrees(way2) - 90);
+                    mc.options.keyUp.setDown(true);
+                    mc.options.keySprint.setDown(true);
+                    speed[0] += Math.hypot(mc.player.getX() - mc.player.xo, mc.player.getZ() - mc.player.zo);
+                    withServerPlayer(player -> {
+                        player.getFoodData().setFoodLevel(20);
+                        if (player.getHealth() < player.getMaxHealth() - 0.01F) {
+                            if (t[0] > 60) {
+                                hits[row][column]++;
+                            }
+                            player.setHealth(player.getMaxHealth());
+                        }
+                        posted[0] = Math.max(posted[0], (int) MeatRoom.ones().stream().filter(o -> o.post() != null).count());
+                    });
+                    if (t[0] == 200 && column == 1) {
+                        cameraAt(middle.add(0, 21, 15), middle.add(0, 0, 1));
+                    }
+                    if (column == 1 && (t[0] == 215 || t[0] == 235 || t[0] == 255)) {
+                        screenshot("omoritest_bs11_running_" + radius + "_" + t[0] + ".png");
+                    }
+                    if (t[0] == 260) {
+                        cameraAt(null, null);
+                    }
+                    if (column == 1 && t[0] == 330) {
+                        screenshot("omoritest_bs11_running_" + radius + "_own.png");
+                    }
+                    return ++t[0] >= lasts;
+                });
+                step(1, () -> {
+                    mc.options.keyUp.setDown(false);
+                    mc.options.keySprint.setDown(false);
+                    LOGGER.info("[OMORITEST] {} blocks round, {}: {} blocks a second, hit {} times in {} s; {} at most shutting its ways", radius, column == 0 ? "all after it" : "as they are",
+                            String.format(Locale.ROOT, "%.2f", speed[0] * 20 / lasts), hits[row][column], (lasts - 60) / 20, posted[0]);
+                });
+            }
+            int row = r;
+            step(1, () -> check("...caught now, running in circles", hits[row][1] >= 5 && hits[row][1] > 2 * hits[row][0]));
+        }
+        serverCheck(1, "nothing held", player -> {
+            MeatRoom.noneForTests = MeatRoom.blindForTests = false;
             return whole(player);
         });
         commands(1, "blackspace @s reset", "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");

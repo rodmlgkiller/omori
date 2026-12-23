@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -31,8 +32,10 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -44,7 +47,8 @@ import java.util.UUID;
  *     <li>From then on, more and more of them, out of any hole near OMORI, for LASTS; the next one OMORI beats after that
  *     (on its feet: one sent back down its hole takes nothing with it) leaves the BLACK KEY where it was, for each who
  *     was there, with what the room gives. The others stay, and more of them go on coming, the key lying there or taken,
- *     until OMORI is gone from there.</li>
+ *     until OMORI is gone from there; and come again when it is back, its key had: no film then, no other key.</li>
+ *     <li>Five of them go straight for OMORI; the others shut its ways (Cordon).</li>
  *     <li>Nobody left in it (beaten, gone off): over, and from the start the next time.</li>
  * </ul>
  */
@@ -72,14 +76,20 @@ public final class MeatRoom {
     private static final List<int[]> first = new ArrayList<>();
     /** Everyone who has been in it this time. */
     private static final Set<UUID> fought = new HashSet<>();
-    /** Those of them who have been left their key this time: still gone after. */
-    private static final Set<UUID> won = new HashSet<>();
+    /** Begun for those who had its key already: no film, no time to survive. */
+    private static boolean again;
+    /** Where each OMORI there has been the last ticks ({x, z}, the oldest first). */
+    private static final Map<UUID, double[][]> paths = new HashMap<>();
+    /** Every so many ticks they think again about where each goes. */
+    private static final int THINKS = 5;
     /** The floor's holes (tiles; tools/headspace/FacelessArt), those nothing stands at. */
     @Nullable
     private static List<int[]> holes;
 
     /** For tests: nothing begins; none comes by itself; how many ticks of the survival go by in one. */
     public static boolean holdForTests, noneForTests;
+    /** For tests: all of them straight after OMORI, as they were at first. */
+    public static boolean blindForTests;
     public static int speedForTests = 1;
 
     private MeatRoom() {
@@ -123,11 +133,10 @@ public final class MeatRoom {
         return BlackSpace.tileCentre(MAP, tile);
     }
 
-    /** {@code player} has it to survive (its key not had nor lying there), or has just won its key there: there, on its feet. */
+    /** Whom they come for: there, on its feet, its key had or not. */
     private static boolean there(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator() && !OmoriDefeat.active(player)
-                && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
-                && (won.contains(player.getUUID()) || keyless(player));
+                && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP;
     }
 
     /** Its key neither had nor lying there. */
@@ -193,7 +202,14 @@ public final class MeatRoom {
             }
             case WAIT -> {
                 if (++ticks >= WAITS && there.stream().anyMatch(Entity::onGround)) {
-                    open(there);
+                    if (there.stream().anyMatch(MeatRoom::keyless)) {
+                        open(there);
+                    } else {
+                        again = true;
+                        stage = Stage.SURVIVAL;
+                        ticks = LASTS;
+                        nextIn = 1;
+                    }
                 }
             }
             case OPENING -> {
@@ -209,6 +225,12 @@ public final class MeatRoom {
                 }
             }
             case SURVIVAL -> {
+                if (again && there.stream().anyMatch(MeatRoom::keyless)) {
+                    // (Someone come in who has it to survive: from the start.)
+                    over();
+                    return;
+                }
+                think(there);
                 boolean was = survived();
                 ticks += speedForTests;
                 if (survived() && !was) {
@@ -227,6 +249,49 @@ public final class MeatRoom {
                 }
             }
         }
+    }
+
+    /** Those on their feet, each about the OMORI nearest to it: who goes straight for it, who where to shut its ways. */
+    private static void think(List<ServerPlayer> there) {
+        paths.keySet().removeIf(id -> there.stream().noneMatch(p -> p.getUUID().equals(id)));
+        for (ServerPlayer player : there) {
+            double[] now = {player.getX(), player.getZ()};
+            double[][] was = paths.getOrDefault(player.getUUID(), new double[0][]);
+            if (was.length > 0 && Math.hypot(was[was.length - 1][0] - now[0], was[was.length - 1][1] - now[1]) > 3) {
+                was = new double[0][];
+            }
+            paths.put(player.getUUID(), Cordon.and(was, now, Cordon.SEEN));
+        }
+        if (ticks / speedForTests % THINKS != 0) {
+            return;
+        }
+        var map = Headspace.map(MAP);
+        Vec3 least = at(new int[]{0, 0}), most = at(new int[]{map.width - 1, map.height - 1});
+        double[] room = {least.x - 0.5, least.z - 0.5, most.x + 0.5, most.z + 0.5};
+        for (ServerPlayer player : there) {
+            List<FacelessMob> its = ones.stream().filter(o -> o.isAlive() && (o.state() == FacelessMob.State.WALK || o.state() == FacelessMob.State.HIT)
+                    && nearest(o) == player).toList();
+            double[][] where = new double[its.size()][];
+            boolean[] chasing = new boolean[its.size()];
+            for (int i = 0; i < where.length; i++) {
+                where[i] = new double[]{its.get(i).getX(), its.get(i).getZ()};
+                chasing[i] = its.get(i).post() == null;
+            }
+            double[][] posts = blindForTests ? new double[its.size()][] : Cordon.posts(Cordon.runner(paths.get(player.getUUID())), where, chasing, FacelessMob.PACE, room);
+            for (int i = 0; i < posts.length; i++) {
+                its.get(i).setPost(posts[i] == null ? null : new Vec3(posts[i][0], player.getY(), posts[i][1]));
+            }
+        }
+    }
+
+    /** Where {@code target} will be in so many ticks, going on as it goes. */
+    static Vec3 soon(LivingEntity target, int in) {
+        double[][] was = paths.get(target.getUUID());
+        if (was == null || blindForTests) {
+            return target.position();
+        }
+        Cordon.Runner runner = Cordon.runner(was);
+        return target.position().add(runner.vx() * in / 20, 0, runner.vz() * in / 20);
     }
 
     /** They begin: the first one before OMORI's eyes, the others about it, beyond it; watched by everyone there. */
@@ -305,7 +370,7 @@ public final class MeatRoom {
         boolean left = false;
         for (ServerPlayer player : level.players()) {
             if (fought.contains(player.getUUID()) && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP
-                    && keyless(player) && won.add(player.getUUID())) {
+                    && keyless(player)) {
                 DroppedKeys.drop(player, MAP, at);
                 FightRewards.give(player, FacelessKind.EXP, FacelessKind.CLAMS);
                 left = true;
@@ -341,7 +406,8 @@ public final class MeatRoom {
         ones.clear();
         first.clear();
         fought.clear();
-        won.clear();
+        paths.clear();
+        again = false;
         ticks = 0;
         stage = Stage.NONE;
     }

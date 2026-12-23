@@ -264,3 +264,11 @@ their own (row 1250 of `95_things.png`, free room) and carries the platform and 
 `headspace/StopParts` says where each stands. Run it after `Hs.java` has written map 95 again (done already: it does nothing):
 
     java StopCut.java <omori/src/main/resources/assets/omori/textures/headspace/95_things.png>
+
+## MEAT ROOM's faceless ones, without the game (`CordonSim.java`)
+
+How `faceless/Cordon` (who goes straight for OMORI, who shuts its ways) does against an OMORI that only runs: hits a minute, all of them
+after it against as they are. For trying its numbers before a run of the game:
+
+    javac -d cls src/main/java/com/omori/omorimod/faceless/Cordon.java tools/headspace/CordonSim.java
+    java -cp cls CordonSim [how many] [OMORI's blocks a second]

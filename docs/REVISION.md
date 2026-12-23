@@ -1680,5 +1680,24 @@ mismo tiempo sea de 20 y se generen 3 veces mas rapido, aunque aparezca la llave
 - The key does not end it: those there stay, and more come, the key lying there or taken, until OMORI has left the room.
 - MY DECISIONS, for the user to change:
   - Twenty is for the whole room, however many OMORIS there are (there were 3 more for each other OMORI).
-  - After the key those beaten leave nothing: one key, one reward. Back in the room with the key had (or left lying there), nobody comes.
+  - After the key those beaten leave nothing: one key, one reward. (Back in the room with the key had they come again: round 3.)
   - The hits are as they were: OMORI is not hit more than twice a second, however many are round it.
+
+### Round 3, the same day: they come again with the key had, and they shut OMORI's ways
+
+The user: "que aunque omori tenga la llave al entrar de nuevo sigan saliendo, y ahora haz que cuando haya ya 5 persiguiendo
+directamente a omori los demas intenten moverse para bloquear puntos de huida a omori, por ejemplo ahora correr en circulos es
+una estrategia viable".
+
+- Back in the room with its key had (or left lying there): five seconds in they come again, as often as at the end, until OMORI goes.
+- Five go straight for OMORI (the nearest). The others (faceless/Cordon) go to points of the way it is running and turning along,
+  each to one it can be at before OMORI is; those left over to where there is most room to run to; whoever OMORI comes near goes to
+  meet it. Thought again every quarter of a second, so who chases and who waits changes as OMORI runs.
+- One OMORI runs past begins its blow a little before, to land as it passes (it always landed behind it).
+- Measured in the game (bs_11_running: OMORI only running, sprinting, 22 s, twenty of them): in a circle of 8 blocks hit 6 times
+  before and 14 now; of 13 blocks, 0 before and 14 now. Without the game (tools/headspace/CordonSim), hits a minute before and now:
+  circles 1 to 3 before, 30 to 100 now; round the walls 1 before, 12 now sprinting, 24 walking; someone who always picks the way
+  with most room, sprinting without ever stopping, 0.2 before, 1 now: that one still gets away nearly always.
+- MY DECISIONS, for the user to change:
+  - With the key had: no film, no other key, no reward.
+  - Someone without the key coming in while they come for one who has it: from the start, film and three minutes.
