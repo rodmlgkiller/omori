@@ -1565,3 +1565,29 @@ invisibles".
 - Left as they were: the 26 pickets of map 105 (TRAIN STATION WAITING AREA), not asked for.
 - Test sections bs_sequence_6, 12, 14 and 17, bs_recut, bs_tree_house and basil_plots (new): 0 failures in the last run of
   each. Sheets: docs/blackspace/lista27_ronda2_segmentos_6_12_17 and lista27_ronda2_segmento_14, docs/basil/22_vallas_de_los_cultivos.
+
+## The list of 27 points, third round: segments 6, 12, 14 and 17 (2026-12-23)
+
+- Segment 6, the operating table ("tiene un ligero z fighting en un lado y la jeringuilla de la mesa se escalonea parte de su
+  sprite en el borde"): built of boxes, no two faces on one plane (HeadspaceAnchorRenderer.addTable); the scissors, the
+  scalpel and the syringe out of its picture, each a thing of its own lying on it (Recut.table, style 20).
+- Segment 17's bodies ("deben estar como los del 11 [...] tumbados de lado y siguen la camara del jugador"): drawn on their
+  side as OMORI does, turned to whoever looks (style 14), not flat on the floor any more; walked through.
+- Segment 14 ("que el stump no siga la camara [...] la misma colision que su modelo"; "que el jugador entre mirando al lado
+  opuesto"; "quita la animacion de la barca, que ahora este la llave en vez de la barca"): the stump a model of boxes made of
+  OMORI's picture (Hedges.stump), solid exactly where it is built; OMORI comes in looking up the path, the door shut
+  behind; no raft; the BLACK KEY at the landing (10, 30), no longer by the stump (Hedges.story).
+- Segment 12 ("las vigas de metal [...] deben estar debajo"; "extender tambien la textura de agua"; "que las plataformas esten
+  cubiertas por abajo"; "la escalera del juego original pasada a sprite 3d"): tools/church/Tower. The scaffolding is square
+  towers of OMORI's lattice from under each deck down into the water; the water, moving, under everything and 64 blocks
+  further out on every side; every deck and walkway boarded underneath; the four ladders OMORI's own, standing.
+- The tree house: its ladder with all its rungs, from the same ladder of OMORI's; the hole in its wall inside was two of
+  OMORI's tiles (172, 173) left out of the wall's list.
+- MY DECISIONS: a second row of scaffolding under each deck's north side, which OMORI's view never shows; the decks' sides
+  with OMORI's own edge (FA_Church 187) instead of their boards squeezed; the stump's roots behind and its bark all
+  round, made of the front's; the RED HANDS that take OMORI back stay where the path starts, so the way back is walked.
+- The raft ride's code and scene stay, never begun: its map (304) keeps its place in the world, and so do those after it.
+- The water ends 64 blocks past the map: from the highest deck its far edge is seen against the clouds.
+- Segment 17's bodies stand on open tiles now: nothing unseen stops OMORI round them.
+- Test sections bs_sequence_6, 12, 14 and 17, bs_tree_house and bs_recut: 0 failures in the last run of each. Sheets:
+  docs/blackspace/lista27_ronda3_segmento_12 and lista27_ronda3_segmentos_6_14_17.

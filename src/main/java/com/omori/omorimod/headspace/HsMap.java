@@ -160,9 +160,8 @@ public final class HsMap {
         }
 
         /**
-         * What lies on the ground (style 20): its picture flat on it where OMORI draws it, a pixel thick, walked over:
-         * INCUBATION CHAMBER's bodies, as the ones lying in segment 11 (BlackSpaceClient.lying; the user, 2026-12-22: "los
-         * cuerpos de segmento 17 deberian ser como los del 11").
+         * What lies flat (style 20): its picture on the ground where OMORI draws it, a pixel thick, walked over; or on the
+         * table there (CAT DISSECTION's scissors, scalpel and syringe: tools/church/Recut.table).
          */
         public boolean lies() {
             return style == 20;
@@ -176,6 +175,11 @@ public final class HsMap {
         /** How high a table's top is (blocks): its front and legs standing (16 px a block). */
         public float tableHeight() {
             return (h - tableTopRows()) / 16F;
+        }
+
+        /** Where what is on it lies (blocks): its top is as thick as two pixels more. */
+        public float tableTop() {
+            return tableHeight() + 2 / 16F;
         }
 
         /**
@@ -306,8 +310,6 @@ public final class HsMap {
     public final boolean sheer;
     /** Whether its raised ground is decks, slabs open under them (BASIL's tower, on its scaffolding). */
     public final boolean hollow;
-    /** Its ladders' colour: a pixel of its ground picture (its ladders' white), or -1. */
-    public final int ladderX, ladderY;
     private final char[] cells;
     /** Heights in tiles, and 'f' cliff faces / 'r' stairs / 'l' ladders (else '.'). */
     private final byte[] levels;
@@ -448,8 +450,6 @@ public final class HsMap {
         bridgesV = json.has("bridges") ? json.getAsJsonArray("bridges").get(1).getAsInt() : -1;
         sheer = json.has("sheer") && json.get("sheer").getAsBoolean();
         hollow = json.has("hollow") && json.get("hollow").getAsBoolean();
-        ladderX = json.has("ladder") ? json.getAsJsonArray("ladder").get(0).getAsInt() : -1;
-        ladderY = json.has("ladder") ? json.getAsJsonArray("ladder").get(1).getAsInt() : -1;
         levels = new byte[width * height];
         kinds = new char[width * height];
         java.util.Arrays.fill(kinds, '.');

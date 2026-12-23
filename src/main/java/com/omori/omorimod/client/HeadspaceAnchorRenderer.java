@@ -925,11 +925,9 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                     // Over the stairs (drawn with them): grass.
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
                 } else if (kind == 'l') {
-                    // A deck's ladder: where it is drawn, plain planks (walked to it); the ladder itself standing up.
+                    // A deck's ladder: where it is drawn, plain planks (walked to it); the ladder itself stands in its model
+                    // (tools/church/Tower.java).
                     ground.flat(x, z, x + 2, z + 2, top, gu0, gv0, gu1, gv1);
-                    if (map.ladderUp(tx, ty) && map.ladderX >= 0) {
-                        addDeckLadder(ground, (map.ladderX + 0.5F) / tw, (map.ladderY + 0.5F) / th, x, z, top, 1 + 2 * map.level(tx, ty - 1));
-                    }
                 } else if (kind == 'f' && level > 0) {
                     // A cliff's face: standing on the tile's south side; on it, the raised ground behind it, or grass.
                     float bottom = 1 + 2 * Math.min(level - 1, map.level(tx, ty + 1));
@@ -1107,7 +1105,7 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                         } else if (drawing.lies()) {
                             addLying(quads, mask, map, drawing);
                         } else if (drawing.table()) {
-                            addTable(quads, mask, map, drawing);
+                            addTable(quads, map, drawing);
                         } else if (drawing.ladder()) {
                             addTallLadder(quads, mask, map, drawing);
                         } else if (drawing.pierLadder()) {
@@ -1123,7 +1121,8 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
                 }
                 if (meshes[0] != null) {
                     standing.add(new Standing(meshes, thing, bx + (thing.left() + thing.w() / 2F) / PX,
-                            1 + 2 * map.level(tileX, tileY) + map.raised(tileX, tileY) + (thing.sky() ? SKY_HEIGHT : 0), bz + thing.planeZ() / PX,
+                            1 + 2 * map.level(tileX, tileY) + map.raised(tileX, tileY) + (thing.sky() ? SKY_HEIGHT : thing.lies() ? onTable(map, thing) : 0),
+                            bz + thing.planeZ() / PX,
                             thing.fixed() && !thing.sky()));
                 }
             }
@@ -1457,20 +1456,6 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /**
-     * A deck's ladder (ELEVATOR's, BASIL's tower): straight up against the north side of its tile (x, z its north-west
-     * corner), from its floor (y0) to the deck over it (y1); two rails and rungs between, OMORI's white (u, v of the
-     * ground picture), as Minecraft's are spaced (where HsLadderBlock climbs it).
-     */
-    private static void addDeckLadder(Quads q, float u, float v, float x, float z, float y0, float y1) {
-        float left = x + 0.4F, right = x + 1.6F, rail = 0.12F, d = 0.14F;
-        boxUv(q, u, v, left, y0, z, left + rail, y1 + 0.6F, z + d);
-        boxUv(q, u, v, right - rail, y0, z, right, y1 + 0.6F, z + d);
-        for (float y = y0 + 0.25F; y < y1 + 0.3F; y += 0.5F) {
-            boxUv(q, u, v, left + rail, y, z + 0.02F, right - rail, y + 0.08F, z + d - 0.02F);
-        }
-    }
-
-    /**
      * NORTH COAST's pier ladder (HsMap.Thing.pierLadder, 15 x 14: two rails with rounded tops, two rungs): against the
      * pier's end (its plane), its rails standing up over the planks as drawn and going on down into the sea, its rungs
      * between them, a third under the water; in the colours of OMORI's picture of it.
@@ -1584,24 +1569,69 @@ public class HeadspaceAnchorRenderer implements BlockEntityRenderer<HsAnchorBloc
     }
 
     /**
-     * A table (BLACK SPACE's): its picture's top rows (its top, what lies on it) laid flat at its height, north of its
-     * front; the rest (its front edge and legs) standing under that front.
+     * A table (CAT DISSECTION's, 86 x 34), of boxes, no two faces of them on one plane (the user, 2026-12-23: "la mesa del
+     * segmento 6 tiene un ligero z fighting en un lado"): its top, a slab of four pixels, its picture's rows 0 to 21 on it
+     * (its last ones once more: it is tableTopRows deep) and rows 22 to 25 round it; under it, a pixel in, its rail (rows 26,
+     * 27) between its four square legs (columns 1 to 4 and as many at its other end). What lies on it: things of their own.
      */
-    private static void addTable(Quads quads, boolean[] mask, HsMap map, HsMap.Thing t) {
-        float w = t.w() / PX, left = -w / 2, height = t.tableHeight();
-        int topRows = t.tableTopRows();
-        // Its front and legs; the same at its back, under its top's far edge.
-        Pic legs = new Pic(t.u(), t.v() + topRows, t.w(), t.h() - topRows, map.atlasWidth, map.atlasHeight);
-        addPicture(quads, mask, legs, left, 0, 0);
-        addPicture(quads, mask, legs, left, (2 - topRows) / PX, 0);
-        int from = quads.size;
-        addPicture(quads, mask, new Pic(t.u(), t.v(), t.w(), topRows, map.atlasWidth, map.atlasHeight), left, 0, 0);
-        // Laid flat: the picture's up goes north, its depth up.
-        for (int i = from; i < quads.size; i += 5) {
-            float y = quads.data[i + 1], z = quads.data[i + 2];
-            quads.data[i + 1] = height + z;
-            quads.data[i + 2] = -y;
+    private static void addTable(Quads q, HsMap map, HsMap.Thing t) {
+        int w = t.w(), deep = t.tableTopRows(), top = Math.round(t.tableTop() * PX), under = top - TABLE_SLAB, legs = t.h() - TABLE_LEGS;
+        tableFlat(q, map, t, 0, -deep, w, 22 - deep, top, 0, 0);
+        tableFlat(q, map, t, 0, 22 - deep, w, 0, top, 0, 41 - deep);
+        int[][] sides = {{0, 0, w, 0}, {w, -deep, 0, -deep}, {0, -deep, 0, 0}, {w, 0, w, -deep}};
+        for (int[] s : sides) {
+            q.shade = s[0] == s[2] ? 0.85F : s[1] == 0 ? 1 : 0.75F;
+            tableSide(q, map, t, s[0], s[1], s[2], s[3], under, top, 0, 22);
         }
+        q.shade = 0.5F;
+        tableFlat(q, map, t, 0, -deep, w, 0, under, 0, 0);
+        // Its rail, between its legs, all round.
+        int in = 1, leg = 4, a = in + leg;
+        q.shade = 1;
+        tableSide(q, map, t, a, -in, w - a, -in, under - 2, under, a, TABLE_LEGS);
+        tableSide(q, map, t, w - a, in - deep, a, in - deep, under - 2, under, a, TABLE_LEGS);
+        tableSide(q, map, t, in, a - deep, in, -a, under - 2, under, a, TABLE_LEGS);
+        tableSide(q, map, t, w - in, -a, w - in, a - deep, under - 2, under, a, TABLE_LEGS);
+        for (int x : new int[]{in, w - a}) {
+            for (int z : new int[]{in - deep, -a}) {
+                int[][] around = {{x, z + leg, x + leg, z + leg}, {x + leg, z, x, z}, {x, z, x, z + leg}, {x + leg, z + leg, x + leg, z}};
+                for (int[] s : around) {
+                    q.shade = s[0] == s[2] ? 0.85F : s[0] < s[2] ? 1 : 0.75F;
+                    tableSide(q, map, t, s[0], s[1], s[2], s[3], under - legs, under, x, TABLE_LEGS);
+                }
+            }
+        }
+        q.shade = 1;
+    }
+
+    /** How thick its top is, and its picture's first row under it (px). */
+    private static final int TABLE_SLAB = 4, TABLE_LEGS = 26;
+
+    /** A flat part of a table (px from its front's middle at the floor: x from its left, z north under 0), its picture from (px, py) on. */
+    private static void tableFlat(Quads q, HsMap map, HsMap.Thing t, int x0, int z0, int x1, int z1, int y, int px, int py) {
+        float left = -t.w() / PX / 2, aw = map.atlasWidth, ah = map.atlasHeight;
+        q.flat(left + x0 / PX, z0 / PX, left + x1 / PX, z1 / PX, y / PX, (t.u() + px) / aw, (t.v() + py) / ah,
+                (t.u() + px + x1 - x0) / aw, (t.v() + py + z1 - z0) / ah);
+    }
+
+    /** An upright part of it from (x0, z0) to (x1, z1), its picture from (px, py) on. */
+    private static void tableSide(Quads q, HsMap map, HsMap.Thing t, int x0, int z0, int x1, int z1, int y0, int y1, int px, int py) {
+        float left = -t.w() / PX / 2, aw = map.atlasWidth, ah = map.atlasHeight;
+        int wide = Math.abs(x1 - x0) + Math.abs(z1 - z0);
+        q.upright(left + x0 / PX, z0 / PX, left + x1 / PX, z1 / PX, y0 / PX, y1 / PX, (t.u() + px) / aw, (t.v() + py) / ah,
+                (t.u() + px + wide) / aw, (t.v() + py + y1 - y0) / ah);
+    }
+
+    /** How high the table under what lies there is (blocks): the scalpel on CAT DISSECTION's; 0 on the ground. */
+    private static float onTable(HsMap map, HsMap.Thing lying) {
+        for (HsMap.Thing t : map.things) {
+            float middle = lying.planeZ() - lying.h() / 2F;
+            if (t.table() && lying.left() >= t.left() && lying.left() + lying.w() <= t.left() + t.w()
+                    && middle < t.planeZ() && middle > t.planeZ() - t.tableTopRows()) {
+                return t.tableTop();
+            }
+        }
+        return 0;
     }
 
     /** A picture u, v, w, h in a texture aw x ah. */

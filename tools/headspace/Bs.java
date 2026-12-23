@@ -16,7 +16,7 @@ import java.util.regex.*;
  * (character sheets and language files are fetched from OmoriSource into their dirs when missing).
  */
 public class Bs {
-    /** CE 217: map, x, y, direction, name. */
+    /** CE 217: map, x, y, direction, name. (463's direction, door, key and raft: changed after this by tools/church/Hedges.story.) */
     static final Object[][] SEQUENCES = {
             {448, 34, 34, 2, "Suspense"}, {445, 30, 29, 2, "Subconscious Spill"}, {265, 46, 11, 2, "Empty Field"},
             {505, 48, 17, 2, "Neighborhood"}, {454, 13, 8, 2, "Forest of Stumps"}, {451, 9, 11, 2, "Cat Dissection"},

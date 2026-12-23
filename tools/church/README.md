@@ -150,10 +150,14 @@ from other places: from above (`Tops`), from low and from the sides (`Look`, the
   or body stands by itself on its own foot, with the ground of OMORI's other layers whole under it; and
   `headspace/<id>_moving.json` / `.png`: which tiles of the ground move, from the tilesets' own animations. It replaces
   `tools/headspace/Watermelon.java` for 458. Fences are style 19 (rails and pales as drawn, thick), bodies
-  lying flat on the floor style 20. Its base is the map as Hs left it (commit e9a229fd): never its own output. For 451 it only
-  takes the floor out of the table's picture.
+  on their side style 14 (turned to the camera). Its base is the map as Hs left it (commit e9a229fd): never its own output.
+  For 451 it only takes the floor and the tools out of the table's picture; the tools lie on it (style 20).
 - `Hedges.java` (463, segment 14; 2026-12-22): the wood round the path as a model over the flat map (no `builtArea`): each
-  tile of wood beside the path a mass with OMORI's trunks and leaves on every side, lower towards the river. After Recut 463.
+  tile of wood beside the path a mass with OMORI's trunks and leaves on every side, lower towards the river; the stump, of
+  boxes, solid as built; and what happens there otherwise than OMORI's (`story`: where the key is, no raft), written into
+  `blackspace/sequences.json`. After Recut 463.
+- `Tower.java` (460, segment 12; 2026-12-23; run by TreeHouse): the scaffolding under the decks, the water under
+  everything, the decks' undersides and edge, the ladders.
 - `TreeHouse.java` (460's tree house and 462, its inside; 2026-12-22): outside a model on the top deck (`"builtArea"`
   22, 10 to 23, 10), whose front is OMORI's drawing and whose sides, back and roof are made of its boards and tiles;
   inside a room of OMORI's own tiles, its things boxes with their drawn tops and fronts, and what each says when used

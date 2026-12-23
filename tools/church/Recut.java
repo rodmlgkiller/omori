@@ -78,10 +78,12 @@ public class Recut {
                     s(TRAP, 233, 1, 1, Cut.CLUMPS, 14, 0));
             case 454 -> List.of(s(TRAP, 129, 1, 1, Cut.WHOLE, -1, 8), new Stamp(BLACK, 472, 2, 3, Cut.CLUMPS, 14, 0, 600, 506));
             case 458 -> List.of(s(TRAP, 192, 2, 2, Cut.SOLID, 0, 10), s(TRAP, 231, 1, 1, Cut.CLUMPS, 14, 0), s(TRAP, 233, 1, 1, Cut.CLUMPS, 14, 0));
+            // (INCUBATION CHAMBER: its bodies lie on their side as OMORI draws them and turn to whoever looks, as segment 11's do: the
+            // user, 2026-12-23, "deben estar como los del 11 [...] tumbados de lado y siguen la camara del jugador".)
             case 506 -> List.of(s(ABYSS, 792, 1, 1, Cut.WHOLE, 1, 24), s(ABYSS, 953, 3, 3, Cut.WHOLE, 0, 16), new Stamp(ABYSS, 573, 1, 2, Cut.WHOLE, 0, 4, 500, 574, 575),
-                    s(ABYSS, 859, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 890, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 891, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 892, 1, 1, Cut.WHOLE, 20, 0),
-                    s(ABYSS, 979, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 981, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 982, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 983, 1, 1, Cut.WHOLE, 20, 0),
-                    s(ABYSS, 984, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 1011, 1, 1, Cut.WHOLE, 20, 0), s(ABYSS, 1012, 1, 1, Cut.WHOLE, 20, 0));
+                    s(ABYSS, 859, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 890, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 891, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 892, 1, 1, Cut.WHOLE, 14, 0),
+                    s(ABYSS, 979, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 981, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 982, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 983, 1, 1, Cut.WHOLE, 14, 0),
+                    s(ABYSS, 984, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 1011, 1, 1, Cut.WHOLE, 14, 0), s(ABYSS, 1012, 1, 1, Cut.WHOLE, 14, 0));
             // (RAFT: its hanging roots are walls(); the arches over its water, half off the map, whole, what the water shows of them left on it; its stump, its curls.)
             case 463 -> List.of(s(TRAP, 442, 6, 3, Cut.WHOLE, 1, 24), s(TRAP, 26, 3, 2, Cut.WHOLE, 0, 24), s(BLACK, 785, 2, 2, Cut.WHOLE, -1, 8));
             // (Nothing to cut: only what moves of their ground.)
@@ -527,28 +529,78 @@ public class Recut {
         }
     }
 
+    /** Its tools, each lying on it, a thing of its own: their columns, their rows in its picture. */
+    static final int[][] TOOLS = {{5, 5, 19, 18}, {68, 2, 74, 24}, {75, 2, 82, 26}};
+    static final int TABLE_TOP = 24;
+
     /**
      * CAT DISSECTION's operating table: under it, between its legs, Hs left two pieces of the floor in its picture (the
      * user, 2026-12-22: "la mesa esta cogiendo un trozo del suelo en su modelo 3d esta justo a los lados de las patas").
+     * What is on it (scissors, a scalpel, a syringe) OMORI draws over its top and down its edge: taken out of its picture,
+     * each a thing lying on it (style 20; the user, 2026-12-23: "la jeringuilla de la mesa se escalonea parte de su sprite en
+     * el borde de la mesa en vez de estar aparte").
      */
     static void table(Path assets) throws Exception {
-        Path png = assets.resolve("textures/headspace/451_things.png");
+        Path png = assets.resolve("textures/headspace/451_things.png"), file = assets.resolve("headspace/451.json");
         Img atlas = Img.read(png);
+        JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        JsonArray things = json.getAsJsonArray("things"), tools = new JsonArray();
         int px = 0;
-        for (JsonElement e : JsonParser.parseString(Files.readString(assets.resolve("headspace/451.json"))).getAsJsonObject().getAsJsonArray("things")) {
+        for (JsonElement e : things) {
             JsonArray t = e.getAsJsonArray();
             if (t.get(8).getAsInt() != 16) {
                 continue;
             }
-            for (int y = 28; y < t.get(3).getAsInt(); y++) {
-                for (int x = 5; x < t.get(2).getAsInt() - 5; x++) {
-                    px += atlas.opaque(t.get(0).getAsInt() + x, t.get(1).getAsInt() + y) ? 1 : 0;
-                    atlas.set(t.get(0).getAsInt() + x, t.get(1).getAsInt() + y, 0);
+            int u = t.get(0).getAsInt(), v = t.get(1).getAsInt(), w = t.get(2).getAsInt(), h = t.get(3).getAsInt();
+            for (int y = 28; y < h; y++) {
+                for (int x = 5; x < w - 5; x++) {
+                    px += atlas.opaque(u + x, v + y) ? 1 : 0;
+                    atlas.set(u + x, v + y, 0);
                 }
             }
+            // Its own picture, nothing on it: each row's plain pixels, from its middle, three by three (its rim's dots).
+            Img was = atlas.sub(u, v, w, h), bare = was.copy();
+            for (int y = 1; y < 28; y++) {
+                for (int x = 4; x < w - 4; x++) {
+                    bare.set(x, y, was.get(30 + (x - 30 + 300) % 3, y));
+                }
+            }
+            for (int x : new int[]{0, w - 1}) {
+                bare.set(x, 0, 0xFF000000);
+                bare.set(x, 25, 0xFF000000);
+            }
+            for (int k = 0; k < w * h; k++) {
+                atlas.set(u + k % w, v + k / w, bare.get(k % w, k / w));
+            }
+            int at = u + w + 2;
+            for (int[] b : TOOLS) {
+                Img tool = new Img(b[2] - b[0] + 1, b[3] - b[1] + 1);
+                for (int k = 0; k < tool.p.length; k++) {
+                    int x = b[0] + k % tool.w, y = b[1] + k / tool.w;
+                    tool.p[k] = was.get(x, y) == bare.get(x, y) ? 0 : was.get(x, y);
+                }
+                int[] c = tool.bounds();
+                tool = tool.sub(c[0], c[1], c[2], c[3]);
+                if (!atlas.sub(at, v, tool.w, tool.h).blank()) {
+                    throw new IllegalStateException("no room for the table's tools");
+                }
+                for (int k = 0; k < tool.p.length; k++) {
+                    atlas.set(at + k % tool.w, v + k / tool.w, tool.p[k]);
+                }
+                // (On the table's top from its first row on: the syringe is a pixel longer than the table is deep.)
+                int row = Math.max(0, Math.min(b[1] + c[1], TABLE_TOP - 1 - tool.h)), foot = t.get(6).getAsInt() - TABLE_TOP + row + tool.h;
+                JsonArray one = new JsonArray();
+                for (int n : new int[]{at, v, tool.w, tool.h, t.get(4).getAsInt() + b[0] + c[0], foot + 1 - tool.h, foot, 0, 20}) {
+                    one.add(n);
+                }
+                tools.add(one);
+                at += tool.w + 2;
+            }
         }
+        things.addAll(tools);
         atlas.write(png);
-        System.out.println("451: " + px + " px of floor out of the table's picture");
+        Files.writeString(file, json.toString());
+        System.out.println("451: " + px + " px of floor out of the table's picture, " + tools + " on it");
     }
 
     static boolean skipped(Tmap m, String layer) {
@@ -697,6 +749,13 @@ public class Recut {
             if (style == -1) {
                 char cell = json.getAsJsonArray("cells").get(Math.min(m.h - 1, foot / T)).getAsString().charAt(Math.min(m.w - 1, (left + b[2] / 2) / T));
                 style = cell == '.' ? 14 : 0;
+            }
+            if (s.set.equals(ABYSS) && style == 14) {
+                // (Its bodies walked through: no unseen block round a picture that turns.)
+                JsonArray rows = json.getAsJsonArray("cells");
+                StringBuilder row = new StringBuilder(rows.get(foot / T).getAsString());
+                row.setCharAt((left + b[2] / 2) / T, '.');
+                rows.set(foot / T, new com.google.gson.JsonPrimitive(row.toString()));
             }
             JsonArray t = new JsonArray();
             int u = sheet.put(piece)[0];

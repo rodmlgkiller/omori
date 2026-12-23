@@ -257,10 +257,160 @@ final class Hedges {
         System.out.println("463: " + floor + " tiles of floor, " + under + " under the wood");
     }
 
+    /** Where OMORI draws the stump on its path (map px): its picture's left and top, its foot's row, its size. */
+    static final int STUMP_X = 295, STUMP_Y = 1583, STUMP_W = 79, STUMP_H = 38;
+
+    /**
+     * The stump on the path, of boxes, walked into as built (the user, 2026-12-23: "haz que el stump no siga la camara del
+     * jugador y quita las cajas de colision invisibles que tenga la misma colision que su modelo"). How its picture is read (px,
+     * from its left; rows from its top): rows 0 to 6 its top, cut flat, black with its rim; from row 7 down its bark, columns 18
+     * to 58, dark in the middle, where it is hollow; to both sides its roots, lower and lower. Here its trunk is two boxes
+     * crossed (its corners cut), its hollow is one, ten pixels deep; each root goes down in steps of two rows, as long at each
+     * as it is drawn; two more behind, shorter, and one to the north, which OMORI does not see, of the same bark.
+     */
+    void stump(Img pic) {
+        int foot = 35, top = 7, tall = foot - top;
+        double x0 = STUMP_X * PX, z = (STUMP_Y + STUMP_H) * PX;
+        Img front = pic.onto(0).loose();
+        // (Its bark for the sides OMORI does not draw: its left part, there and back.)
+        Img part = front.sub(19, top, 14, tall), bark = new Img(28, tall);
+        bark.blit(part, 0, 0);
+        bark.blit(part.flipX(), 14, 0);
+        Img black = Img.flat(T, T, 0xFF000000);
+        // Its trunk: across, and through, with the hollow left open in this one's front.
+        Object[][] trunk = {{18, 0, -28, 22, tall, -4}, {54, 0, -28, 58, tall, -4}, {22, 0, -32, 54, tall, -10}, {22, 0, -10, 34, tall, 0},
+                {50, 0, -10, 54, tall, 0}, {34, 19, -10, 50, tall, 0}};
+        for (Object[] b : trunk) {
+            int ax = (int) b[0], ay = (int) b[1], az = (int) b[2], bx = (int) b[3], by = (int) b[4], bz = (int) b[5];
+            mesh.shade = 1;
+            // (The one behind the hollow: nothing seen in it. North, all of its bark.)
+            boolean back = az == -32;
+            Img face = back ? black : front.sub(ax, foot - by, bx - ax, by - ay);
+            mesh.box(x0 + ax * PX, ay * PX, z + az * PX, x0 + bx * PX, by * PX, z + bz * PX, null, face,
+                    ax == 34 || !back && az == -10 ? null : bark.sub(0, tall - by, 28, by - ay), ax == 50 || ax == 34 ? null : bark.sub(0, tall - by, 28, by - ay),
+                    bx == 34 || ax == 34 ? null : bark.sub(0, tall - by, 28, by - ay));
+            mesh.solid(x0 + ax * PX, ay * PX, z + az * PX, x0 + bx * PX, by * PX, z + bz * PX);
+        }
+        // Its hollow's sides and what is over it: black.
+        mesh.shade = 1;
+        mesh.east(black.sub(0, 0, 10, 19), x0 + 34 * PX, z, 19 * PX);
+        mesh.west(black.sub(0, 0, 10, 19), x0 + 50 * PX, z - 10 * PX, 19 * PX);
+        mesh.surf(black.sub(0, 0, 16, 10), Mesh.v(x0 + 34 * PX, 19 * PX, z), Mesh.v(PX, 0, 0), Mesh.v(0, 0, -PX));
+        // Its top: black, its rim's grey round it.
+        Img lid = new Img(40, 32);
+        int rim = pic.get(18, 5);
+        for (int k = 0; k < 40 * 32; k++) {
+            int x = k % 40, y = k / 40;
+            if (lid(x, y)) {
+                lid.set(x, y, lid(x - 1, y) && lid(x + 1, y) && lid(x, y - 1) && lid(x, y + 1) ? 0xFF000000 : rim);
+            }
+        }
+        mesh.floor(lid, x0 + 18 * PX, z - 32 * PX, tall * PX);
+        // Its roots, two rows a step.
+        for (int r = 14; r < foot; r += 2) {
+            int h = Math.min(2, foot - r), a = 18, b = 58;
+            for (int x = 0; x < STUMP_W; x++) {
+                if (pic.opaque(x, r) || h > 1 && pic.opaque(x, r + 1)) {
+                    a = Math.min(a, x);
+                    b = Math.max(b, x + 1);
+                }
+            }
+            root(front, x0, z, a, 18, r, h, -14, -4, foot);
+            root(front, x0, z, 58, b, r, h, -14, -4, foot);
+            // (The ones behind: two thirds as long, their pictures' from their tips.)
+            root(front, x0, z, 18 - (18 - a) * 2 / 3, 18, r, h, -27, -18, foot);
+            root(front, x0, z, 58, 58 + (b - 58) * 2 / 3, r, h, -27, -18, foot);
+        }
+        for (int r = 23; r < foot; r += 2) {
+            int h = Math.min(2, foot - r), out = r - 21;
+            Img step = bark.sub(0, r - 14, 10, h);
+            double y0 = (foot - r - h) * PX, y1 = (foot - r) * PX, z0 = z - (32 + out) * PX, z1 = z - 32 * PX;
+            mesh.shade = 1;
+            mesh.box(x0 + 33 * PX, y0, z0, x0 + 43 * PX, y1, z1, step.sub(0, 0, 10, 1).tile(10, out), null, step, step.tile(out, h), step.tile(out, h));
+            mesh.solid(x0 + 33 * PX, y0, z0, x0 + 43 * PX, y1, z1);
+        }
+        mesh.shade = 1;
+    }
+
+    private static boolean lid(int x, int y) {
+        return x >= 0 && y >= 0 && x < 40 && y < 32 && (x >= 4 && x < 36 || y >= 4 && y < 28);
+    }
+
+    /** A step of a root: columns a to b, rows r on, from z0 to z1 (px from the stump's front). */
+    private void root(Img front, double x0, double z, int a, int b, int r, int h, int z0, int z1, int foot) {
+        if (b - a < 1 || z1 - z0 < 1) {
+            return;
+        }
+        // (Its end: the bark next to its outline.)
+        Img face = front.sub(a, r, b - a, h), end = front.sub(a < 18 ? Math.min(a + 3, 17) : Math.max(b - 4, 58), r, 1, h), top = front.sub(a, r, b - a, 1).tile(b - a, z1 - z0);
+        mesh.shade = 1;
+        double y0 = (foot - r - h) * PX, y1 = (foot - r) * PX;
+        mesh.box(x0 + a * PX, y0, z + z0 * PX, x0 + b * PX, y1, z + z1 * PX, top, face, face.flipX(), end.tile(z1 - z0, h), end.tile(z1 - z0, h));
+        mesh.solid(x0 + a * PX, y0, z + z0 * PX, x0 + b * PX, y1, z + z1 * PX);
+    }
+
+    /**
+     * What happens there, otherwise than OMORI's (the user, 2026-12-23: "que el jugador entre mirando al lado opuesto al que mira
+     * ahora [...] quita la animacion de la barca, que ahora este la llave en vez de la barca"): OMORI comes in looking up the
+     * path, the door shut behind; no raft at the landing, the BLACK KEY there. (Its ride's scene stays in sequences.json, never
+     * begun: RAFT STUMP, which it goes along, keeps its place in the world, and so every map after it.)
+     */
+    static void story(Path assets, JsonObject map) throws Exception {
+        Path file = assets.resolve("blackspace/sequences.json");
+        JsonArray all = JsonParser.parseString(Files.readString(file)).getAsJsonArray();
+        for (com.google.gson.JsonElement e : all) {
+            JsonObject s = e.getAsJsonObject();
+            if (s.get("map").getAsInt() != 463) {
+                continue;
+            }
+            s.addProperty("dir", 8);
+            s.add("door", JsonParser.parseString("[10,84]"));
+            s.add("key", JsonParser.parseString("[10,30]"));
+            JsonArray events = new JsonArray();
+            for (com.google.gson.JsonElement event : s.getAsJsonArray("events")) {
+                if (!event.getAsJsonObject().get("name").getAsString().equals("Board")) {
+                    events.add(event);
+                }
+            }
+            s.add("events", events);
+        }
+        Files.writeString(file, new com.google.gson.GsonBuilder().disableHtmlEscaping().create().toJson(all));
+        JsonArray ways = new JsonArray();
+        for (com.google.gson.JsonElement way : map.getAsJsonArray("transfers")) {
+            if (!way.getAsJsonObject().get("name").getAsString().equals("Board")) {
+                ways.add(way);
+            }
+        }
+        map.add("transfers", ways);
+    }
+
+    /** The stump's picture out of the map's things, no longer one of them; the tiles it stood on walked on but for its boxes. */
+    static Img stumpOut(Path assets, JsonObject json) throws Exception {
+        JsonArray kept = new JsonArray();
+        Img pic = null;
+        for (com.google.gson.JsonElement e : json.getAsJsonArray("things")) {
+            JsonArray t = e.getAsJsonArray();
+            if (t.get(4).getAsInt() == STUMP_X && t.get(5).getAsInt() == STUMP_Y) {
+                pic = Img.read(assets.resolve("textures/headspace/463_things.png")).sub(t.get(0).getAsInt(), t.get(1).getAsInt(), STUMP_W, STUMP_H);
+            } else {
+                kept.add(t);
+            }
+        }
+        if (pic == null) {
+            throw new IllegalStateException("no stump: run Recut 463 first");
+        }
+        json.add("things", kept);
+        JsonArray cells = json.getAsJsonArray("cells");
+        cells.set(50, new com.google.gson.JsonPrimitive(cells.get(50).getAsString().replace('o', '.')));
+        return pic;
+    }
+
     public static void main(String[] args) throws Exception {
         Tmap m = Tmap.load(Path.of(args[0]), "463");
         Path assets = Path.of(args[1]);
         JsonObject json = JsonParser.parseString(Files.readString(assets.resolve("headspace/463.json"))).getAsJsonObject();
+        Img stump = stumpOut(assets, json);
+        story(assets, json);
         Hedges h = new Hedges(m, json.getAsJsonArray("cells"));
         int alone = 0;
         for (int y = 24; y < m.h; y++) {
@@ -278,6 +428,7 @@ final class Hedges {
         }
         System.out.println("463: " + alone + " places wrong");
         h.build();
+        h.stump(stump);
         h.ground(assets.resolve("textures/headspace/463.png"));
         // The curls that grew over the outline: each over the tiles of the path it shuts, a little out of the hedge.
         int moved = 0;
@@ -306,7 +457,7 @@ final class Hedges {
             h.mesh.shade = 1;
             h.mesh.floor(ground, 0, 0, 0);
             double[][] views = {{21, 1.62, 168, 180, 0}, {21, 1.62, 130, 180, 5}, {21, 1.62, 108, 180, 5}, {21, 1.62, 100, 90, 0}, {21, 1.62, 90, 0, 5}, {21, 1.62, 70, 200, 0},
-                    {21, 9, 68, 180, 45}, {21, 2, 50, 0, 5}, {40, 30, 120, 135, 40}};
+                    {21, 9, 68, 180, 45}, {21, 2, 50, 0, 5}, {40, 30, 120, 135, 40}, {21, 2.6, 107, 180, 12}, {26, 2.6, 104, 125, 15}, {15.5, 2.6, 97, 305, 18}, {21, 6, 105, 180, 50}, {21, 2.6, 94, 0, 15}, {21, 1.62, 104, 180, 20}};
             java.util.List<String> names = new java.util.ArrayList<>();
             java.util.List<java.awt.image.BufferedImage> seen = new java.util.ArrayList<>();
             for (double[] v : views) {

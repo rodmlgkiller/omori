@@ -1036,7 +1036,7 @@ public final class Headspace {
         if (c == 'o') {
             // Only if something stands there (a lying thing, like the picnic blanket, stays solid).
             for (HsMap.Thing thing : map.things) {
-                if (!thing.decor() && !thing.sky() && Math.floorDiv(thing.planeZ(), 32) == ty) {
+                if (!thing.decor() && !thing.sky() && !thing.lies() && Math.floorDiv(thing.planeZ(), 32) == ty) {
                     int middle = thing.left() + thing.w() / 2;
                     // (In the LOST FOREST also the tile either side of one standing just between two: only under its top.)
                     if (Math.floorDiv(middle, 32) == tx || HsWorld.inLostForest(map.id)

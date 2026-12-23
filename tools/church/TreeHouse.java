@@ -71,7 +71,8 @@ final class TreeHouse {
         // Rows of the picture (its top left at 704, 256): the platform's boards 80 to 87, the wall's foot over them.
         int boards = 79, boardsEnd = 88;
         // The deck's own ground under it, and its north side.
-        Img deck = ground.sub(22 * 32, 10 * 32, 64, 32).loose(), rim = deck.sub(0, 0, 64, 16).loose();
+        // (Its boards as the renderer lays them on every raised tile: the map's plain one, "grass".)
+        Img deck = ground.sub(16 * 32, 36 * 32, 32, 32).loose().tile(64, 32), rim = Tower.edge(m).tile(64, 16);
         mesh.floor(deck, 44, 20, DECK);
         mesh.shade = 0.7F;
         mesh.north(rim, 48, 20, DECK);
@@ -181,38 +182,15 @@ final class TreeHouse {
             double sx0 = x0 + a * PX, top = y + (bottom - at) * PX;
             mesh.box(sx0, top - 2 * PX, cz - d * PX / 2, sx0 + wide * PX, top, cz + d * PX / 2, face.tile(wide, d), face, face, face.tile(d, 2), face.tile(d, 2));
         }
-        // The ladder, from the door's sill down to the deck.
-        Img ladder = new Img(15, 48);
-        for (int j = 0; j < 48; j++) {
-            for (int i = 0; i < 15; i++) {
-                int c = pic.get(41 + i, 80 + j);
-                boolean rail = i < 4 || i > 10;
-                // (Between its rungs the tree shows: rungs are its lighter rows.)
-                ladder.set(i, j, rail || light(c) && rung(pic, 80 + j) ? c : 0);
-            }
-        }
-        int[] b = ladder.bounds();
-        ladder = ladder.sub(b[0], b[1], b[2], b[3]);
+        // The ladder, from the door's sill down to the deck: OMORI's own, all its rungs (the user, 2026-12-23: "a la escalera de
+        // manos de la casa del arbol le faltan escalones": cut out of the house's picture, those the tree darkens were lost).
         mesh.shade = 1;
-        mesh.sprite(ladder, x0 + (41 + b[0] + b[2] / 2.0) * PX, y + (48 - b[1] - b[3]) * PX, FRONT - 2 * PX, 3 * PX, false);
+        Tower.ladder(mesh, m, x0 + 48.5 * PX, y, FRONT - 2 * PX, 48);
         // In the way: the tree and its ladder, the house over them.
         mesh.solid(x0 + 0.75, y, z0, x0 + 3.5, y + (bottom - boardsEnd) * PX, FRONT);
         mesh.solid(x0, y + (bottom - boardsEnd) * PX, z0, x0 + 4, wallTop, FRONT);
         mesh.solid(x0 + 0.75, wallTop, z0, x0 + 3.25, y + (bottom - 34) * PX, z1);
         return mesh;
-    }
-
-    private static boolean light(int c) {
-        return (c >>> 24) >= 128 && (c >> 16 & 255) > 90;
-    }
-
-    /** Whether a rung crosses the ladder on that row of the picture: light nearly all across. */
-    private static boolean rung(Img pic, int row) {
-        int n = 0;
-        for (int x = 45; x <= 51; x++) {
-            n += light(pic.get(x, row)) ? 1 : 0;
-        }
-        return n >= 5;
     }
 
     private static Img fitted(Img img, int w, int h) {
@@ -228,7 +206,7 @@ final class TreeHouse {
     /** Each tileset tile's own pictures only: what a thing's shape is cut by. */
     final Img floor, wall, board;
     static final Set<Integer> BENCH = Set.of(24, 25, 27, 56, 57, 59, 244), TABLE = Set.of(239, 240, 271, 272), CARDS = Set.of(273, 274, 306),
-            WALLS = Set.of(110, 111, 140, 141, 142, 143, 175, 28, 29, 30, 60, 61, 62, 86, 90, 122, 174, 206, 238), SCRAPS = Set.of(120, 156);
+            WALLS = Set.of(110, 111, 140, 141, 142, 143, 172, 173, 175, 28, 29, 30, 60, 61, 62, 86, 90, 122, 174, 206, 238), SCRAPS = Set.of(120, 156);
 
     interface Which {
         boolean of(String set, int local, int y);
@@ -455,6 +433,10 @@ final class TreeHouse {
         });
         json.add("things", kept);
         json.add("builtArea", array(22, 10, 23, 10));
+        Path floors = assets.resolve("textures/headspace/460.png");
+        Img ground = Img.read(floors);
+        Tower.data(json, m, ground);
+        ground.write(floors);
         JsonArray doors = new JsonArray();
         doors.add(array(22, 10, 8));
         doors.add(array(23, 10, 8));
@@ -561,8 +543,9 @@ final class TreeHouse {
         Path dl = Path.of(args[0]), dir = Path.of(args[1]);
         Path assets = Path.of(args.length > 2 ? args[2] : "src/main/resources/assets/omori");
         Tmap deck = Tmap.load(dl, "460");
-        Img pic = house(deck);
-        Mesh out = outside(deck, pic, Img.read(assets.resolve("textures/headspace/460.png")));
+        Img pic = house(deck), ground = Img.read(assets.resolve("textures/headspace/460.png"));
+        Mesh out = outside(deck, pic, ground);
+        Tower.build(out, deck, JsonParser.parseString(Files.readString(assets.resolve("headspace/460.json"))).getAsJsonObject(), ground);
         TreeHouse in = new TreeHouse(Tmap.load(dl, "462"));
         in.inside();
         if (args.length > 3 && args[3].equals("write")) {
@@ -573,6 +556,20 @@ final class TreeHouse {
         pic.write(dir.resolve("house.png"));
         views(out, dir.resolve("outside.png"), new double[][]{{46, 101, 31, 180, 0, 60}, {53, 102, 28, 130, 5, 60}, {39, 100, 27, 230, -5, 60},
                 {46, 99.6, 26, 180, -25, 70}, {46, 105, 14, 0, 10, 60}, {52, 108, 26, 125, 35, 50}});
+        // (The decks' tops, which the renderer draws, laid here only to look at the whole.)
+        JsonObject plan = JsonParser.parseString(Files.readString(assets.resolve("headspace/460.json"))).getAsJsonObject();
+        for (int y = 0; y < deck.h; y++) {
+            for (int x = 0; x < deck.w; x++) {
+                int level = Tower.level(plan, x, y);
+                if (level > 0) {
+                    out.shade = 1;
+                    out.floor(ground.sub(16 * 32, 36 * 32, 32, 32).loose(), 2 * x, 2 * y, 2 * level);
+                    out.south(Tower.edge(deck), 2 * x, 2 * y + 2, 2 * level);
+                }
+            }
+        }
+        views(out, dir.resolve("tower.png"), new double[][]{{60, 3, 158, 180, -12, 80}, {61, 3, 112, 180, -35, 80}, {110, 60, 150, 140, 15, 70}, {47, 38, 98, 180, -10, 80},
+                {47, 38, 82.6, 180, 0, 80}, {42, 60, 74, 180, 10, 70}, {-40, 30, 60, 270, 0, 80}, {60, 1.6, 106, 180, 5, 70}, {40, 60, -40, 0, 10, 80}});
         views(in.mesh, dir.resolve("inside.png"), new double[][]{{20, 1.62, 27, 180, -10, 80}, {20, 1.62, 23, 180, 5, 70}, {14, 1.62, 26, 220, 8, 70},
                 {26, 1.62, 26, 140, 8, 70}, {20, 1.62, 17.6, 0, 0, 80}, {15, 1.62, 19, 180, 0, 70}, {20, 5, 27, 180, 25, 80}, {20, 1.62, 22, 180, -60, 80}, {24, 1.62, 20, 200, 25, 60}});
         System.out.println(out.quads.size() + " + " + in.mesh.quads.size() + " quads");

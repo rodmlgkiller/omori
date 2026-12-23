@@ -605,7 +605,7 @@ public final class BlackSpaceClient {
                 HsWorld.Placement place = HsWorld.placement(map);
                 Vec3 middle = new Vec3(place.blockX(0) + (table.left() + table.w() / 2F) / PIXELS_PER_BLOCK, at.y,
                         place.blockZ(0) + (table.planeZ() - table.tableTopRows() / 2F) / PIXELS_PER_BLOCK);
-                lying(pose, camera, middle.add(0, table.tableHeight() + 2 / PIXELS_PER_BLOCK, 0), drawn.fh(), draw);
+                lying(pose, camera, middle.add(0, table.tableTop(), 0), drawn.fh(), draw);
             } else if (flat) {
                 lying(pose, camera, at, drawn.fh(), draw);
             } else {
