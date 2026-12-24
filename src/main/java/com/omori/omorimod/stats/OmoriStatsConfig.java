@@ -32,7 +32,7 @@ public final class OmoriStatsConfig {
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEART, JUICE, ATTACK, DEFENSE, SPEED, LUCK, HIT;
-    private static final ModConfigSpec.DoubleValue MAX_ARMOR_REDUCTION;
+    private static final ModConfigSpec.DoubleValue BLEEDING_MOST, MAX_ARMOR_REDUCTION;
     /** Damage taken by SAD / DEPRESSED / MISERABLE and ANGRY / ENRAGED / FURIOUS (see {@link #EMOTIONS_MULTIPLY_DAMAGE}). */
     static final List<Double> DEFAULT_SAD_TAKEN = List.of(0.9, 0.85, 0.8), DEFAULT_ANGRY_TAKEN = List.of(1.25, 1.35, 1.5);
     /**
@@ -82,10 +82,24 @@ public final class OmoriStatsConfig {
                         "0.5: half of it (a MANIC omori with BINOCULARS still misses 15 hits in 100). 1.0: all of it, as in OMORI.")
                 .defineInRange("hitCharmCancels", 0.5, 0.0, 1.0);
         builder.pop();
+        BLEEDING_MOST = builder
+                .comment("The most HEART BLEEDING takes each time (every two seconds: a tenth of the HEART left, never more than this).",
+                        "It is taken as it is: no armor, enchantment nor effect makes it less.")
+                .defineInRange("bleeding.mostDamage", 15.0, 0.0, 1000000.0);
         SPEC = builder.build();
     }
 
     private OmoriStatsConfig() {
+    }
+
+    /** The most HEART BLEEDING takes each time (bleeding.mostDamage). */
+    public static float bleedingMost() {
+        return (float) (double) (SPEC.isLoaded() ? BLEEDING_MOST.get() : BLEEDING_MOST.getDefault());
+    }
+
+    /** For tests. */
+    public static void setBleedingMost(double most) {
+        BLEEDING_MOST.set(most);
     }
 
     static double maxArmorReduction() {

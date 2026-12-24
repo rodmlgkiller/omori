@@ -278,6 +278,6 @@ after it against as they are. For trying its numbers before a run of the game:
 ## NEIGHBORHOOD's houses
 
 `Houses.java` cut each house of map 505 from the shadow drawn with it (the shadow lies on the ground, the house stands and is solid as
-drawn) and opened the tiles under them. Run once; the map says `"housed": true` and it does nothing to one that does.
+drawn, on its walls' foot), set its door's step apart, before it, and opened the tiles under them. Run once; the map says `"housed": true` and it does nothing to one that does.
 
     java -cp gson.jar tools/headspace/Houses.java <omori/src/main/resources/assets/omori>

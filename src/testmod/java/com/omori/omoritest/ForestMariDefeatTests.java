@@ -2911,18 +2911,18 @@ final class ForestMariDefeatTests {
         });
 
         section("omori_names");
-        // OMORI players' names: "Omori" over their heads; in the player list their own name struck through in gray,
-        // "Omori" after it. Neither if the config says so.
+        // OMORI players' names: "OMORI" over their heads; in the player list their own name struck through in gray,
+        // "OMORI" after it. Neither if the config says so.
         commands(20, "class @s omori");
         step(1, () -> {
             var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
             Component tab = info == null ? null : info.getTabListDisplayName();
             LOGGER.info("[OMORITEST] tab name {}", tab);
-            check("the player list: its name struck through in gray, \"Omori\" after it", tab != null
-                    && tab.getString().equals(mc.player.getGameProfile().getName() + " Omori")
+            check("the player list: its name struck through in gray, \"OMORI\" after it", tab != null
+                    && tab.getString().equals(mc.player.getGameProfile().getName() + " OMORI")
                     && tab.getSiblings().get(0).getStyle().isStrikethrough()
                     && net.minecraft.network.chat.TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.GRAY).equals(tab.getSiblings().get(0).getStyle().getColor()));
-            check("its name tag: \"Omori\"", nameTag().equals("Omori"));
+            check("its name tag: \"OMORI\"", nameTag().equals("OMORI"));
             var face = info == null ? null : com.omori.omorimod.client.OmoriNameTags.tabSkin(info, info.getSkin()).texture();
             LOGGER.info("[OMORITEST] face in the list {}", face);
             check("its face in the list: as it looks (OMORI's skin)", face != null && face.getPath().contains("omori_skin"));
@@ -2931,13 +2931,13 @@ final class ForestMariDefeatTests {
         step(5, () -> screenshot("omoritest_names_tab.png"));
         step(1, () -> mc.options.keyPlayerList.setDown(false));
         // In the chat and every message naming it (its display name): the same.
-        serverCheck(1, "in the chat and messages (its display name): its name struck through in gray, \"Omori\" after it", player -> {
+        serverCheck(1, "in the chat and messages (its display name): its name struck through in gray, \"OMORI\" after it", player -> {
             Component name = player.getDisplayName();
             String own = player.getGameProfile().getName();
             boolean struck = name.visit((style, text) -> style.isStrikethrough() && text.equals(own) ? java.util.Optional.of(true) : java.util.Optional.empty(),
                     net.minecraft.network.chat.Style.EMPTY).isPresent();
             LOGGER.info("[OMORITEST] display name {} (struck {})", name.getString(), struck);
-            return name.getString().contains(own + " Omori") && struck;
+            return name.getString().contains(own + " OMORI") && struck;
         });
         step(1, () -> mc.player.connection.sendChat("hello!"));
         step(10, () -> screenshot("omoritest_names_chat.png"));

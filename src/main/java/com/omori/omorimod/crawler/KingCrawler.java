@@ -94,8 +94,14 @@ public class KingCrawler extends GlitchingFoe {
     /** A body eaten gives it so much HEART (the user's: "haz que cada cuerpo del suelo le cure 75 de vida"); hurt so much of it on its way to one, it lets it be. */
     public static final float EATEN = 75;
     private static final float LETS_BE = 0.045F;
-    /** How many fifths its HEART is of (the user's: "cuando baje de ese segmento del 20% de vida otra vez genere mas enemigos"). */
-    public static final int PARTS = 5;
+    /**
+     * Each so much of its HEART lost, it shakes (the user's: "cuando baje de ese segmento [...] otra vez genere mas enemigos", and
+     * later "el king crawler debe generara cada 15%"): the parts its HEART is of, the last the ten hundredths left.
+     */
+    public static final float EACH = 0.15F;
+    public static final int PARTS = 7;
+    /** How many of its pieces, itself one, what OMORI does to many at once reaches ({@link #atOnce}). */
+    public static final int AT_ONCE = 4;
     /** A feast: so many bodies, how much quicker it goes; not again for so long (ticks), nor before it has lost so much. */
     public static final int FEAST_LEAST = 2, FEAST_MOST = 6;
     private static final double FEAST_SPEED = 1.9;
@@ -527,9 +533,22 @@ public class KingCrawler extends GlitchingFoe {
         return 1 - (1 - k) * (1 - k);
     }
 
-    /** Which fifth of its HEART it is in: PARTS, whole; 1, the last. */
+    /** Which part of its HEART it is in: PARTS, whole; 1, the last. */
     private int partNow() {
-        return Mth.clamp(Mth.ceil(getHealth() / getMaxHealth() * PARTS - 1e-3F), 1, PARTS);
+        return Mth.clamp(PARTS - (int) ((1 - getHealth() / getMaxHealth()) / EACH + 1e-3F), 1, PARTS);
+    }
+
+    /**
+     * Those of {@code targets} that a skill, a toy or a follow-up done to many at once reaches: of each KING CRAWLER, the
+     * first {@link #AT_ONCE} pieces there are among them, no more (the user, 2026-12-24: "haz que solo 4 piezas del crawler king
+     * puedan ser targeteadas al mismo tiempo por las skills o items en area del jugador"). The server's and the client's the same.
+     */
+    public static java.util.List<net.minecraft.world.entity.LivingEntity> atOnce(java.util.List<net.minecraft.world.entity.LivingEntity> targets) {
+        java.util.Map<Object, Integer> had = new java.util.HashMap<>();
+        return targets.stream().filter(t -> {
+            Object king = t instanceof KingCrawler ? t : t instanceof CrawlerSegment piece ? piece.king() : null;
+            return king == null || had.merge(king, 1, Integer::sum) <= AT_ONCE;
+        }).toList();
     }
 
     /** What is next. */

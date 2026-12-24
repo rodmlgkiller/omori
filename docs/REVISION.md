@@ -1846,3 +1846,22 @@ The words are in the project memory note `omori-nine-points-round-2`. Each point
    - Each body gives it 75 HEART. FEAST: two to six bodies one after another, OMORI ignored; under 75% of its HEART, 45 s apart at least.
    - It shakes at each fifth of its HEART lost (it was each 15%); its HEART back over one of them, it shakes again on losing it.
 - Test sections: bs_04_houses, bs_05_stump, bs_mirror_eggs (new) and those of the first nine. Pictures: `docs/blackspace/segundos_nueve_*`.
+
+## The user's corrections to those (2026-12-24, third round)
+
+The words are in the project memory note `omori-nine-points-round-3`.
+
+1. Segment 4's houses touched the ground only by their door's step: the picture goes on 6 px under the walls for it, and the house stood on
+   the picture's foot. Now the house stands on its walls, and the step is a thing of its own before the door, solid and stepped on.
+2. OMORI? saves its ENERGY up: after a lesser follow-up always for the third, after a third one 7 times in 10 (PERFECT: 8 in 10); no longer
+   given up for having little HEART; after 80 s of it, content with the one under. Never the same lesser one twice running.
+3. The PERFECT one's knife goes the moment someone is in its reach, as before the second round. (The IMPERFECT one: 0.3 to 0.5 s.)
+4. KING CRAWLER shakes at each 15% of its HEART lost again (`KingCrawler.EACH`), and again if healed over one and hurt back.
+5. BLEEDING takes 15 HEART at the most each time: `bleeding.mostDamage` in `omori-server.toml`, for all that bleeds, players too.
+6. Skills, toys and LACERATION done to many at once reach four of KING CRAWLER's pieces (`KingCrawler.atOnce`): the nearest four, and only
+   they are marked on the screen. Other foes beside it are reached as ever.
+7. A foe's hit on an OMORI of another level (`OmoriFoe.through`). It was OMORI's own formula: what one DEFENSE is over the other taken off
+   whole, 9 for four levels, which leaves nothing of a weak hit of 12. MY DECISION: the gentler of that and how many times one DEFENSE is
+   the other. A level 40 small spider's bite, 11 on a level 40 OMORI with the RED KNIFE, is 10 on a level 44 one and 8 on a level 50 one. Hard hits stay nearly as they were.
+   - It goes both ways: a weak foe of a higher level hurts a lower OMORI less than it did.
+8. OMORI players are called OMORI, in capitals. A world with "Omori" in its `omori-names-server.toml` (as it came before) shows it so too.

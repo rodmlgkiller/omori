@@ -478,7 +478,7 @@ public final class AngryFollowUps {
                 e -> FollowUps.foe(player, e) && lacerated(player, e) && player.hasLineOfSight(e)));
         cut.sort(Comparator.comparingDouble(e -> e.distanceToSqr(player)));
         int landed = 0;
-        for (LivingEntity target : cut) {
+        for (LivingEntity target : com.omori.omorimod.crawler.KingCrawler.atOnce(cut)) {
             if (target.hurt(OmoriDamageTypes.source(player, OmoriDamageTypes.SKILL), knifeHit(player) * LACERATION_HARD)) {
                 landed++;
                 ModSounds.playAt(target, ModSounds.KNIFE_HIT);

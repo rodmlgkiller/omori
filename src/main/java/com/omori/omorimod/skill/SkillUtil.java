@@ -86,9 +86,9 @@ public final class SkillUtil {
         if (!get(caster).has(skill) || !learned(caster).contains(skill) || requested.isEmpty()) {
             return false;
         }
-        List<LivingEntity> targets = requested.stream()
+        List<LivingEntity> targets = com.omori.omorimod.crawler.KingCrawler.atOnce(requested.stream()
                 .filter(target -> target == caster ? skill.targetsSelf() : canReach(caster, target))
-                .distinct()
+                .distinct().toList()).stream()
                 .limit(skill.multiTarget() ? MAX_TARGETS : 1)
                 .toList();
         if (targets.isEmpty()) {

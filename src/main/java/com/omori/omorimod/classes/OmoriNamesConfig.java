@@ -15,7 +15,7 @@ public final class OmoriNamesConfig {
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         builder.comment("What OMORI players are called.").push("names");
-        NAME = builder.comment("The name OMORI players go by.").define("name", "Omori");
+        NAME = builder.comment("The name OMORI players go by.").define("name", "OMORI");
         NAME_TAG = builder.comment("Whether the name tag over an OMORI player shows that name instead of the player's.")
                 .define("nameTag", true);
         TAB_LIST = builder.comment("Whether the player list shows an OMORI player's own name struck through in gray, that name after it.")
@@ -35,8 +35,10 @@ public final class OmoriNamesConfig {
         return SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
+    /** (A world of before 2026-12-24 has the name as it came then written down, "Omori": the user wants it in capitals.) */
     public static String name() {
-        return get(NAME);
+        String name = get(NAME);
+        return name.equals("Omori") ? "OMORI" : name;
     }
 
     public static boolean nameTag() {

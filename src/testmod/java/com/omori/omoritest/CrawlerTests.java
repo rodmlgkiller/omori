@@ -122,6 +122,37 @@ final class CrawlerTests {
         act(KingCrawler.Act.CHARGE, 9, 5, 8, 7, 20, 30, 38);
         act(KingCrawler.Act.BURROW, 8, 6, 9, 5, 12, 22, 50, 74, 85, 92, 104);
         act(KingCrawler.Act.COIL, 6, 1, 13, 13, 40, 70);
+        // What reaches many at once, four of its pieces and no more.
+        serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
+        serverCheck(1, "a skill or a toy on all of it: four pieces; one on another foe too", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            java.util.List<net.minecraft.world.entity.LivingEntity> all = new java.util.ArrayList<>(player.serverLevel().getEntitiesOfClass(
+                    net.minecraft.world.entity.LivingEntity.class, boss.getBoundingBox().inflate(40), e -> e instanceof KingCrawler || e instanceof com.omori.omorimod.crawler.CrawlerSegment));
+            int had = all.size();
+            all.add(player);
+            var reached = KingCrawler.atOnce(all);
+            LOGGER.info("[OMORITEST] of {} pieces {} reached", had, reached.size() - 1);
+            return had > 10 && reached.size() == KingCrawler.AT_ONCE + 1 && reached.contains(player);
+        });
+        int[] hit = {0};
+        serverCheck(1, "FINAL STRIKE at all of it", player -> {
+            KingCrawler boss = CrawlerFight.boss();
+            boss.setHealth(boss.getMaxHealth());
+            player.setData(com.omori.omorimod.ModAttachments.SKILLS, com.omori.omorimod.skill.SkillUtil.get(player).with(0, com.omori.omorimod.skill.Skill.HACK_AWAY.id()));
+            com.omori.omorimod.skill.SkillUtil.sync(player);
+            put(player, boss.position().add(3, 0, 0));
+            return true;
+        });
+        step(6, () -> {
+            com.omori.omorimod.client.SkillTargeting.start(com.omori.omorimod.skill.Skill.HACK_AWAY);
+        });
+        step(4, () -> {
+            var marked = com.omori.omorimod.client.SkillTargeting.targets();
+            LOGGER.info("[OMORITEST] marked: {}", marked.size());
+            check("...and marked so on the screen: four at most", marked.stream().filter(e -> e instanceof KingCrawler || e instanceof com.omori.omorimod.crawler.CrawlerSegment).count() <= 4);
+            screenshot("omoritest_king_marked.png");
+        });
+        step(1, com.omori.omorimod.client.SkillTargeting::stopForTests);
         // Hurt: it eats.
         int[] body = {0};
         serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
@@ -151,11 +182,11 @@ final class CrawlerTests {
             since[0] = player.level().getGameTime() - CrawlerFight.eatenForTests(body[0]);
             return !CrawlerFight.thereStill(body[0]);
         });
-        // A fifth less: it shakes.
+        // Fifteen hundredths less: it shakes.
         serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
-        serverCheck(1, "a fifth of its HEART lost", player -> {
+        serverCheck(1, "fifteen hundredths of its HEART lost", player -> {
             KingCrawler boss = CrawlerFight.boss();
-            boss.setHealth(boss.getMaxHealth() * 0.79F);
+            boss.setHealth(boss.getMaxHealth() * 0.84F);
             return true;
         });
         serverUntil(10, "...it shakes", player -> CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
@@ -197,14 +228,14 @@ final class CrawlerTests {
             return true;
         });
         serverUntil(20, "...let go", player -> !com.omori.omorimod.faceless.Grip.held(player));
-        // Its HEART back over that fifth, and lost again: it shakes again.
+        // Its HEART back over that part, and lost again: it shakes again.
         serverUntil(200, "it waits", player -> CrawlerFight.boss().act() == KingCrawler.Act.CRAWL);
-        serverCheck(1, "its HEART back over four fifths", player -> {
-            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.85F);
+        serverCheck(1, "its HEART back over that", player -> {
+            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.9F);
             return true;
         });
         serverCheck(4, "...lost again", player -> {
-            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.78F);
+            CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.83F);
             return CrawlerFight.boss().act() == KingCrawler.Act.CRAWL;
         });
         serverUntil(10, "...it shakes again", player -> CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
@@ -234,7 +265,7 @@ final class CrawlerTests {
             return true;
         });
         serverUntil(80, "(shaken)", player -> CrawlerFight.boss().act() == KingCrawler.Act.SHAKE);
-        serverUntil(200, "it waits", player -> {
+        serverUntil(500, "it waits", player -> {
             CrawlerFight.boss().setHealth(CrawlerFight.boss().getMaxHealth() * 0.3F);
             CrawlerFight.boss().forced = KingCrawler.Act.FEAST;
             return CrawlerFight.boss().act() == KingCrawler.Act.FEAST;

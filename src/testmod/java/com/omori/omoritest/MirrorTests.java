@@ -89,7 +89,7 @@ final class MirrorTests {
                 MirrorBrain.holdForTests = false;
                 return two[n].fights();
             });
-            serverUntil(200, "...it hits, not before it could have seen", player -> {
+            serverUntil(200, (n == 0 ? "...it hits at once" : "...it hits, not before it could have seen"), player -> {
                 player.setHealth(player.getMaxHealth());
                 long now = player.level().getGameTime();
                 double apart = two[n].position().subtract(player.position()).horizontalDistance() - 0.6;
@@ -100,7 +100,7 @@ final class MirrorTests {
                     at[1] = now;
                     LOGGER.info("[OMORITEST] in its reach at {}, hit {} ticks after", at[0], at[1] - at[0]);
                 }
-                return at[1] >= 0 && at[1] - at[0] >= 5;
+                return at[1] >= 0 && (n == 0 ? at[1] - at[0] <= 2 : at[1] - at[0] >= 5);
             });
             for (Emotion feels : new Emotion[]{Emotion.NEUTRAL, Emotion.HAPPY, Emotion.ANGRY, Emotion.SAD}) {
                 int[] ups = {0};
@@ -138,6 +138,32 @@ final class MirrorTests {
             if (n == 0) {
                 step(1, () -> check("...never wrong", two[0].brain().wrongs == 0));
             }
+            // Its ENERGY as a fight gives it, HEART low as at a fight's end: what it does with it.
+            serverCheck(1, "low, no ENERGY", player -> {
+                two[n].brain().usedForTests.clear();
+                EmotionUtil.setAndSync(two[n], Emotion.NEUTRAL);
+                OmoriBattle.setEnergyForTests(two[n], 0);
+                return true;
+            });
+            serverUntil(2600, "...five follow-ups on: mostly saved up for the third, no lesser one twice running", player -> {
+                player.setHealth(player.getMaxHealth());
+                com.omori.omorimod.battle.PlotArmor.restore(player);
+                two[n].setHealth(two[n].getMaxHealth() * 0.18F);
+                if (two[n].tickCount % 20 == 0) {
+                    OmoriBattle.setEnergyForTests(two[n], Math.min(10, OmoriBattle.energy(two[n]) + 1));
+                }
+                var used = two[n].brain().usedForTests;
+                if (used.size() < 5) {
+                    return false;
+                }
+                long thirds = used.stream().filter(u -> u.energy(Emotion.HAPPY) == 10 || u == com.omori.omorimod.followup.FollowUp.FINAL_STRIKE).count();
+                boolean twice = false;
+                for (int k = 1; k < used.size(); k++) {
+                    twice |= used.get(k) == used.get(k - 1) && used.get(k).energy(Emotion.HAPPY) < 10 && used.get(k) != com.omori.omorimod.followup.FollowUp.FINAL_STRIKE;
+                }
+                LOGGER.info("[OMORITEST] {}: {} ({} of them the third)", two[n].version(), used, thirds);
+                return thirds >= 2 && !twice;
+            });
             serverCheck(1, "beaten", player -> {
                 MirrorBrain.holdForTests = true;
                 two[n].shatters();

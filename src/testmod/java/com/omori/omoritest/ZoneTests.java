@@ -45,9 +45,16 @@ final class ZoneTests {
                 player.serverLevel().getChunkAt(BlockPos.containing(x, y, z));
                 boolean in = !player.level().noCollision(new AABB(x - 0.3, y + 1, z - 0.3, x + 0.3, y + 2, z + 0.3));
                 boolean high = !player.level().noCollision(new AABB(x - 0.3, y + 5, z - 0.3, x + 0.3, y + 6, z + 0.3));
-                if (!in || !high) {
+                // (Its walls down to the ground, both ends, not only its step: the user, "solo estan conectadas al suelo por unas escaleras".)
+                boolean foot = !player.level().noCollision(new AABB(x - 3, y + 0.02, z - 0.05, x - 2.6, y + 0.1, z + 0.05))
+                        && !player.level().noCollision(new AABB(x + 2.6, y + 0.02, z - 0.05, x + 3, y + 0.1, z + 0.05));
+                boolean step = !player.level().noCollision(new AABB(x - 0.3, y + 0.05, z + 0.2, x + 0.1, y + 0.3, z + 0.3))
+                        && player.level().noCollision(new AABB(x - 0.3, y + 0.5, z + 0.2, x + 0.1, y + 1.5, z + 0.3));
+                // (Those the map's east side cuts: a wall there all the way up.)
+                boolean cut = t.left() + t.w() > com.omori.omorimod.headspace.Headspace.map(505).width * 32;
+                if (!in || !high || !cut && (!foot || !step)) {
                     if (wrong++ < 6) {
-                        LOGGER.info("[OMORITEST] house at {}, {}: in {} high {}", x, z, in, high);
+                        LOGGER.info("[OMORITEST] house at {}, {}: in {} high {} foot {} step {}", x, z, in, high, foot, step);
                         for (int up = 0; up < 9; up++) {
                             BlockPos p = BlockPos.containing(x, y + up, z);
                             LOGGER.info("[OMORITEST] . up {}: {} shape {}", up, player.level().getBlockState(p), com.omori.omorimod.headspace.Headspace.frameShape(p));
@@ -65,6 +72,8 @@ final class ZoneTests {
         view(505, "z4_behind", 30, 24, 8, 6, -12);
         view(505, "z4_over", 34, 30, 0, 16, 22);
         view(505, "z4_far_door", 72, 65, 4, 4, 13);
+        view(505, "z4_foot", 30, 27.5, 2, 2.2, 7);
+        view(505, "z4_foot_side", 30, 27.5, 7, 2, 3);
         section("bs_05_stump");
         enter(5);
         view(454, "z5_stump", 185, 7, 0, 2, 6);

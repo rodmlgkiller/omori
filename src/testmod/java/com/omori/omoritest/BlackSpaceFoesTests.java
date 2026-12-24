@@ -3249,7 +3249,8 @@ final class BlackSpaceFoesTests {
             foeDifficulty[0] = player.server.getWorldData().getDifficulty().getKey();
             return true;
         });
-        commands(2, "difficulty normal", "class @s omori", "gamemode survival", "effect clear @s",
+        // (With no charm, and the SHINY KNIFE: the RED one has DEFENSE of its own.)
+        commands(2, "difficulty normal", "class @s omori", "gamemode survival", "effect clear @s", "charm @s equip none", "omoriknife set shiny_knife",
                 "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
         com.omori.omorimod.emotion.Emotion[] felt = {com.omori.omorimod.emotion.Emotion.NEUTRAL, com.omori.omorimod.emotion.Emotion.HAPPY,
                 com.omori.omorimod.emotion.Emotion.ECSTATIC, com.omori.omorimod.emotion.Emotion.MANIC, com.omori.omorimod.emotion.Emotion.SAD,
@@ -3273,7 +3274,7 @@ final class BlackSpaceFoesTests {
                 float defense = (float) com.omori.omorimod.stats.OmoriArmor.uncappedArmor(player);
                 float omoriDefense = (float) (stats.defense() * com.omori.omorimod.stats.EmotionEffects.of(emotion).defense());
                 float taken = dark.damageTo(player);
-                float expected = Math.max(1, meant + (float) stats.defense() - omoriDefense);
+                float expected = com.omori.omorimod.foe.OmoriFoe.through(meant, (float) stats.defense(), omoriDefense);
                 float screamed = dark.damageTo(player, 0.4F, true);
                 LOGGER.info("[OMORITEST] {}: DEFENSE {} (OMORI's {}), a hit takes {} (OMORI's formula {}); a hit through DEFENSE {} (of {})",
                         emotion, defense, omoriDefense, taken, expected, screamed, 0.4F * stats.heart());
@@ -3298,8 +3299,8 @@ final class BlackSpaceFoesTests {
                 int juiceHad = com.omori.omorimod.juice.JuiceUtil.get(player).current();
                 dark.doHurtTarget(player);
                 var stats = com.omori.omorimod.stats.OmoriStats.forLevel(45);
-                float expected = Math.max(1, com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK.share() * (float) stats.heart()
-                        + (float) stats.defense() * (1 - (float) com.omori.omorimod.stats.EmotionEffects.of(emotion).defense()))
+                float expected = com.omori.omorimod.foe.OmoriFoe.through(com.omori.omorimod.something.SomethingKind.SOMETHING_IN_THE_DARK.share() * (float) stats.heart(),
+                        (float) stats.defense(), (float) (stats.defense() * com.omori.omorimod.stats.EmotionEffects.of(emotion).defense()))
                         * (float) com.omori.omorimod.stats.EmotionEffects.damageTaken(emotion);
                 float lost = hp - player.getHealth(), juiceLost = juiceHad - com.omori.omorimod.juice.JuiceUtil.get(player).current();
                 LOGGER.info("[OMORITEST] the fear hits OMORI {}: {} HEART + {} JUICE (OMORI's formula {})", emotion, lost, juiceLost, expected);
@@ -3308,6 +3309,22 @@ final class BlackSpaceFoesTests {
                 return all >= expected * 0.79F && all <= expected * 1.21F + 1;
             });
         }
+        serverCheck(1, "a small spider of level 40 on OMORIs of other levels: a few levels change its hit a little, not nearly all of it", player -> {
+            var spider = com.omori.omorimod.spider.SpiderEntities.SMALL.get().create(player.serverLevel());
+            spider.setOmoriLevel(40);
+            com.omori.omorimod.emotion.EmotionUtil.forceAndSync(player, com.omori.omorimod.emotion.Emotion.NEUTRAL);
+            float[] took = new float[51];
+            for (int level : new int[]{20, 30, 36, 40, 44, 50}) {
+                com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, level);
+                com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+                took[level] = spider.damageTo(player);
+                LOGGER.info("[OMORITEST] a level 40 small spider on a level {} OMORI: {} of {} HEART", level, took[level], player.getMaxHealth());
+            }
+            spider.discard();
+            com.omori.omorimod.exp.OmoriExp.setLevelAndSync(player, 45);
+            com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
+            return took[44] > took[40] * 0.8F && took[44] < took[40] && took[50] > took[40] * 0.6F && took[36] > took[40] && took[36] < took[40] * 1.25F;
+        });
         // Weak hits on a tough OMORI: a level 40 SHADY MOLE? on a level 50 OMORI, five hits each NEUTRAL, ANGRY, SAD: every
         // one OMORI's formula +-20% (the variance on what it takes, not on the armor curve's steep end).
         for (com.omori.omorimod.emotion.Emotion emotion : new com.omori.omorimod.emotion.Emotion[]{com.omori.omorimod.emotion.Emotion.NEUTRAL,
@@ -3321,8 +3338,8 @@ final class BlackSpaceFoesTests {
                 com.omori.omorimod.stats.OmoriStatsApplier.apply(player, false);
                 var mine = com.omori.omorimod.stats.OmoriStats.forLevel(50).withEmotion(emotion);
                 var its = com.omori.omorimod.stats.OmoriStats.forLevel(40);
-                float expected = Math.max(1, com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE.share() * (float) its.heart()
-                        + (float) its.defense() - (float) mine.defense()) * (float) com.omori.omorimod.stats.EmotionEffects.damageTaken(emotion);
+                float expected = com.omori.omorimod.foe.OmoriFoe.through(com.omori.omorimod.glitch.GlitchKind.SHADY_MOLE.share() * (float) its.heart(),
+                        (float) its.defense(), (float) mine.defense()) * (float) com.omori.omorimod.stats.EmotionEffects.damageTaken(emotion);
                 boolean ok = true;
                 java.util.List<Float> took = new java.util.ArrayList<>();
                 for (int i = 0; i < 5; i++) {
@@ -3374,7 +3391,7 @@ final class BlackSpaceFoesTests {
             double defense = com.omori.omorimod.stats.OmoriStats.forLevel(50).defense();
             LOGGER.info("[OMORITEST] a husk took {} NEUTRAL, {} ANGRY, {} SAD (HEART + JUICE); OMORI ANGRY DEFENSE {} (config off {}, of {}), x{} taken with it off",
                     took[0], took[1], took[2], angryDefense, angryDefenseOff, defense, takenOff);
-            return ok && Math.abs(took[1] / took[0] - 1.2F) < 0.02F && Math.abs(took[2] / took[0] - 0.9F) < 0.06F
+            return ok && Math.abs(took[1] / took[0] - 1.25F) < 0.02F && Math.abs(took[2] / took[0] - 0.9F) < 0.06F
                     && Math.abs(angryDefense - defense) < 0.01 && Math.abs(angryDefenseOff - defense * 0.5) < 0.01 && takenOff == 1;
         });
         serverCheck(1, "(the fear gone, OMORI NEUTRAL, the difficulty as it was)", player -> {

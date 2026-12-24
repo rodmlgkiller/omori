@@ -86,9 +86,9 @@ public final class ToyUtil {
                     other -> other != player && other.isAlive() && !other.isSpectator() && other.distanceTo(player) <= FRIENDS_RANGE));
             return friends;
         }
-        return requested.stream()
+        return com.omori.omorimod.crawler.KingCrawler.atOnce(requested.stream()
                 .filter(target -> target == player ? toy.target() == Toy.Target.ANYONE : SkillUtil.canReach(player, target))
-                .distinct()
+                .distinct().toList()).stream()
                 .limit(toy.target() == Toy.Target.ALL_FOES ? SkillUtil.MAX_TARGETS : 1)
                 .toList();
     }

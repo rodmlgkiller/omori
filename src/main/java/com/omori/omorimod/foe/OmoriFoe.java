@@ -249,10 +249,9 @@ public abstract class OmoriFoe extends Monster {
     }
 
     /**
-     * Its hit on {@code omori} as OMORI's formula has it: its hit was ATTACK x 2 - DEFENSE there, taking {@code share} of
-     * HEART from a NEUTRAL OMORI of its level; on this OMORI it takes as much more or less as its DEFENSE as it is now
-     * (its level's, its charm's, its emotion's: ANGRY halves it, SAD adds a quarter...) is under or over that one's,
-     * never less than 1 ({@code throughDefense}: that share whatever its DEFENSE). That is what it takes: OMORI's armor
+     * Its hit on {@code omori}: {@code share} of HEART from a NEUTRAL OMORI of its level; on this OMORI, more or less as its
+     * DEFENSE as it is now (its level's, its charm's, its emotion's) is under or over that one's: {@link #through}, never
+     * less than 1 ({@code throughDefense}: that share whatever its DEFENSE). That is what it takes: OMORI's armor
      * curve leaves the foes' hits on OMORI alone (OmoriArmor#formulaHit), so emotional advantage and the variance
      * (OmoriCombat) scale what it takes, as in OMORI.
      */
@@ -260,7 +259,18 @@ public abstract class OmoriFoe extends Monster {
         OmoriStats stats = OmoriStats.forLevel(omoriLevel);
         float meant = share * (float) stats.heart();
         float defense = (float) OmoriArmor.uncappedArmor(omori);
-        return throughDefense ? meant : Math.max(1, meant + (float) stats.defense() - defense);
+        return throughDefense ? meant : through(meant, (float) stats.defense(), defense);
+    }
+
+    /**
+     * What a hit meant to take {@code meant} through {@code its} DEFENSE takes through {@code defense}. OMORI's formula (ATTACK x
+     * 2 - DEFENSE) takes off all there is between the two: nothing to a hard hit, but nearly all of a weak one's (a small
+     * spider's 10 were 1 four levels on; the user, 2026-12-24: "mirar porque hay una diferencia tan fuerte de daño por tan solo
+     * 4 niveles"). So never more of a change than how many times one DEFENSE is the other: the gentler of the two.
+     */
+    public static float through(float meant, float its, float defense) {
+        float formula = meant + its - defense, times = meant * its / Math.max(1, defense);
+        return Math.max(1, defense > its ? Math.max(formula, times) : Math.min(formula, times));
     }
 
     @Override

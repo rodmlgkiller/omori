@@ -19,7 +19,9 @@ import java.util.WeakHashMap;
  * pierda un 15% de su vida actual ignorando encantamientos de proteccion y cualquier otra resistencia y salgan particulas
  * de sangrado con gravedad de la entidad cayendo al suelo de diferentes angulos"; and later, with what LACERATION's took
  * of a husk measured, 913 of its 1000 HEART in its thirty seconds: "El efecto de bleeding debe hacer un 10%de la vida
- * actual como daño": a tenth each time, which is 79 hundredths of it in thirty seconds).
+ * actual como daño": a tenth each time, which is 79 hundredths of it in thirty seconds;
+ * and, 2026-12-24, "limita el daño del efecto sangrado a 15 de daño [...] que se pueda configurar en la config":
+ * OmoriStatsConfig#bleedingMost).
  * <p>
  * Every {@link #EVERY} ticks of it, whoever has it loses {@link #SHARE} of the HEART it has left, and nothing stands in
  * the way of that: it is taken from it as it is (no armor, no enchantment, no effect, none of OMORI's own rules of what
@@ -63,12 +65,20 @@ public final class Bleeding {
         return entity.isInvulnerable() || entity instanceof Player player && (player.getAbilities().invulnerable || player.isSpectator());
     }
 
-    /** It loses {@link #SHARE} of the HEART it has left, now. */
+    /**
+     * What it loses with {@code has} HEART left: {@link #SHARE} of it, never more than the config says (of the HEART it is said
+     * to have: one with more than Minecraft lets it have loses as much less of what it has there, OmoriFoe#heartScale).
+     */
+    public static float loses(LivingEntity entity, float has) {
+        return Math.min(has * SHARE, com.omori.omorimod.stats.OmoriStatsConfig.bleedingMost() / (entity instanceof OmoriFoe foe ? foe.heartScale() : 1));
+    }
+
+    /** It loses {@link #loses} of the HEART it has left, now. */
     private static void bleed(ServerLevel level, LivingEntity entity) {
         if (spared(entity)) {
             return;
         }
-        float has = entity.getHealth(), lost = has * SHARE;
+        float has = entity.getHealth(), lost = loses(entity, has);
         if (lost <= 0) {
             return;
         }

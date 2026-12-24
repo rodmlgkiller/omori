@@ -16,7 +16,10 @@ import java.util.Map;
  * segmento 4 haz que las casas tengan colision igual a su modelo"), after Hs and Bs made it:
  * <ul>
  * <li>each house's shadow, scribbled on the ground before and beside it, stood up with it as one picture: it lies on the
- * ground, and the house stands at its walls' foot (its door's step a little before it);</li>
+ * ground, and the house stands on its walls' foot;</li>
+ * <li>its door's step, which goes on down past the walls' foot in the picture, stands before the door, a thing of its own
+ * (as one picture with the house it was all that touched the ground: "ahora solo estan conectadas al suelo por unas
+ * escaleras pequeñas");</li>
  * <li>the two rows of shut tiles under each are none any more: the house is as solid as its picture (Headspace.house);</li>
  * <li>what comes out of the door used is drawn before it.</li>
  * </ul>
@@ -33,11 +36,15 @@ public final class Houses {
     static BufferedImage atlas;
     static int nextU, nextV, rowH;
 
-    /** Whether that dot of a house's picture is its shadow's. */
-    static boolean shadow(int x, int y) {
-        if (y > STEP) return true;
-        if (y > FOOT) return x < STEP_WEST || x > STEP_EAST;
-        return y > 120 && (x < WEST || x > EAST);
+    /** What each dot of a house's picture is of. */
+    static final int THE_HOUSE = 0, SHADOW = 1, THE_STEP = 2;
+    /** How far before the house (px) its step stands: against its wall, both as thick as things are drawn (4 px). */
+    static final int STEP_BEFORE = 4;
+
+    static int part(int x, int y) {
+        if (y > STEP) return SHADOW;
+        if (y > FOOT) return x < STEP_WEST || x > STEP_EAST ? SHADOW : THE_STEP;
+        return y > 120 && (x < WEST || x > EAST) ? SHADOW : THE_HOUSE;
     }
 
     public static void main(String[] args) throws Exception {
@@ -63,9 +70,9 @@ public final class Houses {
                 continue;
             }
             int u = t.get(0).getAsInt(), v = t.get(1).getAsInt(), left = t.get(4).getAsInt(), top = t.get(5).getAsInt();
-            Object[][] cut = cuts.computeIfAbsent(u, k -> new Object[][]{cut(u, v, false), cut(u, v, true)});
-            // (The house at its walls' foot, not at its step's.)
+            Object[][] cut = cuts.computeIfAbsent(u, k -> new Object[][]{cut(u, v, THE_HOUSE), cut(u, v, SHADOW), cut(u, v, THE_STEP)});
             out.add(thing(cut[0], left, top, top + FOOT, 24, 1));
+            out.add(thing(cut[2], left, top, top + FOOT + STEP_BEFORE, 0, 1));
             out.add(thing(cut[1], left, top, top + (Integer) cut[1][2] + ((BufferedImage) cut[1][0]).getHeight() - 1, 0, LYING));
             houses++;
             for (int ty = (top + 96) / 32; ty <= (top + H) / 32; ty++) for (int tx = Math.max(0, left / 32 - 1); tx <= Math.min(rows[0].length - 1, (left + W) / 32); tx++) {
@@ -90,18 +97,18 @@ public final class Houses {
         System.out.println(houses + " houses, " + opened + " tiles opened under them; atlas to row " + (nextV + rowH));
     }
 
-    /** The house of that picture, or its shadow: placed in the atlas; its picture, where in the whole it begins, where in the atlas. */
-    static Object[] cut(int u, int v, boolean shadow) {
+    /** That part of a house's picture: placed in the atlas; its picture, where in the whole it begins, where in the atlas. */
+    static Object[] cut(int u, int v, int part) {
         int x0 = W, y0 = H, x1 = -1, y1 = -1;
-        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (atlas.getRGB(u + x, v + y) >>> 24 >= 128 && shadow(x, y) == shadow) {
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (atlas.getRGB(u + x, v + y) >>> 24 >= 128 && part(x, y) == part) {
             x0 = Math.min(x0, x);
             x1 = Math.max(x1, x);
             y0 = Math.min(y0, y);
             y1 = Math.max(y1, y);
         }
         BufferedImage img = new BufferedImage(x1 - x0 + 1, y1 - y0 + 1, BufferedImage.TYPE_INT_ARGB);
-        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (shadow(x, y) == shadow) img.setRGB(x - x0, y - y0, atlas.getRGB(u + x, v + y));
-        if (shadow) {
+        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (part(x, y) == part) img.setRGB(x - x0, y - y0, atlas.getRGB(u + x, v + y));
+        if (part == SHADOW) {
             // (Under the house's foot and its step it goes on: seen past them from the side.)
             for (int y = FOOT - y0 + 1; y < img.getHeight(); y++) for (int x = WEST - x0; x <= EAST - x0; x++) {
                 if (img.getRGB(x, y) >>> 24 < 128 && y + y0 <= STEP) img.setRGB(x, y, img.getRGB(x, STEP + 3 - y0 + (x + y) % 5));

@@ -117,6 +117,7 @@ El nivel 1 es el caso más justo: lo que no depende de G (los 2 de HEART de cada
 ## Lo que no es daño directo
 
 - **BLEEDING de LACERATION** (medido): en sus 30 s el husk perdió **794 de 1000 de HEART** (79,4 %). Por la regla: 15 veces un 10,0 % de lo que le queda = 1 − 0,90^15 = 79,4 %. Es un porcentaje: contra objetivos con mucho HEART vale mucho más que cualquier golpe (aunque nunca mata por sí solo).
+  - **Desde el 2026-12-24** cada pérdida es de **15 de HEART como mucho** (`bleeding.mostDamage` en `omori-server.toml`): en 30 s, 225 como mucho. Los 794 de arriba y la columna de la tabla son de antes de ese límite.
 - **DEFENSIVE RECOVERY, modo curación** (medido): en 5 s curó **102,50 de 205,00 de HEART** gastando 65 de 129 de JUICE (un 10 % del HEART máximo por segundo, por un 10 % del JUICE máximo).
 - **VULNERABLE** (CRIPPLING STAB, 60 s): el siguiente golpe que reciba el objetivo hace ×1,5; una skill o follow-up de varios golpes cuenta entera como un solo golpe (p. ej. un TERMINATE entero ×1,5).
 - **TERMINATE** deja además BLEEDING 10 s × wrath; **STABBING STANCE** y el parry dejan JUICE LEAK; **MEMENTO MORI** deja JUICE EXHAUSTION 60 s.

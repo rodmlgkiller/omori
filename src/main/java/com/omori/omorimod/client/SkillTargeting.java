@@ -155,6 +155,11 @@ public final class SkillTargeting {
         return targets.isEmpty() ? null : targets.get(0);
     }
 
+    /** For tests. */
+    public static void stopForTests() {
+        stop();
+    }
+
     public static List<LivingEntity> targets() {
         return targets;
     }
@@ -225,7 +230,8 @@ public final class SkillTargeting {
             return best == null ? List.of() : List.of(best);
         }
         found.sort(Comparator.comparingDouble(player::distanceToSqr));
-        return List.copyOf(found.subList(0, Math.min(found.size(), SkillUtil.MAX_TARGETS)));
+        List<LivingEntity> reached = com.omori.omorimod.crawler.KingCrawler.atOnce(found);
+        return List.copyOf(reached.subList(0, Math.min(reached.size(), SkillUtil.MAX_TARGETS)));
     }
 
     /** While targeting, the attack and use buttons pick the target instead. */

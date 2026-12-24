@@ -406,7 +406,7 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || !asDrawn(id) && !house(id, thing) && (inWay(map, tileX, tileY)
+            if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || !asDrawn(id) && !house(id, thing) && !houseStep(id, thing) && (inWay(map, tileX, tileY)
                     || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY))) {
                 continue;
             }
@@ -865,14 +865,14 @@ public final class Headspace {
      * it, the OLD SHOE.
      */
     private static boolean built(int id, HsMap.Thing t) {
-        return PlaygroundFrames.frame(t) || t.stop() || shoe(id, t) || asDrawn(id) && t.style() == 1 || house(id, t);
+        return PlaygroundFrames.frame(t) || t.stop() || shoe(id, t) || asDrawn(id) && t.style() == 1 || house(id, t) || houseStep(id, t);
     }
 
     private static java.util.List<float[]> builtBoxes(int id, HsMap.Thing t) {
         if (shoe(id, t)) {
             return shoeBoxes(id, t);
         }
-        if (asDrawn(id) || house(id, t)) {
+        if (asDrawn(id) || house(id, t) || houseStep(id, t)) {
             return pictureBoxes(id, t);
         }
         return t.stop() ? StopParts.boxes() : PlaygroundFrames.boxes(t);
@@ -954,6 +954,11 @@ public final class Headspace {
      */
     public static boolean house(int id, HsMap.Thing t) {
         return id == NEIGHBORHOOD && t.style() == 1 && t.w() > HOUSE_W && t.trunk() == 24 && t.planeZ() - t.top() < 140;
+    }
+
+    /** The step before such a house's door: as solid as it is drawn too, stepped on. */
+    private static boolean houseStep(int id, HsMap.Thing t) {
+        return id == NEIGHBORHOOD && t.style() == 1 && t.trunk() == 0 && t.h() <= 8 && t.w() > 24 && t.w() < 40;
     }
 
     /** What is said (or comes out) by the house a block is part of, as it is used at its door; or null. */
