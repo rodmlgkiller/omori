@@ -37,11 +37,11 @@ import org.joml.Quaternionf;
 public final class RedSpaceClient {
 
     private static final ResourceLocation SKY = OmoriSprites.rl("textures/redspace/sky.png");
-    /** The hands, then the arms: their pictures and their width over their height. */
+    /** The sky's hands, then its arms: their pictures and their width over their height. (One arm each: two close together are only round OMORI.) */
     private static final ResourceLocation[] HANDS = {OmoriSprites.rl("textures/redspace/hand_left.png"),
             OmoriSprites.rl("textures/redspace/hand_right.png"), OmoriSprites.rl("textures/redspace/arm_reach.png"),
-            OmoriSprites.rl("textures/redspace/arm_palm.png"), OmoriSprites.rl("textures/redspace/arms_two.png")};
-    private static final float[] ASPECT = {1, 1, 399 / 304F, 418 / 285F, 579 / 186F};
+            OmoriSprites.rl("textures/redspace/arm_palm.png"), OmoriSprites.rl("textures/redspace/arm_over.png")};
+    private static final float[] ASPECT = {1, 1, 399 / 304F, 418 / 285F, 465 / 186F};
     private static final int HAND_PICTURES = 2;
     /**
      * The arms round an OMORI, as OMORI's picture has them (!red_space, where tools/redspace/Arms.java says each one is),

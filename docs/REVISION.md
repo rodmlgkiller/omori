@@ -1881,8 +1881,9 @@ in capitals, OMORI's hand pointing. Nothing of anyone else's screens changes.
   rarity's colour. The advancements keep their own drawings inside.
 
 **RED SPACE's hands** (`tools/redspace/Arms.java`, `client/RedSpaceClient`)
-- Cut again from OMORI's own (`img/parallaxes/!red_space.png`), each by its own edge, without what lies behind; the lowest one, half covered by another, too. They sway a few degrees, and never turn over.
+- Cut again from OMORI's own (`img/pictures/!red_space.png`), each by its own edge, without what lies behind; the lowest one, half covered by another, too. They sway a few degrees, and never turn over.
   All are lit the same from wherever they are looked at.
+- The two arms that go close together are only round OMORI. In the sky, the nearer of them alone, cut apart (`arm_over.png`); the user, 2026-12-24.
 - Behind every OMORI there, those arms as they are round it in OMORI's picture (the one the user sent), OMORI in the middle: on the far side
   from whoever looks, turned to them (from above and below too), for each viewer their own; on oneself in F5. The throne's two cupped hands were made
   first and taken off at the user's word ("las dos manos juntas no las incluyas estas son el trono de manos").
