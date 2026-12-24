@@ -17,7 +17,10 @@
     "SlotMixin"
   ],
   "client": [
+    "client.AbstractButtonMixin",
     "client.AbstractClientPlayerMixin",
+    "client.AbstractContainerScreenMixin",
+    "client.AbstractWidgetMixin",
     "client.CameraAccessor",
     "client.CameraMixin",
     "client.HumanoidArmorLayerMixin",
@@ -42,6 +45,7 @@
     "client.PlayerModelMixin",
     "client.PlayerRendererMixin",
     "client.PlayerTabOverlayMixin",
+    "client.ScreenMixin",
     "client.SoundEngineAccessor",
     "client.SoundEngineMixin",
     "client.SoundManagerAccessor",

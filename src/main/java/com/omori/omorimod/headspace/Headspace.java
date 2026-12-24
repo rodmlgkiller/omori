@@ -649,6 +649,10 @@ public final class Headspace {
             // KITE KID's kite, lying there (for the OMORIs that haven't taken it).
             Kite.place(blocks, at, map);
         }
+        if (id == EmotionChart.MAP) {
+            // The EMOTION CHART, lying on the way to the crops (for the OMORIs that haven't taken it).
+            EmotionChart.place(blocks, at, map);
+        }
         if (id == FoggyPier.MAP) {
             // The pier's walkways that come and go (each player's).
             FoggyPier.place(blocks, at, map);

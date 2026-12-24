@@ -425,6 +425,11 @@ public class OmoriMenuScreen extends Screen {
                     }
                     return;
                 }
+                // The EMOTION CHART: looked at, over the world; then back here.
+                if (pocketIndex < items.size() && items.get(pocketIndex) == PocketItem.EMOTION_CHART) {
+                    EmotionChartScreen.open(this);
+                    return;
+                }
                 // A toy: the menu closes and its target is picked like a skill's (or it goes to every friend at once).
                 Toy toy = pocketIndex < items.size() ? Toy.of(items.get(pocketIndex)) : null;
                 if (toy != null) {
@@ -953,6 +958,9 @@ public class OmoriMenuScreen extends Screen {
             if (item == PocketItem.REMOTE_EXECUTOR) {
                 drawFitted(graphics, text(Component.translatable(KEY + (RemoteExecutor.data(player()).equipped() ? "executor.equipped" : "executor.equip"))),
                         22, 433, 590, GREY, false);
+            }
+            if (item == PocketItem.EMOTION_CHART) {
+                drawFitted(graphics, text(Component.translatable(KEY + "emotion_chart.look")), 22, 433, 590, GREY, false);
             }
             // Snacks wait 5 s between bites, toys 5 s between uses, from the hand or from here.
             float cooldown = player().getCooldowns().getCooldownPercent(item.item(), 0);

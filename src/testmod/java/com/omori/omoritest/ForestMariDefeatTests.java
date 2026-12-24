@@ -2976,19 +2976,20 @@ final class ForestMariDefeatTests {
             LOGGER.info("[OMORITEST] the inventory drawn from {}", made);
             check("the inventory drawn from OMORI's version of its picture", made.getNamespace().equals("omori"));
             var pixels = mc.getTextureManager().getTexture(made) instanceof net.minecraft.client.renderer.texture.DynamicTexture d ? d.getPixels() : null;
-            // (inventory.png: its outline at 0, 5; its light grey at 5, 5; a slot's grey at 85, 70, its shadow at 85, 61. ABGR.)
-            check("...its window black, its edge white, its slots dark with a white edge", pixels != null
-                    && pixels.getPixelRGBA(0, 5) == 0xFFFFFFFF && pixels.getPixelRGBA(5, 5) == 0xFF000000
-                    && pixels.getPixelRGBA(85, 70) == 0xFF262626 && pixels.getPixelRGBA(85, 61) == 0xFFFFFFFF);
+            // (inventory.png: its outline at 0, 5; its corner at 0, 0; its light grey at 5, 5; a slot's grey at 85, 70, its shadow at 85, 61. ABGR.)
+            check("...its window black, its edge white and square, its slots dark with a dim edge", pixels != null
+                    && pixels.getPixelRGBA(0, 5) == 0xFFFFFFFF && pixels.getPixelRGBA(0, 0) == 0xFFFFFFFF && pixels.getPixelRGBA(5, 5) == 0xFF000000
+                    && pixels.getPixelRGBA(85, 70) == 0xFF242424 && pixels.getPixelRGBA(85, 61) == 0xFF3A3A3A);
+            check("...laid out in windows of OMORI's, its drawings beginning at its armor's row", com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) == 7);
             ResourceLocation atlas = com.omori.omorimod.client.OmoriGuiStyle.texture(com.omori.omorimod.client.OmoriGuiStyle.GUI_ATLAS);
             var button = mc.getGuiSprites().getSprite(ResourceLocation.withDefaultNamespace("widget/button"));
             var atlasPixels = mc.getTextureManager().getTexture(atlas) instanceof net.minecraft.client.renderer.texture.DynamicTexture d ? d.getPixels() : null;
             LOGGER.info("[OMORITEST] the GUI sprites drawn from {}; a button's middle {}, its edge {}", atlas,
                     atlasPixels == null ? "-" : Integer.toHexString(atlasPixels.getPixelRGBA(button.getX() + 5, button.getY() + 5)),
                     atlasPixels == null ? "-" : Integer.toHexString(atlasPixels.getPixelRGBA(button.getX(), button.getY() + 5)));
-            check("the GUI sprites too: a button black with a grey edge", atlas.getNamespace().equals("omori") && atlasPixels != null
+            check("the GUI sprites too: a button black with a white edge", atlas.getNamespace().equals("omori") && atlasPixels != null
                     && atlasPixels.getPixelRGBA(button.getX() + 5, button.getY() + 5) == 0xFF000000
-                    && atlasPixels.getPixelRGBA(button.getX(), button.getY() + 5) == 0xFFA0A0A0);
+                    && atlasPixels.getPixelRGBA(button.getX(), button.getY() + 5) == 0xFFFFFFFF);
             check("its dark grey words white", com.omori.omorimod.client.OmoriGuiStyle.color(0xFF404040) == 0xFFFFFFFF
                     && com.omori.omorimod.client.OmoriGuiStyle.color(0xFF123456) == 0xFF123456);
             // (The mouse over the sword, first in the hotbar: its tooltip.)
@@ -3035,6 +3036,141 @@ final class ForestMariDefeatTests {
             }
             mc.player.closeContainer();
         });
+        serverCheck(1, "an anvil opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.AnvilScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_anvil.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "an enchanting table opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.EnchantmentScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_enchanting_table.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a brewing stand opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.BREWING_STAND.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.BrewingStandScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_brewing_stand.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a smithing table opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.SMITHING_TABLE.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.SmithingScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_smithing_table.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a stonecutter opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.STONECUTTER.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.StonecutterScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_stonecutter.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a loom opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.LOOM.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.LoomScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_loom.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a hopper opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.HOPPER.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.HopperScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_hopper.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a grindstone opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.GRINDSTONE.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.GrindstoneScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_grindstone.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a cartography table opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.CARTOGRAPHY_TABLE.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.CartographyTableScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_cartography_table.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a crafter opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.CRAFTER.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.CrafterScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_crafter.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a dispenser opened", player -> {
+            BlockPos pos = new BlockPos(1002, -60, 1003);
+            player.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.DISPENSER.defaultBlockState());
+            player.level().getBlockState(pos).useWithoutItem(player.level(), player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            return true;
+        });
+        step(10, () -> check("...its screen, in windows", mc.screen instanceof net.minecraft.client.gui.screens.inventory.DispenserScreen
+                && com.omori.omorimod.client.OmoriWindows.topForTests(mc.screen.getClass()) >= 0));
+        step(1, () -> screenshot("omoritest_guis_dispenser.png"));
+        step(1, () -> mc.player.closeContainer());
+        serverCheck(1, "(gone)", player -> player.level().setBlockAndUpdate(new BlockPos(1002, -60, 1003), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+        serverCheck(1, "a big chest opened", player -> {
+            player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, p) -> net.minecraft.world.inventory.ChestMenu.sixRows(id, inv),
+                    net.minecraft.network.chat.Component.literal("Large Chest")));
+            return true;
+        });
+        step(10, () -> screenshot("omoritest_guis_big_chest.png"));
+        step(1, () -> mc.player.closeContainer());
+        step(5, () -> mc.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options)));
+        step(5, () -> screenshot("omoritest_guis_options.png"));
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(null, mc.options)));
+        step(5, () -> screenshot("omoritest_guis_keys.png"));
+        step(1, () -> mc.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(mc.player.connection.getAdvancements())));
+        step(10, () -> screenshot("omoritest_guis_advancements.png"));
+        step(1, () -> mc.setScreen(null));
         // The pause menu: the mouse over its first button, OMORI's hand by it.
         step(5, () -> mc.setScreen(new PauseScreen(true)));
         step(5, () -> mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.AbstractButton).findFirst()
@@ -3094,6 +3230,39 @@ final class ForestMariDefeatTests {
         });
         step(5, () -> screenshot("omoritest_red_space_up.png"));
         step(1, () -> check("...its music", mc.getMusicManager().isPlayingMusic(com.omori.omorimod.client.RedSpaceClient.MUSIC)));
+        // The arms round it, behind it: not in its own eyes; seen by itself in third person, from behind
+        // and from before; behind another OMORI, turned to whoever looks, from each side and from above.
+        step(1, () -> check("the arms: none in its own eyes", com.omori.omorimod.client.RedSpaceClient.roundForTests == 0));
+        step(1, () -> {
+            mc.player.setXRot(8);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        });
+        step(10, () -> check("...round itself in F5", com.omori.omorimod.client.RedSpaceClient.roundForTests == 1));
+        step(1, () -> screenshot("omoritest_red_space_f5_back.png"));
+        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        step(10, () -> screenshot("omoritest_red_space_f5_front.png"));
+        step(1, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        serverCheck(1, "another OMORI there", player -> {
+            Vec3 at = player.position().add(Vec3.directionFromRotation(0, player.getYRot()).scale(5));
+            var other = com.omori.omorimod.testplayer.TestPlayers.put(player.serverLevel(), at, player.getYRot() + 180);
+            player.server.getCommands().performPrefixedCommand(player.server.createCommandSourceStack(), "class " + other.getGameProfile().getName() + " omori");
+            return com.omori.omorimod.juice.JuiceUtil.isOmori(other);
+        });
+        step(1, () -> mc.player.setXRot(0));
+        step(20, () -> check("...the arms round it", com.omori.omorimod.client.RedSpaceClient.roundForTests == 1));
+        step(1, () -> screenshot("omoritest_red_space_other.png"));
+        for (int side = 0; side < 4; side++) {
+            int n = side;
+            step(1, () -> {
+                Vec3 at = mc.player.position().add(Vec3.directionFromRotation(0, mc.player.getYRot()).scale(5));
+                double turn = Math.toRadians(mc.player.getYRot() + new int[]{0, 90, 40, 200}[n]);
+                double out = new double[]{4.5, 4.5, 3, 12}[n], up = new double[]{1.6, 1.6, 5, 2}[n];
+                cameraAt(at.add(-Math.sin(turn) * out, up, Math.cos(turn) * out), at.add(0, 1.1, 0));
+            });
+            step(15, () -> screenshot("omoritest_red_space_other_" + n + ".png"));
+        }
+        serverCheck(1, "(gone)", player -> com.omori.omorimod.testplayer.TestPlayers.removeAll() >= 0);
+        step(1, () -> cameraAt(null, null));
         step(1, () -> mc.player.setXRot(0));
         commands(1, "redspace @s leave");
         serverCheck(20, "...back where it was", player -> player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD

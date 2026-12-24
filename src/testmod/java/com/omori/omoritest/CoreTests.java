@@ -3905,6 +3905,92 @@ final class CoreTests {
         serverUntil(80, "...the ANGRY one there again", player -> tutorialMole.apply(player, "angry") != null);
         commands(1, "effect clear @s");
 
+        section("emotion_chart");
+        // The EMOTION CHART on the way down to BASIL's crops: each OMORI's own, lying there until it takes it; taken: got,
+        // asked whether to look at it now, looked at; in its IMPORTANT things, looked at from there whenever it wants.
+        String chartLine = "headspace.omori.story.emotion_chart.";
+        commands(1, "class @s omori", "gamemode survival", "effect clear @s", "mari reset", "vastforest unlock all", "vastforest story visited",
+                "pocket @s take emotion_chart");
+        step(1, () -> mc.setScreen(null));
+        java.util.function.BiConsumer<Double, Float> chartFrom = (away, pitch) -> serverCheck(1, "(OMORI " + away + " blocks north of it)", player -> {
+            BlockPos spot = com.omori.omorimod.headspace.EmotionChart.spot();
+            player.teleportTo(player.server.getLevel(com.omori.omorimod.headspace.Headspace.levelOf(95)), spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5 - away, 0, pitch);
+            return true;
+        });
+        chartFrom.accept(10.0, 18F);
+        until(200, "the EMOTION CHART lying on the way to the crops", () -> net.minecraft.Util.getMillis() - com.omori.omorimod.client.EmotionChartClient.drawnLying < 200);
+        step(120, () -> mc.gui.getChat().clearMessages(false));
+        step(2, () -> screenshot("omoritest_chart_far.png"));
+        chartFrom.accept(6.0, 25F);
+        step(15, () -> screenshot("omoritest_chart_near.png"));
+        chartFrom.accept(1.8, 42F);
+        step(15, () -> screenshot("omoritest_chart_lying.png"));
+        step(2, () -> {
+            Vec3 at = Vec3.atBottomCenterOf(com.omori.omorimod.headspace.EmotionChart.spot()).add(0, 0.08, 0);
+            double dz = at.z - mc.player.getZ(), dy = at.y - mc.player.getEyeY();
+            mc.player.setYRot(0);
+            mc.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, dz)));
+        });
+        step(2, () -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()));
+        serverUntil(40, "taken: in its IMPORTANT things", player -> com.omori.omorimod.headspace.EmotionChart.has(player)
+                && com.omori.omorimod.pocket.PocketUtil.get(player).items(com.omori.omorimod.pocket.PocketItem.Category.IMPORTANT)
+                .contains(com.omori.omorimod.pocket.PocketItem.EMOTION_CHART));
+        until(80, "...\"You got an EMOTION CHART.\"", () -> sceneLineIs(chartLine + "got"));
+        step(20, () -> screenshot("omoritest_chart_got.png"));
+        advance(chartLine + "got");
+        until(80, "...\"Do you want to look at the EMOTION CHART now?\"", () -> sceneLineIs(chartLine + "look"));
+        step(30, () -> screenshot("omoritest_chart_ask.png"));
+        advance(chartLine + "look");
+        until(60, "...YES: looked at", () -> mc.screen instanceof com.omori.omorimod.client.EmotionChartScreen);
+        step(20, () -> {
+            check("...all of it seen", mc.screen instanceof com.omori.omorimod.client.EmotionChartScreen chart && chart.shown() == 1);
+            screenshot("omoritest_chart_seen.png");
+        });
+        step(1, () -> press(GLFW.GLFW_KEY_X));
+        until(40, "...left: back in the world", () -> mc.screen == null);
+        step(5, () -> check("...not lying there any more for it", !com.omori.omorimod.headspace.EmotionChart.there(mc.player)
+                && net.minecraft.Util.getMillis() - com.omori.omorimod.client.EmotionChartClient.drawnLying > 200));
+        // From its POCKET's IMPORTANT things, whenever it wants; left, back in the menu where it was.
+        step(1, OmoriMenuScreen::open);
+        step(5, () -> press(GLFW.GLFW_KEY_RIGHT));
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        step(1, () -> press(GLFW.GLFW_KEY_DOWN));
+        step(1, () -> press(GLFW.GLFW_KEY_DOWN));
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        int[] chartAt = new int[1];
+        step(1, () -> chartAt[0] = com.omori.omorimod.pocket.PocketUtil.get(mc.player).items(com.omori.omorimod.pocket.PocketItem.Category.IMPORTANT)
+                .indexOf(com.omori.omorimod.pocket.PocketItem.EMOTION_CHART));
+        step(3, () -> LOGGER.info("[OMORITEST] the chart is number {} of IMPORTANT", chartAt[0]));
+        step(3, () -> screenshot("omoritest_chart_pocket.png"));
+        step(3, () -> {
+            for (int i = 0; i < chartAt[0] / 2; i++) press(GLFW.GLFW_KEY_DOWN);
+            if (chartAt[0] % 2 == 1) press(GLFW.GLFW_KEY_RIGHT);
+        });
+        step(3, () -> screenshot("omoritest_chart_pocket_2.png"));
+        step(1, () -> press(GLFW.GLFW_KEY_Z));
+        step(3, () -> check("used in the POCKET: looked at", mc.screen instanceof com.omori.omorimod.client.EmotionChartScreen));
+        step(20, () -> press(GLFW.GLFW_KEY_ESCAPE));
+        until(40, "...left: back in the menu", () -> mc.screen instanceof OmoriMenuScreen);
+        step(1, () -> mc.setScreen(null));
+        // Its item: into the POCKET when it isn't there.
+        commands(1, "pocket @s take emotion_chart", "give @s omori:emotion_chart");
+        serverCheck(5, "(the item in hand)", player -> {
+            return player.getInventory().contains(new net.minecraft.world.item.ItemStack(com.omori.omorimod.item.ModItems.EMOTION_CHART.get()))
+                    && !com.omori.omorimod.headspace.EmotionChart.has(player);
+        });
+        step(5, () -> {
+            for (int i = 0; i < 9; i++) {
+                if (mc.player.getInventory().getItem(i).is(com.omori.omorimod.item.ModItems.EMOTION_CHART.get())) mc.player.getInventory().selected = i;
+            }
+        });
+        step(10, () -> screenshot("omoritest_chart_item.png"));
+        step(1, () -> mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+        serverUntil(20, "its item used: in the POCKET, the item gone", player -> com.omori.omorimod.headspace.EmotionChart.has(player)
+                && player.getMainHandItem().isEmpty());
+        step(1, () -> mc.player.getInventory().selected = 0);
+        commands(1, "execute in minecraft:overworld run tp @s 1000.5 -60 1000.5 0 0");
+        step(40, () -> check("(back)", mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD));
+
         section("kite");
         // KITE KID's kite in PINWHEEL FOREST: each OMORI's own, lying there afraid until it takes it; taken ("Mari?" there):
         // its lines, in its IMPORTANT things. Then falling from high up OMORI holds it up (left arm, slow falling), folding it

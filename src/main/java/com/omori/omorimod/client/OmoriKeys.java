@@ -98,7 +98,7 @@ public final class OmoriKeys {
     /** OMORI's own screens and scenes, and any scene played as a film (Cinematic): no crosshair, no hotbar, nothing. */
     private static boolean hidesHud() {
         Screen screen = Minecraft.getInstance().screen;
-        return screen instanceof OmoriMenuScreen || screen instanceof HangmanScreen || screen instanceof KeyPickupScreen
+        return screen instanceof OmoriMenuScreen || screen instanceof EmotionChartScreen || screen instanceof HangmanScreen || screen instanceof KeyPickupScreen
                 || screen instanceof WhiteSpaceIntroScreen || screen instanceof SceneScreen || Cinematic.playing();
     }
 }

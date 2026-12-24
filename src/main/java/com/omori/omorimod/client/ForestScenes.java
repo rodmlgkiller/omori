@@ -55,6 +55,7 @@ final class ForestScenes extends SceneScreen {
             case "kite_look" -> screen.kiteLook();
             case "kite" -> screen.kiteTaken(false);
             case "kite_mari" -> screen.kiteTaken(true);
+            case com.omori.omorimod.headspace.EmotionChart.BEAT -> screen.emotionChart();
             case "pier_figure" -> screen.pierFigure();
             case "heights" -> screen.fearOvercome("heights");
             case "spiders" -> screen.fearOvercome("spiders");
@@ -195,6 +196,19 @@ final class ForestScenes extends SceneScreen {
         if (mari) {
             then(message(storyLine("kite.mari")));
         }
+    }
+
+    /** The EMOTION CHART taken (headspace/EmotionChart), as in OMORI: got, and whether to look at it now; YES, looked at. */
+    private void emotionChart() {
+        Component chart = com.omori.omorimod.item.EmotionChartItem.chart();
+        then(wait(5), sound(ModSounds.EMOTION_CHART_GOT, 1), message(Component.translatable(STORY + "emotion_chart.got", chart)),
+                message(Component.translatable(STORY + "emotion_chart.look", chart), List.of(line("yes"), line("no")), 1, choice -> {
+                    if (choice == 0) {
+                        // (Once this scene is over: the last thing in it.)
+                        Minecraft mc = Minecraft.getInstance();
+                        then(call(() -> mc.tell(() -> EmotionChartScreen.open(null))));
+                    }
+                }));
     }
 
     /** HECTOR's "..." said slowly: each dot a third of a second. */

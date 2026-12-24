@@ -16,9 +16,9 @@ import java.util.function.Function;
  */
 final class OmoriGuiColors {
 
-    static final int BLACK = 0xFF000000, WHITE = 0xFFFFFFFF, DARK = 0xFF262626, MID = 0xFF5A5A5A, EDGE = 0xFFA0A0A0, DIM = 0xFF505050;
+    static final int BLACK = 0xFF000000, WHITE = 0xFFFFFFFF, DARK = 0xFF242424, MID = 0xFF5A5A5A, EDGE = 0xFFA0A0A0, DIM = 0xFF505050, FRAME = 0xFF3A3A3A;
     /** A window and a slot pointed at. */
-    private static final int BLACK_POINTED = 0xFF2E2E2E, DARK_POINTED = 0xFF4A4A4A;
+    private static final int BLACK_POINTED = 0xFF343434, DARK_POINTED = 0xFF4A4A4A;
     /** A recipe that can't be made (and pointed at). */
     private static final int UNABLE = 0xFF3A1C1C, UNABLE_POINTED = 0xFF5A2E2E;
     /** The hotbar's black, as see-through as Minecraft's. */
@@ -31,6 +31,8 @@ final class OmoriGuiColors {
     /** The hotbar's slots: the first one's item's left (and top), one every... */
     private static final int HOTBAR_ITEM = 3, HOTBAR_STEP = 20;
     private static final String POINTED = "_highlighted";
+    /** A colour in a picture this many times is a panel's. */
+    private static final int PANEL = 200;
 
     private OmoriGuiColors() {
     }
@@ -39,6 +41,7 @@ final class OmoriGuiColors {
     static boolean texture(int[] px, int w, int h) {
         if (!mostlyMinecrafts(px)) return false;
         window(px, w, h, false);
+        panels(px);
         return true;
     }
 
@@ -51,12 +54,16 @@ final class OmoriGuiColors {
             case "hud/hotbar" -> hotbar(px, w, h);
             case "hud/hotbar_selection" -> selection(px, w, h);
             case "hud/hotbar_offhand_left", "hud/hotbar_offhand_right" -> glass(px, w, h);
-            case "widget/button", "widget/slider", "widget/text_field" -> box(px, w, h, BLACK, EDGE);
-            case "widget/button_highlighted", "widget/slider_highlighted", "widget/text_field_highlighted" -> box(px, w, h, BLACK, WHITE);
+            case "widget/button", "widget/slider", "widget/text_field" -> box(px, w, h, BLACK, WHITE);
+            case "widget/button_highlighted", "widget/slider_highlighted", "widget/text_field_highlighted" -> box(px, w, h, BLACK_POINTED, WHITE);
             case "widget/button_disabled" -> box(px, w, h, BLACK, DIM);
+            // (An anvil's name, an enchanting table's three: as buttons.)
+            case "container/anvil/text_field", "container/enchanting_table/enchantment_slot" -> box(px, w, h, BLACK, WHITE);
+            case "container/enchanting_table/enchantment_slot_highlighted" -> box(px, w, h, BLACK_POINTED, WHITE);
+            case "container/anvil/text_field_disabled", "container/enchanting_table/enchantment_slot_disabled" -> box(px, w, h, BLACK, DIM);
             case "widget/slider_handle" -> box(px, w, h, EDGE, WHITE);
             case "widget/slider_handle_highlighted" -> box(px, w, h, WHITE, WHITE);
-            case "widget/checkbox", "widget/checkbox_selected" -> checkbox(px, w, h, EDGE);
+            case "widget/checkbox", "widget/checkbox_selected" -> checkbox(px, w, h, WHITE);
             case "widget/checkbox_highlighted", "widget/checkbox_selected_highlighted" -> checkbox(px, w, h, WHITE);
             case "container/inventory/effect_background_large", "container/inventory/effect_background_small" -> window(px, w, h, false);
             // The recipe book's recipes that can't be made: in its reds, as the ones that can (their red frame kept).
@@ -79,6 +86,9 @@ final class OmoriGuiColors {
                         || name.contains("scroller") || name.contains("trade_arrow")) {
                     return false;
                 }
+                if (name.startsWith("container/") && name.contains("slot") && !name.endsWith(POINTED) && mostlyMinecrafts(px)) {
+                    return clear(px, w, h);
+                }
                 if (name.contains("progress") || name.endsWith("/bubbles")) {
                     onWindow(px);
                     return true;
@@ -95,8 +105,49 @@ final class OmoriGuiColors {
         return true;
     }
 
+    /** A container's texture's slots (without frames) and drawings alone, nothing of its window; whether it was (as texture). */
+    static boolean clear(int[] px, int w, int h) {
+        if (!mostlyMinecrafts(px)) return false;
+        int[] was = px.clone();
+        window(px, w, h, false);
+        panels(px);
+        for (int i = 0; i < px.length; i++) {
+            int c = rgb(was[i]);
+            // (What is black inside, as the player's picture's, stays; the edge, its bevel and the window go.)
+            if (!seen(was[i]) || c == WINDOW || (c == LIGHT || c == SHADOW || c == OUTLINE) && (px[i] == WHITE || px[i] == BLACK)
+                    && !(c == OUTLINE && px[i] == BLACK && !corner(was, px, w, h, i))) px[i] = 0;
+        }
+        return true;
+    }
+
+    /** Whether a black pixel is a window's round corner's, made square ({@link #square}): next to nothing in the picture as it was. */
+    private static boolean corner(int[] was, int[] px, int w, int h, int i) {
+        return nearNothing(was, w, h, i % w, i / w);
+    }
+
+    /** The big panels in dull browns (an enchanting table's, a loom's, a stonecutter's, an anvil's name's): dark, as slots. */
+    static void panels(int[] px) {
+        java.util.Map<Integer, Integer> many = new java.util.HashMap<>();
+        for (int c : px) if (seen(c)) many.merge(rgb(c), 1, Integer::sum);
+        for (int i = 0; i < px.length; i++) {
+            if (!seen(px[i]) || grey(px[i]) || level(px[i]) > 0x90 || many.get(rgb(px[i])) < PANEL) continue;
+            int c = px[i];
+            if ((c >> 16 & 255) - (c & 255) < 64) px[i] = c & 0xFF000000 | DARK & 0xFFFFFF;
+        }
+        // (Their brown edges, as the slots' frames.)
+        for (int i = 0; i < px.length; i++) {
+            if (!seen(px[i]) || grey(px[i]) || level(px[i]) > 0x90 || (px[i] >> 16 & 255) - (px[i] & 255) >= 64) continue;
+            for (int d : new int[]{-1, 1, -256, 256}) {
+                if (i + d >= 0 && i + d < px.length && rgb(px[i + d]) == (DARK & 0xFFFFFF)) {
+                    px[i] = px[i] & 0xFF000000 | FRAME & 0xFFFFFF;
+                    break;
+                }
+            }
+        }
+    }
+
     /**
-     * A window: its outline and the bevel next to it white (OMORI's edge), the rest of its bevel and its light grey
+     * A window: its outline white (OMORI's edge, square), its bevel and its light grey
      * black; its slots dark, the empty drawings on it (in the slots' grey, touching its light grey) grey; the light and
      * shadow round its slots and panels white; black boxes in it black. Pointed at, its black and its slots lighter.
      */
@@ -165,16 +216,54 @@ final class OmoriGuiColors {
             if (!seen(c)) continue;
             int to = switch (rgb(c)) {
                 case OUTLINE -> outline[i] ? WHITE : BLACK;
-                case SLOT_SHADOW -> edge(px, w, h, i % w, i / w) ? WHITE : dark;
-                case SHADOW -> dist[i] == 1 ? WHITE : dist[i] == 2 ? black : MID;
-                case SLOT -> drawing.get(piece[i]) ? MID : dark;
-                case WINDOW -> dist[i] == 1 ? WHITE : black;
-                case LIGHT -> dist[i] == 2 ? black : WHITE;
+                case SLOT_SHADOW -> edge(px, w, h, i % w, i / w) ? FRAME : dark;
+                case SHADOW -> dist[i] <= 2 ? black : MID;
+                // (A pixel alone: the corner where a slot's dark and light edges meet.)
+                case SLOT -> alone(px, w, h, i % w, i / w) ? FRAME : drawing.get(piece[i]) ? MID : dark;
+                case WINDOW -> black;
+                case LIGHT -> dist[i] <= 2 ? black : FRAME;
                 default -> c;
             };
             out[i] = c & 0xFF000000 | to & 0xFFFFFF;
         }
+        square(px, outline, out, w, h, black);
         System.arraycopy(out, 0, px, 0, n);
+    }
+
+    /** A window's round corners made square, as OMORI's. */
+    private static void square(int[] px, boolean[] outline, int[] out, int w, int h, int black) {
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x;
+                for (int k = 0; k < 4; k++) {
+                    int sx = (k & 1) == 0 ? -1 : 1, sy = (k & 2) == 0 ? -1 : 1;
+                    // (Cut by two: a black pixel in from the corner, the edges beginning two along.)
+                    if (outline[i] && inside(x + sx, y + sy, w, h) && inside(x - sx, y - sy, w, h)
+                            && !seen(px[i + sx]) && !seen(px[i + sy * w]) && !seen(px[i + sx + sy * w])
+                            && outline[i + sx - sy * w] && outline[i - sx + sy * w]) {
+                        out[i + sx] = out[i + sy * w] = out[i + sx + sy * w] = WHITE;
+                        out[i] = out[i] & 0xFF000000 | black & 0xFFFFFF;
+                    }
+                    // (Cut by one.)
+                    if (!seen(px[i]) && inside(x - sx, y - sy, w, h) && outline[i - sx] && outline[i - sy * w]
+                            && !outline[i - sx - sy * w] && seen(px[i - sx - sy * w])) {
+                        out[i] = WHITE;
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean alone(int[] px, int w, int h, int x, int y) {
+        for (int k = 0; k < 4; k++) {
+            int nx = x + DX[k], ny = y + DY[k];
+            if (nx >= 0 && ny >= 0 && nx < w && ny < h && is(px[ny * w + nx], SLOT)) return false;
+        }
+        return true;
+    }
+
+    private static boolean inside(int x, int y, int w, int h) {
+        return x >= 0 && y >= 0 && x < w && y < h;
     }
 
     /** What is drawn over a window (an arrow filling up, a flame): the window's grey black, the slots' grey (its outline) grey. */

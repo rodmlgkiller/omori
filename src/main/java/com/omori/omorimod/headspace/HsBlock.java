@@ -18,13 +18,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The Vast Forest's invisible blocks (the maps' art is drawn by HeadspaceAnchor's renderer): its floor, the forest
  * and things nobody walks through, and the ones used: the mirror (looked at), the signpost (read), a picnic's food
  * (eaten), a bench (sat on), the RECYCLING MACHINE (its list), what says something in BLACK SPACE's sequences (talked
- * to), KITE KID's kite (taken, by each OMORI for itself: Kite), the FOGGY BRIDGE's pier's walkways that come and go
+ * to), KITE KID's kite and the EMOTION CHART (taken, by each OMORI for itself: Kite, EmotionChart), the FOGGY BRIDGE's pier's walkways that come and go
  * (walked on where they are there for each: FoggyPier).
  */
 public class HsBlock extends Block {
 
     public enum Kind {
-        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE, PIER,
+        PLAIN, MIRROR, SIGN, PICNIC, BENCH, MAILBOX, STAGE, TALK, TALK_WALL, RECYCLE, KITE, CHART, PIER,
         /**
          * The playground's frames (PlaygroundFrames) and the station by it (StopParts): shaped as built there
          * (Headspace.frameShape); the slide gone up and down, the station's bench sat on.
@@ -75,6 +75,7 @@ public class HsBlock extends Block {
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             case KITE -> Kite.shape(context);
+            case CHART -> EmotionChart.shape(context);
             case FRAME -> Headspace.frameShape(pos);
         };
     }
@@ -83,7 +84,7 @@ public class HsBlock extends Block {
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, true), POST);
-            case PICNIC, TALK, KITE -> Shapes.empty();
+            case PICNIC, TALK, KITE, CHART -> Shapes.empty();
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             case PIER -> FoggyPier.wall(context, pos);
@@ -115,7 +116,7 @@ public class HsBlock extends Block {
      */
     @Override
     public boolean hasDynamicShape() {
-        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || kind == Kind.BUILT || kind == Kind.TALK || kind == Kind.TALK_WALL || super.hasDynamicShape();
+        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.CHART || kind == Kind.PIER || kind == Kind.FRAME || kind == Kind.BUILT || kind == Kind.TALK || kind == Kind.TALK_WALL || super.hasDynamicShape();
     }
 
     @Override
@@ -156,6 +157,7 @@ public class HsBlock extends Block {
                 case RECYCLE -> com.omori.omorimod.recycle.RecycleMachine.open(serverPlayer);
                 case TALK, TALK_WALL -> com.omori.omorimod.blackspace.BlackSpace.talk(serverPlayer, pos);
                 case KITE -> Kite.take(serverPlayer);
+                case CHART -> EmotionChart.take(serverPlayer);
                 case FRAME -> {
                     net.minecraft.world.phys.Vec3 seat = Headspace.stopSeat(hit.getLocation());
                     if (seat != null) {

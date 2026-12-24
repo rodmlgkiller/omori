@@ -49,9 +49,9 @@ import java.util.Map;
  *     HEART and JUICE there is, how near it is.</li>
  *     <li>Its knife: the PERFECT one's goes the moment someone is in its reach (the user's: "que tenga el tiempo de reaccion
  *     perfecto que tenia antes"); the other's not before a player would have seen them (REACTS).</li>
- *     <li>Follow-ups: of the three it has for what it feels, by its ENERGY; after each it makes up its mind which it saves up
- *     for ({@link #plan}): the third most often, always so after a lesser one, and never the same lesser one twice running (the
- *     user's: "no suele ahorrar casi nunca [...] al final de la pelea solamente utilizo el mismo follow up una y otra vez"). What a player's hands do of them (FINAL STRIKE's timing, FRENZY's marks, TRICKSHOT's leap, TERMINATE's
+ *     <li>Follow-ups: of the three it has for what it feels it picks one, each as likely as the others, and saves up its ENERGY
+ *     until it can do that one ({@link #plan}; the user's: "haz que tenga un 33% de elegir ahorrar hasta poder tirar ese follow
+ *     up, de esa manera sera un 33% de probabilidad en cada uno"); then it picks again. What a player's hands do of them (FINAL STRIKE's timing, FRENZY's marks, TRICKSHOT's leap, TERMINATE's
  *     lines, MEMENTO MORI's words) it does too: the PERFECT one perfectly, the other as someone good at it does, wrong now and
  *     then.</li>
  * </ul>
@@ -68,8 +68,8 @@ public final class MirrorBrain {
     private static final int REACTS = 6, REACTS_MORE = 4;
     /** How often the IMPERFECT one gets each right: FINAL STRIKE's cuts, FRENZY's marks, TRICKSHOT's leap, TERMINATE's lines, a phrase of MEMENTO MORI's at the first go. */
     private static final float TIMES = 0.86F, MARKS = 0.975F, LEAPS = 0.9F, LINES = 0.85F, TYPES = 0.88F;
-    /** It saves up for no longer than this (ticks): then for the one under that. */
-    private static final int PATIENCE = 1600;
+    /** With the ENERGY for the one it picked, how long it waits for the moment to do it (ticks) before it picks again. */
+    private static final int PATIENCE = 600;
     /** Between a skill and the next at least so long, and up to so much more (ticks). */
     private static final int SKILL_EVERY = 55, SKILL_MORE = 45;
 
@@ -78,15 +78,14 @@ public final class MirrorBrain {
     @Nullable
     private ServerPlayer foe;
     private int ticks, side = 1, sideFor, nextSkill = 40, nextFollowUp = 60, nextItem = 30, flees, dodges, stuck, detour, detours, driven, word;
-    private int inReach, reacts, plan = 2, planFor = PATIENCE, wordIn;
+    private int inReach, reacts, plan = -1, planFor = PATIENCE, wordIn;
     private boolean slips;
     @Nullable
     private FollowUp drives;
-    /** The last follow-up it did. */
-    @Nullable
-    private FollowUp last;
     /** (For tests: those it has done, in order.) */
     public final java.util.List<FollowUp> usedForTests = new java.util.ArrayList<>();
+    /** (For tests: which of its three each was.) */
+    public final java.util.List<Integer> tiersForTests = new java.util.ArrayList<>();
     /** Running off to have room for the follow-up it has saved up for: so many ticks more; not again before then. */
     private int room, roomAgain;
     private static final int ROOM = 40, ROOM_AGAIN = 160;
@@ -460,37 +459,41 @@ public final class MirrorBrain {
         }
         int energy = OmoriBattle.energy(self);
         FollowUp[] set = FollowUp.of(EmotionUtil.get(self));
-        FollowUp what = null;
-        if (energy >= set[2].energy(self) && FollowUps.why(self, set[2]) == null) {
-            what = switch (set[2]) {
-                case FINAL_STRIKE -> far < 6 ? set[2] : null;
-                case FRENZY -> far > 4 && far < 16 ? set[2] : null;
+        if (plan < 0) {
+            plan = pick(random());
+            planFor = PATIENCE;
+        }
+        FollowUp wants = set[plan], what = null;
+        if (energy >= wants.energy(self) && FollowUps.why(self, wants) == null) {
+            what = switch (wants) {
+                case SPRINT -> far > 6 ? wants : null;
+                case TRIP -> far < 9 ? wants : null;
+                case TRICKSHOT -> far > HappyFollowUps.TRICKSHOT_NEAREST + 1 && far < 40 ? wants : null;
+                case LACERATION -> far < 2.8 ? wants : null;
+                case STABBING_STANCE -> far < 6 ? wants : null;
+                case DEFENSIVE_RECOVERY -> health() < 0.95F ? wants : null;
+                case FINAL_STRIKE -> far < 6 ? wants : null;
+                case FRENZY -> far > 4 && far < 16 ? wants : null;
                 // (Sat down, or behind its arms, a good while: only with room.)
-                case TERMINATE, MEMENTO_MORI -> far > 8 || health() > 0.6F && far > 5 ? set[2] : null;
-                default -> null;
+                case TERMINATE, MEMENTO_MORI -> far > 8 || health() > 0.6F && far > 5 ? wants : null;
+                default -> far < 5 ? wants : null;
             };
-            if (what == null && room <= 0 && ticks >= roomAgain && set[2] != FollowUp.FINAL_STRIKE && far < 8) {
+            boolean needsRoom = switch (wants) {
+                case SPRINT, TRICKSHOT, FRENZY, TERMINATE, MEMENTO_MORI -> true;
+                default -> false;
+            };
+            if (what == null && room <= 0 && ticks >= roomAgain && needsRoom && far < 8) {
                 // (It has saved up for that one, and there is no room for it: off to make some.)
                 room = ROOM;
                 roomAgain = ticks + ROOM_AGAIN;
             }
+            if (what == null && planFor <= 0) {
+                // (The moment for it doesn't come: another.)
+                plan = -1;
+            }
         } else {
-            // (Too long at it: content with the one under that.)
-            int saves = planFor <= 0 ? Math.max(0, plan - 1) : plan;
-            if (set[0] == FollowUp.DEFENSIVE_RECOVERY && last != set[0] && energy >= 3 && health() < (saves > 0 ? 0.35F : 0.6F)) {
-                what = set[0];
-            } else if (saves < 2 && last != set[1] && energy >= set[1].energy(self) && (saves == 1 || energy >= 5 - random().nextInt(3))) {
-                what = switch (set[1]) {
-                    case TRIP -> far < 9 ? set[1] : null;
-                    case TRICKSHOT -> far > HappyFollowUps.TRICKSHOT_NEAREST + 1 && far < 40 ? set[1] : null;
-                    case LACERATION -> far < 2.8 ? set[1] : null;
-                    case STABBING_STANCE -> far < 6 ? set[1] : null;
-                    default -> null;
-                };
-            }
-            if (saves == 0 && what == null && last != set[0] && energy >= 3 && set[0] != FollowUp.DEFENSIVE_RECOVERY) {
-                what = set[0] == FollowUp.SPRINT ? far > 6 ? set[0] : null : far < 5 ? set[0] : null;
-            }
+            // (Still saving up: it waits for the moment only once it can.)
+            planFor = PATIENCE;
         }
         nextFollowUp = room > 0 ? 1 : 5;
         if (what == null || FollowUps.why(self, what) != null) {
@@ -506,14 +509,16 @@ public final class MirrorBrain {
         }
         did(Did.FOLLOW_UP);
         room = 0;
-        last = what;
         usedForTests.add(what);
-        // Which it saves up for next: the third of whatever it will feel by then, the second, or none. After a lesser one, the third.
-        float mind = random().nextFloat(), third = perfect() ? 0.8F : 0.7F;
-        plan = what != set[2] || mind < third ? 2 : mind < third + 0.2F ? 1 : 0;
-        planFor = PATIENCE;
+        tiersForTests.add(plan);
+        plan = -1;
         nextFollowUp = 50 + random().nextInt(60);
         return true;
+    }
+
+    /** Which of its three follow-ups it saves up for next: each a third of the times. */
+    public static int pick(net.minecraft.util.RandomSource random) {
+        return random.nextInt(3);
     }
 
     /**

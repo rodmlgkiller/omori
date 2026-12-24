@@ -94,7 +94,9 @@ public enum PocketItem {
     // TV GIRL's REMOTE EXECUTOR, from the RECYCLING MACHINE (tvgirl/RemoteExecutor: equipped in the last hotbar slot).
     KITE("kite", Category.IMPORTANT, ModItems.KITE),
     HECTOR("hector", Category.IMPORTANT, ModItems.HECTOR),
-    REMOTE_EXECUTOR("tv_girls_remote_executor", Category.IMPORTANT, ModItems.TV_GIRLS_REMOTE_EXECUTOR);
+    REMOTE_EXECUTOR("tv_girls_remote_executor", Category.IMPORTANT, ModItems.TV_GIRLS_REMOTE_EXECUTOR),
+    // HERO's guide of the EMOTIONS, found on the way to BASIL's crops (headspace/EmotionChart); used, it is looked at.
+    EMOTION_CHART("emotion_chart", Category.IMPORTANT, ModItems.EMOTION_CHART);
 
     public enum Category { SNACKS, TOYS, IMPORTANT }
 

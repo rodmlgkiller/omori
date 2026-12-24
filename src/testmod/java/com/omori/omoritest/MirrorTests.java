@@ -141,11 +141,12 @@ final class MirrorTests {
             // Its ENERGY as a fight gives it, HEART low as at a fight's end: what it does with it.
             serverCheck(1, "low, no ENERGY", player -> {
                 two[n].brain().usedForTests.clear();
+                two[n].brain().tiersForTests.clear();
                 EmotionUtil.setAndSync(two[n], Emotion.NEUTRAL);
                 OmoriBattle.setEnergyForTests(two[n], 0);
                 return true;
             });
-            serverUntil(2600, "...five follow-ups on: mostly saved up for the third, no lesser one twice running", player -> {
+            serverUntil(3600, "...six follow-ups on: not the same all the time, each one it had picked and saved up for", player -> {
                 player.setHealth(player.getMaxHealth());
                 com.omori.omorimod.battle.PlotArmor.restore(player);
                 two[n].setHealth(two[n].getMaxHealth() * 0.18F);
@@ -153,16 +154,19 @@ final class MirrorTests {
                     OmoriBattle.setEnergyForTests(two[n], Math.min(10, OmoriBattle.energy(two[n]) + 1));
                 }
                 var used = two[n].brain().usedForTests;
-                if (used.size() < 5) {
+                if (used.size() < 6) {
                     return false;
                 }
-                long thirds = used.stream().filter(u -> u.energy(Emotion.HAPPY) == 10 || u == com.omori.omorimod.followup.FollowUp.FINAL_STRIKE).count();
-                boolean twice = false;
-                for (int k = 1; k < used.size(); k++) {
-                    twice |= used.get(k) == used.get(k - 1) && used.get(k).energy(Emotion.HAPPY) < 10 && used.get(k) != com.omori.omorimod.followup.FollowUp.FINAL_STRIKE;
+                var tiers = two[n].brain().tiersForTests;
+                boolean right = true;
+                for (int k = 0; k < used.size(); k++) {
+                    int kth = k;
+                    right &= java.util.Arrays.stream(Emotion.values()).anyMatch(e -> com.omori.omorimod.followup.FollowUp.of(e)[tiers.get(kth)] == used.get(kth));
                 }
-                LOGGER.info("[OMORITEST] {}: {} ({} of them the third)", two[n].version(), used, thirds);
-                return thirds >= 2 && !twice;
+                int[] picked = new int[3];
+                for (int k = 0; k < 9000; k++) picked[MirrorBrain.pick(two[n].getRandom())]++;
+                LOGGER.info("[OMORITEST] {}: {} (which of its three: {}); picked of 9000 {}", two[n].version(), used, tiers, picked);
+                return right && new java.util.HashSet<>(tiers).size() >= 2 && java.util.Arrays.stream(picked).allMatch(c -> Math.abs(c - 3000) < 200);
             });
             serverCheck(1, "beaten", player -> {
                 MirrorBrain.holdForTests = true;

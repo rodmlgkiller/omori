@@ -34,7 +34,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Every screen in the style of OMORI's menu (OmoriMenuScreen: black windows with a white edge, white words) while the
+ * The pictures of every screen (how the screens are laid out: OmoriWindows) in the style of OMORI's menu
+ * (OmoriMenuScreen: black windows with a white edge, white words) while the
  * player is an OMORI (OmoriClientConfig.omoriGuis): Minecraft's container screens (and other mods' in its style), the
  * recipe book, the advancements' window, buttons, sliders, text fields, checkboxes, the hotbar, tooltips. What they
  * draw is drawn from OMORI versions of their pictures (GuiGraphicsMixin, OmoriGuiColors), made from the ones loaded,
@@ -62,6 +63,11 @@ public final class OmoriGuiStyle {
 
     /** The textures made (the loaded one -> OMORI's; the same if it isn't in Minecraft's style). */
     private static final Map<ResourceLocation, ResourceLocation> MADE = new HashMap<>();
+    /** The containers' textures without their windows (OmoriWindows draws those), and where what is left begins. */
+    private record Clear(ResourceLocation made, int top, boolean[] rows) {
+    }
+
+    private static final Map<ResourceLocation, Clear> CLEAR = new HashMap<>();
     /** The atlas's sprites its OMORI version was made from (a new map each time it is put together again). */
     private static Object atlasFrom;
     private static boolean atlasMade;
@@ -87,6 +93,12 @@ public final class OmoriGuiStyle {
         }
         if (texture.getNamespace().equals(OmoriMod.MOD_ID) || !starts(texture.getPath(), TEXTURES)) {
             return texture;
+        }
+        if (OmoriWindows.overWindows() && texture.getPath().startsWith(TEXTURES[0])) {
+            Clear clear = CLEAR.computeIfAbsent(texture, OmoriGuiStyle::makeClear);
+            OmoriWindows.seen(clear.top(), clear.rows());
+            windowDrawn |= clear.top() >= 0;
+            return clear.made();
         }
         ResourceLocation made = MADE.computeIfAbsent(texture, OmoriGuiStyle::make);
         if (made != texture) {
@@ -125,6 +137,33 @@ public final class OmoriGuiStyle {
         } catch (Exception e) {
             LOGGER.warn("OMORI's screens: couldn't draw {} again", texture, e);
             return texture;
+        }
+    }
+
+    /** A container's texture with nothing but its slots and drawings, if it is in Minecraft's style. */
+    private static Clear makeClear(ResourceLocation texture) {
+        try (InputStream in = Minecraft.getInstance().getResourceManager().open(texture)) {
+            NativeImage image = NativeImage.read(in);
+            int w = image.getWidth(), h = image.getHeight();
+            int[] px = pixels(image, 0, 0, w, h);
+            if (!OmoriGuiColors.clear(px, w, h)) {
+                image.close();
+                return new Clear(texture, -1, new boolean[0]);
+            }
+            put(image, px, 0, 0, w, h);
+            // Which of its rows have something drawn (within a container's width), and the first.
+            boolean[] rows = new boolean[h];
+            int top = -1;
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < Math.min(w, 176); x++) rows[y] |= px[y * w + x] >>> 24 != 0;
+                if (rows[y] && top < 0) top = y;
+            }
+            ResourceLocation made = OmoriSprites.rl("gui_clear/" + texture.getNamespace() + "/" + texture.getPath());
+            Minecraft.getInstance().getTextureManager().register(made, new DynamicTexture(image));
+            return new Clear(made, Math.max(0, top), rows);
+        } catch (Exception e) {
+            LOGGER.warn("OMORI's screens: couldn't clear {}", texture, e);
+            return new Clear(texture, -1, new boolean[0]);
         }
     }
 
@@ -211,6 +250,8 @@ public final class OmoriGuiStyle {
     private static void hands(GuiGraphics graphics, List<? extends GuiEventListener> children, int mouseX, int mouseY, int depth) {
         for (GuiEventListener child : children) {
             if (child instanceof AbstractButton button) {
+                // (The pause menu's have theirs in their row.)
+                if (OmoriWindows.row(button)) continue;
                 if (button.visible && button.active && button.getWidth() >= HAND_MIN_WIDTH
                         && (button.isFocused() || button.isMouseOver(mouseX, mouseY))) {
                     graphics.pose().pushPose();
@@ -230,7 +271,7 @@ public final class OmoriGuiStyle {
     @SubscribeEvent
     public static void onTooltipColor(RenderTooltipEvent.Color event) {
         if (active()) {
-            event.setBackground(0xF0000000);
+            event.setBackground(OmoriGuiColors.BLACK);
             event.setBorderStart(OmoriGuiColors.WHITE);
             event.setBorderEnd(OmoriGuiColors.WHITE);
         }
@@ -245,7 +286,11 @@ public final class OmoriGuiStyle {
 
         @SubscribeEvent
         public static void onRegister(RegisterClientReloadListenersEvent event) {
-            event.registerReloadListener((ResourceManagerReloadListener) manager -> MADE.clear());
+            event.registerReloadListener((ResourceManagerReloadListener) manager -> {
+                MADE.clear();
+                CLEAR.clear();
+                OmoriWindows.forget();
+            });
         }
     }
 }

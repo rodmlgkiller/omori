@@ -40,6 +40,8 @@ public final class HeadspaceBlocks {
     public static final DeferredBlock<HsBlock> TALK_WALL = BLOCKS.register("hs_talk_wall", () -> new HsBlock(forest(), HsBlock.Kind.TALK_WALL));
     /** KITE KID's kite lying in PINWHEEL FOREST (headspace/Kite): there (pointed at, taken) only for an OMORI that hasn't taken it yet. */
     public static final DeferredBlock<HsBlock> KITE = BLOCKS.register("hs_kite", () -> new HsBlock(forest(), HsBlock.Kind.KITE));
+    /** The EMOTION CHART lying on the way to BASIL's crops (headspace/EmotionChart): there only for an OMORI that hasn't taken it yet. */
+    public static final DeferredBlock<HsBlock> EMOTION_CHART = BLOCKS.register("hs_emotion_chart", () -> new HsBlock(forest(), HsBlock.Kind.CHART));
     /** The FOGGY BRIDGE's pier's walkways that come and go (headspace/FoggyPier): a wall for whoever they aren't there for. */
     public static final DeferredBlock<HsBlock> PIER = BLOCKS.register("hs_pier", () -> new HsBlock(forest(), HsBlock.Kind.PIER));
     public static final DeferredBlock<HsStepBlock> STEP = BLOCKS.register("hs_step", () -> new HsStepBlock(forest()));

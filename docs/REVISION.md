@@ -1865,3 +1865,32 @@ The words are in the project memory note `omori-nine-points-round-3`.
    the other. A level 40 small spider's bite, 11 on a level 40 OMORI with the RED KNIFE, is 10 on a level 44 one and 8 on a level 50 one. Hard hits stay nearly as they were.
    - It goes both ways: a weak foe of a higher level hurts a lower OMORI less than it did.
 8. OMORI players are called OMORI, in capitals. A world with "Omori" in its `omori-names-server.toml` (as it came before) shows it so too.
+
+## OMORI? at a third each, Minecraft's screens as OMORI's menu, RED SPACE's hands, the EMOTION CHART (2026-12-24)
+
+Pictures: `docs/guis`. Test sections: omori_guis, red_space, bs_mirror_eggs, emotion_chart.
+
+**OMORI?** Each time it picks one of its three follow-ups, a third each, and saves until it can do that one (both versions).
+- MY DECISIONS: with the ENERGY had and no moment for it in 30 s, it picks again. DEFENSIVE RECOVERY only when it is hurt (under 95% of its HEART).
+
+**Minecraft's screens for OMORI players** (`client/OmoriWindows`, `OmoriGuiStyle`, `OmoriGuiColors`), as the menu of the O key: black square
+windows with a white edge, one for each thing (the title, what is used, the player's things, the hotbar's), the world seen round them, words
+in capitals, OMORI's hand pointing. Nothing of anyone else's screens changes.
+- MY DECISIONS: the world is no longer darkened behind them. The pause menu is a list, the rest grey while one is pointed at. The options are one
+  big window (their lists are too long for more). Creative, the villagers' trades and other wide ones keep one window. An item's name keeps its
+  rarity's colour. The advancements keep their own drawings inside.
+
+**RED SPACE's hands** (`tools/redspace/Arms.java`, `client/RedSpaceClient`)
+- Cut again from OMORI's own (`img/parallaxes/!red_space.png`), each by its own edge, without what lies behind; the lowest one, half covered by another, too. They sway a few degrees, and never turn over.
+  All are lit the same from wherever they are looked at.
+- Behind every OMORI there, those arms as they are round it in OMORI's picture (the one the user sent), OMORI in the middle: on the far side
+  from whoever looks, turned to them (from above and below too), for each viewer their own; on oneself in F5. The throne's two cupped hands were made
+  first and taken off at the user's word ("las dos manos juntas no las incluyas estas son el trono de manos").
+- MY DECISIONS: only in RED SPACE. Not seen in first person. A little smaller than in the picture beside OMORI (54 of its pixels a block, not 45), so that more of
+  them is seen in F5. The picture's second row of arms further up is left out.
+
+**The EMOTION CHART** (`headspace/EmotionChart`, `client/EmotionChartScreen`, `tools/EmotionChartArt.java`)
+- On the ground on the way down from the crossroads to BASIL's crops (map 95), each OMORI its own. Taken: "You got an EMOTION CHART.", and
+  "Do you want to look at the EMOTION CHART now?", OMORI's own lines, jingle and page turning. Kept in IMPORTANT; used there, it is looked at.
+- In OMORI, HERO gives it in this same map once the HAPPY SPROUT MOLE is beaten. MY DECISIONS: found lying (the user's words: "encontrar" and "recogerlo"), without
+  HERO's lines, and before the moles, so that it is had by the time it is needed. The drawing's words stay in English, as HERO wrote them.
