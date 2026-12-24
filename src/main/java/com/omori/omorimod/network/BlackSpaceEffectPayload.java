@@ -49,7 +49,11 @@ public record BlackSpaceEffectPayload(Effect effect, Vec3 at) implements CustomP
         /** A sequence's BLACK KEY left on the ground by who was beaten there, {@code at} (blocks; blackspace/DroppedKeys). */
         KEY_DROPPED,
         /** MEAT ROOM's faceless ones begin to come out of its holes, the first at {@code at} (blocks; client/faceless/FacelessScene). */
-        FACELESS
+        FACELESS,
+        /** WATERMELON's last melon, a mimic, comes together ({@code at}: its entity id, from how far on; client/melon/MelonClient). */
+        MELON,
+        /** A piece of its melons in OMORI's eyes: red over the screen. */
+        MELON_SPLAT
     }
 
     public static final Type<BlackSpaceEffectPayload> TYPE =

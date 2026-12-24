@@ -175,6 +175,8 @@ public final class EntityOverlays {
                 // (MEAT ROOM's faceless ones: none while they are in their holes, a hit sends them down, nor over their film.)
                 && !(entity instanceof com.omori.omorimod.faceless.FacelessMob faceless
                         && (faceless.climbs() || com.omori.omorimod.client.faceless.FacelessScene.playing()))
+                // (WATERMELON's mimic: none over it nor its arms while it comes together.)
+                && !com.omori.omorimod.client.melon.MelonClient.forms(entity)
                 && !(entity instanceof com.omori.omorimod.headspace.MariEntity mari && mari.isToast())
                 && !entity.isInvisibleTo(me)
                 && !(entity instanceof ArmorStand)

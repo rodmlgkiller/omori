@@ -707,6 +707,12 @@ public final class BlackSpace {
         }
     }
 
+    /** For tests: the event on that tile used, wherever {@code player} is there. */
+    public static void useForTests(ServerPlayer player, int map, int tx, int ty) {
+        BlackSpaceSequence sequence = BlackSpaceSequence.onMap(map);
+        sequence.events().stream().filter(e -> e.x() == tx && e.y() == ty).findFirst().ifPresent(e -> act(player, sequence, e));
+    }
+
     /**
      * An event used or stepped on: its sound, what it says; one that changes once used (its self switch A) does so
      * then, for that player (its drawing for it too, maybe the screen tinted), and says what it says after from then on.
@@ -812,13 +818,17 @@ public final class BlackSpace {
         }
         if (event.after() != null && !after && event.name().equals(sequence.keyIn()) && keyIn(player, sequence) == null
                 && !progress(player).keyFound(sequence.index())) {
-            // The BLACK KEY was in the last of them left (the user, 2026-12-22: "la ultima sandia que rompas te debe notificar
-            // que tienes la key"; OMORI puts it in one of them): once broken open, "You got a KEY."
-            later(player, 15, () -> {
-                set(player, progress(player).withKeyFound(sequence.index()));
-                keySound(player);
-                say(player, List.<String[]>of(KEY_LINE));
-            });
+            if (sequence.map() == com.omori.omorimod.melon.boss.MelonFight.MAP) {
+                // The last of WATERMELON's melons is a mimic (the user, 2026-12-24), that leaves the BLACK KEY when beaten.
+                com.omori.omorimod.melon.boss.MelonFight.begin(player, event.x(), event.y());
+            } else {
+                // The BLACK KEY was in the last of them left: once broken open, "You got a KEY."
+                later(player, 15, () -> {
+                    set(player, progress(player).withKeyFound(sequence.index()));
+                    keySound(player);
+                    say(player, List.<String[]>of(KEY_LINE));
+                });
+            }
         }
         if (event.follows() > 0) {
             // It goes along with OMORI from now on (the screen black a moment), saying its lines again every so often.

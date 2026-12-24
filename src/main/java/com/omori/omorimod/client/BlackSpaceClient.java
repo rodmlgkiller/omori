@@ -144,6 +144,7 @@ public final class BlackSpaceClient {
                     chaserGone();
                     CloudGuide.clear();
                     BlackSpaceScene.clear();
+                    com.omori.omorimod.client.melon.MelonClient.clear();
                     DROPPED_KEYS.remove((int) at.x);
                 } else {
                     SWITCHED_AT.put(key(at), 0L);
@@ -189,6 +190,8 @@ public final class BlackSpaceClient {
             }
             case KEY_DROPPED -> DROPPED_KEYS.put(com.omori.omorimod.blackspace.DroppedKeys.mapOf(at), at);
             case FACELESS -> com.omori.omorimod.client.faceless.FacelessScene.start(at);
+            case MELON -> com.omori.omorimod.client.melon.MelonClient.told(at);
+            case MELON_SPLAT -> com.omori.omorimod.client.melon.MelonClient.splat();
             case DARKEN -> {
                 darken = at;
                 BlackSpaceSequence here = sequence();
@@ -541,6 +544,10 @@ public final class BlackSpaceClient {
         HsMap tiles = Headspace.map(map);
         for (BlackSpaceSequence.Event event : sequence.events()) {
             order++;
+            if (com.omori.omorimod.client.melon.MelonClient.taken(map, event.x(), event.y())) {
+                // (The melon the mimic is of.)
+                continue;
+            }
             if (tiles.later(event.x(), event.y())) {
                 // (What only comes there later in OMORI's story: the RED HANDS that come to be steps, BASIL inside SOMETHING.)
                 continue;

@@ -65,6 +65,7 @@ public final class EnergyBar {
     private static boolean here(LocalPlayer player) {
         return ClassUtil.hasClass(player, OmoriClassRules.OMORI) && !com.omori.omorimod.fear.FearArena.isIn(player.level())
                 && !com.omori.omorimod.client.kitekid.KiteKidClient.fightNear() && !com.omori.omorimod.client.friends.FriendsClient.fightNear()
+                && !com.omori.omorimod.client.melon.MelonClient.fightNear()
                 && !AbyssClient.fighting();
     }
 
