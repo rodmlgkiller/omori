@@ -48,12 +48,15 @@ final class ZoneTests {
                 if (!in || !high) {
                     if (wrong++ < 6) {
                         LOGGER.info("[OMORITEST] house at {}, {}: in {} high {}", x, z, in, high);
+                        for (int up = 0; up < 9; up++) {
+                            BlockPos p = BlockPos.containing(x, y + up, z);
+                            LOGGER.info("[OMORITEST] . up {}: {} shape {}", up, player.level().getBlockState(p), com.omori.omorimod.headspace.Headspace.frameShape(p));
+                        }
                     }
                 }
             }
             LOGGER.info("[OMORITEST] {} houses, {} wrong", many, wrong);
-            // (One of them, drawn otherwise, has black there.)
-            return many > 60 && wrong <= 1;
+            return many > 60 && wrong == 0;
         });
         step(1, () -> Boxes.shown = true);
         view(505, "z4_front", 30, 24, 3, 5, 14);
@@ -61,6 +64,7 @@ final class ZoneTests {
         step(1, () -> Boxes.shown = false);
         view(505, "z4_behind", 30, 24, 8, 6, -12);
         view(505, "z4_over", 34, 30, 0, 16, 22);
+        view(505, "z4_far_door", 72, 65, 4, 4, 13);
         section("bs_05_stump");
         enter(5);
         view(454, "z5_stump", 185, 7, 0, 2, 6);

@@ -406,7 +406,7 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || !asDrawn(id) && (inWay(map, tileX, tileY)
+            if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || !asDrawn(id) && !house(id, thing) && (inWay(map, tileX, tileY)
                     || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY))) {
                 continue;
             }
@@ -1302,11 +1302,17 @@ public final class Headspace {
     private static boolean blockedWay(ServerLevel level, HsMap map, int tx, int ty) {
         for (HsMap.Transfer t : map.transfers) {
             if (t.contains(tx, ty) && t.map() != NEIGHBORS_ROOM && (!known(t.map()) || !ForestSegments.open(level.getServer(), t.map()))
-                    && !tallLadderFoot(map, tx, ty)) {
+                    && !tallLadderFoot(map, tx, ty) && !houseDoor(map, tx, ty)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether that tile is under one of NEIGHBORHOOD's houses: the house itself is in the way, no wall before it. */
+    private static boolean houseDoor(HsMap map, int tx, int ty) {
+        return map.id == NEIGHBORHOOD && map.things.stream().anyMatch(t -> house(map.id, t) && Math.floorDiv(t.planeZ(), 32) == ty
+                && tx * 32 + 16 > t.left() && tx * 32 + 16 < t.left() + t.w());
     }
 
     /** Whether that tile is a tall ladder's foot (HsMap.Thing.ladder: the tile under its middle). */

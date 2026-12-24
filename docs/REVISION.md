@@ -1813,6 +1813,7 @@ The words are in the project memory note `omori-nine-points-round-2`. Each point
 3. Segment 4's houses are solid as they are drawn (`Headspace.house`; `tools/headspace/Houses`, run once on map 505).
    - Each house's picture was cut from its shadow: the shadow lies on the ground, so one can walk behind a house and up to its wall.
    - Its door is used on the house itself. What comes out of the door that says something stands before the house.
+   - One house's door leads in OMORI to a map the mod does not have (278): shut, the house as solid as the others.
 4. Segment 5's SOMETHING floats 0.3 of a block over its stump, bobbing.
 5. The melon mimic's head (`client/melon/MelonHeadShape`): one regular watermelon that opens across its middle, the cut to and fro all
    round, so pointed teeth up and down that close into one another. First made after the picture the user sent of OMORI's; the user then:
