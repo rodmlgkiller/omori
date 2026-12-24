@@ -314,7 +314,8 @@ public final class Headspace {
                 mine[(ty + 1) * (map.width + 2) + tx + 1] = true;
                 // Trees and things at the forest's edge stop players at their trunks, not a whole tile; but not where
                 // the ground beside it is higher (a deck's or a terrace's edge): a drop, walled.
-                boolean solid = edge || blockedWay(level, map, tx, ty) || map.solid(tx, ty) && !underStop(map, tx, ty)
+                boolean solid = asDrawn(id) ? edge || blockedWay(level, map, tx, ty) || beyond(map, tx, ty)
+                        : edge || blockedWay(level, map, tx, ty) || map.solid(tx, ty) && !underStop(map, tx, ty)
                         && (!trunksOnly(map, tx, ty) || own && highestBeside(id, map, tx, ty) > 2 * map.level(tx, ty));
                 // Raised ground: floor up to its height (stairs: half steps up to it, going north).
                 int ground = own ? 2 * map.level(tx, ty) : 0;
@@ -405,7 +406,8 @@ public final class Headspace {
                 }
                 continue;
             }
-            if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || inWay(map, tileX, tileY) || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY)) {
+            if (buried(id, index) || !HsWorld.owns(id, tileX, tileY) || !asDrawn(id) && (inWay(map, tileX, tileY)
+                    || map.solid(tileX, tileY) && !trunksOnly(map, tileX, tileY))) {
                 continue;
             }
             if (thing.stage() && HsWorld.owns(id, tileX, tileY)) {
@@ -473,7 +475,11 @@ public final class Headspace {
                 continue;
             }
             double cx = at.blockX(0) + (thing.left() + thing.w() / 2.0) / 16, cz = at.blockZ(0) + thing.planeZ() / 16.0;
-            double half = thing.trunk() / 16.0;
+            double half = asDrawn(id) ? footHalf(id, thing) : thing.trunk() / 16.0;
+            if (half <= 0) {
+                // (A flower, a stone: walked over.)
+                continue;
+            }
             // Its trunk's square round where it stands; the lemonade stand's, its counter as drawn (its width, from its
             // front back: nothing in front of it, nor behind, where "Mari?" serves from: MariShop).
             double west = cx - half, east = cx + half, north = cz - half, south = cz + half;
@@ -489,12 +495,12 @@ public final class Headspace {
                 for (int z = Mth.floor(north); z < south; z++) {
                     // Only on OMORI's solid tiles (a tree drawn over a path's edge doesn't stand in the path).
                     int btx = Math.floorDiv(x - at.blockX(0), 2), bty = Math.floorDiv(z - at.blockZ(0), 2);
-                    if (!map.solid(btx, bty) && map.cell(tileX, tileY) != 'o') {
+                    if (!asDrawn(id) && !map.solid(btx, bty) && map.cell(tileX, tileY) != 'o') {
                         continue;
                     }
                     int x0 = (int) Math.floor((Math.max(west, x) - x) * 4), x1 = (int) Math.ceil((Math.min(east, x + 1) - x) * 4);
                     int z0 = (int) Math.floor((Math.max(north, z) - z) * 4), z1 = (int) Math.ceil((Math.min(south, z + 1) - z) * 4);
-                    for (int y = ground + 1; y <= ground + WALL_HEIGHT; y++) {
+                    for (int y = ground + 1; y <= ground + (asDrawn(id) ? Math.min(WALL_HEIGHT, Mth.ceil(thing.h() / 16.0)) : WALL_HEIGHT); y++) {
                         BlockPos p = new BlockPos(x, y, z);
                         BlockState there = blocks.get(p);
                         if (there != null && !there.is(HeadspaceBlocks.TRUNK.get())) {
@@ -560,7 +566,15 @@ public final class Headspace {
             // (On what is built on its tile: the stoop before the church's doors.)
             int ground = 2 * map.level(event.x(), event.y()) + Mth.ceil(map.raised(event.x(), event.y()));
             double cx = at.blockX(event.x()) + 1, cz = at.blockZ(event.y()) + 1;
-            if (com.omori.omorimod.blackspace.BlackSpace.metByComingNear(map, event)) {
+            if (asDrawn(id)) {
+                // Walked into as it is drawn, and no other way: what stands there says its words itself (thingEvent); the
+                // rest (an object OMORI puts there, a picture on the ground) used where it is seen (talkShape), in nobody's way.
+                if (event.talks() && event.trigger() == 0 && thingOf(id, event) < 0) {
+                    for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) for (int y = ground + 1; y <= ground + 2; y++) {
+                        blocks.putIfAbsent(new BlockPos(at.blockX(event.x()) + dx, y, at.blockZ(event.y()) + dz), HeadspaceBlocks.TALK.get().defaultBlockState());
+                    }
+                }
+            } else if (com.omori.omorimod.blackspace.BlackSpace.metByComingNear(map, event)) {
                 // (Nothing to use: it is met by coming up to it. The FLOWER CROWN before the church's doors, whose blocks
                 // were in the way of the doors behind it.)
             } else if (event.talks() && event.trigger() == 0) {
@@ -849,12 +863,15 @@ public final class Headspace {
      * it, the OLD SHOE.
      */
     private static boolean built(int id, HsMap.Thing t) {
-        return PlaygroundFrames.frame(t) || t.stop() || shoe(id, t);
+        return PlaygroundFrames.frame(t) || t.stop() || shoe(id, t) || asDrawn(id) && t.style() == 1;
     }
 
     private static java.util.List<float[]> builtBoxes(int id, HsMap.Thing t) {
         if (shoe(id, t)) {
             return shoeBoxes(id, t);
+        }
+        if (asDrawn(id)) {
+            return pictureBoxes(id, t);
         }
         return t.stop() ? StopParts.boxes() : PlaygroundFrames.boxes(t);
     }
@@ -911,6 +928,148 @@ public final class Headspace {
         }
         shoeBoxes = boxes;
         return boxes;
+    }
+
+    // ---------------------------------------------------------------- walked into as drawn
+
+    /**
+     * Whether a flat map of BLACK SPACE's is walked into as it is drawn, and in no other way: SUBCONSCIOUS SPILL (the user,
+     * 2026-12-24: "varias cosas fallan o tienen cajas de interaccion extrañas") and WATERMELON ("eliminas las colisiones
+     * invisibles que no sean de los arboles o del perimetro del mapa"). OMORI's shut tiles there are none; what faces south
+     * is as solid as its picture, what turns has its foot's trunk, the map's sides are shut.
+     */
+    public static boolean asDrawn(int id) {
+        return id == 445 || id == 458;
+    }
+
+    /** WATERMELON's way: its rows of ground, between OMORI's black above and below it. */
+    private static final int MELON_FIRST = 11, MELON_LAST = 24;
+
+    private static boolean beyond(HsMap map, int tx, int ty) {
+        return map.id == 458 && (ty < MELON_FIRST || ty > MELON_LAST) && map.solid(tx, ty);
+    }
+
+    /** How high (px) what is drawn there is walked into: over that nobody gets. And the smallest of what is in anyone's way. */
+    private static final int REACHED = 64, SMALL_W = 34, SMALL_H = 40;
+
+    private static final Map<String, java.util.List<float[]>> PICTURE_BOXES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A picture's boxes, two pixels by two (what most of each is), up to where anyone gets: as the OLD SHOE's (shoeBoxes). */
+    private static java.util.List<float[]> pictureBoxes(int id, HsMap.Thing t) {
+        return PICTURE_BOXES.computeIfAbsent(id + ":" + t.u() + "," + t.v(), key -> {
+            boolean[] pic = thingMask(id, t);
+            int w = (t.w() + 1) / 2, h = Math.min(REACHED, t.h()) / 2;
+            boolean[] solid = new boolean[w * h], used = new boolean[w * h];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                int filled = 0;
+                for (int k = 0; k < 4; k++) {
+                    int px = 2 * x + k % 2, py = t.h() - 2 * h + 2 * y + k / 2;
+                    if (px < t.w() && pic[py * t.w() + px]) filled++;
+                }
+                solid[y * w + x] = filled >= 2;
+            }
+            java.util.List<float[]> boxes = new java.util.ArrayList<>();
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                if (!solid[y * w + x] || used[y * w + x]) continue;
+                int end = x;
+                while (end + 1 < w && solid[y * w + end + 1] && !used[y * w + end + 1]) end++;
+                int bottom = y;
+                while (bottom + 1 < h && sameRun(solid, used, w, bottom + 1, x, end)) bottom++;
+                for (int yy = y; yy <= bottom; yy++) for (int xx = x; xx <= end; xx++) used[yy * w + xx] = true;
+                boxes.add(new float[]{x / 8F - t.w() / 32F, (h - 1 - bottom) / 8F, -2 / 16F, (end + 1) / 8F - t.w() / 32F, (h - y) / 8F, 2 / 16F});
+            }
+            return boxes;
+        });
+    }
+
+    /** Half as wide (blocks) as what turns there is in anyone's way, its trunk or foot; 0: too small to be. */
+    private static double footHalf(int id, HsMap.Thing t) {
+        return t.w() <= SMALL_W && t.h() <= SMALL_H ? 0 : t.trunk() / 16.0;
+    }
+
+    /** What stands in such a map that an event of OMORI's without a drawing of its own is about (its place among the things), or -1. */
+    private static int thingOf(int id, com.omori.omorimod.blackspace.BlackSpaceSequence.Event event) {
+        if (event.sprite() != null) {
+            return -1;
+        }
+        HsMap map = map(id);
+        int found = -1, x = event.x() * 32 + 16;
+        double nearest = Double.MAX_VALUE;
+        for (int i = 0; i < map.things.size(); i++) {
+            HsMap.Thing t = map.things.get(i);
+            int rows = Math.abs(Math.floorDiv(t.planeZ(), 32) - event.y());
+            if (t.decor() || t.sky() || t.lies() || rows > 2 || x < t.left() - 16 || x > t.left() + t.w() + 16
+                    || !t.fixed() && footHalf(id, t) <= 0) {
+                continue;
+            }
+            double far = rows * 1000 + Math.abs(t.left() + t.w() / 2 - x);
+            if (far < nearest) {
+                nearest = far;
+                found = i;
+            }
+        }
+        return found;
+    }
+
+    private static final Map<Long, java.util.Optional<com.omori.omorimod.blackspace.BlackSpaceSequence.Event>> THING_EVENTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * What is said by what stands at a block of such a map (its FRAME and TRUNK blocks): the event about it that is nearest
+     * to where it is used; null: nothing, or another map.
+     */
+    @Nullable
+    public static com.omori.omorimod.blackspace.BlackSpaceSequence.Event thingEvent(BlockPos pos) {
+        int id = mapAt(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        if (!asDrawn(id)) {
+            return null;
+        }
+        return THING_EVENTS.computeIfAbsent(pos.asLong(), key -> {
+            HsMap map = map(id);
+            HsWorld.Placement at = HsWorld.placement(id);
+            double x = pos.getX() + 0.5 - at.blockX(0), z = pos.getZ() + 0.5 - at.blockZ(0);
+            int found = -1;
+            double nearest = 1.1;
+            for (int i = 0; i < map.things.size(); i++) {
+                HsMap.Thing t = map.things.get(i);
+                if (t.decor() || t.sky() || t.lies()) continue;
+                double half = t.fixed() ? t.w() / 32.0 : footHalf(id, t);
+                double out = Math.max(Math.abs(x - (t.left() + t.w() / 2.0) / 16) - half, 0) + Math.max(Math.abs(z - t.planeZ() / 16.0) - (t.fixed() ? 0 : half), 0);
+                if (half > 0 && out < nearest) {
+                    nearest = out;
+                    found = i;
+                }
+            }
+            com.omori.omorimod.blackspace.BlackSpaceSequence.Event said = null;
+            var sequence = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(id);
+            for (var event : found < 0 || sequence == null ? java.util.List.<com.omori.omorimod.blackspace.BlackSpaceSequence.Event>of() : sequence.events()) {
+                if (event.talks() && event.trigger() == 0 && thingOf(id, event) == found
+                        && (said == null || Math.abs(2 * event.x() + 1 - x) < Math.abs(2 * said.x() + 1 - x))) {
+                    said = event;
+                }
+            }
+            return java.util.Optional.ofNullable(said);
+        }).orElse(null);
+    }
+
+    /**
+     * What of a TALK block is aimed at in such a map: its part of the object OMORI puts on the tile, in the tile's middle, as
+     * big as it is drawn (a watermelon); or of a picture on the ground, a hand's breadth over it. Null: another map.
+     */
+    @Nullable
+    static net.minecraft.world.phys.shapes.VoxelShape talkShape(BlockPos pos) {
+        int id = mapAt(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        if (!asDrawn(id)) {
+            return null;
+        }
+        HsWorld.Placement at = HsWorld.placement(id);
+        int bx = Math.floorMod(pos.getX() - at.blockX(0), 2), bz = Math.floorMod(pos.getZ() - at.blockZ(0), 2), by = pos.getY() - at.y() - 1;
+        var sequence = com.omori.omorimod.blackspace.BlackSpaceSequence.onMap(id);
+        var event = sequence == null ? null : sequence.talkerAt(Math.floorDiv(pos.getX() - at.blockX(0), 2), Math.floorDiv(pos.getZ() - at.blockZ(0), 2));
+        if (event == null || event.sprite() == null) {
+            return by == 0 ? net.minecraft.world.level.block.Block.box(0, 0, 0, 16, 2, 16) : net.minecraft.world.phys.shapes.Shapes.empty();
+        }
+        // (12 px either side of the middle, 24 high: a 32 px frame's drawing.)
+        return net.minecraft.world.level.block.Block.box(bx == 0 ? 4 : 0, 0, bz == 0 ? 4 : 0, bx == 0 ? 16 : 12, by == 0 ? 16 : 8, bz == 0 ? 16 : 12);
     }
 
     /** Whether row y holds exactly x0..x1 of that run (solid there, not further either side, none of it used). */
@@ -1524,11 +1683,19 @@ public final class Headspace {
     }
 
     /** A thing's picture's shape (opaque pixels, row by row), from its map's things atlas. */
-    private static boolean[] thingMask(int id, HsMap.Thing t) {
+    private static java.awt.image.BufferedImage lastAtlas;
+    private static int lastAtlasId;
+
+    private static synchronized boolean[] thingMask(int id, HsMap.Thing t) {
         boolean[] out = new boolean[t.w() * t.h()];
         String path = "/assets/omori/textures/headspace/" + id + "_things.png";
         try (java.io.InputStream in = Headspace.class.getResourceAsStream(path)) {
-            java.awt.image.BufferedImage atlas = in == null ? null : javax.imageio.ImageIO.read(in);
+            java.awt.image.BufferedImage atlas = lastAtlas != null && lastAtlasId == id ? lastAtlas : in == null ? null : javax.imageio.ImageIO.read(in);
+            if (asDrawn(id)) {
+                // (Asked for of a hundred things one after another.)
+                lastAtlasId = id;
+                lastAtlas = atlas;
+            }
             if (atlas == null) {
                 java.util.Arrays.fill(out, true);
                 return out;

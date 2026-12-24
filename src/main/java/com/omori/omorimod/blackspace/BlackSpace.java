@@ -512,7 +512,8 @@ public final class BlackSpace {
         BlackSpaceSequence.Event touched = null;
         for (BlackSpaceSequence.Event event : sequence.events()) {
             if ((event.trigger() == 1 || event.trigger() == 2) && event.talks()
-                    && (event.covers(tx, ty) || event.solid() && near(x, y, new int[]{event.x(), event.y()}, TOUCH_REACH))
+                    && (event.covers(tx, ty) || com.omori.omorimod.blackspace.BlackSpace.speaksUp(map, event)
+                            && near(x, y, new int[]{event.x(), event.y()}, SPEAKS_UP) || event.solid() && near(x, y, new int[]{event.x(), event.y()}, TOUCH_REACH))
                     && stillThere(player, sequence, event)) {
                 touched = event;
             }
@@ -562,6 +563,13 @@ public final class BlackSpace {
         }
         return false;
     }
+
+    /** SUBCONSCIOUS SPILL's cloud (client/CloudGuide): says "Follow the cloud!" to whoever comes near, not only bumped into. */
+    private static boolean speaksUp(int map, BlackSpaceSequence.Event event) {
+        return map == 445 && event.name().equals("raincloud");
+    }
+
+    private static final float SPEAKS_UP = 2.6F;
 
     /**
      * Whether that event of a built map is met by coming up to it, not used: what is asked about and gone once taken
@@ -667,7 +675,10 @@ public final class BlackSpace {
             // says they are locked till the FLOWER CROWN is taken; here they are open: said only were their way shut.)
             return;
         }
-        if (event == null) {
+        if (event == null && Headspace.asDrawn(map) && !player.level().getBlockState(pos).is(com.omori.omorimod.headspace.HeadspaceBlocks.TALK.get())) {
+            // (What stands there itself, used wherever it is drawn.)
+            event = Headspace.thingEvent(pos);
+        } else if (event == null) {
             event = sequence.talkerAt(tx, ty);
         }
         if (event == null && tiles.built) {

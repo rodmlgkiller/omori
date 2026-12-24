@@ -125,6 +125,7 @@ public final class DamagePopups {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ACTIVE.clear();
         InvulnerablePayload.CLIENT_INVULNERABLE.clear();
+        com.omori.omorimod.network.EntityJuicePayload.CLIENT.clear();
     }
 
     /** Respawn / dimension change: entity ids from before mean nothing now. */
@@ -132,6 +133,7 @@ public final class DamagePopups {
     public static void onClone(ClientPlayerNetworkEvent.Clone event) {
         ACTIVE.clear();
         InvulnerablePayload.CLIENT_INVULNERABLE.clear();
+        com.omori.omorimod.network.EntityJuicePayload.CLIENT.clear();
     }
 
     /** For tests: how many props of that kind have come since {@link #forgetSeenForTests}. */

@@ -1,0 +1,176 @@
+package com.omori.omorimod.spider;
+
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.headspace.Headspace;
+import com.omori.omorimod.headspace.HsMap;
+import com.omori.omorimod.headspace.HsWorld;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * SPIDER (map 459, BLACK SPACE's ninth sequence) full of small spiders (the user, 2026-12-24: "apareceran una gran cantidad de
+ * something arañas pequeñas escarbando y saliendo del suelo constantemente"): from a few seconds after OMORI comes in, always
+ * more of them out of the ground about it, its key had or not, till it goes; those it leaves far behind go back.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class SpiderNest {
+
+    public static final int MAP = 459;
+    /** In ticks: from coming in till the first; between one and the next, and up to so many more. How many at once about one OMORI. */
+    public static final int WAITS = 80, OFTEN = 9, OFTEN_MORE = 9;
+    public static final int MOST = 16;
+    /** How far from OMORI they come out, and how far behind they are left (blocks); apart from one another. */
+    private static final double NEAREST = 4, FURTHEST = 13, LEFT = 30, APART = 1.2;
+
+    private static final List<SmallSpider> ones = new ArrayList<>();
+    private static final Map<UUID, Integer> NEXT = new HashMap<>();
+    private static final Map<UUID, SmallSpider> RIDDEN = new HashMap<>();
+
+    /** For tests: none comes by itself. */
+    public static boolean holdForTests;
+
+    private SpiderNest() {
+    }
+
+    static boolean there(ServerPlayer player) {
+        return player.isAlive() && !player.isRemoved() && !player.isSpectator() && !OmoriDefeat.active(player)
+                && Headspace.mapAt(player.getX(), player.getY(), player.getZ()) == MAP;
+    }
+
+    @Nullable
+    static ServerPlayer nearest(SmallSpider one) {
+        return ((ServerLevel) one.level()).players().stream().filter(p -> there(p) && !p.isCreative()).min(Comparator.comparingDouble(one::distanceToSqr)).orElse(null);
+    }
+
+    public static List<SmallSpider> ones() {
+        return ones.stream().filter(o -> !o.isRemoved()).toList();
+    }
+
+    // ---------------------------------------------------------------- on OMORI
+
+    /** Whether nothing is on it. */
+    static boolean free(ServerPlayer player) {
+        return !RIDDEN.containsKey(player.getUUID()) && player.connection != null;
+    }
+
+    static void on(ServerPlayer player, SmallSpider spider) {
+        RIDDEN.put(player.getUUID(), spider);
+    }
+
+    static void off(ServerPlayer player) {
+        RIDDEN.remove(player.getUUID());
+    }
+
+    /** The one on that player, or null. */
+    @Nullable
+    public static SmallSpider on(Player player) {
+        return RIDDEN.get(player.getUUID());
+    }
+
+    /** A click of that player's on the one over its eyes. */
+    public static void clicked(ServerPlayer player) {
+        SmallSpider spider = RIDDEN.get(player.getUUID());
+        if (spider != null) {
+            spider.click(player);
+        }
+    }
+
+    // ---------------------------------------------------------------- every tick
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        ServerLevel level = event.getServer().getLevel(Headspace.levelOf(MAP));
+        if (level == null || level.players().isEmpty() && ones.isEmpty()) {
+            return;
+        }
+        int now = event.getServer().getTickCount();
+        ones.removeIf(Entity::isRemoved);
+        List<ServerPlayer> there = level.players().stream().filter(SpiderNest::there).toList();
+        NEXT.keySet().removeIf(id -> there.stream().noneMatch(p -> p.getUUID().equals(id)));
+        for (SmallSpider one : List.copyOf(ones)) {
+            if (one.state() != SmallSpider.State.ON && there.stream().noneMatch(p -> p.distanceToSqr(one) < LEFT * LEFT)) {
+                one.discard();
+            }
+        }
+        if (holdForTests || level.getDifficulty() == Difficulty.PEACEFUL) {
+            return;
+        }
+        for (ServerPlayer player : there) {
+            if (now < NEXT.computeIfAbsent(player.getUUID(), u -> now + WAITS)) {
+                continue;
+            }
+            NEXT.put(player.getUUID(), now + OFTEN + level.random.nextInt(OFTEN_MORE));
+            if (ones.stream().filter(o -> o.isAlive() && o.distanceToSqr(player) < LEFT * LEFT).count() < MOST) {
+                Vec3 at = place(level, player);
+                if (at != null) {
+                    come(level, at);
+                }
+            }
+        }
+    }
+
+    /** Ground near OMORI for another to come out of. */
+    @Nullable
+    private static Vec3 place(ServerLevel level, ServerPlayer player) {
+        HsMap map = Headspace.map(MAP);
+        HsWorld.Placement place = HsWorld.placement(MAP);
+        for (int i = 0; i < 20; i++) {
+            double turn = level.random.nextDouble() * Math.PI * 2, far = NEAREST + level.random.nextDouble() * (FURTHEST - NEAREST);
+            Vec3 at = new Vec3(player.getX() + Math.cos(turn) * far, place.y() + 1, player.getZ() + Math.sin(turn) * far);
+            int tx = Math.floorDiv((int) Math.floor(at.x) - place.blockX(0), 2), ty = Math.floorDiv((int) Math.floor(at.z) - place.blockZ(0), 2);
+            BlockPos under = BlockPos.containing(at).below();
+            if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height || map.solid(tx, ty) || map.cell(tx, ty) != '.'
+                    || !level.isLoaded(under) || !level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)
+                    || !level.noCollision(new AABB(at.x - 0.4, at.y + 0.05, at.z - 0.4, at.x + 0.4, at.y + 0.6, at.z + 0.4))
+                    || ones.stream().anyMatch(o -> o.position().distanceTo(at) < APART)) {
+                continue;
+            }
+            return at;
+        }
+        return null;
+    }
+
+    /** One of them out of the ground there. */
+    @Nullable
+    public static SmallSpider come(ServerLevel level, Vec3 at) {
+        SmallSpider one = SpiderEntities.SMALL.get().create(level);
+        if (one == null) {
+            return null;
+        }
+        one.moveTo(at.x, at.y, at.z, level.random.nextFloat() * 360, 0);
+        one.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
+        one.setOmoriLevel(SmallSpiderKind.LEVEL);
+        one.setHealth(one.getMaxHealth());
+        level.addFreshEntity(one);
+        ones.add(one);
+        return one;
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        ones.clear();
+        NEXT.clear();
+        RIDDEN.clear();
+    }
+}

@@ -61,12 +61,15 @@ public class HsBlock extends Block {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
-            case PLAIN, PIER -> Shapes.empty();
+            // (A trunk of a map walked into as it is drawn, aimed at if it has something to say: Headspace.thingEvent.)
+            case PLAIN -> this == HeadspaceBlocks.TRUNK.get() && Headspace.thingEvent(pos) != null ? getCollisionShape(state, level, pos, context) : Shapes.empty();
+            case PIER -> Shapes.empty();
             // (A model's blocks are looked through, but a built door's, aimed at to be used: the OLD SHOE's.)
             case BUILT -> Headspace.doorAt(pos) ? Headspace.builtShape(pos, BasilStage.of(level)) : Shapes.empty();
             case MIRROR, MAILBOX, TALK_WALL, RECYCLE -> Shapes.block();
             case SIGN -> java.util.Objects.requireNonNullElse(Headspace.signShape(pos, false), POST);
-            case PICNIC, TALK -> FOOD;
+            case PICNIC -> FOOD;
+            case TALK -> java.util.Objects.requireNonNullElse(Headspace.talkShape(pos), FOOD);
             case BENCH -> SEAT;
             case STAGE -> PLANKS;
             case KITE -> Kite.shape(context);
@@ -109,7 +112,7 @@ public class HsBlock extends Block {
      */
     @Override
     public boolean hasDynamicShape() {
-        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || kind == Kind.BUILT || super.hasDynamicShape();
+        return kind == Kind.SIGN || kind == Kind.KITE || kind == Kind.PIER || kind == Kind.FRAME || kind == Kind.BUILT || kind == Kind.TALK || super.hasDynamicShape();
     }
 
     @Override
@@ -119,6 +122,13 @@ public class HsBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if ((kind == Kind.FRAME || this == HeadspaceBlocks.TRUNK.get()) && Headspace.thingEvent(pos) != null) {
+            // What stands in a map walked into as it is drawn, and says something: used wherever it is drawn.
+            if (player instanceof ServerPlayer serverPlayer) {
+                com.omori.omorimod.blackspace.BlackSpace.talk(serverPlayer, pos);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
         if (kind == Kind.PLAIN) {
             return InteractionResult.PASS;
         }

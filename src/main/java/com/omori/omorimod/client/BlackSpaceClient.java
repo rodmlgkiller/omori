@@ -35,6 +35,13 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -135,6 +142,7 @@ public final class BlackSpaceClient {
                     darken = null;
                     spidersGone();
                     chaserGone();
+                    CloudGuide.clear();
                     BlackSpaceScene.clear();
                     DROPPED_KEYS.remove((int) at.x);
                 } else {
@@ -428,6 +436,14 @@ public final class BlackSpaceClient {
             }
             return;
         }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && sequence != null) {
+            // (Its darkness over all there is, and then what has a light of its own: the RED HANDS.)
+            renderOverlay(sequence);
+            PoseStack view = new PoseStack();
+            view.mulPose(event.getModelViewMatrix());
+            drawHands(view, buffers, event.getCamera().getPosition(), sequence);
+            return;
+        }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             return;
         }
@@ -448,19 +464,6 @@ public final class BlackSpaceClient {
                 standing(pose, camera, key, () -> CutOutSprites.draw(consumer, pose, SHEET,
                         (int) SHEET_W, (int) SHEET_H, (KEY_COLUMN + step) * (int) FRAME, KEY_ROW * (int) FRAME, (int) FRAME, (int) FRAME, 2, 0xFFFFFFFF));
             }
-            if (progress.keyFound(sequence.index())) {
-                int step = new int[]{0, 1, 2, 1}[(int) (now / HANDS_MS % 4)];
-                for (int[] hand : sequence.hands()) {
-                    // Reaching out at whoever looks: the drawing with its hand up (row 3), one layer, laid level just over
-                    // the floor, its hand forward, towards the camera.
-                    standing(pose, camera, BlackSpace.tileCentre(map, hand), () -> {
-                        pose.translate(0, HANDS_HEIGHT_PX, -FRAME / 2);
-                        pose.mulPose(Axis.XP.rotationDegrees(90));
-                        CutOutSprites.draw(consumer, pose, SHEET, (int) SHEET_W, (int) SHEET_H, (HANDS_COLUMN + step) * (int) FRAME,
-                                HANDS_UP * (int) FRAME, (int) FRAME, (int) FRAME, 1, 0xFFFFFFFF);
-                    });
-                }
-            }
             buffers.endBatch(RenderType.entityCutoutNoCull(SHEET));
         } else {
             // (A ride's map, no sequence's own: RAFT STUMP.)
@@ -468,6 +471,38 @@ public final class BlackSpaceClient {
         }
         drawClosingDoors(pose, buffers, camera);
         buffers.endBatch();
+    }
+
+    /**
+     * The RED HANDS, once the sequence's key is had: with a light of their own, never darkened, neither by the place's fog
+     * nor by what is laid over it (the user, 2026-12-24: "haz que las manos rojas que sirven como teleports sean brillantes y
+     * no se puedan oscurecer"): drawn after all of it, as they are, a red glow round them that comes and goes.
+     */
+    private static void drawHands(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, BlackSpaceSequence sequence) {
+        if (!BlackSpace.clientProgress.keyFound(sequence.index())) {
+            return;
+        }
+        long now = Util.getMillis();
+        int step = new int[]{0, 1, 2, 1}[(int) (now / HANDS_MS % 4)];
+        int glow = Math.round(255 * (0.42F + 0.2F * Mth.sin(now / 260F)));
+        for (int pass = 0; pass < 9; pass++) {
+            // (Its glow, red, all round it: itself a little to each side, a little bigger; then itself.)
+            boolean bright = pass == 8;
+            float off = bright ? 0 : pass % 2 == 0 ? 1.1F : 2.4F, dx = off * new int[]{1, 1, -1, -1}[pass / 2 % 4], dy = off * new int[]{1, -1, 1, -1}[pass / 2 % 4];
+            RenderType type = bright ? BrightTypes.bright(SHEET) : BrightTypes.glow(SHEET);
+            VertexConsumer consumer = buffers.getBuffer(type);
+            for (int[] hand : sequence.hands()) {
+                // Reaching out at whoever looks: the drawing with its hand up (row 3), one layer, laid level just over
+                // the floor, its hand forward, towards the camera.
+                standing(pose, camera, BlackSpace.tileCentre(sequence.map(), hand), () -> {
+                    pose.translate(dx, HANDS_HEIGHT_PX - (bright ? 0 : 0.3F), -FRAME / 2 + dy);
+                    pose.mulPose(Axis.XP.rotationDegrees(90));
+                    CutOutSprites.draw(consumer, pose, SHEET, (int) SHEET_W, (int) SHEET_H, (HANDS_COLUMN + step) * (int) FRAME,
+                            HANDS_UP * (int) FRAME, (int) FRAME, (int) FRAME, 1, bright ? 0xFFFFFFFF : glow << 24 | 0xFF1818);
+                });
+            }
+            buffers.endBatch(type);
+        }
     }
 
     /**
@@ -576,14 +611,23 @@ public final class BlackSpaceClient {
                 // the wings by CONSTRUCTION IN THE LAKE's first one.)
                 at = at.add(0, 2 * Math.max(tiles.level(event.x(), event.y() + 1), tiles.level(event.x(), event.y() + 2)), 0);
             }
-            boolean hung = tiles.onWall(event.x(), event.y());
-            if (hung) {
+            // (SPIDER's web, between its two trees whoever looks: the user's "lockear la telaraña de los arboles".)
+            boolean strung = event.name().equals("omoriWeb");
+            boolean hung = strung || tiles.onWall(event.x(), event.y());
+            if (hung && !strung) {
                 // Up its wall (the CHURCH OF SOMETHING's far one), where OMORI draws it: flat against it, a character's six
                 // pixels over its tile's foot (and as far down the wall as OMORI draws it down the screen); what OMORI draws
                 // below the rest nearest the wall, what is seen through over them, each a hair before the one before.
                 HsWorld.Placement place = HsWorld.placement(map);
                 at = new Vec3(place.blockX(event.x()) + 1 + east, place.y() + 1 + tiles.wallBase(event.y()) + 6 / PIXELS_PER_BLOCK - down,
                         place.blockZ(0) + tiles.wallZ() + 0.04 + (flat ? 0 : 0.07) + (event.opacity() < 255 ? 0.07 : 0) + order * 0.001);
+            }
+            if (CloudGuide.is(sequence, event)) {
+                // (Going before OMORI, once it has said "Follow the cloud!": pointing the way, or waiting with its arms up.)
+                at = CloudGuide.now(switchedAt != null && switchedAt != PENDING);
+                if (CloudGuide.going()) {
+                    sprite = event.sprite();
+                }
             }
             if (event.chase() != null) {
                 // (Chasing OMORI: there only once so many of those are used.)
@@ -1298,31 +1342,78 @@ public final class BlackSpaceClient {
 
     /**
      * What is shown over a sequence all the time (its picture: OMORI's 640 x 544 from 32 px above, stretched over this
-     * screen) and the tint kept there (TWOSIDE's mirrors broken).
+     * screen) and the tint kept there (TWOSIDE's mirrors broken): over the level, under the RED HANDS.
      */
-    private static void renderOverlay(GuiGraphics graphics) {
-        BlackSpaceSequence sequence = sequence();
+    private static void renderOverlay(BlackSpaceSequence sequence) {
+        BlackSpaceSequence.Overlay overlay = sequence.overlay();
+        boolean darkened = darken != null && sequence.map() == darkenMap;
+        if (overlay == null && !darkened) {
+            return;
+        }
+        // (Over the level alone, before the hand and the screen's things, so that what has a light of its own is drawn over it.)
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, 640, 480, 0, -1000, 1000), com.mojang.blaze3d.vertex.VertexSorting.ORTHOGRAPHIC_Z);
+        RenderSystem.getModelViewStack().pushMatrix().identity();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        Matrix4f still = new Matrix4f();
+        if (darkened) {
+            float strength = (float) (Math.max(Math.abs(darken.x), Math.max(Math.abs(darken.y), Math.abs(darken.z))) / 255.0);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            BufferBuilder quad = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            int colour = Math.round(strength * 0.75F * 255) << 24 | Mth.clamp((int) (128 + darken.x / 2), 0, 255) << 16
+                    | Mth.clamp((int) (128 + darken.y / 2), 0, 255) << 8 | Mth.clamp((int) (128 + darken.z / 2), 0, 255);
+            for (float[] c : new float[][]{{0, 0}, {0, 480}, {640, 480}, {640, 0}}) {
+                quad.addVertex(still, c[0], c[1], 0).setColor(colour);
+            }
+            BufferUploader.drawWithShader(quad.buildOrThrow());
+        }
+        if (overlay != null) {
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0, OmoriSprites.rl("textures/blackspace/pictures/" + overlay.name() + ".png"));
+            BufferBuilder quad = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            for (float[] c : new float[][]{{0, 0}, {0, 480}, {640, 480}, {640, 0}}) {
+                quad.addVertex(still, c[0], c[1], 0).setUv(c[0] / 640, (c[1] + 32) / 544).setColor(1, 1, 1, overlay.opacity() / 255F);
+            }
+            BufferUploader.drawWithShader(quad.buildOrThrow());
+        }
+        RenderSystem.enableCull();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.getModelViewStack().popMatrix();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.restoreProjectionMatrix();
+    }
+
+    /** OMORI's own hand there, as dark as what is round it (the overlay is laid under it): from the hand on to the screen's things. */
+    @SubscribeEvent
+    public static void onRenderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
+        BlackSpaceSequence sequence = inSequence() ? sequence() : null;
         if (sequence == null) {
             return;
         }
+        float left = sequence.overlay() == null ? 1 : HAND_UNDER_OVERLAY;
         if (darken != null && sequence.map() == darkenMap) {
-            int r = Mth.clamp((int) (128 + darken.x / 2), 0, 255), g = Mth.clamp((int) (128 + darken.y / 2), 0, 255),
-                    b = Mth.clamp((int) (128 + darken.z / 2), 0, 255);
-            float strength = (float) (Math.max(Math.abs(darken.x), Math.max(Math.abs(darken.y), Math.abs(darken.z))) / 255.0);
-            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), Math.round(strength * 0.75F * 255) << 24 | r << 16 | g << 8 | b);
+            left *= 1 - 0.75F * (float) (Math.max(Math.abs(darken.x), Math.max(Math.abs(darken.y), Math.abs(darken.z))) / 255.0);
         }
-        BlackSpaceSequence.Overlay overlay = sequence.overlay();
-        if (overlay != null) {
-            float sx = graphics.guiWidth() / 640F, sy = graphics.guiHeight() / 480F;
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            graphics.setColor(1, 1, 1, overlay.opacity() / 255F);
-            graphics.pose().pushPose();
-            graphics.pose().scale(sx, sy, 1);
-            graphics.blit(OmoriSprites.rl("textures/blackspace/pictures/" + overlay.name() + ".png"), 0, -32, 0, 0, 640, 544, 640, 544);
-            graphics.pose().popPose();
-            graphics.setColor(1, 1, 1, 1);
+        if (left < 1) {
+            RenderSystem.setShaderColor(left, left, left, 1);
         }
     }
+
+    @SubscribeEvent
+    public static void onRenderGui(net.neoforged.neoforge.client.event.RenderGuiEvent.Pre event) {
+        if (inSequence()) {
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+        }
+    }
+
+    /** How lit OMORI's hand is under a sequence's dark overlay (its picture's dark, down on the right). */
+    private static final float HAND_UNDER_OVERLAY = 0.45F;
 
     /** For tests: whether the screen is kept tinted there (TWOSIDE's mirrors). */
     public static boolean darkened() {
@@ -1331,7 +1422,6 @@ public final class BlackSpaceClient {
 
     /** CE 219's white; an event's tint (Tint Screen to its tone over a second, then back at once). */
     private static void renderFlash(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        renderOverlay(graphics);
         renderSpiderScreen(graphics);
         renderRain(graphics);
         if (blackStays && (inBlackSpace() || !inSequence())) {

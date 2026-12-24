@@ -37,6 +37,11 @@ public abstract class GlitchingFoe extends OmoriFoe {
     /** It has just gone (the server's). */
     protected abstract void gone();
 
+    /** How loud its glitching sounds as it goes. */
+    protected float goingVolume() {
+        return 1;
+    }
+
     /** How high its glitching sounds as it goes. */
     protected float goingPitch() {
         return 1;
@@ -98,8 +103,8 @@ public abstract class GlitchingFoe extends OmoriFoe {
             return;
         }
         getNavigation().stop();
-        playSe("blackspace.se.se_bs_glitchyoop", 1.6F, goingPitch());
-        playSe("mari.glitch", 1.4F, 0.7F);
+        playSe("blackspace.se.se_bs_glitchyoop", 1.6F * goingVolume(), goingPitch());
+        playSe("mari.glitch", 1.4F * goingVolume(), 0.7F);
         glitchBurst(30);
     }
 
@@ -115,7 +120,7 @@ public abstract class GlitchingFoe extends OmoriFoe {
             glitchBurst(8);
         }
         if (deathTime == GOING_TICKS - 5) {
-            playSe("mari.tv_off", 1.4F, 1.2F);
+            playSe("mari.tv_off", 1.4F * goingVolume(), 1.2F);
         }
         if (deathTime >= GOING_TICKS && !isRemoved()) {
             Vec3 middle = position().add(0, getBbHeight() / 2, 0);

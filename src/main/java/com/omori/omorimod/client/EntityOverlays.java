@@ -59,7 +59,8 @@ public final class EntityOverlays {
         boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
         boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
         boolean popups = DamagePopups.hasPopups(entity.getId(), shown);
-        if (!bar && !popups) {
+        com.omori.omorimod.juice.Juice juice = juiceShown(entity, me);
+        if (!bar && !popups && juice == null) {
             return;
         }
 
@@ -69,13 +70,20 @@ public final class EntityOverlays {
         boolean showsName = entity instanceof Player || entity.shouldShowName();
         // (Over ABBI, lying across her lair: over what of her was struck.)
         Vec3 from = DrawnOver.of(entity, event.getPartialTick()).from();
-        pose.translate(from.x, from.y + barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0), from.z);
+        pose.translate(from.x, from.y + barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0)
+                + (bar && juice != null ? JUICE_LIFT : 0), from.z);
         pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         // Like name tags: y down, so sprite rows draw top to bottom. (0, 0) is the bottom centre of the bar.
         pose.scale(BLOCKS_PER_PIXEL, -BLOCKS_PER_PIXEL, BLOCKS_PER_PIXEL);
         SpriteSink sink = SpriteSink.world(pose.last().pose(), event.getMultiBufferSource());
 
         int popupBottom = 0;
+        if (juice != null) {
+            // Its JUICE, under its HEART (alone, where its HEART would be).
+            OmoriSprites.drawFullBar(sink, OmoriSprites.Bar.JUICE, -OmoriSprites.BAR_W / 2, bar ? JUICE_GAP : -OmoriSprites.SLOT_H,
+                    juice.ratio(), juice.current(), juice.max());
+            popupBottom = -OmoriSprites.SLOT_H - POPUP_GAP;
+        }
         if (bar) {
             OmoriSprites.drawFullBar(sink, OmoriSprites.Bar.HEART, -OmoriSprites.BAR_W / 2, -OmoriSprites.SLOT_H,
                     entity.getHealth() / entity.getMaxHealth(), Mth.ceil(entity.getHealth()), Mth.ceil(entity.getMaxHealth()));
@@ -85,7 +93,7 @@ public final class EntityOverlays {
         // BleedingMarkers.reach), not in among it (the user's: "aparezcan mas arriva si el jugador tiene effectos que se
         // muestren encima de su cabeza como juice leak o observed ya que si no se solapan en esos casos").
         float marks = overMarksForTests ? BleedingMarkers.reach(entity) : 0;
-        double base = barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0);
+        double base = barHeight(entity, nameTag, event.getPartialTick()) + LIFT + (showsName ? NAME_TAG_LIFT : 0) + (bar && juice != null ? JUICE_LIFT : 0);
         if (marks > 0 && popups) {
             double over = DrawnOver.of(entity, event.getPartialTick(), true).top() + marks + MARKS_GAP;
             popupBottom = Math.min(popupBottom, -Mth.ceil((over - base) / BLOCKS_PER_PIXEL));
@@ -119,7 +127,21 @@ public final class EntityOverlays {
         boolean omori = ClassUtil.hasClass(me, OmoriClassRules.OMORI);
         boolean overOmori = entity instanceof Player other && ClassUtil.hasClass(other, OmoriClassRules.OMORI);
         boolean bar = (omori || overOmori) && entity != me && showsHealthBar(entity, me);
-        return top + (bar ? OmoriSprites.SLOT_H * BLOCKS_PER_PIXEL + 0.06 : 0);
+        boolean juice = juiceShown(entity, me) != null;
+        return top + (bar || juice ? OmoriSprites.SLOT_H * BLOCKS_PER_PIXEL + 0.06 : 0) + (bar && juice ? JUICE_LIFT : 0);
+    }
+
+    /** The JUICE bar under the HEART's: how far under (px), and how much higher the two are together (blocks). */
+    private static final int JUICE_GAP = 2;
+    private static final double JUICE_LIFT = (OmoriSprites.SLOT_H + JUICE_GAP) * BLOCKS_PER_PIXEL;
+
+    /**
+     * The JUICE the local player sees over {@code entity} (juice/JuiceSync: an OMORI, that of anyone who hasn't all of it;
+     * everyone, an OMORI's), or null: none. The tests look too.
+     */
+    @org.jetbrains.annotations.Nullable
+    public static com.omori.omorimod.juice.Juice juiceShown(LivingEntity entity, LocalPlayer me) {
+        return entity == me || me == null || !showsHealthBar(entity, me) ? null : com.omori.omorimod.network.EntityJuicePayload.CLIENT.get(entity.getId());
     }
 
     /** Whether the local player sees an OMORI heart bar over {@code entity} (the tests look). */
