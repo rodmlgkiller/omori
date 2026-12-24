@@ -160,6 +160,8 @@ public final class OmoriTestMod {
         int startingGuiScale = mc.options.guiScale().get();
         // The test window must keep running (and the singleplayer server unpaused) when it loses focus.
         mc.options.pauseOnLostFocus = false;
+        // (SOMETHING never comes for the tests of other things, out in the overworld a long while.)
+        com.omori.omorimod.stalker.SomethingStalker.holdForTests = true;
 
         // A fixed, empty spot far from whatever the user built in this (superflat) world, so screenshots repeat.
         commands(1, "execute in minecraft:overworld run tp @s 1000 -60 1000 0 0");

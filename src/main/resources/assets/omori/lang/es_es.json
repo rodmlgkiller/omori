@@ -1605,6 +1605,20 @@ Gracias por poner de tu parte para mantener limpio el entorno.",
   "block.omori.abyss_black": "Suelo de la guarida de ABBI",
   "block.omori.abyss_whirlpool": "Remolino",
   "block.omori.abyss_shell": "Pared de la guarida de ABBI",
-  "effect.omori.vulnerable": "VULNERABLE"
+  "effect.omori.vulnerable": "VULNERABLE",
+  "something.omori.run": "RUN!",
+  "command.omori.something.appear": "SOMETHING observa a %s",
+  "command.omori.something.chase": "SOMETHING se lleva a %s",
+  "command.omori.something.fear": "%s tiene ahora ese miedo a SOMETHING",
+  "command.omori.something.reset": "SOMETHING ha dejado a %s: la calma empieza de nuevo",
+  "command.omori.something.cannot": "SOMETHING no puede ir ahora a por %s (un OMORI, fuera de los lugares del mod, con un sitio desde donde mirar)",
+  "command.omori.something.status": "%s: %s min fuera (calma: %s), miedo %s%%, %s",
+  "command.omori.something.status.quiet": "nadie le observa",
+  "command.omori.something.status.watched": "le observan",
+  "command.omori.something.status.chased": "le persiguen",
+  "block.omori.chase_wall": "Papel de enredaderas",
+  "block.omori.chase_floor": "Suelo del pasillo",
+  "block.omori.chase_ceiling": "Techo del pasillo",
+  "block.omori.chase_dark": "Oscuridad"
 
 }

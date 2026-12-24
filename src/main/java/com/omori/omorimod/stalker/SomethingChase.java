@@ -1,0 +1,611 @@
+package com.omori.omorimod.stalker;
+
+import com.omori.omorimod.ModAttachments;
+import com.omori.omorimod.OmoriMod;
+import com.omori.omorimod.battle.OmoriDefeat;
+import com.omori.omorimod.battle.WhiteDoorEntity;
+import com.omori.omorimod.fear.WorldFears;
+import com.omori.omorimod.hangman.ModEntities;
+import com.omori.omorimod.juice.JuiceUtil;
+import com.omori.omorimod.network.ChasePayload;
+import com.omori.omorimod.network.FearBlackoutPayload;
+import com.omori.omorimod.tvgirl.PassiveCleanup;
+import com.omori.omorimod.whitespace.ReturnPoint;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * SOMETHING's chase (the user, 2026-12-24: as Doors' chase, in OMORI's scene past the CATTAIL barn's picture): taken by
+ * SOMETHING (SomethingStalker), OMORI is in a covered corridor of its own; SOMETHING takes shape behind it, RUN!, and
+ * it comes after it for about 45 s through fallen walls, holes, black hands. Caught: the screen goes black, a black door
+ * opens where OMORI was taken and spits out what a defeat would have taken (none if nothing), and OMORI is in WHITE
+ * SPACE. At its end: a black door, and OMORI is back where it was.
+ */
+@EventBusSubscriber(modid = OmoriMod.MOD_ID)
+public final class SomethingChase {
+
+    public static final ResourceKey<Level> LEVEL = ResourceKey.create(Registries.DIMENSION,
+            ResourceLocation.fromNamespaceAndPath(OmoriMod.MOD_ID, "something_chase"));
+
+    /** On the player: caught when it left the game; to be dealt with when it is back. */
+    private static final String CAUGHT_TAG = OmoriMod.MOD_ID + "_something_caught";
+    /** Caught: its screamer's ticks before what follows. Escaped: ticks of dark before it is back. */
+    public static final int SCREAMS = 52, COMES_OUT = 22;
+    /** SOMETHING waits this long after the chase begins before it moves (ticks). */
+    private static final int WAITS = 10;
+
+    /** An obstacle across the corridor ({@link ChaseLayout#BAR}...), at its z, and the lane left free (-1: none). */
+    public record Obstacle(int kind, int z, int free) {
+    }
+
+    private static final class Chase {
+        int index, originX, t, chaseTicks, endZ, outcome, since;
+        double something = ChaseLayout.FORMS_Z;
+        float speed;
+        long stumbled = -100;
+        final List<Obstacle> obstacles = new ArrayList<>();
+    }
+
+    /** A black door spitting out what was lost, where OMORI was taken from. */
+    private static final class Spit {
+        ResourceKey<Level> level;
+        Vec3 at;
+        float yaw;
+        UUID door;
+        long from;
+        final Deque<ItemStack> items = new ArrayDeque<>();
+        int exp;
+    }
+
+    private static final Map<UUID, Chase> CHASES = new HashMap<>();
+    private static final List<Spit> SPITS = new ArrayList<>();
+
+    private static final TicketType<Integer> DOOR_TICKET = TicketType.create("omori_something_door", Integer::compareTo, 200);
+
+    /** For tests: SOMETHING stays where it is. */
+    public static boolean holdForTests;
+
+    private SomethingChase() {
+    }
+
+    public static boolean isIn(Level level) {
+        return level.dimension() == LEVEL;
+    }
+
+    /** Whether {@code player} is in a chase (its intro, its run, or how it ends). */
+    public static boolean active(Player player) {
+        return CHASES.containsKey(player.getUUID());
+    }
+
+    // ---------------------------------------------------------------- tests
+
+    /** The obstacles of {@code player}'s chase. */
+    public static List<Obstacle> obstacles(ServerPlayer player) {
+        Chase chase = CHASES.get(player.getUUID());
+        return chase == null ? List.of() : List.copyOf(chase.obstacles);
+    }
+
+    /** Ticks into it (-1: none), where SOMETHING is (z), its corridor's end (0: not yet), its x. */
+    public static int ticks(ServerPlayer player) {
+        Chase chase = CHASES.get(player.getUUID());
+        return chase == null ? -1 : chase.t;
+    }
+
+    public static double something(ServerPlayer player) {
+        Chase chase = CHASES.get(player.getUUID());
+        return chase == null ? 0 : chase.something;
+    }
+
+    public static int endZ(ServerPlayer player) {
+        Chase chase = CHASES.get(player.getUUID());
+        return chase == null ? 0 : chase.endZ;
+    }
+
+    public static int originX(ServerPlayer player) {
+        Chase chase = CHASES.get(player.getUUID());
+        return chase == null ? 0 : chase.originX;
+    }
+
+    public static void setTicksForTests(ServerPlayer player, int t) {
+        Chase chase = CHASES.get(player.getUUID());
+        if (chase != null) {
+            chase.t = t;
+        }
+    }
+
+    public static void setSomethingForTests(ServerPlayer player, double z) {
+        Chase chase = CHASES.get(player.getUUID());
+        if (chase != null) {
+            chase.something = z;
+        }
+    }
+
+    public static long stumbledAt(ServerPlayer player) {
+        Chase chase = CHASES.get(player.getUUID());
+        return chase == null ? -100 : chase.stumbled;
+    }
+
+    /** Over at once, nothing lost, OMORI back where it was taken from. */
+    public static void endForTests(ServerPlayer player) {
+        Chase chase = CHASES.remove(player.getUUID());
+        if (chase != null) {
+            PacketDistributor.sendToPlayer(player, message(ChasePayload.OVER, chase, new int[0]));
+        }
+        if (isIn(player.level())) {
+            bringBack(player);
+        }
+    }
+
+    // ---------------------------------------------------------------- beginning
+
+    public static void begin(ServerPlayer player) {
+        ServerLevel level = player.server.getLevel(LEVEL);
+        if (level == null || active(player)) {
+            return;
+        }
+        Vec3 from = player.position();
+        if (!player.onGround() && !player.isInWater()) {
+            // (Taken in the air: it comes back to the ground under there.)
+            BlockPos.MutableBlockPos down = player.blockPosition().mutable();
+            for (int i = 0; i < 24 && down.getY() > player.level().getMinBuildHeight() && player.level().getBlockState(down.below()).isAir(); i++) {
+                down.move(0, -1, 0);
+            }
+            from = new Vec3(from.x, Math.min(from.y, down.getY()), from.z);
+        }
+        player.setData(ModAttachments.SOMETHING_RETURN,
+                new ReturnPoint(player.level().dimension(), from.x, from.y, from.z, player.getYRot(), player.getXRot()));
+        Chase chase = new Chase();
+        while (inUse(chase.index)) {
+            chase.index++;
+        }
+        chase.originX = chase.index * ChaseLayout.APART;
+        chase.chaseTicks = StalkConfig.chaseTicks();
+        obstacles(chase, player.getRandom());
+        build(level, chase);
+        CHASES.put(player.getUUID(), chase);
+        player.closeContainer();
+        player.stopRiding();
+        player.teleportTo(level, ChaseLayout.middle(chase.originX), ChaseLayout.FLOOR, ChaseLayout.START_Z, 0, 0);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0;
+        int[] all = new int[chase.obstacles.size() * 3];
+        for (int i = 0; i < chase.obstacles.size(); i++) {
+            Obstacle o = chase.obstacles.get(i);
+            all[i * 3] = o.kind();
+            all[i * 3 + 1] = o.z();
+            all[i * 3 + 2] = o.free();
+        }
+        PacketDistributor.sendToPlayer(player, message(ChasePayload.BEGIN, chase, all));
+    }
+
+    private static boolean inUse(int index) {
+        return CHASES.values().stream().anyMatch(c -> c.index == index);
+    }
+
+    private static ChasePayload message(int phase, Chase chase, int[] obstacles) {
+        return new ChasePayload(phase, chase.originX, (float) chase.something, chase.speed, chase.endZ, obstacles);
+    }
+
+    /** Fallen walls and holes to jump, walls and hands to go round, one every 14 to 22 blocks. */
+    private static void obstacles(Chase chase, RandomSource random) {
+        int last = -1, free = 1;
+        for (int z = 34; z < 362; z += 14 + random.nextInt(9)) {
+            int kind = random.nextInt(4);
+            if (kind == last) {
+                kind = (kind + 1 + random.nextInt(3)) % 4;
+            }
+            last = kind;
+            int lane = -1;
+            if (kind == ChaseLayout.WALLS || kind == ChaseLayout.HANDS) {
+                // (Never the same way twice: there is always something to do.)
+                lane = (free + 1 + random.nextInt(ChaseLayout.LANES - 1)) % ChaseLayout.LANES;
+                free = lane;
+            }
+            chase.obstacles.add(new Obstacle(kind, z, lane));
+        }
+    }
+
+    // ---------------------------------------------------------------- the corridor
+
+    private static BlockState piece(Block block, int u, int v) {
+        return block.defaultBlockState().setValue(ChaseBlocks.PIECE, u + 2 * v);
+    }
+
+    /** The corridor, as new: its floor, walls, ceiling, the portrait's wall at its start, and its obstacles. */
+    private static void build(ServerLevel level, Chase chase) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = -1; z <= ChaseLayout.LENGTH; z++) {
+            for (int x = -1; x <= ChaseLayout.WIDTH; x++) {
+                for (int y = ChaseLayout.FLOOR - 2; y <= ChaseLayout.FLOOR + ChaseLayout.HEIGHT; y++) {
+                    pos.set(chase.originX + x, y, z);
+                    BlockState state = shell(x, y, z);
+                    if (!level.getBlockState(pos).equals(state)) {
+                        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    }
+                }
+            }
+        }
+        for (Obstacle o : chase.obstacles) {
+            obstacle(level, chase, o);
+        }
+    }
+
+    /** What stands at {@code x} (from the corridor's x), {@code y}, {@code z} with no obstacle there. */
+    private static BlockState shell(int x, int y, int z) {
+        boolean side = x < 0 || x >= ChaseLayout.WIDTH, end = z < 0 || z >= ChaseLayout.LENGTH;
+        int row = y - ChaseLayout.FLOOR;
+        if (row == -2) {
+            return ChaseBlocks.DARK.get().defaultBlockState();
+        }
+        if (!side && !end && row == -1) {
+            return piece(ChaseBlocks.FLOOR.get(), x & 1, z & 1);
+        }
+        if (!side && !end && row == ChaseLayout.HEIGHT) {
+            return piece(ChaseBlocks.CEILING.get(), x & 1, z & 1);
+        }
+        if (side || end) {
+            // The wallpaper, each tile the right way round from inside.
+            int u = end ? (z < 0 ? x & 1 : 1 - (x & 1)) : (x < 0 ? 1 - (z & 1) : z & 1);
+            return piece(ChaseBlocks.WALL.get(), u, (row & 1) == 0 ? 1 : 0);
+        }
+        return Blocks.AIR.defaultBlockState();
+    }
+
+    private static void set(ServerLevel level, Chase chase, int x, int y, int z, BlockState state) {
+        level.setBlock(new BlockPos(chase.originX + x, y, z), state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    private static void obstacle(ServerLevel level, Chase chase, Obstacle o) {
+        for (int x = 0; x < ChaseLayout.WIDTH; x++) {
+            switch (o.kind()) {
+                case ChaseLayout.BAR -> set(level, chase, x, ChaseLayout.FLOOR, o.z(), piece(ChaseBlocks.WALL.get(), x & 1, 1));
+                case ChaseLayout.PIT -> {
+                    set(level, chase, x, ChaseLayout.FLOOR - 1, o.z(), Blocks.AIR.defaultBlockState());
+                    set(level, chase, x, ChaseLayout.FLOOR - 1, o.z() + 1, Blocks.AIR.defaultBlockState());
+                }
+                case ChaseLayout.WALLS -> {
+                    if (x / ChaseLayout.LANE != o.free()) {
+                        for (int row = 0; row < 3; row++) {
+                            set(level, chase, x, ChaseLayout.FLOOR + row, o.z(), piece(ChaseBlocks.WALL.get(), x & 1, (row & 1) == 0 ? 1 : 0));
+                        }
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+    }
+
+    /** The end wall comes, 40 blocks on; nothing in the way before it. */
+    private static void end(ServerLevel level, Chase chase, double omoriZ) {
+        chase.endZ = Math.min(ChaseLayout.LENGTH - 2, Mth.floor(omoriZ) + 40);
+        for (Iterator<Obstacle> it = chase.obstacles.iterator(); it.hasNext(); ) {
+            Obstacle o = it.next();
+            if (o.z() + 2 >= chase.endZ - 12) {
+                for (int x = 0; x < ChaseLayout.WIDTH; x++) {
+                    for (int z = o.z(); z <= o.z() + 1; z++) {
+                        for (int y = ChaseLayout.FLOOR - 1; y < ChaseLayout.FLOOR + 3; y++) {
+                            set(level, chase, x, y, z, shell(x, y, z));
+                        }
+                    }
+                }
+                it.remove();
+            }
+        }
+        for (int x = 0; x < ChaseLayout.WIDTH; x++) {
+            for (int y = ChaseLayout.FLOOR; y < ChaseLayout.FLOOR + ChaseLayout.HEIGHT; y++) {
+                set(level, chase, x, y, chase.endZ, piece(ChaseBlocks.WALL.get(), 1 - (x & 1), ((y - ChaseLayout.FLOOR) & 1) == 0 ? 1 : 0));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- every tick
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        for (UUID id : List.copyOf(CHASES.keySet())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) {
+                CHASES.remove(id);
+                continue;
+            }
+            tick(player, CHASES.get(id));
+        }
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+            // (Nobody stays in the corridor without a chase.)
+            if (isIn(player.level()) && !active(player) && !player.isSpectator() && player.isAlive() && !OmoriDefeat.active(player)
+                    && player.tickCount > 5) {
+                bringBack(player);
+            }
+        }
+        for (Iterator<Spit> it = SPITS.iterator(); it.hasNext(); ) {
+            if (spit(server, it.next(), false)) {
+                it.remove();
+            }
+        }
+    }
+
+    private static void tick(ServerPlayer player, Chase chase) {
+        if (!player.isAlive() || !isIn(player.level()) || OmoriDefeat.active(player) || !JuiceUtil.isOmori(player)) {
+            // (Something else has it: /kill, a command, no class any more.)
+            CHASES.remove(player.getUUID());
+            PacketDistributor.sendToPlayer(player, message(ChasePayload.OVER, chase, new int[0]));
+            return;
+        }
+        chase.t++;
+        player.fallDistance = 0;
+        player.setAirSupply(player.getMaxAirSupply());
+        double x = player.getX() - chase.originX, z = player.getZ();
+        if (chase.outcome != 0) {
+            if (chase.t - chase.since >= (chase.outcome == ChasePayload.CAUGHT ? SCREAMS : COMES_OUT)) {
+                CHASES.remove(player.getUUID());
+                PacketDistributor.sendToPlayer(player, message(ChasePayload.OVER, chase, new int[0]));
+                if (chase.outcome == ChasePayload.CAUGHT) {
+                    lose(player);
+                } else {
+                    comeOut(player);
+                }
+            }
+            return;
+        }
+        // Fallen out of it somehow: back on its floor.
+        if (player.getY() < ChaseLayout.FLOOR - 1.5 || x < -0.5 || x > ChaseLayout.WIDTH + 0.5) {
+            player.teleportTo(ChaseLayout.middle(chase.originX), ChaseLayout.FLOOR, Math.max(ChaseLayout.START_Z, z));
+            return;
+        }
+        if (chase.t < ChaseLayout.RUNS) {
+            return;
+        }
+        int run = chase.t - ChaseLayout.RUNS;
+        if (chase.endZ == 0 && run >= chase.chaseTicks - 100) {
+            end(player.serverLevel(), chase, z);
+            send(player, chase);
+        }
+        if (!holdForTests && run >= WAITS) {
+            double gap = z - chase.something;
+            // Faster the farther, slower the nearer: always at its back.
+            double blocksASecond = Mth.clamp(6.6 + (gap - 12) * 0.15, 5.6, 8.6) + 0.5 * Math.min(1, run / (double) chase.chaseTicks);
+            chase.speed = (float) (blocksASecond / 20);
+            chase.something += chase.speed;
+        }
+        if (z - chase.something < ChaseLayout.CATCHES) {
+            finish(player, chase, ChasePayload.CAUGHT);
+            return;
+        }
+        if (chase.endZ > 0 && z >= chase.endZ - 1.3) {
+            finish(player, chase, ChasePayload.ESCAPED);
+            return;
+        }
+        if (player.getY() < ChaseLayout.FLOOR + 0.6 && chase.t - chase.stumbled > 30) {
+            for (Obstacle o : chase.obstacles) {
+                if (o.kind() == ChaseLayout.HANDS && z >= o.z() && z < o.z() + ChaseLayout.HANDS_DEEP
+                        && Mth.floor(x) / ChaseLayout.LANE != o.free()) {
+                    chase.stumbled = chase.t;
+                    PacketDistributor.sendToPlayer(player, message(ChasePayload.STUMBLE, chase, new int[0]));
+                    break;
+                }
+            }
+        }
+        if (chase.t % 4 == 0) {
+            send(player, chase);
+        }
+    }
+
+    private static void send(ServerPlayer player, Chase chase) {
+        PacketDistributor.sendToPlayer(player, message(ChasePayload.RUN, chase, new int[0]));
+    }
+
+    private static void finish(ServerPlayer player, Chase chase, int outcome) {
+        chase.outcome = outcome;
+        chase.since = chase.t;
+        chase.speed = 0;
+        player.setDeltaMovement(Vec3.ZERO);
+        PacketDistributor.sendToPlayer(player, message(outcome, chase, new int[0]));
+    }
+
+    // ---------------------------------------------------------------- how it ends
+
+    private static ReturnPoint from(ServerPlayer player) {
+        ReturnPoint back = player.getData(ModAttachments.SOMETHING_RETURN);
+        if (back.known() && player.server.getLevel(back.dimension()) != null && !back.dimension().equals(LEVEL)) {
+            return back;
+        }
+        ServerLevel overworld = player.server.overworld();
+        BlockPos spawn = overworld.getSharedSpawnPos();
+        return new ReturnPoint(Level.OVERWORLD, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, overworld.getSharedSpawnAngle(), 0);
+    }
+
+    private static void bringBack(ServerPlayer player) {
+        ReturnPoint back = from(player);
+        player.teleportTo(player.server.getLevel(back.dimension()), back.x(), back.y(), back.z(), back.yRot(), back.xRot());
+        player.setData(ModAttachments.SOMETHING_RETURN, ReturnPoint.NONE);
+        player.fallDistance = 0;
+    }
+
+    /** Caught: what a defeat takes, spat out where it was taken from; and OMORI is in WHITE SPACE. */
+    private static void lose(ServerPlayer player) {
+        ReturnPoint back = from(player);
+        OmoriDefeat.Losses losses = OmoriDefeat.takeLosses(player);
+        if (!losses.nothing()) {
+            spitOut(player.server, back, losses);
+        }
+        OmoriDefeat.takenAway(player, back);
+        player.setData(ModAttachments.SOMETHING_RETURN, ReturnPoint.NONE);
+    }
+
+    /** A black door where OMORI was, to spit {@code losses} out. */
+    private static void spitOut(MinecraftServer server, ReturnPoint back, OmoriDefeat.Losses losses) {
+        ServerLevel level = server.getLevel(back.dimension());
+        BlockPos at = BlockPos.containing(back.x(), back.y(), back.z());
+        level.getChunkSource().addRegionTicket(DOOR_TICKET, new ChunkPos(at), 2, at.hashCode());
+        level.getChunk(at);
+        Spit spit = new Spit();
+        spit.level = back.dimension();
+        spit.at = new Vec3(back.x(), back.y(), back.z());
+        spit.yaw = back.yRot();
+        spit.items.addAll(losses.items());
+        spit.exp = losses.exp();
+        long now = level.getGameTime();
+        WhiteDoorEntity door = door(level, spit.at, spit.yaw);
+        if (door != null) {
+            long appear = now + 16, open = appear + WhiteDoorEntity.APPEAR_TICKS + 4;
+            // (Open as long as it takes to spit it all out, a stack or two at a time.)
+            door.schedule(appear, open, open + WhiteDoorEntity.OPEN_TICKS + spit.items.size() + 34);
+            spit.door = door.getUUID();
+        }
+        spit.from = now + 16 + WhiteDoorEntity.APPEAR_TICKS + 4 + WhiteDoorEntity.OPEN_TICKS;
+        SPITS.add(spit);
+    }
+
+    @Nullable
+    private static WhiteDoorEntity door(ServerLevel level, Vec3 at, float yaw) {
+        WhiteDoorEntity door = ModEntities.WHITE_DOOR.get().create(level);
+        if (door == null) {
+            return null;
+        }
+        door.moveTo(at.x, at.y, at.z, yaw, 0);
+        door.setYHeadRot(yaw);
+        door.setBlack(true);
+        level.addFreshEntity(door);
+        return door;
+    }
+
+    /** A bit more of it out of the door; {@code all}: everything now. Whether there is nothing left. */
+    private static boolean spit(MinecraftServer server, Spit spit, boolean all) {
+        ServerLevel level = server.getLevel(spit.level);
+        if (level == null) {
+            return true;
+        }
+        long now = level.getGameTime();
+        if (!all && (now < spit.from || (now & 1) != 0)) {
+            return false;
+        }
+        Vec3 way = Vec3.directionFromRotation(0, spit.yaw);
+        Vec3 mouth = spit.at.add(way.scale(0.35)).add(0, 0.9, 0);
+        RandomSource random = level.random;
+        do {
+            ItemStack stack = spit.items.poll();
+            if (stack != null) {
+                Vec3 motion = way.scale(all ? 0.05 : 0.18 + random.nextDouble() * 0.14)
+                        .add((random.nextDouble() - 0.5) * 0.16, 0.18 + random.nextDouble() * 0.14, (random.nextDouble() - 0.5) * 0.16);
+                ItemEntity item = new ItemEntity(level, mouth.x, mouth.y, mouth.z, stack, motion.x, motion.y, motion.z);
+                item.setDefaultPickUpDelay();
+                // (What a defeated OMORI drops no PASSIVE CLEANUP takes, the user's: nor this.)
+                PassiveCleanup.keep(item);
+                level.addFreshEntity(item);
+                level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.ITEM_PICKUP,
+                        net.minecraft.sounds.SoundSource.NEUTRAL, 0.5F, 0.5F + random.nextFloat() * 0.3F);
+            }
+            if (spit.exp > 0) {
+                int some = all || spit.items.isEmpty() ? spit.exp : Math.max(1, spit.exp / (spit.items.size() + 4));
+                ExperienceOrb.award(level, mouth.add(way.scale(0.5)), some);
+                spit.exp -= some;
+            }
+        } while (all && (!spit.items.isEmpty() || spit.exp > 0));
+        return spit.items.isEmpty() && spit.exp <= 0;
+    }
+
+    /** Escaped: out of a black door, back where it was taken from. */
+    private static void comeOut(ServerPlayer player) {
+        ReturnPoint back = from(player);
+        bringBack(player);
+        ServerLevel level = player.serverLevel();
+        Vec3 way = Vec3.directionFromRotation(0, back.yRot());
+        WhiteDoorEntity door = door(level, new Vec3(back.x() - way.x * 0.9, back.y(), back.z() - way.z * 0.9), back.yRot());
+        if (door != null) {
+            long now = level.getGameTime();
+            door.openNow(now, now + 30);
+        }
+        PacketDistributor.sendToPlayer(player, new FearBlackoutPayload(0, 4, 24));
+        WorldFears.dark(level, player);
+    }
+
+    // ---------------------------------------------------------------- meanwhile
+
+    /** Nothing else hurts it nor goes after it while it is chased. */
+    @SubscribeEvent
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && active(player) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChangeTarget(LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && active(player)) {
+            event.setCanceled(true);
+        }
+    }
+
+    // ---------------------------------------------------------------- leaving
+
+    /** Left the game while chased: it is back where it was taken from when it returns (caught already: as caught). */
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        Chase chase = CHASES.remove(event.getEntity().getUUID());
+        if (chase != null && chase.outcome == ChasePayload.CAUGHT) {
+            event.getEntity().getPersistentData().putBoolean(CAUGHT_TAG, true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && player.getPersistentData().getBoolean(CAUGHT_TAG)) {
+            player.getPersistentData().remove(CAUGHT_TAG);
+            lose(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        for (Spit spit : SPITS) {
+            spit(event.getServer(), spit, true);
+        }
+        SPITS.clear();
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        CHASES.clear();
+        SPITS.clear();
+    }
+}

@@ -548,6 +548,7 @@ public final class DefeatClient {
                     : SadClient.acting(entity) ? SadClient.pose(model, entity, ageInTicks)
                     : HappyClient.acting(entity) ? HappyClient.pose(model, entity, ageInTicks)
                     : WhiteSpaceChaseClient.involved(entity) ? WhiteSpaceChaseClient.pose(model, entity, ageInTicks)
+                    : SomethingChaseClient.running(entity) ? SomethingChaseClient.pose(model, (LivingEntity) entity, ageInTicks)
                     : SitClient.pose(model, entity, ageInTicks);
             if (bends == null) {
                 BENDS.remove(entity.getId());

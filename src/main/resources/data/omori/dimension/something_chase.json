@@ -1,0 +1,13 @@
+{
+  "type": "omori:something_chase",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "omori:something_chase",
+      "layers": [],
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

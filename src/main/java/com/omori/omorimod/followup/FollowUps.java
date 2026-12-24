@@ -274,7 +274,7 @@ public final class FollowUps {
      * own there instead (a fear's arena, KITE KID's, ABBI's).
      */
     public static boolean barShown(ServerPlayer player) {
-        if (!OmoriBattle.get(player).inCombat() || FearArena.isIn(player.level())) {
+        if (!OmoriBattle.get(player).inCombat() || FearArena.isIn(player.level()) || com.omori.omorimod.stalker.SomethingChase.isIn(player.level())) {
             return false;
         }
         if (!player.level().getEntitiesOfClass(KiteKidEntity.class, player.getBoundingBox().inflate(64),

@@ -1609,6 +1609,20 @@ Thanks for doing your part in keeping the environment clean.",
   "block.omori.abyss_black": "ABBI'S LAIR Floor",
   "block.omori.abyss_whirlpool": "Whirlpool",
   "block.omori.abyss_shell": "ABBI'S LAIR Wall",
-  "effect.omori.vulnerable": "VULNERABLE"
+  "effect.omori.vulnerable": "VULNERABLE",
+  "something.omori.run": "RUN!",
+  "command.omori.something.appear": "SOMETHING watches %s",
+  "command.omori.something.chase": "SOMETHING takes %s",
+  "command.omori.something.fear": "%s is that afraid of SOMETHING now",
+  "command.omori.something.reset": "SOMETHING left %s: the quiet starts again",
+  "command.omori.something.cannot": "SOMETHING cannot come for %s now (an OMORI, out of the mod's own places, with somewhere to watch from)",
+  "command.omori.something.status": "%s: %s min out there (quiet: %s), fear %s%%, %s",
+  "command.omori.something.status.quiet": "not watched",
+  "command.omori.something.status.watched": "watched",
+  "command.omori.something.status.chased": "chased",
+  "block.omori.chase_wall": "Vine Wallpaper",
+  "block.omori.chase_floor": "Corridor Floor",
+  "block.omori.chase_ceiling": "Corridor Ceiling",
+  "block.omori.chase_dark": "Darkness"
 
 }

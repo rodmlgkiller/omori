@@ -9,6 +9,7 @@
   "music.vf_overworld": {"track": 12, "title": "Trees...", "composer": "Pedro Silva", "seconds": 118.94, "disc": "white"},
   "music.room_peaceful": {"track": 13, "title": "A Home For Flowers (Tulip)", "composer": "Pedro Silva", "seconds": 82.78, "disc": "white"},
   "music.boss_fear_heights": {"track": 14, "title": "Acrophobia", "composer": "Jami Lynne", "seconds": 284.44, "disc": "dark"},
+  "music.something_chase": {"track": 14, "title": "Acrophobia", "composer": "Jami Lynne", "seconds": 71.11, "disc": "dark"},
   "music.vf_bridge": {"track": 16, "title": "A Place By A Lake", "composer": "Pedro Silva", "seconds": 97.27, "disc": "white"},
   "music.vf_train_station": {"track": 17, "title": "Forest Chillin'", "composer": "Pedro Silva", "seconds": 85.54, "disc": "white"},
   "music.vf_pinwheel": {"track": 18, "title": "Poems In The Fog", "composer": "Pedro Silva", "seconds": 110.93, "disc": "white"},

@@ -118,6 +118,13 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** omori:something_return, players only: where SOMETHING took them from (see stalker/SomethingChase). */
+    public static final Supplier<AttachmentType<ReturnPoint>> SOMETHING_RETURN = ATTACHMENTS.register("something_return",
+            () -> AttachmentType.builder(() -> ReturnPoint.NONE)
+                    .serialize(ReturnPoint.CODEC, ReturnPoint::known)
+                    .copyOnDeath()
+                    .build());
+
     /** omori:fear_arena_return, players only: where to go back to from a fear's arena (see fear/FearArena). */
     public static final Supplier<AttachmentType<ReturnPoint>> FEAR_ARENA_RETURN = ATTACHMENTS.register("fear_arena_return",
             () -> AttachmentType.builder(() -> ReturnPoint.NONE)

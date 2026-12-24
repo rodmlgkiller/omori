@@ -49,6 +49,12 @@ public class WhiteDoorEntity extends Entity {
     /** Lying (for an OMORI falling into the void): its doorway facing up, its top towards its yaw, centred on its position. */
     private static final EntityDataAccessor<Boolean> LYING = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.BOOLEAN);
 
+    /**
+     * BLACK SPACE's black door (SOMETHING's chase, stalker/SomethingChase): for show and for what it spits out, never gone
+     * through, no countdown over it.
+     */
+    private static final EntityDataAccessor<Boolean> BLACK = SynchedEntityData.defineId(WhiteDoorEntity.class, EntityDataSerializers.BOOLEAN);
+
     /** Where it leads: null for WHITE SPACE, else back out of it to there. */
     @Nullable
     private ResourceKey<Level> destinationLevel;
@@ -78,6 +84,15 @@ public class WhiteDoorEntity extends Entity {
         builder.define(OPEN_AT, 0L);
         builder.define(CLOSE_AT, 0L);
         builder.define(LYING, false);
+        builder.define(BLACK, false);
+    }
+
+    public boolean black() {
+        return entityData.get(BLACK);
+    }
+
+    public void setBlack(boolean black) {
+        entityData.set(BLACK, black);
     }
 
     /** It shows up at {@code appearAt}, opens at {@code openAt} and closes at {@code closeAt} (game times). */
@@ -117,7 +132,7 @@ public class WhiteDoorEntity extends Entity {
 
     /** Whether {@code player} can go through it now (open, and not the one it is barred to). */
     public boolean mayGoThrough(Player player) {
-        return isOpen() && !player.isSpectator() && !player.getUUID().equals(barred);
+        return isOpen() && !black() && !player.isSpectator() && !player.getUUID().equals(barred);
     }
 
     public long appearAt() {
@@ -236,7 +251,8 @@ public class WhiteDoorEntity extends Entity {
 
     /** White specks over its outline: it comes out of nothing, or goes back to it. */
     private void sparkle(ServerLevel level, int count) {
-        level.sendParticles(new DustParticleOptions(new Vector3f(1, 1, 1), 1.2F), getX(), getY() + 1, getZ(), count, 0.3, 0.9, 0.3, 0.02);
+        float shade = black() ? 0 : 1;
+        level.sendParticles(new DustParticleOptions(new Vector3f(shade, shade, shade), 1.2F),getX(), getY() + 1, getZ(), count, 0.3, 0.9, 0.3, 0.02);
     }
 
     /**
@@ -273,7 +289,7 @@ public class WhiteDoorEntity extends Entity {
     public void goThrough(ServerPlayer player) {
         long now = level().getGameTime();
         Long out = cameOut.get(player.getUUID());
-        if (out != null && now - out < 40 || OmoriDefeat.active(player) || player.getUUID().equals(barred)) {
+        if (black() || out != null && now - out < 40 || OmoriDefeat.active(player) || player.getUUID().equals(barred)) {
             return;
         }
         level().playSound(null, getX(), getY() + 1, getZ(), ModSounds.DEFEAT_DOOR_ENTER.get(), SoundSource.NEUTRAL, 1, 1);

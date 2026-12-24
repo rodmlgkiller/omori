@@ -50,7 +50,7 @@ public final class SoundMuffle {
 
     /** SoundEngineMixin: {@code volume} (as the options make it) for {@code sound}, muffled or not. */
     public static float volume(SoundInstance sound, float volume) {
-        volume *= WorldFearClient.heard(sound);
+        volume *= WorldFearClient.heard(sound) * SomethingStalkerClient.heard(sound);
         if (others >= 1 && music >= 1) {
             return volume;
         }
@@ -78,7 +78,7 @@ public final class SoundMuffle {
         music = musicTo == 0 ? 0 : ease(music, musicTo);
         float afraidWas = afraid;
         // (Told in steps: the sound engine goes over all it plays each time.)
-        afraid = Math.round(WorldFearClient.fear() * 50) / 50F;
+        afraid = Math.round(Math.max(WorldFearClient.fear(), SomethingStalkerClient.fear()) * 50) / 50F;
         if (others != othersWas || music != musicWas || afraid != afraidWas) {
             for (SoundSource source : SoundSource.values()) {
                 if (source != SoundSource.MASTER) {

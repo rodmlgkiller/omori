@@ -136,6 +136,8 @@ public final class HeadspaceClient {
         FearBlackout.init0();
         FearHands.init0();
         WorldFearClient.init0();
+        SomethingStalkerClient.init0();
+        SomethingChaseClient.init0();
         BasilStageClient.init0();
         com.omori.omorimod.network.SyncFearsPayload.clientHandler = payload -> overcome = payload.overcome();
         com.omori.omorimod.network.ScreenFadePayload.clientHandler = payload -> {

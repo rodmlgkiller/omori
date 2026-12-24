@@ -29,6 +29,7 @@ public class OmoriMod {
         com.omori.omorimod.redspace.RedSpaceBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.blackspace.BlackSpaceBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.fear.FearArenaBlocks.BLOCKS.register(modBus);
+        com.omori.omorimod.stalker.ChaseBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.melon.WatermelonBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.tvgirl.TvGirlBlocks.BLOCKS.register(modBus);
         com.omori.omorimod.tvgirl.TvGirlBlocks.BLOCK_ENTITIES.register(modBus);
@@ -59,5 +60,6 @@ public class OmoriMod {
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.battle.DefeatConfig.SPEC, "omori-defeat-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.classes.OmoriNamesConfig.SPEC, "omori-names-server.toml");
         container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.glitch.GlitchConfig.SPEC, "omori-glitch-server.toml");
+        container.registerConfig(ModConfig.Type.SERVER, com.omori.omorimod.stalker.StalkConfig.SPEC, "omori-something-server.toml");
     }
 }

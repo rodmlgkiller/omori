@@ -1145,7 +1145,8 @@ public final class MariStory {
     private static boolean noMari(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level) {
         return level == com.omori.omorimod.whitespace.WhiteSpace.LEVEL || level == com.omori.omorimod.blackspace.BlackSpace.LEVEL
                 || level == com.omori.omorimod.blackspace.BlackSpace.SEQUENCES || level == com.omori.omorimod.redspace.RedSpace.LEVEL
-                || level == com.omori.omorimod.fear.FearArena.LEVEL || level == com.omori.omorimod.abyss.TheAbyss.LEVEL;
+                || level == com.omori.omorimod.fear.FearArena.LEVEL || level == com.omori.omorimod.abyss.TheAbyss.LEVEL
+                || level == com.omori.omorimod.stalker.SomethingChase.LEVEL;
     }
 
     private static void send(MariEntity mari, ServerLevel to, Vec3 at) {

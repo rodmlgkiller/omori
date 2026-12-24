@@ -1,0 +1,1 @@
+{ "variants": { "piece=0": { "model": "omori:block/chase_ceiling_0" }, "piece=1": { "model": "omori:block/chase_ceiling_1" }, "piece=2": { "model": "omori:block/chase_ceiling_2" }, "piece=3": { "model": "omori:block/chase_ceiling_3" } } }

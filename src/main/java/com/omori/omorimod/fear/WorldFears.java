@@ -155,7 +155,7 @@ public final class WorldFears {
 
     /** Whether the small spiders are after {@code player} in the overworld (SpiderNest). */
     public static boolean spidersAfter(ServerPlayer player) {
-        return vulnerable(player) && !taking(player) && !Headspace.overcomeElsewhere(player, HsFear.Kind.SPIDERS);
+        return vulnerable(player) && !taking(player) && !com.omori.omorimod.stalker.SomethingStalker.taking(player) &&!Headspace.overcomeElsewhere(player, HsFear.Kind.SPIDERS);
     }
 
     /** Whether a fear is taking {@code player} to its fight now. */
@@ -490,7 +490,7 @@ public final class WorldFears {
     }
 
     /** Where {@code player} goes from, or comes back to, seen by those about it: gone into dark, that comes apart in the air. */
-    static void dark(ServerLevel level, ServerPlayer player) {
+    public static void dark(ServerLevel level, ServerPlayer player) {
         double x = player.getX(), y = player.getY() + player.getBbHeight() * 0.5, z = player.getZ(), tall = player.getBbHeight() * 0.27;
         for (ServerPlayer other : level.players()) {
             if (other != player) {

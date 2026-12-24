@@ -490,6 +490,35 @@ public final class OmoriDefeat {
      * as orbs: where it falls, or {@code at} (falling into the void: where it last stood).
      */
     static void dropLosses(ServerPlayer player, @Nullable Vec3 at) {
+        Losses losses = takeLosses(player);
+        for (ItemStack dropped : losses.items()) {
+            if (at == null) {
+                // (Dropped defeated by damage: never taken by a PASSIVE CLEANUP, the user's. What falls with it into the void can be.)
+                net.minecraft.world.entity.item.ItemEntity item = player.drop(dropped, true, false);
+                if (item != null) {
+                    com.omori.omorimod.tvgirl.PassiveCleanup.keep(item);
+                }
+            } else {
+                net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(player.serverLevel(), at.x, at.y + 0.5, at.z, dropped);
+                item.setDefaultPickUpDelay();
+                player.serverLevel().addFreshEntity(item);
+            }
+        }
+        if (losses.exp() > 0) {
+            ExperienceOrb.award(player.serverLevel(), (at != null ? at : player.position()).add(0, 0.5, 0), losses.exp());
+        }
+    }
+
+    /** What a defeat takes: the stacks, and the OMORI EXP. */
+    public record Losses(List<ItemStack> items, int exp) {
+        public boolean nothing() {
+            return items.isEmpty() && exp <= 0;
+        }
+    }
+
+    /** Takes from {@code player} what a defeat takes ({@link #dropLosses}), and hands it over: still to be put somewhere. */
+    public static Losses takeLosses(ServerPlayer player) {
+        List<ItemStack> taken = new ArrayList<>();
         Inventory inventory = player.getInventory();
         List<Integer> slots = new ArrayList<>();
         for (int i = 0; i < inventory.items.size(); i++) slots.add(i);
@@ -504,19 +533,8 @@ public final class OmoriDefeat {
             if (toDrop <= 0) break;
             ItemStack stack = inventory.getItem(slot);
             int take = Math.min(stack.getCount(), toDrop);
-            ItemStack dropped = stack.split(take);
+            taken.add(stack.split(take));
             inventory.setChanged();
-            if (at == null) {
-                // (Dropped defeated by damage: never taken by a PASSIVE CLEANUP, the user's. What falls with it into the void can be.)
-                net.minecraft.world.entity.item.ItemEntity item = player.drop(dropped, true, false);
-                if (item != null) {
-                    com.omori.omorimod.tvgirl.PassiveCleanup.keep(item);
-                }
-            } else {
-                net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(player.serverLevel(), at.x, at.y + 0.5, at.z, dropped);
-                item.setDefaultPickUpDelay();
-                player.serverLevel().addFreshEntity(item);
-            }
             toDrop -= take;
         }
         int total = OmoriExp.getTotal(player);
@@ -526,8 +544,19 @@ public final class OmoriDefeat {
         }
         if (lost > 0) {
             OmoriExp.setTotalAndSync(player, total - lost);
-            ExperienceOrb.award(player.serverLevel(), (at != null ? at : player.position()).add(0, 0.5, 0), lost);
         }
+        return new Losses(taken, Math.max(0, lost));
+    }
+
+    /**
+     * Caught by SOMETHING (stalker/SomethingChase), its losses dealt with there: as a defeated OMORI ends, WHITE SPACE with
+     * what it gets back, and its way back to {@code to} (where it was taken from).
+     */
+    public static void takenAway(ServerPlayer player, com.omori.omorimod.whitespace.ReturnPoint to) {
+        restore(player, DefeatConfig.escapeRecoveryPercent());
+        WhiteSpace.send(player);
+        player.setData(com.omori.omorimod.ModAttachments.WHITE_SPACE_RETURN, to);
+        WAYS_BACK.put(player.getUUID(), new WayBack(to.dimension(), new Vec3(to.x(), to.y(), to.z()), to.yRot(), player.level().getGameTime()));
     }
 
     /** For tests: what a defeat takes from {@code player} (dropped where it stands). */

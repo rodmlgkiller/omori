@@ -1,0 +1,1 @@
+{ "variants": { "piece=0": { "model": "omori:block/chase_floor_0" }, "piece=1": { "model": "omori:block/chase_floor_1" }, "piece=2": { "model": "omori:block/chase_floor_2" }, "piece=3": { "model": "omori:block/chase_floor_3" } } }

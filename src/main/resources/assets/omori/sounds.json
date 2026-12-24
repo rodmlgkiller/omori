@@ -253,5 +253,8 @@
   "sad.guard": {"sounds": ["omori:blackspace/se/gen_swish"]},
   "sad.stance": {"subtitle": "subtitles.omori.sad.stance", "sounds": ["omori:angry/laceration_wind"]},
   "sad.stab": {"subtitle": "subtitles.omori.sad.stab", "sounds": ["omori:angry/stab"]},
-  "sad.stab_dry": {"subtitle": "subtitles.omori.sad.stab_dry", "sounds": ["omori:angry/crunch"]}
+  "sad.stab_dry": {"subtitle": "subtitles.omori.sad.stab_dry", "sounds": ["omori:angry/crunch"]},
+  "music.something_chase": {"sounds": [{"name": "omori:music/boss_fear_heights", "stream": true, "pitch": 2.0, "volume": 0.6}]},
+  "something.amb_kettle": {"sounds": [{"name": "omori:something/amb_kettle", "stream": true}]},
+  "something.se.ba_attack_something_omori": {"sounds": ["omori:something/se/ba_attack_something_omori"]}
 }

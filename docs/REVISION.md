@@ -1932,3 +1932,39 @@ Decided alone (for the user to review):
   with the HEART it had left (`FearArena.is`, `Fight.body`).
 
 Tests: `world_fears` (water, dark, spiders, seen). Pictures: `docs/miedos`.
+
+## SOMETHING watching out there, and its chase (2026-12-24)
+
+The user: "cuando el jugador con la clase \"omori\" este fuera de las dimensiones nuevas de el mod, con el tiempo se vaya haciendo mas
+provable que de aparezca something observando al jugador desde lejos, solo los jugadores con la clase omori lo podran ver, something
+desaperecera y reaparecera con su caracteristico sonido cambiando de posicion para observar al jugador y mientras lo observe y cuanto
+mas cerca este y mucho mas rapido si el jugador lo esta mirando subira un efecto de miedo similar a la logica de los anteriores miedos
+[...] una vez se haya expuesto lo suficiente [...] sera llevado a una escena de persecucion similar a la persecucion del doors basado en
+la escena de del barn del omori donde con una animacion aparecera something detras del jugador y le saldra el mensaje de correr, la
+musica sera acrophofobia acelerado un 400% la persecucion sera de unos 45 segundos pero si something atrapa al jugador habra un screamer
+y la pantalla pasara a negro y se abrira una puerta como las del blackspace escupiendo items y experiencia del jugador omori donde habia
+desaparecido estos seran los drops configurados que tienga el jugador omori al caer derrotado por daño, si no tiene nada que expulsar no
+saldra la puerta, devolviendo a omori al whitespace, si el jugador consigue escapar saldra por una puerta negra del blackspace y estara
+donde desaparecio, esto reiniciara el timer antes de que something vuelva a aparecer, en la escena de chase cambiara la animacion de
+correr del jugador y cualquier movimiento pondra a correr al jugador de esa manera, añade todos los efectos, animaciones y mecanicas que
+consideres tambien que le salga al jugador un mensaje de RUN!". And: "se debe representar como un pasillo cubierto [...] y la key f no
+estara en este caso en la zona".
+
+Built: `stalker/SomethingStalker` (watching), `stalker/SomethingChase` (the corridor, level `omori:something_chase`), clients
+`SomethingStalkerClient` / `SomethingChaseClient`, art by `tools/SomethingChaseArt.java` from OMORI's map 213 PHOTO FRAME (reached from
+the barn, map 329): wallpaper and floor tiles 705 / 673, the hanging cord, the family photo and the stand, SOMETHING's walking and
+forming frames (WS_Mari), its overlays. `/something <players> appear|chase|fear <0-1>|reset|status`;
+`serverconfig/omori-something-server.toml`. Tests: `something` (setup, stalk, chase, caught, end).
+
+Decided alone (for the user to review):
+
+- "400 %": the song at pitch 2.0, four times the speed it is heard at in the fear's fight (0.5 there).
+- It comes after 8 quiet minutes out there, then likelier for 15 more, up to about once a minute. Watched from as far as it comes and
+  not looked at, the fear is full in 4 minutes; looked at, 4 times as fast; near, up to 4 times again. All but the rates in the config.
+- Survival, adventure and creative (the user tests in creative; `alsoInCreative`), never spectator. Leaving mid-chase, not yet caught:
+  back where it was, nothing lost.
+- OMORI draws no ceiling: the floor's boards, darker. The corridor is 6 wide and 7 high. SOMETHING is drawn 4.6 tall in the chase and
+  3.6 watching.
+- In the way (mine): fallen walls and holes to jump, walls to go round, hands that trip. The hands are SOMETHING IN THE DARK's arm in
+  greys. A pale light at SOMETHING's back and pale torn edges on the holes (black on black they were not seen).
+- Taken from OMORI: as when a fear beats it, the way back to WHITE SPACE; "Mari?" goes back to her picnic.

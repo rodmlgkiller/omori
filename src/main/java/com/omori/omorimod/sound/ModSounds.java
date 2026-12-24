@@ -130,6 +130,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_DROWNING_MUSIC = register("music.boss_fear_drowning");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_HEIGHTS_MUSIC = register("music.boss_fear_heights");
     public static final DeferredHolder<SoundEvent, SoundEvent> FEAR_SPIDERS_MUSIC = register("music.boss_fear_spiders");
+    /** SOMETHING's chase (stalker/SomethingChase): Acrophobia, four times as fast as HEIGHTS hears it. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOMETHING_CHASE_MUSIC = register("music.something_chase");
     /** KITE KID fought, corrupted (kitekid/KiteKidFight): OMORI's battle theme against the lesser SOMETHINGS (bs_fade, "Fade"). */
     public static final DeferredHolder<SoundEvent, SoundEvent> FADE_MUSIC = register("music.bs_fade");
     /** OMORI chased into WHITE SPACE, fighting (WhiteSpaceChase): its boss theme (OmoriSource boss_omori, "OMORI") and, in its

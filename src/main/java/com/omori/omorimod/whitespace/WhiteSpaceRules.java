@@ -45,7 +45,7 @@ public final class WhiteSpaceRules {
         return level instanceof Level each && (WhiteSpace.isIn(each) || NeighborsRoom.isIn(each) || Headspace.isIn(each)
                 || com.omori.omorimod.blackspace.BlackSpace.anywhere(each) || com.omori.omorimod.fear.FearArena.isIn(each)
                 || com.omori.omorimod.redspace.RedSpace.isIn(each) || com.omori.omorimod.deepwell.DeepWell.isIn(each)
-                || com.omori.omorimod.abyss.TheAbyss.isIn(each));
+                || com.omori.omorimod.abyss.TheAbyss.isIn(each) || com.omori.omorimod.stalker.SomethingChase.isIn(each));
     }
 
     // Breaking: stopped before it starts on the client (also creative's instant break), and on the server.
